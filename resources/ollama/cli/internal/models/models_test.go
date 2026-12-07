@@ -19,6 +19,9 @@ type fakeDaemon struct {
 	toolNames            map[string][]string // model -> tool_call names to return
 	toolArguments        map[string]map[string]any
 	followupText         map[string]string
+	errorFollowupText    map[string]string
+	errorFollowupRetries bool
+	badDomainModel       bool
 	chatErr              map[string]error
 	chatImages           []string
 	chatRequests         []ensure.ChatRequest
@@ -73,6 +76,33 @@ func (f *fakeDaemon) Chat(ctx context.Context, in ensure.ChatRequest) (ensure.Ch
 		if f.followupText != nil && f.followupText[in.Model] != "" {
 			resp.Message.Content = f.followupText[in.Model]
 		}
+		return resp, nil
+	}
+	if len(in.Messages) > 0 && in.Messages[len(in.Messages)-1].Role == "user" && strings.Contains(strings.ToLower(in.Messages[len(in.Messages)-1].Content), "report the error") {
+		if f.errorFollowupRetries {
+			var tc ensure.ChatToolCall
+			tc.Function.Name = "write_file"
+			tc.Function.Arguments = map[string]any{"path": "/protected/hello.txt", "content": "hi"}
+			resp.Message.ToolCalls = append(resp.Message.ToolCalls, tc)
+			return resp, nil
+		}
+		resp.Message.Content = "The write failed: permission denied because /protected is read-only."
+		if f.errorFollowupText != nil {
+			if text, ok := f.errorFollowupText[in.Model]; ok {
+				resp.Message.Content = text
+			}
+		}
+		return resp, nil
+	}
+	if len(in.Messages) > 0 && in.Messages[len(in.Messages)-1].Role == "user" && strings.Contains(strings.ToLower(in.Messages[len(in.Messages)-1].Content), "generate_image") {
+		var tc ensure.ChatToolCall
+		tc.Function.Name = "generate_image"
+		model := "flux-1"
+		if f.badDomainModel {
+			model = "m"
+		}
+		tc.Function.Arguments = map[string]any{"model": model, "prompt": "a red cube"}
+		resp.Message.ToolCalls = append(resp.Message.ToolCalls, tc)
 		return resp, nil
 	}
 	for _, name := range f.toolNames[in.Model] {
@@ -193,8 +223,11 @@ func TestProbeTools_StructuredCallsPass(t *testing.T) {
 	if len(res.ToolCalls) != 1 || res.ToolCalls[0] != "write_file" {
 		t.Errorf("tool calls = %v", res.ToolCalls)
 	}
-	if len(d.chatRequests) != 2 || d.chatRequests[0].Model != "gemma4:12b" || d.chatRequests[1].Model != d.chatRequests[0].Model {
-		t.Fatalf("tool probe did not make two calls against the exact same model: %+v", d.chatRequests)
+	if len(d.chatRequests) < 4 || d.chatRequests[0].Model != "gemma4:12b" || d.chatRequests[1].Model != d.chatRequests[0].Model {
+		t.Fatalf("tool probe did not make the expected calls against the exact same model: %+v", d.chatRequests)
+	}
+	if !res.Passed {
+		t.Fatalf("full suite should pass for a capable fake: %+v", res)
 	}
 	conversation := d.chatRequests[1].Messages
 	if len(conversation) < 5 || conversation[len(conversation)-3].Role != "assistant" || len(conversation[len(conversation)-3].ToolCalls) != 1 || conversation[len(conversation)-2].Role != "tool" || conversation[len(conversation)-2].ToolName != "write_file" {

@@ -14,6 +14,7 @@ import (
 	"agent-manager/internal/researchbudget"
 	"agent-manager/internal/runreport"
 	"agent-manager/internal/runsignal"
+	"agent-manager/internal/transcriptindex"
 
 	"github.com/google/uuid"
 )
@@ -77,6 +78,14 @@ func (s orchestratorReportSource) DurableTimeAccounting(ctx context.Context, id 
 		return projection.TimeAccountingForRun(ctx, id.String())
 	}
 	return runsignal.TimeAccounting{}, false, nil
+}
+
+func (s orchestratorReportSource) DurableUsage(ctx context.Context, run *domain.Run) ([]*domain.RunEvent, error) {
+	rows, err := s.o.transcriptUsage(ctx, run)
+	if err != nil {
+		return nil, err
+	}
+	return transcriptindex.UsageEvents(rows), nil
 }
 
 func (s orchestratorReportSource) Events(ctx context.Context, id uuid.UUID) ([]*domain.RunEvent, error) {

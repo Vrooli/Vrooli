@@ -153,6 +153,9 @@ func SetupRoutes(router *mux.Router, deps RouteDependencies) {
 		router.Use(handlers.OperationApprovalMiddleware(deps.Orchestrator))
 	}
 	router.Use(handlers.AgentOperationMiddleware)
+	handlers.RegisterManagedResearchDispatch(router, newManagedResearchDispatcher(deps.Orchestrator))
+	handlers.RegisterManagedReviewAdmission(router, deps.Orchestrator)
+	handlers.RegisterManagedReviewTimerCallback(router, deps.Orchestrator)
 	if deps.Orchestrator != nil {
 		handlers.RegisterAuthorizations(router, deps.Orchestrator)
 		handlers.RegisterStandingGrants(router, deps.Orchestrator)

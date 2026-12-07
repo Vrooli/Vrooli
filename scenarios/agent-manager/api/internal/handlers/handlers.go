@@ -376,6 +376,7 @@ func (h *Handler) RegisterRoutes(r *mux.Router) {
 	r.HandleFunc("/api/v1/orchestration-settings", h.GetOrchestrationSettings).Methods("GET")
 	r.HandleFunc("/api/v1/orchestration-settings", h.UpdateOrchestrationSettings).Methods("PUT")
 	r.HandleFunc("/api/v1/orchestration-settings/reset", h.ResetOrchestrationSettings).Methods("POST")
+	r.HandleFunc("/api/v1/orchestration-settings/temporary-operation-bypass", h.SetTemporaryOperationApprovalBypass).Methods("POST")
 
 	// Attachment endpoints
 	if h.storage != nil {

@@ -877,6 +877,18 @@ func (o *Orchestrator) UpdateOrchestrationSettings(_ context.Context, settings *
 	return nil
 }
 
+func (o *Orchestrator) SetTemporaryOperationApprovalBypass(_ context.Context, operation string, duration time.Duration) (*agentconfig.OrchestrationSettings, error) {
+	if o.orchestrationSettings == nil {
+		return nil, domain.NewConfigMissingError("orchestrationSettings", "store not configured", nil)
+	}
+	settings, err := o.orchestrationSettings.SetTemporaryOperationApprovalBypass(operation, time.Now(), duration)
+	if err != nil {
+		return nil, err
+	}
+	o.propagateOrchestrationSettings(&settings)
+	return &settings, nil
+}
+
 func (o *Orchestrator) ResetOrchestrationSettings(_ context.Context) error {
 	if o.orchestrationSettings == nil {
 		return domain.NewConfigMissingError("orchestrationSettings", "store not configured", nil)

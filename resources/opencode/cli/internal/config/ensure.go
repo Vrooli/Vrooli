@@ -10,13 +10,14 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 
+	"github.com/vrooli/cli-core/harnesscontract"
 	"github.com/vrooli/platform-go"
 )
 
 // Defaults carries the static config defaults formerly in config/defaults.sh.
 type Defaults struct {
-	Provider           string // active provider (empty = auto-detect)
 	CloudRole          string // openrouter policy role backing the cloud default (code.default)
 	ChatModel          string // cloud default chat model (resolved from CloudRole when empty)
 	CompletionModel    string // cloud default completion model (resolved from CloudRole when empty)
@@ -27,7 +28,6 @@ type Defaults struct {
 	AbliterationRole   string // policy role used when Abliteration is selected explicitly
 	SubQRole           string // policy role used when SubQ is selected explicitly
 	ProviderPreference string // explicit provider id (OPENCODE_PROVIDER), empty for the default tier order
-	LegacyTargets      []string
 }
 
 // DefaultDefaults returns the built-in defaults, honoring the same env
@@ -51,7 +51,6 @@ func DefaultDefaults(getenv func(string) string) Defaults {
 		goModel = "deepseek-v4.1-flash"
 	}
 	return Defaults{
-		Provider:           "",
 		CloudRole:          cloudRole,
 		GoDefaultModel:     goModel,
 		NumCtx:             numCtx,
@@ -60,13 +59,14 @@ func DefaultDefaults(getenv func(string) string) Defaults {
 		AbliterationRole:   "research.unrestricted.default",
 		SubQRole:           "code.default",
 		ProviderPreference: strings.TrimSpace(getenv("OPENCODE_PROVIDER")),
-		LegacyTargets:      []string{"openrouter/qwen3-coder", "openrouter/qwen/qwen3-coder"},
 	}
 }
 
 // RoleResolution is the local-role view the config writer needs from the SSOT.
 type RoleResolution struct {
 	Model    string
+	NumCtx   int
+	MaxOut   int
 	Sampling Sampling
 }
 
@@ -127,7 +127,11 @@ type EnsureOptions struct {
 	// SelectedOllamaModel commits an explicit local selection into the same
 	// config write that projects its resource-owned model catalog.
 	SelectedOllamaModel string
-	Logf                func(format string, args ...any)
+	// AdmitOllamaModel is the capability gate for local agent models. It must
+	// return false when the model has not passed the harness probe suite. A
+	// nil gate means the caller did not configure admission.
+	AdmitOllamaModel func(model string) (bool, string)
+	Logf             func(format string, args ...any)
 }
 
 // Ensure decides the provider (OpenCode Go → OpenRouter → local Ollama),
@@ -146,9 +150,22 @@ func Ensure(ctx context.Context, opts EnsureOptions) (bool, error) {
 	}
 	d := opts.Defaults
 
+	// admitLocal is the capability gate. An unmeasured local model is not
+	// exposed as an agent model, and cannot become the local default, even when
+	// the policy names it. A nil gate means this caller did not configure one
+	// (tests and older embedders); the production CLI always sets it.
+	admitLocal := func(model string) (bool, string) {
+		if opts.AdmitOllamaModel == nil || strings.TrimSpace(model) == "" {
+			return true, ""
+		}
+		return opts.AdmitOllamaModel(model)
+	}
+
 	installed, listErr := opts.Resolver.InstalledModels(ctx)
 	ollamaReachable := listErr == nil && len(installed) > 0
 	localModel := ""
+	localNumCtx := 0
+	localMaxOut := 0
 	var sampling Sampling
 	var localRoleErr error
 	if ollamaReachable {
@@ -159,8 +176,13 @@ func Ensure(ctx context.Context, opts EnsureOptions) (bool, error) {
 			localRoleErr = fmt.Errorf("policy returned an empty model")
 		} else if !containsModel(installed, rr.Model) {
 			localRoleErr = fmt.Errorf("policy model %q is not installed", rr.Model)
+		} else if ok, reason := admitLocal(rr.Model); !ok {
+			localRoleErr = fmt.Errorf("policy model %q is not admitted for agent work: %s", rr.Model, reason)
+			logf("WARNING: %v", localRoleErr)
 		} else {
 			localModel = rr.Model
+			localNumCtx = rr.NumCtx
+			localMaxOut = rr.MaxOut
 			sampling = rr.Sampling
 		}
 	}
@@ -172,7 +194,13 @@ func Ensure(ctx context.Context, opts EnsureOptions) (bool, error) {
 			if err != nil {
 				logf("WARNING: could not project Ollama policy models into OpenCode config: %v", err)
 			} else {
-				extras = models
+				for _, model := range models {
+					if ok, reason := admitLocal(model.Model); !ok {
+						logf("WARNING: not exposing local model %q to agent selection: %s", model.Model, reason)
+						continue
+					}
+					extras = append(extras, model)
+				}
 			}
 		}
 	}
@@ -204,49 +232,54 @@ func Ensure(ctx context.Context, opts EnsureOptions) (bool, error) {
 	// Explicit operator preference wins over the default tier order. The
 	// provider must still have a usable key; otherwise the default order runs
 	// and the warning explains why the preference was ignored.
-	switch strings.ToLower(strings.TrimSpace(d.ProviderPreference)) {
-	case orcaRouterProviderID:
-		if opts.HaveOrcaRouter {
-			model, err := resolveProviderRole(ctx, "resource-orcarouter", d.OrcaRouterRole)
-			if err != nil {
-				return false, fmt.Errorf("resolve OrcaRouter role %q: %w", d.OrcaRouterRole, err)
-			}
-			useOrcaRouter = true
-			provider = orcaRouterProviderID
-			chatModel = model
-			completionModel = model
-			logf("Selected OrcaRouter by OPENCODE_PROVIDER (provider=%s, model=%s)", provider, chatModel)
+	pref := strings.ToLower(strings.TrimSpace(d.ProviderPreference))
+	switch pref {
+	case ollamaProviderID:
+		// An explicit local preference must win over the cloud tier order.
+		// Without this case OPENCODE_PROVIDER=ollama was silently ignored and a
+		// provisioned local model could not be made the default at all.
+		if ollamaReachable && localModel != "" {
+			useOllama = true
+			provider = ollamaProviderID
+			chatModel = localModel
+			completionModel = localModel
+			logf("Selected local Ollama by OPENCODE_PROVIDER (provider=%s, model=%s)", provider, chatModel)
 		} else {
-			logf("WARNING: OPENCODE_PROVIDER=%s requested but ORCAROUTER_API_KEY is not configured", orcaRouterProviderID)
+			logf("WARNING: OPENCODE_PROVIDER=%s requested but no installed local role %q is available", ollamaProviderID, d.LocalRole)
 		}
-	case abliterationProviderID:
-		if opts.HaveAbliteration {
-			model, err := resolveProviderRole(ctx, "resource-abliteration", d.AbliterationRole)
-			if err != nil {
-				return false, fmt.Errorf("resolve Abliteration role %q: %w", d.AbliterationRole, err)
-			}
-			useAbliteration = true
-			provider = abliterationProviderID
-			chatModel = model
-			completionModel = model
-			logf("Selected Abliteration by OPENCODE_PROVIDER (provider=%s, model=%s)", provider, chatModel)
-		} else {
-			logf("WARNING: OPENCODE_PROVIDER=%s requested but ABLIT_KEY is not configured", abliterationProviderID)
+	default:
+		// The hosted OpenAI-compatible providers differ only in identity and
+		// credential, so they are one table rather than three near-identical
+		// branches. An unknown preference still falls through to the tier order.
+		hosted := map[string]struct {
+			label     string
+			resource  string
+			role      string
+			env       string
+			available bool
+			use       *bool
+		}{
+			orcaRouterProviderID:   {"OrcaRouter", "resource-orcarouter", d.OrcaRouterRole, "ORCAROUTER_API_KEY", opts.HaveOrcaRouter, &useOrcaRouter},
+			abliterationProviderID: {"Abliteration", "resource-abliteration", d.AbliterationRole, "ABLIT_KEY", opts.HaveAbliteration, &useAbliteration},
+			subqProviderID:         {"SubQ", "resource-subq", d.SubQRole, "SUBQ_API_KEY", opts.HaveSubQ, &useSubQ},
 		}
-	case subqProviderID:
-		if opts.HaveSubQ {
-			model, err := resolveProviderRole(ctx, "resource-subq", d.SubQRole)
-			if err != nil {
-				return false, fmt.Errorf("resolve SubQ role %q: %w", d.SubQRole, err)
-			}
-			useSubQ = true
-			provider = subqProviderID
-			chatModel = model
-			completionModel = model
-			logf("Selected SubQ by OPENCODE_PROVIDER (provider=%s, model=%s)", provider, chatModel)
-		} else {
-			logf("WARNING: OPENCODE_PROVIDER=%s requested but SUBQ_API_KEY is not configured", subqProviderID)
+		choice, ok := hosted[pref]
+		if !ok {
+			break
 		}
+		if !choice.available {
+			logf("WARNING: OPENCODE_PROVIDER=%s requested but %s is not configured", pref, choice.env)
+			break
+		}
+		model, err := resolveProviderRole(ctx, choice.resource, choice.role)
+		if err != nil {
+			return false, fmt.Errorf("resolve %s role %q: %w", choice.label, choice.role, err)
+		}
+		*choice.use = true
+		provider = pref
+		chatModel = model
+		completionModel = model
+		logf("Selected %s by OPENCODE_PROVIDER (provider=%s, model=%s)", choice.label, provider, chatModel)
 	}
 
 	// Tier 1: OpenCode Go subscription (cheapest, subscription-billed)
@@ -357,6 +390,12 @@ func Ensure(ctx context.Context, opts EnsureOptions) (bool, error) {
 		} else {
 			available = available && (selectedLocalModel == localModel || containsLocalModel(extras, selectedLocalModel) || listErr != nil)
 		}
+		if selectedLocalModel != "" {
+			if ok, reason := admitLocal(selectedLocalModel); !ok {
+				available = false
+				logf("WARNING: the explicitly selected local model %q is not admitted for agent work: %s", selectedLocalModel, reason)
+			}
+		}
 		if available && !explicitNonOllamaPreference(d.ProviderPreference) {
 			// Preserve an explicit local choice when cloud credentials appear
 			// later. The activity edge still authorizes every actual inference.
@@ -400,11 +439,7 @@ func Ensure(ctx context.Context, opts EnsureOptions) (bool, error) {
 	}
 
 	if useOpenCodeGo {
-		in.Go = &GoProvider{
-			BaseURL:    goBaseURL,
-			ChatModel:  chatModel,
-			SmallModel: completionModel,
-		}
+		in.EnableGo = true
 	}
 	addOpenAIProvider := func(provider OpenAIProvider) {
 		if opts.ProviderModels != nil {
@@ -442,14 +477,41 @@ func Ensure(ctx context.Context, opts EnsureOptions) (bool, error) {
 		})
 	}
 	if (ollamaReachable && (localModel != "" || len(extras) > 0)) || len(policyModels) > 0 {
+		numCtx := localNumCtx
+		if numCtx <= 0 {
+			numCtx = d.NumCtx
+		}
 		in.Ollama = &OllamaProvider{
 			BaseURL:      ollamaActivityEdgeURL + "/api",
 			ChatModel:    localModel,
 			SmallModel:   localModel,
-			NumCtx:       d.NumCtx,
+			NumCtx:       numCtx,
+			MaxOutput:    localMaxOut,
 			Sampling:     sampling,
 			PolicyModels: policyModels,
 			ExtraModels:  extras,
+		}
+	}
+	if useOllama && chatModel != "" {
+		if ok, reason := admitLocal(chatModel); !ok {
+			logf("WARNING: refusing to project a compact agent for unmeasured local model %q: %s", chatModel, reason)
+		} else {
+			contract, contractErr := harnesscontract.Load("")
+			if contractErr != nil {
+				return false, fmt.Errorf("load harness contract for the local agent profile: %w", contractErr)
+			}
+			profile, ok := contract.AgentProfile("local-compact")
+			if !ok {
+				return false, fmt.Errorf("harness contract does not declare the local-compact agent profile")
+			}
+			in.LocalAgent = &LocalAgent{
+				Model:       ollamaProviderID + "/" + chatModel,
+				Description: profile.Description,
+				Mode:        profile.Mode,
+				Prompt:      profile.Prompt,
+				Steps:       profile.Steps,
+				Tools:       profile.Tools,
+			}
 		}
 	}
 
@@ -712,18 +774,31 @@ func resolveProviderRole(ctx context.Context, bin, role string) (string, error) 
 
 // --- default Resolver (execs the resource-ollama SSOT) ------------------------
 
+// ExecResolver reads the Ollama policy through its CLI. It caches the role and
+// model catalogs for the lifetime of one Ensure call: the local path used to
+// execute `policy roles` and `policy models` several times per write, making a
+// config prehook pay repeated subprocess costs for identical data.
 type ExecResolver struct {
 	Command string
+
+	mu        sync.Mutex
+	roles     *policyRolesPayload
+	rolesErr  error
+	models    *policyModelsPayload
+	modelsErr error
 }
 
-func (r ExecResolver) bin() string {
+// NewExecResolver returns a resolver whose catalog reads are cached per Ensure.
+func NewExecResolver() *ExecResolver { return &ExecResolver{} }
+
+func (r *ExecResolver) bin() string {
 	if strings.TrimSpace(r.Command) != "" {
 		return r.Command
 	}
 	return "resource-ollama"
 }
 
-func (r ExecResolver) InstalledModels(ctx context.Context) ([]string, error) {
+func (r *ExecResolver) InstalledModels(ctx context.Context) ([]string, error) {
 	out, err := exec.CommandContext(ctx, r.bin(), "models", "list", "--json").Output()
 	if err != nil {
 		return nil, err
@@ -737,13 +812,45 @@ func (r ExecResolver) InstalledModels(ctx context.Context) ([]string, error) {
 	return payload.Models, nil
 }
 
-func (r ExecResolver) LocalRole(ctx context.Context, role string) (RoleResolution, error) {
-	out, err := exec.CommandContext(ctx, r.bin(), "policy", "roles", "--require-local-inference", "--json").Output()
+// policyCatalog runs one policy listing and decodes it. Both catalogs are
+// cached per ensure, so a projection does not spawn one subprocess per role.
+func (r *ExecResolver) policyCatalog(ctx context.Context, noun string, target any) error {
+	out, err := exec.CommandContext(ctx, r.bin(), "policy", noun, "--require-local-inference", "--json").Output()
 	if err != nil {
-		return RoleResolution{}, err
+		return err
 	}
-	var payload policyRolesPayload
-	if err := json.Unmarshal(bytes.TrimSpace(out), &payload); err != nil {
+	return json.Unmarshal(bytes.TrimSpace(out), target)
+}
+
+// cachedPolicyCatalog memoizes one policy listing for the life of a resolver.
+// A failed load is cached too: a missing policy should not spawn a subprocess
+// for every role that asks.
+func cachedPolicyCatalog[T any](r *ExecResolver, ctx context.Context, noun string, cached **T, cachedErr *error) (*T, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if *cached != nil || *cachedErr != nil {
+		return *cached, *cachedErr
+	}
+	var payload T
+	if err := r.policyCatalog(ctx, noun, &payload); err != nil {
+		*cachedErr = err
+		return nil, err
+	}
+	*cached = &payload
+	return *cached, nil
+}
+
+func (r *ExecResolver) roleCatalog(ctx context.Context) (*policyRolesPayload, error) {
+	return cachedPolicyCatalog(r, ctx, "roles", &r.roles, &r.rolesErr)
+}
+
+func (r *ExecResolver) modelCatalog(ctx context.Context) (*policyModelsPayload, error) {
+	return cachedPolicyCatalog(r, ctx, "models", &r.models, &r.modelsErr)
+}
+
+func (r *ExecResolver) LocalRole(ctx context.Context, role string) (RoleResolution, error) {
+	payload, err := r.roleCatalog(ctx)
+	if err != nil {
 		return RoleResolution{}, err
 	}
 	for _, candidate := range payload.Roles {
@@ -757,77 +864,46 @@ func (r ExecResolver) LocalRole(ctx context.Context, role string) (RoleResolutio
 			}
 			return RoleResolution{}, fmt.Errorf("Ollama role %q local-inference rights are %s", role, status)
 		}
-		rr := RoleResolution{Model: candidate.Model}
-		if candidate.Sampling != nil {
-			if candidate.Sampling.HasTemperature {
-				t := candidate.Sampling.Temperature
-				rr.Sampling.Temperature = &t
-			}
-			if candidate.Sampling.HasTopP {
-				p := candidate.Sampling.TopP
-				rr.Sampling.TopP = &p
-			}
-			if candidate.Sampling.HasTopK {
-				k := candidate.Sampling.TopK
-				rr.Sampling.TopK = &k
-			}
+		rr := RoleResolution{Model: candidate.Model, NumCtx: candidate.ContextWindowTokens}
+		if candidate.MaxTokens != nil && *candidate.MaxTokens > 0 {
+			rr.MaxOut = *candidate.MaxTokens
 		}
+		rr.Sampling = samplingFromPolicy(candidate.Sampling)
 		return rr, nil
 	}
 	return RoleResolution{}, fmt.Errorf("Ollama policy did not return role %q", role)
 }
 
-// LocalModels projects the installed, policy-declared chat/generate models so
-// OpenCode's picker follows the Ollama policy rather than a manual list.
-func (r ExecResolver) LocalModels(ctx context.Context, installed []string) ([]LocalModel, error) {
-	out, err := exec.CommandContext(ctx, r.bin(), "policy", "roles", "--require-local-inference", "--json").Output()
+// LocalModels projects the installed, policy-declared agent models so
+// OpenCode's picker follows the Ollama policy rather than a manual list. A
+// chat-only role is not an agent model and is never projected here.
+func (r *ExecResolver) LocalModels(ctx context.Context, installed []string) ([]LocalModel, error) {
+	payload, err := r.roleCatalog(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return parseLocalModelsWithRights(out, installed, true)
+	return localModelsFromRoles(*payload, installed, true)
 }
 
-func (r ExecResolver) LocalPolicyModels(ctx context.Context) ([]string, error) {
-	out, err := exec.CommandContext(ctx, r.bin(), "policy", "models", "--json").Output()
+func (r *ExecResolver) LocalPolicyModels(ctx context.Context) ([]string, error) {
+	payload, err := r.modelCatalog(ctx)
 	if err != nil {
 		return nil, err
-	}
-	var payload struct {
-		Models []struct {
-			Model string `json:"model"`
-		} `json:"models"`
-	}
-	if err := json.Unmarshal(bytes.TrimSpace(out), &payload); err != nil {
-		return nil, fmt.Errorf("decode Ollama policy model identities: %w", err)
 	}
 	models := make([]string, 0, len(payload.Models))
 	for _, entry := range payload.Models {
-		model := strings.TrimSpace(entry.Model)
-		if model == "" {
-			continue
+		if model := strings.TrimSpace(entry.Model); model != "" {
+			models = append(models, model)
 		}
-		models = append(models, model)
 	}
 	sort.Strings(models)
 	return models, nil
 }
 
-func (r ExecResolver) LocalInferenceAllowed(ctx context.Context, model string) (bool, error) {
-	out, err := exec.CommandContext(ctx, r.bin(), "policy", "models", "--require-local-inference", "--json").Output()
+func (r *ExecResolver) LocalInferenceAllowed(ctx context.Context, model string) (bool, error) {
+	payload, err := r.modelCatalog(ctx)
 	if err != nil {
 		return false, err
-	}
-	var payload struct {
-		Models []struct {
-			Model          string `json:"model"`
-			RightsDecision *struct {
-				Status string `json:"status"`
-				Use    string `json:"use"`
-			} `json:"rights_decision"`
-		} `json:"models"`
-	}
-	if err := json.Unmarshal(bytes.TrimSpace(out), &payload); err != nil {
-		return false, fmt.Errorf("decode Ollama local-inference model decisions: %w", err)
 	}
 	for _, entry := range payload.Models {
 		if strings.TrimSpace(entry.Model) != strings.TrimSpace(model) {
@@ -841,28 +917,14 @@ func (r ExecResolver) LocalInferenceAllowed(ctx context.Context, model string) (
 	return false, fmt.Errorf("Ollama policy does not contain model %q", model)
 }
 
-func (r ExecResolver) LocalChatRoleEligible(ctx context.Context, model string) (bool, error) {
-	rolesOut, err := exec.CommandContext(ctx, r.bin(), "policy", "roles", "--json").Output()
+func (r *ExecResolver) LocalChatRoleEligible(ctx context.Context, model string) (bool, error) {
+	roles, err := r.roleCatalog(ctx)
 	if err != nil {
 		return false, err
 	}
-	var payload policyRolesPayload
-	if err := json.Unmarshal(bytes.TrimSpace(rolesOut), &payload); err != nil {
-		return false, fmt.Errorf("decode Ollama chat-role catalog: %w", err)
-	}
-	modelsOut, err := exec.CommandContext(ctx, r.bin(), "policy", "models", "--json").Output()
+	models, err := r.modelCatalog(ctx)
 	if err != nil {
 		return false, err
-	}
-	var models struct {
-		Models []struct {
-			Model        string   `json:"model"`
-			Capabilities []string `json:"capabilities"`
-			PolicySHA256 string   `json:"policy_sha256"`
-		} `json:"models"`
-	}
-	if err := json.Unmarshal(bytes.TrimSpace(modelsOut), &models); err != nil {
-		return false, fmt.Errorf("decode Ollama policy model catalog: %w", err)
 	}
 	modelCapabilities := make(map[string][]string, len(models.Models))
 	modelPolicySHA := ""
@@ -883,7 +945,7 @@ func (r ExecResolver) LocalChatRoleEligible(ctx context.Context, model string) (
 	if len(models.Models) == 0 {
 		return false, fmt.Errorf("Ollama policy model catalog is empty")
 	}
-	for _, role := range payload.Roles {
+	for _, role := range roles.Roles {
 		if strings.TrimSpace(role.PolicySHA256) == "" || strings.TrimSpace(role.PolicySHA256) != modelPolicySHA {
 			return false, fmt.Errorf("Ollama policy role and model catalogs describe different policy revisions")
 		}
@@ -892,7 +954,7 @@ func (r ExecResolver) LocalChatRoleEligible(ctx context.Context, model string) (
 	if !servesChat(capabilities) {
 		return false, nil
 	}
-	for _, role := range payload.Roles {
+	for _, role := range roles.Roles {
 		if strings.TrimSpace(role.Model) == strings.TrimSpace(model) && servesChat(role.RequiredCapabilities) && satisfiesCapabilities(capabilities, role.RequiredCapabilities) {
 			return true, nil
 		}
@@ -942,14 +1004,54 @@ type policyRole struct {
 		Status string `json:"status"`
 		Use    string `json:"use"`
 	} `json:"rights_decision,omitempty"`
-	Sampling *struct {
-		Temperature    float64 `json:"temperature"`
-		TopP           float64 `json:"top_p"`
-		TopK           int     `json:"top_k"`
-		HasTemperature bool    `json:"has_temperature"`
-		HasTopP        bool    `json:"has_top_p"`
-		HasTopK        bool    `json:"has_top_k"`
-	} `json:"sampling"`
+	Sampling *policySampling `json:"sampling"`
+}
+
+// policySampling is the policy's declared sampling stance. The Has* flags are
+// load-bearing: a zero value means "not pinned", not "pin zero".
+type policySampling struct {
+	Temperature    float64 `json:"temperature"`
+	TopP           float64 `json:"top_p"`
+	TopK           int     `json:"top_k"`
+	HasTemperature bool    `json:"has_temperature"`
+	HasTopP        bool    `json:"has_top_p"`
+	HasTopK        bool    `json:"has_top_k"`
+}
+
+// samplingFromPolicy copies only the pinned fields, so an unpinned control keeps
+// the model default instead of being forced to zero.
+func samplingFromPolicy(policy *policySampling) Sampling {
+	var sampling Sampling
+	if policy == nil {
+		return sampling
+	}
+	if policy.HasTemperature {
+		value := policy.Temperature
+		sampling.Temperature = &value
+	}
+	if policy.HasTopP {
+		value := policy.TopP
+		sampling.TopP = &value
+	}
+	if policy.HasTopK {
+		value := policy.TopK
+		sampling.TopK = &value
+	}
+	return sampling
+}
+
+type policyModelsPayload struct {
+	Models []policyModel `json:"models"`
+}
+
+type policyModel struct {
+	Model          string   `json:"model"`
+	Capabilities   []string `json:"capabilities"`
+	PolicySHA256   string   `json:"policy_sha256"`
+	RightsDecision *struct {
+		Status string `json:"status"`
+		Use    string `json:"use"`
+	} `json:"rights_decision,omitempty"`
 }
 
 func parseLocalModels(raw []byte, installed []string) ([]LocalModel, error) {
@@ -961,11 +1063,15 @@ func parseLocalModelsWithRights(raw []byte, installed []string, requireRights bo
 	if err := json.Unmarshal(bytes.TrimSpace(raw), &payload); err != nil {
 		return nil, fmt.Errorf("decode ollama policy roles: %w", err)
 	}
+	return localModelsFromRoles(payload, installed, requireRights)
+}
+
+func localModelsFromRoles(payload policyRolesPayload, installed []string, requireRights bool) ([]LocalModel, error) {
 	byModel := map[string]LocalModel{}
 	rank := map[string]int{}
 	for _, role := range payload.Roles {
 		model := strings.TrimSpace(role.Model)
-		if model == "" || !containsModel(installed, model) || !servesChat(role.Capabilities) {
+		if model == "" || !containsModel(installed, model) || !servesAgent(role.RequiredCapabilities) {
 			continue
 		}
 		if requireRights && role.RightsDecision == nil {
@@ -979,23 +1085,9 @@ func parseLocalModelsWithRights(raw []byte, installed []string, requireRights bo
 		if previous, ok := rank[model]; ok && previous > 0 && (role.Preference == 0 || previous <= role.Preference) {
 			continue
 		}
-		entry := LocalModel{Model: model, NumCtx: role.ContextWindowTokens}
+		entry := LocalModel{Model: model, NumCtx: role.ContextWindowTokens, Sampling: samplingFromPolicy(role.Sampling)}
 		if role.MaxTokens != nil {
 			entry.MaxOutput = *role.MaxTokens
-		}
-		if role.Sampling != nil {
-			if role.Sampling.HasTemperature {
-				value := role.Sampling.Temperature
-				entry.Sampling.Temperature = &value
-			}
-			if role.Sampling.HasTopP {
-				value := role.Sampling.TopP
-				entry.Sampling.TopP = &value
-			}
-			if role.Sampling.HasTopK {
-				value := role.Sampling.TopK
-				entry.Sampling.TopK = &value
-			}
 		}
 		byModel[model] = entry
 		rank[model] = role.Preference
@@ -1008,10 +1100,26 @@ func parseLocalModelsWithRights(raw []byte, installed []string, requireRights bo
 	return models, nil
 }
 
+// servesChat reports whether a role can serve a chat turn. It is used only by
+// explicit-selection eligibility, not by agent projection.
 func servesChat(capabilities []string) bool {
 	for _, capability := range capabilities {
 		switch strings.ToLower(strings.TrimSpace(capability)) {
 		case "chat", "generate":
+			return true
+		}
+	}
+	return false
+}
+
+// servesAgent reports whether a role's capabilities make it selectable as an
+// OpenCode agent model. A chat-only role is deliberately excluded: every model
+// in the provider list is reachable from the default coding agent, so exposing
+// a chat model there is how a model that was never measured for tool use
+// becomes an agent.
+func servesAgent(capabilities []string) bool {
+	for _, capability := range capabilities {
+		if strings.EqualFold(strings.TrimSpace(capability), "tools") {
 			return true
 		}
 	}

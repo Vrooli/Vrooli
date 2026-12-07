@@ -192,7 +192,8 @@ func TestRecallFixtureFindsEverySeededFrictionWithItsOwner(t *testing.T) {
 			continue
 		}
 		bug := (*bugs)[len(*bugs)-1]
-		if bug.Fingerprint != found.Fingerprint || bug.Context["owner"] != seed.owner || !strings.Contains(bug.Description, found.Kind) {
+		if bug.Fingerprint != found.Fingerprint || bug.Context["owner"] != seed.owner || !strings.Contains(bug.Description, found.Kind) ||
+			strings.Join(bug.RunIDs, ",") != strings.Join(found.RunIDs, ",") {
 			t.Errorf("%s: fileable report = %+v", seed.name, bug)
 		}
 		// Reporting twice files nothing new: the inbox deduplicates on the fingerprint.

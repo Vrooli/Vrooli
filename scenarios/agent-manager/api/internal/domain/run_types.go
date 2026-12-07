@@ -759,6 +759,10 @@ type RunAdmission struct {
 	// CreateRequestDigest binds an idempotency key to the exact caller request
 	// that created this run. Empty on historical rows predating exact replay.
 	CreateRequestDigest string `json:"createRequestDigest,omitempty"`
+	// ManagedReviewCreateFingerprint is the immutable deterministic Web Console
+	// Create request digest admitted before the reserved session is submitted.
+	// It is private owner evidence used only for the managed review profile.
+	ManagedReviewCreateFingerprint string `json:"managedReviewCreateFingerprint,omitempty"`
 
 	// FrozenIdentityScopes is the admitted owner/profile/request intersection,
 	// or the profile/request ceiling for an ownerless private workflow child.

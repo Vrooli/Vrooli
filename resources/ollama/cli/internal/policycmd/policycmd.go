@@ -2,6 +2,7 @@
 package policycmd
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 	sharedpolicy "github.com/vrooli/ai-provider-go/policy"
 	"github.com/vrooli/cli-core/cliapp"
 	"github.com/vrooli/vrooli/internal/cliout"
+	"github.com/vrooli/vrooli/resources/ollama/cli/internal/ensure"
 	"github.com/vrooli/vrooli/resources/ollama/cli/internal/policy"
 )
 
@@ -21,6 +23,10 @@ type Handlers struct {
 	GetEnv func(string) string
 	Stdout io.Writer
 	Stderr io.Writer
+	// Inventory optionally overrides the live Ollama inventory reader used by
+	// `policy audit` (tests and callers with their own managed client). Nil
+	// reads the managed daemon inventory.
+	Inventory func(context.Context) ([]ensure.ModelInfo, error)
 }
 
 type resolveReport struct {
@@ -110,6 +116,12 @@ func Commands(h *Handlers) cliapp.SubcommandGroup {
 				Description: "Dry-run an embedding role retarget from old metadata to the current policy",
 				Usage:       "resource-ollama policy retarget-plan --role <role> --old-model <model> --old-dimensions <n> [--old-schema-version <version>] [--store <id>]... [--json]",
 				Run:         h.RetargetPlan,
+			},
+			{
+				Name:        "audit",
+				Description: "Report which declared models are installed, bound, and ready for local inference",
+				Usage:       "resource-ollama policy audit [--strict] [--json]",
+				Run:         h.Audit,
 			},
 		},
 	}

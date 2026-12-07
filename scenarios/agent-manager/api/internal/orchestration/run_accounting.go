@@ -10,6 +10,8 @@ import (
 	"agent-manager/internal/adapters/event"
 	"agent-manager/internal/domain"
 	"agent-manager/internal/invocationreadmodel"
+	"agent-manager/internal/runsignal"
+	"agent-manager/internal/transcriptindex"
 	"agent-manager/internal/workflowruntime"
 
 	"github.com/google/uuid"
@@ -96,13 +98,17 @@ func (o *Orchestrator) RunAccountingBatch(ctx context.Context, ids []uuid.UUID) 
 		return runs, accounts, err
 	}
 	now := o.now()
+	summaries, err := o.transcriptUsageBatch(ctx, runs)
+	if err != nil {
+		return runs, accounts, err
+	}
 	for _, id := range ids {
 		run := runs[id]
 		if run == nil || eventErrors[id] != nil {
 			continue
 		}
 		stream := events[id]
-		state, err := meteredWorkflowChildState(run, stream, now)
+		state, stream, err := accountMeteredRun(run, stream, summaries[id.String()], now)
 		if err != nil {
 			continue
 		}
@@ -149,11 +155,36 @@ func (o *Orchestrator) meteredRun(ctx context.Context, runID uuid.UUID) (*domain
 	if err != nil {
 		return nil, workflowruntime.ChildState{}, nil, err
 	}
-	state, err := meteredWorkflowChildState(run, events, o.now())
+	summaries, err := o.transcriptUsage(ctx, run)
+	if err != nil {
+		return run, workflowruntime.ChildState{}, nil, err
+	}
+	state, events, err := accountMeteredRun(run, events, summaries, o.now())
 	if err != nil {
 		return nil, workflowruntime.ChildState{}, nil, err
 	}
 	return run, state, events, nil
+}
+
+// Imported usage summaries survive recall eviction and cover every file in a
+// run's lineage. They carry token counters and receipt authority, while charge
+// and turn quantities still require the original evidence.
+func accountMeteredRun(run *domain.Run, events []*domain.RunEvent, rows []transcriptindex.UsageRow, now time.Time) (workflowruntime.ChildState, []*domain.RunEvent, error) {
+	state, err := meteredWorkflowChildState(run, events, now)
+	if err != nil || len(rows) == 0 {
+		return state, events, err
+	}
+	events = replaceUsageWithSummary(events, rows)
+	account := runsignal.AccountUsage(events)
+	total := account.TotalTokens()
+	if total < 0 || int64(int(total)) != total {
+		return state, events, fmt.Errorf("provider token total overflow for run %s", run.ID)
+	}
+	known := !(state.Terminal || state.WorkerSettled) || (account.LatestInvocationAuthoritative && account.AllInvocationsAuthoritative)
+	state.ChargeMeasured = state.ChargeMeasured && state.TokensKnown && known && int64(state.Tokens) == total
+	state.Tokens, state.TokensKnown = int(total), known
+	state.MeterCadence.TerminalAuthority = account.LatestInvocationAuthoritative
+	return state, events, nil
 }
 
 // meteredRunEvents returns the complete stream needed by metering and its

@@ -526,6 +526,9 @@ func (s *Server) recoverySteps() []maintenance.RecoveryStep {
 		add("parked_run_compaction", s.orchestrator.RecoverParkCompactions)
 	}
 	if s.awaitRegistry != nil {
+		if s.orchestrator != nil {
+			add("managed_review_timer_intents", s.orchestrator.RecoverManagedReviewTimerIntents)
+		}
 		add("parked_runs", func(ctx context.Context) error {
 			n, err := s.awaitRegistry.RecoverParkedRuns(ctx)
 			if err == nil && n > 0 {

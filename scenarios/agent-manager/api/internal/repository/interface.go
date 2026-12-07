@@ -512,6 +512,48 @@ type ContinuationIdempotencyRepository interface {
 	FailContinuation(ctx context.Context, key string, runID uuid.UUID, requestHash []byte) error
 }
 
+// ResearchDispatchReservationPrefix is reserved for commission launch
+// bindings and cannot be used by the ordinary run or continuation paths.
+const ResearchDispatchReservationPrefix = "research-dispatch/v1/"
+
+// ResearchDispatchReservationRepository binds one commission to one immutable
+// input snapshot and task identity, independent of ordinary receipt expiry.
+type ResearchDispatchReservationRepository interface {
+	// acceptedAt is the first Desk authority check for the retained binding.
+	// Retries return that original check time separately from fresh consent.
+	ReserveResearchDispatch(ctx context.Context, key string, taskID uuid.UUID, binding []byte, acceptedAt time.Time) (*domain.IdempotencyRecord, bool, error)
+	// GetResearchDispatchByCommission reads the retained binding for one owner
+	// commission, even after its ordinary receipt expiry time.
+	GetResearchDispatchByCommission(ctx context.Context, commissionID string) (*domain.IdempotencyRecord, error)
+	// GetResearchDispatchByTaskID resolves the unique retained binding that
+	// owns a reserved task. It returns nil when no reservation owns that task.
+	GetResearchDispatchByTaskID(ctx context.Context, taskID uuid.UUID) (*domain.IdempotencyRecord, error)
+}
+
+// ManagedReviewTimerIntentPrefix is reserved for durable provider callbacks;
+// pending registrations are retained until an owner proves settlement.
+const ManagedReviewTimerIntentPrefix = "managed-review-timer/v1/"
+
+// ManagedReviewTimerIntentCursor is the stable keyset position used while
+// draining the recoverable timer outbox. CreatedAt alone is not unique.
+type ManagedReviewTimerIntentCursor struct {
+	CreatedAt time.Time
+	Key       string
+}
+
+// ManagedReviewTimerIntentRepository stores exact active-call provenance,
+// immutable schedule plans and exact ParkRun receipts for managed review.
+type ManagedReviewTimerIntentRepository interface {
+	RegisterManagedReviewTimerIntent(ctx context.Context, intent *domain.ManagedReviewTimerIntent) (*domain.ManagedReviewTimerIntent, bool, error)
+	AuthorizeManagedReviewTimerAction(ctx context.Context, key, goalObjective string) (*domain.ManagedReviewTimerIntent, bool, error)
+	ListPendingManagedReviewTimerIntents(ctx context.Context, limit int) ([]*domain.ManagedReviewTimerIntent, error)
+	ListRecoverableManagedReviewTimerIntents(ctx context.Context, limit int) ([]*domain.ManagedReviewTimerIntent, error)
+	ListRecoverableManagedReviewTimerIntentPage(ctx context.Context, after *ManagedReviewTimerIntentCursor, limit int) ([]*domain.ManagedReviewTimerIntent, *ManagedReviewTimerIntentCursor, error)
+	ConsumeManagedReviewTimerIntent(ctx context.Context, key string, settlement domain.ManagedReviewTurnSettlement) (*domain.ManagedReviewTimerIntent, bool, error)
+	RetainManagedReviewTimerSchedule(ctx context.Context, key string, schedule domain.ManagedReviewSchedule, state, reason string, subjects []string, parkKey string, parkDeadline *time.Time) (*domain.ManagedReviewTimerIntent, bool, error)
+	ConfirmManagedReviewTimerPark(ctx context.Context, key string, receipt domain.ManagedReviewTimerParkReceipt) (*domain.ManagedReviewTimerIntent, bool, error)
+}
+
 // -----------------------------------------------------------------------------
 // InvestigationSettingsRepository - Investigation settings persistence
 // -----------------------------------------------------------------------------

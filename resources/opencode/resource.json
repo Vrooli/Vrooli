@@ -460,7 +460,7 @@
     },
     "derived": {
       "OPENCODE_CONFIG_DIR": {
-        "template": "${RESOURCE_CONFIG_DIR}"
+        "template": "${HOME}/.config/opencode"
       },
       "OPENCODE_DATA_DIR": {
         "template": "${RESOURCE_DATA_DIR}"
@@ -475,10 +475,10 @@
         "template": "${RESOURCE_STATE_DIR}"
       },
       "OPENCODE_XDG_CONFIG_HOME": {
-        "template": "${OPENCODE_CONFIG_DIR}/xdg-config"
+        "template": "${HOME}/.config"
       },
       "OPENCODE_XDG_DATA_HOME": {
-        "template": "${OPENCODE_DATA_DIR}/xdg-data"
+        "template": "${HOME}/.local/share"
       }
     }
   },

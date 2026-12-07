@@ -10,6 +10,7 @@ import (
 	"mime"
 	"net/http"
 	"strings"
+	"time"
 
 	"agent-manager/internal/domain"
 	"agent-manager/internal/orchestration"
@@ -242,6 +243,25 @@ func AgentOperationMiddleware(next http.Handler) http.Handler {
 		// and owner evidence.
 		// No grant logic lives here — this delegates.
 		if ok && p.Kind == identity.ActorService {
+			if r.Method == http.MethodPost && r.URL.Path == managedReviewAdmissionPath && isManagedReviewAdmissionPeer(p) {
+				next.ServeHTTP(w, r)
+				return
+			}
+			// The scoped Desk endpoint rechecks exact per-commission research
+			// approval through the owner. This admits only its verified peer.
+			if r.Method == http.MethodPost && r.URL.Path == managedResearchDispatchPath &&
+				orchestration.AuthorizeResearchDispatchCaller(r.Context(), time.Now()) == nil {
+				next.ServeHTTP(w, r)
+				return
+			}
+			// The Web Console provider callback registers or settles a managed
+			// review intent; each handler requires exact owner coordinates and
+			// durable receipt state before accepting the operation.
+			if r.Method == http.MethodPost && (r.URL.Path == managedReviewTimerCallbackPath || r.URL.Path == managedReviewTimerSettlementPath) &&
+				isManagedReviewTimerCallback(p) {
+				next.ServeHTTP(w, r)
+				return
+			}
 			// The workspace gateway may resolve an exact target turn for a
 			// human-owned run. Each handler checks the conversation and run.
 			if r.Method == http.MethodPost && (r.URL.Path == "/api/v1/browser/pane/resolve" || r.URL.Path == "/api/v1/browser/pane/sessions" ||
@@ -415,6 +435,11 @@ func AgentOperationMiddleware(next http.Handler) http.Handler {
 		}
 		http.Error(w, "agent authority does not include global management or approval; run review (run approve, run reject), an investigation's approved recommendations and the workspace sandbox's review result are operator decisions with no agent grant, answered in Agent Manager or the operator's decision inbox", http.StatusForbidden)
 	})
+}
+
+func isManagedReviewTimerCallback(principal identity.Principal) bool {
+	source, err := ManagedReviewTimerCallbackRole.Source(principal)
+	return err == nil && source == "web-console"
 }
 
 func isBrowserEvidenceAuthorizationRoute(r *http.Request) bool {

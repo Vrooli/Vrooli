@@ -52,8 +52,13 @@ function buildProfile(profile: ProfileFormData): AgentProfile {
     networkAccess: networkAccessToProto(profile.networkAccess ?? "localhost"),
     allowedPaths: profile.allowedPaths ?? [],
     deniedPaths: profile.deniedPaths ?? [],
-    features: profile.features?.enableBrowser
-      ? create(FeatureFlagsSchema, { enableBrowser: true })
+    features: profile.features?.browserCapability || profile.features?.enableBrowser
+      ? create(FeatureFlagsSchema, {
+          enableBrowser: profile.features?.enableBrowser ?? false,
+          browserCapabilityJson: profile.features?.browserCapability
+            ? JSON.stringify(profile.features.browserCapability)
+            : "",
+        })
       : undefined,
     extraFlags: profile.extraFlags
       ? Object.fromEntries(

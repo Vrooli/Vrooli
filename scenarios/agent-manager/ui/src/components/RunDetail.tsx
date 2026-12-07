@@ -294,7 +294,10 @@ export function RunDetail({
           <Tabs
             mode="controlled"
             active={activeTab}
-            onChange={(tab) => { if (isRunTab(tab)) setActiveTab(tab); }}
+            onChange={(selection) => {
+              const tab = typeof selection === "string" ? selection : selection.id;
+              if (isRunTab(tab)) setActiveTab(tab);
+            }}
             ariaLabel="Run sections"
             testId="run-detail-tabs"
             className="flex h-full min-h-0 flex-1 flex-col overflow-hidden [&_[data-rcl-tab-panel]]:min-h-0 [&_[data-rcl-tab-panel]]:flex-1"

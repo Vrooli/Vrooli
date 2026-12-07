@@ -300,16 +300,44 @@ func TestClientMaintainsInteractiveSessionContract(t *testing.T) {
 func TestCreateSessionTransfersTypedNativeLaunchMetadata(t *testing.T) {
 	sessions := &sessionTestServer{}
 	client := newWebConsoleTestClient(t, sessions, &terminalTestServer{})
+	persisted := ""
 	params := CreateSessionParams{
 		AgentType: "codex", LaunchMode: "codex_app_server",
 		LaunchDescriptorJSON: `{"agent":"codex","launchMode":"codex_app_server"}`,
 		WorkingDir:           "/workspace/goal", DisplayLabel: "interactive goal",
+		ManagedResearchReview: true,
+		PersistManagedReviewCreateFingerprint: func(_ context.Context, fingerprint string) error {
+			if sessions.created != nil {
+				t.Fatal("Create was submitted before its fingerprint was persisted")
+			}
+			persisted = fingerprint
+			return nil
+		},
 	}
 	if _, err := client.CreateSession(t.Context(), params); err != nil {
 		t.Fatal(err)
 	}
+	if len(persisted) != 64 {
+		t.Fatalf("persisted fingerprint = %q, want SHA-256 digest", persisted)
+	}
 	if sessions.created.GetAgentType() != params.AgentType || sessions.created.GetLaunchMode() != params.LaunchMode || sessions.created.GetLaunchDescriptorJson() != params.LaunchDescriptorJSON || sessions.created.GetWorkingDir() != params.WorkingDir {
 		t.Fatalf("typed create metadata = %+v", sessions.created)
+	}
+	if got := sessions.created.GetManagedToolProfile(); got != sessionsv1.ManagedToolProfile_MANAGED_TOOL_PROFILE_RESEARCH_REVIEW_REGISTRATION {
+		t.Fatalf("managed tool profile = %v", got)
+	}
+}
+
+func TestManagedReviewCreateFailsClosedWithoutDurableFingerprintAdmission(t *testing.T) {
+	sessions := &sessionTestServer{}
+	client := newWebConsoleTestClient(t, sessions, &terminalTestServer{})
+	params := CreateSessionParams{ManagedResearchReview: true}
+	if _, err := client.CreateSession(t.Context(), params); err == nil || sessions.created != nil {
+		t.Fatalf("Create without durable fingerprint admission: created=%v err=%v", sessions.created, err)
+	}
+	params.PersistManagedReviewCreateFingerprint = func(context.Context, string) error { return context.DeadlineExceeded }
+	if _, err := client.CreateSession(t.Context(), params); err == nil || sessions.created != nil {
+		t.Fatalf("Create after refused fingerprint persistence: created=%v err=%v", sessions.created, err)
 	}
 }
 

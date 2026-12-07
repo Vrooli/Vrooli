@@ -85,7 +85,7 @@ test("ProfilesPage normalizes and submits a reusable profile configuration", asy
   await waitFor(() => assert.deepEqual(createProfile.mock.calls[0]?.[0], {
     name: "  Investigation Operator  ", profileKey: "investigate", description: "Finds reliability regressions",
     roleRef: "code.default", maxTurns: 35, sandboxMode: "protected", networkAccess: "localhost",
-    timeoutMinutes: 50, effort: "high", features: { enableBrowser: false }, extraFlags: {},
+    timeoutMinutes: 50, effort: "high", features: {}, extraFlags: {},
   }));
   assert.equal(screen.queryByRole("heading", { name: "Create New Profile" }), null);
 });
@@ -143,11 +143,16 @@ test("ProfilesPage lets an operator search, filter, sort, and reset the profile 
 });
 
 test("ProfilesPage preserves detailed policy settings when editing a linked profile", async () => {
+  const browserCapability = {
+    enabled: true as const, mode: "managed" as const,
+    permissions: { profileId: "bas-profile-1", level: "act" as const, allowedOrigins: ["https://example.test"], requireApprovalFor: ["control"] as ("control")[], view: true, control: true },
+    budget: { sessionMinutes: 45, actions: 250, bytes: 8388608 },
+  };
   const profile = {
     id: "linked-profile", name: "Constrained investigator", profileKey: "constrained",
     description: "Uses an explicit policy envelope", roleRef: "investigate.default", maxTurns: 42,
     networkAccess: 3, allowedTools: ["read", "search"], deniedTools: ["shell"],
-    timeout: { seconds: 2700n, nanos: 0 }, effort: "xhigh", features: { enableBrowser: true },
+    timeout: { seconds: 2700n, nanos: 0 }, effort: "xhigh", features: { enableBrowser: false, browserCapabilityJson: JSON.stringify(browserCapability) },
     extraFlags: { codex: { flags: ["--full-auto"] } }, sandboxConfig: { mode: 2 },
   } as never;
   const update = vi.fn().mockResolvedValue(profile);
@@ -159,15 +164,37 @@ test("ProfilesPage preserves detailed policy settings when editing a linked prof
   assert.equal((screen.getByLabelText("Max Turns") as HTMLInputElement).value, "42");
   assert.equal((screen.getByLabelText("Timeout (minutes)") as HTMLInputElement).value, "45");
   assert.equal((screen.getByLabelText("Reasoning Effort") as HTMLSelectElement).value, "xhigh");
-  assert.equal((screen.getByLabelText("Request browser automation when the resolved runner supports it") as HTMLInputElement).checked, true);
+  assert.equal((screen.getByLabelText("Enable BAS browser session access") as HTMLInputElement).checked, true);
+  assert.equal(screen.getByText("bas-profile-1").tagName, "CODE");
+  assert.ok(screen.getByText(/Managed fresh session \(implemented; live BAS qualification required\)/));
+  assert.equal(screen.queryByText(/Remote session/), null);
+  assert.equal((screen.getByLabelText("Browser permission level") as HTMLSelectElement).value, "act");
+  assert.equal((screen.getByLabelText(/Require approval for browser actions/) as HTMLInputElement).checked, true);
+  assert.equal((screen.getByLabelText("Browser data limit MiB") as HTMLInputElement).value, "8");
+  fireEvent.change(screen.getByLabelText("Browser data limit MiB"), { target: { value: "12.5" } });
 
   fireEvent.click(screen.getByRole("button", { name: "Update Profile" }));
   await waitFor(() => assert.deepEqual(update.mock.calls[0], ["linked-profile", {
     name: "Constrained investigator", profileKey: "constrained", description: "Uses an explicit policy envelope",
     roleRef: "investigate.default", maxTurns: 42, sandboxMode: "protected", networkAccess: "full",
     allowedTools: ["read", "search"], deniedTools: ["shell"], timeoutMinutes: 45, effort: "xhigh",
-    features: { enableBrowser: true }, extraFlags: { codex: ["--full-auto"] },
+    features: { enableBrowser: false, browserCapability: { ...browserCapability, budget: { ...browserCapability.budget, bytes: 13_107_200 } } }, extraFlags: { codex: ["--full-auto"] },
   }]));
+});
+
+test("ProfilesPage identifies a saved remote browser mode as unsupported", async () => {
+  const profile = {
+    id: "legacy-remote", name: "Legacy remote profile", roleRef: "browser.agent",
+    features: { browserCapabilityJson: JSON.stringify({
+      enabled: true, mode: "remote", permissions: { profileId: "bas-profile", level: "observe", allowedOrigins: ["https://example.test"], view: true, control: false },
+      budget: { sessionMinutes: 10, actions: 20, bytes: 1024 },
+    }) },
+  } as never;
+  renderProfiles({ profiles: [profile] }, ["/profiles?profileId=legacy-remote"]);
+  await waitFor(() => assert.equal(screen.getAllByText("Legacy remote profile").length, 2));
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  assert.ok(screen.getByText("Remote session (unsupported by BAS)"));
+  assert.equal(screen.queryByRole("option", { name: /Remote/ }), null);
 });
 
 test("ProfilesPage applies form policy controls and can reset a role filter", async () => {
@@ -189,11 +216,33 @@ test("ProfilesPage applies form policy controls and can reset a role filter", as
   fireEvent.change(screen.getByLabelText("Name *"), { target: { value: "Browser reviewer" } });
   fireEvent.change(screen.getByLabelText("Sandbox Mode"), { target: { value: "off" } });
   fireEvent.change(screen.getByLabelText("Network Access"), { target: { value: "full" } });
-  fireEvent.click(screen.getByLabelText("Request browser automation when the resolved runner supports it"));
+  fireEvent.click(screen.getByLabelText("Enable BAS browser session access"));
+  const browserScopeHint = screen.getByText(/Use exact origins by default/);
+  assert.match(browserScopeHint.textContent ?? "", /https:\/\/\*.*any HTTPS host/);
+  assert.match(browserScopeHint.textContent ?? "", /http:\/\/\*.*any HTTP host/);
+  assert.ok(screen.getByText(/Managed fresh session \(implemented; live BAS qualification required\)/));
+  assert.equal((screen.getByLabelText("Allowed browser origins") as HTMLTextAreaElement).value, "");
+  const generatedPermissionRef = screen.getByText(/^am-browser-/).textContent;
+  assert.ok(generatedPermissionRef);
+  assert.equal(screen.queryByLabelText("Saved BAS permission profile ID"), null);
+  fireEvent.change(screen.getByLabelText("Allowed browser origins"), { target: { value: "https://*\nhttps://portal.example.test" } });
+  fireEvent.change(screen.getByLabelText("Browser session minutes"), { target: { value: "20" } });
+  fireEvent.change(screen.getByLabelText("Browser permission level"), { target: { value: "act" } });
+  fireEvent.click(screen.getByLabelText("Allow browser actions"));
+  fireEvent.click(screen.getByLabelText(/Require approval for browser actions/));
+  assert.equal((screen.getByLabelText(/Require approval for browser actions/) as HTMLInputElement).checked, true);
+  fireEvent.click(screen.getByLabelText("Allow browser actions"));
+  assert.equal((screen.getByLabelText(/Require approval for browser actions/) as HTMLInputElement).checked, false, "disabling control clears its approval requirement");
+  fireEvent.click(screen.getByLabelText("Allow browser actions"));
+  fireEvent.click(screen.getByLabelText(/Require approval for browser actions/));
+  assert.equal((screen.getByLabelText(/Require approval for browser actions/) as HTMLInputElement).checked, true);
   fireEvent.click(screen.getByRole("button", { name: "Create Profile" }));
   await waitFor(() => expect(create.mock.calls[0]?.[0]).toEqual(expect.objectContaining({
     name: "Browser reviewer", roleRef: "review.default", sandboxMode: "off", networkAccess: "full",
-    features: { enableBrowser: true },
+    features: { browserCapability: {
+      enabled: true, mode: "managed", permissions: { profileId: generatedPermissionRef, level: "act", allowedOrigins: ["https://*", "https://portal.example.test"], requireApprovalFor: ["control"], view: true, control: true },
+      budget: { sessionMinutes: 20, actions: 100, bytes: 4194304 },
+    } },
   })));
 
   fireEvent.click(screen.getByRole("button", { name: "Filter and sort options" }));

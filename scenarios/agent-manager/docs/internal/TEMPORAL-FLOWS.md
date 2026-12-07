@@ -210,6 +210,13 @@ An explicit wake or stop also ends the wait. The timer is a prompt to inspect
 evidence, not a claim about research progress, a worker-health monitor, or an
 enforced research cutoff.
 
+For a managed Codex interactive run, park pauses the provider goal and the
+timer delivers a review turn to the same thread. The review turn can park
+again with a fresh deadline while the provider goal stays paused. A timed
+review does not reactivate the provider goal. The provider's automatic status
+mutation can also resume a human pause, so a timer receipt carries no
+authority to make that change.
+
 This mechanism requires a run eligible for Agent Manager park/wake. It does not
 make attached or externally owned native sessions parkable or provide a
 durable timer for them; supervisors should use available host facilities and

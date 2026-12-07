@@ -28,6 +28,15 @@ management for the source and run creation for the replacement. These settings
 do not revoke existing direct-lineage task and run permissions or change sandbox
 review behavior.
 
+An operator can temporarily suspend one enabled operation approval from this
+panel. The override applies only to that verified-agent operation, starts when
+created, expires automatically after the chosen 1–1,440 minutes, and can be
+cleared early. It is persisted in `operationApprovals.temporaryBypassUntil`.
+The endpoint accepts `durationMinutes: 0` to clear the selected override.
+Identity, scope, ownership, budgets, capability checks, and human-only decisions
+remain enforced. This control changes the extra API approval requirement only;
+runner prompts and browser permissions retain their own settings.
+
 Every adjustable threshold in agent-manager lives in a single `config.Levers` struct (`internal/config/levers.go`). New durations, counts, or buffer sizes are added here — never as hard-coded literals scattered through source. This is the **only home for adjustable thresholds**, per the architecture's invariant 4.
 
 The struct splits into fourteen sections; jump to the one that controls the behavior you're tuning.

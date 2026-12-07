@@ -9,10 +9,12 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/vrooli/cli-core/cliapp"
+	"github.com/vrooli/cli-core/harnesscontract"
 	"github.com/vrooli/vrooli/internal/cliout"
 	"github.com/vrooli/vrooli/resources/ollama/cli/internal/ensure"
 	"github.com/vrooli/vrooli/resources/ollama/cli/internal/policy"
@@ -105,8 +107,8 @@ func Commands(h *Handlers) cliapp.SubcommandGroup {
 			},
 			{
 				Name:        "probe-tools",
-				Description: "Run a live tool-call smoke against a model or role",
-				Usage:       "resource-ollama models probe-tools (--model <ref> | --role <role>) [--json]",
+				Description: "Run the deterministic tool suite (call, arguments, result use, error reporting, no silent retry)",
+				Usage:       "resource-ollama models probe-tools (--model <ref> | --role <role>) [--write-evidence <path>] [--json]",
 				Run:         h.ProbeTools,
 			},
 			{
@@ -208,6 +210,7 @@ func (h *Handlers) ProbeTools(args []string) error {
 	fs.SetOutput(h.Stderr)
 	model := fs.String("model", "", "Model reference to probe")
 	role := fs.String("role", "", "Role to resolve and probe")
+	evidencePath := fs.String("write-evidence", "", "Merge the measured verdict into a harness evidence document")
 	asJSON := fs.Bool("json", false, "Emit JSON result")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -251,6 +254,12 @@ func (h *Handlers) ProbeTools(args []string) error {
 		return policy.AuthorizeLocalInferenceArtifact(h.GetEnv, *role, ref, digest)
 	}
 	res, probeErr := ProbeTools(context.Background(), daemon, ref, authorize)
+	if strings.TrimSpace(*evidencePath) != "" {
+		digest, _ := CurrentModelDigest(context.Background(), daemon, ref)
+		if err := writeToolEvidence(*evidencePath, digest, res); err != nil {
+			return err
+		}
+	}
 	if *asJSON {
 		if probeErr != nil && res.Error == "" {
 			res.Error = probeErr.Error()
@@ -258,7 +267,7 @@ func (h *Handlers) ProbeTools(args []string) error {
 		if err := writeJSON(h.Stdout, res); err != nil {
 			return err
 		}
-		if !res.SupportsTools || !res.SupportsMultiTurnTools {
+		if !res.Passed {
 			return errQuietFail
 		}
 		return nil
@@ -266,13 +275,63 @@ func (h *Handlers) ProbeTools(args []string) error {
 	if probeErr != nil {
 		return probeErr
 	}
-	if _, err := fmt.Fprintf(h.Stdout, "%s supports_tools=%t — %s\n", res.Model, res.SupportsTools, res.Evidence); err != nil {
+	if _, err := fmt.Fprintf(h.Stdout, "%s passed=%t — %s\n", res.Model, res.Passed, res.Evidence); err != nil {
 		return err
 	}
-	if !res.SupportsTools || !res.SupportsMultiTurnTools {
+	if !res.Passed {
 		return errQuietFail
 	}
 	return nil
+}
+
+// writeToolEvidence merges one measured verdict into the durable evidence
+// document. A failed probe is still written: absence of a record must mean "not
+// measured", while a failed record must remain visible as a refusal.
+func writeToolEvidence(path, digest string, res ToolProbeResult) error {
+	path = strings.TrimSpace(path)
+	if path == "" {
+		return nil
+	}
+	evidence := &harnesscontract.Evidence{SchemaVersion: harnesscontract.SchemaVersion, Models: map[string]harnesscontract.ModelEvidence{}}
+	if existing, err := harnesscontract.LoadEvidence(path); err == nil {
+		evidence = existing
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+	probes := make(map[string]harnesscontract.ProbeResult, len(res.Checks))
+	for _, check := range res.Checks {
+		previous, ok := probes[check.ID]
+		if ok && !previous.Pass {
+			continue
+		}
+		probes[check.ID] = harnesscontract.ProbeResult{Pass: check.Pass, Detail: check.Detail}
+	}
+	evidence.Record(res.SuiteVersion, res.Model, harnesscontract.ModelEvidence{
+		Harness:    "opencode",
+		Digest:     digest,
+		ObservedAt: time.Now().UTC(),
+		Probes:     probes,
+	})
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(evidence, "", "  ")
+	if err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".harness-evidence-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	if _, err := tmp.Write(append(data, '\n')); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
 }
 
 func (h *Handlers) ProbeVision(args []string) error {

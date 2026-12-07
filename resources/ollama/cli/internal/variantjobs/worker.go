@@ -312,6 +312,11 @@ func RunQuantize(ctx context.Context, jobID string, deps WorkerDeps) (result Rec
 		cancel()
 		return Record{}, fmt.Errorf("start pinned llama-quantize: %w", err)
 	}
+	// The producer now owns durable state. Settlement after it stops must not
+	// depend on the request context, which an interruption cancels by
+	// definition: a canceled settlement would leave the job unrecoverable.
+	settleCtx, settleCancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer settleCancel()
 	mayRelease = false
 	if err := VerifyManagedToolPin(step.Tool, deps.ResourceDataDir); err != nil {
 		cancel()
@@ -339,7 +344,7 @@ func RunQuantize(ctx context.Context, jobID string, deps WorkerDeps) (result Rec
 		return Record{}, errors.Join(err, stopErr)
 	}
 	next.ProcessID, next.ProcessStart = child.PID(), child.Incarnation()
-	if err := deps.Store.CompareAndSwap(ctx, record.Version, next); err != nil {
+	if err := deps.Store.CompareAndSwap(settleCtx, record.Version, next); err != nil {
 		cancel()
 		stopErr := child.Stop(context.Background())
 		return Record{}, errors.Join(err, stopErr)
@@ -378,9 +383,7 @@ func RunQuantize(ctx context.Context, jobID string, deps WorkerDeps) (result Rec
 		waitErr = errors.Join(waitErr, fmt.Errorf("variant admission heartbeat failed: %w", e))
 	default:
 	}
-	stopCtx, stopCancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer stopCancel()
-	if err := child.VerifyStopped(stopCtx); err != nil {
+	if err := child.VerifyStopped(settleCtx); err != nil {
 		return Record{}, fmt.Errorf("quantizer stop could not be verified; retaining worker receipts and admission: %w", err)
 	}
 
@@ -398,7 +401,7 @@ func RunQuantize(ctx context.Context, jobID string, deps WorkerDeps) (result Rec
 		if measureErr != nil {
 			return Record{}, errors.Join(fmt.Errorf("quantizer interrupted: %w", waitErr), measureErr)
 		}
-		disk, settleErr := admission.Complete(ctx, diskSamples)
+		disk, settleErr := admission.Complete(settleCtx, diskSamples)
 		if settleErr != nil || disk.Status != "completed" {
 			return Record{}, errors.Join(fmt.Errorf("quantizer interrupted: %w", waitErr), errors.New("interrupted variant DiskJob could not be completed"), settleErr)
 		}
@@ -410,13 +413,13 @@ func RunQuantize(ctx context.Context, jobID string, deps WorkerDeps) (result Rec
 		}
 		settledRecord, advanceErr := record.Advance(StateInterrupted, "quantizer-stopped-for-recovery", stopPath, stopSHA, stoppedAt)
 		if advanceErr == nil {
-			advanceErr = deps.Store.CompareAndSwap(ctx, record.Version, settledRecord)
+			advanceErr = deps.Store.CompareAndSwap(settleCtx, record.Version, settledRecord)
 		}
 		if advanceErr != nil {
 			return Record{}, errors.Join(fmt.Errorf("quantizer failed: %w", waitErr), advanceErr)
 		}
 		mayRelease = true
-		if err := admission.Release(context.WithoutCancel(ctx)); err != nil {
+		if err := admission.Release(settleCtx); err != nil {
 			return Record{}, errors.Join(fmt.Errorf("quantizer interrupted: %w", waitErr), fmt.Errorf("release settled host claims: %w", err))
 		}
 		settled = true
@@ -463,7 +466,7 @@ func RunQuantize(ctx context.Context, jobID string, deps WorkerDeps) (result Rec
 	if err != nil {
 		return Record{}, err
 	}
-	disk, err := admission.Complete(ctx, diskSamples)
+	disk, err := admission.Complete(settleCtx, diskSamples)
 	if err != nil {
 		return Record{}, fmt.Errorf("complete measured variant DiskJob after verified process stop: %w", err)
 	}
@@ -477,7 +480,7 @@ func RunQuantize(ctx context.Context, jobID string, deps WorkerDeps) (result Rec
 	if err != nil {
 		return Record{}, err
 	}
-	current, err := deps.Store.Load(ctx, jobID)
+	current, err := deps.Store.Load(settleCtx, jobID)
 	if err != nil {
 		return Record{}, err
 	}
@@ -485,17 +488,17 @@ func RunQuantize(ctx context.Context, jobID string, deps WorkerDeps) (result Rec
 	if err != nil {
 		return Record{}, err
 	}
-	if err := deps.Store.CompareAndSwap(ctx, record.Version, current); err != nil {
+	if err := deps.Store.CompareAndSwap(settleCtx, record.Version, current); err != nil {
 		return Record{}, err
 	}
 	verified, err := current.Advance(StateVerified, "all-transform-outputs-verified", finalizePath, finalSHA, stoppedAt)
 	if err != nil {
 		return Record{}, err
 	}
-	if err := deps.Store.CompareAndSwap(ctx, current.Version, verified); err != nil {
+	if err := deps.Store.CompareAndSwap(settleCtx, current.Version, verified); err != nil {
 		return Record{}, err
 	}
-	if err := admission.Release(ctx); err != nil {
+	if err := admission.Release(settleCtx); err != nil {
 		return Record{}, fmt.Errorf("release completed variant worker host claims: %w", err)
 	}
 	mayRelease = false

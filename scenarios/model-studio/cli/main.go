@@ -14,10 +14,10 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"os/exec"
-	"strconv"
 	"strings"
 	"time"
+
+	vroolicli "github.com/vrooli/vrooli-cli-go"
 )
 
 func main() {
@@ -71,8 +71,8 @@ Environment:
   MODEL_STUDIO_API_URL   API base override
   API_PORT               Port override
 
-When neither is set, model-studio asks vrooli scenario port model-studio for
-the assigned port and falls back to 17555.
+When neither is set, model-studio asks vrooli scenario port model-studio
+API_PORT for the assigned port and falls back to 17555.
 
 Examples:
   model-studio report
@@ -260,34 +260,21 @@ func requestTo(w io.Writer, method, path string, body []byte, raw bool) error {
 	return err
 }
 
-// discoverScenarioPort is a seam for tests. In production it reads the
-// control-plane assignment through the supported scenario port command.
+var scenarioPortClient = vroolicli.New(vroolicli.WithTimeout(2 * time.Second))
+
+// discoverScenarioPort is a seam for tests. In production it uses the shared
+// typed client for the control-plane assignment.
 var discoverScenarioPort = func() string {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	// #nosec G204 -- the executable and scenario name are constants.
-	output, err := exec.CommandContext(ctx, "vrooli", "scenario", "port", "model-studio", "--json").Output()
+	resp, err := scenarioPortClient.ScenarioPort(ctx, "model-studio", "API_PORT")
 	if err != nil {
 		return ""
 	}
-	return parseScenarioPort(output)
-}
-
-func parseScenarioPort(output []byte) string {
-	var payload struct {
-		Ports []struct {
-			Port int `json:"port"`
-		} `json:"ports"`
-	}
-	if err := json.Unmarshal(output, &payload); err != nil {
+	if !resp.GetSuccess() || resp.GetPort() <= 0 {
 		return ""
 	}
-	for _, port := range payload.Ports {
-		if port.Port > 0 {
-			return strconv.Itoa(port.Port)
-		}
-	}
-	return ""
+	return fmt.Sprint(resp.GetPort())
 }
 
 func baseURL() string {

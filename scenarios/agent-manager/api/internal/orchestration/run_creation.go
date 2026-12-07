@@ -48,6 +48,8 @@ func validateEffectiveRunInput(task *domain.Task, prompt string) error {
 }
 
 func (o *Orchestrator) CreateRun(ctx context.Context, req CreateRunRequest) (*domain.Run, error) {
+	req.researchDispatchStart = nil
+	req.researchDispatchTask = nil
 	// Public caller projections and environment labels are not workflow authority.
 	req.workflowIdentity = nil
 	for key := range req.Environment {
@@ -319,6 +321,9 @@ func (f *createRunFlow) loadTask(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if expected := f.req.researchDispatchTask; expected != nil && !sameResearchDispatchTask(task, expected) {
+		return domain.NewValidationError("task", "reserved research dispatch task changed before run admission")
+	}
 	taskCopy := *task
 	f.expectedTaskSnapshot = taskCopy
 	task = &taskCopy
@@ -505,6 +510,15 @@ func (f *createRunFlow) applySpawnPolicy() error {
 // validateAdmission checks the resolved sandbox, containment, input and scope
 // path against the policy-required minimum.
 func (f *createRunFlow) validateAdmission() error {
+	if f.req.researchDispatchStart != nil {
+		actual := &domain.Run{ExecutionMode: f.req.ExecutionMode, ResolvedConfig: f.resolvedConfig, SandboxConfig: f.sandboxConfig, RunMode: f.runMode}
+		selected, err := f.o.runners.Get(domain.RunnerTypeCodex)
+		if err != nil || selected == nil || f.req.ExecutionMode != domain.ExecutionModeInteractive ||
+			f.resolvedConfig.RunnerType != domain.RunnerTypeCodex ||
+			nativeObjectiveFor(actual, selected.Capabilities()) != f.req.Until {
+			return domain.NewValidationError("execution_mode", "research dispatch requires the exact native Codex goal without fallback")
+		}
+	}
 	// Revalidate after spawn preferences: selecting another mode must not
 	// discard a runtime write policy inherited from the owner profile.
 	if err := validateSandboxConfig(f.sandboxConfig); err != nil {
@@ -1035,7 +1049,11 @@ func (f *createRunFlow) dispatch(ctx context.Context, imageAttachments []runner.
 				o.recoverPanickedRun(ctx, run, failure)
 			})
 			executionRunCopy := executionRun
-			o.executeRun(admission.Context(), &executionRunCopy, task, profile, f.userMessage, f.systemPrompt, f.existingSandboxWorkDir, imageAttachments, req.Environment, started)
+			executionCtx := admission.Context()
+			if req.researchDispatchStart != nil {
+				executionCtx = context.WithValue(executionCtx, researchDispatchStartKey{}, req.researchDispatchStart)
+			}
+			o.executeRun(executionCtx, &executionRunCopy, task, profile, f.userMessage, f.systemPrompt, f.existingSandboxWorkDir, imageAttachments, req.Environment, started)
 		},
 		OnPanic: func(failure obs.PanicFailure) {
 			o.recoverPanickedRun(ctx, run, failure)

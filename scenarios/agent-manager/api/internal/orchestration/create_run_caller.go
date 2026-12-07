@@ -164,7 +164,10 @@ func (o *Orchestrator) authenticateBaselineRunCreate(ctx context.Context, req *C
 		return false, nil
 	}
 	settings, err := o.GetOrchestrationSettings(ctx)
-	if err != nil || settings == nil || settings.OperationApprovals.RunCreation {
+	if err != nil || settings == nil {
+		return false, nil
+	}
+	if required, known := settings.OperationApprovals.RequiresApproval("run.create"); !known || required {
 		return false, nil
 	}
 	if !scopecatalog.Resolve(p.Scopes, "agent-manager:write") {
@@ -320,6 +323,12 @@ func approvedRunCreationScopes(tokenScopes []string) ([]string, bool) {
 func (o *Orchestrator) revalidateCreateRunCaller(ctx context.Context, req CreateRunRequest) error {
 	if req.caller == nil {
 		return nil
+	}
+	if req.caller.Kind == researchDispatchCallerKind {
+		if req.researchDispatchStart == nil {
+			return domain.NewValidationErrorWithCode("authorization", "research dispatch owner check is unavailable", domain.ErrCodePolicyScope)
+		}
+		return req.researchDispatchStart(ctx)
 	}
 	fresh := req
 	fresh.caller = nil

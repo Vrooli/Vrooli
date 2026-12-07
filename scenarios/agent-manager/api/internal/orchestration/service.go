@@ -82,8 +82,11 @@ type Orchestrator struct {
 	tokenCaps *tokenCapEnforcer
 	// goalHomeParks reads goal homes for the orchestrator park policy; nil
 	// disables the policy.
-	goalHomeParks   GoalHomeParkSource
-	deliveryEfforts *supervision.EffortService
+	goalHomeParks               GoalHomeParkSource
+	deliveryEfforts             *supervision.EffortService
+	managedReviewScheduleReader interface {
+		GetRetainedReview(context.Context, string) (domain.ManagedReviewSchedule, error)
+	}
 
 	// terminalAccounting remembers which ended standalone runs have settled
 	// terminal usage, so the reconcile sweep revisits only runs that still owe it.
@@ -898,6 +901,14 @@ func (o *Orchestrator) SetReconciler(r *Reconciler) {
 // must be built once the orchestrator exists — mirroring SetReconciler.
 func (o *Orchestrator) SetAwaitRegistry(r *AwaitRegistry) {
 	o.awaitRegistry = r
+}
+
+// SetManagedReviewScheduleReader installs Research Desk's source-owned retained
+// schedule reader for the managed review timer outbox.
+func (o *Orchestrator) SetManagedReviewScheduleReader(reader interface {
+	GetRetainedReview(context.Context, string) (domain.ManagedReviewSchedule, error)
+}) {
+	o.managedReviewScheduleReader = reader
 }
 
 // SetWorkflowNudger wires the completion-nudge queue. The nudger's drive

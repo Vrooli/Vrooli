@@ -116,6 +116,57 @@ disk-job receipt.
 Model files live in `${RESOURCE_DATA_DIR}/models` and persist across managed
 service restarts.
 
+### Binding and projecting local models
+
+Pulling weights is not the same as making a model usable. The gateway requires a
+rights disposition and a `runtime_identity` bound to the live Ollama digest.
+Use the reviewed tool instead of hand-editing `model-policy.json`:
+
+```bash
+python3 resources/ollama/tools/bind_model_identity.py \
+  --model <name> --license <SPDX> \
+  --license-url <pinned URL> --license-revision <40-or-64-hex> \
+  --lineage upstream_model:<identity>:<rev> --dry-run
+```
+
+It reads the live digest, writes atomically, validates with
+`resource-ollama policy models`, and rolls back on failure.
+
+OpenCode configuration is projected from the policy, not hand-patched:
+
+```bash
+resource-opencode config ensure          # project + reconcile the operator config
+resource-opencode harness conformance    # verify no patch agents and every exposed local model is measured
+```
+
+`config ensure` is the only writer. It derives the `ollama` provider from the
+policy, exposes only roles whose **required capabilities** include `tools`
+(the model's own declared capabilities are not role authority), and creates
+the compact local agent only when the selected model is admitted by measured
+evidence. Chat-only models are not projected at all: every entry in the
+OpenCode provider is selectable by the default coding agent, so a chat model
+there is an agent trap. Use `resource-ollama gateway chat --role <chat-role>`
+for local conversation.
+
+A local model is admitted only after it passes the deterministic tool suite:
+
+```bash
+resource-ollama models probe-tools --model <model> \
+  --write-evidence "$HOME/.vrooli/state/harness/evidence.json"
+```
+
+Evidence is bound to the live digest and expires. Absence of evidence fails
+closed, so a fresh host uses the cloud default until the local model is
+measured. `resource-opencode harness admit --role code.local --model <model>`
+explains a refusal. Keep `~/.config/opencode/opencode.json` a symlink to the
+canonical `~/.config/vrooli/resources/opencode/opencode.json`, so there is one
+source of truth. OpenCode loads agent changes at service start; restart it
+after applying.
+
+The executable contract (state machines, error taxonomy, context and cache
+economics) lives in `packages/cli-core/harnesscontract/contract.json` and is
+documented in [HARNESS-CONTRACT.md](../../opencode/docs/HARNESS-CONTRACT.md).
+
 ### Storage identity and attribution
 
 Use `resource-ollama models inventory --json` as the authoritative model census.

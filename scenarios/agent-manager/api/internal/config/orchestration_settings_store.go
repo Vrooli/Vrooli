@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 )
 
 // OrchestrationSettingsStore provides thread-safe access to orchestration
@@ -64,11 +65,12 @@ func NewOrchestrationSettingsStore(path string) (*OrchestrationSettingsStore, er
 func (s *OrchestrationSettingsStore) Get() OrchestrationSettings {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return s.settings
+	return cloneOrchestrationSettings(s.settings)
 }
 
 // Update validates, persists atomically, and updates the in-memory settings.
 func (s *OrchestrationSettingsStore) Update(settings OrchestrationSettings) error {
+	settings = cloneOrchestrationSettings(settings)
 	if err := settings.Validate(); err != nil {
 		return err
 	}
@@ -77,8 +79,27 @@ func (s *OrchestrationSettingsStore) Update(settings OrchestrationSettings) erro
 	if err := s.writeToDisk(settings); err != nil {
 		return err
 	}
-	s.settings = settings
+	s.settings = cloneOrchestrationSettings(settings)
 	return nil
+}
+
+// SetTemporaryOperationApprovalBypass atomically updates one operation's
+// expiry so it cannot overwrite another settings change made concurrently.
+func (s *OrchestrationSettingsStore) SetTemporaryOperationApprovalBypass(operation string, now time.Time, duration time.Duration) (OrchestrationSettings, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	settings := cloneOrchestrationSettings(s.settings)
+	if err := settings.OperationApprovals.SetTemporaryBypass(operation, now, duration); err != nil {
+		return OrchestrationSettings{}, err
+	}
+	if err := settings.Validate(); err != nil {
+		return OrchestrationSettings{}, err
+	}
+	if err := s.writeToDisk(settings); err != nil {
+		return OrchestrationSettings{}, err
+	}
+	s.settings = cloneOrchestrationSettings(settings)
+	return cloneOrchestrationSettings(settings), nil
 }
 
 // Reset restores default settings to disk and memory.
@@ -125,6 +146,17 @@ func (s *OrchestrationSettingsStore) writeToDisk(settings OrchestrationSettings)
 		return NewInvalid("orchestrationSettings", "failed to rename temp file", err)
 	}
 	return nil
+}
+
+func cloneOrchestrationSettings(settings OrchestrationSettings) OrchestrationSettings {
+	if settings.OperationApprovals.TemporaryBypassUntil != nil {
+		copy := make(map[string]time.Time, len(settings.OperationApprovals.TemporaryBypassUntil))
+		for operation, until := range settings.OperationApprovals.TemporaryBypassUntil {
+			copy[operation] = until
+		}
+		settings.OperationApprovals.TemporaryBypassUntil = copy
+	}
+	return settings
 }
 
 // ResolveOrchestrationSettingsPath uses an explicit file override or canonical

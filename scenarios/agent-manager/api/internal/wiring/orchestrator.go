@@ -12,6 +12,7 @@ import (
 	"agent-manager/internal/adapters/artifact"
 	"agent-manager/internal/adapters/database"
 	"agent-manager/internal/adapters/event"
+	"agent-manager/internal/adapters/researchdesk"
 	"agent-manager/internal/adapters/runner"
 	"agent-manager/internal/adapters/sandbox"
 	"agent-manager/internal/adapters/webconsole"
@@ -259,6 +260,7 @@ func NewOrchestratorWithTerminalEvents(db *database.DB, hub *handlers.WebSocketH
 		opts = append(opts, orchestration.WithApprovalEventPublisher(receiptsClient))
 	}
 	orch := orchestration.New(repos.Profiles, repos.Tasks, repos.Runs, opts...)
+	orch.SetManagedReviewScheduleReader(researchdesk.NewReviewReader())
 	actionAuthorizer.orchestrator = orch
 	orch.SetDurabilityEvidenceReader(durabilitysource.NewSwarmEvidenceClient())
 

@@ -116,6 +116,14 @@ test("profile and run forms preserve explicit false feature flags and fall back 
       sandboxMode: "unexpected" as never,
       networkAccess: "unexpected" as never,
     });
+    await profiles.result.current.createProfile({
+      name: "Browser bounded",
+      roleRef: "browser.agent",
+      features: { browserCapability: {
+        enabled: true, mode: "managed", permissions: { profileId: "bas-profile", level: "observe", allowedOrigins: ["https://example.test"], view: true, control: false },
+        budget: { sessionMinutes: 20, actions: 40, bytes: 1048576 },
+      } },
+    });
     await runs.result.current.createRun({
       taskId: "task-1",
       agentProfileId: "profile-1",
@@ -131,6 +139,11 @@ test("profile and run forms preserve explicit false feature flags and fall back 
   const runBody = String(fetch.mock.calls.find(([url, init]) => String(url).endsWith("/runs") && (init as RequestInit)?.method === "POST")?.[1]?.body);
   assert.doesNotMatch(profileBody, /enable_browser/);
   assert.match(profileBody, /"network_access":"NETWORK_ACCESS_LOCALHOST"/);
+  const browserProfileBody = JSON.parse(String(fetch.mock.calls.filter(([url, init]) => String(url).endsWith("/profiles") && (init as RequestInit)?.method === "POST")[1]?.[1]?.body)) as { profile: { features: { browser_capability_json: string } } };
+  assert.deepEqual(JSON.parse(browserProfileBody.profile.features.browser_capability_json), {
+    enabled: true, mode: "managed", permissions: { profileId: "bas-profile", level: "observe", allowedOrigins: ["https://example.test"], view: true, control: false },
+    budget: { sessionMinutes: 20, actions: 40, bytes: 1048576 },
+  });
   assert.match(runBody, /"allowed_tools":\["Read"\]/);
   assert.doesNotMatch(runBody, /clear_allowed_tools|clear_allowed_paths/);
   // Proto JSON elides explicit default values, while retaining the feature and

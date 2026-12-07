@@ -34,6 +34,14 @@ const (
 	keySmallModel   = "small_model"
 	keyInstructions = "instructions"
 	keyProvider     = "provider"
+	keyAgent        = "agent"
+	keyDefaultAgent = "default_agent"
+	localAgentID    = "local"
+
+	// derivedAgentPrefix marks agents written by an older projection. They are
+	// removed on the next write because a chat-only agent still receives the
+	// coding agent's tool schemas.
+	derivedAgentPrefix = "Chat-only projection for "
 
 	schemaURL        = "https://opencode.ai/config.json"
 	ollamaProviderID = "ollama"
@@ -67,6 +75,15 @@ const (
 	// projected into OpenCode, so a large policy value cannot force a local
 	// runtime past the host-fit ceiling.
 	maxProjectedContext = 32768
+
+	// runnerLoadOptions are the Ollama request options that decide whether a
+	// loaded runner can be reused. resource-ollama's runtime profile owns them
+	// for every caller (its activity edge replaces caller copies), so a
+	// projected model entry must never pin them: a stale value either restarts
+	// the shared runner or asks for a shape the host cannot hold. Keep this in
+	// sync with request_load_options in
+	// resources/ollama/cli/internal/runtimeprofile/profile.json.
+	runnerLoadOptions = "num_ctx,num_batch,num_gpu,main_gpu,use_mmap,num_thread"
 )
 
 // Sampling carries the resolved, clamped sampling triple for the local model.
@@ -85,6 +102,7 @@ type OllamaProvider struct {
 	ChatModel  string
 	SmallModel string
 	NumCtx     int
+	MaxOutput  int
 	Sampling   Sampling
 	// PolicyModels lists identities owned by the current Ollama role policy,
 	// including roles currently denied by rights. Replacing these entries on
@@ -96,6 +114,18 @@ type OllamaProvider struct {
 	ExtraModels []LocalModel
 }
 
+// LocalAgent describes the managed compact primary agent projected for local
+// models. Its prompt, steps and tool map come from a declared harness-contract
+// profile, so the projection is data rather than a hand-written patch.
+type LocalAgent struct {
+	Model       string
+	Description string
+	Mode        string
+	Prompt      string
+	Steps       int
+	Tools       map[string]bool
+}
+
 // LocalModel is one non-default local model projected into the provider block.
 type LocalModel struct {
 	Model     string
@@ -105,12 +135,6 @@ type LocalModel struct {
 }
 
 // Inputs is the fully-decided render request (decisions made in ensure.go).
-type GoProvider struct {
-	BaseURL    string
-	ChatModel  string
-	SmallModel string
-}
-
 type Inputs struct {
 	// Active model selection (provider/model). Empty Provider leaves model
 	// management to the merge/repoint flags below.
@@ -122,18 +146,17 @@ type Inputs struct {
 	// model/small_model are filled but existing values are preserved.
 	Repoint bool
 
-	// LegacyChatTarget/LegacyCompletionTarget migrate the retired
-	// openrouter/qwen3-coder slugs to the current default when present.
-	MigrateLegacy bool
-	LegacyTargets []string // slugs to rewrite (e.g. openrouter/qwen3-coder, openrouter/qwen/qwen3-coder)
-	LegacyChat    string
-	LegacySmall   string
-
 	// Ollama, when non-nil, writes/refreshes the local provider block.
 	Ollama *OllamaProvider
 
-	// Go, when non-nil, writes/refreshes the OpenCode Go provider block.
-	Go *GoProvider
+	// LocalAgent, when non-nil, projects the managed compact primary agent and
+	// makes it OpenCode's default. A nil value removes both, so switching to a
+	// hosted model restores OpenCode's normal agent prompt.
+	LocalAgent *LocalAgent
+
+	// EnableGo, when true, writes/refreshes the OpenCode Go provider block.
+	// Its model catalog is built into OpenCode, so only the endpoint is managed.
+	EnableGo bool
 
 	// OpenAIProviders writes or refreshes additional OpenAI-compatible
 	// provider blocks. This is the seam for OrcaRouter, abliteration, and any
@@ -181,10 +204,6 @@ func Render(existing []byte, in Inputs) ([]byte, error) {
 		top[keyInstructions] = mustRaw([]string{"AGENTS.md"})
 	}
 
-	if in.MigrateLegacy {
-		migrateLegacy(top, in)
-	}
-
 	// model / small_model management.
 	if in.Provider != "" {
 		desiredModel := in.Provider + "/" + in.ChatModel
@@ -208,7 +227,11 @@ func Render(existing []byte, in Inputs) ([]byte, error) {
 		}
 	}
 
-	if in.Go != nil {
+	if err := writeLocalAgent(top, in.LocalAgent); err != nil {
+		return nil, err
+	}
+
+	if in.EnableGo {
 		if err := writeGoProvider(top); err != nil {
 			return nil, err
 		}
@@ -220,20 +243,105 @@ func Render(existing []byte, in Inputs) ([]byte, error) {
 		}
 	}
 
+	pruneDerivedAgents(top)
+
 	return marshalDoc(top)
 }
 
-func migrateLegacy(top map[string]json.RawMessage, in Inputs) {
-	legacy := make(map[string]bool, len(in.LegacyTargets))
-	for _, s := range in.LegacyTargets {
-		legacy[s] = true
+// pruneDerivedAgents removes agents an older projection wrote into the
+// `agents` map. Chat belongs to the model gateway, not to an OpenCode agent:
+// every entry in that map inherits the coding agent's tool schemas. The
+// description prefix is the projection's marker; operator agents are untouched.
+func pruneDerivedAgents(top map[string]json.RawMessage) {
+	for _, key := range []string{"agent", "agents"} {
+		pruneDerivedAgentMap(top, key)
 	}
-	if cur := rawString(top[keyModel]); legacy[cur] && in.LegacyChat != "" {
-		top[keyModel] = mustRaw(in.LegacyChat)
+}
+
+func pruneDerivedAgentMap(top map[string]json.RawMessage, key string) {
+	raw, ok := top[key]
+	if !ok || len(raw) == 0 {
+		return
 	}
-	if cur := rawString(top[keySmallModel]); legacy[cur] && in.LegacySmall != "" {
-		top[keySmallModel] = mustRaw(in.LegacySmall)
+	agents := map[string]json.RawMessage{}
+	if err := json.Unmarshal(raw, &agents); err != nil {
+		return
 	}
+	changed := false
+	for name, entry := range agents {
+		var fields struct {
+			Description string `json:"description"`
+		}
+		if err := json.Unmarshal(entry, &fields); err != nil {
+			continue
+		}
+		if strings.HasPrefix(strings.TrimSpace(fields.Description), derivedAgentPrefix) {
+			delete(agents, name)
+			changed = true
+		}
+	}
+	if !changed {
+		return
+	}
+	if len(agents) == 0 {
+		delete(top, key)
+		return
+	}
+	top[key] = mustRaw(agents)
+}
+
+// writeLocalAgent projects or removes the managed compact primary agent.
+//
+// The agent id is reserved for this resource. Removing it (and the default
+// pointer) when no local model is selected restores OpenCode's normal prompt, so
+// a hosted model never inherits the compressed local profile.
+func writeLocalAgent(top map[string]json.RawMessage, want *LocalAgent) error {
+	agents := map[string]json.RawMessage{}
+	if raw, ok := top[keyAgent]; ok && len(raw) > 0 && !bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
+		if err := json.Unmarshal(raw, &agents); err != nil {
+			return fmt.Errorf("parse agent block: %w", err)
+		}
+	}
+
+	if want == nil || strings.TrimSpace(want.Model) == "" {
+		delete(agents, localAgentID)
+		if rawString(top[keyDefaultAgent]) == localAgentID {
+			delete(top, keyDefaultAgent)
+		}
+		if len(agents) == 0 {
+			delete(top, keyAgent)
+		} else {
+			top[keyAgent] = mustRaw(agents)
+		}
+		return nil
+	}
+
+	model := strings.TrimSpace(want.Model)
+	if !strings.HasPrefix(model, ollamaProviderID+"/") {
+		return fmt.Errorf("local agent model %q must belong to the %s provider", model, ollamaProviderID)
+	}
+	if strings.TrimSpace(want.Prompt) == "" || want.Steps <= 0 || len(want.Tools) == 0 {
+		return fmt.Errorf("local agent profile is incomplete; declare it in the harness contract")
+	}
+	mode := strings.TrimSpace(want.Mode)
+	if mode == "" {
+		mode = "primary"
+	}
+	description := strings.TrimSpace(want.Description)
+	if description == "" {
+		description = "Compact primary agent for local models. Keeps the prompt inside the local runner window."
+	}
+	agents[localAgentID] = mustRaw(map[string]any{
+		"description": description,
+		"mode":        mode,
+		"model":       model,
+		"prompt":      want.Prompt,
+		"steps":       want.Steps,
+		"tools":       want.Tools,
+	})
+	top[keyAgent] = mustRaw(agents)
+	top[keyDefaultAgent] = mustRaw(localAgentID)
+	return nil
 }
 
 // writeOllamaProvider merges the native local provider block into provider.ollama,
@@ -279,12 +387,12 @@ func writeOllamaProvider(top map[string]json.RawMessage, op *OllamaProvider) err
 			delete(modelsMap, model)
 		}
 	}
-	entry := ollamaModelEntry(op.NumCtx, op.Sampling, 0)
+	entry := ollamaModelEntry(op.NumCtx, op.MaxOutput, op.Sampling)
 	if model := strings.TrimSpace(op.ChatModel); model != "" {
-		modelsMap[model] = entry
+		modelsMap[model] = mergeModelEntry(modelsMap[model], entry)
 	}
 	if op.SmallModel != "" {
-		modelsMap[op.SmallModel] = entry
+		modelsMap[op.SmallModel] = mergeModelEntry(modelsMap[op.SmallModel], entry)
 	}
 	for _, extra := range op.ExtraModels {
 		model := strings.TrimSpace(extra.Model)
@@ -298,7 +406,7 @@ func writeOllamaProvider(top map[string]json.RawMessage, op *OllamaProvider) err
 		if numCtx > maxProjectedContext {
 			numCtx = maxProjectedContext
 		}
-		generated := ollamaModelEntry(numCtx, extra.Sampling, extra.MaxOutput)
+		generated := ollamaModelEntry(numCtx, extra.MaxOutput, extra.Sampling)
 		modelsMap[model] = mergeModelEntry(modelsMap[model], generated)
 	}
 	ollama["models"] = mustRaw(modelsMap)
@@ -345,6 +453,25 @@ func SelectOllamaModel(data []byte, model string) ([]byte, error) {
 	}
 	top[keyModel] = mustRaw(ollamaProviderID + "/" + model)
 	top[keySmallModel] = mustRaw(ollamaProviderID + "/" + model)
+	// Keep the managed local agent bound to the model that is now selected. The
+	// agent block itself is owned by Ensure; this only rebinds it so a later
+	// selection cannot run the compact prompt against a stale model.
+	if raw, ok := top[keyAgent]; ok && len(raw) > 0 {
+		agents := map[string]json.RawMessage{}
+		if err := json.Unmarshal(raw, &agents); err != nil {
+			return nil, fmt.Errorf("parse agent block: %w", err)
+		}
+		if local, ok := agents[localAgentID]; ok && len(local) > 0 {
+			entry := map[string]json.RawMessage{}
+			if err := json.Unmarshal(local, &entry); err != nil {
+				return nil, fmt.Errorf("parse local agent: %w", err)
+			}
+			entry["model"] = mustRaw(ollamaProviderID + "/" + model)
+			agents[localAgentID] = mustRaw(entry)
+			top[keyAgent] = mustRaw(agents)
+			top[keyDefaultAgent] = mustRaw(localAgentID)
+		}
+	}
 	return marshalDoc(top)
 }
 
@@ -472,13 +599,34 @@ func writeOpenAIProvider(top map[string]json.RawMessage, provider OpenAIProvider
 }
 
 // ollamaModelEntry builds one models[<model>] entry: nested
-// options.options.{sampling} (the native provider reads
+// options.options.{sampling,num_predict} (the native provider reads
 // providerOptions.ollama.options.*) plus a matching limit budget. It never
 // writes runner load options such as the context size: resource-ollama's
 // runtime profile applies them to every caller (and its activity edge strips
 // caller copies), because a differing value restarts the shared runner.
-func ollamaModelEntry(numCtx int, sampling Sampling, maxOutput int) json.RawMessage {
-	inner := map[string]json.RawMessage{}
+//
+// num_predict is written because the AI SDK provider sends the output budget as
+// max_output_tokens, which Ollama ignores. Without num_predict a local model
+// generates until the runner window is full, which pushes the prompt past the
+// window and makes Ollama shift (silently discard) its head, including the
+// system prompt. The projected limit.output and the runtime cap must agree.
+func ollamaModelEntry(numCtx, maxOutput int, sampling Sampling) json.RawMessage {
+	if numCtx <= 0 {
+		numCtx = 1
+	}
+	if numCtx > maxProjectedContext {
+		numCtx = maxProjectedContext
+	}
+	half := numCtx / 2
+	if maxOutput <= 0 || maxOutput > half {
+		maxOutput = half
+	}
+	if maxOutput < 1 {
+		maxOutput = 1
+	}
+	inner := map[string]json.RawMessage{
+		"num_predict": mustRaw(maxOutput),
+	}
 	if sampling.Temperature != nil {
 		inner["temperature"] = mustRaw(*sampling.Temperature)
 	}
@@ -488,25 +636,20 @@ func ollamaModelEntry(numCtx int, sampling Sampling, maxOutput int) json.RawMess
 	if sampling.TopK != nil {
 		inner["top_k"] = mustRaw(*sampling.TopK)
 	}
-	half := numCtx / 2
-	if maxOutput <= 0 || maxOutput > half {
-		maxOutput = half
-	}
-	if maxOutput < 1 {
-		maxOutput = 1
-	}
 	entry := map[string]json.RawMessage{
-		"limit": mustRaw(map[string]int{"context": numCtx, "output": maxOutput}),
-	}
-	if len(inner) > 0 {
-		entry["options"] = mustRaw(map[string]json.RawMessage{"options": mustRaw(inner)})
+		"limit":   mustRaw(map[string]int{"context": numCtx, "output": maxOutput}),
+		"options": mustRaw(map[string]json.RawMessage{"options": mustRaw(inner)}),
 	}
 	return mustRaw(entry)
 }
 
 // mergeModelEntry preserves unmanaged keys (for example an operator-supplied
-// display name) while replacing the fields this writer owns.
+// display name and provider options) while replacing the fields this writer
+// owns. The two `options` layers are merged rather than replaced so an operator
+// extra survives, and runner load options are removed from the result because
+// the runtime profile is their only owner.
 func mergeModelEntry(existing, generated json.RawMessage) json.RawMessage {
+	generated = stripModelRunnerLoadOptions(generated)
 	if len(existing) == 0 {
 		return generated
 	}
@@ -519,16 +662,107 @@ func mergeModelEntry(existing, generated json.RawMessage) json.RawMessage {
 		return generated
 	}
 	for key, value := range generatedMap {
+		if key == "options" {
+			merged[key] = mergeModelOptions(merged[key], value)
+			continue
+		}
 		merged[key] = value
 	}
 	return mustRaw(merged)
 }
 
-// DefaultPayload renders a fresh config (no existing file). Mirrors the former
-// opencode::default_config_payload plus the local provider block when ollama
-// inputs are supplied.
-func DefaultPayload(in Inputs) ([]byte, error) {
-	return Render(nil, in)
+// mergeModelOptions deep-merges provider options (including the nested
+// options.options layer the native Ollama provider reads). Generated values win;
+// operator keys survive; runner load options are always dropped.
+func mergeModelOptions(existing, generated json.RawMessage) json.RawMessage {
+	if len(bytes.TrimSpace(existing)) == 0 {
+		return generated
+	}
+	var oldOuter, newOuter map[string]json.RawMessage
+	if json.Unmarshal(existing, &oldOuter) != nil || json.Unmarshal(generated, &newOuter) != nil {
+		return generated
+	}
+	for key, value := range newOuter {
+		if key != "options" {
+			oldOuter[key] = value
+			continue
+		}
+		oldOuter[key] = mergeInnerModelOptions(oldOuter[key], value)
+	}
+	return mustRaw(stripModelRunnerLoadOptions(mustRaw(oldOuter)))
+}
+
+func mergeInnerModelOptions(existing, generated json.RawMessage) json.RawMessage {
+	var oldInner, newInner map[string]json.RawMessage
+	if json.Unmarshal(existing, &oldInner) != nil || json.Unmarshal(generated, &newInner) != nil {
+		return generated
+	}
+	for key, value := range newInner {
+		oldInner[key] = value
+	}
+	return mustRaw(oldInner)
+}
+
+// stripModelRunnerLoadOptions removes runner load options from a model entry's
+// provider options, including the nested options.options layer the native
+// Ollama provider reads. It returns the input unchanged when nothing is
+// present so an idempotent render stays byte-identical.
+func stripModelRunnerLoadOptions(raw json.RawMessage) json.RawMessage {
+	if len(bytes.TrimSpace(raw)) == 0 {
+		return raw
+	}
+	var entry map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &entry); err != nil {
+		return raw
+	}
+	changed := false
+	if providerOptions, ok := entry["options"]; ok && len(bytes.TrimSpace(providerOptions)) > 0 {
+		var outer map[string]json.RawMessage
+		if err := json.Unmarshal(providerOptions, &outer); err == nil {
+			if nested, ok := outer["options"]; ok && len(bytes.TrimSpace(nested)) > 0 {
+				var inner map[string]json.RawMessage
+				if err := json.Unmarshal(nested, &inner); err == nil {
+					if removeRunnerLoadOptions(inner) {
+						if len(inner) == 0 {
+							delete(outer, "options")
+						} else {
+							outer["options"] = mustRaw(inner)
+						}
+						changed = true
+					}
+				}
+			}
+			if removeRunnerLoadOptions(outer) {
+				changed = true
+			}
+			if changed {
+				if len(outer) == 0 {
+					delete(entry, "options")
+				} else {
+					entry["options"] = mustRaw(outer)
+				}
+			}
+		}
+	}
+	if !changed {
+		return raw
+	}
+	return mustRaw(entry)
+}
+
+func removeRunnerLoadOptions(options map[string]json.RawMessage) bool {
+	changed := false
+	for _, name := range strings.Split(runnerLoadOptions, ",") {
+		name = strings.TrimSpace(name)
+		if name == "" {
+			continue
+		}
+		if _, ok := options[name]; ok {
+			delete(options, name)
+			changed = true
+		}
+	}
+	return changed
 }
 
 // marshalDoc emits deterministic, uniformly-indented JSON (Go map marshaling

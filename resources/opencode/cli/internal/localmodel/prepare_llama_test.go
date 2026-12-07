@@ -10,9 +10,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/vrooli/cli-core/harnesscontract"
 )
 
 const llamaTestRuntimeSHA256 = "c5c66a8e0b553a1f884d768f6ae7caeb24bc6d50317f205f301e5c8b763ace59"
@@ -90,6 +93,7 @@ func TestPrepareLlamaCPPRejectsHealthyEndpointWithWrongModelAndPreservesSelectio
 
 func TestPrepareLlamaCPPCommitsOnlyAfterExactIdentityAndStructuredToolProbe(t *testing.T) {
 	role, model := "code.local", "sensenova-loop-9b-q4_k_m"
+	installLlamaEvidence(t, model)
 	requests := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -376,4 +380,31 @@ func containsString(values []string, want string) bool {
 		}
 	}
 	return false
+}
+
+func installLlamaEvidence(t *testing.T, model string) {
+	t.Helper()
+	contract, err := harnesscontract.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	probes := map[string]harnesscontract.ProbeResult{}
+	for _, id := range contract.RequiredProbes() {
+		probes[id] = harnesscontract.ProbeResult{Pass: true, Detail: "test fixture"}
+	}
+	evidence := &harnesscontract.Evidence{SchemaVersion: harnesscontract.SchemaVersion, Models: map[string]harnesscontract.ModelEvidence{}}
+	evidence.Record(contract.ProbeSuite.Version, model, harnesscontract.ModelEvidence{
+		Harness:    contract.Harness.ID,
+		ObservedAt: time.Now().UTC(),
+		Probes:     probes,
+	})
+	path := filepath.Join(t.TempDir(), "evidence.json")
+	data, err := json.Marshal(evidence)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(harnesscontract.EvidenceConfigEnv, path)
 }

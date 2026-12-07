@@ -874,11 +874,32 @@ func (h *transcriptIndexHost) ReplaceRecall(ctx context.Context, store transcrip
 // never written) or absent for a copy merged into its lineage's run. A run with
 // no summaries keeps the usage its events carry.
 func (o *Orchestrator) summaryUsageEvents(ctx context.Context, run *domain.Run, events []*domain.RunEvent) []*domain.RunEvent {
+	rows, _ := o.transcriptUsage(ctx, run)
+	return replaceUsageWithSummary(events, rows)
+}
+
+func (o *Orchestrator) transcriptUsage(ctx context.Context, run *domain.Run) ([]transcriptindex.UsageRow, error) {
 	if o.transcriptIndex == nil || run == nil || run.ExecutionMode.Normalized() != domain.ExecutionModeImported {
-		return events
+		return nil, nil
 	}
-	rows, err := o.transcriptIndex.store.TranscriptUsageForRun(ctx, run.ID.String())
-	if err != nil || len(rows) == 0 {
+	return o.transcriptIndex.store.TranscriptUsageForRun(ctx, run.ID.String())
+}
+
+func (o *Orchestrator) transcriptUsageBatch(ctx context.Context, runs map[uuid.UUID]*domain.Run) (map[string][]transcriptindex.UsageRow, error) {
+	if o.transcriptIndex == nil {
+		return nil, nil
+	}
+	var ids []string
+	for id, run := range runs {
+		if run != nil && run.ExecutionMode.Normalized() == domain.ExecutionModeImported {
+			ids = append(ids, id.String())
+		}
+	}
+	return o.transcriptIndex.store.TranscriptUsageForRuns(ctx, ids)
+}
+
+func replaceUsageWithSummary(events []*domain.RunEvent, rows []transcriptindex.UsageRow) []*domain.RunEvent {
+	if len(rows) == 0 {
 		return events
 	}
 	kept := make([]*domain.RunEvent, 0, len(events)+len(rows))

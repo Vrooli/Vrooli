@@ -68,6 +68,35 @@ func TestOperationApprovalsApplyOnlyToConfiguredVerifiedAgents(t *testing.T) {
 	}
 }
 
+func TestTemporaryApprovalBypassAppliesOnlyBeforeItsExpiry(t *testing.T) {
+	owner := "owner-1"
+	principal := identity.Principal{Kind: identity.ActorAgent, Subject: "run-1", Owner: owner, Verified: true, Scopes: []string{"agent-manager:write"}}
+	for _, tc := range []struct {
+		name      string
+		expiry    time.Time
+		wantAllow bool
+	}{
+		{name: "active", expiry: time.Now().Add(time.Hour), wantAllow: true},
+		{name: "expired", expiry: time.Now().Add(-time.Second), wantAllow: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			settings := config.DefaultOrchestrationSettings()
+			settings.OperationApprovals.RunCreation = true
+			settings.OperationApprovals.TemporaryBypassUntil = map[string]time.Time{"run.create": tc.expiry}
+			fixture := operationSettingsFixture{settings: settings}
+			var got error
+			h := OperationApprovalMiddleware(fixture)(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+				_, got = authn.RequireOperation(r.Context(), "agent-manager:write", "run.create", RunCreationTarget)
+			}))
+			req := httptest.NewRequest(http.MethodPost, "/", nil)
+			h.ServeHTTP(httptest.NewRecorder(), req.WithContext(identity.WithPrincipal(req.Context(), principal)))
+			if (got == nil) != tc.wantAllow {
+				t.Fatalf("allowed=%v want=%v error=%v", got == nil, tc.wantAllow, got)
+			}
+		})
+	}
+}
+
 func TestOperationApprovalSettingControlsTaskCreation(t *testing.T) {
 	_, router := setupTestHandler(t)
 	principal := identity.Principal{Kind: identity.ActorAgent, Subject: "agent-1", Owner: "owner-1", Verified: true, Scopes: []string{"agent-manager:write"}}

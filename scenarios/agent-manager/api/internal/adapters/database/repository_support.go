@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"agent-manager/internal/domain"
@@ -193,7 +194,15 @@ func (i *idempotencyRow) toDomain() *domain.IdempotencyRecord {
 
 const idempotencyColumns = `key, status, entity_id, entity_type, created_at, expires_at, response`
 
+func reservedOwnerIdempotencyKey(key string) bool {
+	return strings.HasPrefix(key, repository.ResearchDispatchReservationPrefix) ||
+		strings.HasPrefix(key, repository.ManagedReviewTimerIntentPrefix)
+}
+
 func (r *idempotencyRepository) Check(ctx context.Context, key string) (*domain.IdempotencyRecord, error) {
+	if reservedOwnerIdempotencyKey(key) {
+		return nil, fmt.Errorf("idempotency key uses a reserved owner namespace")
+	}
 	query := fmt.Sprintf("SELECT %s FROM idempotency_records WHERE key = ? AND expires_at > ?", idempotencyColumns)
 	var row idempotencyRow
 	if err := r.db.GetContext(ctx, &row, query, key, SQLiteTime(time.Now().UTC())); err != nil {
@@ -209,6 +218,9 @@ func (r *idempotencyRepository) Check(ctx context.Context, key string) (*domain.
 // may have reached a runner before their caller lost the response, so timeout
 // is not proof that it is safe to submit the same input again.
 func (r *idempotencyRepository) CheckContinuation(ctx context.Context, key string) (*domain.IdempotencyRecord, error) {
+	if reservedOwnerIdempotencyKey(key) {
+		return nil, fmt.Errorf("idempotency key uses a reserved owner namespace")
+	}
 	query := fmt.Sprintf("SELECT %s FROM idempotency_records WHERE key = ?", idempotencyColumns)
 	var row idempotencyRow
 	if err := r.db.GetContext(ctx, &row, query, key); err != nil {
@@ -221,6 +233,9 @@ func (r *idempotencyRepository) CheckContinuation(ctx context.Context, key strin
 }
 
 func (r *idempotencyRepository) ReserveContinuation(ctx context.Context, key string, runID uuid.UUID, requestHash []byte, ttl time.Duration) (*domain.IdempotencyRecord, bool, error) {
+	if reservedOwnerIdempotencyKey(key) {
+		return nil, false, fmt.Errorf("idempotency key uses a reserved owner namespace")
+	}
 	now := time.Now().UTC()
 	row := struct {
 		Key        string     `db:"key"`
@@ -312,6 +327,9 @@ func (r *idempotencyRepository) FailContinuation(ctx context.Context, key string
 }
 
 func (r *idempotencyRepository) Reserve(ctx context.Context, key string, ttl time.Duration) (*domain.IdempotencyRecord, error) {
+	if reservedOwnerIdempotencyKey(key) {
+		return nil, fmt.Errorf("idempotency key uses a reserved owner namespace")
+	}
 	now := time.Now()
 	record := &domain.IdempotencyRecord{
 		Key:       key,
@@ -336,7 +354,7 @@ func (r *idempotencyRepository) Reserve(ctx context.Context, key string, ttl tim
 			response = NULL
 		WHERE (idempotency_records.expires_at <= excluded.created_at
 		   OR idempotency_records.status = 'failed')
-		  AND COALESCE(idempotency_records.entity_type, '') != 'Continuation'`
+			AND COALESCE(idempotency_records.entity_type, '') NOT IN ('Continuation', 'ResearchDispatch', 'ManagedReviewTimerIntent')`
 
 	row := struct {
 		Key       string     `db:"key"`
@@ -361,7 +379,7 @@ func (r *idempotencyRepository) Reserve(ctx context.Context, key string, ttl tim
 }
 
 func (r *idempotencyRepository) Complete(ctx context.Context, key string, entityID uuid.UUID, entityType string, response []byte) error {
-	query := `UPDATE idempotency_records SET status = ?, entity_id = ?, entity_type = ?, response = ? WHERE key = ? AND COALESCE(entity_type, '') != 'Continuation'`
+	query := `UPDATE idempotency_records SET status = ?, entity_id = ?, entity_type = ?, response = ? WHERE key = ? AND COALESCE(entity_type, '') NOT IN ('Continuation', 'ResearchDispatch', 'ManagedReviewTimerIntent')`
 	result, err := r.db.ExecContext(ctx, query, string(domain.IdempotencyStatusComplete), entityID, entityType, response, key)
 	if err != nil {
 		return wrapDBError("complete_idempotency", "IdempotencyRecord", key, err)
@@ -375,7 +393,7 @@ func (r *idempotencyRepository) Complete(ctx context.Context, key string, entity
 }
 
 func (r *idempotencyRepository) Fail(ctx context.Context, key string) error {
-	query := `UPDATE idempotency_records SET status = ? WHERE key = ? AND COALESCE(entity_type, '') != 'Continuation'`
+	query := `UPDATE idempotency_records SET status = ? WHERE key = ? AND COALESCE(entity_type, '') NOT IN ('Continuation', 'ResearchDispatch', 'ManagedReviewTimerIntent')`
 	_, err := r.db.ExecContext(ctx, query, string(domain.IdempotencyStatusFailed), key)
 	if err != nil {
 		return wrapDBError("fail_idempotency", "IdempotencyRecord", key, err)
@@ -385,7 +403,7 @@ func (r *idempotencyRepository) Fail(ctx context.Context, key string) error {
 
 func (r *idempotencyRepository) CleanupExpired(ctx context.Context) (int, error) {
 	query := `DELETE FROM idempotency_records WHERE expires_at < ?
-		AND COALESCE(entity_type, '') != 'Continuation'`
+		AND COALESCE(entity_type, '') NOT IN ('Continuation', 'ResearchDispatch', 'ManagedReviewTimerIntent')`
 	result, err := r.db.ExecContext(ctx, query, SQLiteTime(time.Now().UTC()))
 	if err != nil {
 		return 0, wrapDBError("cleanup_idempotency", "IdempotencyRecord", "", err)

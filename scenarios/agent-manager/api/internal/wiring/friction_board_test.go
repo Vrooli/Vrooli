@@ -2,6 +2,7 @@ package wiring
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -21,7 +22,7 @@ func (r *recordedObservations) Remember(_ context.Context, observation memorycli
 func TestFrictionReportRemembersEvidenceWithStableReplayKey(t *testing.T) {
 	observations := &recordedObservations{}
 	filer := frictionBugFiler{client: observations}
-	report := usageattribution.FrictionBug{Fingerprint: "fp1", Title: "tool friction (failure): vrooli", Owner: "vrooli", Actual: "it failed.", Description: "evidence", Repro: []string{"run it"}, Context: map[string]string{"owner": "vrooli"}}
+	report := usageattribution.FrictionBug{Fingerprint: "fp1", Title: "tool friction (failure): vrooli", Owner: "vrooli", Actual: "it failed.", Description: "evidence", Repro: []string{"run it"}, RunIDs: []string{"run-a", "run-b"}, Context: map[string]string{"owner": "vrooli"}}
 	for range 2 {
 		if id, err := filer.FileFrictionBug(context.Background(), report); err != nil || id != "mem-1" {
 			t.Fatalf("file = %q, %v", id, err)
@@ -32,6 +33,21 @@ func TestFrictionReportRemembersEvidenceWithStableReplayKey(t *testing.T) {
 		!strings.Contains(got.Text, report.Title) || !strings.Contains(got.Text, report.Actual) || !strings.Contains(got.Evidence, `"owner":"vrooli"`) ||
 		!strings.Contains(got.Evidence, report.Repro[0]) {
 		t.Fatalf("observation = %+v", got)
+	}
+	var evidence struct {
+		Owner              string                `json:"owner"`
+		EvidenceRefs       []frictionEvidenceRef `json:"evidence_refs"`
+		SourceVerification []frictionSourceCheck `json:"source_verification"`
+	}
+	if err := json.Unmarshal([]byte(got.Evidence), &evidence); err != nil {
+		t.Fatalf("decode evidence: %v", err)
+	}
+	if evidence.Owner != "vrooli" || len(evidence.EvidenceRefs) != 2 || len(evidence.SourceVerification) != 2 ||
+		evidence.EvidenceRefs[0] != (frictionEvidenceRef{Kind: "agent-manager-run", ID: "run-a"}) ||
+		evidence.EvidenceRefs[1] != (frictionEvidenceRef{Kind: "agent-manager-run", ID: "run-b"}) ||
+		evidence.SourceVerification[0] != (frictionSourceCheck{RunID: "run-a", Command: "agent-manager run report run-a --facts"}) ||
+		evidence.SourceVerification[1] != (frictionSourceCheck{RunID: "run-b", Command: "agent-manager run report run-b --facts"}) {
+		t.Fatalf("evidence does not preserve exact source runs and owner verification path: %+v", evidence)
 	}
 }
 

@@ -1948,14 +1948,34 @@
       },
       "rights": {
         "artifact_id": "registry.ollama.ai/library/huihui_ai/granite4.1-abliterated:8b",
-        "classification": "unknown",
-        "unverified_reason": "No exact license-source revision and verified source evidence are recorded for this model; do not infer a grant from provider or family labels; local and distributed uses remain refused until reviewed.",
+        "classification": "unrestricted",
+        "evidence": {
+          "observed_at": "2026-12-07",
+          "revision": "1504002f650e656a0a3789d99574df12e3e94ed0",
+          "sha256": "",
+          "url": "https://huggingface.co/ibm-granite/granite-4.1-8b/blob/1504002f650e656a0a3789d99574df12e3e94ed0/README.md"
+        },
+        "license_id": "Apache-2.0",
+        "lineage": [],
+        "obligations": [],
         "review_triggers": [
-          "license_source_revision_added",
-          "artifact_digest_captured",
-          "license_terms_changed",
-          "business_context_changed"
-        ]
+          "license_source_revision_changed",
+          "artifact_revision_changed",
+          "business_context_changed",
+          "use_changed"
+        ],
+        "revision": "ollama-manifest:sha256:4b7d9eae0407925a746a6723b479cc1f780878bdce255c2ee1b669ded31b9f55",
+        "sha256": "4b7d9eae0407925a746a6723b479cc1f780878bdce255c2ee1b669ded31b9f55"
+      },
+      "runtime_identity": {
+        "provider": "ollama",
+        "model": "huihui_ai/granite4.1-abliterated:8b",
+        "artifact_id": "registry.ollama.ai/library/huihui_ai/granite4.1-abliterated:8b",
+        "artifact_revision": "ollama-manifest:sha256:4b7d9eae0407925a746a6723b479cc1f780878bdce255c2ee1b669ded31b9f55",
+        "digest_kind": "ollama_model_contents",
+        "digest": "4b7d9eae0407925a746a6723b479cc1f780878bdce255c2ee1b669ded31b9f55",
+        "source": "ollama /api/tags",
+        "observed_at": "2026-12-07"
       }
     }
   },

@@ -35,6 +35,12 @@ func TestRunCreateGrantGuardUsesExactCanonicalGrantRule(t *testing.T) {
 	}{
 		{name: "approved multi-policy run-create rule", grant: grantFor(true), expires: time.Now().Add(time.Hour), wantAllowed: true},
 		{name: "unrelated agent-manage rule only", grant: grantFor(false), expires: time.Now().Add(time.Hour)},
+		{name: "exact research launch consent cannot create a general run", grant: &requestidentity.OperationGrant{
+			ID: "commission-consent", Policy: "research-management", Approver: "owner-a",
+			Operations: []string{"research.launch", "research.control"},
+			Targets:    []string{"research-desk:commission/timer-proof"},
+			ExpiresAt:  time.Now().Add(time.Hour),
+		}, expires: time.Now().Add(time.Hour)},
 		{name: "expired grant principal", grant: grantFor(true), expires: time.Now().Add(-time.Second)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

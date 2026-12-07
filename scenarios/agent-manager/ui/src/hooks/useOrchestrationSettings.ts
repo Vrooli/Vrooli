@@ -21,6 +21,7 @@ export interface OrchestrationSettings {
     investigation: boolean;
     effortDelivery: boolean;
     effortMetadata: boolean;
+    temporaryBypassUntil?: Record<string, string>;
   };
   healthDetection: {
     heartbeatIntervalSeconds: number;

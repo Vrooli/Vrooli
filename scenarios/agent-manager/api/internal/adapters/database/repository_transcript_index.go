@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"strings"
 	"time"
 
 	"agent-manager/internal/domain"
@@ -871,6 +872,32 @@ func (r *TranscriptIndexRepository) TranscriptUsageForRun(ctx context.Context, r
 	if err := r.db.SelectContext(ctx, &rows, `SELECT * FROM transcript_usage WHERE run_id = ? ORDER BY observed_at, file_key, line_offset, ordinal`, runID); err != nil {
 		return nil, wrapDBError("transcript_usage_for_run", "TranscriptUsage", runID, err)
 	}
+	return decodeTranscriptUsage(rows), nil
+}
+
+func (r *TranscriptIndexRepository) TranscriptUsageForRuns(ctx context.Context, runIDs []string) (map[string][]transcriptindex.UsageRow, error) {
+	out := make(map[string][]transcriptindex.UsageRow, len(runIDs))
+	const batchSize = 500
+	for start := 0; start < len(runIDs); start += batchSize {
+		var rows []transcriptUsageRow
+		ids := runIDs[start:min(start+batchSize, len(runIDs))]
+		args := make([]any, len(ids))
+		for i, id := range ids {
+			args[i] = id
+		}
+		marks := strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")
+		query := "SELECT * FROM transcript_usage WHERE run_id IN (" + marks + ") ORDER BY run_id, observed_at, file_key, line_offset, ordinal"
+		if err := r.db.SelectContext(ctx, &rows, query, args...); err != nil {
+			return nil, wrapDBError("transcript_usage_for_runs", "TranscriptUsage", "batch", err)
+		}
+		for _, row := range decodeTranscriptUsage(rows) {
+			out[row.RunID] = append(out[row.RunID], row)
+		}
+	}
+	return out, nil
+}
+
+func decodeTranscriptUsage(rows []transcriptUsageRow) []transcriptindex.UsageRow {
 	out := make([]transcriptindex.UsageRow, 0, len(rows))
 	for _, row := range rows {
 		usage := transcriptindex.UsageRow{FileKey: row.FileKey, LineOffset: row.LineOffset, Ordinal: row.Ordinal, RunID: row.RunID}
@@ -891,7 +918,7 @@ func (r *TranscriptIndexRepository) TranscriptUsageForRun(ctx context.Context, r
 		_ = json.Unmarshal([]byte(row.ToolKindsJSON), &usage.Facts.ToolKinds)
 		out = append(out, usage)
 	}
-	return out, nil
+	return out
 }
 
 // RecallBytes measures the recall layer on its own rows: the run's retained

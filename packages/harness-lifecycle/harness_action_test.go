@@ -225,6 +225,9 @@ func TestRootOwnedFileInWritableDirectoryNeedsSetup(t *testing.T) {
 	if report.OperatorCommand != NeedsSetupCommand || report.InstallKind != InstallKindRootOwned {
 		t.Fatalf("report = %+v", report)
 	}
+	if report.OperatorCommand != "vrooli setup --include-optional --sudo-mode=ask" {
+		t.Fatalf("operator command = %q, want the in-flow privilege command", report.OperatorCommand)
+	}
 	before, _ := os.ReadFile(f.harness.linkPath())
 	result := f.run(ActionLinkManagedCopy)
 	if result.Success {

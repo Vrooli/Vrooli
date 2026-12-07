@@ -153,6 +153,88 @@ func Prepare(ctx context.Context, role string, hooks Hooks) (receipt Receipt, re
 	}
 }
 
+// SelectInstalled projects and selects a local model that is already installed
+// and locally authorized. It performs no capacity reservation, daemon start, or
+// acquisition: switching between models the host already serves is a config
+// projection, not a provisioning transaction. The full `--role` path remains the
+// owner of anything that must be admitted, started, or downloaded.
+func SelectInstalled(ctx context.Context, model string, hooks Hooks) (Receipt, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	model = strings.TrimSpace(model)
+	receipt := Receipt{Status: "selecting", Role: "installed", Runtime: "ollama", Model: model}
+	if model == "" {
+		return failed(receipt, "validate", errors.New("--model is required"))
+	}
+	if hooks.CommitSelection == nil {
+		return failed(receipt, "select", errors.New("OpenCode local model projection and selection are unavailable"))
+	}
+	if hooks.Runner == nil {
+		hooks.Runner = execRunner{}
+	}
+	installedBytes, err := hooks.Runner.Run(ctx, "resource-ollama", []string{"models", "list", "--json"}, nil)
+	if err != nil {
+		return failed(receipt, "installed-check", err)
+	}
+	var installed struct {
+		Models []string `json:"models"`
+	}
+	if err := json.Unmarshal(installedBytes, &installed); err != nil {
+		return failed(receipt, "installed-check", fmt.Errorf("decode installed Ollama models: %w", err))
+	}
+	if !containsInstalledModel(installed.Models, model) {
+		return failed(receipt, "installed-check", fmt.Errorf("Ollama model %q is not installed; run `resource-opencode local-model select --role <role>` to provision it", model))
+	}
+	rightsBytes, err := hooks.Runner.Run(ctx, "resource-ollama", []string{"policy", "models", "--require-local-inference", "--json"}, nil)
+	if err != nil {
+		return failed(receipt, "rights-check", err)
+	}
+	var rights struct {
+		Models []struct {
+			Model          string `json:"model"`
+			RightsDecision *struct {
+				Status string `json:"status"`
+				Use    string `json:"use"`
+			} `json:"rights_decision"`
+		} `json:"models"`
+	}
+	if err := json.Unmarshal(rightsBytes, &rights); err != nil {
+		return failed(receipt, "rights-check", fmt.Errorf("decode Ollama local-inference decisions: %w", err))
+	}
+	allowed := false
+	for _, entry := range rights.Models {
+		if strings.TrimSpace(entry.Model) != model {
+			continue
+		}
+		if entry.RightsDecision == nil {
+			return failed(receipt, "rights-check", fmt.Errorf("Ollama model %q has no local-inference rights decision", model))
+		}
+		allowed = strings.EqualFold(strings.TrimSpace(entry.RightsDecision.Status), "allowed") &&
+			strings.EqualFold(strings.TrimSpace(entry.RightsDecision.Use), "local_inference")
+		break
+	}
+	if !allowed {
+		return failed(receipt, "rights-check", fmt.Errorf("Ollama model %q is not authorized for local inference", model))
+	}
+	if err := hooks.CommitSelection(ctx, model); err != nil {
+		return failed(receipt, "select", err)
+	}
+	receipt.Status = "ready"
+	receipt.Stage = "ready"
+	receipt.SelectedModel = "ollama/" + model
+	return receipt, nil
+}
+
+func containsInstalledModel(values []string, target string) bool {
+	for _, value := range values {
+		if strings.TrimSpace(value) == target {
+			return true
+		}
+	}
+	return false
+}
+
 func prepareOllama(ctx context.Context, role string, hooks Hooks) (receipt Receipt, returnErr error) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -444,8 +526,8 @@ func Commands(h *Handlers) cliapp.SubcommandGroup {
 		Description: "Prepare and select managed local models for OpenCode",
 		Subcommands: []cliapp.Command{{
 			Name:        "select",
-			Description: "Admit capacity, prepare, verify, and select one managed local runtime role",
-			Usage:       "resource-opencode local-model select --role <policy-role> [--runtime ollama|llama-cpp] [--timeout-seconds <seconds>] [--json]",
+			Description: "Admit capacity, prepare, verify, and select one managed local runtime role, or select an already-installed model",
+			Usage:       "resource-opencode local-model select --role <policy-role> [--runtime ollama|llama-cpp] | --model <ollama-model> [--timeout-seconds <seconds>] [--json]",
 			Run:         h.Select,
 		}},
 	}
@@ -455,6 +537,7 @@ func (h *Handlers) Select(args []string) error {
 	fs := flag.NewFlagSet("local-model select", flag.ContinueOnError)
 	fs.SetOutput(h.Stderr)
 	role := fs.String("role", "", "resource policy role to prepare")
+	model := fs.String("model", "", "already-installed model to select without provisioning")
 	runtimeName := fs.String("runtime", "ollama", "managed runtime: ollama or llama-cpp")
 	timeoutSeconds := fs.Int("timeout-seconds", int(defaultTimeout.Seconds()), "Total operation timeout")
 	asJSON := fs.Bool("json", false, "Emit a machine-readable final receipt")
@@ -464,8 +547,17 @@ func (h *Handlers) Select(args []string) error {
 	if fs.NArg() != 0 {
 		return fmt.Errorf("unexpected arguments: %s", strings.Join(fs.Args(), " "))
 	}
+	if strings.TrimSpace(*role) != "" && strings.TrimSpace(*model) != "" {
+		return errors.New("--role and --model are mutually exclusive")
+	}
+	if strings.TrimSpace(*role) == "" && strings.TrimSpace(*model) == "" {
+		return errors.New("--role or --model is required")
+	}
 	if *runtimeName != "ollama" && *runtimeName != "llama-cpp" {
 		return errors.New("--runtime must be ollama or llama-cpp")
+	}
+	if strings.TrimSpace(*model) != "" && *runtimeName != "ollama" {
+		return errors.New("--model selects an installed Ollama model; use --role for llama-cpp")
 	}
 	if *timeoutSeconds <= 0 {
 		return errors.New("--timeout-seconds must be positive")
@@ -508,7 +600,13 @@ func (h *Handlers) Select(args []string) error {
 	defer stopSignals()
 	ctx, cancel := context.WithTimeout(signalCtx, time.Duration(*timeoutSeconds)*time.Second)
 	defer cancel()
-	receipt, err := Prepare(ctx, *role, h.Hooks)
+	var receipt Receipt
+	var err error
+	if selected := strings.TrimSpace(*model); selected != "" {
+		receipt, err = SelectInstalled(ctx, selected, h.Hooks)
+	} else {
+		receipt, err = Prepare(ctx, *role, h.Hooks)
+	}
 	if *asJSON {
 		if encodeErr := json.NewEncoder(h.Stdout).Encode(receipt); encodeErr != nil {
 			return encodeErr
@@ -518,7 +616,6 @@ func (h *Handlers) Select(args []string) error {
 	}
 	return err
 }
-
 func deadline(ctx context.Context) time.Time {
 	deadline, ok := ctx.Deadline()
 	if !ok {

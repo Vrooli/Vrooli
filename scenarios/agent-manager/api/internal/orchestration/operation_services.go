@@ -148,6 +148,12 @@ type OrchestrationSettingsService interface {
 	ResetOrchestrationSettings(context.Context) error
 }
 
+// TemporaryOperationApprovalBypassService atomically changes one operator
+// approval expiry without replacing unrelated orchestration settings.
+type TemporaryOperationApprovalBypassService interface {
+	SetTemporaryOperationApprovalBypass(context.Context, string, time.Duration) (*agentconfig.OrchestrationSettings, error)
+}
+
 type PathValidationService interface {
 	ValidatePath(context.Context, string, string) (*sandbox.PathValidationResult, error)
 }

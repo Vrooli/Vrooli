@@ -37,7 +37,10 @@ type FrictionBug struct {
 	Fingerprint, Title, Owner, OwnerKind string
 	Actual, Description                  string
 	Repro                                []string
-	Context                              map[string]string
+	// RunIDs are the source-owned records behind the finding. Keep these
+	// separate from prose so the receiving owner can reopen the exact evidence.
+	RunIDs  []string
+	Context map[string]string
 }
 
 // bug describes a tool problem and identifies its owner.
@@ -55,6 +58,7 @@ func (f ToolFinding) bug() FrictionBug {
 		Actual:      f.Description + ".",
 		Description: fmt.Sprintf("Agent Manager's tool friction profile found this %s problem owned by %s (%d calls in %d runs; cost %s). Example commands: %s. Evidence runs: %s.", f.Kind, f.Owner, f.Calls, f.Runs, shareSentences(f.Shares), examples, strings.Join(f.RunIDs, ", ")),
 		Repro:       []string{"Run `agent-manager usage friction`", fmt.Sprintf("Find the tool finding with fingerprint %s", f.Fingerprint), "Run one of its example commands", "Open the evidence runs with `agent-manager run report <run-id> --facts`"},
+		RunIDs:      append([]string(nil), f.RunIDs...),
 		Context:     context,
 	}
 }

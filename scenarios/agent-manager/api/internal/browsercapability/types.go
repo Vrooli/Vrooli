@@ -109,8 +109,10 @@ type Budget struct {
 }
 
 // PermissionProfileSpec is persisted with the run's browser capability. URL
-// scopes are origins, credential references are opaque owner IDs (never key
-// material), and extension IDs are the exact approved inventory.
+// scopes are exact http(s) origins or an explicit `http://*` / `https://*`
+// host wildcard; BAS enforces the resulting scope. Credential references are
+// opaque owner IDs (never key material), and extension IDs are the exact
+// approved inventory.
 type PermissionProfileSpec struct {
 	ProfileID      string             `json:"profileId,omitempty"`
 	ProfileMode    SessionProfileMode `json:"profileMode,omitempty"`
@@ -124,8 +126,10 @@ type PermissionProfileSpec struct {
 	ExtensionInstall bool `json:"extensionInstall,omitempty"`
 	// ExtensionLoad separately authorizes extension load/reload operations. It
 	// is not implied by ExtensionInstall or ExtensionIDs.
-	ExtensionLoad      bool     `json:"extensionLoad,omitempty"`
-	AllowHistory       bool     `json:"allowHistory,omitempty"`
+	ExtensionLoad bool `json:"extensionLoad,omitempty"`
+	AllowHistory  bool `json:"allowHistory,omitempty"`
+	// RequireApprovalFor names permission categories that need a per-action
+	// receipt. `control` leaves reads available and gates browser mutations.
 	RequireApprovalFor []string `json:"requireApprovalFor,omitempty"`
 	// View and Control are explicit Web Console stream grants. False is the
 	// default; BAS must not infer either from Level.
@@ -369,16 +373,50 @@ func (a *Authorizer) now() time.Time {
 
 func validateInitialURL(raw string, allowedOrigins []string) error {
 	parsed, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil || parsed.Scheme == "" || parsed.Host == "" || (!strings.EqualFold(parsed.Scheme, "http") && !strings.EqualFold(parsed.Scheme, "https")) {
+	if err != nil || parsed.Scheme == "" || parsed.Host == "" || parsed.User != nil || (!strings.EqualFold(parsed.Scheme, "http") && !strings.EqualFold(parsed.Scheme, "https")) {
 		return errors.New("browser initial URL must be an absolute http(s) URL")
 	}
 	for _, origin := range allowedOrigins {
-		allowed, err := url.Parse(origin)
-		if err == nil && strings.EqualFold(parsed.Scheme, allowed.Scheme) && strings.EqualFold(parsed.Host, allowed.Host) {
+		allowed, err := parseAllowedOrigin(origin)
+		if err != nil || !strings.EqualFold(parsed.Scheme, allowed.Scheme) {
+			continue
+		}
+		allowedHost := strings.ToLower(allowed.Hostname())
+		if allowedHost != "*" && !strings.EqualFold(parsed.Hostname(), allowedHost) {
+			continue
+		}
+		if allowedHost == "*" && allowed.Port() == "" {
+			return nil
+		}
+		if effectiveOriginPort(parsed) == effectiveOriginPort(allowed) {
 			return nil
 		}
 	}
 	return errors.New("browser initial URL is outside the granted origin scope")
+}
+
+func parseAllowedOrigin(raw string) (*url.URL, error) {
+	allowed, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || allowed == nil || allowed.Host == "" || allowed.User != nil ||
+		(!strings.EqualFold(allowed.Scheme, "http") && !strings.EqualFold(allowed.Scheme, "https")) ||
+		(allowed.Path != "" && allowed.Path != "/") || allowed.RawQuery != "" || allowed.Fragment != "" {
+		return nil, fmt.Errorf("browser allowed origin %q must be an http(s) origin or an explicit http(s) wildcard origin", raw)
+	}
+	host := allowed.Hostname()
+	if host == "" || (host != "*" && strings.Contains(host, "*")) {
+		return nil, fmt.Errorf("browser allowed origin %q must use an exact host or the explicit * host wildcard", raw)
+	}
+	return allowed, nil
+}
+
+func effectiveOriginPort(value *url.URL) string {
+	if port := value.Port(); port != "" {
+		return port
+	}
+	if strings.EqualFold(value.Scheme, "https") {
+		return "443"
+	}
+	return "80"
 }
 
 // Authorize binds a trusted, persisted run to its declared browser capability.
@@ -473,10 +511,19 @@ func Validate(capability Capability) error {
 			return fmt.Errorf("browser permission %s exceeds %d entries", name, MaxPermissionEntries)
 		}
 	}
+	seenApprovalRequirement := make(map[string]struct{}, len(capability.Permissions.RequireApprovalFor))
+	for _, requirement := range capability.Permissions.RequireApprovalFor {
+		if requirement != "control" {
+			return fmt.Errorf("unsupported browser approval requirement %q", requirement)
+		}
+		if _, duplicate := seenApprovalRequirement[requirement]; duplicate {
+			return fmt.Errorf("duplicate browser approval requirement %q", requirement)
+		}
+		seenApprovalRequirement[requirement] = struct{}{}
+	}
 	for _, origin := range capability.Permissions.AllowedOrigins {
-		parsed, err := url.Parse(strings.TrimSpace(origin))
-		if err != nil || parsed.Scheme == "" || parsed.Host == "" || (!strings.EqualFold(parsed.Scheme, "https") && !strings.EqualFold(parsed.Scheme, "http")) || parsed.Path != "" && parsed.Path != "/" || parsed.RawQuery != "" || parsed.Fragment != "" {
-			return fmt.Errorf("browser allowed origin %q must be an http(s) origin", origin)
+		if _, err := parseAllowedOrigin(origin); err != nil {
+			return err
 		}
 	}
 	if capability.Permissions.Level == ProfileObserve && capability.Permissions.AllowHistory {

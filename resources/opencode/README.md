@@ -79,6 +79,15 @@ writes there — there is exactly one config/auth location:
   rules exist through OpenCode's `tool.execute.before` plugin seam)
 - Auth:   `~/.local/share/opencode/auth.json` (provider keys)
 
+`resource.json` derives `OPENCODE_CONFIG_DIR`, `OPENCODE_XDG_CONFIG_HOME`, and
+`OPENCODE_XDG_DATA_HOME` to those same paths, so a Vrooli-launched process and
+a plain `opencode` shell read the same file. Do not point them at a
+resource-scoped directory: the raw binary does not read one, and the resulting
+split made the model picker appear to change while the effective config stayed
+stale. Vrooli's own state, cache, and log directories stay resource-scoped.
+
+`resource-opencode config path` prints the file the current environment writes.
+
 `vrooli resource install opencode` writes a default model into
 `opencode.json` (preserving any `permission.bash` map already present) and
 syncs the OpenRouter key into `auth.json`.
@@ -100,17 +109,71 @@ syncs the OpenRouter key into `auth.json`.
   changing the default tier order.
 - **Ollama** is configured as a keyless local provider at the loopback managed
   activity edge (`http://127.0.0.1:11434/api`). `resource-opencode ensure`
-  projects installed models that serve an allowed `chat` or `generate` role in
-  `resources/ollama/model-policy.json` into the provider block, so OpenCode's
-  model picker follows current Ollama policy and local-inference rights. Each
-  ensure also removes previously projected policy models that are now denied.
+  projects only roles whose **required capabilities** include `tools` into the
+  provider block. A model's own advertised capabilities are not role authority:
+  every entry in that block is selectable by the default coding agent, so a
+  chat-only model there is an agent trap. Chat roles stay behind
+  `resource-ollama gateway chat`. A projected model must also be admitted by
+  measured evidence (see below); absence of evidence fails closed. Each ensure
+  removes previously projected policy models that are no longer eligible.
   Operator-added entries outside the policy and their display names are
   preserved. Projected
-  entries follow the policy model's `context_window_tokens` (capped at 32768);
-  the coding default still uses `OPENCODE_OLLAMA_NUM_CTX` (default 16384).
-  Role `max_tokens` becomes the output limit. Target a model outside the
-  policy explicitly with `-m ollama/<model>`; the Ollama activity edge still
-  checks current rights before forwarding inference.
+  entries follow the policy model's `context_window_tokens` (capped at 32768)
+  and the role's `max_tokens`. Each entry also carries `options.options.num_predict`
+  equal to its output limit: the AI SDK provider sends the budget as
+  `max_output_tokens`, which Ollama ignores, so without `num_predict` a local
+  model generates until the runner window is full and Ollama silently discards
+  the prompt head. Runner load options (`num_ctx`, `num_batch`, `num_gpu`,
+  `main_gpu`, `use_mmap`, `num_thread`) are never written to a model entry:
+  `resource-ollama`'s runtime profile owns them, and a stale value restarts the
+  shared runner. Target a model outside the policy explicitly with
+  `-m ollama/<model>`; the Ollama activity edge still checks current rights
+  before forwarding inference.
+
+### Harness contract and admission
+
+The executable contract is `packages/cli-core/harnesscontract/contract.json`.
+It declares the capability ladder, seven run/tool/provider/model/compaction/
+subagent/permission state machines, an executable control surface bound to those
+machines, the ordered error taxonomy, and the context/cache/compression
+economics. See [HARNESS-CONTRACT.md](docs/HARNESS-CONTRACT.md).
+
+```bash
+resource-ollama models probe-tools --model <model> \
+  --write-evidence "$HOME/.vrooli/state/harness/evidence.json"
+resource-opencode harness conformance
+resource-opencode harness control --operation compact --state running --capabilities tools
+resource-opencode harness measure --since 7d
+```
+
+`probe-tools` exercises the native tool path (exact structured call, argument
+fidelity including a constrained enum, tool-result use, honest error reporting,
+no silent retry, no empty turn). Evidence is digest-bound and expires. The
+projection refuses an unmeasured local model: it cannot become the default and
+it is not exposed in the picker. `config ensure` is the only writer; there is no
+Python projector and no hand-written chat agent.
+
+`harness measure` reads the session store read-only and checks observed empty
+turns, tool errors, compaction failures and cache reuse against the contract's
+thresholds. It classifies every failure by the layer that must change and shows
+unclassified samples, so the taxonomy is improved from data rather than guesses.
+
+### Local agent profile
+
+A local runner window is small next to a hosted model's. When an admitted local
+model is selected, `config ensure` projects the `local-compact` profile
+declared in the contract and sets `default_agent: local`:
+
+- a compact system prompt that keeps inspect-before-edit and
+  verify-tool-result rules;
+- only `read`, `write`, `edit`, `shell`, `glob`, and `grep` (web, subagent,
+  question, skill, execute, and image generation are off);
+- bounded steps so a small model cannot retry forever.
+
+Because the profile is contract data, `resource-opencode harness conformance`
+can distinguish a declared projection from a hand-written patch. Selecting a
+hosted model removes the managed agent and its default pointer; an operator's
+own agents are preserved.
 
 ### Prepare and select a local model
 
@@ -153,6 +216,18 @@ review is complete. OpenCode is pinned to the loopback activity-edge endpoint,
 so an inherited `OLLAMA_HOST` setting cannot route around the rights check.
 Use `--json` for a machine-readable completion receipt and
 `--timeout-seconds` to bound the complete operation.
+
+To switch to a model that is already installed and locally authorized without
+repeating capacity admission, use:
+
+```bash
+resource-opencode local-model select --model huihui_ai/granite4.1-abliterated:8b
+```
+
+This mode checks the installed inventory and the current local-inference
+decision, then projects and selects the model. It never reserves capacity,
+starts the daemon, or downloads weights; use `--role` when any of those are
+needed. Both modes print the same receipt shape.
 
 ## Coding-role policy
 

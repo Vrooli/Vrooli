@@ -18,7 +18,6 @@ package models
 import (
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
@@ -111,16 +110,26 @@ type InventoryResult struct {
 	TotalBytes int64            `json:"total_bytes"`
 }
 
+// ProbeCheck is one named verdict in the deterministic tool suite.
+type ProbeCheck struct {
+	ID     string `json:"id"`
+	Pass   bool   `json:"pass"`
+	Detail string `json:"detail,omitempty"`
+}
+
 // ToolProbeResult is the `models probe-tools` payload.
 type ToolProbeResult struct {
-	Model                  string   `json:"model"`
-	SupportsTools          bool     `json:"supports_tools"`
-	SupportsMultiTurnTools bool     `json:"supports_multi_turn_tools"`
-	ToolCalls              []string `json:"tool_calls,omitempty"`
-	ToolArguments          string   `json:"tool_arguments,omitempty"`
-	FollowupToken          string   `json:"followup_token,omitempty"`
-	Evidence               string   `json:"evidence"`
-	Error                  string   `json:"error,omitempty"`
+	Model                  string       `json:"model"`
+	SuiteVersion           string       `json:"suite_version,omitempty"`
+	Passed                 bool         `json:"passed"`
+	SupportsTools          bool         `json:"supports_tools"`
+	SupportsMultiTurnTools bool         `json:"supports_multi_turn_tools"`
+	ToolCalls              []string     `json:"tool_calls,omitempty"`
+	ToolArguments          string       `json:"tool_arguments,omitempty"`
+	FollowupToken          string       `json:"followup_token,omitempty"`
+	Checks                 []ProbeCheck `json:"checks,omitempty"`
+	Evidence               string       `json:"evidence"`
+	Error                  string       `json:"error,omitempty"`
 }
 
 // VisionProbeResult is behavioral evidence for a model policy declaration
@@ -161,6 +170,7 @@ type DoctorModelResult struct {
 	LiveCapabilities     []string          `json:"live_capabilities,omitempty"`
 	RequiredModalities   policy.Modalities `json:"required_modalities"`
 	Checks               []DoctorCheck     `json:"checks"`
+	ToolChecks           []ProbeCheck      `json:"tool_checks,omitempty"`
 	Reasons              []string          `json:"reasons,omitempty"`
 }
 
@@ -223,90 +233,8 @@ func Inventory(ctx context.Context, d Daemon, p policy.Policy) (InventoryResult,
 	return out, nil
 }
 
-// ProbeTools runs a live /api/chat write-file tool call followed by a second
-// turn with the deterministic tool result. It reports success only when the
-// exact structured call is returned and the follow-up uses that result.
-func ProbeTools(ctx context.Context, d Daemon, model string, authorize func() error) (ToolProbeResult, error) {
-	model = strings.TrimSpace(model)
-	if model == "" {
-		return ToolProbeResult{}, fmt.Errorf("model is required")
-	}
-	if authorize == nil {
-		return ToolProbeResult{}, fmt.Errorf("local model rights authorizer is unavailable")
-	}
-	if err := authorize(); err != nil {
-		rightsErr := &ModelRightsError{Err: err}
-		return ToolProbeResult{Model: model, Evidence: "model rights did not authorize the live tool probe", Error: err.Error()}, rightsErr
-	}
-	firstRequest := toolSmokeRequest(model)
-	resp, err := d.Chat(ctx, firstRequest)
-	if err != nil {
-		return ToolProbeResult{
-			Model:    model,
-			Evidence: "live /api/chat tool smoke could not be completed",
-			Error:    err.Error(),
-		}, err
-	}
-	calls := make([]string, 0, len(resp.Message.ToolCalls))
-	for _, tc := range resp.Message.ToolCalls {
-		if name := strings.TrimSpace(tc.Function.Name); name != "" {
-			calls = append(calls, name)
-		}
-	}
-	res := ToolProbeResult{
-		Model:         model,
-		SupportsTools: len(calls) > 0,
-		ToolCalls:     calls,
-	}
-	if len(resp.Message.ToolCalls) != 1 || len(calls) != 1 || calls[0] != "write_file" {
-		res.SupportsTools = false
-		res.Evidence = "model did not return exactly one structured write_file tool call"
-		return res, nil
-	}
-	arguments := resp.Message.ToolCalls[0].Function.Arguments
-	path, pathOK := arguments["path"].(string)
-	content, contentOK := arguments["content"].(string)
-	if !pathOK || !contentOK || path != "hello.txt" || content != "hi" {
-		res.SupportsTools = false
-		res.Evidence = "structured write_file arguments did not match the fixed local fixture"
-		return res, nil
-	}
-	argumentsJSON, err := json.Marshal(arguments)
-	if err != nil {
-		return res, fmt.Errorf("encode deterministic tool arguments: %w", err)
-	}
-	res.ToolArguments = string(argumentsJSON)
-	const followupToken = "local-model-tool-ready"
-	if err := authorize(); err != nil {
-		rightsErr := &ModelRightsError{Err: err}
-		res.Evidence = "model emitted a structured tool call, but exact model rights/digest could not be revalidated before the follow-up turn"
-		res.Error = err.Error()
-		return res, rightsErr
-	}
-	followupRequest := firstRequest
-	followupRequest.Messages = append(append([]ensure.ChatMessage(nil), firstRequest.Messages...),
-		ensure.ChatMessage{Role: "assistant", ToolCalls: resp.Message.ToolCalls},
-		ensure.ChatMessage{Role: "tool", ToolName: "write_file", Content: `{"written":true,"confirmation_token":"` + followupToken + `"}`},
-		ensure.ChatMessage{Role: "user", Content: "Read the tool result and include its confirmation_token exactly in your reply."},
-	)
-	followup, err := d.Chat(ctx, followupRequest)
-	if err != nil {
-		res.Evidence = "model emitted a structured tool call but the multi-turn tool-result follow-up failed"
-		res.Error = err.Error()
-		return res, err
-	}
-	if !strings.Contains(followup.Message.Content, followupToken) {
-		res.Evidence = "model emitted a structured tool call but did not use the deterministic tool result in its follow-up"
-		return res, nil
-	}
-	res.SupportsMultiTurnTools = true
-	res.FollowupToken = followupToken
-	res.Evidence = fmt.Sprintf("model emitted one exact structured write_file call and used its tool result in a follow-up: %s", strings.Join(calls, ", "))
-	if !res.SupportsTools {
-		res.Evidence = "model returned a chat response with no structured tool_calls (a tool call narrated as text would fail to execute)"
-	}
-	return res, nil
-}
+// ProbeTools is implemented in tool_suite.go, which runs the full deterministic
+// tool suite and records one check per probe id.
 
 // ProbeVision sends one base64-encoded image through Ollama's native chat
 // image field. Doctor checks /api/show separately; this verifies the full
@@ -538,6 +466,7 @@ func doctorRole(ctx context.Context, d Daemon, roleName string, role policy.Role
 		}
 		return authorize(roleName, role.Model, digest)
 	})
+	mr.ToolChecks = probe.Checks
 	switch {
 	case probeErr != nil:
 		var rightsErr *ModelRightsError
@@ -549,12 +478,12 @@ func doctorRole(ctx context.Context, d Daemon, roleName string, role policy.Role
 			// Infra error reaching the daemon — skip, do not fail.
 			mr.Checks = append(mr.Checks, DoctorCheck{Name: "tool_smoke", Status: StatusSkip, Detail: probeErr.Error()})
 		}
-	case probe.SupportsTools && probe.SupportsMultiTurnTools:
+	case probe.Passed:
 		mr.Checks = append(mr.Checks, DoctorCheck{Name: "tool_smoke", Status: StatusPass, Detail: probe.Evidence})
 	default:
 		mr.Pass = false
 		mr.Checks = append(mr.Checks, DoctorCheck{Name: "tool_smoke", Status: StatusFail, Detail: probe.Evidence})
-		mr.Reasons = append(mr.Reasons, fmt.Sprintf("model %q failed the live tool-call smoke for tool role %q: %s", role.Model, roleName, probe.Evidence))
+		mr.Reasons = append(mr.Reasons, fmt.Sprintf("model %q failed the live tool suite for tool role %q: %s", role.Model, roleName, probe.Evidence))
 	}
 	return mr
 }

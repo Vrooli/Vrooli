@@ -696,7 +696,10 @@ export function TasksPage({
             <RclTabs
               mode="controlled"
               active={runConfigMode}
-              onChange={(mode) => setRunConfigMode(mode as "profile" | "custom")}
+              onChange={(selection) => {
+                const mode = typeof selection === "string" ? selection : selection.id;
+                if (mode === "profile" || mode === "custom") setRunConfigMode(mode);
+              }}
               ariaLabel="Run configuration mode"
               density="compact"
               variant="segmented"

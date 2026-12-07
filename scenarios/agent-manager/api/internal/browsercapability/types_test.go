@@ -50,7 +50,10 @@ func TestValidateRequiresBoundedRunScopedCapability(t *testing.T) {
 		{"missing profile id", func(c *Capability) { c.Permissions.ProfileID = " " }, "requires a stable profile ID"},
 		{"missing budget", func(c *Capability) { c.Budget.Actions = 0 }, "positive session, action and byte limits"},
 		{"oversized budget", func(c *Capability) { c.Budget.Bytes = MaxBytes + 1 }, "exceeds the hard session"},
+		{"unsupported approval requirement", func(c *Capability) { c.Permissions.RequireApprovalFor = []string{"observe"} }, "unsupported browser approval requirement"},
+		{"duplicate approval requirement", func(c *Capability) { c.Permissions.RequireApprovalFor = []string{"control", "control"} }, "duplicate browser approval requirement"},
 		{"path in origin scope", func(c *Capability) { c.Permissions.AllowedOrigins = []string{"https://example.test/private"} }, "must be an http(s) origin"},
+		{"embedded wildcard host", func(c *Capability) { c.Permissions.AllowedOrigins = []string{"https://shop*.example.test"} }, "exact host or the explicit * host wildcard"},
 		{"observe history", func(c *Capability) { c.Permissions.Level = ProfileObserve; c.Permissions.AllowHistory = true }, "observe profile cannot grant browser history"},
 		{"identity in attached mode", func(c *Capability) { c.Permissions.IdentityProfile = &IdentityProfile{Preset: "balanced"} }, "unsupported for user-attached and remote"},
 		{"extension install in attached mode", func(c *Capability) { c.Permissions.ExtensionInstall = true }, "only in managed browser mode"},
@@ -82,6 +85,39 @@ func TestValidateRequiresBoundedRunScopedCapability(t *testing.T) {
 			tc.edit(&capability)
 			if err := Validate(capability); err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("Validate() error = %v, want %q", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestValidateInitialURLSupportsExplicitWildcardAndExactPorts(t *testing.T) {
+	capability := validCapability()
+	capability.Permissions.AllowedOrigins = []string{"https://*"}
+	if err := Validate(capability); err != nil {
+		t.Fatalf("explicit all-HTTPS origin scope rejected: %v", err)
+	}
+	cases := []struct {
+		name    string
+		origins []string
+		url     string
+		wantErr bool
+	}{
+		{"explicit all-https host and port scope", []string{"https://*"}, "https://shop.example.test:8443/app", false},
+		{"wildcard keeps scheme", []string{"https://*"}, "http://shop.example.test/app", true},
+		{"wildcard rejects URL credentials", []string{"https://*"}, "https://user:pass@shop.example.test/app", true},
+		{"explicit default port is equivalent", []string{"https://example.test"}, "https://example.test:443/app", false},
+		{"exact origin rejects another port", []string{"https://example.test"}, "https://example.test:8443/app", true},
+		{"explicit non-default port is exact", []string{"https://localhost:3000"}, "https://localhost:3000/", false},
+		{"explicit non-default port rejects default", []string{"https://localhost:3000"}, "https://localhost/", true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			err := validateInitialURL(tc.url, tc.origins)
+			if tc.wantErr && err == nil {
+				t.Fatalf("URL %q unexpectedly matched %v", tc.url, tc.origins)
+			}
+			if !tc.wantErr && err != nil {
+				t.Fatalf("URL %q did not match %v: %v", tc.url, tc.origins, err)
 			}
 		})
 	}

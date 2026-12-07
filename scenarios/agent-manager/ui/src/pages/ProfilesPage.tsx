@@ -62,6 +62,36 @@ const durationToMinutes = (duration: Duration | undefined): number => {
   return Math.max(1, Math.round(ms / 60_000));
 };
 
+function browserCapabilityFromProfile(profile: AgentProfile): NonNullable<ProfileFormData["features"]>["browserCapability"] | undefined {
+  const raw = profile.features?.browserCapabilityJson?.trim();
+  if (!raw) return undefined;
+  try {
+    const value = JSON.parse(raw) as NonNullable<ProfileFormData["features"]>["browserCapability"];
+    if (!value?.enabled) return undefined;
+    if (!value.permissions) return undefined;
+    if (value.permissions.profileId?.trim()) return value;
+    return {
+      ...value,
+      permissions: { ...value.permissions, profileId: newBrowserPermissionReference() },
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+function newBrowserPermissionReference(): string {
+  return `am-browser-${crypto.randomUUID()}`;
+}
+
+function browserModeDescription(mode: NonNullable<NonNullable<ProfileFormData["features"]>["browserCapability"]>["mode"]): string {
+  switch (mode) {
+    case "managed": return "Managed fresh session (implemented; live BAS qualification required)";
+    case "installed-binary": return "Installed isolated browser (implemented; live BAS qualification required)";
+    case "user-attached": return "User-attached tab (implemented; user consent and live BAS qualification required)";
+    case "remote": return "Remote session (unsupported by BAS)";
+  }
+}
+
 type ProfileFormState = ProfileFormData;
 
 interface ProfileListRowProps {
@@ -122,7 +152,7 @@ export function ProfilesPage({
     networkAccess: "localhost" as const,
     timeoutMinutes: 30,
     effort: "",
-    features: { enableBrowser: false },
+    features: {},
     extraFlags: {},
   });
   const [submitting, setSubmitting] = useState(false);
@@ -162,7 +192,7 @@ export function ProfilesPage({
       networkAccess: "localhost" as const,
       timeoutMinutes: 30,
       effort: "",
-      features: { enableBrowser: false },
+      features: {},
       extraFlags: {},
     });
     setEditingProfile(null);
@@ -188,6 +218,7 @@ export function ProfilesPage({
       effort: profile.effort as ProfileFormData["effort"],
       features: {
         enableBrowser: profile.features?.enableBrowser ?? false,
+        browserCapability: browserCapabilityFromProfile(profile),
       },
       extraFlags: Object.fromEntries(
         Object.entries(profile.extraFlags ?? {}).map(([rt, list]) => [rt, list.flags ?? []])
@@ -218,6 +249,14 @@ export function ProfilesPage({
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const updateBrowserCapability = (update: (capability: NonNullable<NonNullable<ProfileFormData["features"]>["browserCapability"]>) => NonNullable<NonNullable<ProfileFormData["features"]>["browserCapability"]>) => {
+    setFormData((current) => {
+      const capability = current.features?.browserCapability;
+      if (!capability) return current;
+      return { ...current, features: { ...current.features, browserCapability: update(capability) } };
+    });
   };
 
   const profileActions = useConfirmAction("profile-action");
@@ -543,20 +582,151 @@ export function ProfilesPage({
                 </label>
               </div>
 
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={formData.features?.enableBrowser ?? false}
-                  onChange={(e) =>
-                    setFormData({
+              <section className="space-y-3 rounded-md border border-border p-3">
+                <div>
+                  <h3 className="text-sm font-medium">BAS browser session access</h3>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Agent Manager grants access per run. BAS applies its saved permission profile and enforces
+                    these limits. This form configures the managed fresh-session path; BAS must report live
+                    qualification before a run can open it. The selected role must expose an eligible browser
+                    session candidate. The legacy runner browser flag does not grant a BAS session.
+                  </p>
+                </div>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    aria-label="Enable BAS browser session access"
+                    type="checkbox"
+                    checked={Boolean(formData.features?.browserCapability)}
+                    onChange={(event) => setFormData({
                       ...formData,
-                      features: { ...formData.features, enableBrowser: e.target.checked },
-                    })
-                  }
-                  className="h-4 w-4 rounded border-input"
-                />
-                <span className="text-sm">Request browser automation when the resolved runner supports it</span>
-              </label>
+                      features: {
+                        ...formData.features,
+                        browserCapability: event.target.checked ? {
+                          enabled: true,
+                          mode: "managed",
+                          permissions: { profileId: newBrowserPermissionReference(), level: "observe", allowedOrigins: [], view: true, control: false },
+                          budget: { sessionMinutes: 30, actions: 100, bytes: 4_194_304 },
+                        } : undefined,
+                      },
+                    })}
+                    className="h-4 w-4 rounded border-input"
+                  />
+                  <span className="text-sm">Request browser access for runs using this profile</span>
+                </label>
+                {formData.features?.browserCapability && (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1">
+                      <span className="text-xs font-medium">Agent Manager permission reference</span>
+                      <code className="block break-all rounded-md border border-border bg-muted/30 px-3 py-2 text-xs">
+                        {formData.features.browserCapability.permissions.profileId}
+                      </code>
+                      <span className="block text-xs text-muted-foreground">Generated here and bound to the run grant. No BAS profile ID needs to be copied.</span>
+                    </div>
+                    <div className="space-y-1">
+                      <span className="text-xs font-medium">Browser mode</span>
+                      <p className="rounded-md border border-border bg-muted/30 px-3 py-2 text-sm">{browserModeDescription(formData.features.browserCapability.mode)}</p>
+                    </div>
+                    <label className="space-y-1">
+                      <span className="text-xs font-medium">Permission level</span>
+                      <select
+                        aria-label="Browser permission level"
+                        value={formData.features.browserCapability.permissions.level}
+                        onChange={(event) => updateBrowserCapability((capability) => ({
+                          ...capability,
+                          permissions: { ...capability.permissions, level: event.target.value as "observe" | "act" },
+                        }))}
+                        className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                      >
+                        <option value="observe">Observe only</option>
+                        <option value="act">Observe and act</option>
+                      </select>
+                    </label>
+                    <label className="space-y-1">
+                      <span className="text-xs font-medium">Allowed origins (one per line)</span>
+                      <span className="block text-xs text-muted-foreground">Use exact origins by default. As an opt-in, <code>https://*</code> allows any HTTPS host (or <code>http://*</code> for any HTTP host); the run’s budgets still apply.</span>
+                      <textarea
+                        aria-label="Allowed browser origins"
+                        required
+                        value={formData.features.browserCapability.permissions.allowedOrigins.join("\n")}
+                        onChange={(event) => updateBrowserCapability((capability) => ({
+                          ...capability,
+                          permissions: {
+                            ...capability.permissions,
+                            allowedOrigins: event.target.value.split(/\r?\n/).map((origin) => origin.trim()).filter(Boolean),
+                          },
+                        }))}
+                        placeholder="https://example.com"
+                        className="min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                      />
+                    </label>
+                    <div className="grid grid-cols-3 gap-2 sm:col-span-2">
+                      <label className="space-y-1">
+                        <span className="text-xs font-medium">Session minutes</span>
+                        <Input aria-label="Browser session minutes" type="number" min={1} max={1440} value={formData.features.browserCapability.budget.sessionMinutes} onChange={(event) => updateBrowserCapability((capability) => ({ ...capability, budget: { ...capability.budget, sessionMinutes: Number(event.target.value) } }))} />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="text-xs font-medium">Action limit</span>
+                        <Input aria-label="Browser action limit" type="number" min={1} max={100_000} value={formData.features.browserCapability.budget.actions} onChange={(event) => updateBrowserCapability((capability) => ({ ...capability, budget: { ...capability.budget, actions: Number(event.target.value) } }))} />
+                      </label>
+                      <label className="space-y-1">
+                        <span className="text-xs font-medium">Data limit (MiB)</span>
+                        <Input aria-label="Browser data limit MiB" type="number" min={1 / 1_048_576} max={1024} step="any" value={formData.features.browserCapability.budget.bytes / 1_048_576} onChange={(event) => updateBrowserCapability((capability) => ({ ...capability, budget: { ...capability.budget, bytes: Math.round(Number(event.target.value) * 1_048_576) } }))} />
+                        <span className="block text-xs text-muted-foreground">Stored as bytes; maximum 1,024 MiB (1 GiB).</span>
+                      </label>
+                    </div>
+                    <label className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={formData.features.browserCapability.permissions.view}
+                        onChange={(event) => updateBrowserCapability((capability) => ({
+                          ...capability,
+                          permissions: {
+                            ...capability.permissions,
+                            view: event.target.checked,
+                            control: event.target.checked && capability.permissions.control,
+                          },
+                        }))}
+                      />
+                      Allow viewing
+                    </label>
+                    <label className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={formData.features.browserCapability.permissions.control}
+                        disabled={!formData.features.browserCapability.permissions.view || formData.features.browserCapability.permissions.level !== "act"}
+                        onChange={(event) => updateBrowserCapability((capability) => ({
+                          ...capability,
+                          permissions: {
+                            ...capability.permissions,
+                            control: event.target.checked,
+                            requireApprovalFor: event.target.checked ? capability.permissions.requireApprovalFor : [],
+                          },
+                        }))}
+                      />
+                      Allow browser actions
+                    </label>
+                    <label className="flex items-start gap-2 text-sm sm:col-span-2">
+                      <input
+                        type="checkbox"
+                        checked={formData.features.browserCapability.permissions.requireApprovalFor?.includes("control") ?? false}
+                        disabled={!formData.features.browserCapability.permissions.control}
+                        onChange={(event) => updateBrowserCapability((capability) => ({
+                          ...capability,
+                          permissions: {
+                            ...capability.permissions,
+                            requireApprovalFor: event.target.checked ? ["control"] : [],
+                          },
+                        }))}
+                        className="mt-0.5"
+                      />
+                      <span>
+                        Require approval for browser actions
+                        <span className="block text-xs text-muted-foreground">Read-only viewing stays available. Each browser-changing action needs a verified approval when this is enabled.</span>
+                      </span>
+                    </label>
+                  </div>
+                )}
+              </section>
             </DialogBody>
             <DialogFooter>
               <OverlayActionBar className="flex-row-reverse" actions={[

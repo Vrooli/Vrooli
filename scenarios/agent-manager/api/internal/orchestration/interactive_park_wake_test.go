@@ -13,9 +13,11 @@ import (
 	"agent-manager/internal/adapters/runner"
 	"agent-manager/internal/adapters/webconsole"
 	"agent-manager/internal/domain"
+	"agent-manager/internal/identity"
 	"agent-manager/internal/orchestration/testutil"
 	"agent-manager/internal/orchestration/testutil/mocks"
 	"agent-manager/internal/repository"
+	"agent-manager/internal/runstate"
 
 	"github.com/google/uuid"
 )
@@ -33,6 +35,272 @@ func (s *failNextRunStatusEventStore) Append(ctx context.Context, runID uuid.UUI
 		}
 	}
 	return s.Store.Append(ctx, runID, events...)
+}
+
+type recordingNativeGoalSessions struct {
+	*recordingSessions
+	goalStatus        string
+	goalWrites        int
+	lastExpectedOwner string
+}
+
+func (s *recordingNativeGoalSessions) SetNativeGoalForSession(_ context.Context, _, _, expectedOwner, _, status string, _ webconsole.NativeGoalOrigin, _ *int64) (string, error) {
+	s.goalWrites++
+	s.lastExpectedOwner = expectedOwner
+	s.goalStatus = status
+	return status, nil
+}
+
+func (s *recordingNativeGoalSessions) SendPromptForNativeOwner(ctx context.Context, session, thread, owner, prompt, source string) (webconsole.PromptSubmission, error) {
+	return (&cancellationAwareNativeWakeSessions{s.recordingSessions}).SendPromptForNativeOwner(ctx, session, thread, owner, prompt, source)
+}
+
+func TestReviewTimerRefusalPreservesInteractiveNativeGoal(t *testing.T) {
+	ctx := t.Context()
+	runs, sessions, svc, run := setupNativeGoalContinuation(t, "finish the parked task", false)
+	run.Status = domain.RunStatusRunning
+	run.Phase = domain.RunPhaseExecuting
+	run.EndedAt = nil
+	run.ResolvedConfig.RunnerType = domain.RunnerTypeCodex
+	if err := runs.Update(ctx, run); err != nil {
+		t.Fatal(err)
+	}
+	registerReviewCodexRunner(t, svc)
+	sessions.nativeOwner = "fixture-owner"
+	sessions.nativeThread = run.SessionID
+	native := &recordingNativeGoalSessions{recordingSessions: sessions, goalStatus: "active"}
+	svc.interactiveSessions = native
+
+	_, err := svc.ParkRun(ctx, ParkRunInput{RunID: run.ID, Producer: ProducerReviewTimer,
+		Key: time.Now().Add(-time.Second).Format(time.RFC3339Nano), ExpectedNativeOwnerGeneration: "fixture-owner",
+		ExpectedNativeGoalObjective: reviewObjectiveForTest(t, svc, run)})
+	if err == nil || !strings.Contains(err.Error(), "review time must allow the parked turn to end") {
+		t.Fatalf("elapsed review timer returned %v", err)
+	}
+	if native.goalStatus != "active" {
+		t.Fatalf("refused timer changed native goal status to %q", native.goalStatus)
+	}
+	retained, err := svc.GetRun(ctx, run.ID)
+	if err != nil || retained.Status != domain.RunStatusRunning || retained.AwaitHandle != nil {
+		t.Fatalf("refused timer changed stored run: run=%+v err=%v", retained, err)
+	}
+}
+
+type reviewManagedCodexRunner struct{ *mocks.TranscriptReplayRunner }
+
+func (*reviewManagedCodexRunner) PID(uuid.UUID) int { return 0 }
+
+func TestReviewTimerWriteFailurePreservesNativePause(t *testing.T) {
+	runs, sessions, svc, run := setupNativeGoalContinuation(t, "review at deadline", false)
+	run.Status = domain.RunStatusRunning
+	run.Phase = domain.RunPhaseExecuting
+	run.EndedAt = nil
+	run.ResolvedConfig.RunnerType = domain.RunnerTypeCodex
+	if err := runs.Update(t.Context(), run); err != nil {
+		t.Fatal(err)
+	}
+	registerReviewCodexRunner(t, svc)
+	sessions.nativeOwner = "fixture-owner"
+	sessions.nativeThread = run.SessionID
+	native := &recordingNativeGoalSessions{recordingSessions: sessions, goalStatus: "paused"}
+	svc.interactiveSessions = native
+	svc.runs = &failOnceRunUpdateRepository{RunRepository: runs, failNext: true}
+
+	key := time.Now().UTC().Add(time.Minute).Format(time.RFC3339Nano)
+	_, err := svc.ParkRun(t.Context(), ParkRunInput{RunID: run.ID, Producer: ProducerReviewTimer,
+		Key: key, ExpectedNativeOwnerGeneration: "fixture-owner", ExpectedNativeGoalObjective: reviewObjectiveForTest(t, svc, run)})
+	if err == nil || !strings.Contains(err.Error(), "injected run state persistence failure") {
+		t.Fatalf("expected park persistence error, got %v", err)
+	}
+	if native.goalStatus != "paused" {
+		t.Fatalf("failed park changed native goal to %q", native.goalStatus)
+	}
+	stored, err := runs.Get(t.Context(), run.ID)
+	if err != nil || stored.Status != domain.RunStatusRunning || stored.AwaitHandle != nil {
+		t.Fatalf("failed park changed run: %+v, %v", stored, err)
+	}
+}
+
+func TestManagedReviewTimerRefusesReplacedNativeOwnerBeforePark(t *testing.T) {
+	ctx := t.Context()
+	runs, sessions, svc, run := setupNativeGoalContinuation(t, "review at deadline", false)
+	run.Status = domain.RunStatusRunning
+	run.Phase = domain.RunPhaseExecuting
+	run.EndedAt = nil
+	run.ResolvedConfig.RunnerType = domain.RunnerTypeCodex
+	if err := runs.Update(ctx, run); err != nil {
+		t.Fatal(err)
+	}
+	registerReviewCodexRunner(t, svc)
+	// The settlement receipt was captured for a previous generation. The
+	// retained session now names its replacement owner.
+	sessions.nativeOwner = "replacement-owner"
+	sessions.nativeThread = run.SessionID
+	native := &recordingNativeGoalSessions{recordingSessions: sessions, goalStatus: "active"}
+	svc.interactiveSessions = native
+	registry := NewAwaitRegistry(svc, NewReviewTimerWaiter())
+	svc.SetAwaitRegistry(registry)
+	t.Cleanup(registry.Stop)
+
+	key := time.Now().UTC().Add(time.Minute).Format(time.RFC3339Nano)
+	if _, err := svc.ParkRun(ctx, ParkRunInput{RunID: run.ID, Producer: ProducerReviewTimer, Key: key,
+		ExpectedNativeOwnerGeneration: "old-owner-generation", ExpectedNativeGoalObjective: reviewObjectiveForTest(t, svc, run)}); err == nil {
+		t.Fatal("review timer for replaced owner generation was accepted")
+	}
+	stored, err := runs.Get(ctx, run.ID)
+	if err != nil || stored == nil || stored.Status != domain.RunStatusRunning || stored.AwaitHandle != nil {
+		t.Fatalf("stale generation changed run lifecycle: run=%#v err=%v", stored, err)
+	}
+	if native.goalWrites != 0 || native.goalStatus != "active" || native.nativeReads != 0 || registry.Watching(run.ID) {
+		t.Fatalf("stale generation reached native goal or park effects: goalWrites=%d goal=%q nativeReads=%d watching=%t",
+			native.goalWrites, native.goalStatus, native.nativeReads, registry.Watching(run.ID))
+	}
+}
+
+func TestManagedReviewTimerRefusesChangedNativeObservationBeforePark(t *testing.T) {
+	ctx := t.Context()
+	runs, sessions, svc, run := setupNativeGoalContinuation(t, "review at deadline", false)
+	run.Status = domain.RunStatusRunning
+	run.Phase = domain.RunPhaseExecuting
+	run.EndedAt = nil
+	run.ResolvedConfig.RunnerType = domain.RunnerTypeCodex
+	if err := runs.Update(ctx, run); err != nil {
+		t.Fatal(err)
+	}
+	registerReviewCodexRunner(t, svc)
+	sessions.nativeOwner = "receipt-owner"
+	sessions.nativeThread = run.SessionID
+	sessions.nativeObservationGeneration = "replacement-owner"
+	native := &recordingNativeGoalSessions{recordingSessions: sessions, goalStatus: "active"}
+	svc.interactiveSessions = native
+	registry := NewAwaitRegistry(svc, NewReviewTimerWaiter())
+	svc.SetAwaitRegistry(registry)
+	t.Cleanup(registry.Stop)
+
+	key := time.Now().UTC().Add(time.Minute).Format(time.RFC3339Nano)
+	if _, err := svc.ParkRun(ctx, ParkRunInput{RunID: run.ID, Producer: ProducerReviewTimer, Key: key,
+		ExpectedNativeOwnerGeneration: "receipt-owner", ExpectedNativeGoalObjective: reviewObjectiveForTest(t, svc, run)}); err == nil {
+		t.Fatal("review timer ignored a replaced native observation generation")
+	}
+	stored, err := runs.Get(ctx, run.ID)
+	if err != nil || stored == nil || stored.Status != domain.RunStatusRunning || stored.AwaitHandle != nil {
+		t.Fatalf("changed observation generation changed run lifecycle: run=%#v err=%v", stored, err)
+	}
+	if native.goalWrites != 0 || native.goalStatus != "active" || native.nativeReads != 1 || registry.Watching(run.ID) {
+		t.Fatalf("changed observation generation reached native goal or park effects: goalWrites=%d goal=%q nativeReads=%d watching=%t",
+			native.goalWrites, native.goalStatus, native.nativeReads, registry.Watching(run.ID))
+	}
+}
+
+func TestReviewTimerWakesExactManagedCodexThread(t *testing.T) {
+	ctx := t.Context()
+	runs, sessions, svc, run := setupNativeGoalContinuation(t, "review the retained decision at its deadline", true)
+	svc.runStateRoot = t.TempDir()
+	state, err := runstate.Open(run.ID, runstate.OpenOptions{RootDir: svc.runStateRoot, RunnerType: domain.RunnerTypeCodex})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := state.Close(); err != nil {
+		t.Fatal(err)
+	}
+	registerReviewCodexRunner(t, svc)
+	svc.identitySecret = []byte("test-review-managed-codex-identity")
+	now := time.Now()
+	token, err := identity.GenerateToken(&identity.Claims{
+		RunID: run.ID, TaskID: run.TaskID, IssuedAt: now.Unix(), ExpiresAt: now.Add(time.Hour).Unix(),
+		Meta: map[string]string{"web_console_session_id": run.WebConsoleSessionID},
+	}, svc.identitySecret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run.IdentityTokenHash = identity.HashToken(token)
+	run.Status = domain.RunStatusRunning
+	run.Phase = domain.RunPhaseExecuting
+	run.EndedAt = nil
+	run.ResolvedConfig.RunnerType = domain.RunnerTypeCodex
+	if err := runs.Update(ctx, run); err != nil {
+		t.Fatal(err)
+	}
+	sessions.nativeOwner = "review-parent-owner"
+	sessions.nativeThread = run.SessionID
+	native := &recordingNativeGoalSessions{recordingSessions: sessions, goalStatus: "active"}
+	svc.interactiveSessions = native
+	registry := NewAwaitRegistry(svc, NewReviewTimerWaiter())
+	svc.SetAwaitRegistry(registry)
+	t.Cleanup(registry.Stop)
+
+	for review := 1; review <= 2; review++ {
+		reviewAt := time.Now().UTC().Add(DefaultParkTurnEndGrace + time.Second)
+		key := reviewAt.Format(time.RFC3339Nano)
+		parked, err := svc.ParkRunFromAgent(ctx, ParkRunFromAgentRequest{
+			RunID: run.ID, Producer: ProducerReviewTimer, Key: key, IdentityToken: token,
+		})
+		if err != nil || parked.Refused || parked.Run.Status != domain.RunStatusParked || native.goalStatus != "paused" {
+			t.Fatalf("managed review %d park: run=%+v native goal=%q err=%v", review, parked, native.goalStatus, err)
+		}
+		awaitManagedCodexReview(t, svc, sessions, run, reviewAt, review)
+		if native.goalStatus != "paused" {
+			t.Fatalf("review %d prompt changed the native goal from paused to %q", review, native.goalStatus)
+		}
+	}
+}
+
+func registerReviewCodexRunner(t *testing.T, svc *Orchestrator) {
+	t.Helper()
+	replay := mocks.NewTranscriptReplayRunner(domain.RunnerTypeCodex)
+	caps := replay.Capabilities()
+	caps.SpawnCapabilities = []runner.SpawnCapability{{ExecutionMode: string(domain.ExecutionModeInteractive),
+		SandboxModes: []string{string(domain.SandboxModeOff), string(domain.SandboxModeTracking), string(domain.SandboxModeProtected)}, NativeObjective: true}}
+	replay.SetCapabilities(caps)
+	if err := svc.runners.Register(&reviewManagedCodexRunner{replay}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func reviewObjectiveForTest(t *testing.T, svc *Orchestrator, run *domain.Run) string {
+	t.Helper()
+	selected, err := svc.runners.Get(domain.RunnerTypeCodex)
+	if err != nil || selected == nil {
+		t.Fatalf("resolve review Codex runner: %v", err)
+	}
+	return nativeObjectiveFor(run, selected.Capabilities())
+}
+
+func awaitManagedCodexReview(t *testing.T, svc *Orchestrator, sessions *recordingSessions, run *domain.Run, reviewAt time.Time, review int) {
+	t.Helper()
+	key := reviewAt.Format(time.RFC3339Nano)
+	wait := time.NewTimer(time.Until(reviewAt) + 5*time.Second)
+	defer wait.Stop()
+	poll := time.NewTicker(20 * time.Millisecond)
+	defer poll.Stop()
+	for {
+		select {
+		case <-wait.C:
+			t.Fatalf("managed Codex run did not receive timer continuation %d", review)
+		case <-poll.C:
+			resumed, err := svc.GetStoredRun(t.Context(), run.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if resumed.Status == domain.RunStatusParked {
+				continue
+			}
+			if resumed.Status != domain.RunStatusRunning || resumed.SessionID != run.SessionID ||
+				resumed.WebConsoleSessionID != run.WebConsoleSessionID || resumed.AwaitHandle != nil ||
+				resumed.LastAwaitKey != ProducerReviewTimer+":"+key || resumed.LastAwaitResolvedAt == nil ||
+				resumed.LastAwaitResolvedAt.Before(reviewAt) || !strings.Contains(resumed.LastAwaitResult, key) {
+				t.Fatalf("review %d did not preserve the run, thread and receipt: %+v", review, resumed)
+			}
+			sessions.mu.Lock()
+			defer sessions.mu.Unlock()
+			if len(sessions.promptText) != review || !strings.Contains(sessions.promptText[review-1], key) ||
+				len(sessions.sessionIDs) != review || sessions.sessionIDs[review-1] != run.WebConsoleSessionID {
+				t.Fatalf("review %d delivered to wrong receiver: sessions=%v prompts=%v", review, sessions.sessionIDs, sessions.promptText)
+			}
+			t.Logf("review %d delivery lag at receipt: %s", review, resumed.LastAwaitResolvedAt.Sub(reviewAt))
+			return
+		}
+	}
 }
 
 func parkInteractiveRunForWake(t *testing.T) (*recordingSessions, *Orchestrator, *domain.Run) {

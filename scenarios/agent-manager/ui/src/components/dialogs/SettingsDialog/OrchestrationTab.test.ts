@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { createElement, createRef } from "react";
-import { test, vi } from "vitest";
+import { afterEach, test, vi } from "vitest";
 import { OrchestrationTab, type OrchestrationTabHandle } from "./OrchestrationTab.js";
 import type { OrchestrationSettings } from "../../../hooks/useOrchestrationSettings.js";
 import { renderWithProviders } from "../../../test-utils/index.js";
+
+afterEach(() => vi.unstubAllGlobals());
 
 const settings: OrchestrationSettings = {
   runExecution: { runTimeoutMinutes: 20, maxConcurrentRuns: 2, maxTurns: 8, maxChildDepth: 3 },
@@ -43,6 +45,42 @@ test("operation permissions are unavailable with an older server", () => {
   renderWithProviders(createElement(OrchestrationTab, { settings: legacy, loading: false, error: null, onSave: vi.fn(), onReset: vi.fn() }));
   assert.equal(screen.getByRole("checkbox", { name: "Create runs and tasks" }).hasAttribute("disabled"), true);
   assert.ok(screen.getByText(/require an updated Agent Manager server/i));
+});
+
+test("temporarily suspends one enabled approval for a chosen time and clears it", async () => {
+  const approvalSettings = {
+    ...settings,
+    operationApprovals: { ...settings.operationApprovals, runCreation: true },
+  };
+  let expiry: string | undefined;
+  const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body ?? "{}")) as { operation?: string; durationMinutes?: number };
+    expiry = body.durationMinutes ? new Date(Date.now() + body.durationMinutes * 60_000).toISOString() : undefined;
+    return new Response(JSON.stringify({
+      ...approvalSettings,
+      operationApprovals: {
+        ...approvalSettings.operationApprovals,
+        temporaryBypassUntil: expiry ? { [body.operation ?? "run.create"]: expiry } : undefined,
+      },
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  });
+  vi.stubGlobal("fetch", fetch);
+  renderWithProviders(createElement(OrchestrationTab, { settings: approvalSettings, loading: false, error: null, onSave: vi.fn(), onReset: vi.fn() }));
+
+  fireEvent.change(screen.getByLabelText("Temporary approval duration in minutes"), { target: { value: "90" } });
+  fireEvent.click(screen.getByRole("button", { name: "Suspend approval" }));
+  await screen.findByText(/Approval suspended until/);
+  assert.deepEqual(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body)), { operation: "run.create", durationMinutes: 90 });
+
+  fireEvent.click(screen.getByRole("button", { name: "Restore approval now" }));
+  await waitFor(() => assert.equal(fetch.mock.calls.length, 2));
+  assert.deepEqual(JSON.parse(String(fetch.mock.calls[1]?.[1]?.body)), { operation: "run.create", durationMinutes: 0 });
+  await screen.findByText("No active temporary override for this operation.");
+});
+
+test("temporary approval suspension stays unavailable when that approval is disabled", () => {
+  renderWithProviders(createElement(OrchestrationTab, { settings, loading: false, error: null, onSave: vi.fn(), onReset: vi.fn() }));
+  assert.equal((screen.getByRole("button", { name: "Suspend approval" }) as HTMLButtonElement).disabled, true);
 });
 
 test("OrchestrationTab validates unsafe recovery windows and saves only a valid dirty draft", async () => {

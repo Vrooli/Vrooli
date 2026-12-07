@@ -437,7 +437,7 @@ func mintTreasurySessionKey() (string, error) {
 }
 
 func readTreasurySessionKeyState(authority *credentialauthority.Authority, id credentialauthority.Identity) (treasurySessionKeyState, error) {
-	value, err := authority.Resolve(id, treasurySessionKeyField)
+	value, err := authority.Require(id, treasurySessionKeyField)
 	if errors.Is(err, credentialauthority.ErrUnconfigured) {
 		return treasurySessionKeyState{Version: 1}, nil
 	}

@@ -40,6 +40,11 @@ type DurableSelfReportSpanSource interface {
 	DurableSelfReportSpans(context.Context, uuid.UUID) ([]runsignal.SelfReportSpan, bool, error)
 }
 
+// DurableUsageSource supplies indexed usage independently of the recall stream.
+type DurableUsageSource interface {
+	DurableUsage(context.Context, *domain.Run) ([]*domain.RunEvent, error)
+}
+
 type DurableTimeAccountingSource interface {
 	DurableTimeAccounting(context.Context, uuid.UUID) (runsignal.TimeAccounting, bool, error)
 }
@@ -229,6 +234,15 @@ func Build(ctx context.Context, source Source, runID uuid.UUID) (*RunReport, err
 	} else if err := r.foldEventEvidence(ctx, source, run, events); err != nil {
 		return nil, err
 	}
+	if durable, ok := source.(DurableUsageSource); ok && imported {
+		usage, err := durable.DurableUsage(ctx, run)
+		if err != nil {
+			return nil, fmt.Errorf("read durable usage: %w", err)
+		}
+		if len(usage) > 0 {
+			r.Tokens = runsignal.AccountUsage(usage).TotalTokens()
+		}
+	}
 	if !imported {
 		if diff, err := source.Diff(ctx, runID); err == nil && diff != nil {
 			r.Diff = DiffSummary{Files: len(diff.Files), Bytes: run.TotalSizeBytes, Available: Availability{State: AvailabilityAvailable}}
@@ -302,8 +316,6 @@ func (r *RunReport) foldRun(run *domain.Run) {
 func (r *RunReport) foldEventEvidence(ctx context.Context, source Source, run *domain.Run, events []*domain.RunEvent) error {
 	runID := run.ID
 	r.foldEvents(events)
-	// Source.Events is the complete stream, so the run's one usage account
-	// over it is the token total whenever the stream retains usage.
 	if hasUsage(events) {
 		r.Tokens = runsignal.AccountUsage(events).TotalTokens()
 	}

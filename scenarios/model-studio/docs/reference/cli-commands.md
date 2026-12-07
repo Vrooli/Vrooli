@@ -18,5 +18,6 @@ model-studio action experiments/compare --data '{"id":"exp-1"}'
 model-studio action adapters/materialize   --data '{"id":"job-lora","target":"ollama","base_model":"qwen3:1.7b"}'
 ```
 
-The CLI uses `MODEL_STUDIO_API_URL` first, then `API_PORT`, then
-`vrooli scenario port model-studio --json`, then `http://127.0.0.1:17555`.
+The CLI uses `MODEL_STUDIO_API_URL` first, then `API_PORT`, then the typed
+`vrooli scenario port model-studio API_PORT --json` result, then
+`http://127.0.0.1:17555`.

@@ -2,6 +2,7 @@
 package orchestration
 
 import (
+	"context"
 	"encoding/json"
 	"time"
 
@@ -93,6 +94,10 @@ type PurgeResult struct {
 
 // CreateRunRequest contains parameters for creating a new run.
 type CreateRunRequest struct {
+	// This live owner callback is available only to a scoped Research Desk
+	// dispatch. It must be rechecked at the native effect boundary.
+	researchDispatchStart func(context.Context) error
+	researchDispatchTask  *domain.Task
 	// requestDigest is computed from the caller's original create intent before
 	// admission enriches the request (for example, by inheriting parent refs).
 	// It is carried only to the persisted admission snapshot and is never wire data.

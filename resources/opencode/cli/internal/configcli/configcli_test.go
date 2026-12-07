@@ -10,7 +10,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/vrooli/cli-core/harnesscontract"
 	"github.com/vrooli/vrooli/resources/opencode/cli/internal/config"
 )
 
@@ -121,6 +123,7 @@ func TestSelectLocalModelDoesNotWriteAfterCancellation(t *testing.T) {
 }
 
 func TestPrepareLocalLlamaCPPContextProjectsAndSelectsWithoutCloudCredentials(t *testing.T) {
+	installToolEvidence(t, "sensenova-loop-9b-q4_k_m")
 	dir := t.TempDir()
 	path := filepath.Join(dir, "opencode.json")
 	content := `{"model":"openrouter/paid","permission":{"bash":{"git push*":"deny"}},"provider":{"openrouter":{"models":{"paid":{}}}}}`
@@ -193,6 +196,7 @@ func TestSelectLocalModelPreservesConfigSymlink(t *testing.T) {
 }
 
 func TestPrepareLocalModelCommitsProjectionAndSelectionTogether(t *testing.T) {
+	installToolEvidence(t, "target:8b")
 	dir := t.TempDir()
 	installFakeOllamaCLI(t, dir)
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
@@ -232,6 +236,7 @@ func TestPrepareLocalModelCommitsProjectionAndSelectionTogether(t *testing.T) {
 }
 
 func TestPrepareLocalModelProjectionFailureDoesNotRepointActiveModel(t *testing.T) {
+	installToolEvidence(t, "target:8b")
 	dir := t.TempDir()
 	installFakeOllamaCLI(t, dir)
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
@@ -271,5 +276,56 @@ esac
 `
 	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// installToolEvidence writes a complete passing probe record for the named
+// models and points the capability gate at it. Production reads the durable
+// operator record; a test must not depend on the host having run a probe.
+func installToolEvidence(t *testing.T, models ...string) {
+	t.Helper()
+	contract, err := harnesscontract.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	probes := map[string]harnesscontract.ProbeResult{}
+	for _, id := range contract.RequiredProbes() {
+		probes[id] = harnesscontract.ProbeResult{Pass: true, Detail: "test fixture"}
+	}
+	evidence := &harnesscontract.Evidence{SchemaVersion: harnesscontract.SchemaVersion, Models: map[string]harnesscontract.ModelEvidence{}}
+	for _, model := range models {
+		evidence.Record(contract.ProbeSuite.Version, model, harnesscontract.ModelEvidence{
+			Harness:    contract.Harness.ID,
+			ObservedAt: time.Now().UTC(),
+			Probes:     probes,
+		})
+	}
+	path := filepath.Join(t.TempDir(), "evidence.json")
+	data, err := json.Marshal(evidence)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(harnesscontract.EvidenceConfigEnv, path)
+}
+
+func TestPrepareLocalLlamaCPPRefusesUnmeasuredModel(t *testing.T) {
+	t.Setenv(harnesscontract.EvidenceConfigEnv, filepath.Join(t.TempDir(), "missing.json"))
+	dir := t.TempDir()
+	path := filepath.Join(dir, "opencode.json")
+	if err := os.WriteFile(path, []byte(`{"model":"openrouter/paid"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h := &Handlers{GetEnv: func(key string) string {
+		if key == "OPENCODE_CONFIG_DIR" {
+			return dir
+		}
+		return ""
+	}, Stdout: &strings.Builder{}}
+	err := h.PrepareLocalLlamaCPPContext(context.Background(), "unmeasured:7b", "http://127.0.0.1:19080/v1", 4096)
+	if err == nil || !strings.Contains(err.Error(), "not admitted") {
+		t.Fatalf("PrepareLocalLlamaCPPContext error = %v, want admission refusal", err)
 	}
 }

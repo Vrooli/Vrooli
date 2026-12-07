@@ -81,6 +81,10 @@ type CreateSessionParams struct {
 	HumanOwnerSubject string
 	// AgentRunIdentityToken is the child run bearer injected only into this reserved session.
 	AgentRunIdentityToken string
+	ManagedResearchReview bool
+	// PersistManagedReviewCreateFingerprint stores the immutable deterministic
+	// Create request digest before this method submits the request to Web Console.
+	PersistManagedReviewCreateFingerprint func(context.Context, string) error
 }
 
 // SessionInfo is the proto-free projection of a web-console session that the
@@ -246,6 +250,9 @@ func (c *Client) CreateSession(ctx context.Context, params CreateSessionParams) 
 		LaunchDescriptorJson:  params.LaunchDescriptorJSON,
 		WorkingDir:            params.WorkingDir,
 	})
+	if params.ManagedResearchReview {
+		req.Msg.ManagedToolProfile = sessionsv1.ManagedToolProfile_MANAGED_TOOL_PROFILE_RESEARCH_REVIEW_REGISTRATION
+	}
 	// A verified-human tunnel-UI spawn carries the operator subject on the
 	// header so web-console attributes the session's stable-create owner to the
 	// human rather than to agent-manager's service principal. It is a label, not
@@ -275,6 +282,14 @@ func (c *Client) CreateSession(ctx context.Context, params CreateSessionParams) 
 		expectedOwner = capabilities.Msg.GetStableCreateOwner()
 		if !capabilities.Msg.GetSupportsStableCreateIdentity() || expectedOwner == "" {
 			return "", fmt.Errorf("web-console cannot attribute reserved session %q: stable-create identity unsupported or no verified human owner; no Create submitted", params.RequestedSessionID)
+		}
+	}
+	if params.ManagedResearchReview {
+		if params.PersistManagedReviewCreateFingerprint == nil {
+			return "", fmt.Errorf("managed review Create requires durable fingerprint admission; no Create submitted")
+		}
+		if err := params.PersistManagedReviewCreateFingerprint(ctx, expectedFingerprint); err != nil {
+			return "", fmt.Errorf("persist managed review Create fingerprint; no Create submitted: %w", err)
 		}
 	}
 	resp, err := c.sessions.Create(ctx, req)

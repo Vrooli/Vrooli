@@ -543,6 +543,9 @@ func (o *Orchestrator) setCodexNativeGoalStatusForOwner(ctx context.Context, run
 		return true, fmt.Errorf("read retained Codex session before native goal update: %w", err)
 	}
 	if info.ID != run.WebConsoleSessionID || info.LaunchMode != "codex_app_server" {
+		if expectedOwner != "" {
+			return true, errors.New("retained Codex session identity or launch mode changed")
+		}
 		return false, nil
 	}
 	if (expectedOwner != "" && info.NativeOwner != expectedOwner) || info.NativeThreadID != run.SessionID || info.ControlMode != "native_capable" || info.NativeOwner == "" {

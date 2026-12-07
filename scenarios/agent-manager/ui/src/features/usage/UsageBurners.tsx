@@ -164,7 +164,7 @@ export function UsageBurners({ selected, rules }: { selected: string; rules: Usa
         </ButtonGroup>
         <label className="flex items-center gap-2 text-sm text-muted-foreground md:hidden">
           Group by
-          <Select aria-label="Group by" value={groupBy} options={GROUP_OPTIONS} onValueChange={select} />
+          <Select aria-label="Group by" value={groupBy} options={GROUP_OPTIONS} onValueChange={(selection) => select(typeof selection === "string" ? selection : selection.value)} />
         </label>
       </div>
       <DataState

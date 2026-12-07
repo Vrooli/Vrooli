@@ -95,6 +95,13 @@ type ParkRunInput struct {
 	Key string
 	// Deadline optionally overrides the wait bound. Nil ⇒ now + DefaultParkTTL.
 	Deadline *time.Time
+	// ExpectedNativeOwnerGeneration fences a managed Codex review timer against
+	// replacement of the retained Web Console app-server owner. It is required
+	// only for interactive Codex review timers; other park producers are unchanged.
+	ExpectedNativeOwnerGeneration string
+	// ExpectedNativeGoalObjective is the settlement receipt's objective. Managed
+	// Codex review timers require it to equal the objective derived from the run.
+	ExpectedNativeGoalObjective string
 	// SameKeyParkStreak is the consecutive-same-key-park count to persist on this
 	// park (computed by the re-park guard in ParkRunFromAgent). It is carried on
 	// ParkRunInput so it is written atomically with the park transition.
@@ -137,17 +144,9 @@ func (o *Orchestrator) parkRun(ctx context.Context, in ParkRunInput, registerWai
 	if err != nil {
 		return nil, err
 	}
-	if run.ExecutionMode.Normalized() == domain.ExecutionModeImported {
-		return nil, importedRunLifecycleError("park")
+	if err := checkParkEligibility(run); err != nil {
+		return nil, err
 	}
-	if allowed, reason := domain.CanParkRun(run); !allowed {
-		return nil, domain.NewStateError("Run", string(run.Status), "park", reason)
-	}
-	nativeGoalPaused, nativeGoalErr := o.setCodexNativeGoalStatus(ctx, run, "paused", "")
-	if nativeGoalErr != nil {
-		return nil, domain.RefuseBeforeEffects(nativeGoalErr)
-	}
-
 	now := o.now()
 	deadline := in.Deadline
 	if deadline == nil {
@@ -158,6 +157,34 @@ func (o *Orchestrator) parkRun(ctx context.Context, in ParkRunInput, registerWai
 		if err := validateReviewTimer(key, now, *deadline); err != nil {
 			return nil, err
 		}
+	}
+
+	managedCodexReviewTimer := producer == ProducerReviewTimer && run.ExecutionMode.Normalized() == domain.ExecutionModeInteractive &&
+		run.ResolvedConfig != nil && run.ResolvedConfig.RunnerType == domain.RunnerTypeCodex
+	expectedOwner := strings.TrimSpace(in.ExpectedNativeOwnerGeneration)
+	expectedObjective := in.ExpectedNativeGoalObjective
+	if managedCodexReviewTimer && (expectedOwner == "" || expectedOwner != in.ExpectedNativeOwnerGeneration) {
+		return nil, domain.RefuseBeforeEffects(errors.New("managed Codex review timer requires its exact retained native owner generation"))
+	}
+	if managedCodexReviewTimer {
+		derivedObjective, objectiveErr := o.managedCodexReviewObjective(run)
+		if objectiveErr != nil {
+			return nil, domain.RefuseBeforeEffects(objectiveErr)
+		}
+		if derivedObjective == "" || expectedObjective == "" || expectedObjective != derivedObjective {
+			return nil, domain.RefuseBeforeEffects(errors.New("managed Codex review timer objective does not match the run's admitted native objective"))
+		}
+		expectedObjective = derivedObjective
+	}
+	var nativeGoalPaused bool
+	var nativeGoalErr error
+	if managedCodexReviewTimer {
+		nativeGoalPaused, nativeGoalErr = o.setCodexNativeGoalStatusForOwner(ctx, run, "paused", expectedObjective, expectedOwner)
+	} else {
+		nativeGoalPaused, nativeGoalErr = o.setCodexNativeGoalStatus(ctx, run, "paused", "")
+	}
+	if nativeGoalErr != nil {
+		return nil, domain.RefuseBeforeEffects(nativeGoalErr)
 	}
 
 	// Record the handle on the run BEFORE the transition so applyRunStatusTransition
@@ -184,7 +211,9 @@ func (o *Orchestrator) parkRun(ctx context.Context, in ParkRunInput, registerWai
 			// Leave the run un-parked: clear the handle we speculatively set so
 			// the in-memory run matches its un-persisted status.
 			run.AwaitHandle = nil
-			if nativeGoalPaused {
+			// Review wakes deliver an explicit turn to a paused goal. A failed
+			// park write does not authorize reactivation of a prior human pause.
+			if nativeGoalPaused && producer != ProducerReviewTimer {
 				if selected, getErr := o.runners.Get(run.ResolvedConfig.RunnerType); getErr == nil && selected != nil {
 					objective := nativeObjectiveFor(run, selected.Capabilities())
 					_, _ = o.setCodexNativeGoalStatus(context.Background(), run, "active", runner.NativeGoalObjective(objective))
@@ -202,6 +231,30 @@ func (o *Orchestrator) parkRun(ctx context.Context, in ParkRunInput, registerWai
 		o.awaitRegistry.Register(in.RunID, updated.AwaitHandle)
 	}
 	return updated, err
+}
+
+func (o *Orchestrator) managedCodexReviewObjective(run *domain.Run) (string, error) {
+	if o == nil || o.runners == nil {
+		return "", errors.New("managed Codex review runner capabilities are unavailable")
+	}
+	selected, err := o.runners.Get(domain.RunnerTypeCodex)
+	if err != nil {
+		return "", fmt.Errorf("resolve managed Codex review runner capabilities: %w", err)
+	}
+	if selected == nil {
+		return "", errors.New("managed Codex review runner is unavailable")
+	}
+	return nativeObjectiveFor(run, selected.Capabilities()), nil
+}
+
+func checkParkEligibility(run *domain.Run) error {
+	if run.ExecutionMode.Normalized() == domain.ExecutionModeImported {
+		return importedRunLifecycleError("park")
+	}
+	if allowed, reason := domain.CanParkRun(run); !allowed {
+		return domain.NewStateError("Run", string(run.Status), "park", reason)
+	}
+	return nil
 }
 
 // WakeRunInput parameterizes a wake (parked→running) transition.
@@ -460,7 +513,8 @@ func (o *Orchestrator) parkTurnEndGrace() time.Duration {
 type ParkRunFromAgentRequest struct {
 	// RunID is the run to park (the path id).
 	RunID uuid.UUID
-	// Producer / Key / Deadline mirror ParkRunInput.
+	// Producer / Key / Deadline mirror ParkRunInput. Native owner generation is
+	// captured from the retained Web Console session by this server-side path.
 	Producer string
 	Key      string
 	Deadline *time.Time
@@ -524,6 +578,9 @@ func (o *Orchestrator) ParkRunFromAgent(ctx context.Context, req ParkRunFromAgen
 	if err != nil {
 		return nil, err
 	}
+	if err := checkParkEligibility(current); err != nil {
+		return nil, err
+	}
 	streak, refuse := o.evaluateReparkGuard(current, req.Producer, req.Key)
 	if refuse {
 		// Refuse: do not transition, do not end the turn. Hand back the cached
@@ -540,6 +597,29 @@ func (o *Orchestrator) ParkRunFromAgent(ctx context.Context, req ParkRunFromAgen
 	if refusal := o.checkGoalHomePark(ctx, current, req.Producer, req.Deadline); refusal != "" {
 		return &ParkRunResult{Run: o.attachRunActions(ctx, current), Message: refusal, Refused: true}, nil
 	}
+	expectedOwnerGeneration := ""
+	expectedNativeObjective := ""
+	if strings.TrimSpace(req.Producer) == ProducerReviewTimer && requiresNativeReviewOwnerGeneration(current) {
+		if o.interactiveSessions == nil {
+			return nil, domain.RefuseBeforeEffects(errors.New("interactive session owner is unavailable for review timer"))
+		}
+		info, sessionErr := o.interactiveSessions.GetSession(ctx, current.WebConsoleSessionID)
+		if sessionErr != nil || info.ID != current.WebConsoleSessionID || info.LaunchMode != "codex_app_server" ||
+			info.ControlMode != "native_capable" || info.NativeThreadID != current.SessionID || info.NativeOwner == "" {
+			if sessionErr == nil {
+				sessionErr = errors.New("retained Codex owner generation does not match the running review timer")
+			}
+			return nil, domain.RefuseBeforeEffects(fmt.Errorf("capture native owner generation for review timer: %w", sessionErr))
+		}
+		expectedOwnerGeneration = info.NativeOwner
+		expectedNativeObjective, err = o.managedCodexReviewObjective(current)
+		if err != nil || expectedNativeObjective == "" {
+			if err == nil {
+				err = errors.New("managed Codex run has no server-derived native objective")
+			}
+			return nil, domain.RefuseBeforeEffects(fmt.Errorf("derive native objective for review timer: %w", err))
+		}
+	}
 
 	// Install the turn-end barrier before the parked status becomes visible.
 	// A producer can complete immediately, and another caller can observe the
@@ -549,11 +629,13 @@ func (o *Orchestrator) ParkRunFromAgent(ctx context.Context, req ParkRunFromAgen
 		return nil, err
 	}
 	run, err := o.parkRun(ctx, ParkRunInput{
-		RunID:             req.RunID,
-		Producer:          req.Producer,
-		Key:               req.Key,
-		Deadline:          req.Deadline,
-		SameKeyParkStreak: streak,
+		RunID:                         req.RunID,
+		Producer:                      req.Producer,
+		Key:                           req.Key,
+		Deadline:                      req.Deadline,
+		ExpectedNativeOwnerGeneration: expectedOwnerGeneration,
+		ExpectedNativeGoalObjective:   expectedNativeObjective,
+		SameKeyParkStreak:             streak,
 	}, false)
 	if err != nil {
 		if run == nil || run.Status != domain.RunStatusParked || run.AwaitHandle == nil ||
@@ -582,6 +664,11 @@ func (o *Orchestrator) ParkRunFromAgent(ctx context.Context, req ParkRunFromAgen
 		Run:     run,
 		Message: formatParkMessage(run.AwaitHandle),
 	}, nil
+}
+
+func requiresNativeReviewOwnerGeneration(run *domain.Run) bool {
+	return run != nil && run.ExecutionMode.Normalized() == domain.ExecutionModeInteractive &&
+		run.ResolvedConfig != nil && run.ResolvedConfig.RunnerType == domain.RunnerTypeCodex
 }
 
 // evaluateReparkGuard decides whether an agent-initiated park should be refused

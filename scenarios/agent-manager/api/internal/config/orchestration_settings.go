@@ -36,17 +36,41 @@ type UsagePaceSettings struct {
 // OperationApprovalSettings controls additional grants for agent operations.
 // Verified identity, scope, ownership and human-only decisions remain separate.
 type OperationApprovalSettings struct {
-	RunCreation    bool `json:"runCreation"`
-	RunManagement  bool `json:"runManagement"`
-	RunDeletion    bool `json:"runDeletion"`
-	Investigation  bool `json:"investigation"`
-	EffortDelivery bool `json:"effortDelivery"`
-	EffortMetadata bool `json:"effortMetadata"`
+	RunCreation          bool                 `json:"runCreation"`
+	RunManagement        bool                 `json:"runManagement"`
+	RunDeletion          bool                 `json:"runDeletion"`
+	Investigation        bool                 `json:"investigation"`
+	EffortDelivery       bool                 `json:"effortDelivery"`
+	EffortMetadata       bool                 `json:"effortMetadata"`
+	TemporaryBypassUntil map[string]time.Time `json:"temporaryBypassUntil,omitempty"`
 }
 
 // RequiresApproval returns the configured state for an explicitly supported
 // operation. Unknown operations remain governed by their existing policy.
 func (s OperationApprovalSettings) RequiresApproval(operation string) (bool, bool) {
+	return s.RequiresApprovalAt(operation, time.Now())
+}
+
+// SupportsOperation reports whether the additional approval policy has an
+// explicit setting for operation.
+func (s OperationApprovalSettings) SupportsOperation(operation string) bool {
+	_, known := s.baseRequiresApproval(operation)
+	return known
+}
+
+// RequiresApprovalAt applies a bounded operator override only while its
+// persisted expiry is in the future. Identity, capability and target checks
+// remain independent of this additional approval requirement.
+func (s OperationApprovalSettings) RequiresApprovalAt(operation string, now time.Time) (bool, bool) {
+	if until, ok := s.TemporaryBypassUntil[operation]; ok && now.Before(until) {
+		if _, known := s.baseRequiresApproval(operation); known {
+			return false, true
+		}
+	}
+	return s.baseRequiresApproval(operation)
+}
+
+func (s OperationApprovalSettings) baseRequiresApproval(operation string) (bool, bool) {
 	switch operation {
 	case "run.create":
 		return s.RunCreation, true
@@ -63,6 +87,36 @@ func (s OperationApprovalSettings) RequiresApproval(operation string) (bool, boo
 	default:
 		return true, false
 	}
+}
+
+// MaxTemporaryOperationApprovalBypass bounds the time an operator can
+// suspend an additional verified-agent approval requirement.
+const MaxTemporaryOperationApprovalBypass = 24 * time.Hour
+
+// SetTemporaryBypass records or clears one supported operation's expiry.
+// A zero duration clears the override; positive durations are capped at 24h.
+func (s *OperationApprovalSettings) SetTemporaryBypass(operation string, now time.Time, duration time.Duration) error {
+	if s == nil {
+		return NewInvalid("operation", "operation approval settings are unavailable", nil)
+	}
+	if _, known := s.baseRequiresApproval(operation); !known {
+		return NewInvalid("operation", fmt.Sprintf("unsupported operation %q", operation), nil)
+	}
+	if duration < 0 || duration > MaxTemporaryOperationApprovalBypass {
+		return NewInvalid("duration", fmt.Sprintf("must be between 0 and %s", MaxTemporaryOperationApprovalBypass), nil)
+	}
+	if duration == 0 {
+		delete(s.TemporaryBypassUntil, operation)
+		if len(s.TemporaryBypassUntil) == 0 {
+			s.TemporaryBypassUntil = nil
+		}
+		return nil
+	}
+	if s.TemporaryBypassUntil == nil {
+		s.TemporaryBypassUntil = make(map[string]time.Time)
+	}
+	s.TemporaryBypassUntil[operation] = now.Add(duration).UTC()
+	return nil
 }
 
 // RunExecutionSettings control how agent runs execute.
@@ -213,6 +267,17 @@ var validNetworkAccess = map[string]bool{
 func (s *OrchestrationSettings) Validate() error {
 	if err := s.RunExecution.validate(); err != nil {
 		return wrapConfigSection("runExecution", err)
+	}
+	for operation, until := range s.OperationApprovals.TemporaryBypassUntil {
+		if _, known := s.OperationApprovals.baseRequiresApproval(operation); !known {
+			return wrapConfigSection("operationApprovals", NewInvalid("temporaryBypassUntil", fmt.Sprintf("unsupported operation %q", operation), nil))
+		}
+		if until.IsZero() {
+			return wrapConfigSection("operationApprovals", NewInvalid("temporaryBypassUntil", fmt.Sprintf("expiry for %q must be a non-zero instant", operation), nil))
+		}
+		if time.Until(until) > MaxTemporaryOperationApprovalBypass {
+			return wrapConfigSection("operationApprovals", NewInvalid("temporaryBypassUntil", fmt.Sprintf("expiry for %q exceeds the 24-hour maximum", operation), nil))
+		}
 	}
 	if s.UsagePace.BaseMaxConcurrentRuns < 1 || s.UsagePace.BaseMaxConcurrentRuns > 9999 {
 		return wrapConfigSection("usagePace", NewInvalid("baseMaxConcurrentRuns", fmt.Sprintf("must be between 1 and 9999, got %d", s.UsagePace.BaseMaxConcurrentRuns), nil))

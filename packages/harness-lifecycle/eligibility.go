@@ -41,10 +41,9 @@ const (
 	InstallKindRootOwned         = "root_owned"
 	InstallKindUnknown           = "unknown"
 
-	// NeedsSetupCommand is the one elevation boundary. The
-	// harness_file_ownership safeguard is what makes this command repair the
-	// state that reports it.
-	NeedsSetupCommand = "sudo vrooli setup --include-optional"
+	// NeedsSetupCommand reruns the optional ownership safeguard inside setup's
+	// privilege flow, leaving the rest of setup under the operator's identity.
+	NeedsSetupCommand = "vrooli setup --include-optional --sudo-mode=ask"
 
 	// sessionImpact is what the code guarantees: the link swap leaves running
 	// processes on their inode, version prefixes are not removed, and every

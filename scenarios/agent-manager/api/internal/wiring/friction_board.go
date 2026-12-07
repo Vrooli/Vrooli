@@ -32,7 +32,9 @@ func (f frictionBugFiler) FileFrictionBug(ctx context.Context, bug usageattribut
 	evidence, err := json.Marshal(map[string]any{
 		"source": "agent-manager", "fingerprint": bug.Fingerprint, "owner": bug.Owner,
 		"reproduction": bug.Repro, "context": bug.Context,
-		"caveats": []string{"speculative cause", "reproduction not attempted"},
+		"evidence_refs":       frictionEvidenceRefs(bug.RunIDs),
+		"source_verification": frictionSourceVerification(bug.RunIDs),
+		"caveats":             []string{"speculative cause", "reproduction not attempted"},
 	})
 	if err != nil {
 		return "", fmt.Errorf("encode friction evidence: %w", err)
@@ -42,6 +44,39 @@ func (f frictionBugFiler) FileFrictionBug(ctx context.Context, bug usageattribut
 		Text: body, Evidence: string(evidence), RoutingHint: "defect",
 		RequestKey: "agent-manager/friction/" + bug.Fingerprint,
 	})
+}
+
+type frictionEvidenceRef struct {
+	Kind string `json:"kind"`
+	ID   string `json:"id"`
+}
+
+type frictionSourceCheck struct {
+	RunID   string `json:"run_id"`
+	Command string `json:"command"`
+}
+
+// frictionEvidenceRefs keeps the IDs from the source finding in a shape the
+// receiving owner can consume without parsing the prose description.
+func frictionEvidenceRefs(runIDs []string) []frictionEvidenceRef {
+	refs := make([]frictionEvidenceRef, 0, len(runIDs))
+	for _, runID := range runIDs {
+		refs = append(refs, frictionEvidenceRef{Kind: "agent-manager-run", ID: runID})
+	}
+	return refs
+}
+
+// frictionSourceVerification names the supported owner read for each cited
+// run. It is a way to independently reopen the evidence, not a claim that the
+// report's suggested reproduction was already attempted.
+func frictionSourceVerification(runIDs []string) []frictionSourceCheck {
+	checks := make([]frictionSourceCheck, 0, len(runIDs))
+	for _, runID := range runIDs {
+		checks = append(checks, frictionSourceCheck{
+			RunID: runID, Command: fmt.Sprintf("agent-manager run report %s --facts", runID),
+		})
+	}
+	return checks
 }
 
 // toolCallMemoTTL is how long one load of a tool window serves the usage

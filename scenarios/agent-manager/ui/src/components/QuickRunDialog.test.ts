@@ -162,7 +162,11 @@ test("QuickRunDialog uses a selected profile and shows its operational capabilit
   const profile = {
     id: "profile-1", name: "Reliable Investigator", roleRef: "investigator",
     description: "Investigates failure evidence", networkAccess: 2,
-    features: { enableBrowser: true }, sandboxConfig: { mode: 2, manualReview: true },
+    features: { enableBrowser: true, browserCapabilityJson: JSON.stringify({
+      enabled: true, mode: "managed",
+      permissions: { profileId: "am-browser-test", level: "act", allowedOrigins: ["https://*"], requireApprovalFor: ["control"], view: true, control: true },
+      budget: { sessionMinutes: 25, actions: 120, bytes: 8_388_608 },
+    }) }, sandboxConfig: { mode: 2, manualReview: true },
     extraFlags: { codex: { flags: ["--full-auto", "--search"] } },
   } as never;
   const calls = renderQuickRunDialog({ profiles: [profile] });
@@ -170,9 +174,11 @@ test("QuickRunDialog uses a selected profile and shows its operational capabilit
   await user.click(screen.getByRole("tab", { name: /Use Profile/ }));
   await user.selectOptions(screen.getByLabelText("Agent Profile *"), "profile-1");
   assert.ok(screen.getByText("Profile Details"));
+  assert.match(screen.getByTestId("quick-run-browser-access-summary").textContent ?? "", /observe and act · managed · https:\/\/\* · browser actions require approval · 25 min · 120 actions · 8 MiB/);
   await user.click(screen.getByRole("button", { name: "Next" }));
   assert.ok(screen.getByText("Using Profile"));
   assert.ok(screen.getByText("Reliable Investigator"));
+  assert.match(screen.getByTestId("quick-run-browser-access-summary").textContent ?? "", /observe and act · managed · https:\/\/\* · browser actions require approval · 25 min · 120 actions · 8 MiB/);
   assert.ok(screen.getByText("codex: --full-auto"));
   assert.ok(screen.getByText("codex: --search"));
   await user.click(screen.getByRole("button", { name: /^Start Run$/i }));
@@ -180,7 +186,7 @@ test("QuickRunDialog uses a selected profile and shows its operational capabilit
   assert.deepEqual(calls.onCreateRun.mock.calls[0]?.[0], { taskId: "task-1", agentProfileId: "profile-1" });
 });
 
-test("QuickRunDialog carries custom browser, network, sandbox, and bounded-limit settings into the run", async () => {
+test("QuickRunDialog explains BAS profile requirements and does not mistake the legacy browser flag for access", async () => {
   const user = userEvent.setup();
   const calls = renderQuickRunDialog();
   await user.click(screen.getByRole("button", { name: "Agent" }));
@@ -193,11 +199,11 @@ test("QuickRunDialog carries custom browser, network, sandbox, and bounded-limit
   await user.selectOptions(screen.getByLabelText("Run Mode *"), String(RunMode.IN_PLACE));
   await user.click(screen.getByLabelText("Skip Permission Prompts"));
   await user.selectOptions(screen.getByLabelText("Network Access"), "full");
-  await user.click(screen.getByLabelText(/Request browser automation/i));
+  assert.ok(screen.getByText(/BAS browser sessions require a saved Agent Manager profile/i));
   await user.type(screen.getByLabelText("Reuse Sandbox ID (optional)"), " sandbox-22 ");
   await user.click(screen.getByRole("button", { name: "Review" }));
   await waitFor(() => assert.ok(screen.getByText("Agent Configuration")));
-  assert.ok(screen.getByText("Browser"));
+  assert.equal(screen.queryByText("Browser"), null);
   assert.ok(screen.getByText("In-place"));
   await user.click(screen.getByRole("button", { name: /^Start Run$/i }));
 
@@ -205,7 +211,7 @@ test("QuickRunDialog carries custom browser, network, sandbox, and bounded-limit
   expect(calls.onCreateRun.mock.calls[0]?.[0]).toEqual(expect.objectContaining({
     taskId: "task-1", maxTurns: 10000, timeoutMinutes: 120,
     runMode: RunMode.IN_PLACE, skipPermissionPrompt: false, networkAccess: "full",
-    features: { enableBrowser: true }, existingSandboxId: "sandbox-22",
+    existingSandboxId: "sandbox-22",
   }));
 });
 

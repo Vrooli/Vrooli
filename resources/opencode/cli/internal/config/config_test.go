@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/vrooli/cli-core/harnesscontract"
 )
 
 // TestMain overrides the OpenRouter cloud-model role resolver so Ensure tests
@@ -191,23 +193,6 @@ func TestRender_DropsRetiredModel(t *testing.T) {
 	}
 }
 
-func TestRender_MigrateLegacy(t *testing.T) {
-	existing := []byte(`{"model":"openrouter/qwen/qwen3-coder","small_model":"openrouter/qwen3-coder"}`)
-	out, err := Render(existing, Inputs{
-		MigrateLegacy: true,
-		LegacyTargets: []string{"openrouter/qwen3-coder", "openrouter/qwen/qwen3-coder"},
-		LegacyChat:    "openrouter/deepseek/deepseek-v4-flash",
-		LegacySmall:   "openrouter/deepseek/deepseek-v4-flash",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	m := parse(t, out)
-	if m["model"] != "openrouter/deepseek/deepseek-v4-flash" || m["small_model"] != "openrouter/deepseek/deepseek-v4-flash" {
-		t.Errorf("legacy not migrated: model=%v small=%v", m["model"], m["small_model"])
-	}
-}
-
 func TestRender_MergeDoesNotClobberExistingModel(t *testing.T) {
 	existing := []byte(`{"model":"openrouter/operator-pick","small_model":"openrouter/operator-pick"}`)
 	out, err := Render(existing, Inputs{Provider: "openrouter", ChatModel: "deepseek/deepseek-v4-flash", CompletionModel: "deepseek/deepseek-v4-flash"})
@@ -239,11 +224,163 @@ func TestRender_SamplingOmittedWhenAbsent(t *testing.T) {
 		t.Fatal(err)
 	}
 	entry := parse(t, out)["provider"].(map[string]any)["ollama"].(map[string]any)["models"].(map[string]any)["gemma4:12b"].(map[string]any)
-	if _, ok := entry["options"]; ok {
-		t.Errorf("provider options must be omitted when no sampling is pinned: %v", entry)
+	inner := entry["options"].(map[string]any)["options"].(map[string]any)
+	for _, key := range []string{"temperature", "top_p", "top_k"} {
+		if _, ok := inner[key]; ok {
+			t.Errorf("sampling key %q must be omitted when not pinned: %v", key, inner)
+		}
+	}
+	if _, ok := inner["num_predict"]; !ok {
+		t.Errorf("num_predict must always be projected so the runner caps generation: %v", inner)
 	}
 	if entry["limit"].(map[string]any)["context"].(float64) != 16384 {
 		t.Errorf("context budget lost: %v", entry)
+	}
+}
+
+func TestRender_ProjectsAndRemovesManagedLocalAgent(t *testing.T) {
+	op := sampleOllama()
+	profile := testLocalAgent()
+	out, err := Render(nil, Inputs{
+		Provider: "ollama", ChatModel: "gemma4:12b", CompletionModel: "gemma4:12b", Repoint: true,
+		Ollama: op, LocalAgent: &profile,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := parse(t, out)
+	if m["default_agent"] != localAgentID {
+		t.Fatalf("default_agent = %v, want %q", m["default_agent"], localAgentID)
+	}
+	agent := m["agent"].(map[string]any)[localAgentID].(map[string]any)
+	if agent["model"] != "ollama/gemma4:12b" || agent["mode"] != "primary" {
+		t.Fatalf("local agent = %v", agent)
+	}
+	if agent["prompt"] != profile.Prompt {
+		t.Fatalf("local agent prompt is not the contract profile prompt")
+	}
+	tools := agent["tools"].(map[string]any)
+	for name, want := range profile.Tools {
+		if tools[name] != want {
+			t.Errorf("local agent tool %q = %v, want %v", name, tools[name], want)
+		}
+	}
+
+	// Selecting a hosted model must remove the managed agent and its default
+	// pointer, and must not disturb an operator's own agent.
+	withOperator := []byte(`{"agent":{"reviewer":{"mode":"subagent"}}}`)
+	out, err = Render(withOperator, Inputs{
+		Provider: "openrouter", ChatModel: "deepseek/deepseek-v4-flash", CompletionModel: "deepseek/deepseek-v4-flash",
+		Repoint: true, Ollama: op, LocalAgent: &profile,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err = Render(out, Inputs{
+		Provider: "openrouter", ChatModel: "deepseek/deepseek-v4-flash", CompletionModel: "deepseek/deepseek-v4-flash",
+		Repoint: true, Ollama: op,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m = parse(t, out)
+	if _, ok := m["default_agent"]; ok {
+		t.Errorf("default_agent survived a hosted selection: %v", m["default_agent"])
+	}
+	agents, _ := m["agent"].(map[string]any)
+	if _, ok := agents[localAgentID]; ok {
+		t.Errorf("managed local agent survived a hosted selection: %v", agents)
+	}
+	if agents["reviewer"] == nil {
+		t.Errorf("operator agent was removed: %v", agents)
+	}
+}
+
+func TestRender_EnforcesOutputBudgetAtTheRuntime(t *testing.T) {
+	op := sampleOllama()
+	op.MaxOutput = 2048
+	out, err := Render(nil, Inputs{Provider: "ollama", ChatModel: "gemma4:12b", CompletionModel: "gemma4:12b", Ollama: op})
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := parse(t, out)["provider"].(map[string]any)["ollama"].(map[string]any)["models"].(map[string]any)["gemma4:12b"].(map[string]any)
+	limit := entry["limit"].(map[string]any)
+	if limit["output"].(float64) != 2048 {
+		t.Fatalf("limit.output = %v, want 2048", limit["output"])
+	}
+	inner := entry["options"].(map[string]any)["options"].(map[string]any)
+	if inner["num_predict"].(float64) != limit["output"].(float64) {
+		t.Fatalf("num_predict %v must equal limit.output %v", inner["num_predict"], limit["output"])
+	}
+
+	// An output budget above half the window would starve the prompt.
+	op.MaxOutput = 16384
+	out, err = Render(nil, Inputs{Provider: "ollama", ChatModel: "gemma4:12b", CompletionModel: "gemma4:12b", Ollama: op})
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry = parse(t, out)["provider"].(map[string]any)["ollama"].(map[string]any)["models"].(map[string]any)["gemma4:12b"].(map[string]any)
+	inner = entry["options"].(map[string]any)["options"].(map[string]any)
+	if inner["num_predict"].(float64) != 8192 {
+		t.Fatalf("oversized budget must be clamped to half the window, got num_predict %v", inner["num_predict"])
+	}
+}
+
+func TestRender_StripsStaleRunnerLoadOptionsFromProjectedModels(t *testing.T) {
+	existing := []byte(`{"provider":{"ollama":{"models":{"gemma4:12b":{
+		"name":"Operator name",
+		"limit":{"context":16384,"output":4096},
+		"options":{"options":{"num_ctx":20480,"num_gpu":99,"temperature":0.5,"operator_option":"keep"}}
+	}}}}}`)
+	out, err := Render(existing, Inputs{Provider: "ollama", ChatModel: "gemma4:12b", CompletionModel: "gemma4:12b", Ollama: sampleOllama()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := parse(t, out)["provider"].(map[string]any)["ollama"].(map[string]any)["models"].(map[string]any)["gemma4:12b"].(map[string]any)
+	if entry["name"] != "Operator name" {
+		t.Errorf("operator display name lost: %v", entry["name"])
+	}
+	inner := entry["options"].(map[string]any)["options"].(map[string]any)
+	for _, key := range []string{"num_ctx", "num_gpu"} {
+		if _, ok := inner[key]; ok {
+			t.Errorf("stale runner load option %q survived: %v", key, inner)
+		}
+	}
+	if inner["operator_option"] != "keep" {
+		t.Errorf("operator provider option lost: %v", inner)
+	}
+	if inner["temperature"].(float64) != 0.1 {
+		t.Errorf("managed sampling must win over the stale value, got %v", inner["temperature"])
+	}
+}
+
+func TestSelectOllamaModelRebindsManagedLocalAgent(t *testing.T) {
+	op := sampleOllama()
+	op.ExtraModels = []LocalModel{{
+		Model:     "qwen3.5:4b",
+		NumCtx:    32768,
+		MaxOutput: 4096,
+	}}
+	profile := testLocalAgent()
+	base, err := Render(nil, Inputs{
+		Provider: "ollama", ChatModel: "gemma4:12b", CompletionModel: "gemma4:12b", Repoint: true,
+		Ollama:     op,
+		LocalAgent: &profile,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := SelectOllamaModel(base, "qwen3.5:4b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := parse(t, out)
+	agent := m["agent"].(map[string]any)[localAgentID].(map[string]any)
+	if agent["model"] != "ollama/qwen3.5:4b" {
+		t.Fatalf("local agent was not rebound: %v", agent["model"])
+	}
+	if m["default_agent"] != localAgentID {
+		t.Fatalf("default_agent = %v", m["default_agent"])
 	}
 }
 
@@ -321,6 +458,112 @@ func TestEnsure_CloudKeyKeepsOpenRouterButWritesOllamaBlock(t *testing.T) {
 	}
 	if _, ok := m["provider"].(map[string]any)["ollama"]; !ok {
 		t.Errorf("ollama provider block should be written when reachable")
+	}
+}
+
+func TestEnsure_LocalSelectionProjectsCompactAgentAndRoleBudget(t *testing.T) {
+	dir := t.TempDir()
+	path := dir + "/opencode.json"
+	changed, err := Ensure(context.Background(), EnsureOptions{
+		ConfigPath: path,
+		Defaults:   DefaultDefaults(func(string) string { return "" }),
+		Resolver: fakeResolver{
+			installed: []string{"gemma4:12b"},
+			role: RoleResolution{
+				Model: "gemma4:12b", NumCtx: 16384, MaxOut: 4096,
+				Sampling: Sampling{Temperature: fptr(0.1)},
+			},
+		},
+	})
+	if err != nil || !changed {
+		t.Fatalf("changed=%v err=%v", changed, err)
+	}
+	m := parse(t, mustRead(t, path))
+	if m["model"] != "ollama/gemma4:12b" || m["default_agent"] != localAgentID {
+		t.Fatalf("model/default_agent = %v/%v, want ollama/gemma4:12b + %s", m["model"], m["default_agent"], localAgentID)
+	}
+	agent := m["agent"].(map[string]any)[localAgentID].(map[string]any)
+	if agent["model"] != "ollama/gemma4:12b" {
+		t.Fatalf("agent model = %v", agent["model"])
+	}
+	entry := m["provider"].(map[string]any)["ollama"].(map[string]any)["models"].(map[string]any)["gemma4:12b"].(map[string]any)
+	limit := entry["limit"].(map[string]any)
+	if limit["context"].(float64) != 16384 || limit["output"].(float64) != 4096 {
+		t.Fatalf("projected limit = %v, want the role's 16384/4096", limit)
+	}
+	inner := entry["options"].(map[string]any)["options"].(map[string]any)
+	if inner["num_predict"].(float64) != 4096 {
+		t.Fatalf("num_predict = %v, want 4096", inner["num_predict"])
+	}
+}
+
+func TestEnsure_CloudSelectionRemovesManagedLocalAgent(t *testing.T) {
+	dir := t.TempDir()
+	path := dir + "/opencode.json"
+	// First ensure selects the local model.
+	if _, err := Ensure(context.Background(), EnsureOptions{
+		ConfigPath: path,
+		Defaults:   DefaultDefaults(func(string) string { return "" }),
+		Resolver: fakeResolver{
+			installed: []string{"gemma4:12b"},
+			role:      RoleResolution{Model: "gemma4:12b", NumCtx: 16384},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// The operator now explicitly prefers OpenRouter; the managed agent must go
+	// even though the local model is still installed and selectable.
+	defaults := DefaultDefaults(func(string) string { return "" })
+	defaults.ProviderPreference = "openrouter"
+	if _, err := Ensure(context.Background(), EnsureOptions{
+		ConfigPath:     path,
+		Defaults:       defaults,
+		HaveOpenRouter: true,
+		Resolver: fakeResolver{
+			installed: []string{"gemma4:12b"},
+			role:      RoleResolution{Model: "gemma4:12b", NumCtx: 16384},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	m := parse(t, mustRead(t, path))
+	if m["model"] != "openrouter/deepseek/deepseek-v4-flash" {
+		t.Fatalf("model = %v, want the cloud default", m["model"])
+	}
+	if _, ok := m["default_agent"]; ok {
+		t.Fatalf("default_agent survived a cloud selection: %v", m["default_agent"])
+	}
+	if agents, ok := m["agent"].(map[string]any); ok {
+		if _, present := agents[localAgentID]; present {
+			t.Fatalf("managed local agent survived a cloud selection: %v", agents)
+		}
+	}
+}
+
+func TestEnsure_OllamaPreferenceWinsOverCloudCredentials(t *testing.T) {
+	dir := t.TempDir()
+	path := dir + "/opencode.json"
+	defaults := DefaultDefaults(func(string) string { return "" })
+	defaults.ProviderPreference = "ollama"
+	changed, err := Ensure(context.Background(), EnsureOptions{
+		ConfigPath:     path,
+		Defaults:       defaults,
+		HaveOpenCodeGo: true,
+		HaveOpenRouter: true,
+		Resolver: fakeResolver{
+			installed: []string{"gemma4:12b"},
+			role:      RoleResolution{Model: "gemma4:12b", NumCtx: 16384},
+		},
+	})
+	if err != nil || !changed {
+		t.Fatalf("changed=%v err=%v", changed, err)
+	}
+	m := parse(t, mustRead(t, path))
+	if m["model"] != "ollama/gemma4:12b" {
+		t.Fatalf("model = %v, want the explicitly preferred local model", m["model"])
+	}
+	if m["default_agent"] != localAgentID {
+		t.Fatalf("default_agent = %v, want the local agent", m["default_agent"])
 	}
 }
 
@@ -615,7 +858,10 @@ fi
 	if err := os.WriteFile(path, []byte(strings.Replace(script, `"policy_sha256":"fixture"`, `"policy_sha256":"stale"`, 1)), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := resolver.LocalChatRoleEligible(context.Background(), "current:8b"); err == nil {
+	// Catalog reads are cached per Ensure. A new resolver models the next
+	// prehook, where a policy change between the role and model reads must still
+	// fail closed instead of mixing revisions.
+	if _, err := (&ExecResolver{Command: path}).LocalChatRoleEligible(context.Background(), "current:8b"); err == nil {
 		t.Fatal("policy changes between role and model reads must fail closed")
 	}
 
@@ -868,11 +1114,11 @@ func TestRender_ExtraModelPreservesOperatorName(t *testing.T) {
 
 func TestParseLocalModelsFiltersAndRanks(t *testing.T) {
 	raw := []byte(`{"roles":[
-	  {"role":"chat.default","model":"model-a","preference":30,"capabilities":["generate","chat","summarize"],"context_window_tokens":32768,"sampling":{"temperature":0.7,"top_p":0.95,"has_temperature":true,"has_top_p":true}},
-	  {"role":"summarize.default","model":"model-a","preference":40,"capabilities":["generate","chat"],"context_window_tokens":32768,"sampling":{"temperature":0.3,"has_temperature":true}},
+	  {"role":"code.local","model":"model-a","preference":30,"required_capabilities":["code","tools"],"capabilities":["generate","chat","code","tools"],"context_window_tokens":32768,"sampling":{"temperature":0.7,"top_p":0.95,"has_temperature":true,"has_top_p":true}},
+	  {"role":"code.fallback","model":"model-a","preference":40,"required_capabilities":["code","tools"],"capabilities":["generate","chat","tools"],"context_window_tokens":32768,"sampling":{"temperature":0.3,"has_temperature":true}},
 	  {"role":"embedding.default","model":"model-b","preference":10,"capabilities":["embedding"],"context_window_tokens":8192},
 	  {"role":"chat.missing","model":"model-c","preference":20,"capabilities":["chat"],"context_window_tokens":32768},
-	  {"role":"chat.uncensored","model":"model-d","preference":80,"capabilities":["generate","chat"],"context_window_tokens":32768,"max_tokens":2048,"sampling":{"temperature":0.7,"has_temperature":true}}
+	  {"role":"code.alt","model":"model-d","preference":80,"required_capabilities":["code","tools"],"capabilities":["generate","chat","tools"],"context_window_tokens":32768,"max_tokens":2048,"sampling":{"temperature":0.7,"has_temperature":true}}
 	]}`)
 	got, err := parseLocalModels(raw, []string{"model-a", "model-b", "model-d"})
 	if err != nil {
@@ -894,9 +1140,9 @@ func TestParseLocalModelsFiltersAndRanks(t *testing.T) {
 
 func TestParseAuthorizedLocalModelsOmitsDeniedAndUnknownRights(t *testing.T) {
 	raw := []byte(`{"roles":[
-	  {"role":"chat.default","model":"model-allowed","preference":10,"capabilities":["chat","generate"],"context_window_tokens":8192,"rights_decision":{"status":"allowed","use":"local_inference"}},
-	  {"role":"chat.denied","model":"model-denied","preference":20,"capabilities":["chat","generate"],"context_window_tokens":8192,"rights_decision":{"status":"denied","use":"local_inference"}},
-	  {"role":"chat.unknown","model":"model-unknown","preference":30,"capabilities":["chat","generate"],"context_window_tokens":8192,"rights_decision":{"status":"unknown","use":"local_inference"}}
+	  {"role":"code.local","model":"model-allowed","preference":10,"required_capabilities":["code","tools"],"capabilities":["chat","generate","tools"],"context_window_tokens":8192,"rights_decision":{"status":"allowed","use":"local_inference"}},
+	  {"role":"code.denied","model":"model-denied","preference":20,"required_capabilities":["code","tools"],"capabilities":["chat","generate","tools"],"context_window_tokens":8192,"rights_decision":{"status":"denied","use":"local_inference"}},
+	  {"role":"code.unknown","model":"model-unknown","preference":30,"required_capabilities":["code","tools"],"capabilities":["chat","generate","tools"],"context_window_tokens":8192,"rights_decision":{"status":"unknown","use":"local_inference"}}
 	]}`)
 	got, err := parseLocalModelsWithRights(raw, []string{"model-allowed", "model-denied", "model-unknown"}, true)
 	if err != nil {
@@ -905,7 +1151,7 @@ func TestParseAuthorizedLocalModelsOmitsDeniedAndUnknownRights(t *testing.T) {
 	if len(got) != 1 || got[0].Model != "model-allowed" {
 		t.Fatalf("authorized local models = %+v, want only model-allowed", got)
 	}
-	missing := []byte(`{"roles":[{"role":"chat.default","model":"model-a","capabilities":["chat"]}]}`)
+	missing := []byte(`{"roles":[{"role":"code.local","model":"model-a","required_capabilities":["code","tools"],"capabilities":["chat","tools"]}]}`)
 	if _, err := parseLocalModelsWithRights(missing, []string{"model-a"}, true); err == nil {
 		t.Fatal("missing rights decision must fail closed")
 	}
@@ -1129,5 +1375,114 @@ func TestRender_OpenAICompatibleProviderBlocks(t *testing.T) {
 	}
 	if m["model"] != "orcarouter/openai/gpt-4o-mini" {
 		t.Errorf("model = %v", m["model"])
+	}
+}
+
+func testLocalAgent() LocalAgent {
+	contract, err := harnesscontract.Load("")
+	if err != nil {
+		panic(err)
+	}
+	profile, ok := contract.AgentProfile("local-compact")
+	if !ok {
+		panic("local-compact profile missing")
+	}
+	return LocalAgent{
+		Model:       "ollama/gemma4:12b",
+		Description: profile.Description,
+		Mode:        profile.Mode,
+		Prompt:      profile.Prompt,
+		Steps:       profile.Steps,
+		Tools:       profile.Tools,
+	}
+}
+
+func TestEnsure_DeniedLocalModelNeverBecomesTheAgentDefault(t *testing.T) {
+	dir := t.TempDir()
+	path := dir + "/opencode.json"
+	_, err := Ensure(context.Background(), EnsureOptions{
+		ConfigPath:     path,
+		Defaults:       DefaultDefaults(func(string) string { return "" }),
+		HaveOpenRouter: true,
+		Resolver:       listingResolver{fakeResolver: fakeResolver{installed: []string{"unmeasured:8b"}, role: RoleResolution{Model: "unmeasured:8b"}}},
+		AdmitOllamaModel: func(model string) (bool, string) {
+			return false, "probe suite has not run"
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := parse(t, mustRead(t, path))
+	if m["model"] != "openrouter/deepseek/deepseek-v4-flash" {
+		t.Fatalf("unadmitted local model became the default: %v", m["model"])
+	}
+	if _, ok := m["default_agent"]; ok {
+		t.Fatalf("unadmitted local model projected a compact agent: %v", m["default_agent"])
+	}
+}
+
+func TestEnsure_FiltersUnadmittedPickerModels(t *testing.T) {
+	dir := t.TempDir()
+	path := dir + "/opencode.json"
+	_, err := Ensure(context.Background(), EnsureOptions{
+		ConfigPath:     path,
+		Defaults:       DefaultDefaults(func(string) string { return "" }),
+		HaveOpenRouter: true,
+		Resolver: listingResolver{
+			fakeResolver: fakeResolver{installed: []string{"measured:12b", "unmeasured:8b"}, role: RoleResolution{Model: "measured:12b"}},
+			extras: []LocalModel{
+				{Model: "measured:12b"},
+				{Model: "unmeasured:8b"},
+			},
+		},
+		AdmitOllamaModel: func(model string) (bool, string) {
+			if model == "measured:12b" {
+				return true, ""
+			}
+			return false, "no evidence"
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	models := parse(t, mustRead(t, path))["provider"].(map[string]any)["ollama"].(map[string]any)["models"].(map[string]any)
+	if _, ok := models["measured:12b"]; !ok {
+		t.Fatalf("admitted model missing: %v", models)
+	}
+	if _, ok := models["unmeasured:8b"]; ok {
+		t.Fatalf("unadmitted model leaked into the picker: %v", models)
+	}
+}
+
+func TestRender_PrunesLegacyChatAgentProjection(t *testing.T) {
+	existing := []byte(`{"agents":{"chat-uncensored":{"description":"Chat-only projection for chat.uncensored (m)","permissions":[{"action":"*","resource":"*","effect":"deny"}]},"operator":{"mode":"subagent"}}}`)
+	out, err := Render(existing, Inputs{Provider: "openrouter", ChatModel: "x", CompletionModel: "x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := parse(t, out)
+	agents, _ := m["agents"].(map[string]any)
+	if _, ok := agents["chat-uncensored"]; ok {
+		t.Fatalf("legacy chat-only agent survived: %v", agents)
+	}
+	if agents["operator"] == nil {
+		t.Fatalf("operator agent was removed: %v", agents)
+	}
+}
+
+func TestParseLocalModelsExcludesChatRolesEvenWhenTheModelDeclaresTools(t *testing.T) {
+	// The observed failure: a chat role whose model advertises the tools
+	// capability was projected as an agent model because the projection read
+	// model capabilities instead of the role's required capabilities.
+	raw := []byte(`{"roles":[
+	  {"role":"chat.uncensored","model":"granite:8b","preference":60,"required_capabilities":["generate","chat","summarize"],"capabilities":["generate","chat","summarize","tools"],"context_window_tokens":20480},
+	  {"role":"code.local","model":"gemma:12b","preference":70,"required_capabilities":["generate","code","tools"],"capabilities":["generate","chat","code","tools"],"context_window_tokens":16384}
+	]}`)
+	got, err := parseLocalModels(raw, []string{"granite:8b", "gemma:12b"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].Model != "gemma:12b" {
+		t.Fatalf("projected models = %+v, want only the tool-requiring role model", got)
 	}
 }

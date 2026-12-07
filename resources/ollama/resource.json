@@ -317,6 +317,7 @@
       "metal",
       "cpu"
     ],
+    "idle_probe": "http://127.0.0.1:11434/api/ps",
     "require": "preferred",
     "cuda": {},
     "metal": {

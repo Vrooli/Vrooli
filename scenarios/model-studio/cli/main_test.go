@@ -2,10 +2,14 @@ package main
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	vroolicli "github.com/vrooli/vrooli-cli-go"
 )
 
 func TestRequestToPrettyAndRaw(t *testing.T) {
@@ -68,22 +72,50 @@ func TestBaseURL(t *testing.T) {
 	}
 }
 
-func TestParseScenarioPort(t *testing.T) {
-	if got := parseScenarioPort([]byte(`{"ports":[{"port":16556}]}`)); got != "16556" {
-		t.Fatalf("port = %q", got)
+type scenarioPortRunner struct {
+	args   []string
+	output []byte
+	err    error
+}
+
+func (r *scenarioPortRunner) Run(_ context.Context, _ string, args ...string) ([]byte, error) {
+	r.args = args
+	return r.output, r.err
+}
+
+func (r *scenarioPortRunner) RunCombined(_ context.Context, _ string, args ...string) ([]byte, error) {
+	return r.Run(context.Background(), "", args...)
+}
+
+func TestDiscoverScenarioPortUsesTypedContract(t *testing.T) {
+	originalClient := scenarioPortClient
+	originalDiscover := discoverScenarioPort
+	t.Cleanup(func() {
+		scenarioPortClient = originalClient
+		discoverScenarioPort = originalDiscover
+	})
+	runner := &scenarioPortRunner{output: []byte(`{"success":true,"scenario":"model-studio","port_name":"API_PORT","port":16556}`)}
+	scenarioPortClient = vroolicli.New(vroolicli.WithRunner(runner))
+
+	if got := discoverScenarioPort(); got != "16556" {
+		t.Fatalf("discovered port = %q", got)
 	}
-	if got := parseScenarioPort([]byte(`{"ports":[]}`)); got != "" {
-		t.Fatalf("empty port = %q", got)
+	if got, want := strings.Join(runner.args, " "), "scenario port model-studio API_PORT --json"; got != want {
+		t.Fatalf("command args = %q, want %q", got, want)
 	}
-	if got := parseScenarioPort([]byte(`not json`)); got != "" {
-		t.Fatalf("invalid port = %q", got)
+
+	runner.output = []byte(`{"success":false,"scenario":"model-studio","port_name":"API_PORT","port":0}`)
+	if got := discoverScenarioPort(); got != "" {
+		t.Fatalf("unresolved typed port = %q, want empty", got)
 	}
 }
 
-func TestDiscoverScenarioPortWithoutVrooli(t *testing.T) {
-	t.Setenv("PATH", t.TempDir())
+func TestDiscoverScenarioPortReturnsEmptyOnCliError(t *testing.T) {
+	originalClient := scenarioPortClient
+	t.Cleanup(func() { scenarioPortClient = originalClient })
+	scenarioPortClient = vroolicli.New(vroolicli.WithRunner(&scenarioPortRunner{err: errors.New("not installed")}))
 	if got := discoverScenarioPort(); got != "" {
-		t.Fatalf("discovered port = %q, want empty", got)
+		t.Fatalf("discovered port after CLI error = %q, want empty", got)
 	}
 }
 

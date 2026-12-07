@@ -486,6 +486,8 @@ func TestParkRunFromAgent_AttachedRunRefusedBeforeParkOrStop(t *testing.T) {
 	ctx := context.Background()
 	svc, run, repos, stopCalls := newParkFromAgentSvcWithStopObserver(t)
 	run.ExecutionMode = domain.ExecutionModeAttached
+	run.SessionID = ""
+	run.ResolvedConfig = nil
 	if err := repos.Runs.Update(ctx, run); err != nil {
 		t.Fatalf("set attached execution mode: %v", err)
 	}

@@ -18,6 +18,7 @@ vi.mock("../../../hooks/useApi.js", () => ({
 vi.mock("../../../hooks/useOrchestrationSettings.js", () => ({ useOrchestrationSettings: () => ({ data: null, loading: false, error: null, updateSettings: vi.fn(), resetSettings: vi.fn() }) }));
 vi.mock("./RolePolicyTab.js", () => ({ RolePolicyTab: () => "role policy" }));
 vi.mock("./PermissionPolicyTab.js", () => ({ PermissionPolicyTab: () => "permission policy" }));
+vi.mock("./StandingGrantsPanel.js", () => ({ StandingGrantsPanel: () => "time-limited run grants" }));
 vi.mock("./ModelPricingTab.js", () => ({ ModelPricingTab: () => "pricing" }));
 vi.mock("@vrooli/react-component-library/AppNotificationSettings/1", () => ({ AppNotificationSettings: () => "app notification settings" }));
 vi.mock("./MaintenanceTab.js", () => ({ MaintenanceTab: ({ onPurgePreview }: { onPurgePreview: (targets: number[], label: string) => void }) => createElement("button", { onClick: () => onPurgePreview([1, 3], "Delete selected test data") }, "Preview purge") }));
@@ -30,7 +31,7 @@ test("SettingsDialog exposes every settings category with an accurate operator d
   assert.ok(screen.getByTestId("settings-dialog-tabs").hasAttribute("data-rcl-tabs"));
   assert.ok(screen.getByText("Inspect the active Git-managed role policy catalog and activation state"));
   for (const [tab, description] of [
-    ["Permissions", "Inspect and reconcile global portable coding-agent permissions"],
+    ["Permissions", "Review permission policy and manage time-limited service grants"],
     ["Model Pricing", "View and manage model pricing with overrides"],
     ["Investigation", "Configure investigation and apply-fix agent behavior"],
     ["Orchestration", "Configure run lifecycle, safety, health detection, and termination behavior"],
@@ -39,6 +40,7 @@ test("SettingsDialog exposes every settings category with an accurate operator d
   ]) {
     await user.click(screen.getByRole("tab", { name: tab }));
     assert.ok(screen.getByText(description));
+    if (tab === "Permissions") assert.ok(screen.getByText(/time-limited run grants/i));
     if (tab === "Notifications") assert.ok(screen.getByText("app notification settings"));
   }
   await user.click(screen.getAllByRole("button", { name: "Close" })[1]!);

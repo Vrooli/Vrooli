@@ -204,6 +204,7 @@ type Store interface {
 	ResetTranscriptFile(ctx context.Context, key string) error
 	DeleteTranscriptFile(ctx context.Context, key string) error
 	TranscriptUsageForRun(ctx context.Context, runID string) ([]UsageRow, error)
+	TranscriptUsageForRuns(ctx context.Context, runIDs []string) (map[string][]UsageRow, error)
 	// RecallBytes measures a run's recall layer on its own tables: retained
 	// run events plus derived conversation-search documents.
 	RecallBytes(ctx context.Context, runID string) (int64, error)

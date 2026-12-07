@@ -87,6 +87,19 @@ export interface ProfileFormData {
   deniedPaths?: string[];
   features?: {
     enableBrowser?: boolean;
+    browserCapability?: {
+      enabled: true;
+      mode: "managed" | "installed-binary" | "user-attached" | "remote";
+      permissions: {
+        profileId: string;
+        level: "observe" | "act";
+        allowedOrigins: string[];
+        requireApprovalFor?: ("control")[];
+        view: boolean;
+        control: boolean;
+      };
+      budget: { sessionMinutes: number; actions: number; bytes: number };
+    };
   };
   extraFlags?: Record<string, string[]>;
 }

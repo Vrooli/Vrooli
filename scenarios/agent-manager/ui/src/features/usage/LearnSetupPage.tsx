@@ -98,7 +98,7 @@ export function LearnSetupPage() {
                   </div>
                 ))}
               </section>
-              <RadioGroup label="Split" variant="card" value={split} onValueChange={setSplit} options={SPLITS.map((option) => ({ value: option.value, label: option.label, description: option.description, testId: `learn-split-${option.value}` }))} />
+              <RadioGroup label="Split" variant="card" value={split} onValueChange={(selection) => setSplit(typeof selection === "string" ? selection : selection.value)} options={SPLITS.map((option) => ({ value: option.value, label: option.label, description: option.description, testId: `learn-split-${option.value}` }))} />
               <Checkbox
                 label="Also include my own sessions"
                 description="Sessions you start through Vrooli join as randomized day blocks, labelled when they launch. You can still pick a model yourself once; it is counted and stays in its block."

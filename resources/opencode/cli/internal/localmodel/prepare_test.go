@@ -40,6 +40,7 @@ type fakeRunner struct {
 	chat        string
 	tools       string
 	progress    string
+	installed   []string
 }
 
 func (f *fakeRunner) Run(ctx context.Context, name string, args []string, progress io.Writer) ([]byte, error) {
@@ -84,6 +85,18 @@ func (f *fakeRunner) Run(ctx context.Context, name string, args []string, progre
 		return []byte(fmt.Sprintf(`{"id":"reservation-1","claim_id":"claim-1","role":%q,"model":%q,"requested_bytes":11918534246,"capacity_bytes":12884901888,"admission_bytes":11918534246,"expires_at":"2099-01-01T00:00:00Z"}`, role, model)), nil
 	case name == "resource-ollama" && len(args) > 1 && args[0] == "capacity" && args[1] == "release-model-reservation":
 		return []byte(`{"released":true}`), nil
+	case name == "resource-ollama" && len(args) > 1 && args[0] == "models" && args[1] == "list":
+		installed := f.installed
+		if len(installed) == 0 {
+			installed = []string{model, "other:1b"}
+		}
+		body, err := json.Marshal(map[string]any{"models": installed})
+		if err != nil {
+			return nil, err
+		}
+		return body, nil
+	case name == "resource-ollama" && len(args) > 2 && args[0] == "policy" && args[1] == "models" && args[2] == "--require-local-inference":
+		return []byte(fmt.Sprintf(`{"models":[{"model":%q,"rights_decision":{"status":"allowed","use":"local_inference"}}]}`, model)), nil
 	case name == "resource-ollama" && len(args) > 1 && args[0] == "models" && args[1] == "doctor":
 		if f.doctor != "" {
 			return []byte(f.doctor), nil
@@ -141,6 +154,50 @@ func TestSelectJSONReceiptIncludesReservationCleanupFailure(t *testing.T) {
 	}
 }
 
+func TestSelectInstalledProjectsAnInstalledAuthorizedModelWithoutProvisioning(t *testing.T) {
+	runner := &fakeRunner{}
+	var selected string
+	var stdout strings.Builder
+	h := &Handlers{Hooks: Hooks{
+		Runner: runner,
+		CommitSelection: func(_ context.Context, model string) error {
+			selected = model
+			return nil
+		},
+	}, Stdout: &stdout, Stderr: &stdout}
+	err := h.Select([]string{"--model", "huihui_ai/granite4.1-abliterated:8b", "--json"})
+	if err != nil {
+		t.Fatalf("Select --model error = %v", err)
+	}
+	if selected != "huihui_ai/granite4.1-abliterated:8b" {
+		t.Fatalf("selected model = %q", selected)
+	}
+	var receipt Receipt
+	if err := json.Unmarshal([]byte(strings.TrimSpace(stdout.String())), &receipt); err != nil {
+		t.Fatalf("decode receipt %q: %v", stdout.String(), err)
+	}
+	if receipt.Status != "ready" || receipt.SelectedModel != "ollama/huihui_ai/granite4.1-abliterated:8b" {
+		t.Fatalf("receipt = %+v", receipt)
+	}
+	for _, c := range runner.calls {
+		if len(c.args) > 1 && c.args[0] == "capacity" {
+			t.Fatalf("--model must not reserve capacity: %+v", runner.calls)
+		}
+	}
+}
+
+func TestSelectInstalledRefusesAModelThatIsNotInstalled(t *testing.T) {
+	runner := &fakeRunner{installed: []string{"other:1b"}}
+	var stdout strings.Builder
+	h := &Handlers{Hooks: Hooks{Runner: runner, CommitSelection: func(context.Context, string) error {
+		t.Fatal("an uninstalled model must not be selected")
+		return nil
+	}}, Stdout: &stdout, Stderr: &stdout}
+	err := h.Select([]string{"--model", "atlas:1b", "--json"})
+	if err == nil || !strings.Contains(err.Error(), "not installed") {
+		t.Fatalf("Select --model error = %v, want an installed-check refusal", err)
+	}
+}
 func TestPrepareReportsValidationErrorsWithoutExternalEffects(t *testing.T) {
 	runner := &fakeRunner{}
 	receipt, err := Prepare(context.Background(), "", Hooks{Runner: runner})

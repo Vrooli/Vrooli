@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 	"time"
 )
@@ -68,7 +69,7 @@ func TestOperationApprovalsPersistAndLegacySettingsDefaultOff(t *testing.T) {
 		t.Fatal(err)
 	}
 	settings := store.Get()
-	if settings.OperationApprovals != (OperationApprovalSettings{}) {
+	if !reflect.DeepEqual(settings.OperationApprovals, OperationApprovalSettings{}) {
 		t.Fatal("legacy settings must default operation approvals to off")
 	}
 	settings.OperationApprovals.RunCreation = true
@@ -80,8 +81,72 @@ func TestOperationApprovalsPersistAndLegacySettingsDefaultOff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if reloaded.Get().OperationApprovals != settings.OperationApprovals {
+	if !reflect.DeepEqual(reloaded.Get().OperationApprovals, settings.OperationApprovals) {
 		t.Fatal("operation approval settings were not persisted")
+	}
+}
+
+func TestTemporaryOperationApprovalBypassPersistsExpiresClearsAndReturnsCopies(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "orchestration.json")
+	store, err := NewOrchestrationSettingsStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings := store.Get()
+	settings.OperationApprovals.RunCreation = true
+	if err := store.Update(settings); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+	updated, err := store.SetTemporaryOperationApprovalBypass("run.create", now, 90*time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := updated.OperationApprovals.TemporaryBypassUntil["run.create"]; !got.Equal(now.Add(90 * time.Minute)) {
+		t.Fatalf("expiry=%s, want %s", got, now.Add(90*time.Minute))
+	}
+	if required, known := updated.OperationApprovals.RequiresApprovalAt("run.create", now.Add(time.Minute)); !known || required {
+		t.Fatalf("active bypass: required=%v known=%v", required, known)
+	}
+	if required, known := updated.OperationApprovals.RequiresApprovalAt("run.create", now.Add(90*time.Minute)); !known || !required {
+		t.Fatalf("expired bypass: required=%v known=%v", required, known)
+	}
+
+	returned := store.Get()
+	returned.OperationApprovals.TemporaryBypassUntil["run.create"] = now.Add(48 * time.Hour)
+	if got := store.Get().OperationApprovals.TemporaryBypassUntil["run.create"]; !got.Equal(now.Add(90 * time.Minute)) {
+		t.Fatalf("caller mutated persisted in-memory expiry: %s", got)
+	}
+	reloaded, err := NewOrchestrationSettingsStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := reloaded.Get().OperationApprovals.TemporaryBypassUntil["run.create"]; !got.Equal(now.Add(90 * time.Minute)) {
+		t.Fatalf("reloaded expiry=%s, want %s", got, now.Add(90*time.Minute))
+	}
+
+	cleared, err := reloaded.SetTemporaryOperationApprovalBypass("run.create", now, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cleared.OperationApprovals.TemporaryBypassUntil) != 0 {
+		t.Fatalf("temporary bypass not cleared: %+v", cleared.OperationApprovals.TemporaryBypassUntil)
+	}
+}
+
+func TestTemporaryOperationApprovalBypassRejectsUnsupportedOrUnboundedChanges(t *testing.T) {
+	settings := DefaultOrchestrationSettings().OperationApprovals
+	for _, tc := range []struct {
+		operation string
+		duration  time.Duration
+	}{
+		{"unknown.operation", time.Hour},
+		{"run.create", -time.Minute},
+		{"run.create", MaxTemporaryOperationApprovalBypass + time.Minute},
+	} {
+		if err := settings.SetTemporaryBypass(tc.operation, time.Now(), tc.duration); err == nil {
+			t.Errorf("accepted operation=%q duration=%s", tc.operation, tc.duration)
+		}
 	}
 }
 
@@ -502,7 +567,7 @@ func TestOrchestrationSettingsStore_MissingFile(t *testing.T) {
 
 	got := store.Get()
 	defaults := DefaultOrchestrationSettings()
-	if got != defaults {
+	if !reflect.DeepEqual(got, defaults) {
 		t.Errorf("expected defaults, got %+v", got)
 	}
 
@@ -515,7 +580,7 @@ func TestOrchestrationSettingsStore_MissingFile(t *testing.T) {
 	if err := json.Unmarshal(data, &fromDisk); err != nil {
 		t.Fatalf("Unmarshal: %v", err)
 	}
-	if fromDisk != defaults {
+	if !reflect.DeepEqual(fromDisk, defaults) {
 		t.Errorf("on-disk settings differ from defaults: %+v", fromDisk)
 	}
 }
@@ -554,7 +619,7 @@ func TestOrchestrationSettingsStore_Reset(t *testing.T) {
 
 	defaults := DefaultOrchestrationSettings()
 	got = store.Get()
-	if got != defaults {
+	if !reflect.DeepEqual(got, defaults) {
 		t.Errorf("after reset, expected defaults, got %+v", got)
 	}
 
@@ -567,7 +632,7 @@ func TestOrchestrationSettingsStore_Reset(t *testing.T) {
 	if err := json.Unmarshal(data, &fromDisk); err != nil {
 		t.Fatalf("Unmarshal: %v", err)
 	}
-	if fromDisk != defaults {
+	if !reflect.DeepEqual(fromDisk, defaults) {
 		t.Errorf("on-disk settings differ from defaults after reset: %+v", fromDisk)
 	}
 }

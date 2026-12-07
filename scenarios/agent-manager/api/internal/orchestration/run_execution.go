@@ -206,7 +206,7 @@ func initialNativeGoalOrigin(run *domain.Run) webconsole.NativeGoalOrigin {
 		return webconsole.NativeGoalAutomatic
 	}
 	switch caller.Kind {
-	case "human", "run", "agent-baseline", "operation-grant":
+	case "human", "run", "agent-baseline", "operation-grant", researchDispatchCallerKind:
 		return webconsole.NativeGoalUserDirected
 	default:
 		return webconsole.NativeGoalAutomatic
@@ -395,6 +395,25 @@ func (o *Orchestrator) executeInteractiveRun(ctx context.Context, run *domain.Ru
 	if nativeObjective != "" && nativeObjective == strings.TrimSpace(run.ResolvedConfig.Until) {
 		deliveredPrompt = strings.TrimSpace(initialPrompt) + nativeGoalPointer
 	}
+	managedResearch := run.ResolvedConfig.Admission != nil && run.ResolvedConfig.Admission.CreateCaller != nil &&
+		run.ResolvedConfig.Admission.CreateCaller.Kind == researchDispatchCallerKind
+	if managedResearch {
+		check, ok := runCtx.Value(researchDispatchStartKey{}).(func(context.Context) error)
+		if !ok || check(runCtx) != nil {
+			now := o.now()
+			const reason = "Research Desk launch authority could not be rechecked before the native effect"
+			_, err := o.applyRunStatusTransition(context.WithoutCancel(runCtx), RunStatusTransitionInput{
+				Run: run, NewStatus: domain.RunStatusFailed, Phase: domain.RunPhaseCompleted,
+				EndedAt: &now, ErrorMsg: reason, Reason: reason,
+			})
+			if err != nil {
+				obs.Component("interactive").Warn("could not record refused research dispatch",
+					obs.KeyRunID, run.ID.String(), obs.KeyError, err.Error())
+			}
+			return
+		}
+	}
+	managedResearchReview := managedResearch && o.hasReservedResearchReviewProfile(runCtx, run.ID)
 	if err := coord.Execute(runCtx, run, interactive.LaunchParams{
 		RunID:                 run.ID,
 		RunnerType:            run.ResolvedConfig.RunnerType,
@@ -411,6 +430,16 @@ func (o *Orchestrator) executeInteractiveRun(ctx context.Context, run *domain.Ru
 		Effort:                run.ResolvedConfig.Effort,
 		Config:                run.ResolvedConfig,
 		HumanOwnerSubject:     humanSpawnOwner(run),
+		ManagedResearchReview: managedResearchReview,
+		PersistManagedReviewCreateFingerprint: func(ctx context.Context, fingerprint string) error {
+			if err := o.PersistManagedReviewCreateFingerprint(ctx, run.ID, run.WebConsoleSessionID, fingerprint); err != nil {
+				return err
+			}
+			if run.ResolvedConfig != nil && run.ResolvedConfig.Admission != nil {
+				run.ResolvedConfig.Admission.ManagedReviewCreateFingerprint = fingerprint
+			}
+			return nil
+		},
 	}, release); err != nil {
 		obs.Component("interactive").Warn("interactive run finalize failed",
 			obs.KeyRunID, run.ID.String(), obs.KeyError, err.Error())

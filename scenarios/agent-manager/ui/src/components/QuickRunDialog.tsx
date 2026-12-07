@@ -2,8 +2,6 @@ import { selectors } from "../consts/selectors";
 import { buildGoalBrief, validateGoalBrief } from "@vrooli/goal-brief";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ArrowLeft,
-  ArrowRight,
   Bot,
   Check,
   ClipboardList,
@@ -75,6 +73,45 @@ const STEPS: { num: Step; label: string; icon: React.ReactNode }[] = [
   { num: 2, label: "Agent", icon: <Bot className="h-4 w-4" /> },
   { num: 3, label: "Review", icon: <Rocket className="h-4 w-4" /> },
 ];
+
+function browserAccessSummary(profile: AgentProfile): string | null {
+  const raw = profile.features?.browserCapabilityJson?.trim();
+  if (!raw) return null;
+  try {
+    const capability = JSON.parse(raw) as {
+      enabled?: boolean;
+      mode?: string;
+      permissions?: { level?: string; allowedOrigins?: unknown; requireApprovalFor?: unknown; view?: boolean; control?: boolean };
+      budget?: { sessionMinutes?: number; actions?: number; bytes?: number };
+    };
+    if (capability.enabled !== true) return null;
+    const permissions = capability.permissions;
+    if (!permissions) return "Configured browser access; permission details unavailable";
+    const origins = Array.isArray(permissions.allowedOrigins)
+      ? permissions.allowedOrigins.filter((origin): origin is string => typeof origin === "string" && origin.trim() !== "")
+      : [];
+    const access = permissions.level === "act" && permissions.control
+      ? "observe and act"
+      : permissions.view ? "observe" : "view disabled";
+    const approval = permissions.level !== "act" || !permissions.control
+      ? "browser actions disabled"
+      : Array.isArray(permissions.requireApprovalFor) && permissions.requireApprovalFor.includes("control")
+        ? "browser actions require approval"
+        : "browser actions need no per-action approval";
+    const originScope = origins.length ? origins.join(", ") : "no allowed origins";
+    const minutes = capability.budget?.sessionMinutes;
+    const actions = capability.budget?.actions;
+    const bytes = capability.budget?.bytes;
+    const dataLimit = typeof bytes !== "number" || !Number.isFinite(bytes)
+      ? "data limit unavailable"
+      : bytes >= 1024 * 1024
+        ? `${(bytes / (1024 * 1024)).toFixed(bytes % (1024 * 1024) === 0 ? 0 : 1)} MiB`
+        : `${new Intl.NumberFormat().format(bytes)} bytes`;
+    return `${access} · ${capability.mode ?? "browser"} · ${originScope} · ${approval} · ${minutes ?? "?"} min · ${actions ?? "?"} actions · ${dataLimit}`;
+  } catch {
+    return "Configured browser access; permission details unavailable";
+  }
+}
 
 export function QuickRunDialog({
   open,
@@ -326,9 +363,6 @@ export function QuickRunDialog({
         }
         runRequest.skipPermissionPrompt = agentConfig.skipPermissionPrompt;
         runRequest.networkAccess = agentConfig.networkAccess;
-        if (agentConfig.features?.enableBrowser) {
-          runRequest.features = { enableBrowser: true };
-        }
         if (agentConfig.extraFlags && Object.keys(agentConfig.extraFlags).length > 0) {
           runRequest.extraFlags = agentConfig.extraFlags;
         }
@@ -380,12 +414,12 @@ export function QuickRunDialog({
         <div className="flex items-center justify-between gap-3">
           <OverlayActionBar className="flex-row-reverse" actions={currentStep < 3
             ? overlayActions(
-                { id: "next", label: "Next", onSelect: handleNext, disabled: (currentStep === 1 && !canProceedStep1()) || (currentStep === 2 && !canProceedStep2()), primary: true, testId: selectors.quickRun.next },
-                { id: "start-run", label: submitting ? "Starting..." : "Start Run", onSelect: handleStartRun, disabled: submitting || isUploading || !canProceedStep1(), testId: selectors.quickRun.start },
+                { id: "next", label: "Next", onSelect: () => { void handleNext(); }, disabled: (currentStep === 1 && !canProceedStep1()) || (currentStep === 2 && !canProceedStep2()), primary: true, testId: selectors.quickRun.next },
+                { id: "start-run", label: submitting ? "Starting..." : "Start Run", onSelect: () => { void handleStartRun(); }, disabled: submitting || isUploading || !canProceedStep1(), testId: selectors.quickRun.start },
                 ...(currentStep > 1 ? [{ id: "back", label: "Back", onSelect: handleBack, disabled: submitting }] : []),
               )
             : overlayActions(
-                { id: "start-run", label: submitting ? "Starting..." : "Start Run", onSelect: handleStartRun, disabled: submitting || isUploading, primary: true, testId: selectors.quickRun.start },
+                { id: "start-run", label: submitting ? "Starting..." : "Start Run", onSelect: () => { void handleStartRun(); }, disabled: submitting || isUploading, primary: true, testId: selectors.quickRun.start },
                 ...(currentStep > 1 ? [{ id: "back", label: "Back", onSelect: handleBack, disabled: submitting }] : []),
               )} />
           <span className="text-xs text-muted-foreground hidden sm:inline">Ctrl+Enter</span>
@@ -534,7 +568,12 @@ export function QuickRunDialog({
               <RclTabs
                 mode="controlled"
                 active={agentConfig.mode}
-                onChange={(mode) => setAgentConfig({ ...agentConfig, mode: mode as "profile" | "custom" })}
+                onChange={(selection) => {
+                  const mode = typeof selection === "string" ? selection : selection.id;
+                  if (mode === "profile" || mode === "custom") {
+                    setAgentConfig({ ...agentConfig, mode });
+                  }
+                }}
                 ariaLabel="Agent configuration mode"
                 density="compact"
                 variant="segmented"
@@ -596,13 +635,16 @@ export function QuickRunDialog({
                                   {profile.networkAccess != null && (
                                     <Badge variant="outline">Net: {networkAccessLabel(profile.networkAccess)}</Badge>
                                   )}
-                                  {profile.features?.enableBrowser && (
-                                    <Badge variant="outline">Browser</Badge>
-                                  )}
+                                  {profile.features?.browserCapabilityJson && <Badge variant="outline">BAS browser session</Badge>}
                                 </div>
                                 {profile.description && (
                                   <p className="text-muted-foreground">
                                     {profile.description}
+                                  </p>
+                                )}
+                                {browserAccessSummary(profile) && (
+                                  <p data-testid="quick-run-browser-access-summary" className="rounded-md border border-border bg-background px-3 py-2 text-xs">
+                                    <span className="font-medium">Browser access: </span>{browserAccessSummary(profile)}
                                   </p>
                                 )}
                               </div>
@@ -754,20 +796,7 @@ export function QuickRunDialog({
                     </select>
                   </label>
 
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={agentConfig.features?.enableBrowser ?? false}
-                      onChange={(e) =>
-                        setAgentConfig({
-                          ...agentConfig,
-                          features: { ...agentConfig.features, enableBrowser: e.target.checked },
-                        })
-                      }
-                      className="h-4 w-4 rounded border-input"
-                    />
-                    <span className="text-sm">Request browser automation when the resolved runner supports it</span>
-                  </label>
+                  <p className="rounded-md border border-border p-3 text-xs text-muted-foreground">BAS browser sessions require a saved Agent Manager profile with a BAS permission profile and bounded limits. Choose that profile above, or configure one in Profiles. This quick run’s legacy browser-tool flag does not grant BAS access.</p>
 
                   <div className="space-y-2">
                     <Label htmlFor="existingSandboxId">Reuse Sandbox ID (optional)</Label>
@@ -881,15 +910,18 @@ export function QuickRunDialog({
                               {profile.networkAccess != null && (
                                 <Badge variant="outline">Net: {networkAccessLabel(profile.networkAccess)}</Badge>
                               )}
-                              {profile.features?.enableBrowser && (
-                                <Badge variant="outline">Browser</Badge>
-                              )}
+                              {profile.features?.browserCapabilityJson && <Badge variant="outline">BAS browser session</Badge>}
                               {profile.extraFlags && Object.entries(profile.extraFlags).map(([rt, flagList]) =>
                                 flagList.flags?.map((flag, i) => (
                                   <Badge key={`${rt}-${i}`} variant="outline">{rt}: {flag}</Badge>
                                 ))
                               )}
                             </div>
+                            {browserAccessSummary(profile) && (
+                              <p data-testid="quick-run-browser-access-summary" className="mt-2 rounded-md border border-border bg-muted/30 px-3 py-2 text-xs">
+                                <span className="font-medium">Browser access: </span>{browserAccessSummary(profile)}
+                              </p>
+                            )}
                           </>
                         );
                       })()}
@@ -913,9 +945,6 @@ export function QuickRunDialog({
                         <Badge variant="outline">
                           {agentConfig.timeoutMinutes || DEFAULT_TIMEOUT_MINUTES}min timeout
                         </Badge>
-                        {agentConfig.features?.enableBrowser && (
-                          <Badge variant="outline">Browser</Badge>
-                        )}
                         {agentConfig.extraFlags && Object.entries(agentConfig.extraFlags).map(([rt, flags]) =>
                           flags.map((flag, i) => (
                             <Badge key={`${rt}-${i}`} variant="outline">{rt}: {flag}</Badge>

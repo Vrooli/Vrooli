@@ -240,7 +240,9 @@ type LaunchParams struct {
 	// Empty for service/agent-spawned runs.
 	HumanOwnerSubject string
 	// AgentRunIdentityToken is sent only in the typed reserved Create request; it is never part of the launch command.
-	AgentRunIdentityToken string
+	AgentRunIdentityToken                 string
+	ManagedResearchReview                 bool
+	PersistManagedReviewCreateFingerprint func(context.Context, string) error
 }
 
 // LaunchResult is the durable outcome of a launch.
@@ -404,6 +406,10 @@ func (s *Substrate) Launch(ctx context.Context, p LaunchParams) (LaunchResult, e
 		}{settings, "codex", "codex_app_server", []string{p.WorkingDir}, launchEnvironment})
 		if marshalErr != nil {
 			return LaunchResult{}, fmt.Errorf("encode managed Codex launch descriptor: %w", marshalErr)
+		}
+		create.ManagedResearchReview = p.ManagedResearchReview && settings.NetworkAccessDisabled && p.AgentRunIdentityToken != ""
+		if create.ManagedResearchReview {
+			create.PersistManagedReviewCreateFingerprint = p.PersistManagedReviewCreateFingerprint
 		}
 		create.LaunchCommand = ""
 		create.AgentType = "codex"

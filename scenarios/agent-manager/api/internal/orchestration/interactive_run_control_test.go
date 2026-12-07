@@ -43,14 +43,15 @@ type recordingSessions struct {
 	commandHook func()
 	sessionIDs  []string
 	// promptResult overrides the default verified single-Enter submission.
-	promptResult *webconsole.PromptSubmission
-	shellScreen  string
-	nativeState  webconsole.NativeAgentState
-	nativeReason string
-	nativeErr    error
-	nativeReads  int
-	nativeThread string
-	nativeOwner  string
+	promptResult                *webconsole.PromptSubmission
+	shellScreen                 string
+	nativeState                 webconsole.NativeAgentState
+	nativeReason                string
+	nativeErr                   error
+	nativeReads                 int
+	nativeThread                string
+	nativeOwner                 string
+	nativeObservationGeneration string
 }
 
 type legacyOnlyIdempotency struct {
@@ -113,7 +114,11 @@ func (r *recordingSessions) ObserveNativeAgent(context.Context, string, string) 
 	if state == "" {
 		state = webconsole.NativeAgentIdle
 	}
-	return webconsole.NativeAgentObservation{State: state, Reason: r.nativeReason, Generation: r.nativeOwner}, r.nativeErr
+	generation := r.nativeOwner
+	if r.nativeObservationGeneration != "" {
+		generation = r.nativeObservationGeneration
+	}
+	return webconsole.NativeAgentObservation{State: state, Reason: r.nativeReason, Generation: generation}, r.nativeErr
 }
 
 func (r *recordingSessions) SendPromptForNativeSession(ctx context.Context, sessionID, _, prompt, source string) (webconsole.PromptSubmission, error) {

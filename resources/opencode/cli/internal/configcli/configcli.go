@@ -52,8 +52,36 @@ func Commands(h *Handlers) cliapp.SubcommandGroup {
 				Usage:       "resource-opencode config ensure",
 				Run:         h.Ensure,
 			},
+			{
+				Name:        "path",
+				Description: "Print the config and auth paths this environment reads and writes",
+				Usage:       "resource-opencode config path",
+				Run:         h.Path,
+			},
 		},
 	}
+}
+
+// Path prints the resolved config and auth paths so an operator can see which
+// file an OpenCode process in this environment actually reads. The split between
+// the canonical XDG location and a resource-scoped directory used to be
+// invisible, which made stale-config debugging guesswork.
+func (h *Handlers) Path(args []string) error {
+	fs := flag.NewFlagSet("config path", flag.ContinueOnError)
+	fs.SetOutput(h.Stderr)
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() != 0 {
+		return fmt.Errorf("unexpected arguments: %s", strings.Join(fs.Args(), " "))
+	}
+	getenv := h.GetEnv
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	fmt.Fprintf(h.Stdout, "config %s\n", configPath(getenv))
+	fmt.Fprintf(h.Stdout, "auth %s\n", authPath(getenv))
+	return nil
 }
 
 // Ensure resolves the ephemeral OpenRouter injection and writes non-secret
@@ -101,8 +129,9 @@ func (h *Handlers) EnsureContext(ctx context.Context, args []string) error {
 		HaveOrcaRouter:   haveOrcaRouter,
 		HaveAbliteration: haveAbliteration,
 		HaveSubQ:         haveSubQ,
-		Resolver:         config.ExecResolver{},
+		Resolver:         config.NewExecResolver(),
 		ProviderModels:   providerModels,
+		AdmitOllamaModel: localModelAdmitter(getenv),
 		Logf: func(format string, a ...any) {
 			fmt.Fprintf(h.Stdout, format+"\n", a...)
 		},
@@ -187,8 +216,9 @@ func (h *Handlers) PrepareLocalModelContext(ctx context.Context, model string) e
 	changed, err := config.Ensure(ctx, config.EnsureOptions{
 		ConfigPath:          configPath(getenv),
 		Defaults:            config.DefaultDefaults(getenv),
-		Resolver:            config.ExecResolver{},
+		Resolver:            config.NewExecResolver(),
 		ProviderModels:      providerModels,
+		AdmitOllamaModel:    localModelAdmitter(getenv),
 		SelectedOllamaModel: model,
 		Logf: func(format string, a ...any) {
 			fmt.Fprintf(h.Stdout, format+"\n", a...)
@@ -217,6 +247,10 @@ func (h *Handlers) PrepareLocalLlamaCPPContext(ctx context.Context, model, baseU
 	getenv := h.GetEnv
 	if getenv == nil {
 		getenv = os.Getenv
+	}
+	model = strings.TrimSpace(model)
+	if ok, reason := localModelAdmitter(getenv)(model); !ok {
+		return fmt.Errorf("local model %q is not admitted for agent work: %s", model, reason)
 	}
 	path := configPath(getenv)
 	canonical, err := config.CanonicalConfigPath(path)

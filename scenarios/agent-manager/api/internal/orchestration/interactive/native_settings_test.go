@@ -25,7 +25,7 @@ func TestNativeCodexLaunchDescriptorCarriesAdmittedControls(t *testing.T) {
 	fs := &settingsCaptureSessions{fakeSessions: newFakeSessions("unused")}
 	info := codexGoalLaunchInfo{fakeLaunchInfo{rt: domain.RunnerTypeCodex, tagKey: "CODEX_AGENT_TAG", binary: "/fixture/codex"}}
 	sub := NewSubstrate(fs, fakeResolver(info), WithHomeDir(t.TempDir()))
-	p := LaunchParams{RunnerType: domain.RunnerTypeCodex, WorkingDir: "/fixture/work", RunDir: t.TempDir(), NativeObjective: "fixture goal", Model: "ignored-legacy-model", Effort: domain.EffortHigh, Config: &domain.RunConfig{Model: "gpt-6-luna", Effort: domain.EffortLow, ContextLimitTokens: 12000, NetworkAccess: domain.NetworkAccessNone}}
+	p := LaunchParams{RunnerType: domain.RunnerTypeCodex, WorkingDir: "/fixture/work", RunDir: t.TempDir(), NativeObjective: "fixture goal", Model: "ignored-legacy-model", Effort: domain.EffortHigh, Config: &domain.RunConfig{Model: "gpt-6-luna", Effort: domain.EffortLow, ContextLimitTokens: 12000, NetworkAccess: domain.NetworkAccessNone}, ManagedResearchReview: true, AgentRunIdentityToken: "fixture-child"}
 	_, err := sub.Launch(context.Background(), p)
 	if err == nil || fs.created == nil {
 		t.Fatalf("launch did not reach fake create: %v", err)
@@ -40,7 +40,7 @@ func TestNativeCodexLaunchDescriptorCarriesAdmittedControls(t *testing.T) {
 	if got.Model != "gpt-6-luna" || got.ReasoningEffort != "low" || got.ControlsVersion != 1 || got.ApprovalPolicy != "never" || got.ContextLimitTokens != 12000 || got.Sandbox != "workspace-write" || !got.NetworkAccessDisabled {
 		t.Fatalf("admitted controls lost: %+v", got)
 	}
-	if fs.created.LaunchCommand != "" || fs.created.LaunchMode != "codex_app_server" || got.Environment["CODEX_HOME"] == "" {
+	if fs.created.LaunchCommand != "" || fs.created.LaunchMode != "codex_app_server" || got.Environment["CODEX_HOME"] == "" || !fs.created.ManagedResearchReview {
 		t.Fatalf("native create = %+v", fs.created)
 	}
 }
