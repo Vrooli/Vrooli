@@ -19,8 +19,8 @@ import {
   type BranchWarning as ProtoBranchWarning,
 } from "@vrooli/proto-types/git-control-tower/v1/branch/branch_pb";
 import { branchClient, humanControlClient, repoClient } from "./connect";
-import type { DiffStats as ProtoDiffStats, FileStats as ProtoFileStats, GetRepoDiffResponse, GetRepoStatusResponse } from "@vrooli/proto-types/git-control-tower/v1/repo/repo_pb";
-import { CreateCommitRequestSchema, DeletePathRequestSchema, DiscardFilesRequestSchema, FilesStatusSchema, FileStatsSchema, GetApprovedChangesRequestSchema, GetBlameRequestSchema, GetDirectoryContentsRequestSchema, GetFilesRequestSchema, GetPrecommitConfigRequestSchema, GetProvenanceRequestSchema, GetRelatedFilesRequestSchema, GetRepoChangeMetricsRequestSchema, GetRepoDiffRequestSchema, GetRepoHistoryRequestSchema, GetRepoStatusRequestSchema, GetRepoStatusResponseSchema, GetSyncStatusRequestSchema, IgnorePathRequestSchema, PullFromRemoteRequestSchema, PushToRemoteRequestSchema, RunPrecommitRequestSchema, RunUpstreamActionRequestSchema, SaveFileContentRequestSchema, SavePrecommitConfigRequestSchema, SearchContentRequestSchema, StageFilesRequestSchema, UnstageFilesRequestSchema } from "@vrooli/proto-types/git-control-tower/v1/repo/repo_pb";
+import type { DiffStats as ProtoDiffStats, FileStats as ProtoFileStats, GetCommitAttemptResponse, GetRepoDiffResponse, GetRepoStatusResponse } from "@vrooli/proto-types/git-control-tower/v1/repo/repo_pb";
+import { CreateCommitRequestSchema, DeletePathRequestSchema, DiscardFilesRequestSchema, FilesStatusSchema, FileStatsSchema, GetApprovedChangesRequestSchema, GetBlameRequestSchema, GetCommitAttemptRequestSchema, GetDirectoryContentsRequestSchema, GetFilesRequestSchema, GetPrecommitConfigRequestSchema, GetProvenanceRequestSchema, GetRelatedFilesRequestSchema, GetRepoChangeMetricsRequestSchema, GetRepoDiffRequestSchema, GetRepoHistoryRequestSchema, GetRepoStatusRequestSchema, GetRepoStatusResponseSchema, GetSyncStatusRequestSchema, IgnorePathRequestSchema, PullFromRemoteRequestSchema, PushToRemoteRequestSchema, RunPrecommitRequestSchema, RunUpstreamActionRequestSchema, SaveFileContentRequestSchema, SavePrecommitConfigRequestSchema, SearchContentRequestSchema, StageFilesRequestSchema, UnstageFilesRequestSchema } from "@vrooli/proto-types/git-control-tower/v1/repo/repo_pb";
 import type { HealthResponse, RepoFileStats, RepoStatus, RepoHistoryResponse, RepoBranchesResponse, BranchInfo, BranchWarning, BranchCreateResponse, BranchSwitchResponse, BranchPublishResponse, CreateBranchRequest, SwitchBranchRequest, PublishBranchRequest, CommitCheckKind, CommitCheckStatus } from "./api-types-repo";
 import {
   FileContentConflictError,
@@ -340,6 +340,13 @@ export async function createCommit(request: CommitRequest, repoId?: string): Pro
     authorName: request.author_name || "",
     authorEmail: request.author_email || "",
     skipPrecommitOnce: request.skip_precommit_once || false,
+  }));
+}
+
+export async function getCommitAttempt(intentId: string, repoId?: string): Promise<GetCommitAttemptResponse> {
+  return repoClient.getCommitAttempt(create(GetCommitAttemptRequestSchema, {
+    repositoryId: repoId || "",
+    intentId,
   }));
 }
 

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -223,11 +224,33 @@ func (s *Server) prepareMutationWithContext(ctx context.Context, repositoryID, o
 	if revision == "" {
 		revision = "empty-repository"
 	}
-	diff, err := s.git.Diff(ctx, repo.Path, "", true)
-	if err != nil {
-		return MutationPreviewResponse{}, err
+	digestInput := []byte(revision + "\x00" + subjectContext + "\x00")
+	var candidatePaths []string
+	if operation == mutationOperationCommit && s.stagedMessages != nil {
+		candidatePaths, err = s.stagedMessages.CommitCandidatePaths(ctx, repositoryIDFor(repo), status.Files.Staged)
+		if err != nil {
+			return MutationPreviewResponse{}, err
+		}
 	}
-	digestInput := append([]byte(revision+"\x00"+subjectContext+"\x00"), diff...)
+	if len(candidatePaths) == 0 {
+		diff, err := s.git.Diff(ctx, repo.Path, "", true)
+		if err != nil {
+			return MutationPreviewResponse{}, err
+		}
+		digestInput = append(digestInput, diff...)
+	} else {
+		sort.Strings(candidatePaths)
+		digestInput = append(digestInput, []byte("queue-head-v1\x00")...)
+		for _, path := range candidatePaths {
+			diff, err := s.git.Diff(ctx, repo.Path, path, true)
+			if err != nil {
+				return MutationPreviewResponse{}, err
+			}
+			digestInput = append(digestInput, []byte(path+"\x00")...)
+			digestInput = append(digestInput, diff...)
+			digestInput = append(digestInput, 0)
+		}
+	}
 	if operation == mutationOperationApplyProposal {
 		evidence, err := s.proposalSubjectEvidence(ctx, repo, subjectContext)
 		if err != nil {

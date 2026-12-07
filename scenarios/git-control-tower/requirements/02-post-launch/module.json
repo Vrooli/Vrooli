@@ -23,7 +23,7 @@
     },
     {
       "criticality": "P1",
-      "description": "The system should generate commit-message suggestions from bounded evidence with a deterministic fallback when inference is unavailable.",
+      "description": "When an operator requests a commit message, the system should offer reusable messages and quick or direct deep drafting for the exact immutable staged selection, preserve operator text when inference is unavailable, and capture each queued follow-up selection as an independent immutable subject for concurrent suggestion work. Capture and advisory analysis should continue while checks run; mutations to a shared Git index remain serialized unless an isolated index and lossless reconciliation are proven. After a successful commit, the system should stage the next unchanged selection for review.",
       "id": "GCT-P1-002",
       "prd_ref": "OT-P1-002",
       "status": "planned",
@@ -158,7 +158,7 @@
     },
     {
       "criticality": "P1",
-      "description": "The system should preserve missing observations, apply anti-gaming floors, and produce setpoint reads that distinguish unavailable evidence from measured improvement.",
+      "description": "The system should measure queue age and stage latency, p50/p95/p99 where sample counts support them, cache hits and freshness, known AI token/cost values, retry and ambiguous-outcome rates, and missing-sensor coverage. It should preserve unavailable observations and use independent corpora and declared targets before claiming improvement.",
       "id": "GCT-P1-011",
       "prd_ref": "OT-P1-011",
       "status": "planned",
@@ -166,6 +166,21 @@
       "validation": [
         {
           "notes": "Scaffolded stub: replace with a test-typed validation (ref + [REQ:GCT-P1-011] tag) once the behavior exists.",
+          "status": "planned",
+          "type": "manual"
+        }
+      ]
+    },
+    {
+      "criticality": "P1",
+      "description": "The operator should be able to select a supported scenario, choose a configured destination repository and ecosystem-fitting layout, inspect the exact verified source and dependency-closure file plan, then explicitly confirm one-way file creation with durable read-back and recovery. Conflicts block application; source history is not synchronized. Resource targets require their own closure-owner contract.",
+      "id": "GCT-P1-012",
+      "prd_ref": "OT-P1-012",
+      "status": "planned",
+      "title": "Verified scenario mirror to a destination repository",
+      "validation": [
+        {
+          "notes": "Scaffolded stub: replace with a test-typed validation (ref + [REQ:GCT-P1-012] tag) once the behavior exists.",
           "status": "planned",
           "type": "manual"
         }

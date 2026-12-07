@@ -152,6 +152,17 @@ func (s *Server) CreateCommit(ctx context.Context, req *connect.Request[repov1.C
 	return connect.NewResponse(result), nil
 }
 
+func (s *Server) GetCommitAttempt(ctx context.Context, req *connect.Request[repov1.GetCommitAttemptRequest]) (*connect.Response[repov1.GetCommitAttemptResponse], error) {
+	if s.getCommitAttempt == nil {
+		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("commit attempt status is not configured"))
+	}
+	result, err := s.getCommitAttempt(ctx, req.Msg)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(result), nil
+}
+
 func (s *Server) StageFiles(ctx context.Context, req *connect.Request[repov1.StageFilesRequest]) (*connect.Response[repov1.StageFilesResponse], error) {
 	if s.stageFiles == nil {
 		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("repo stage service is not configured"))

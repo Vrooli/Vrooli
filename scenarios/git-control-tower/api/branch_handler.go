@@ -3,26 +3,20 @@ package main
 import (
 	"context"
 	"time"
-)
 
-// claimedBranchesFn is the seam through which enrichBranchesWithWorktreeClaims
-// resolves the branch -> worktree mapping. Tests overwrite this variable
-// with a fake; production uses the real worktree.Inspector wired in
-// connect_wiring.go. Empty map (no error) means no branches are claimed.
-var claimedBranchesFn = func(ctx context.Context, repoDir string) (map[string]string, error) {
-	return newWorktreeInspector().ClaimedBranches(ctx, repoDir)
-}
+	worktreeD "git-control-tower/internal/worktree"
+)
 
 // enrichBranchesWithWorktreeClaims annotates each local branch with
 // the worktree path (if any) that has the branch checked out. Errors
 // are intentionally swallowed: the branch list must continue to load
 // even when worktree inspection fails (e.g. a corrupted .git/worktrees
 // directory). Empty CheckedOutInWorktree is the unclaimed sentinel.
-func enrichBranchesWithWorktreeClaims(ctx context.Context, result *RepoBranchesResponse, repoDir string) {
-	if result == nil || repoDir == "" || len(result.Locals) == 0 {
+func enrichBranchesWithWorktreeClaims(ctx context.Context, result *RepoBranchesResponse, repoDir string, inspector worktreeD.Inspector) {
+	if result == nil || repoDir == "" || len(result.Locals) == 0 || inspector == nil {
 		return
 	}
-	claims, err := claimedBranchesFn(ctx, repoDir)
+	claims, err := inspector.ClaimedBranches(ctx, repoDir)
 	if err != nil || len(claims) == 0 {
 		return
 	}

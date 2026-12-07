@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -89,10 +88,10 @@ func (g *proposalGit) Capture(ctx context.Context, base string, files []proposal
 			if mode != "120000" {
 				args = append(args, "--path="+f.Path)
 			}
-			cmd := exec.CommandContext(ctx, g.gitPath, args...)
-			cmd.Env = append(os.Environ(), "GIT_OBJECT_DIRECTORY="+objects)
-			cmd.Stdin = bytes.NewReader(data)
-			out, err := cmd.Output()
+			out, err := g.commandRunner().Output(ctx, proposalCommand{
+				Path: g.gitPath, Args: args, Stdin: data,
+				Env: []string{"GIT_OBJECT_DIRECTORY=" + objects},
+			})
 			if err != nil {
 				return nil, nil, fmt.Errorf("capture %s: %w", f.Path, err)
 			}
@@ -197,60 +196,48 @@ func (g *proposalGit) batchBlobs(ctx context.Context, ids, env []string, already
 		input.WriteString(id)
 		input.WriteByte('\n')
 	}
-	cmd := exec.CommandContext(ctx, g.gitPath, "--no-optional-locks", "--literal-pathspecs", "-C", g.repoDir, "cat-file", "--batch")
-	cmd.Stdin = strings.NewReader(input.String())
-	if env != nil {
-		cmd.Env = append(os.Environ(), env...)
-	}
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	stdout, err := cmd.StdoutPipe()
-	if err != nil {
-		return nil, err
-	}
-	if err = cmd.Start(); err != nil {
-		return nil, err
-	}
-	reader := bufio.NewReader(stdout)
 	total := alreadyCaptured
-	stop := func(e error) (map[string][]byte, error) {
-		_ = stdout.Close()
-		_ = cmd.Process.Kill()
-		_ = cmd.Wait()
-		return nil, e
+	spec := proposalCommand{
+		Path:  g.gitPath,
+		Args:  []string{"--no-optional-locks", "--literal-pathspecs", "-C", g.repoDir, "cat-file", "--batch"},
+		Stdin: []byte(input.String()), Env: env,
 	}
-	for _, requested := range ids {
-		header, readErr := reader.ReadString('\n')
-		if readErr != nil {
-			return stop(fmt.Errorf("read git cat-file batch header: %w", readErr))
+	err := g.commandRunner().Stream(ctx, spec, func(stdout io.Reader) error {
+		reader := bufio.NewReader(stdout)
+		for _, requested := range ids {
+			header, readErr := reader.ReadString('\n')
+			if readErr != nil {
+				return fmt.Errorf("read git cat-file batch header: %w", readErr)
+			}
+			fields := strings.Fields(header)
+			if len(fields) == 2 && fields[1] == "missing" {
+				return fmt.Errorf("git cat-file could not read object %s", requested)
+			}
+			if len(fields) != 3 || fields[0] != requested || fields[1] != "blob" {
+				return fmt.Errorf("unexpected git cat-file batch response for %s", requested)
+			}
+			size, parseErr := strconv.ParseInt(fields[2], 10, 64)
+			if parseErr != nil || size < 0 || size > maxProposalFileBytes {
+				return tooLarge
+			}
+			if size > int64(maxProposalCaptureBytes-total) {
+				return fmt.Errorf("%w: proposal capture exceeds 64 MiB; split the package", proposals.ErrInvalid)
+			}
+			data := make([]byte, int(size))
+			if _, readErr := io.ReadFull(reader, data); readErr != nil {
+				return fmt.Errorf("read git cat-file batch payload: %w", readErr)
+			}
+			terminator, readErr := reader.ReadByte()
+			if readErr != nil || terminator != '\n' {
+				return fmt.Errorf("malformed git cat-file batch payload terminator")
+			}
+			blobs[requested] = data
+			total += len(data)
 		}
-		fields := strings.Fields(header)
-		if len(fields) == 2 && fields[1] == "missing" {
-			return stop(fmt.Errorf("git cat-file could not read object %s", requested))
-		}
-		if len(fields) != 3 || fields[0] != requested || fields[1] != "blob" {
-			return stop(fmt.Errorf("unexpected git cat-file batch response for %s", requested))
-		}
-		size, parseErr := strconv.ParseInt(fields[2], 10, 64)
-		if parseErr != nil || size < 0 || size > maxProposalFileBytes {
-			return stop(tooLarge)
-		}
-		if size > int64(maxProposalCaptureBytes-total) {
-			return stop(fmt.Errorf("%w: proposal capture exceeds 64 MiB; split the package", proposals.ErrInvalid))
-		}
-		data := make([]byte, int(size))
-		if _, err = io.ReadFull(reader, data); err != nil {
-			return stop(fmt.Errorf("read git cat-file batch payload: %w", err))
-		}
-		terminator, readErr := reader.ReadByte()
-		if readErr != nil || terminator != '\n' {
-			return stop(fmt.Errorf("malformed git cat-file batch payload terminator"))
-		}
-		blobs[requested] = data
-		total += len(data)
-	}
-	if err = cmd.Wait(); err != nil {
-		return nil, fmt.Errorf("git cat-file --batch failed: %w (%s)", err, strings.TrimSpace(stderr.String()))
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("git cat-file --batch failed: %w", err)
 	}
 	return blobs, nil
 }

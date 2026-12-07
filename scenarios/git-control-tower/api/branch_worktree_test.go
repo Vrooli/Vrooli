@@ -4,19 +4,19 @@ import (
 	"context"
 	"errors"
 	"testing"
+
+	worktreemocks "git-control-tower/internal/worktree/mocks"
 )
 
 // TestEnrichBranchesWithWorktreeClaims_PopulatesField runs the
-// REST-side enrichment with a fake claimedBranchesFn — NO real git.
+// REST-side enrichment with the in-memory worktree inspector.
 func TestEnrichBranchesWithWorktreeClaims_PopulatesField(t *testing.T) {
-	original := claimedBranchesFn
-	t.Cleanup(func() { claimedBranchesFn = original })
-	claimedBranchesFn = func(_ context.Context, _ string) (map[string]string, error) {
-		return map[string]string{
+	inspector := &worktreemocks.FakeInspector{
+		ClaimedBranchesResult: map[string]string{
 			"feature":  "/tmp/feature",
 			"hotfix":   "/tmp/hotfix",
 			"detached": "",
-		}, nil
+		},
 	}
 	result := &RepoBranchesResponse{
 		Locals: []BranchInfo{
@@ -26,7 +26,7 @@ func TestEnrichBranchesWithWorktreeClaims_PopulatesField(t *testing.T) {
 			{Name: "unclaimed"},
 		},
 	}
-	enrichBranchesWithWorktreeClaims(context.Background(), result, "/repo")
+	enrichBranchesWithWorktreeClaims(context.Background(), result, "/repo", inspector)
 	if result.Locals[0].CheckedOutInWorktree != "" {
 		t.Errorf("main should not be claimed: %+v", result.Locals[0])
 	}
@@ -44,13 +44,9 @@ func TestEnrichBranchesWithWorktreeClaims_PopulatesField(t *testing.T) {
 // TestEnrichBranchesWithWorktreeClaims_SwallowsErrors confirms the
 // enrichment is best-effort: failures must not corrupt the branch list.
 func TestEnrichBranchesWithWorktreeClaims_SwallowsErrors(t *testing.T) {
-	original := claimedBranchesFn
-	t.Cleanup(func() { claimedBranchesFn = original })
-	claimedBranchesFn = func(_ context.Context, _ string) (map[string]string, error) {
-		return nil, errors.New("worktree inspector broken")
-	}
+	inspector := &worktreemocks.FakeInspector{ClaimedBranchesErr: errors.New("worktree inspector broken")}
 	result := &RepoBranchesResponse{Locals: []BranchInfo{{Name: "main"}}}
-	enrichBranchesWithWorktreeClaims(context.Background(), result, "/repo")
+	enrichBranchesWithWorktreeClaims(context.Background(), result, "/repo", inspector)
 	if result.Locals[0].CheckedOutInWorktree != "" {
 		t.Errorf("error must leave CheckedOutInWorktree empty: %+v", result.Locals[0])
 	}
@@ -59,20 +55,14 @@ func TestEnrichBranchesWithWorktreeClaims_SwallowsErrors(t *testing.T) {
 // TestEnrichBranchesWithWorktreeClaims_NoOpForEmpty handles the
 // edge cases where there is nothing to enrich.
 func TestEnrichBranchesWithWorktreeClaims_NoOpForEmpty(t *testing.T) {
-	called := false
-	original := claimedBranchesFn
-	t.Cleanup(func() { claimedBranchesFn = original })
-	claimedBranchesFn = func(_ context.Context, _ string) (map[string]string, error) {
-		called = true
-		return nil, nil
-	}
+	inspector := &worktreemocks.FakeInspector{}
 	// nil result -> no-op
-	enrichBranchesWithWorktreeClaims(context.Background(), nil, "/repo")
+	enrichBranchesWithWorktreeClaims(context.Background(), nil, "/repo", inspector)
 	// empty repoDir -> no-op
-	enrichBranchesWithWorktreeClaims(context.Background(), &RepoBranchesResponse{Locals: []BranchInfo{{Name: "main"}}}, "")
+	enrichBranchesWithWorktreeClaims(context.Background(), &RepoBranchesResponse{Locals: []BranchInfo{{Name: "main"}}}, "", inspector)
 	// empty locals -> no-op
-	enrichBranchesWithWorktreeClaims(context.Background(), &RepoBranchesResponse{}, "/repo")
-	if called {
-		t.Errorf("claimedBranchesFn must not be called for empty inputs")
+	enrichBranchesWithWorktreeClaims(context.Background(), &RepoBranchesResponse{}, "/repo", inspector)
+	if len(inspector.ClaimedBranchesCalls) != 0 {
+		t.Errorf("inspector must not be called for empty inputs: %v", inspector.ClaimedBranchesCalls)
 	}
 }

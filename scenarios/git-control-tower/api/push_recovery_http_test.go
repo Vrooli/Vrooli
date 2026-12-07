@@ -28,10 +28,11 @@ import (
 	repoconnect "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/repo/repo_v1connect"
 )
 
-// Only remote inspection is substituted. Preparation, Git processes, bundles,
-// storage routing, HTTP encoding and request-bound single-use intents are real.
+// Repository operations are fake; the filesystem-backed DiskStore still checks
+// artifact digests. Storage routing, HTTP encoding and request-bound single-use
+// intents remain on their production paths.
 type recoveryHTTPRunner struct {
-	*ExecGitRunner
+	*FakeGitRunner
 	mu     sync.Mutex
 	report pushsafety.Report
 }
@@ -48,12 +49,56 @@ func (r *recoveryHTTPRunner) setReport(report pushsafety.Report) {
 	r.report = report
 }
 
-// Given a disposable dirty repository, when a human confirms an exact preview,
-// then only isolated artifacts are created and status survives remote changes.
-// Called by the real-Git four-commit fixture; never points at the Vrooli checkout.
+func (r *recoveryHTTPRunner) PreparePushRecovery(ctx context.Context, source, root string, report pushsafety.Report, _ *StoredCredential) (pushsafety.Artifact, error) {
+	store := pushsafety.DiskStore{Root: root}
+	dir, existing, err := store.Begin(ctx, report.Fingerprint)
+	if err != nil {
+		return pushsafety.Artifact{}, err
+	}
+	if existing != nil {
+		return *existing, nil
+	}
+	original := filepath.Join(dir, "original.bundle")
+	repaired := filepath.Join(dir, "repaired.bundle")
+	if err = os.WriteFile(original, []byte("original fixture bundle\n"), 0600); err != nil {
+		return pushsafety.Artifact{}, err
+	}
+	if err = os.WriteFile(repaired, []byte("repaired fixture bundle\n"), 0600); err != nil {
+		return pushsafety.Artifact{}, err
+	}
+	originalDigest, err := store.Digest(ctx, original)
+	if err != nil {
+		return pushsafety.Artifact{}, err
+	}
+	repairedDigest, err := store.Digest(ctx, repaired)
+	if err != nil {
+		return pushsafety.Artifact{}, err
+	}
+	artifact := pushsafety.Artifact{
+		Source: source, Remote: report.Remote, Branch: report.Branch, State: "prepared",
+		Message: "Fixture artifacts are isolated and integrity checked.", Fingerprint: report.Fingerprint,
+		Head: report.Head, Base: report.Base, Candidate: report.Head,
+		OriginalBundle: original, RepairedBundle: repaired, OriginalDigest: originalDigest,
+		RepairedDigest: repairedDigest, Paths: []string{"fixture.bin"},
+	}
+	if err = store.Save(dir, artifact); err != nil {
+		return pushsafety.Artifact{}, err
+	}
+	return artifact, nil
+}
+
+func (r *recoveryHTTPRunner) GetPushRecovery(ctx context.Context, source, root, key string) (pushsafety.Artifact, error) {
+	return (pushsafety.DiskStore{Root: root}).LoadContext(ctx, source, key)
+}
+
+// Given a repository identity, when a human confirms an exact preview, then
+// isolated fixture artifacts are stored and status tracks remote changes. The
+// source path is metadata only; this flow never reads or writes a Git repository.
 func exerciseRecoveryHTTP(t *testing.T, source string, report pushsafety.Report) {
 	t.Helper()
-	runner := &recoveryHTTPRunner{ExecGitRunner: &ExecGitRunner{}, report: report}
+	fakeGit := NewFakeGitRunner()
+	fakeGit.Branch.OID = report.Head
+	runner := &recoveryHTTPRunner{FakeGitRunner: fakeGit, report: report}
 	store := newTestRepoStore(t)
 	record, e := store.Upsert(context.Background(), RepoRecord{Path: source, Name: "disposable-recovery"})
 	if e != nil {

@@ -23,6 +23,18 @@ type boundedGitOutput struct {
 	limit int
 }
 
+func safetyGitEnvironment(env []string) []string {
+	filtered := make([]string, 0, len(env)+3)
+	for _, value := range env {
+		key, _, _ := strings.Cut(value, "=")
+		if strings.HasPrefix(key, "GIT_") && key != "GIT_SSH_COMMAND" && key != "GIT_ASKPASS" && key != "GIT_TERMINAL_PROMPT" && key != "GIT_USERNAME" && key != "GIT_PASSWORD" {
+			continue
+		}
+		filtered = append(filtered, value)
+	}
+	return append(filtered, "GIT_NO_REPLACE_OBJECTS=1", "GIT_LITERAL_PATHSPECS=1", "GIT_TERMINAL_PROMPT=0")
+}
+
 func (b *boundedGitOutput) Write(p []byte) (int, error) {
 	if b.Len()+len(p) > b.limit {
 		return 0, errors.New("Git inspection output budget exceeded")
@@ -37,14 +49,7 @@ func (c safetyCommands) Run(ctx context.Context, dir string, input []byte, args 
 		return nil, e
 	}
 	defer cleanup()
-	for _, v := range env {
-		k, _, _ := strings.Cut(v, "=")
-		if strings.HasPrefix(k, "GIT_") && k != "GIT_SSH_COMMAND" && k != "GIT_ASKPASS" && k != "GIT_TERMINAL_PROMPT" && k != "GIT_USERNAME" && k != "GIT_PASSWORD" {
-			continue
-		}
-		cmd.Env = append(cmd.Env, v)
-	}
-	cmd.Env = append(cmd.Env, "GIT_NO_REPLACE_OBJECTS=1", "GIT_LITERAL_PATHSPECS=1", "GIT_TERMINAL_PROMPT=0")
+	cmd.Env = safetyGitEnvironment(env)
 	cmd.Stdin = bytes.NewReader(input)
 	out := &boundedGitOutput{limit: 64 * 1024 * 1024}
 	stderr := &boundedGitOutput{limit: 64 * 1024}

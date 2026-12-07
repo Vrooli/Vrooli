@@ -111,6 +111,7 @@ func parseStagedCandidateIndex(indexOutput []byte, changed map[string]struct{}) 
 
 func (r *ExecGitRunner) readCandidateGit(ctx context.Context, repoDir string, args ...string) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, r.gitPath(), readArgs(repoDir, args...)...)
+	r.bindIndex(cmd)
 	var stdout limitedBuffer
 	stdout.limit = maxCandidateSecurityBytes + (1 << 20)
 	cmd.Stdout = &stdout

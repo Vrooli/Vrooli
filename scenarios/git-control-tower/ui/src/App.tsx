@@ -25,6 +25,7 @@ import { HistoryFileList } from "./components/HistoryFileList";
 import { DiffViewer } from "./components/DiffViewer";
 import { CommitPanel } from "./components/CommitPanel";
 import { mergeContinuationMessage } from "./features/commit-message/message";
+import { commitAttemptFeedback, recoverCommittedQueueSelection } from "./features/commit-message/commitRecovery";
 import { DiscardConfirmationModal, type DiscardFile } from "./components/DiscardConfirmationModal";
 import { DeleteConfirmationModal } from "./components/DeleteConfirmationModal";
 import { StageSameNameConfirmationModal } from "./components/StageSameNameConfirmationModal";
@@ -39,7 +40,7 @@ import { DeferredSettingsModal as SettingsModal } from "./components/DeferredSet
 import { useGlobalKeydown, useIsMobile, useUrlState, parseUrlState, useScenarioReviewState } from "./hooks";
 import type { UrlState, ReviewTab } from "./hooks";
 import type { GroupingRule } from "./components/FileList";
-import { fetchAuthorityStatus, fetchMutationPreview, fetchRepoStatus, issueMutationIntent, RemoteOperationError } from "./lib/api";
+import { fetchAuthorityStatus, fetchMutationPreview, fetchRepoStatus, getCommitAttempt, issueMutationIntent, RemoteOperationError } from "./lib/api";
 import type { AuthorityStatus, CommitResponse, RepoHistoryEntry, ViewMode, FileViewMode, GroupingRulesConfig, PrecommitRunResult, CommitRequest, StageResponse } from "./lib/api";
 import { createStageBatcher, type StageBatcher } from "./lib/stage-batcher";
 import { commitPreviewMatchesCurrent } from "./lib/commit-authorization";
@@ -49,7 +50,6 @@ import { experienceSignal } from "./lib/experience";
 import type { ViewingCommit } from "./components/HistoryModeHeader";
 import { computeNextSelection, moveDesktopPane, normalizeDesktopPaneOrder, selectStackSlots, type DesktopPane, type DesktopPaneOrder, type SelectionEntry } from "./AppSelection";
 import { ProposalsSection } from "./features/proposals/ProposalsSection";
-import { startPrecommitCandidateCheck } from "./features/commit-message/precommitCandidateApi";
 import { GripVertical } from "lucide-react";
 
 import type { SyncActivity } from "./App.types";
@@ -348,8 +348,8 @@ export default function App() {
   const [_lastCommitHash, setLastCommitHash] = useState<string | undefined>();
   const [commitError, setCommitError] = useState<string | undefined>();
   const [precommitFailure, setPrecommitFailure] = useState<PrecommitRunResult | null>(null);
-  const [pendingPrecommitCommit, setPendingPrecommitCommit] = useState<CommitRequest | null>(null);
-  const pendingPrecommitCommitRef = useRef<CommitRequest | null>(null);
+  const [pendingPrecommitCommit, setPendingPrecommitCommit] = useState<{ request: CommitRequest; repositoryId: string } | null>(null);
+  const pendingPrecommitCommitRef = useRef<{ request: CommitRequest; repositoryId: string } | null>(null);
   const [pendingCommitAuthorization, setPendingCommitAuthorization] = useState<PendingCommitAuthorization | null>(null);
   const [isAuthorizingCommit, setIsAuthorizingCommit] = useState(false);
   const commitPreviewPending = useRef(false);
@@ -1362,7 +1362,6 @@ export default function App() {
         author_email: options.authorEmail
       };
 
-      const precommitCfg = precommitConfigQuery.data;
       pendingCommitQueueSelectionId.current = queuedSelection;
       if (queuedSelection) {
         try { await markQueuedCommitPending(stageQueueRepo, queuedSelection, stagedPaths); }
@@ -1379,18 +1378,19 @@ export default function App() {
         }
       };
       const skipHooks = Boolean(options.skipHooks);
-      // Start or join the durable check while the operator writes the message.
-      // Final commit admission recomputes identity and awaits the same receipt;
-      // this advisory start is never used to bypass the commit hook.
-      const eagerCheckEnabled = Boolean(precommitCfg?.enabled && precommitCfg.run_before_commit);
-      if (eagerCheckEnabled && !skipHooks) {
-        try {
-          await startPrecommitCandidateCheck(repoId ?? "");
-        } catch {
-          // The commit boundary owns the authoritative attempt and failure.
-        }
-      }
-
+      const reconcileCommitAttempt = () => {
+        if (!queuedSelection) return;
+        void recoverCommittedQueueSelection(getCommitAttempt, intentID, repoId ?? "", queuedSelection, (hash, target) => {
+          setLastCommitHash(hash);
+          setCommitMessage("");
+          pendingCommitQueueSelectionId.current = null;
+          stageQueueAfterCommit(target);
+          notify({ tone: "success", title: "Commit confirmed", message: `Recovered commit ${hash} from its durable attempt record.` });
+        }, (attempt) => {
+          const feedback = commitAttemptFeedback(attempt);
+          if (feedback) setCommitError(feedback);
+        });
+      };
       commitMutation.mutate(
         { ...request, skip_precommit_once: skipHooks || undefined },
         {
@@ -1410,7 +1410,9 @@ export default function App() {
             } else if (result.precommit) {
               restoreQueueAfterFailure();
               setPrecommitFailure(precommitResultForPanel(result.precommit));
-              setPendingPrecommitCommit(request);
+              const pending = { request, repositoryId: repoId ?? "" };
+              pendingPrecommitCommitRef.current = pending;
+              setPendingPrecommitCommit(pending);
               setCommitError(undefined);
             } else {
               restoreQueueAfterFailure();
@@ -1424,13 +1426,19 @@ export default function App() {
             }
           },
           onError: (error) => {
-            restoreQueueAfterFailure();
-            setCommitError(error.message);
+            // A transport failure cannot prove whether Git created the commit.
+            // Keep the durable queue head reserved so the operator can inspect
+            // history and use its explicit committed/not-committed recovery.
+            if (queuedSelection) pendingCommitQueueSelectionId.current = null;
+            setCommitError(queuedSelection
+              ? `Commit outcome is uncertain. Inspect repository history, then resolve the queued selection below. ${error.message}`
+              : `Commit outcome is uncertain. Inspect repository history before retrying. ${error.message}`);
+            reconcileCommitAttempt();
           }
         }
       );
     },
-    [commitMutation, markQueuedCommitPending, notify, pendingCommitQueueSelectionId, precommitConfigQuery.data, repoId, restoreQueuedCommitAfterFailure, selectedIsStaged, stageQueueAfterCommit, stageQueueRepo]
+    [commitMutation, markQueuedCommitPending, notify, pendingCommitQueueSelectionId, repoId, restoreQueuedCommitAfterFailure, selectedIsStaged, stageQueueAfterCommit, stageQueueRepo]
   );
 
   const handleCommit = useCallback(
@@ -1491,7 +1499,7 @@ export default function App() {
         setIsAuthorizingCommit(false);
       }
     },
-    [isStaging, authorityQuery.data, authorityQuery.isError, executeCommit, repoId, skipCommitConfirmation]
+    [isStaging, authorityQuery.data, authorityQuery.isError, executeCommit, repoId, setSkipPrecommitInDialog, skipCommitConfirmation]
   );
 
   const handleConfirmCommit = useCallback(async () => {
@@ -1539,12 +1547,21 @@ export default function App() {
   }, [dontAskAgain, executeCommit, pendingCommitAuthorization, repoId, skipPrecommitInDialog]);
 
   const handleCommitSkipPrecommit = useCallback(async () => {
-    const request = pendingPrecommitCommitRef.current ?? pendingPrecommitCommit ?? { message: commitMessage.trim() };
+    const pending = pendingPrecommitCommitRef.current ?? pendingPrecommitCommit;
+    if (pending && pending.repositoryId !== (repoId ?? "")) {
+      pendingPrecommitCommitRef.current = null;
+      setPendingPrecommitCommit(null);
+      setPrecommitFailure(null);
+      setCommitError("The selected repository changed after this precommit check. Review the commit again before overriding the check.");
+      return;
+    }
+    const pendingRequest = pending?.request ?? { message: commitMessage.trim() };
+    let request = { ...pendingRequest };
     let commitStagedPaths: readonly string[] = [];
     setPrecommitFailure(null);
     try {
-      const latestStatus = await refreshRepoStatus();
-      commitStagedPaths = latestStatus.data?.files.staged ?? [];
+      const preview = await fetchMutationPreview({ repositoryId: repoId ?? "", operation: "repo.commit" }, repoId ?? undefined);
+      commitStagedPaths = preview.stagedFiles;
       const latestQueue = await listWorktreeSuggestionQueue(stageQueueRepo);
       const queueReadiness = inspectQueueCommitReadiness(latestQueue.entries.map(toQueuedStageSelection), commitStagedPaths);
       if (!queueReadiness.ready) {
@@ -1552,6 +1569,13 @@ export default function App() {
         return;
       }
       pendingCommitQueueSelectionId.current = queueReadiness.target;
+      const intent = await issueMutationIntent({
+        repositoryId: preview.repositoryId,
+        operation: preview.operation,
+        expectedRevision: preview.expectedRevision,
+        subjectDigest: preview.subjectDigest,
+      }, repoId ?? undefined);
+      request = { ...pendingRequest, intent_id: intent.intentId };
     } catch (error) {
       setCommitError(error instanceof Error ? error.message : "Could not refresh repository status before committing.");
       return;
@@ -1588,14 +1612,28 @@ export default function App() {
           }
         },
         onError: (error) => {
-          const failedQueueTarget = pendingCommitQueueSelectionId.current;
+          const queuedTarget = pendingCommitQueueSelectionId.current;
+          const hadQueuedSelection = queuedTarget !== null;
           pendingCommitQueueSelectionId.current = null;
-          if (failedQueueTarget) void restoreQueuedCommitAfterFailure(stageQueueRepo, failedQueueTarget).catch(restoreError => notify({ tone: "error", title: "Could not restore queued commit state", message: restoreError instanceof Error ? restoreError.message : String(restoreError) }));
-          setCommitError(error.message);
+          // Preserve commit_pending on a lost response. The Git mutation may
+          // have completed; the queue row exposes explicit reconciliation.
+          setCommitError(hadQueuedSelection
+            ? `Commit outcome is uncertain. Inspect repository history, then resolve the queued selection below. ${error.message}`
+            : `Commit outcome is uncertain. Inspect repository history before retrying. ${error.message}`);
+          if (hadQueuedSelection && request.intent_id) {
+            void recoverCommittedQueueSelection(getCommitAttempt, request.intent_id, repoId ?? "", queuedTarget, (hash, target) => {
+              setLastCommitHash(hash);
+              setCommitMessage("");
+              stageQueueAfterCommit(target);
+            }, (attempt) => {
+              const feedback = commitAttemptFeedback(attempt);
+              if (feedback) setCommitError(feedback);
+            });
+          }
         },
       },
     );
-  }, [commitMessage, commitMutation, markQueuedCommitPending, notify, pendingCommitQueueSelectionId, pendingPrecommitCommit, restoreQueuedCommitAfterFailure, selectedIsStaged, stageQueueAfterCommit, stageQueueRepo, refreshRepoStatus]);
+  }, [commitMessage, commitMutation, markQueuedCommitPending, notify, pendingCommitQueueSelectionId, pendingPrecommitCommit, repoId, restoreQueuedCommitAfterFailure, selectedIsStaged, stageQueueAfterCommit, stageQueueRepo]);
 
   // This is the explicit one-time precommit override offered after a failed check.
   // It cancels any manual run before sending the operator's chosen override.

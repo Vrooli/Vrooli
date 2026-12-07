@@ -2,6 +2,7 @@ package stagedmessages
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -18,23 +19,21 @@ func stagedFiles(paths ...string) *v1.StagedMessageSnapshot {
 }
 
 func TestGitContinuationsSuggestsTheRelatedSeriesHeadWithCarriedWorkLinks(t *testing.T) {
-	dir, run := fixtureGit(t)
-	writeFixture(t, dir, "a.go", "a1\n")
-	writeFixture(t, dir, "b.go", "b1\n")
-	run("", "add", "a.go", "b.go")
-	run("", "commit", "-qm", "feat: start series p1\n\nVrooli-Effort: effort:gct-polish\nSigned-off-by: Someone <s@example.invalid>")
-	first := strings.TrimSpace(run("", "rev-parse", "HEAD"))
-	writeFixture(t, dir, "a.go", "a2\n")
-	run("", "add", "a.go")
-	run("", "commit", "-qm", "feat: start series p2\n\nVrooli-Effort: effort:gct-polish\nVrooli-Continues: "+first)
-	head := strings.TrimSpace(run("", "rev-parse", "HEAD"))
-	writeFixture(t, dir, "unrelated.txt", "x\n")
-	run("", "add", "unrelated.txt")
-	run("", "commit", "-qm", "chore: unrelated")
-
-	got, err := GitContinuations{}.Continuations(context.Background(), dir, stagedFiles("a.go", "b.go"))
+	first := strings.Repeat("1", 40)
+	head := strings.Repeat("2", 40)
+	reader := &historyGitReader{output: strings.Join([]string{
+		fmt.Sprintf("\x1e%s\x1f%d\x1fchore: unrelated\x1f\nunrelated.txt\n", strings.Repeat("3", 40), time.Unix(1_790_000_000, 0).Unix()),
+		fmt.Sprintf("\x1e%s\x1f%d\x1ffeat: start series p2\n\nVrooli-Effort: effort:gct-polish\nVrooli-Continues: %s\x1f\na.go\n", head, time.Unix(1_790_000_000, 0).Unix(), first),
+		fmt.Sprintf("\x1e%s\x1f%d\x1ffeat: start series p1\n\nVrooli-Effort: effort:gct-polish\nSigned-off-by: Someone <s@example.invalid>\x1f\na.go\nb.go\n", first, time.Unix(1_790_000_000, 0).Unix()),
+	}, "")}
+	now := time.Unix(1_790_000_100, 0)
+	got, err := (GitContinuations{Reader: reader, Now: func() time.Time { return now }}).Continuations(context.Background(), "fixture", stagedFiles("a.go", "b.go"))
 	if err != nil {
 		t.Fatal(err)
+	}
+	wantArgs := []string{"-c", "core.quotePath=false", "log", "-n", "50", "--no-merges", "--first-parent", "--name-only", "--format=%x1e%H%x1f%ct%x1f%B%x1f", "HEAD", "--"}
+	if strings.Join(reader.args, "\x00") != strings.Join(wantArgs, "\x00") {
+		t.Fatalf("continuation reader args = %q, want %q", reader.args, wantArgs)
 	}
 	if len(got) != 1 || got[0].Commit != head {
 		t.Fatalf("want only the series head %s (p1 is already continued; unrelated shares nothing), got %+v", head, got)
@@ -49,6 +48,16 @@ func TestGitContinuationsSuggestsTheRelatedSeriesHeadWithCarriedWorkLinks(t *tes
 	if strings.Join(keys, "|") != "Vrooli-Effort: effort:gct-polish|Vrooli-Continues: "+head {
 		t.Fatalf("want carried work links then the predecessor link, got %v", keys)
 	}
+}
+
+type historyGitReader struct {
+	output string
+	args   []string
+}
+
+func (r *historyGitReader) Read(_ context.Context, _ string, _ []byte, args ...string) ([]byte, error) {
+	r.args = append([]string(nil), args...)
+	return []byte(r.output), nil
 }
 
 func TestRankContinuationsIgnoresWeakStaleAndUnrelatedCommits(t *testing.T) {

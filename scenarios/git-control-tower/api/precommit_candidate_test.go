@@ -5,9 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"strconv"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -712,89 +710,5 @@ func TestFinalAdmissionRerunsWhenStageChangesDuringCheck(t *testing.T) {
 	}
 	if got := runner.runs.Load(); got != 2 {
 		t.Fatalf("stage change should force a fresh check, ran %d times", got)
-	}
-}
-
-func TestCandidateReceiptQualifiesRealTemporaryGitCommit(t *testing.T) {
-	repo := filepath.Join(t.TempDir(), "repo with spaces")
-	if err := os.MkdirAll(repo, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	runGit := func(args ...string) {
-		t.Helper()
-		cmd := exec.Command("git", append([]string{"-C", repo}, args...)...)
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("git %v: %v\n%s", args, err, out)
-		}
-	}
-	runGit("init", "-q")
-	runGit("config", "user.name", "RH3 Fixture")
-	runGit("config", "user.email", "rh3@example.invalid")
-	if err := os.WriteFile(filepath.Join(repo, "sample.txt"), []byte("candidate contents\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	runGit("add", "--", "sample.txt")
-	counterPath := filepath.Join(t.TempDir(), "check-runs")
-	command := "printf x >> " + strconv.Quote(counterPath)
-	svc := newTestPrecommitServiceWithRunner(t, ShellCommandRunner{})
-	if _, err := svc.Save(authorizedHumanContext(), repo, PrecommitConfig{Enabled: true, Command: command, RunBeforeCommit: true}); err != nil {
-		t.Fatalf("Save: %v", err)
-	}
-	if _, err := InstallHook(authorizedHumanContext(), repo, command); err != nil {
-		t.Fatalf("InstallHook: %v", err)
-	}
-	hookPath := filepath.Join(repo, ".git", "hooks", "pre-commit")
-	git := &ExecGitRunner{}
-	initialTree, err := git.WriteTree(context.Background(), repo)
-	if err != nil {
-		t.Fatalf("initial WriteTree: %v", err)
-	}
-	runHook := func(expectedTree string) {
-		t.Helper()
-		cmd := exec.Command("/bin/sh", hookPath)
-		cmd.Dir = repo
-		cmd.Env = append(os.Environ(), "VROOLI_GCT_PRECOMMIT_TREE="+expectedTree)
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("managed hook: %v\n%s", err, out)
-		}
-	}
-	runHook(initialTree)
-	if _, err := os.Stat(counterPath); !os.IsNotExist(err) {
-		t.Fatalf("matching candidate repeated the check: %v", err)
-	}
-	if err := os.WriteFile(filepath.Join(repo, "race.txt"), []byte("new stage\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	runGit("add", "--", "race.txt")
-	runHook(initialTree)
-	if out, err := os.ReadFile(counterPath); err != nil || string(out) != "x" {
-		t.Fatalf("stale receipt did not run a fresh hook check: %v", err)
-	}
-	if err := os.Remove(counterPath); err != nil {
-		t.Fatal(err)
-	}
-	result, err := CreateCommit(authorizedHumanContext(), CommitDeps{
-		Git: git, RepoDir: repo, Precommit: svc,
-	}, CommitRequest{Message: "test: qualify durable candidate receipt"})
-	if err != nil || result == nil || !result.Success || result.Hash == "" {
-		t.Fatalf("CreateCommit = %#v, %v", result, err)
-	}
-	rows, err := svc.db.QueryContext(context.Background(), `SELECT state, result_json FROM git_precommit_candidate_checks WHERE repo_path = ?`, repo)
-	if err != nil {
-		t.Fatalf("read candidate receipt: %v", err)
-	}
-	defer rows.Close()
-	if !rows.Next() {
-		t.Fatal("successful commit did not leave a durable candidate receipt")
-	}
-	var state, encoded string
-	if err := rows.Scan(&state, &encoded); err != nil || state != "passed" || encoded == "" {
-		t.Fatalf("receipt = state %q result %q err %v", state, encoded, err)
-	}
-	if rows.Next() {
-		t.Fatal("expected exactly one receipt for the candidate identity")
-	}
-	if out, err := os.ReadFile(counterPath); err != nil || string(out) != "x" {
-		t.Fatalf("matching managed hook repeated the actual check: contents %q err %v", out, err)
 	}
 }

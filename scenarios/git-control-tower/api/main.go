@@ -18,6 +18,7 @@ import (
 	"git-control-tower/internal/proposals"
 	"git-control-tower/internal/releasedesk"
 	"git-control-tower/internal/stagedmessages"
+	worktreeD "git-control-tower/internal/worktree"
 	"git-control-tower/ssh"
 
 	gorillahandlers "github.com/gorilla/handlers"
@@ -55,10 +56,12 @@ type Server struct {
 	capabilities *CapabilityRegistry
 	sshDeps      ssh.SSHDeps
 	repos        *RepoService
+	worktrees    worktreeD.Inspector
 	precommit    *PrecommitService
 	// candidateSecurity remains unset until the RH2 commit-policy proposal is approved.
 	candidateSecurity    *CandidateSecurityClient
 	commitChecks         *CommitCheckStore
+	commitAttempts       *SQLiteCommitAttemptStore
 	credStore            *CredentialsStore
 	storageResolver      *storage.Resolver
 	fileRoots            *filerouting.RoutedRoots
@@ -78,6 +81,7 @@ type Server struct {
 	statusCache          *RepoStatusCache
 	statusPageCache      *RepoStatusPageCache
 	sourceDistributions  SourceDistributionReader
+	sourceMirrorStore    *SourceMirrorStore
 	baselineService      *baseline.Service
 	authVerifier         policygate.PrincipalVerifier
 	authConfig           authn.Config
@@ -127,9 +131,14 @@ func NewServer() (*Server, error) {
 		return nil, fmt.Errorf("configure request authentication: %w", err)
 	}
 	srv.intentService = policygate.NewIntentService(policygate.NewSQLIntentStore(db.Primary()))
+	srv.sourceMirrorStore = NewSourceMirrorStore(db)
 	srv.repos = NewRepoService(NewSQLiteRepoStore(db), srv.git)
 	srv.precommit = NewPrecommitService(db)
 	srv.commitChecks = NewCommitCheckStore(db)
+	srv.commitAttempts, err = NewSQLiteCommitAttemptStore(db)
+	if err != nil {
+		return nil, err
+	}
 	srv.configCache = NewGitConfigCache(60 * time.Second)
 	srv.statusCache = NewRepoStatusCache(5 * time.Second)
 	srv.statusPageCache = NewRepoStatusPageCache(repoStatusPageCacheMaxBytes, repoStatusPageCacheMaxEntries)

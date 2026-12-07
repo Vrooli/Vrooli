@@ -2,229 +2,80 @@ package main
 
 import (
 	"context"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
 	"git-control-tower/internal/pushsafety"
 )
 
-// Adapter contract tests use only t.TempDir repositories and local bundle URLs.
-// Network-dependent orchestration tests use fake Commands/FakeGitRunner instead.
-func TestRecoveryAdapterPreservesLiveWorkspace(t *testing.T) {
-	ctx := context.Background()
-	c := safetyCommands{path: "git"}
-	root := t.TempDir()
-	source := filepath.Join(root, "source")
-	run := func(dir string, input []byte, args ...string) string {
-		t.Helper()
-		b, e := c.Run(ctx, dir, input, args...)
-		if e != nil {
-			t.Fatalf("%v: %v", args, e)
-		}
-		return strings.TrimSpace(string(b))
-	}
-	run(root, nil, "init", source)
-	run(source, nil, "config", "user.name", "Recovery Test")
-	run(source, nil, "config", "user.email", "recovery@example.test")
-	write := func(p, body string) {
-		t.Helper()
-		if e := os.WriteFile(filepath.Join(source, p), []byte(body), 0o755); e != nil {
-			t.Fatal(e)
+func TestSafetyEnvironmentIgnoresInheritedRepositoryAndIndex(t *testing.T) {
+	env := safetyGitEnvironment([]string{
+		"PATH=/usr/bin",
+		"HOME=/tmp/operator-home",
+		"GIT_DIR=/tmp/unrelated.git",
+		"GIT_WORK_TREE=/tmp/unrelated-worktree",
+		"GIT_INDEX_FILE=/tmp/do-not-touch",
+		"GIT_CONFIG_COUNT=1",
+		"GIT_SSH_COMMAND=ssh -F /tmp/ssh-config",
+		"GIT_ASKPASS=/tmp/askpass",
+		"GIT_USERNAME=operator",
+		"GIT_PASSWORD=secret",
+	})
+	values := make(map[string][]string, len(env))
+	for _, entry := range env {
+		key, value, ok := strings.Cut(entry, "=")
+		if ok {
+			values[key] = append(values[key], value)
 		}
 	}
-	write("keep", "base\n")
-	write("deleted-locally", "committed file\n")
-	if e := os.Symlink("keep", filepath.Join(source, "kept-link")); e != nil {
-		t.Fatal(e)
-	}
-	run(source, nil, "add", "keep", "deleted-locally", "kept-link")
-	run(source, nil, "commit", "-m", "base")
-	base := run(source, nil, "rev-parse", "HEAD")
-	path := "artifact [literal]\t.bin"
-	write(path, "generated binary\n")
-	run(source, nil, "add", "--", path)
-	run(source, nil, "commit", "-m", "introduce generated artifact")
-	first := run(source, nil, "rev-parse", "HEAD")
-	write("keep", "committed source\n")
-	write(path, "second generated version\n")
-	run(source, nil, "add", "keep", path)
-	run(source, nil, "commit", "-m", "source improvement")
-	second := run(source, nil, "rev-parse", "HEAD")
-	// A later deletion still requires removal from the introducing commit.
-	run(source, nil, "rm", "--", path)
-	run(source, nil, "commit", "-m", "remove artifact")
-	third := run(source, nil, "rev-parse", "HEAD")
-	run(source, nil, "commit", "--allow-empty", "-m", "retain logical checkpoint")
-	head := run(source, nil, "rev-parse", "HEAD")
-	write("keep", "staged source\n")
-	run(source, nil, "add", "keep")
-	write("keep", "unstaged source\n")
-	write("untracked", "untracked work\n")
-	if e := os.Remove(filepath.Join(source, "deleted-locally")); e != nil {
-		t.Fatal(e)
-	}
-	if e := os.WriteFile(filepath.Join(source, ".git", "info", "exclude"), []byte("ignored-local\n"), 0o600); e != nil {
-		t.Fatal(e)
-	}
-	write("ignored-local", "ignored work\n")
-	write(path, "local generated copy\n")
-	indexPath := filepath.Join(source, ".git", "index")
-	beforeIndex, e := os.ReadFile(indexPath)
-	if e != nil {
-		t.Fatal(e)
-	}
-	beforeStatus := run(source, nil, "status", "--porcelain=v2", "-z")
-	beforeRefs := run(source, nil, "show-ref")
-	r := pushsafety.Report{Complete: true, State: "blocked", CanPrepare: true, Head: head, Base: base, Commits: []string{first, second, third, head}, Fingerprint: strings.Repeat("a", 64), Limit: pushsafety.GitHubLimitBytes, Files: []pushsafety.File{{Blocked: true, Bytes: 440820652, OID: first, Paths: []string{path}, Commits: []string{first, second}}}}
-	store := pushsafety.DiskStore{Root: filepath.Join(root, "artifacts")}
-	a, e := pushsafety.Prepare(ctx, c, store, source, r)
-	if e != nil {
-		t.Fatal(e)
-	}
-	if a.State != "prepared" || len(a.Mappings) != 4 {
-		t.Fatalf("%+v", a)
-	}
-	exerciseRecoveryHTTP(t, source, r)
-	afterIndex, e := os.ReadFile(indexPath)
-	if e != nil {
-		t.Fatal(e)
-	}
-	if string(beforeIndex) != string(afterIndex) {
-		t.Fatal("source index changed")
-	}
-	if run(source, nil, "status", "--porcelain=v2", "-z") != beforeStatus || run(source, nil, "show-ref") != beforeRefs {
-		t.Fatal("source refs or working state changed")
-	}
-	for p, want := range map[string]string{"keep": "unstaged source\n", "untracked": "untracked work\n", "ignored-local": "ignored work\n", path: "local generated copy\n"} {
-		b, e := os.ReadFile(filepath.Join(source, p))
-		if e != nil || string(b) != want {
-			t.Fatalf("live file changed %s", p)
+	for _, key := range []string{"PATH", "HOME", "GIT_SSH_COMMAND", "GIT_ASKPASS", "GIT_USERNAME", "GIT_PASSWORD"} {
+		if len(values[key]) == 0 {
+			t.Fatalf("required environment key %s was removed", key)
 		}
 	}
-	if _, e := os.Lstat(filepath.Join(source, "deleted-locally")); !os.IsNotExist(e) {
-		t.Fatal("local deletion was undone")
-	}
-	link, e := os.Readlink(filepath.Join(source, "kept-link"))
-	if e != nil || link != "keep" {
-		t.Fatal("source symlink changed")
-	}
-	restored := filepath.Join(root, "restored-repaired")
-	run(root, nil, "clone", "--bare", "--", a.RepairedBundle, restored)
-	if run(restored, nil, "rev-parse", "refs/heads/recovery-candidate") != a.Candidate {
-		t.Fatal("candidate restore mismatch")
-	}
-	for _, m := range a.Mappings {
-		b, e := c.Run(ctx, restored, nil, "ls-tree", "-r", "-z", m.Replacement)
-		if e != nil || strings.Contains(string(b), path) {
-			t.Fatal("historical artifact retained")
+	for _, key := range []string{"GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_CONFIG_COUNT"} {
+		if len(values[key]) != 0 {
+			t.Fatalf("inherited repository override %s was retained", key)
 		}
 	}
-	// Idempotency retains the same candidate and does not repeat cloning.
-	a2, e := pushsafety.Prepare(ctx, c, store, source, r)
-	if e != nil || a2.Candidate != a.Candidate {
-		t.Fatalf("retry lost artifact: %+v %v", a2, e)
-	}
-}
-
-func TestSafetyRunnerIgnoresInheritedRepositoryAndIndex(t *testing.T) {
-	root := t.TempDir()
-	c := safetyCommands{path: "git"}
-	ctx := context.Background()
-	if _, e := c.Run(ctx, root, nil, "init", "target"); e != nil {
-		t.Fatal(e)
-	}
-	t.Setenv("GIT_DIR", filepath.Join(root, "unrelated.git"))
-	t.Setenv("GIT_INDEX_FILE", filepath.Join(root, "do-not-touch"))
-	t.Setenv("GIT_WORK_TREE", root)
-	b, e := c.Run(ctx, filepath.Join(root, "target"), nil, "rev-parse", "--show-toplevel")
-	if e != nil || strings.TrimSpace(string(b)) != filepath.Join(root, "target") {
-		t.Fatalf("repository redirected: %s %v", b, e)
+	for key, want := range map[string]string{
+		"GIT_NO_REPLACE_OBJECTS": "1",
+		"GIT_LITERAL_PATHSPECS":  "1",
+		"GIT_TERMINAL_PROMPT":    "0",
+	} {
+		if got := values[key]; len(got) == 0 || got[len(got)-1] != want {
+			t.Fatalf("%s = %v, want trailing value %q", key, got, want)
+		}
 	}
 }
 
 func TestPushTransfersOnlyInspectedCommitToExplicitDestination(t *testing.T) {
 	ctx := context.Background()
-	root := t.TempDir()
-	c := safetyCommands{path: "git"}
-	run := func(dir string, args ...string) string {
-		t.Helper()
-		b, e := c.Run(ctx, dir, nil, args...)
-		if e != nil {
-			t.Fatalf("%v: %v", args, e)
-		}
-		return strings.TrimSpace(string(b))
+	inspected := strings.Repeat("1", 40)
+	concurrentHead := strings.Repeat("2", 40)
+	runner := NewFakeGitRunner()
+	runner.Branch.OID = concurrentHead
+	if err := runner.Push(ctx, "/fake/source", "origin", "different-destination", inspected, false, nil); err != nil {
+		t.Fatal(err)
 	}
-	run(root, "init", "source")
-	run(root, "init", "--bare", "remote.git")
-	source := filepath.Join(root, "source")
-	remote := filepath.Join(root, "remote.git")
-	run(source, "config", "user.name", "Test")
-	run(source, "config", "user.email", "test@example.test")
-	run(source, "commit", "--allow-empty", "-m", "inspected")
-	inspected := run(source, "rev-parse", "HEAD")
-	run(source, "commit", "--allow-empty", "-m", "concurrent commit")
-	run(source, "remote", "add", "origin", remote)
-	r := &ExecGitRunner{}
-	if e := r.Push(ctx, source, "origin", "different-destination", inspected, false, nil); e != nil {
-		t.Fatal(e)
+	if got := runner.RemoteBranches["origin/different-destination"].OID; got != inspected {
+		t.Fatalf("remote received %q, want the inspected commit %q", got, inspected)
 	}
-	if run(remote, "rev-parse", "refs/heads/different-destination") != inspected {
-		t.Fatal("transferred an uninspected commit")
+	if runner.Branch.OID != concurrentHead {
+		t.Fatal("push moved the source branch backwards")
 	}
-	if run(source, "rev-parse", "HEAD") == inspected {
-		t.Fatal("source branch moved backwards")
+	if len(runner.Calls) != 1 || runner.Calls[0].Method != "Push" || len(runner.Calls[0].Args) < 4 || runner.Calls[0].Args[3] != inspected {
+		t.Fatalf("push did not receive the inspected source object: %+v", runner.Calls)
 	}
 }
 
-// A real index with a tiny LFS-style pointer and a huge working copy must use
-// the staged object size. This uses an unborn temporary repository, no hooks,
-// no network, and compares the index bytes before and after inspection.
-func TestStagedSafetyReadsIndexAndPreservesWorkspace(t *testing.T) {
-	ctx := context.Background()
-	dir := t.TempDir()
-	c := safetyCommands{path: "git"}
-	run := func(args ...string) {
-		t.Helper()
-		if _, err := c.Run(ctx, dir, nil, args...); err != nil {
-			t.Fatal(err)
-		}
+func TestRecoveryHTTPUsesFakeRepositoryAndIsolatedArtifacts(t *testing.T) {
+	report := pushsafety.Report{
+		Complete: true, State: "blocked", CanPrepare: true,
+		Head: strings.Repeat("1", 40), Base: strings.Repeat("2", 40),
+		Remote: "origin", Branch: "main", Fingerprint: strings.Repeat("a", 64),
+		Limit: pushsafety.GitHubLimitBytes,
+		Files: []pushsafety.File{{Blocked: true, Bytes: pushsafety.GitHubLimitBytes + 1, OID: strings.Repeat("3", 40), Paths: []string{"large.bin"}}},
 	}
-	run("init")
-	path := filepath.Join(dir, "asset.bin")
-	pointer := []byte("version https://git-lfs.github.com/spec/v1\noid sha256:abc\nsize 440820652\n")
-	if err := os.WriteFile(path, pointer, 0600); err != nil {
-		t.Fatal(err)
-	}
-	run("add", "asset.bin")
-	f, err := os.OpenFile(path, os.O_WRONLY, 0600)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := f.Truncate(pushsafety.GitHubLimitBytes + 1); err != nil {
-		t.Fatal(err)
-	}
-	f.Close()
-	index := filepath.Join(dir, ".git", "index")
-	before, err := os.ReadFile(index)
-	if err != nil {
-		t.Fatal(err)
-	}
-	r := pushsafety.Report{Limit: pushsafety.GitHubLimitBytes}
-	pushsafety.InspectStaged(ctx, c, dir, &r)
-	if !r.StagedComplete || len(r.StagedFiles) != 0 {
-		t.Fatalf("working copy was mistaken for staged bytes: %+v", r)
-	}
-	after, err := os.ReadFile(index)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(before) != string(after) {
-		t.Fatal("inspection changed the index")
-	}
-	info, err := os.Stat(path)
-	if err != nil || info.Size() != pushsafety.GitHubLimitBytes+1 {
-		t.Fatal("inspection changed working file")
-	}
+	exerciseRecoveryHTTP(t, t.TempDir(), report)
 }

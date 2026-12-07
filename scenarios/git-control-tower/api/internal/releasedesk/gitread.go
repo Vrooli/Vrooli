@@ -112,9 +112,10 @@ func (r ExecReader) Read(ctx context.Context, repoDir string, stdin []byte, limi
 
 // GitError keeps the failing subcommand and Git's own message.
 type GitError struct {
-	Args   []string
-	Stderr string
-	Err    error
+	Args       []string
+	Stderr     string
+	Err        error
+	ExitStatus int
 }
 
 func (e *GitError) Error() string {
@@ -132,6 +133,9 @@ func (e *GitError) Unwrap() error { return e.Err }
 
 // ExitCode returns Git's exit status when available.
 func (e *GitError) ExitCode() int {
+	if e.ExitStatus != 0 {
+		return e.ExitStatus
+	}
 	var exit *exec.ExitError
 	if errors.As(e.Err, &exit) {
 		return exit.ExitCode()

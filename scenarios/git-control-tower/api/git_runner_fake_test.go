@@ -51,6 +51,8 @@ type FakeGitRunner struct {
 	StageWarnings        []string // Warnings to return from Stage()
 	UnstageError         error
 	CommitError          error
+	CommitTreeError      error
+	CommitTreeOverride   string
 	RevParseError        error
 	LookPathError        error
 	FetchError           error
@@ -319,17 +321,18 @@ func (f *FakeGitRunner) Unstage(ctx context.Context, repoDir string, paths []str
 }
 
 // Commit simulates creating a commit.
-func (f *FakeGitRunner) Commit(ctx context.Context, repoDir string, message string, options CommitOptions) (string, error) {
+func (f *FakeGitRunner) Commit(ctx context.Context, repoDir string, message string, options CommitOptions) (CommitResult, error) {
 	f.recordCall("Commit", repoDir, message, options.AuthorName, options.AuthorEmail, fmt.Sprintf("no_verify=%v", options.NoVerify))
 
 	if f.CommitError != nil {
-		return "", f.CommitError
+		return CommitResult{}, f.CommitError
 	}
 
 	// Check if there are staged files
 	if len(f.Staged) == 0 {
-		return "", fmt.Errorf("nothing to commit")
+		return CommitResult{}, fmt.Errorf("nothing to commit")
 	}
+	tree, _ := f.fakeIndexTree()
 
 	// Clear staged files (they're now committed)
 	f.Staged = make(map[string]string)
@@ -347,7 +350,31 @@ func (f *FakeGitRunner) Commit(ctx context.Context, repoDir string, message stri
 	f.CommitCount++
 
 	// Return a fake commit hash
-	return fmt.Sprintf("fake%03d", f.CommitCount), nil
+	if f.CommitTreeOverride != "" {
+		tree = f.CommitTreeOverride
+	}
+	result := CommitResult{Hash: fmt.Sprintf("fake%03d", f.CommitCount), Tree: tree}
+	if f.CommitTreeError != nil {
+		return CommitResult{Hash: result.Hash}, f.CommitTreeError
+	}
+	return result, nil
+}
+
+func (f *FakeGitRunner) fakeIndexTree() (string, error) {
+	paths := make([]string, 0, len(f.Staged))
+	for path := range f.Staged {
+		paths = append(paths, path)
+	}
+	sort.Strings(paths)
+	var candidate strings.Builder
+	for _, path := range paths {
+		candidate.WriteString(path)
+		candidate.WriteByte(0)
+		candidate.WriteString(f.Staged[path])
+		candidate.WriteByte(0)
+	}
+	sum := sha256.Sum256([]byte(candidate.String()))
+	return fmt.Sprintf("fake-tree-%x", sum[:]), nil
 }
 
 // RevParse simulates git rev-parse operations.
@@ -369,20 +396,7 @@ func (f *FakeGitRunner) RevParse(ctx context.Context, repoDir string, args ...st
 
 func (f *FakeGitRunner) WriteTree(ctx context.Context, repoDir string) (string, error) {
 	f.recordCall("WriteTree", repoDir)
-	paths := make([]string, 0, len(f.Staged))
-	for path := range f.Staged {
-		paths = append(paths, path)
-	}
-	sort.Strings(paths)
-	var candidate strings.Builder
-	for _, path := range paths {
-		candidate.WriteString(path)
-		candidate.WriteByte(0)
-		candidate.WriteString(f.Staged[path])
-		candidate.WriteByte(0)
-	}
-	sum := sha256.Sum256([]byte(candidate.String()))
-	return fmt.Sprintf("fake-tree-%x", sum[:]), nil
+	return f.fakeIndexTree()
 }
 
 // revParseSingleArg resolves a single rev-parse argument.
@@ -549,7 +563,7 @@ func (f *FakeGitRunner) Discard(ctx context.Context, repoDir string, paths []str
 
 // Push simulates pushing to a remote.
 func (f *FakeGitRunner) Push(ctx context.Context, repoDir string, remote string, branch string, sourceOID string, setUpstream bool, cred *StoredCredential) error {
-	f.recordCall("Push", repoDir, remote, branch, fmt.Sprintf("setUpstream=%v", setUpstream))
+	f.recordCall("Push", repoDir, remote, branch, sourceOID, fmt.Sprintf("setUpstream=%v", setUpstream))
 
 	if f.PushError != nil {
 		return f.PushError
@@ -566,11 +580,14 @@ func (f *FakeGitRunner) Push(ctx context.Context, repoDir string, remote string,
 		if remote == "" {
 			remote = "origin"
 		}
-		if branch != "" && f.Branch.OID != "" {
+		if branch != "" && (sourceOID != "" || f.Branch.OID != "") {
 			key := fmt.Sprintf("%s/%s", remote, branch)
 			ref := f.RemoteBranches[key]
 			ref.Name = key
-			ref.OID = f.Branch.OID
+			ref.OID = sourceOID
+			if ref.OID == "" {
+				ref.OID = f.Branch.OID
+			}
 			f.RemoteBranches[key] = ref
 		}
 	}

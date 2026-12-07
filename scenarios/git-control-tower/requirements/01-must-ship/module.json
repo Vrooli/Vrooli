@@ -188,7 +188,7 @@
     },
     {
       "criticality": "P0",
-      "description": "The system shall admit only tests and delegated workflows whose subprocess and fixture effects are proven repository-safe, with unsafe historical paths reported as degraded.",
+      "description": "The system shall run validation only with immutable supplied data, recording fakes, and filesystem-only fixtures; no admitted test or delegated validation may invoke Git or mutate a repository. Unsafe historical paths shall remain blocked and be reported as degraded.",
       "id": "GCT-P0-013",
       "prd_ref": "OT-P0-013",
       "status": "planned",

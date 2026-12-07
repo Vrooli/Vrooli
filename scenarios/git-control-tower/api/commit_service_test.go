@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"testing"
 )
@@ -117,6 +119,19 @@ func TestCreateCommit_AmendNoEditKeepsMessage(t *testing.T) {
 	}
 }
 
+func TestCreateCommit_AmendNoEditRefusesWhenMessageCannotBeResolved(t *testing.T) {
+	fakeGit := NewFakeGitRunner().AddStagedFile("file.go")
+	fakeGit.Branch.Upstream = "origin/main"
+	fakeGit.Branch.Ahead = 1
+	_, err := CreateCommit(authorizedHumanContext(), CommitDeps{Git: fakeGit, RepoDir: "/fake/repo"}, CommitRequest{Amend: true})
+	if err == nil {
+		t.Fatal("expected a missing existing amend message to refuse before Git mutation")
+	}
+	if fakeGit.CallCount("Commit") != 0 {
+		t.Fatalf("Git commit calls = %d, want none", fakeGit.CallCount("Commit"))
+	}
+}
+
 func TestCreateCommit_WithFakeGit(t *testing.T) {
 	fakeGit := NewFakeGitRunner().AddStagedFile("file.go")
 	result, err := CreateCommit(authorizedHumanContext(), CommitDeps{
@@ -140,6 +155,80 @@ func TestCreateCommit_WithFakeGit(t *testing.T) {
 	}
 }
 
+func TestCreateCommitRevalidatesBeforeMutation(t *testing.T) {
+	fakeGit := NewFakeGitRunner().AddStagedFile("file.go")
+	called := false
+	_, err := CreateCommit(authorizedHumanContext(), CommitDeps{
+		Git:     fakeGit,
+		RepoDir: "/fake/repo",
+		BeforeMutation: func(context.Context, string) (func(), error) {
+			called = true
+			return nil, ErrCommitCandidateStale
+		},
+	}, CommitRequest{IntentID: "intent-stale", Message: "fix: preserve candidate"})
+	if !errors.Is(err, ErrCommitCandidateStale) {
+		t.Fatalf("stale candidate error = %v", err)
+	}
+	if !called {
+		t.Fatal("mutation revalidation was not called")
+	}
+	if fakeGit.CallCount("Commit") != 0 {
+		t.Fatal("commit mutation ran after candidate revalidation failed")
+	}
+}
+
+func TestCreateCommitReleasesMutationFenceAfterCommit(t *testing.T) {
+	fakeGit := NewFakeGitRunner().AddStagedFile("file.go")
+	released := false
+	result, err := CreateCommit(authorizedHumanContext(), CommitDeps{
+		Git:     fakeGit,
+		RepoDir: "/fake/repo",
+		BeforeMutation: func(context.Context, string) (func(), error) {
+			return func() { released = true }, nil
+		},
+	}, CommitRequest{IntentID: "intent-release", Message: "fix: preserve candidate"})
+	if err != nil || result == nil || !result.Success {
+		t.Fatalf("commit result = %#v, %v", result, err)
+	}
+	if !released {
+		t.Fatal("mutation fence was not released after commit")
+	}
+}
+
+func TestCreateCommitRunsSharedIndexReconciliationAfterCommit(t *testing.T) {
+	fakeGit := NewFakeGitRunner().AddStagedFile("file.go")
+	reconciled := false
+	result, err := CreateCommit(authorizedHumanContext(), CommitDeps{
+		Git:     fakeGit,
+		RepoDir: "/fake/repo",
+		AfterMutation: func(context.Context, string) error {
+			reconciled = true
+			return nil
+		},
+	}, CommitRequest{IntentID: "intent-reconcile", Message: "fix: preserve candidate"})
+	if err != nil || result == nil || !result.Success {
+		t.Fatalf("commit result = %#v, %v", result, err)
+	}
+	if !reconciled {
+		t.Fatal("shared-index reconciliation did not run after commit")
+	}
+}
+
+func TestCreateCommitClassifiesSharedIndexReconciliationFailureAsUnknown(t *testing.T) {
+	fakeGit := NewFakeGitRunner().AddStagedFile("file.go")
+	_, err := CreateCommit(authorizedHumanContext(), CommitDeps{
+		Git:           fakeGit,
+		RepoDir:       "/fake/repo",
+		AfterMutation: func(context.Context, string) error { return errors.New("index changed") },
+	}, CommitRequest{IntentID: "intent-reconcile-failure", Message: "fix: preserve candidate"})
+	if !errors.Is(err, ErrCommitOutcomeUnknown) {
+		t.Fatalf("reconciliation failure = %v, want outcome unknown", err)
+	}
+	if fakeGit.CallCount("Commit") != 1 {
+		t.Fatal("expected reconciliation to run only after the commit mutation")
+	}
+}
+
 func TestCreateCommit_NothingToCommit(t *testing.T) {
 	fakeGit := NewFakeGitRunner() // No staged files
 	result, err := CreateCommit(authorizedHumanContext(), CommitDeps{
@@ -152,26 +241,20 @@ func TestCreateCommit_NothingToCommit(t *testing.T) {
 	if result.Success {
 		t.Fatalf("expected success=false when nothing to commit")
 	}
-	if result.Error == "" {
-		t.Fatalf("expected error message when nothing to commit")
+	if len(result.ValidationErrors) == 0 || result.ValidationErrors[0] != "nothing to commit: stage at least one file first" {
+		t.Fatalf("expected a known no-staged-files refusal, got %#v", result)
 	}
 }
 
 func TestCreateCommit_GitError(t *testing.T) {
 	fakeGit := NewFakeGitRunner().AddStagedFile("file.go")
 	fakeGit.CommitError = fmt.Errorf("permission denied")
-	result, err := CreateCommit(authorizedHumanContext(), CommitDeps{
+	_, err := CreateCommit(authorizedHumanContext(), CommitDeps{
 		Git:     fakeGit,
 		RepoDir: "/fake/repo",
 	}, CommitRequest{Message: "test commit"})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if result.Success {
-		t.Fatalf("expected success=false for git error")
-	}
-	if result.Error != "permission denied" {
-		t.Fatalf("expected error='permission denied', got %q", result.Error)
+	if !errors.Is(err, ErrCommitOutcomeUnknown) {
+		t.Fatalf("commit error should remain outcome-unknown, got %v", err)
 	}
 }
 

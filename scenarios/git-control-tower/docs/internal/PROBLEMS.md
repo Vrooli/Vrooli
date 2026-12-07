@@ -2,6 +2,145 @@
 
 Known issues, tech debt, and deferred work for the git-control-tower scenario.
 
+## Work ladder — queue admission and source export integrity (2026-12-07)
+
+- The current user instruction authorizes a full design review and calls out
+  overlapping queued work plus selected-source distribution to another repo.
+  The PRD's
+  `OT-P1-002` requires immutable follow-up selections and concurrent suggestion
+  work; it does not define overlapping index writes. The operator clarified
+  "mirror" as a one-way export of a selected scenario plus its dependency
+  closure, then chose to apply it to a selected destination repository after
+  explicit confirmation. The monorepo remains canonical. Source-ramp and SDA
+  own closure, policy, artifact, and verification; GCT owns target mutation
+  authority and exact destination read-back. This is source materialization,
+  not history sync or publication. The existing source owner supports scenario
+  targets, not generic resources; do not widen without a closure-owner contract.
+- Independent localized W3 repairs against established commit/queue behavior:
+  queued commits now require the staged path set to equal the frozen selection
+  on both UI and API admission; a failed-precommit override remains bound to
+  the repository it was reviewed against and receives a fresh exact intent.
+  Commit audit failures now retain stable categories and safe summaries rather
+  than persisting raw Git/hook diagnostics; a failed durable attempt write is
+  explicitly classified as pre-mutation. Commit success now also requires the
+  resulting Git tree to match the frozen candidate tree; a mismatch or unreadable
+  result remains outcome-unknown. Reusing an intent ID with changed identity is
+  categorized as conflict, not storage failure.
+- Evidence: `pnpm exec vitest run
+  src/features/commit-message/stageQueue.test.ts
+  src/features/commit-message/commitRecovery.test.ts
+  src/components/CommitPanel.test.tsx` passed (40 tests); `pnpm exec eslint`
+  passed for the touched UI files; the stagedmessages exact-set Go test passed;
+  targeted commit-attempt, fake-Git, audit-classification, tree-binding,
+  amend-message-binding, and commit-identity parser Go tests passed (16 focused tests); the full
+  `internal/reviewjobs` package passed with no Git subprocess in its test tree;
+  `git diff --check` passed. These scoped checks used pure fixtures and did not
+  invoke real Git. They do not certify W0-W2 or full scenario maturity.
+- Source-ramp repair: assembly now rejects source bytes changed since closure
+  capture and reserved-manifest path collisions; archive verification hashes
+  each file against the manifest and requires an exact file set. Its focused
+  `internal/source` tests passed using a temporary module file because Go 1.26
+  requested module updates; canonical `go.mod` and `go.sum` were left untouched.
+  Temporary module files were removed. The tests use temporary directories and
+  the closure package contains no Git subprocess.
+- Source artifact API: added `DownloadVerifiedExport`, requiring a persisted
+  passing verification receipt and exact archive digest, revalidating a bounded
+  byte snapshot, and streaming ordered chunks with a terminal digest. The
+  `VerifyExport` path is now source-owned and rejects a caller override. Handler
+  and archive package tests passed with temporary module/cache files and no Git
+  subprocess. GCT now consumes the stream through its typed reader and checks
+  offsets, bounds, terminal framing, and digest. GCT now verifies the exact
+  archive manifest, privately extracts it, and creates a read-only target plan.
+  GCT exposes a typed durable plan/confirm/apply API using policygate human
+  intents and repository locking. Interrupted operations reconcile from target
+  read-back; exact partial applications require a fresh confirmation to resume.
+- The UI now exposes the mirror flow from verified distribution details: choose
+  a configured destination repository and optional prefix, inspect the exact
+  target identity and file plan, then confirm before writes. It blocks
+  unverified artifacts and target conflicts, surfaces unresolved obligations,
+  and restores a saved durable operation handle for status/recovery after a
+  reload. Focused mocked tests, TypeScript, scoped ESLint, and the production
+  build passed; the build retains an existing large-chunk warning.
+- The mirror's durable operation status and destination receipt belong to GCT;
+  source-ramp remains authoritative for the source artifact and its
+  verification. The business-health owner workflow preview was applied; next,
+  keep the target registry aligned with implementation and continue
+  source-backed verification of mirror and queue boundaries. The
+  business-health wizard initially failed because its CLI refresh lock under
+  `~/.vrooli/state/locks` is outside the workspace write boundary. After
+  requesting the narrow escalation, its owner workflow preview was reviewed
+  and applied; generated `PRD.md` and requirements now preserve the queued
+  selection behavior, safe validation rule, measurement scope, and confirmed
+  scenario-mirror flow. The apply response retains a `business_evidence_stale`
+  warning (the evidence snapshot predates the latest suite run); unsafe broad
+  suites remain blocked, so this evidence is not represented as current or
+  passing. The Plan Manager execution was recovered by invoking its installed
+  binary directly; it is active in phase 1, "Admit safe work and reconcile
+  the product contract."
+  Its validation scope is scenario-local. The focused generated-protobuf
+  check is owner-verified separately; shared-package baseline coverage for
+  docs and packages remains unavailable through the phase's captured scenario
+  oracle. The phase is not complete because broad test admission remains open;
+  the owner PRD update is complete. The linked-worktree integration test, two
+  real-index probes, and temporary-Git precommit hook test were removed. The
+  candidate-security containment fixture now uses a recording Git runner and
+  filesystem-only metadata. Status-pagination tests now use synthetic
+  responses instead of temporary repositories. The staged-message immutable
+  blob regression now uses in-memory blobs; patch rendering is pure Go and its
+  focused tests pass. The Git-backed benchmark files were replaced by a
+  synthetic page/cache benchmark. Remaining real-Git fixtures still block broad
+  suite admission. See
+  `docs/internal/SAFETY-ADMISSION.md` for the
+  source-audited inventory and exact reason no broad suite was run.
+  The staged-message snapshot, continuation, and queue-service checks now use
+  an injected read-only Git command reader and filesystem-only content
+  fixtures. The shared `fixtureGit` helper was removed, and the complete
+  `internal/stagedmessages` Go package suite passes against those fakes. API
+  integration fixtures and indirect runner paths elsewhere in the API remain
+  unadmitted, so this does not certify the broader API suite. The
+  API admission gate now parses test syntax, rejects direct Git launches and
+  production-runner references, and runs as a prerequisite to the scenario
+  `make test` target. At this earlier checkpoint the gate failed closed on
+  the release desk, staged-message Connect, browser status, push-safety,
+  proposal, and recovery fixtures listed in
+  `docs/internal/SAFETY-ADMISSION-REPORT.md`; no scenario suite was started
+  then. The later releasedesk conversion made the static gate green, while
+  delegated execution and proposal boundary coverage remain open. The
+  live-checkout mutation benchmark is now synthetic:
+  100 iterations measured 15,436 ns/op for presentation status and 1,621 ns/op
+  for authorization snapshot, without a comparable baseline. The
+  operator could not see the paired mockup; written interaction requirements
+  remain the design authority until a visible review artifact is available.
+  The GCT concept mockups are at `docs/mockups/source-mirror-workbench.html` and
+  `docs/mockups/source-mirror-workbench.svg`.
+
+## Work ladder — durable commit-attempt telemetry (2026-12-07)
+
+- The canonical scenario schema now owns `git_commit_attempts`; store startup
+  migrates the four telemetry columns on legacy installations instead of
+  creating a competing inline schema. Attempts retain stable failure code and
+  stage, a bounded safe summary, and `mutation_ms`. The measured interval
+  covers Git mutation and result read-back, not precommit or UI wait. Raw Git
+  diagnostics and commit-message text are not stored in the attempt receipt.
+- The repository-scoped attempt API returns this telemetry. Queue recovery UI
+  can present the safe category and summary after an unresolved response, with
+  the measured duration when available. A running row after process crash still
+  has no automatic reconciliation against Git history; operators must continue
+  to inspect history before retry. Production commits now use a private index:
+  the repository lock is released for candidate security/precommit work and
+  reacquired for HEAD and queue revalidation through mutation. A complete,
+  disjoint later queue selection may remain staged during that work. The
+  isolated-index and revalidation helpers have pure/fake-backed coverage, but
+  production command behavior and lock release/reacquisition are not yet
+  exercised through an admitted end-to-end API fixture. Crash reconciliation
+  remains open.
+- Evidence: focused Go commit-attempt/service/connect tests passed using fake
+  Git runners and in-memory SQLite, including legacy-column migration,
+  unknown-outcome persistence, repository scoping, and API telemetry readback.
+  The commit-recovery UI tests passed (7 tests), TypeScript and scoped ESLint
+  passed, and `make verify-committed-gen` passed. No real Git operation or broad
+  scenario test suite was run.
+
 ## Corrected — workflow admission key binding and settlement sweep fairness (2026-11-12)
 
 - Rung: localized W3 owner identity and queue fairness repairs. On first
@@ -1223,9 +1362,10 @@ closed stale statements from current work.
   evolve; no broad policy change is authorized here.
 - **Repository-size performance budget — measured; bounded pages landed, scale obligation remains open.**
   The 4,096-file staged-selection and 285-file real-index receipts are not
-  status/diff evidence. The production status assembler now has a reproducible
-  disposable-repository benchmark and an opt-in read-only real-worktree case in
-  `api/repo_status_scale_benchmark_test.go`. On Linux/amd64, Ryzen 9 7950X,
+  status/diff evidence. Historical status-assembler and real-worktree
+  measurements used a Git-backed harness that has now been retired to meet the
+  no-Git test boundary. The current benchmark is synthetic and measures page
+  projection/cache cost only. On Linux/amd64, Ryzen 9 7950X,
   Go 1.26.0 and Git 2.43.0, ten one-operation samples at 4,096 tracked / 1,024
   modified / 1,024 untracked files measured 88.77 ms median, 99.68 ms p95 and
   312,833–312,834 JSON bytes; one-file diff measured 2.24 ms median, 2.52 ms
@@ -1299,17 +1439,18 @@ closed stale statements from current work.
   changes each refresh attempt and observes the visible exhausted-retry error.
   It observed 5 initial requests, 4 failed continuations, and 9 successful
   pages with no response over the cap. This exercises a local generated API
-  and browser, not a shared production service. Reproduce the matrix with
-  `GOWORK=off go -C scenarios/git-control-tower/api test . -run '^$' -bench '^BenchmarkRepoStatusPageMatrix/tracked_<SIZE>$' -benchtime=1x -count=<N>`
-  for sizes `4096,16384,32768` and counts `10,5,3`; browser proof with
+  and browser, not a shared production service. The prior matrix command is
+  retired with its Git-backed harness. Run the current synthetic page
+  projection/cache benchmark with
+  `GOWORK=off go -C scenarios/git-control-tower/api test . -run '^$' -bench '^BenchmarkRepoStatusPagingSynthetic' -benchtime=1x`; run the browser proof with
   `GOWORK=off GCT_STATUS_BROWSER_E2E=1 go -C scenarios/git-control-tower/api test . -run '^TestRepoStatusBrowserConsumerTraversesRetriesAndShowsError$' -count=1`.
   Receipts are `evidence/pt2-gct-status-matrix-{4096,16384,32768}.log` and
   `evidence/pt2-gct-status-matrix-browser.log`.
   A read-only sample of the shared GCT checkout at HEAD `a75277a48e0eee9cdd7ee8add417314c6c139152` reported 6,155 tracked category entries (149 staged, 6,006 unstaged, with 5 paths in both), 2,215 untracked paths, 8,370 total category entries / 8,365 porcelain records, and 2,754,571 full-status JSON bytes in 4.246 s. Porcelain SHA-256 was unchanged across that one sample (`626727a5…`); Git refreshed index stat-cache data, changing the index file hash, so this is not an unchanged-index paired benchmark. The paged attempt correctly failed closed because at least one changed symlink resolves outside the repository; the guard was not weakened. Exact counts/fingerprints without paths, failure log and limitations are in the linked run archive.
-  A disposable fixture now matches the observed 75,908 tracked-file repository scale and changed-category composition, including 5 staged/unstaged overlaps, 2,215 untracked paths, and 7,710,595 regular-file bytes. Five alternating paired traversals returned 17 pages and exact category membership each time. Full assemblies fell 17→1; traversal p50/p95 fell from 40,794/44,398 ms to 4,696/5,150 ms. Aggregate bytes were 960,393/963,465 B; maximum page 67,388/67,580 B; snapshot residency 3,481,515 B. These matched synthetic results are not live GCT latency. Reproduce with `GOWORK=off go -C scenarios/git-control-tower/api test . -run '^$' -bench '^BenchmarkRepoStatusGCTComposition$' -benchtime=1x -count=5`.
+  A disposable fixture now matches the observed 75,908 tracked-file repository scale and changed-category composition, including 5 staged/unstaged overlaps, 2,215 untracked paths, and 7,710,595 regular-file bytes. Five alternating paired traversals returned 17 pages and exact category membership each time. Full assemblies fell 17→1; traversal p50/p95 fell from 40,794/44,398 ms to 4,696/5,150 ms. Aggregate bytes were 960,393/963,465 B; maximum page 67,388/67,580 B; snapshot residency 3,481,515 B. These are historical fixture results, not live GCT latency; their harness is retired with the Git-backed benchmark files.
   The live target is therefore not accepted as safely comparable: its dirty shared state is concurrent, `git status` refreshes index stat data, and its external changed symlink is rejected by continuation guards. Preserve this limitation instead of attributing synthetic results to the live repo.
-  Reproduce the prior controlled 4,096 result with:
-  `GOWORK=off go -C scenarios/git-control-tower/api test . -run '^$' -bench '^BenchmarkRepoStatusScale/files_4096/status_page_comparable_pair$' -benchtime=1x -count=10`.
+  The prior controlled 4,096 command is retired with the Git-backed harness;
+  only synthetic page projection/cache costs remain reproducible without Git.
   The measured scale and local browser-consumer evidence now exist. The source
   pointer remains open pending a comparable large actual-worktree sample and
   clean focused Test Genie terminal receipt; PT2's three-window showcase and
@@ -2385,3 +2526,24 @@ This is the same scenario/behavior and does not change the mutation boundary.
   imports to GCT UI ownership and Vite compatibility to the package owner.
   Evidence and hashes are in the PT2 GCT batch checkpoint. No PROBLEMS issue
   bullet or source pointer was closed by this test disposition.
+## Work ladder — W2 evidence freshness (2026-12-07)
+
+- W0 comparison: the operator brief is represented in `PRD.md`, including
+  immutable queued selections, bounded advisory work, measured latency and
+  freshness, host-neutral collaboration, safe validation admission, and a
+  dependency-closure scenario mirror that writes to a configured destination
+  only after explicit human confirmation. The mirror target remains scenario
+  scope until its source owner supplies a resource-closure contract.
+- W1 gate: `business-health validate scenario git-control-tower` returned
+  `PASSED`; the PRD, registry, and intent-linkage capabilities are clean. The
+  response includes one warning: `business_evidence_stale`, because the
+  requirements snapshot (2026-12-01 23:13:37 UTC) predates the latest suite run
+  (2026-12-02 07:02:33 UTC). The installed CLI first failed its stale refresh
+  because its lock is outside the writable boundary. The source-built CLI
+  reached the owner API after a narrowly reviewed local-call escalation; no
+  Git operation was run.
+- W2 remains open: fresh requirements evidence requires a new comprehensive
+  Test Genie run, but the GCT API safety gate still finds test paths that can
+  invoke Git. Continue converting those fixtures to recording fakes and
+  filesystem-only state. Do not run Test Genie or another broad suite until
+  the source gate admits the entire delegated test path.

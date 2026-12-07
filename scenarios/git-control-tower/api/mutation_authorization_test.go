@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"fmt"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -133,14 +132,11 @@ func TestMutationPreviewSkipsPresentationWorkAndBindsFreshIndex(t *testing.T) {
 	}
 }
 
-// Opt-in, read-only profiling of an existing checkout. Normal tests never read
-// the live repository; callers must explicitly provide the measurement target.
-func BenchmarkMutationStatusSnapshot(b *testing.B) {
-	repo := os.Getenv("GCT_PERF_READONLY_REPO")
-	if repo == "" {
-		b.Skip("set GCT_PERF_READONLY_REPO for read-only profiling")
-	}
-	git := &ExecGitRunner{}
+// BenchmarkMutationStatusSnapshotSynthetic measures status projection and
+// authorization snapshot cost without depending on a Git repository.
+func BenchmarkMutationStatusSnapshotSynthetic(b *testing.B) {
+	const repo = "/synthetic/repo"
+	git := NewFakeGitRunner().AddUnstagedFile("src/example.go")
 	b.Run("presentation-status", func(b *testing.B) {
 		for i := 0; i < b.N; i++ {
 			if _, err := GetRepoStatus(context.Background(), RepoStatusDeps{Git: git, RepoDir: repo, StatusCache: NewRepoStatusCache(0)}); err != nil {

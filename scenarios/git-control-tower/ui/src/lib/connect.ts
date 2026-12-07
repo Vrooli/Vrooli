@@ -26,6 +26,7 @@ import { ReviewService } from "@vrooli/proto-types/git-control-tower/v1/review/r
 import { ScenarioService } from "@vrooli/proto-types/git-control-tower/v1/scenarios/scenarios_pb";
 import { AdvisoryService } from "@vrooli/proto-types/git-control-tower/v1/advisory/advisory_pb";
 import { SourceDistributionService } from "@vrooli/proto-types/git-control-tower/v1/source_distributions/source_distributions_pb";
+import { SourceMirrorService } from "@vrooli/proto-types/git-control-tower/v1/source_mirror/source_mirror_pb";
 import { TidinessService } from "@vrooli/proto-types/git-control-tower/v1/tidiness/tidiness_pb";
 import { AgentReadService } from "@vrooli/proto-types/git-control-tower/v1/agent_reads/agent_reads_pb";
 import { IntegrationService } from "@vrooli/proto-types/git-control-tower/v1/integration/integration_pb";
@@ -84,6 +85,9 @@ export const advisoryClient: Client<typeof AdvisoryService> = createClient(Advis
 
 /** Read-only projection of source-ramp distribution evidence. */
 export const sourceDistributionClient: Client<typeof SourceDistributionService> = createClient(SourceDistributionService, transport);
+
+/** Human-confirmed local scenario export into a selected repository. */
+export const sourceMirrorClient: Client<typeof SourceMirrorService> = createClient(SourceMirrorService, transport);
 
 /** Typed projection over tidiness-manager-owned scores, issues and scans. */
 export const tidinessClient: Client<typeof TidinessService> = createClient(TidinessService, transport);

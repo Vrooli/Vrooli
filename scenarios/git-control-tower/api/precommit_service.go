@@ -44,6 +44,7 @@ type CommandRunner interface {
 type CommandRunRequest struct {
 	Command          string
 	WorkingDirectory string
+	Environment      []string
 }
 
 type CommandRunResult struct {
@@ -74,7 +75,9 @@ const shellCommandWaitDelay = 2 * time.Second
 func newShellCommand(ctx context.Context, req CommandRunRequest) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, "bash", "-lc", req.Command)
 	cmd.Dir = req.WorkingDirectory
-	if environment, ok := ctx.Value(proposalEnvironmentKey{}).([]string); ok {
+	if req.Environment != nil {
+		cmd.Env = req.Environment
+	} else if environment, ok := ctx.Value(proposalEnvironmentKey{}).([]string); ok {
 		cmd.Env = environment
 	}
 	applyProcessGroupContainment(cmd)
@@ -297,6 +300,10 @@ func (s *PrecommitService) Run(ctx context.Context, repoDir string, req Precommi
 }
 
 func (s *PrecommitService) runConfig(ctx context.Context, repoDir string, cfg PrecommitConfig) (PrecommitRunResult, error) {
+	return s.runConfigWithIndex(ctx, repoDir, cfg, "")
+}
+
+func (s *PrecommitService) runConfigWithIndex(ctx context.Context, repoDir string, cfg PrecommitConfig, indexFile string) (PrecommitRunResult, error) {
 	cfg = normalizePrecommitConfig(repoDir, cfg)
 	if strings.TrimSpace(cfg.Command) == "" {
 		return PrecommitRunResult{}, fmt.Errorf("precommit command is required")
@@ -309,10 +316,14 @@ func (s *PrecommitService) runConfig(ctx context.Context, repoDir string, cfg Pr
 	if runner == nil {
 		runner = ShellCommandRunner{}
 	}
-	runResult, err := runner.Run(runCtx, CommandRunRequest{
+	request := CommandRunRequest{
 		Command:          cfg.Command,
 		WorkingDirectory: cfg.WorkingDirectory,
-	})
+	}
+	if strings.TrimSpace(indexFile) != "" {
+		request.Environment = environmentWithGitIndex(runCtx, indexFile)
+	}
+	runResult, err := runner.Run(runCtx, request)
 	result := PrecommitRunResult{
 		Status:          "passed",
 		Command:         cfg.Command,
@@ -341,6 +352,20 @@ func (s *PrecommitService) runConfig(ctx context.Context, repoDir string, cfg Pr
 	_ = s.saveLastResult(recordCtx, repoDir, result)
 	cancelRecord()
 	return result, nil
+}
+
+func environmentWithGitIndex(ctx context.Context, indexFile string) []string {
+	env, ok := ctx.Value(proposalEnvironmentKey{}).([]string)
+	if !ok {
+		env = os.Environ()
+	}
+	out := make([]string, 0, len(env)+1)
+	for _, value := range env {
+		if !strings.HasPrefix(value, "GIT_INDEX_FILE=") {
+			out = append(out, value)
+		}
+	}
+	return append(out, "GIT_INDEX_FILE="+indexFile)
 }
 
 func (s *PrecommitService) saveLastResult(ctx context.Context, repoDir string, result PrecommitRunResult) error {

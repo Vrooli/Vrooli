@@ -16,7 +16,8 @@ import (
 // This is the production implementation used when the API is running.
 type ExecGitRunner struct {
 	// GitPath is the path to the git binary. Defaults to "git" if empty.
-	GitPath string
+	GitPath   string
+	indexFile string
 }
 
 // gitPath returns the configured git path or "git" as default.
@@ -26,6 +27,24 @@ func (r *ExecGitRunner) gitPath() string {
 		return "git"
 	}
 	return p
+}
+
+func (r *ExecGitRunner) withIndexFile(path string) *ExecGitRunner {
+	return &ExecGitRunner{GitPath: r.GitPath, indexFile: path}
+}
+
+func (r *ExecGitRunner) bindIndex(cmd *exec.Cmd) {
+	env := os.Environ()
+	filtered := env[:0]
+	for _, entry := range env {
+		if !strings.HasPrefix(entry, "GIT_INDEX_FILE=") {
+			filtered = append(filtered, entry)
+		}
+	}
+	if r != nil && strings.TrimSpace(r.indexFile) != "" {
+		filtered = append(filtered, "GIT_INDEX_FILE="+r.indexFile)
+	}
+	cmd.Env = filtered
 }
 
 // readArgs builds command arguments for read-only git operations.
@@ -67,6 +86,7 @@ func (r *ExecGitRunner) Diff(ctx context.Context, repoDir string, path string, s
 	}
 
 	cmd := exec.CommandContext(ctx, r.gitPath(), args...) // #nosec G702 -- The service fixes the Git executable and diff options; any filename follows the path separator.
+	r.bindIndex(cmd)
 	out, err := cmd.Output()
 	if err == nil {
 		return out, nil
@@ -218,7 +238,7 @@ func (r *ExecGitRunner) Unstage(ctx context.Context, repoDir string, paths []str
 	return nil
 }
 
-func (r *ExecGitRunner) Commit(ctx context.Context, repoDir string, message string, options CommitOptions) (string, error) {
+func (r *ExecGitRunner) Commit(ctx context.Context, repoDir string, message string, options CommitOptions) (CommitResult, error) {
 	// Create the commit. index.lock contention fails before any commit is
 	// written, so retrying on that error is safe (nothing was committed).
 	build := func() *exec.Cmd {
@@ -235,8 +255,13 @@ func (r *ExecGitRunner) Commit(ctx context.Context, repoDir string, message stri
 			args = append(args, "-m", message)
 		}
 		cmd := exec.CommandContext(ctx, r.gitPath(), args...)
+		r.bindIndex(cmd)
 		if options.PrecommitCandidateTree != "" {
-			cmd.Env = append(os.Environ(), "VROOLI_GCT_PRECOMMIT_TREE="+options.PrecommitCandidateTree)
+			env := cmd.Env
+			if env == nil {
+				env = os.Environ()
+			}
+			cmd.Env = append(env, "VROOLI_GCT_PRECOMMIT_TREE="+options.PrecommitCandidateTree)
 		}
 		if options.AuthorName != "" || options.AuthorEmail != "" {
 			env := cmd.Env
@@ -263,24 +288,37 @@ func (r *ExecGitRunner) Commit(ctx context.Context, repoDir string, message stri
 	if err != nil {
 		exitErr := &exec.ExitError{}
 		if errors.As(err, &exitErr) {
-			return "", fmt.Errorf("git commit failed: %w (%s)", err, strings.TrimSpace(string(out)))
+			return CommitResult{}, fmt.Errorf("git commit failed: %w (%s)", err, strings.TrimSpace(string(out)))
 		}
-		return "", fmt.Errorf("git commit failed: %w", err)
+		return CommitResult{}, fmt.Errorf("git commit failed: %w", err)
 	}
 
-	// Get the commit hash using rev-parse HEAD
-	hashCmd := exec.CommandContext(ctx, r.gitPath(), "-C", repoDir, "rev-parse", "HEAD")
-	hashOut, err := hashCmd.Output()
+	// Read both identities in one command. Git may report a successful commit
+	// while a hook or external writer changes the index/ref; callers must
+	// compare the committed tree with the frozen candidate tree.
+	identityCmd := exec.CommandContext(ctx, r.gitPath(), "-C", repoDir, "show", "-s", "--format=%H%x00%T", "HEAD")
+	identityOut, err := identityCmd.Output()
 	if err != nil {
-		// Commit succeeded but couldn't get hash - return empty string
-		return "", nil
+		return CommitResult{}, fmt.Errorf("%w: commit succeeded but HEAD identity could not be read: %v", ErrCommitOutcomeUnknown, err)
 	}
+	return parseCommitIdentity(identityOut)
+}
 
-	return strings.TrimSpace(string(hashOut)), nil
+func parseCommitIdentity(raw []byte) (CommitResult, error) {
+	identity := bytes.SplitN(bytes.TrimSpace(raw), []byte{0}, 2)
+	if len(identity) != 2 {
+		return CommitResult{}, fmt.Errorf("%w: git returned an incomplete HEAD identity", ErrCommitOutcomeUnknown)
+	}
+	result := CommitResult{Hash: strings.TrimSpace(string(identity[0])), Tree: strings.TrimSpace(string(identity[1]))}
+	if result.Hash == "" || result.Tree == "" {
+		return CommitResult{}, fmt.Errorf("%w: git returned an incomplete HEAD identity", ErrCommitOutcomeUnknown)
+	}
+	return result, nil
 }
 
 func (r *ExecGitRunner) WriteTree(ctx context.Context, repoDir string) (string, error) {
 	cmd := exec.CommandContext(ctx, r.gitPath(), "-C", repoDir, "write-tree")
+	r.bindIndex(cmd)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return "", fmt.Errorf("git write-tree failed: %w (%s)", err, strings.TrimSpace(string(out)))

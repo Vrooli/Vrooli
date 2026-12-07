@@ -6,8 +6,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -88,10 +88,10 @@ func (g *proposalGit) PrepareCommit(ctx context.Context, p proposals.Proposal, b
 	}()
 	// No hooks from templates or configured global paths are used accidentally.
 	run := func(input []byte, args ...string) ([]byte, error) {
-		cmd := exec.CommandContext(ctx, g.gitPath, args...)
-		cmd.Stdin = bytes.NewReader(input)
-		cmd.Env = candidateEnvironment(g.repoDir, dir)
-		out, err := cmd.CombinedOutput()
+		out, err := g.commandRunner().Output(ctx, proposalCommand{
+			Path: g.gitPath, Args: args, Stdin: input,
+			Env: candidateEnvironment(g.repoDir, dir), ReplaceEnv: true,
+		})
 		if err != nil {
 			return nil, fmt.Errorf("candidate %s: %w (%s)", args[0], err, capOutput(string(out)))
 		}
@@ -100,7 +100,7 @@ func (g *proposalGit) PrepareCommit(ctx context.Context, p proposals.Proposal, b
 	if _, err = run(nil, "clone", "--template=", "--shared", "--no-checkout", "--no-hardlinks", "--", g.repoDir, dir); err != nil {
 		return proposals.CommitOutcome{}, err
 	}
-	candidate := &proposalGit{gitPath: g.gitPath, repoDir: dir}
+	candidate := &proposalGit{gitPath: g.gitPath, repoDir: dir, commands: g.commandRunner()}
 	git := func(input []byte, args ...string) ([]byte, error) {
 		return run(input, append([]string{"-C", dir}, args...)...)
 	}
@@ -166,34 +166,8 @@ func (g *proposalGit) PrepareCommit(ctx context.Context, p proposals.Proposal, b
 		if err != nil {
 			return proposals.CommitOutcome{}, err
 		}
-		for _, hook := range []string{"pre-commit", "prepare-commit-msg", "commit-msg"} {
-			path := filepath.Join(hooks, hook)
-			info, err := os.Stat(path)
-			if os.IsNotExist(err) {
-				continue
-			}
-			if err != nil {
-				return proposals.CommitOutcome{}, err
-			}
-			if !info.Mode().IsRegular() || info.Size() > 256<<10 {
-				return proposals.CommitOutcome{}, fmt.Errorf("hook %s exceeds the portable candidate hook contract", hook)
-			}
-			if info.Mode()&0111 == 0 {
-				continue
-			}
-			data, err := os.ReadFile(path)
-			if err != nil {
-				return proposals.CommitOutcome{}, err
-			}
-			if hasGCTSentinel(data) {
-				continue
-			} // configured checks already ran once
-			if bytes.Contains(data, []byte(g.repoDir)) {
-				return proposals.CommitOutcome{}, fmt.Errorf("hook %s references the original repository; use portable paths for candidate checks", hook)
-			}
-			if err = os.WriteFile(filepath.Join(dir, ".git", "hooks", hook), data, 0700); err != nil {
-				return proposals.CommitOutcome{}, err
-			}
+		if err := prepareProposalHooks(g.repoDir, hooks, dir); err != nil {
+			return proposals.CommitOutcome{}, err
 		}
 	}
 	args := []string{"commit", "--cleanup=verbatim", "-m", p.Message.Rendered}
@@ -224,6 +198,39 @@ func (g *proposalGit) PrepareCommit(ctx context.Context, p proposals.Proposal, b
 	return proposals.CommitOutcome{OID: oid, Facts: &facts, Precommit: precommit, Cleanup: cleanup, Publish: func(publishCtx context.Context) (string, error) {
 		return g.publishCandidate(publishCtx, dir, oid, head, branch, p)
 	}}, nil
+}
+
+func prepareProposalHooks(repoDir, hooksDir, candidateDir string) error {
+	for _, hook := range []string{"pre-commit", "prepare-commit-msg", "commit-msg"} {
+		path := filepath.Join(hooksDir, hook)
+		info, err := os.Stat(path)
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if !info.Mode().IsRegular() || info.Size() > 256<<10 {
+			return fmt.Errorf("hook %s exceeds the portable candidate hook contract", hook)
+		}
+		if info.Mode()&0111 == 0 {
+			continue
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		if hasGCTSentinel(data) {
+			continue
+		} // configured checks already ran once
+		if bytes.Contains(data, []byte(repoDir)) {
+			return fmt.Errorf("hook %s references the original repository; use portable paths for candidate checks", hook)
+		}
+		if err := os.WriteFile(filepath.Join(candidateDir, ".git", "hooks", hook), data, 0700); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (g *proposalGit) publishCandidate(ctx context.Context, candidate, oid, head, branch string, p proposals.Proposal) (string, error) {
@@ -308,89 +315,80 @@ func (g *proposalGit) publishCandidate(ctx context.Context, candidate, oid, head
 	if expected == "" {
 		expected = strings.Repeat("0", len(oid))
 	}
-	// Git owns the branch/HEAD locks through a prepared ref transaction. Manual
-	// HEAD.lock files prevent update-ref from taking its required reflog lock.
-	cmd := exec.CommandContext(ctx, g.gitPath, "-C", g.repoDir, "update-ref", "-m", "commit: "+p.Message.Subject, "--stdin") // #nosec G702 -- The subject is a single reflog-message argument. Object IDs and the branch token are checked before the stdin transaction.
-	stdin, err := cmd.StdinPipe()
-	if err != nil {
-		return "", err
-	}
-	stdout, err := cmd.StdoutPipe()
-	if err != nil {
-		return "", err
-	}
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	if err = cmd.Start(); err != nil {
-		return "", err
-	}
-	finished := false
-	defer func() {
-		stdin.Close()
-		if !finished {
-			_ = cmd.Process.Kill()
-			_ = cmd.Wait()
+	// Git owns the branch/HEAD locks through a prepared ref transaction. The
+	// command runner preserves that interactive protocol and is fakeable in
+	// adapter tests.
+	commitAcknowledged := false
+	stepName := ""
+	spec := proposalCommand{Path: g.gitPath, Args: []string{"-C", g.repoDir, "update-ref", "-m", "commit: " + p.Message.Subject, "--stdin"}}
+	err = g.commandRunner().Exchange(ctx, spec, func(stdout io.Reader, stdin io.Writer) error {
+		reader := bufio.NewReader(stdout)
+		step := func(command, expected string) error {
+			stepName = strings.Fields(command)[0]
+			if _, writeErr := fmt.Fprintln(stdin, command); writeErr != nil {
+				return writeErr
+			}
+			line, readErr := reader.ReadString('\n')
+			if readErr != nil || strings.TrimSpace(line) != expected {
+				return fmt.Errorf("ref transaction %s failed: %v", stepName, readErr)
+			}
+			return nil
 		}
-	}()
-	reader := bufio.NewReader(stdout)
-	step := func(command, expected string) error {
-		if _, e := fmt.Fprintln(stdin, command); e != nil {
-			return e
+		if err := step("start", "start: ok"); err != nil {
+			return err
 		}
-		line, e := reader.ReadString('\n')
-		if e != nil || strings.TrimSpace(line) != expected {
-			return fmt.Errorf("ref transaction %s failed: %v", strings.Fields(command)[0], e)
+		if _, err := fmt.Fprintf(stdin, "update refs/heads/%s %s %s\n", branch, oid, expected); err != nil {
+			return err
 		}
+		if err := step("prepare", "prepare: ok"); err != nil {
+			return err
+		}
+		// The ref transaction now holds the destination locks. Recheck the
+		// symbolic destination after acquisition rather than trusting the read
+		// performed before acquiring Git's lock.
+		lockedHead, err := g.Head(ctx)
+		if err != nil {
+			return err
+		}
+		lockedBranch, err := g.Branch(ctx)
+		if err != nil {
+			return err
+		}
+		if lockedHead != head || lockedBranch != branch {
+			return fmt.Errorf("repository destination changed while acquiring publication locks")
+		}
+		if err := step("commit", "commit: ok"); err != nil {
+			return err
+		}
+		commitAcknowledged = true
 		return nil
-	}
-	if err = step("start", "start: ok"); err != nil {
-		return "", err
-	}
-	if _, err = fmt.Fprintf(stdin, "update refs/heads/%s %s %s\n", branch, oid, expected); err != nil {
-		return "", err
-	}
-	if err = step("prepare", "prepare: ok"); err != nil {
-		return "", err
-	}
-	// The ref transaction now holds the destination locks. Recheck the symbolic
-	// destination after acquisition rather than trusting the earlier read.
-	lockedHead, err := g.Head(ctx)
-	if err != nil {
-		return "", err
-	}
-	lockedBranch, err := g.Branch(ctx)
-	if err != nil {
-		return "", err
-	}
-	if lockedHead != head || lockedBranch != branch {
-		return "", fmt.Errorf("repository destination changed while acquiring publication locks")
-	}
-	if err = step("commit", "commit: ok"); err != nil {
+	})
+	if err != nil && stepName == "commit" && !commitAcknowledged {
 		// The ref may already have advanced even when its acknowledgment is
-		// lost. Finish the subprocess and inspect under a bounded recovery
-		// context before allowing the caller to restore the old index.
-		stdin.Close()
-		_ = cmd.Process.Kill()
-		_ = cmd.Wait()
-		finished = true
-		recovery, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-		defer cancel()
-		ref, readErr := g.read(recovery, nil, "rev-parse", "--verify", "refs/heads/"+branch)
-		actual := strings.TrimSpace(string(ref))
-		if readErr == nil && actual == oid {
-			return oid, nil
-		}
-		if readErr == nil && actual == head {
-			return "", err
-		}
-		return oid, fmt.Errorf("publication acknowledgment unavailable; inspect candidate %s and destination %s before retrying: %w", oid, branch, errors.Join(err, readErr))
+		// lost. Inspect under a bounded recovery context before allowing the
+		// caller to restore the old index.
+		return g.recoverPublishAcknowledgment(ctx, err, branch, head, oid)
 	}
-	stdin.Close()
-	err = cmd.Wait()
-	finished = true
 	if err != nil {
-		return oid, fmt.Errorf("commit published but ref transaction completion failed: %w", err)
+		if commitAcknowledged {
+			return oid, fmt.Errorf("commit published but ref transaction completion failed: %w", err)
+		}
+		return "", err
 	}
 
 	return oid, nil
+}
+
+func (g *proposalGit) recoverPublishAcknowledgment(ctx context.Context, ackErr error, branch, head, oid string) (string, error) {
+	recovery, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	ref, readErr := g.read(recovery, nil, "rev-parse", "--verify", "refs/heads/"+branch)
+	actual := strings.TrimSpace(string(ref))
+	if readErr == nil && actual == oid {
+		return oid, nil
+	}
+	if readErr == nil && actual == head {
+		return "", ackErr
+	}
+	return oid, fmt.Errorf("publication acknowledgment unavailable; inspect candidate %s and destination %s before retrying: %w", oid, branch, errors.Join(ackErr, readErr))
 }

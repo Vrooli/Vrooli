@@ -131,6 +131,7 @@ export {
   stageFiles,
   unstageFiles,
   createCommit,
+  getCommitAttempt,
   fetchAuthorityStatus,
   fetchMutationPreview,
   issueMutationIntent,

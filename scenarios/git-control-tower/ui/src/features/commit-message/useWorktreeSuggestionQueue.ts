@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { QueuedWorktreeSelectionState, StagedMessageMode, WorktreeSelectionSource, WorktreeSuggestionQueueState } from "@vrooli/proto-types/git-control-tower/v1/advisory/advisory_pb";
 import { cancelMessageJob, extendQueuedSelection, finalizeQueuedSelection as finalizeQueuedSelectionApi, getMessageJob, listWorktreeSuggestionQueue, queueWorktreeSelection as queueWorktreeSelectionApi, removeWorktreeSuggestionQueueEntry, retireWorktreeSuggestionQueueHead, startQueuedSelection as startQueuedSelectionApi, updateWorktreeSuggestionQueueEntry } from "./api";
 import { stagedSuggestionHold, type StagedSuggestionHold } from "./messageSession";
-import { isStageSelectionComplete, reconcileStageQueueWithIndex, shouldAutoClearStaleSelection, staleSelectionRecovery, SuccessfulCommitQueueGate, withStageQueueDispatchLock, toQueuedStageSelection, type QueuedCommitTarget, type QueuedStageSelection } from "./stageQueue";
+import { isStageSelectionComplete, nextQueueStageSelection, reconcileStageQueueWithIndex, shouldAutoClearStaleSelection, staleSelectionRecovery, SuccessfulCommitQueueGate, withStageQueueDispatchLock, toQueuedStageSelection, type QueuedCommitTarget, type QueuedStageSelection } from "./stageQueue";
 import type { StageResponse } from "../../lib/api";
 import { useRepoStatus } from "../../lib/hooks";
 import type { StageBatcher } from "../../lib/stage-batcher";
@@ -299,7 +299,7 @@ export function useWorktreeSuggestionQueue({ repoId, notify, stageBatcher, pendi
     void withStageQueueDispatchLock(targetRepo, async () => {
       if (unresolvedQueueConflicts.current.get(targetRepo)?.size) return;
       const serverQueue = await listWorktreeSuggestionQueue(targetRepo);
-      const next = serverQueue.entries[0] ? toQueuedStageSelection(serverQueue.entries[0]) : undefined;
+      const next = nextQueueStageSelection(serverQueue.entries.map(toQueuedStageSelection));
       if (!next || next.state === "staged" || next.state === "stale" || next.state === "commit_pending" || next.state === "awaiting_unstage") return;
       const markFailed = async (message: string, stale: boolean) => {
         await mutateQueueForRepo(targetRepo, current => current.map(item => item.id === next.id ? { ...item, state: stale ? "stale" : "stage_failed", stageError: message } : item));
@@ -401,7 +401,8 @@ export function useWorktreeSuggestionQueue({ repoId, notify, stageBatcher, pendi
       state: WorktreeSuggestionQueueState.COMMIT_PENDING,
     });
     await refreshStageQueue(targetRepo);
-  }, [refreshStageQueue]);
+    stageNextQueuedSelectionForRepo(targetRepo);
+  }, [refreshStageQueue, stageNextQueuedSelectionForRepo]);
   const restoreQueuedCommitAfterFailure = useCallback(async (targetRepo: string, target: QueuedCommitTarget) => {
     const [status, queue] = await Promise.all([refreshRepoStatus(), listWorktreeSuggestionQueue(targetRepo)]);
     const head = queue.entries[0] ? toQueuedStageSelection(queue.entries[0]) : undefined;
@@ -424,12 +425,10 @@ export function useWorktreeSuggestionQueue({ repoId, notify, stageBatcher, pendi
   }, [notify, restoreQueuedCommitAfterFailure, stageQueueAfterCommit, stageQueueRepo]);
   useEffect(() => {
     const stagedPaths = statusQuery.data?.files.staged;
-    const head = suggestionStageQueue[0];
-    if (!stagedPaths || !head) return;
-    const [reconciled] = reconcileStageQueueWithIndex([head], stagedPaths);
-    if (reconciled && (reconciled.state !== head.state || reconciled.stageError !== head.stageError)) {
-      void mutateQueueForRepo(stageQueueRepo, current => current.map(item => item.id === head.id ? reconciled : item));
-    }
+    if (!stagedPaths || suggestionStageQueue.length === 0) return;
+    const reconciled = reconcileStageQueueWithIndex(suggestionStageQueue, stagedPaths);
+    const changed = new Map(reconciled.filter((item, index) => item.state !== suggestionStageQueue[index]?.state || item.stageError !== suggestionStageQueue[index]?.stageError).map(item => [item.id, item]));
+    if (changed.size > 0) void mutateQueueForRepo(stageQueueRepo, current => current.map(item => changed.get(item.id) ?? item));
   }, [mutateQueueForRepo, stageQueueRepo, statusQuery.data?.files.staged, suggestionStageQueue]);
   useEffect(() => {
     const blocked = unresolvedQueueConflicts.current.get(stageQueueRepo);

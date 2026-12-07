@@ -51,19 +51,26 @@ connection.
 | POST | `/vrooli.git_control_tower.v1.integration.IntegrationService/GetCapabilities` | Full GCT capability registry projection, including timestamp and owner-defined extension fields. |
 | POST | `/vrooli.git_control_tower.v1.integration.IntegrationService/GetCollaborationStatus` | Host-neutral identity validation and capability standing; does not perform provider reads or writes. |
 
-## Source distributions (read-only)
+## Source distributions and mirrors
 
 | Method | Procedure | Notes |
 | --- | --- | --- |
 | POST | `/vrooli.git_control_tower.v1.source_distributions.SourceDistributionService/ListDistributions` | Projection of source-ramp candidates; optional `repository_context` and `scenario` filters; default limit 50, max 200. |
 | POST | `/vrooli.git_control_tower.v1.source_distributions.SourceDistributionService/GetDistributionDetails` | Projection of distribution, contents, handoff, and drift reads. Partial evidence retains its unavailable reason. |
+| POST | `/vrooli.git_control_tower.v1.source_mirror.SourceMirrorService/PrepareMirror` | Stages a verified source-ramp export and persists the exact destination plan without writing files. |
+| POST | `/vrooli.git_control_tower.v1.source_mirror.SourceMirrorService/GetMirrorOperation` | Reads durable state and reconciles an interrupted apply from destination read-back. |
+| POST | `/vrooli.git_control_tower.v1.source_mirror.SourceMirrorService/ConfirmMirror` | Issues a single-use human intent bound to the reviewed plan; unresolved obligations require explicit acknowledgement. |
+| POST | `/vrooli.git_control_tower.v1.source_mirror.SourceMirrorService/ApplyMirror` | Consumes the intent, applies only reviewed manifest paths, and persists a verified read-back receipt. |
 
-These methods never assemble, publish, approve, create repositories, access
-credentials, or modify Git/host state. A source-ramp outage is returned as a
-typed Connect `unavailable` error; a partial detail read retains the durable
-distribution and identifies the unavailable evidence rather than fabricating
-it. See [source distribution integration](../source-distribution-integration.md)
-for field ownership and the complete evidence tuple.
+The source-distribution projection methods remain read-only. Mirror application
+is a separate local file write: source-ramp assembles and verifies the source
+artifact; GCT prepares an exact target diff, consumes a human mutation intent,
+applies files only inside the selected local repository, and verifies target
+read-back. It does not invoke Git history operations or publish externally. A
+source-ramp outage is returned as a typed Connect `unavailable` error; partial
+reads preserve their unavailable reason. See
+[source distribution integration](../source-distribution-integration.md) and
+the [committing model](../concepts/COMMITTING-MODEL.md).
 
 ## Human authority and mutation intents
 

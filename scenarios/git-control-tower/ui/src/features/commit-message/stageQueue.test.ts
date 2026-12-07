@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { create } from "@bufbuild/protobuf";
 import { StagedMessageMode, WorktreeSuggestionQueueEntrySchema, WorktreeSuggestionQueueState } from "@vrooli/proto-types/git-control-tower/v1/advisory/advisory_pb";
-import { appendStageSelection, isStageSelectionComplete, queuedHeadIncludedInIndex, queuedSelectionAwaitingUnstage, reconcileStageQueueWithIndex, removeStageSelection, retireCommittedQueueHead, shouldAutoClearStaleSelection, SuccessfulCommitQueueGate, toQueuedStageSelection, updateStageSelection } from "./stageQueue";
+import { appendStageSelection, isStageSelectionComplete, nextQueueStageSelection, queuedHeadIncludedInIndex, queuedSelectionAwaitingUnstage, reconcileStageQueueWithIndex, removeStageSelection, retireCommittedQueueHead, shouldAutoClearStaleSelection, SuccessfulCommitQueueGate, toQueuedStageSelection, updateStageSelection } from "./stageQueue";
 
 describe("queued stage selections", () => {
   it("keeps each path in one future commit group and removes only the selected group", () => {
@@ -105,5 +105,37 @@ describe("queued stage selections", () => {
     expect(reconciled[0]).toMatchObject({ id: "head", state: "queued" });
     expect(retireCommittedQueueHead(reconciled, "different-head")).toHaveLength(1);
     expect(retireCommittedQueueHead(staged, "head")).toHaveLength(0);
+  });
+
+  it("blocks a queued commit when unrelated paths would broaden the frozen selection", () => {
+    const [selection] = appendStageSelection([], ["a.go", "b.go"], "head");
+    if (!selection) throw new Error("fixture requires a queue item");
+    const queued = [{ ...selection, snapshotDigest: "digest", state: "staged" as const }];
+    expect(queuedHeadIncludedInIndex(queued, ["a.go", "b.go", "unrelated.go"])).toBeNull();
+    expect(queuedHeadIncludedInIndex(queued, ["a.go", "b.go"])).toEqual({ entryId: "head", snapshotDigest: "digest" });
+  });
+
+  it("allows a committing head to coexist with a complete staged follow-up", () => {
+    const [head] = appendStageSelection([], ["head.go"], "head");
+    if (!head) throw new Error("fixture requires a head");
+    const [_, followup] = appendStageSelection([head], ["next.go", "next_test.go"], "next");
+    if (!followup) throw new Error("fixture requires a follow-up");
+    const queue = [
+      { ...head, snapshotDigest: "head-digest", state: "commit_pending" as const },
+      { ...followup, snapshotDigest: "next-digest", state: "queued" as const },
+    ];
+    expect(queuedHeadIncludedInIndex(queue, ["head.go", "next.go", "next_test.go"])).toEqual({ entryId: "head", snapshotDigest: "head-digest" });
+    expect(queuedHeadIncludedInIndex(queue, ["head.go", "next.go"])).toBeNull();
+    expect(queuedHeadIncludedInIndex(queue, ["head.go", "next.go", "manual.go"])).toBeNull();
+  });
+
+  it("stages a queued follow-up only while its head is commit-pending", () => {
+    const [head] = appendStageSelection([], ["head.go"], "head");
+    if (!head) throw new Error("fixture requires a head");
+    const [_, followup] = appendStageSelection([head], ["next.go"], "next");
+    if (!followup) throw new Error("fixture requires a follow-up");
+    expect(nextQueueStageSelection([head, followup])?.id).toBe("head");
+    expect(nextQueueStageSelection([{ ...head, state: "commit_pending" }, followup])?.id).toBe("next");
+    expect(nextQueueStageSelection([{ ...head, state: "commit_pending" }, { ...followup, state: "staged" }])).toBeUndefined();
   });
 });

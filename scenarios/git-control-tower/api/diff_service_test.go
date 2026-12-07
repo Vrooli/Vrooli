@@ -330,7 +330,7 @@ func TestGetDiff_RequiresGitRunner(t *testing.T) {
 func TestGetDiff_RequiresRepoDir(t *testing.T) {
 	ctx := context.Background()
 	_, err := GetDiff(ctx, DiffDeps{
-		Git:     &ExecGitRunner{GitPath: "git"},
+		Git:     NewFakeGitRunner(),
 		RepoDir: "",
 	}, DiffRequest{})
 	if err == nil || !strings.Contains(err.Error(), "repo dir is required") {

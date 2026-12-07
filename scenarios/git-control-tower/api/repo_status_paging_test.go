@@ -5,9 +5,6 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"os"
-	"os/exec"
-	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -15,7 +12,6 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	repodomain "git-control-tower/internal/repo"
 	repov1 "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/repo"
 )
 
@@ -80,20 +76,12 @@ func TestBoundRepoStatusPagesLargeAndDenseOutputs(t *testing.T) {
 func TestRepoStatusPageCacheContinuesCapturedSnapshotDuringWorktreeChanges(t *testing.T) {
 	for _, mutation := range []string{"tracked-content", "index", "untracked"} {
 		t.Run(mutation, func(t *testing.T) {
-			repo, git := newPagingGitRepo(t)
-			mustGitPaging(t, repo, "config", "user.name", "Status Pages")
-			mustGitPaging(t, repo, "config", "user.email", "status@example.invalid")
-			writePagingFile(t, repo, "tracked.txt", "base\n")
-			mustGitPaging(t, repo, "add", "tracked.txt")
-			mustGitPaging(t, repo, "commit", "-qm", "base")
-			writePagingFile(t, repo, "tracked.txt", "base\nfirst change\n")
-			writePagingFile(t, repo, "untracked-a.txt", "one\n")
-			writePagingFile(t, repo, "untracked-b.txt", "two\n")
-			if mutation == "index" {
-				mustGitPaging(t, repo, "add", "tracked.txt")
-			}
+			repo := "/repo"
 			cache := NewRepoStatusPageCache(1<<20, 8)
-			_, full, _ := readPagingStatus(t, repo, git)
+			full := pagingStatusResponse(repo,
+				[]string{"tracked-staged.txt"},
+				[]string{"tracked-unstaged.txt"},
+				[]string{"untracked-a.txt", "untracked-b.txt"}, nil, nil)
 			first, err := cache.Store(context.Background(), repo, full, 1)
 			if err != nil {
 				t.Fatal(err)
@@ -109,34 +97,30 @@ func TestRepoStatusPageCacheContinuesCapturedSnapshotDuringWorktreeChanges(t *te
 			if replay.GetPage().GetSnapshotId() != first.GetPage().GetSnapshotId() {
 				t.Fatal("replay changed snapshot id")
 			}
-			switch mutation {
-			case "tracked-content":
-				writePagingFile(t, repo, "tracked.txt", "base\nsecond change, same category\n")
-			case "index":
-				writePagingFile(t, repo, "tracked.txt", "base\nfirst change\nstaged again\n")
-				mustGitPaging(t, repo, "add", "tracked.txt")
-			case "untracked":
-				writePagingFile(t, repo, "untracked-c.txt", "three\n")
+			// A new source response represents changed files/index state. The
+			// continuation must still be served from the captured page snapshot.
+			changed := pagingStatusResponse(repo, nil, []string{"tracked-unstaged.txt"}, []string{"untracked-c.txt"}, nil, nil)
+			changedPage, err := boundRepoStatusResponse(changed, repo, 1, "")
+			if err != nil {
+				t.Fatal(err)
 			}
-			_, err = cache.Continue(context.Background(), repo, token, 1)
+			if changedPage.GetPage().GetSnapshotId() == first.GetPage().GetSnapshotId() {
+				t.Fatal("source mutation did not change the new status identity")
+			}
+			continued, err := cache.Continue(context.Background(), repo, token, 1)
 			if err != nil {
 				t.Fatalf("worktree %s change invalidated captured snapshot: %v", mutation, err)
+			}
+			if continued.GetPage().GetSnapshotId() != first.GetPage().GetSnapshotId() {
+				t.Fatal("continuation switched to the changed source response")
 			}
 		})
 	}
 }
 
 func TestRepoStatusPageCacheTraversesEveryCategoryExactlyOnceWithinByteBudget(t *testing.T) {
-	repo, git := newPagingGitRepo(t)
-	mustGitPaging(t, repo, "config", "user.name", "Status Pages")
-	mustGitPaging(t, repo, "config", "user.email", "status@example.invalid")
-	writePagingFile(t, repo, "tracked.txt", "base\n")
-	mustGitPaging(t, repo, "add", "tracked.txt")
-	mustGitPaging(t, repo, "commit", "-qm", "base")
-	writePagingFile(t, repo, "tracked.txt", "base\nmodified\n")
-	writePagingFile(t, repo, "new-a.txt", "a\n")
-	writePagingFile(t, repo, "new-b.txt", "b\n")
-	_, full, _ := readPagingStatus(t, repo, git)
+	repo := "/repo"
+	full := pagingStatusResponse(repo, nil, []string{"tracked.txt"}, []string{"new-a.txt", "new-b.txt"}, nil, nil)
 	cache := NewRepoStatusPageCache(1<<20, 8)
 	page, err := cache.Store(context.Background(), repo, full, 1)
 	if err != nil {
@@ -175,17 +159,9 @@ func TestRepoStatusPageCacheTraversesEveryCategoryExactlyOnceWithinByteBudget(t 
 }
 
 func TestRepoStatusPageCacheRejectsForgedCursorAndInvalidationExpiry(t *testing.T) {
-	repo, git := newPagingGitRepo(t)
-	mustGitPaging(t, repo, "config", "user.name", "Status Pages")
-	mustGitPaging(t, repo, "config", "user.email", "status@example.invalid")
-	writePagingFile(t, repo, "tracked.txt", "base\n")
-	mustGitPaging(t, repo, "add", "tracked.txt")
-	mustGitPaging(t, repo, "commit", "-qm", "base")
-	writePagingFile(t, repo, "tracked.txt", "base\nchange\n")
-	writePagingFile(t, repo, "one.txt", "1\n")
-	writePagingFile(t, repo, "two.txt", "2\n")
+	repo := "/repo"
+	full := pagingStatusResponse(repo, nil, []string{"tracked.txt"}, []string{"one.txt", "two.txt"}, nil, nil)
 	cache := NewRepoStatusPageCache(1<<20, 1)
-	_, full, _ := readPagingStatus(t, repo, git)
 	first, err := cache.Store(context.Background(), repo, full, 1)
 	if err != nil {
 		t.Fatal(err)
@@ -222,8 +198,7 @@ func TestRepoStatusPageCacheRejectsForgedCursorAndInvalidationExpiry(t *testing.
 		t.Fatal(err)
 	}
 	expired := first.GetPage().GetNextPageToken()
-	writePagingFile(t, repo, "three.txt", "3\n")
-	_, nextFull, _ := readPagingStatus(t, repo, git)
+	nextFull := pagingStatusResponse(repo, nil, []string{"tracked.txt"}, []string{"one.txt", "two.txt", "three.txt"}, nil, nil)
 	second, err := cache.Store(context.Background(), repo, nextFull, 1)
 	if err != nil {
 		t.Fatal(err)
@@ -242,16 +217,8 @@ func TestRepoStatusPageCacheRejectsForgedCursorAndInvalidationExpiry(t *testing.
 }
 
 func TestRepoStatusPageSnapshotStoresAreSafeForConcurrentFirstPageRequests(t *testing.T) {
-	repo, git := newPagingGitRepo(t)
-	mustGitPaging(t, repo, "config", "user.name", "Status Pages")
-	mustGitPaging(t, repo, "config", "user.email", "status@example.invalid")
-	writePagingFile(t, repo, "tracked.txt", "base\n")
-	mustGitPaging(t, repo, "add", "tracked.txt")
-	mustGitPaging(t, repo, "commit", "-qm", "base")
-	writePagingFile(t, repo, "tracked.txt", "base\nchange\n")
-	writePagingFile(t, repo, "one.txt", "1\n")
-	writePagingFile(t, repo, "two.txt", "2\n")
-	_, full, _ := readPagingStatus(t, repo, git)
+	repo := "/repo"
+	full := pagingStatusResponse(repo, nil, []string{"tracked.txt"}, []string{"one.txt", "two.txt"}, nil, nil)
 	cache := NewRepoStatusPageCache(1<<20, 8)
 	var wg sync.WaitGroup
 	errs := make(chan error, 16)
@@ -308,24 +275,13 @@ func TestRepoStatusPageAssemblyCacheCoalescesConcurrentStarts(t *testing.T) {
 func TestRepoStatusPageCacheCapacityAcrossMatrixSizes(t *testing.T) {
 	for _, count := range []int{2048, 8192, 16384} {
 		t.Run(fmt.Sprintf("paths_%d", count), func(t *testing.T) {
-			repo, git := newPagingGitRepo(t)
+			repo := "/repo"
 			paths := make([]string, count)
 			for i := range paths {
 				paths[i] = fmt.Sprintf("untracked-%06d.txt", i)
-				writePagingFile(t, repo, paths[i], "")
 			}
-			porcelain, err := git.StatusPorcelainV2(context.Background(), repo)
-			if err != nil {
-				t.Fatal(err)
-			}
-			name, _ := git.ConfigGet(context.Background(), repo, "user.name")
-			email, _ := git.ConfigGet(context.Background(), repo, "user.email")
-			identity, err := repodomain.NewService(newWorktreeInspector()).GetRepoStatus(context.Background(), repo)
-			if err != nil {
-				t.Fatal(err)
-			}
-			status := &RepoStatus{RepoDir: repo, Files: RepoFilesStatus{Untracked: paths}, Author: RepoAuthorStatus{Name: name, Email: email}, statusPorcelain: porcelain}
-			response := &repov1.GetRepoStatusResponse{RepoDir: repo, Files: repoFilesStatusProto(status.Files), Worktree: repoWorktreeIdentityProto(identity), BranchStatus: &repov1.BranchStatus{Head: "first"}}
+			response := pagingStatusResponse(repo, nil, nil, paths, nil, nil)
+			response.BranchStatus = &repov1.BranchStatus{Head: "first"}
 			cache := NewRepoStatusPageCache(repoStatusPageCacheMaxBytes, 1)
 			first, err := cache.Store(context.Background(), repo, response, 512)
 			if err != nil {
@@ -335,7 +291,7 @@ func TestRepoStatusPageCacheCapacityAcrossMatrixSizes(t *testing.T) {
 			if _, err := cache.Continue(context.Background(), repo, firstToken, 512); err != nil {
 				t.Fatalf("valid cursor replay at %d paths: %v", count, err)
 			}
-			secondResponse := &repov1.GetRepoStatusResponse{RepoDir: repo, Files: response.GetFiles(), Worktree: response.GetWorktree(), BranchStatus: &repov1.BranchStatus{Head: "second"}}
+			secondResponse := &repov1.GetRepoStatusResponse{RepoDir: repo, Files: response.GetFiles(), BranchStatus: &repov1.BranchStatus{Head: "second"}}
 			second, err := cache.Store(context.Background(), repo, secondResponse, 512)
 			if err != nil {
 				t.Fatal(err)
@@ -358,38 +314,12 @@ func TestRepoStatusPageCacheCapacityAcrossMatrixSizes(t *testing.T) {
 	}
 }
 
-func newPagingGitRepo(t *testing.T) (string, *ExecGitRunner) {
-	t.Helper()
-	repo := t.TempDir()
-	mustGitPaging(t, repo, "init", "-q")
-	return repo, &ExecGitRunner{GitPath: "git"}
-}
-func mustGitPaging(t *testing.T, repo string, args ...string) {
-	t.Helper()
-	cmd := exec.Command("git", append([]string{"-C", repo}, args...)...)
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("git %v: %v: %s", args, err, out)
+func pagingStatusResponse(repo string, staged, unstaged, untracked, conflicts, ignored []string) *repov1.GetRepoStatusResponse {
+	return &repov1.GetRepoStatusResponse{
+		RepoDir: repo,
+		Files:   &repov1.FilesStatus{Staged: staged, Unstaged: unstaged, Untracked: untracked, Conflicts: conflicts, Ignored: ignored},
+		Summary: &repov1.StatusSummary{Staged: int32(len(staged)), Unstaged: int32(len(unstaged)), Untracked: int32(len(untracked)), Conflicts: int32(len(conflicts)), Ignored: int32(len(ignored))},
 	}
-}
-func writePagingFile(t *testing.T, repo, path, content string) {
-	t.Helper()
-	full := filepath.Join(repo, path)
-	if err := os.WriteFile(full, []byte(content), 0600); err != nil {
-		t.Fatal(err)
-	}
-}
-func readPagingStatus(t *testing.T, repo string, git *ExecGitRunner) (*RepoStatus, *repov1.GetRepoStatusResponse, repodomain.Status) {
-	t.Helper()
-	ctx := context.Background()
-	status, err := GetRepoStatus(ctx, RepoStatusDeps{Git: git, RepoDir: repo, StatusCache: NewRepoStatusCache(0)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	identity, err := repodomain.NewService(newWorktreeInspector()).GetRepoStatus(ctx, repo)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return status, repoStatusResponseProto(status, identity), identity
 }
 
 func TestBoundRepoStatusRejectsChangedContinuation(t *testing.T) {

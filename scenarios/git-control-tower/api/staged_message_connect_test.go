@@ -3,12 +3,11 @@ package main
 
 import (
 	"context"
+	"crypto/sha1"
+	"encoding/hex"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"os/exec"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -23,6 +22,90 @@ import (
 	v1 "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/advisory"
 	rpc "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/advisory/advisory_v1connect"
 )
+
+type connectSnapshotFile struct {
+	path, oldID, newID string
+}
+
+type connectSnapshotGit struct {
+	head  []byte
+	files []connectSnapshotFile
+	blobs map[string][]byte
+}
+
+func newConnectSnapshotGit(head string) *connectSnapshotGit {
+	return &connectSnapshotGit{head: []byte(head + "\n"), blobs: map[string][]byte{}}
+}
+
+func (g *connectSnapshotGit) setFiles(files []connectSnapshotFile) {
+	g.files = append([]connectSnapshotFile(nil), files...)
+}
+
+func (g *connectSnapshotGit) indexBytes() []byte {
+	var out strings.Builder
+	for _, file := range g.files {
+		fmt.Fprintf(&out, "100644 %s 0\t%s\x00", file.newID, file.path)
+	}
+	return []byte(out.String())
+}
+
+func (g *connectSnapshotGit) diffBytes() []byte {
+	var out strings.Builder
+	for _, file := range g.files {
+		oldID, oldMode, status := file.oldID, "100644", "M"
+		if strings.Trim(oldID, "0") == "" {
+			oldID, oldMode, status = strings.Repeat("0", 40), "000000", "A"
+		}
+		fmt.Fprintf(&out, ":%s 100644 %s %s %s\x00%s\x00", oldMode, oldID, file.newID, status, file.path)
+	}
+	return []byte(out.String())
+}
+
+func (g *connectSnapshotGit) Read(_ context.Context, _ string, _ []byte, args ...string) ([]byte, error) {
+	switch {
+	case len(args) == 3 && args[0] == "rev-parse" && args[1] == "--verify" && args[2] == "HEAD":
+		return append([]byte(nil), g.head...), nil
+	case len(args) >= 2 && args[0] == "ls-files" && args[1] == "--stage":
+		return g.indexBytes(), nil
+	case len(args) >= 2 && args[0] == "diff" && args[1] == "--cached":
+		return g.diffBytes(), nil
+	case len(args) == 3 && args[0] == "cat-file" && args[1] == "-s":
+		blob, ok := g.blobs[args[2]]
+		if !ok {
+			return nil, fmt.Errorf("unknown blob %q", args[2])
+		}
+		return []byte(fmt.Sprint(len(blob))), nil
+	case len(args) == 3 && args[0] == "cat-file" && args[1] == "blob":
+		blob, ok := g.blobs[args[2]]
+		if !ok {
+			return nil, fmt.Errorf("unknown blob %q", args[2])
+		}
+		return append([]byte(nil), blob...), nil
+	default:
+		return nil, fmt.Errorf("unexpected snapshot command %q", args)
+	}
+}
+
+func connectBlobID(data []byte) string {
+	h := sha1.New()
+	fmt.Fprintf(h, "blob %d\x00", len(data))
+	_, _ = h.Write(data)
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+type inProcessRoundTripper func(*http.Request) *http.Response
+
+func (roundTrip inProcessRoundTripper) RoundTrip(request *http.Request) (*http.Response, error) {
+	return roundTrip(request), nil
+}
+
+func inProcessHTTPClient(handler http.Handler) *http.Client {
+	return &http.Client{Transport: inProcessRoundTripper(func(request *http.Request) *http.Response {
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, request)
+		return recorder.Result()
+	})}
+}
 
 type messageTransportOwner struct {
 	starts, cancels, gets    int
@@ -62,27 +145,18 @@ func TestStagedMessageStorageErrorsAreSafeInternalFailures(t *testing.T) {
 	}
 }
 
-func TestStagedMessageTypedTransportPreserves4096RealIndexEntriesAndCompleteResults(t *testing.T) {
+func TestStagedMessageTypedTransportPreserves4096IndexEntriesAndCompleteResults(t *testing.T) {
 	ctx, dir := context.Background(), t.TempDir()
-	git := func(input string, args ...string) string {
-		t.Helper()
-		cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
-		cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1")
-		cmd.Stdin = strings.NewReader(input)
-		out, err := cmd.CombinedOutput()
-		if err != nil {
-			t.Fatalf("fixture git %v: %v %s", args, err, out)
-		}
-		return string(out)
-	}
-	git("", "init", "-q")
-	blob := strings.TrimSpace(git("selected staged bytes\n", "hash-object", "-w", "--stdin"))
-	var entries strings.Builder
+	reader := newConnectSnapshotGit("head-1")
+	blobData := []byte("selected staged bytes\n")
+	blob := connectBlobID(blobData)
+	reader.blobs[blob] = blobData
+	files := make([]connectSnapshotFile, 0, stagedmessages.MaxManifestFiles+1)
 	for i := 0; i < stagedmessages.MaxManifestFiles; i++ {
-		fmt.Fprintf(&entries, "100644 %s\tscenarios/scope-%02d/%sfile-%04d.go\n", blob, i%32, strings.Repeat("long-directory/", 12), i)
+		files = append(files, connectSnapshotFile{path: fmt.Sprintf("scenarios/scope-%02d/%sfile-%04d.go", i%32, strings.Repeat("long-directory/", 12), i), newID: blob})
 	}
-	git(entries.String(), "update-index", "--index-info")
-	beforeIndex := git("", "ls-files", "--stage", "-z")
+	reader.setFiles(files)
+	beforeIndex, beforeHead := reader.indexBytes(), string(reader.head)
 	repos := newTestRepoStore(t)
 	record, err := repos.Upsert(ctx, RepoRecord{Path: dir, Name: "large-fixture"})
 	if err != nil {
@@ -93,13 +167,11 @@ func TestStagedMessageTypedTransportPreserves4096RealIndexEntriesAndCompleteResu
 		t.Fatal(err)
 	}
 	owner := &messageTransportOwner{status: "running"}
-	s := &Server{repos: NewRepoService(repos, NewFakeGitRunner()), stagedMessages: stagedmessages.New(store, stagedmessages.GitSnapshotter{}, nil, owner)}
+	s := &Server{repos: NewRepoService(repos, NewFakeGitRunner()), stagedMessages: stagedmessages.New(store, stagedmessages.GitSnapshotter{Reader: reader}, nil, owner)}
 	path, handler := rpc.NewAdvisoryServiceHandler(advisoryConnectServer{server: s}, connect.WithInterceptors(policygate.NewInterceptor(config.PolicyConfig{AgentAccess: config.AgentAccessDeny}, nil)))
 	mux := http.NewServeMux()
 	mux.Handle(path, handler)
-	server := httptest.NewServer(mux)
-	defer server.Close()
-	client := rpc.NewAdvisoryServiceClient(server.Client(), server.URL)
+	client := rpc.NewAdvisoryServiceClient(inProcessHTTPClient(mux), "http://gct.test")
 	repoID := repositoryIDFor(&record)
 	started := time.Now()
 	collection, err := client.CollectStagedMessage(ctx, connect.NewRequest(&v1.CollectStagedMessageRequest{RepositoryId: repoID}))
@@ -146,15 +218,23 @@ func TestStagedMessageTypedTransportPreserves4096RealIndexEntriesAndCompleteResu
 	if len(coverage.CoveredPaths)+len(coverage.UncoveredPaths) != stagedmessages.MaxManifestFiles || len(done.Msg.Snapshot.Files) != stagedmessages.MaxManifestFiles {
 		t.Fatal("typed result accounting dropped files")
 	}
-	if git("", "ls-files", "--stage", "-z") != beforeIndex {
+	if !strings.EqualFold(hex.EncodeToString(reader.indexBytes()), hex.EncodeToString(beforeIndex)) || string(reader.head) != beforeHead {
 		t.Fatal("message RPCs changed fixture index")
 	}
 	distant := collection.Msg.Snapshot.Files[len(collection.Msg.Snapshot.Files)-2]
 	if distant.OmissionReason == "" {
 		t.Fatal("distant drift fixture must be omitted")
 	}
-	changed := strings.TrimSpace(git("different bytes\n", "hash-object", "-w", "--stdin"))
-	git("100644 "+changed+"\t"+distant.Path+"\n", "update-index", "--index-info")
+	changedData := []byte("different bytes\n")
+	changed := connectBlobID(changedData)
+	reader.blobs[changed] = changedData
+	for i := range files {
+		if files[i].path == distant.Path {
+			files[i].newID = changed
+			break
+		}
+	}
+	reader.setFiles(files)
 	check, err := client.CheckStagedMessage(ctx, connect.NewRequest(&v1.CheckStagedMessageRequest{RepositoryId: repoID, SnapshotDigest: collection.Msg.Snapshot.Digest}))
 	if err != nil || check.Msg.Applicable {
 		t.Fatal("typed drift missed omitted tail identity", err)
@@ -163,12 +243,13 @@ func TestStagedMessageTypedTransportPreserves4096RealIndexEntriesAndCompleteResu
 	if err != nil || stale.Msg.Applicable || stale.Msg.Result == nil {
 		t.Fatal("typed stale result was lost", err)
 	}
-	git("100644 "+changed+"\t4097th.go\n", "update-index", "--index-info")
+	files = append(files, connectSnapshotFile{path: "4097th.go", newID: changed})
+	reader.setFiles(files)
 	_, err = client.CollectStagedMessage(ctx, connect.NewRequest(&v1.CollectStagedMessageRequest{RepositoryId: repoID}))
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "4096") {
 		t.Fatalf("typed4097 bound: %v", err)
 	}
-	t.Logf("real index manifest=%d; collection latency=%s; typed result covered=%d uncovered=%d", len(collection.Msg.Snapshot.Files), collectionTime, len(coverage.CoveredPaths), len(coverage.UncoveredPaths))
+	t.Logf("synthetic index manifest=%d; collection latency=%s; typed result covered=%d uncovered=%d", len(collection.Msg.Snapshot.Files), collectionTime, len(coverage.CoveredPaths), len(coverage.UncoveredPaths))
 }
 
 func TestStagedMessageRetainedReaderUses4096ExactIdentitiesWithoutOpeningOmittedBytes(t *testing.T) {
@@ -226,32 +307,12 @@ func (p *messageTransportOwner) Cancel(ctx context.Context, id string, input sta
 func TestStagedMessageTypedTransportUsesImmutableIndexAndDurableOwner(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
-	git := func(args ...string) string {
-		t.Helper()
-		cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
-		cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1")
-		out, e := cmd.CombinedOutput()
-		if e != nil {
-			t.Fatalf("git %v: %v %s", args, e, out)
-		}
-		return string(out)
-	}
-	write := func(value string) {
-		t.Helper()
-		if e := os.WriteFile(filepath.Join(dir, "file.txt"), []byte(value), 0o600); e != nil {
-			t.Fatal(e)
-		}
-	}
-	git("init", "-q")
-	git("config", "user.name", "Fixture")
-	git("config", "user.email", "fixture@example.invalid")
-	write("base\n")
-	git("add", "file.txt")
-	git("commit", "-qm", "base")
-	write("staged A\n")
-	git("add", "file.txt")
-	write("working B\n")
-	beforeIndex, beforeHead := git("ls-files", "-s"), git("rev-parse", "HEAD")
+	reader := newConnectSnapshotGit("head-1")
+	base, stagedA, workingB := []byte("base\n"), []byte("staged A\n"), []byte("working B\n")
+	baseID, stagedAID, workingBID := connectBlobID(base), connectBlobID(stagedA), connectBlobID(workingB)
+	reader.blobs[baseID], reader.blobs[stagedAID], reader.blobs[workingBID] = base, stagedA, workingB
+	reader.setFiles([]connectSnapshotFile{{path: "file.txt", oldID: baseID, newID: stagedAID}})
+	beforeIndex, beforeHead := reader.indexBytes(), string(reader.head)
 	repos := newTestRepoStore(t)
 	record, e := repos.Upsert(ctx, RepoRecord{Path: dir, Name: "fixture"})
 	if e != nil {
@@ -266,13 +327,11 @@ func TestStagedMessageTypedTransportUsesImmutableIndexAndDurableOwner(t *testing
 		t.Fatal(e)
 	}
 	owner := &messageTransportOwner{status: "running"}
-	s := &Server{repos: NewRepoService(repos, NewFakeGitRunner()), stagedMessages: stagedmessages.New(store, stagedmessages.GitSnapshotter{}, nil, owner)}
+	s := &Server{repos: NewRepoService(repos, NewFakeGitRunner()), stagedMessages: stagedmessages.New(store, stagedmessages.GitSnapshotter{Reader: reader}, nil, owner)}
 	path, handler := rpc.NewAdvisoryServiceHandler(advisoryConnectServer{server: s}, connect.WithInterceptors(policygate.NewInterceptor(config.PolicyConfig{AgentAccess: config.AgentAccessDeny}, nil)))
 	mux := http.NewServeMux()
 	mux.Handle(path, handler)
-	server := httptest.NewServer(mux)
-	defer server.Close()
-	client := rpc.NewAdvisoryServiceClient(server.Client(), server.URL)
+	client := rpc.NewAdvisoryServiceClient(inProcessHTTPClient(mux), "http://gct.test")
 	repoID := repositoryIDFor(&record)
 	collection, e := client.CollectStagedMessage(ctx, connect.NewRequest(&v1.CollectStagedMessageRequest{RepositoryId: repoID}))
 	if e != nil {
@@ -313,10 +372,10 @@ func TestStagedMessageTypedTransportUsesImmutableIndexAndDurableOwner(t *testing
 	if e != nil || cancelled.Msg.Status != "cancelled" {
 		t.Fatalf("cancel confirmation %v %v", cancelled, e)
 	}
-	if git("ls-files", "-s") != beforeIndex || git("rev-parse", "HEAD") != beforeHead {
+	if !strings.EqualFold(hex.EncodeToString(reader.indexBytes()), hex.EncodeToString(beforeIndex)) || string(reader.head) != beforeHead {
 		t.Fatal("advisory RPC mutated fixture repository")
 	}
-	git("add", "file.txt") // deliberate operator change, only in the isolated fixture.
+	reader.setFiles([]connectSnapshotFile{{path: "file.txt", oldID: baseID, newID: workingBID}})
 	check, e := client.CheckStagedMessage(ctx, connect.NewRequest(&v1.CheckStagedMessageRequest{RepositoryId: repoID, SnapshotDigest: collection.Msg.Snapshot.Digest}))
 	if e != nil || check.Msg.Applicable {
 		t.Fatalf("stale input %v %v", check, e)

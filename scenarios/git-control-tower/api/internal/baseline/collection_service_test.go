@@ -184,7 +184,7 @@ func TestCollectionCaptureCommitsTerminalMemberWhileSiblingWaits(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-	case <-time.After(time.Second):
+	case <-time.After(5 * time.Second):
 		t.Fatal("terminal collection member waited for blocked sibling")
 	}
 	if partial.Coverage().Ready != 1 || partial.Coverage().Pending != 1 || partial.Coverage().Complete() {

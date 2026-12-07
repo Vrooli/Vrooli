@@ -36,9 +36,9 @@ type GitRunner interface {
 	// Unstage removes the specified paths from the git index (git reset HEAD).
 	Unstage(ctx context.Context, repoDir string, paths []string) error
 
-	// Commit creates a new commit with the given message.
-	// Returns the commit hash (short OID) on success.
-	Commit(ctx context.Context, repoDir string, message string, options CommitOptions) (string, error)
+	// Commit creates a commit and returns the resulting HEAD hash and tree.
+	// The tree is checked against the frozen index tree before success is reported.
+	Commit(ctx context.Context, repoDir string, message string, options CommitOptions) (CommitResult, error)
 
 	// RevParse runs git rev-parse with the given arguments.
 	// Used for repository validation (e.g., --is-inside-work-tree).
@@ -207,6 +207,11 @@ type CommitOptions struct {
 	// a check already completed for this exact index tree. Other Git hooks remain
 	// enabled, and the managed hook runs its command if the index has changed.
 	PrecommitCandidateTree string
+}
+
+type CommitResult struct {
+	Hash string
+	Tree string
 }
 
 // gitCredentialEnv builds environment variables and a cleanup function for

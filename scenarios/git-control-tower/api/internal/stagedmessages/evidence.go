@@ -52,7 +52,7 @@ func (g GitSnapshotter) EvidenceFile(ctx context.Context, dir string, file *v1.S
 				return nil, errors.New("immutable blob identity is invalid")
 			}
 		}
-		size, err := gitRead(ctx, dir, "cat-file", "-s", item.id)
+		size, err := g.read(ctx, dir, "cat-file", "-s", item.id)
 		if err != nil {
 			out.OmissionReason = "recorded immutable blob is no longer available"
 			return out, nil
@@ -62,12 +62,12 @@ func (g GitSnapshotter) EvidenceFile(ctx context.Context, dir string, file *v1.S
 			out.OmissionReason = "immutable file exceeds 128 KiB read bound"
 			return out, nil
 		}
-		*item.dst, err = gitRead(ctx, dir, "cat-file", "blob", item.id)
+		*item.dst, err = g.read(ctx, dir, "cat-file", "blob", item.id)
 		if err != nil {
 			return nil, err
 		}
 	}
-	return evidencePatch(ctx, file, out, before, after, true)
+	return evidencePatch(ctx, file, out, before, after, true, g.render)
 }
 
 func capturedWorktreeEvidence(ctx context.Context, dir string, file *v1.StagedMessageFile, captured FileBytes) (*v1.StagedMessageEvidenceFile, error) {
@@ -82,7 +82,7 @@ func capturedWorktreeEvidence(ctx context.Context, dir string, file *v1.StagedMe
 			}
 			continue
 		}
-		actual, err := hashBytes(ctx, dir, item.data)
+		actual, err := blobIDForBytes(item.data, item.id)
 		if err != nil {
 			return nil, err
 		}
@@ -90,7 +90,7 @@ func capturedWorktreeEvidence(ctx context.Context, dir string, file *v1.StagedMe
 			return nil, errors.New("captured worktree bytes fail immutable blob identity")
 		}
 	}
-	return evidencePatch(ctx, file, out, captured.Before, captured.After, false)
+	return evidencePatch(ctx, file, out, captured.Before, captured.After, false, renderPatch)
 }
 
 func priorCovered(input DraftInput) map[string]bool {
@@ -337,12 +337,16 @@ func suppliedInventory(checks []reviewjobs.Check, snapshot, execution string) ma
 
 func isBinaryContent(data []byte) bool { return bytes.IndexByte(data, 0) >= 0 || !utf8.Valid(data) }
 
-func evidencePatch(ctx context.Context, file *v1.StagedMessageFile, out *v1.StagedMessageEvidenceFile, before, after []byte, describeEmpty bool) (*v1.StagedMessageEvidenceFile, error) {
+// PatchRenderer formats immutable before/after bytes without requiring a
+// repository or changing Git state.
+type PatchRenderer func(context.Context, string, []byte, []byte) (string, error)
+
+func evidencePatch(ctx context.Context, file *v1.StagedMessageFile, out *v1.StagedMessageEvidenceFile, before, after []byte, describeEmpty bool, render PatchRenderer) (*v1.StagedMessageEvidenceFile, error) {
 	if isBinaryContent(before) || isBinaryContent(after) {
 		out.OmissionReason = "binary content cannot be supplied as a text patch"
 		return out, nil
 	}
-	patch, err := renderPatch(ctx, file.Path, before, after)
+	patch, err := render(ctx, file.Path, before, after)
 	if err != nil {
 		return nil, err
 	}

@@ -51,6 +51,15 @@ type Service struct {
 	beforeDispatch func(context.Context, reviewjobs.Job)
 }
 
+func (s *Service) gitCommandReader() GitCommandReader {
+	if source, ok := s.snapshots.(interface{ CommandReader() GitCommandReader }); ok {
+		if reader := source.CommandReader(); reader != nil {
+			return reader
+		}
+	}
+	return execGitCommandReader{}
+}
+
 func New(store *reviewjobs.Store, snapshots Snapshotter, messages MessageReader, provider Provider) *Service {
 	return &Service{
 		store: store, snapshots: snapshots, messages: messages, provider: provider,
@@ -235,7 +244,7 @@ func (s *Service) StartWorktree(ctx context.Context, repo, dir string, req *v1.S
 	} else if !errors.Is(e, sql.ErrNoRows) {
 		return nil, e
 	}
-	captured, err := captureWorktreeSnapshot(ctx, repo, dir, selected, s.now)
+	captured, err := captureWorktreeSnapshotWithReader(ctx, repo, dir, selected, s.now, s.gitCommandReader())
 	if err != nil {
 		return nil, err
 	}
@@ -267,7 +276,7 @@ func (s *Service) StartWorktree(ctx context.Context, repo, dir string, req *v1.S
 		return nil, fmt.Errorf("immutable worktree manifest exceeds %d bytes", MaxDraftInputBytes)
 	}
 	// Recompute the selected path identities after context lookup and encoding.
-	standing, err := WorktreeSelectionApplicable(ctx, dir, captured.Snapshot)
+	standing, err := worktreeSelectionApplicableWithReader(ctx, dir, captured.Snapshot, true, s.gitCommandReader())
 	if err != nil {
 		return nil, err
 	}

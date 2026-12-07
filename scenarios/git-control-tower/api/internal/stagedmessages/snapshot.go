@@ -53,15 +53,19 @@ func CaptureWorktreeSnapshot(ctx context.Context, repo, dir string, paths []stri
 }
 
 func captureWorktreeSnapshot(ctx context.Context, repo, dir string, paths []string, now func() time.Time) (Captured, error) {
+	return captureWorktreeSnapshotWithReader(ctx, repo, dir, paths, now, execGitCommandReader{})
+}
+
+func captureWorktreeSnapshotWithReader(ctx context.Context, repo, dir string, paths []string, now func() time.Time, reader GitCommandReader) (Captured, error) {
 	selected, err := normalizeWorktreePaths(paths)
 	if err != nil {
 		return Captured{}, err
 	}
-	objectFormat, err := gitObjectFormat(ctx, dir)
+	objectFormat, err := gitObjectFormatWithReader(ctx, dir, reader)
 	if err != nil {
 		return Captured{}, err
 	}
-	headBytes, err := gitRead(ctx, dir, "rev-parse", "--verify", "HEAD")
+	headBytes, err := reader.Read(ctx, dir, nil, "rev-parse", "--verify", "HEAD")
 	if err != nil {
 		headBytes = nil
 	}
@@ -78,7 +82,7 @@ func captureWorktreeSnapshot(ctx context.Context, repo, dir string, paths []stri
 	for start := 0; start < len(selected); start += 128 {
 		end := min(start+128, len(selected))
 		args := append([]string{"ls-files", "--stage", "-z", "--"}, selected[start:end]...)
-		index, readErr := gitRead(ctx, dir, args...)
+		index, readErr := reader.Read(ctx, dir, nil, args...)
 		if readErr != nil {
 			return Captured{}, readErr
 		}
@@ -98,7 +102,7 @@ func captureWorktreeSnapshot(ctx context.Context, repo, dir string, paths []stri
 	for start := 0; start < len(selected); start += 128 {
 		end := min(start+128, len(selected))
 		args := append([]string{"ls-files", "--others", "--exclude-standard", "-z", "--"}, selected[start:end]...)
-		untracked, readErr := gitRead(ctx, dir, args...)
+		untracked, readErr := reader.Read(ctx, dir, nil, args...)
 		if readErr != nil {
 			return Captured{}, readErr
 		}
@@ -172,7 +176,7 @@ func captureWorktreeSnapshot(ctx context.Context, repo, dir string, paths []stri
 		afterByPath[path] = after
 		snap.Files = append(snap.Files, f)
 	}
-	oldBlobs, _, err := readQueuedBlobsWithin(ctx, dir, oldOIDs, maxQueuedCaptureBytes-total)
+	oldBlobs, _, err := readQueuedBlobsWithinWithReader(ctx, dir, oldOIDs, maxQueuedCaptureBytes-total, reader)
 	if err != nil {
 		return Captured{}, err
 	}
@@ -266,19 +270,25 @@ func sameWorktreePathSet(left, right []string) bool {
 	return true
 }
 
-func hashBytes(ctx context.Context, dir string, data []byte) (string, error) {
-	cmd := exec.CommandContext(ctx, "git", "--no-optional-locks", "--literal-pathspecs", "-C", dir, "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "hash-object", "--stdin")
-	cmd.Env = append(os.Environ(), "GIT_OPTIONAL_LOCKS=0")
-	cmd.Stdin = bytes.NewReader(data)
-	out, err := cmd.Output()
-	if err != nil {
-		return "", err
+func blobIDForBytes(data []byte, expected string) (string, error) {
+	format := ""
+	switch len(expected) {
+	case 40:
+		format = "sha1"
+	case 64:
+		format = "sha256"
+	default:
+		return "", errors.New("immutable blob identity has an unsupported width")
 	}
-	return strings.TrimSpace(string(out)), nil
+	return gitBlobID(format, data)
 }
 
 func gitObjectFormat(ctx context.Context, dir string) (string, error) {
-	format, err := gitRead(ctx, dir, "rev-parse", "--show-object-format")
+	return gitObjectFormatWithReader(ctx, dir, execGitCommandReader{})
+}
+
+func gitObjectFormatWithReader(ctx context.Context, dir string, reader GitCommandReader) (string, error) {
+	format, err := reader.Read(ctx, dir, nil, "rev-parse", "--show-object-format")
 	if err != nil {
 		return "", err
 	}
@@ -317,10 +327,18 @@ func WorktreeSelectionUnstagedApplicable(ctx context.Context, dir string, snapsh
 	return worktreeSelectionApplicable(ctx, dir, snapshot, false)
 }
 
+func worktreeSelectionUnstagedApplicableWithReader(ctx context.Context, dir string, snapshot *v1.StagedMessageSnapshot, reader GitCommandReader) (bool, error) {
+	return worktreeSelectionApplicableWithReader(ctx, dir, snapshot, false, reader)
+}
+
 // WorktreeSelectionStagedApplicable requires the saved selection's exact
 // post-stage contents to be present in Git's stage-0 index entries. The
 // worktree may contain later edits; those edits are not part of the commit.
 func WorktreeSelectionStagedApplicable(ctx context.Context, dir string, snapshot *v1.StagedMessageSnapshot) (bool, error) {
+	return worktreeSelectionStagedApplicableWithReader(ctx, dir, snapshot, execGitCommandReader{})
+}
+
+func worktreeSelectionStagedApplicableWithReader(ctx context.Context, dir string, snapshot *v1.StagedMessageSnapshot, reader GitCommandReader) (bool, error) {
 	if snapshot == nil || len(snapshot.Files) == 0 {
 		return false, nil
 	}
@@ -343,7 +361,7 @@ func WorktreeSelectionStagedApplicable(ctx context.Context, dir string, snapshot
 		for _, path := range paths[start:end] {
 			args = append(args, path)
 		}
-		idx, err := gitRead(ctx, dir, args...)
+		idx, err := reader.Read(ctx, dir, nil, args...)
 		if err != nil {
 			return false, err
 		}
@@ -379,6 +397,10 @@ func WorktreeSelectionStagedApplicable(ctx context.Context, dir string, snapshot
 // selected path. Queue retirement therefore records success only after HEAD
 // contains the immutable file versions that were reserved for commit.
 func WorktreeSelectionCommittedAtHead(ctx context.Context, dir string, snapshot *v1.StagedMessageSnapshot) (bool, error) {
+	return worktreeSelectionCommittedAtHeadWithReader(ctx, dir, snapshot, execGitCommandReader{})
+}
+
+func worktreeSelectionCommittedAtHeadWithReader(ctx context.Context, dir string, snapshot *v1.StagedMessageSnapshot, reader GitCommandReader) (bool, error) {
 	if snapshot == nil || len(snapshot.Files) == 0 {
 		return false, nil
 	}
@@ -398,7 +420,7 @@ func WorktreeSelectionCommittedAtHead(ctx context.Context, dir string, snapshot 
 		for _, path := range paths[start:end] {
 			args = append(args, path)
 		}
-		output, err := gitRead(ctx, dir, args...)
+		output, err := reader.Read(ctx, dir, nil, args...)
 		if err != nil {
 			return false, err
 		}
@@ -432,15 +454,19 @@ func WorktreeSelectionCommittedAtHead(ctx context.Context, dir string, snapshot 
 }
 
 func worktreeSelectionApplicable(ctx context.Context, dir string, snapshot *v1.StagedMessageSnapshot, allowStaged bool) (bool, error) {
+	return worktreeSelectionApplicableWithReader(ctx, dir, snapshot, allowStaged, execGitCommandReader{})
+}
+
+func worktreeSelectionApplicableWithReader(ctx context.Context, dir string, snapshot *v1.StagedMessageSnapshot, allowStaged bool, reader GitCommandReader) (bool, error) {
 	files, paths, wanted, valid := selectedSnapshotFiles(snapshot)
 	if !valid {
 		return false, nil
 	}
-	objectFormat, err := gitObjectFormat(ctx, dir)
+	objectFormat, err := gitObjectFormatWithReader(ctx, dir, reader)
 	if err != nil {
 		return false, err
 	}
-	index, valid, err := readSelectedIndex(ctx, dir, paths, wanted)
+	index, valid, err := readSelectedIndexWithReader(ctx, dir, paths, wanted, reader)
 	if err != nil || !valid {
 		return false, err
 	}
@@ -484,6 +510,10 @@ func selectedWorktreeFilesMatch(ctx context.Context, dir string, files []*v1.Sta
 }
 
 func readSelectedIndex(ctx context.Context, dir string, paths []string, wanted map[string]*v1.StagedMessageFile) (map[string]stagedIndexEntry, bool, error) {
+	return readSelectedIndexWithReader(ctx, dir, paths, wanted, execGitCommandReader{})
+}
+
+func readSelectedIndexWithReader(ctx context.Context, dir string, paths []string, wanted map[string]*v1.StagedMessageFile, reader GitCommandReader) (map[string]stagedIndexEntry, bool, error) {
 	index := make(map[string]stagedIndexEntry, len(paths))
 	for start := 0; start < len(paths); start += 128 {
 		end := min(start+128, len(paths))
@@ -491,7 +521,7 @@ func readSelectedIndex(ctx context.Context, dir string, paths []string, wanted m
 		for _, path := range paths[start:end] {
 			args = append(args, path)
 		}
-		idx, readErr := gitRead(ctx, dir, args...)
+		idx, readErr := reader.Read(ctx, dir, nil, args...)
 		if readErr != nil {
 			return nil, false, readErr
 		}
@@ -573,15 +603,57 @@ func selectionFileMatches(file *v1.StagedMessageFile, indexEntry stagedIndexEntr
 	return unstaged || allowStaged && staged
 }
 
+// GitCommandReader supplies bounded, read-only Git command output to a
+// snapshotter. Implementations can use a command process or immutable fixtures.
+type GitCommandReader interface {
+	Read(context.Context, string, []byte, ...string) ([]byte, error)
+}
+
+type execGitCommandReader struct{}
+
+func (execGitCommandReader) Read(ctx context.Context, dir string, input []byte, args ...string) ([]byte, error) {
+	return execGitReadInput(ctx, dir, input, args...)
+}
+
 // GitSnapshotter captures immutable staged content. Now controls only the
 // descriptive capture timestamp; snapshot identity remains content-derived.
-type GitSnapshotter struct{ Now func() time.Time }
+// Reader is injectable so snapshot semantics can be checked without starting
+// a Git process.
+type GitSnapshotter struct {
+	Now    func() time.Time
+	Reader GitCommandReader
+	Patch  PatchRenderer
+}
+
+func (g GitSnapshotter) reader() GitCommandReader {
+	if g.Reader != nil {
+		return g.Reader
+	}
+	return execGitCommandReader{}
+}
+
+func (g GitSnapshotter) CommandReader() GitCommandReader { return g.reader() }
+
+func (g GitSnapshotter) read(ctx context.Context, dir string, args ...string) ([]byte, error) {
+	return g.reader().Read(ctx, dir, nil, args...)
+}
+
+func (g GitSnapshotter) render(ctx context.Context, path string, before, after []byte) (string, error) {
+	if g.Patch != nil {
+		return g.Patch(ctx, path, before, after)
+	}
+	return renderPatch(ctx, path, before, after)
+}
 
 func gitRead(ctx context.Context, dir string, args ...string) ([]byte, error) {
 	return gitReadInput(ctx, dir, nil, args...)
 }
 
 func gitReadInput(ctx context.Context, dir string, input []byte, args ...string) ([]byte, error) {
+	return execGitReadInput(ctx, dir, input, args...)
+}
+
+func execGitReadInput(ctx context.Context, dir string, input []byte, args ...string) ([]byte, error) {
 	all := append([]string{"--no-optional-locks", "--literal-pathspecs", "-C", dir, "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"}, args...)
 	cmd := exec.CommandContext(ctx, "git", all...)
 	cmd.Env = append(os.Environ(), "GIT_OPTIONAL_LOCKS=0")
@@ -611,11 +683,11 @@ func gitReadInput(ctx context.Context, dir string, input []byte, args ...string)
 	return out, nil
 }
 
-func (GitSnapshotter) manifest(ctx context.Context, repo, dir string) (*v1.StagedMessageSnapshot, error) {
-	head, err := gitRead(ctx, dir, "rev-parse", "--verify", "HEAD")
+func (g GitSnapshotter) manifest(ctx context.Context, repo, dir string) (*v1.StagedMessageSnapshot, error) {
+	head, err := g.read(ctx, dir, "rev-parse", "--verify", "HEAD")
 	if err != nil {
 		// An unborn repository is valid; other repository errors are not empty input.
-		ref, e := gitRead(ctx, dir, "symbolic-ref", "-q", "HEAD")
+		ref, e := g.read(ctx, dir, "symbolic-ref", "-q", "HEAD")
 		if e != nil {
 			return nil, fmt.Errorf("HEAD cannot be resolved: %w", err)
 		}
@@ -624,7 +696,7 @@ func (GitSnapshotter) manifest(ctx context.Context, repo, dir string) (*v1.Stage
 			return nil, fmt.Errorf("unresolved HEAD is not an unborn branch")
 		}
 		// A symbolic HEAD whose branch ref exists is corruption, not an unborn repo.
-		if _, e := gitRead(ctx, dir, "show-ref", "--verify", "--quiet", branch); e == nil {
+		if _, e := g.read(ctx, dir, "show-ref", "--verify", "--quiet", branch); e == nil {
 			return nil, fmt.Errorf("HEAD points to an unreadable existing branch")
 		} else {
 			var exit *exec.ExitError
@@ -635,7 +707,7 @@ func (GitSnapshotter) manifest(ctx context.Context, repo, dir string) (*v1.Stage
 		head = nil
 	}
 	base := strings.TrimSpace(string(head))
-	index, err := gitRead(ctx, dir, "ls-files", "--stage", "-z")
+	index, err := g.read(ctx, dir, "ls-files", "--stage", "-z")
 	if err != nil {
 		return nil, err
 	}
@@ -657,7 +729,7 @@ func (GitSnapshotter) manifest(ctx context.Context, repo, dir string) (*v1.Stage
 		args = append(args, base)
 	}
 	args = append(args, "--")
-	raw, err := gitRead(ctx, dir, args...)
+	raw, err := g.read(ctx, dir, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -710,7 +782,7 @@ func (g GitSnapshotter) Capture(ctx context.Context, repo, dir string) (Captured
 	c := Captured{Snapshot: s, Bytes: map[string]FileBytes{}}
 	total := 0
 	pending := map[string]FileBytes{}
-	cached := cachedTimes(ctx, dir)
+	cached := cachedTimes(ctx, dir, g.reader())
 	details := representativeDetails(s.Files)
 	for i, f := range s.Files {
 		if !details[i] {
@@ -731,7 +803,7 @@ func (g GitSnapshotter) Capture(ctx context.Context, repo, dir string) (Captured
 			if item.id == "" {
 				continue
 			}
-			size, e := gitRead(ctx, dir, "cat-file", "-s", item.id)
+			size, e := g.read(ctx, dir, "cat-file", "-s", item.id)
 			if e != nil {
 				return Captured{}, e
 			}
@@ -743,7 +815,7 @@ func (g GitSnapshotter) Capture(ctx context.Context, repo, dir string) (Captured
 				f.OmissionReason = "content exceeds bounded collection limit"
 				break
 			}
-			*item.dst, e = gitRead(ctx, dir, "cat-file", "blob", item.id)
+			*item.dst, e = g.read(ctx, dir, "cat-file", "blob", item.id)
 			if e != nil {
 				return Captured{}, e
 			}
@@ -758,7 +830,7 @@ func (g GitSnapshotter) Capture(ctx context.Context, repo, dir string) (Captured
 			f.OmissionReason = "binary content omitted"
 			continue
 		}
-		f.Patch, err = renderPatch(ctx, f.Path, fb.Before, fb.After)
+		f.Patch, err = g.render(ctx, f.Path, fb.Before, fb.After)
 		if err != nil {
 			f.OmissionReason = err.Error()
 			continue
@@ -947,9 +1019,9 @@ func bulkDetailPath(path string) bool {
 
 // Cached stat is a labeled hint, never part of content identity. --debug is a
 // best-effort installed-Git diagnostic: absence or an unrecognized format is unknown.
-func cachedTimes(ctx context.Context, dir string) map[string]time.Time {
+func cachedTimes(ctx context.Context, dir string, reader GitCommandReader) map[string]time.Time {
 	out := map[string]time.Time{}
-	raw, e := gitRead(ctx, dir, "ls-files", "--debug", "-z")
+	raw, e := reader.Read(ctx, dir, nil, "ls-files", "--debug", "-z")
 	if e != nil {
 		return out
 	}

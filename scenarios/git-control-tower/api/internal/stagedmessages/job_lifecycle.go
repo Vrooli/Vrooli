@@ -114,7 +114,7 @@ func (s *Service) project(ctx context.Context, repo, dir string, job reviewjobs.
 	var standing *v1.CheckStagedMessageResponse
 	var applicabilityErr error
 	if input.WorktreeCapture {
-		applicable, checkErr := WorktreeSelectionApplicable(ctx, dir, input.Snapshot)
+		applicable, checkErr := worktreeSelectionApplicableWithReader(ctx, dir, input.Snapshot, true, s.gitCommandReader())
 		standing = &v1.CheckStagedMessageResponse{Applicable: applicable}
 		if !applicable {
 			standing.Reason = "Selected worktree paths changed after capture"

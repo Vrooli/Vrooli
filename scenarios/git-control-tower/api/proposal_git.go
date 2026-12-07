@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha1" //nolint:gosec // git blob object IDs are SHA-1 in SHA-1 repositories
 	"crypto/sha256"
@@ -28,14 +27,22 @@ const emptyTreeOID = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 type proposalGit struct {
 	gitPath          string
 	repoDir          string
+	commands         proposalCommandRunner
 	keepLaterChanges bool
 	status           func(ctx context.Context) (*RepoStatus, error)
 }
 
 func newProposalGit(git GitRunner, repoDir string) *proposalGit {
-	return &proposalGit{gitPath: "git", repoDir: repoDir, status: func(ctx context.Context) (*RepoStatus, error) {
+	return &proposalGit{gitPath: "git", repoDir: repoDir, commands: execProposalCommandRunner{}, status: func(ctx context.Context) (*RepoStatus, error) {
 		return readRepoStatusSnapshot(ctx, git, repoDir)
 	}}
+}
+
+func (g *proposalGit) commandRunner() proposalCommandRunner {
+	if g.commands != nil {
+		return g.commands
+	}
+	return execProposalCommandRunner{}
 }
 
 var _ proposals.Git = (*proposalGit)(nil)
@@ -53,27 +60,27 @@ func (g *proposalGit) read(ctx context.Context, stdin []byte, args ...string) ([
 		global = []string{"--no-optional-locks", "-C", g.repoDir}
 	}
 	full := append(global, args...)
-	cmd := exec.CommandContext(ctx, g.gitPath, full...) // #nosec G702 -- Private typed operations provide fixed verbs, checked object IDs, and literal path arguments or stdin.
-	if stdin != nil {
-		cmd.Stdin = bytes.NewReader(stdin)
-	}
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	out, err := cmd.Output()
+	out, err := g.commandRunner().Output(ctx, proposalCommand{Path: g.gitPath, Args: full, Stdin: stdin})
 	if err != nil {
-		return out, fmt.Errorf("git %s failed: %w (%s)", args[0], err, strings.TrimSpace(stderr.String()))
+		return out, fmt.Errorf("git %s failed: %w", args[0], err)
 	}
 	return out, nil
 }
 
 func (g *proposalGit) write(ctx context.Context, stdin []byte, args ...string) error {
-	build := func() *exec.Cmd {
-		full := append([]string{"--literal-pathspecs", "-C", g.repoDir}, args...)
-		cmd := exec.CommandContext(ctx, g.gitPath, full...) // #nosec G702 -- Fixed update/add/fetch operations receive index data via stdin or a service-created candidate directory and checked object ID.
-		cmd.Stdin = bytes.NewReader(stdin)
-		return cmd
+	full := append([]string{"--literal-pathspecs", "-C", g.repoDir}, args...)
+	spec := proposalCommand{Path: g.gitPath, Args: full, Stdin: stdin}
+	var out []byte
+	var err error
+	for attempt := 1; attempt <= indexLockMaxAttempts; attempt++ {
+		out, err = g.commandRunner().Combined(ctx, spec)
+		if err == nil || !outputIndicatesIndexLock(out) || attempt == indexLockMaxAttempts {
+			break
+		}
+		if sleepErr := sleepBackoff(ctx, attempt, indexLockBaseBackoff); sleepErr != nil {
+			break
+		}
 	}
-	out, err := execWithIndexLockRetry(ctx, build, runCombined)
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return fmt.Errorf("git %s interrupted: %w", args[0], ctxErr)

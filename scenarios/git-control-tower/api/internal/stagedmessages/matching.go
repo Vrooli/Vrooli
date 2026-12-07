@@ -3,12 +3,9 @@ package stagedmessages
 import (
 	"bytes"
 	"context"
-	"errors"
 	"fmt"
-	"os"
-	"os/exec"
-	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 
 	v1 "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/advisory"
@@ -91,29 +88,144 @@ func splitLines(b []byte) []string {
 	return s
 }
 
+type diffLine struct {
+	tag  byte
+	text string
+}
+
 func renderPatch(ctx context.Context, path string, before, after []byte) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	if bytes.Equal(before, after) {
 		return "", nil
 	}
-	dir, e := os.MkdirTemp("", "gct-staged-diff-")
-	if e != nil {
-		return "", fmt.Errorf("patch temporary input unavailable")
+	ops := unifiedDiffLines(splitLines(before), splitLines(after))
+	if len(ops) == 0 {
+		return "", nil
 	}
-	defer os.RemoveAll(dir)
-	old, newPath := filepath.Join(dir, "before"), filepath.Join(dir, "after")
-	if os.WriteFile(old, before, 0o600) != nil || os.WriteFile(newPath, after, 0o600) != nil {
-		return "", fmt.Errorf("patch temporary input unavailable")
+	return formatUnifiedDiff(path, ops), nil
+}
+
+func unifiedDiffLines(before, after []string) []diffLine {
+	atoms := EditAtoms([]byte(strings.Join(before, "")), []byte(strings.Join(after, "")))
+	if len(atoms) == 0 {
+		return fullReplaceDiff(before, after)
 	}
-	cmd := exec.CommandContext(ctx, "git", "diff", "--no-index", "--no-ext-diff", "--no-textconv", "--no-color", "--", old, newPath)
-	out, err := cmd.Output()
-	if err != nil {
-		var exit *exec.ExitError
-		if !errors.As(err, &exit) || exit.ExitCode() != 1 {
-			return "", fmt.Errorf("patch rendering failed: %w", err)
+	ops := make([]diffLine, 0, len(before)+len(after))
+	oldPos, newPos := 0, 0
+	for _, atom := range atoms {
+		if atom.Start < oldPos || atom.Start > len(before) {
+			return fullReplaceDiff(before, after)
+		}
+		unchanged := atom.Start - oldPos
+		if newPos+unchanged > len(after) {
+			return fullReplaceDiff(before, after)
+		}
+		for index := 0; index < unchanged; index++ {
+			if before[oldPos+index] != after[newPos+index] {
+				return fullReplaceDiff(before, after)
+			}
+			ops = append(ops, diffLine{tag: ' ', text: before[oldPos+index]})
+		}
+		oldPos += unchanged
+		newPos += unchanged
+		oldPart, newPart := splitLines([]byte(atom.Old)), splitLines([]byte(atom.New))
+		if oldPos+len(oldPart) > len(before) || newPos+len(newPart) > len(after) {
+			return fullReplaceDiff(before, after)
+		}
+		for _, line := range oldPart {
+			ops = append(ops, diffLine{tag: '-', text: line})
+		}
+		for _, line := range newPart {
+			ops = append(ops, diffLine{tag: '+', text: line})
+		}
+		oldPos += len(oldPart)
+		newPos += len(newPart)
+	}
+	if len(before)-oldPos != len(after)-newPos {
+		return fullReplaceDiff(before, after)
+	}
+	for index := 0; index < len(before)-oldPos; index++ {
+		if before[oldPos+index] != after[newPos+index] {
+			return fullReplaceDiff(before, after)
+		}
+		ops = append(ops, diffLine{tag: ' ', text: before[oldPos+index]})
+	}
+	return ops
+}
+
+func fullReplaceDiff(before, after []string) []diffLine {
+	ops := make([]diffLine, 0, len(before)+len(after))
+	for _, line := range before {
+		ops = append(ops, diffLine{tag: '-', text: line})
+	}
+	for _, line := range after {
+		ops = append(ops, diffLine{tag: '+', text: line})
+	}
+	return ops
+}
+
+func formatUnifiedDiff(path string, ops []diffLine) string {
+	var changes []int
+	for index, op := range ops {
+		if op.tag != ' ' {
+			changes = append(changes, index)
 		}
 	}
-	s := strings.ReplaceAll(string(out), old, path)
-	return strings.ReplaceAll(s, newPath, path), nil
+	if len(changes) == 0 {
+		return ""
+	}
+	var out strings.Builder
+	fmt.Fprintf(&out, "--- %s\n+++ %s\n", diffHeaderPath("a/", path), diffHeaderPath("b/", path))
+	oldOffsets := make([]int, len(ops)+1)
+	newOffsets := make([]int, len(ops)+1)
+	for index, op := range ops {
+		oldOffsets[index+1] = oldOffsets[index]
+		newOffsets[index+1] = newOffsets[index]
+		if op.tag != '+' {
+			oldOffsets[index+1]++
+		}
+		if op.tag != '-' {
+			newOffsets[index+1]++
+		}
+	}
+	for changeIndex := 0; changeIndex < len(changes); {
+		start := max(0, changes[changeIndex]-3)
+		end := min(len(ops), changes[changeIndex]+4)
+		changeIndex++
+		for changeIndex < len(changes) && changes[changeIndex]-3 <= end {
+			end = min(len(ops), changes[changeIndex]+4)
+			changeIndex++
+		}
+		fmt.Fprintf(&out, "@@ -%s +%s @@\n", unifiedRange(oldOffsets[start], oldOffsets[end]-oldOffsets[start]), unifiedRange(newOffsets[start], newOffsets[end]-newOffsets[start]))
+		for _, op := range ops[start:end] {
+			out.WriteByte(op.tag)
+			out.WriteString(op.text)
+			if !strings.HasSuffix(op.text, "\n") {
+				out.WriteString("\n\\ No newline at end of file\n")
+			}
+		}
+	}
+	return out.String()
+}
+
+func unifiedRange(offset, count int) string {
+	if count == 0 {
+		return fmt.Sprintf("%d,0", offset)
+	}
+	if count == 1 {
+		return strconv.Itoa(offset + 1)
+	}
+	return fmt.Sprintf("%d,%d", offset+1, count)
+}
+
+func diffHeaderPath(prefix, path string) string {
+	value := prefix + path
+	if strings.ContainsAny(value, "\t\r\n\\\"") {
+		return strconv.QuoteToASCII(value)
+	}
+	return value
 }
 
 type RetainedFile struct {

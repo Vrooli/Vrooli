@@ -25,7 +25,7 @@ func (s *Server) listBranchesConnect(ctx context.Context, req *branchv1.ListBran
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	enrichBranchesWithWorktreeClaims(readCtx, result, repo.Path)
+	enrichBranchesWithWorktreeClaims(readCtx, result, repo.Path, s.worktreeInspector())
 	return branchListResponseProto(result), nil
 }
 

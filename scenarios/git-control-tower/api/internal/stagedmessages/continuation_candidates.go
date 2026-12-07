@@ -24,7 +24,10 @@ type ContinuationFinder interface {
 }
 
 // GitContinuations reads recent first-parent history of HEAD.
-type GitContinuations struct{ Now func() time.Time }
+type GitContinuations struct {
+	Now    func() time.Time
+	Reader GitCommandReader
+}
 
 type historyCommit struct {
 	Hash    string
@@ -37,7 +40,11 @@ func (g GitContinuations) Continuations(ctx context.Context, dir string, snapsho
 	if snapshot == nil || len(snapshot.Files) == 0 {
 		return nil, nil
 	}
-	out, err := gitRead(ctx, dir, "-c", "core.quotePath=false", "log", "-n", strconv.Itoa(continuationHistoryDepth), "--no-merges", "--first-parent", "--name-only", "--format=%x1e%H%x1f%ct%x1f%B%x1f", "HEAD", "--")
+	reader := g.Reader
+	if reader == nil {
+		reader = execGitCommandReader{}
+	}
+	out, err := reader.Read(ctx, dir, nil, "-c", "core.quotePath=false", "log", "-n", strconv.Itoa(continuationHistoryDepth), "--no-merges", "--first-parent", "--name-only", "--format=%x1e%H%x1f%ct%x1f%B%x1f", "HEAD", "--")
 	if err != nil {
 		return nil, err
 	}

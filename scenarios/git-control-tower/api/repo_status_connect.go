@@ -18,6 +18,10 @@ import (
 )
 
 func (s *Server) getRepoStatusConnect(ctx context.Context, req *repov1.GetRepoStatusRequest) (*repov1.GetRepoStatusResponse, error) {
+	inspector := s.worktreeInspector()
+	if inspector == nil {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("worktree inspector is unavailable"))
+	}
 	if req.GetPageSize() > 512 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("page_size must be at most 512"))
 	}
@@ -53,7 +57,7 @@ func (s *Server) getRepoStatusConnect(ctx context.Context, req *repov1.GetRepoSt
 		if err != nil {
 			return nil, connect.NewError(connect.CodeInternal, err)
 		}
-		identity, err := repodomain.NewService(newWorktreeInspector()).GetRepoStatusWithSnapshot(ctx, resolved.Path, status.Branch.Head, status.Branch.OID)
+		identity, err := repodomain.NewService(inspector).GetRepoStatusWithSnapshot(ctx, resolved.Path, status.Branch.Head, status.Branch.OID)
 		if err != nil {
 			return nil, connect.NewError(connect.CodeUnavailable, err)
 		}

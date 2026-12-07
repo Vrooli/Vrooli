@@ -6,11 +6,11 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
-	"net/http/httptest"
 	"os"
-	"os/exec"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"testing"
@@ -21,32 +21,125 @@ import (
 	"git-control-tower/internal/policygate"
 	"git-control-tower/internal/releasedesk"
 	"git-control-tower/internal/reviewjobs"
-	"git-control-tower/internal/testutil"
+	"git-control-tower/internal/worktree"
+	worktreemocks "git-control-tower/internal/worktree/mocks"
 	"github.com/vrooli/cli-core/cliutil"
 	pb "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/release"
 	releaseconnect "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/release/release_v1connect"
 )
 
 // releaseTransport serves ReleaseDeskService behind the production policy
-// interceptor over a throwaway fixture repository. Only the fixture builder
-// runs mutating git commands, and only inside t.TempDir().
+// interceptor over immutable Git records and filesystem-only write targets.
 type releaseTransport struct {
 	t      *testing.T
 	dir    string
 	repoID string
 	server *Server
 	client releaseconnect.ReleaseDeskServiceClient
+	reader *releaseRecordReader
+	runner *releaseTransportGit
 }
 
-func (r *releaseTransport) git(args ...string) string {
-	r.t.Helper()
-	cmd := exec.Command("git", append([]string{"-C", r.dir}, args...)...)
-	cmd.Env = testutil.FixtureGitEnv()
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		r.t.Fatalf("fixture git %v: %v %s", args, err, out)
+type releaseTransportGit struct{ *FakeGitRunner }
+
+func (g *releaseTransportGit) Diff(ctx context.Context, repoDir, path string, staged bool) ([]byte, error) {
+	g.recordCall("Diff", repoDir, path, fmt.Sprintf("staged=%v", staged))
+	files := g.Unstaged
+	if staged {
+		files = g.Staged
 	}
-	return strings.TrimSpace(string(out))
+	var diffs []string
+	for name, content := range files {
+		if path != "" && path != name {
+			continue
+		}
+		diffs = append(diffs, fmt.Sprintf("diff --git a/%s b/%s\nindex 1234567..abcdef0 100644\n--- a/%s\n+++ b/%s\n@@ -1 +1 @@\n-old content\n+%s", name, name, name, name, strings.TrimSuffix(content, "\n")))
+	}
+	sort.Strings(diffs)
+	return []byte(strings.Join(diffs, "\n")), nil
+}
+
+type releaseRecordReader struct {
+	baseOID string
+	headOID string
+	oldBlob string
+	alphaID string
+	betaID  string
+	blobs   map[string][]byte
+}
+
+func newReleaseRecordReader() *releaseRecordReader {
+	r := &releaseRecordReader{
+		baseOID: strings.Repeat("1", 40),
+		headOID: strings.Repeat("2", 40),
+		oldBlob: strings.Repeat("a", 40),
+		alphaID: strings.Repeat("b", 40),
+		betaID:  strings.Repeat("c", 40),
+		blobs: map[string][]byte{
+			strings.Repeat("a", 40): []byte("# Alpha\n\nAlpha tracks deliveries.\n"),
+			strings.Repeat("b", 40): []byte("# Alpha\n\nAlpha tracks deliveries and drafts releases.\n"),
+			strings.Repeat("c", 40): []byte("# Beta\n\nBeta writes release notes.\n"),
+		},
+	}
+	return r
+}
+
+func (r *releaseRecordReader) Read(_ context.Context, _ string, stdin []byte, _ int, args ...string) ([]byte, error) {
+	if err := releasedesk.ReadOnly(args); err != nil {
+		return nil, err
+	}
+	if len(args) == 0 {
+		return nil, errors.New("empty release-reader command")
+	}
+	joined := strings.Join(args, " ")
+	switch args[0] {
+	case "rev-parse":
+		if strings.Contains(joined, "master") {
+			return []byte(r.baseOID + "\n"), nil
+		}
+		if strings.Contains(joined, "agi") {
+			return []byte(r.headOID + "\n"), nil
+		}
+	case "merge-base":
+		return []byte(r.baseOID + "\n"), nil
+	case "rev-list":
+		if strings.HasSuffix(args[len(args)-1], ".."+r.headOID) {
+			return []byte("1\n"), nil
+		}
+		return []byte("0\n"), nil
+	case "describe":
+		return []byte("v0.1.0\n"), nil
+	case "diff":
+		if strings.Contains(joined, "--raw") {
+			zero := strings.Repeat("0", 40)
+			return []byte(fmt.Sprintf(":100644 100644 %s %s M\x00scenarios/alpha/README.md\x00:000000 100644 %s %s A\x00scenarios/beta/README.md\x00", r.oldBlob, r.alphaID, zero, r.betaID)), nil
+		}
+		return []byte("1\t1\tscenarios/alpha/README.md\x002\t0\tscenarios/beta/README.md\x00"), nil
+	case "ls-tree":
+		if args[len(args)-1] == r.baseOID {
+			return []byte(fmt.Sprintf("100644 blob %s %d\tscenarios/alpha/README.md\x00", r.oldBlob, len(r.blobs[r.oldBlob]))), nil
+		}
+		return []byte(fmt.Sprintf("100644 blob %s %d\tscenarios/alpha/README.md\x00100644 blob %s %d\tscenarios/beta/README.md\x00", r.alphaID, len(r.blobs[r.alphaID]), r.betaID, len(r.blobs[r.betaID]))), nil
+	case "log":
+		if strings.Contains(joined, "--name-only") {
+			return []byte("\x1e" + r.headOID + "\x00scenarios/alpha/README.md\x00scenarios/beta/README.md\x00"), nil
+		}
+		return []byte("\x1e" + r.headOID + "\x1f" + r.baseOID + "\x1fFixture Author\x1f2026-12-01T12:00:00Z\x1fRelease desk\x1fAdds release notes.\n"), nil
+	case "cat-file":
+		var out strings.Builder
+		for _, oid := range strings.Fields(string(stdin)) {
+			blob, ok := r.blobs[oid]
+			if !ok {
+				fmt.Fprintf(&out, "%s missing\n", oid)
+				continue
+			}
+			fmt.Fprintf(&out, "%s blob %d\n", oid, len(blob))
+			out.Write(blob)
+			out.WriteByte('\n')
+		}
+		return []byte(out.String()), nil
+	}
+	return nil, fmt.Errorf("unexpected release-reader command %q", args)
 }
 
 func (r *releaseTransport) write(path, content string) {
@@ -58,43 +151,104 @@ func (r *releaseTransport) write(path, content string) {
 	if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
 		r.t.Fatal(err)
 	}
+	if r.runner != nil && r.runner.Staged[path] != "" {
+		r.runner.Unstaged[path] = content
+	}
 }
 
-// state hashes refs, HEAD, the index and every tracked or untracked file
-// outside docs/releases, which is the only path the desk may create.
+// git applies only the two explicit in-memory index/ref setup operations used
+// by the repository surface transport test. It never launches a process.
+func (r *releaseTransport) git(args ...string) string {
+	r.t.Helper()
+	if r.runner == nil {
+		r.t.Fatal("fake Git runner is not initialized")
+	}
+	switch {
+	case len(args) == 3 && args[0] == "add" && args[1] == "--":
+		path := args[2]
+		data, err := os.ReadFile(filepath.Join(r.dir, filepath.FromSlash(path)))
+		if err != nil {
+			r.t.Fatal(err)
+		}
+		r.runner.Staged[path] = string(data)
+		delete(r.runner.Unstaged, path)
+	case len(args) == 3 && args[0] == "update-ref" && args[1] == "refs/remotes/origin/master":
+		ref := r.runner.LocalBranches["master"]
+		ref.Name, ref.OID = "origin/master", r.reader.baseOID
+		r.runner.RemoteBranches["origin/master"] = ref
+	default:
+		r.t.Fatalf("unsupported fake Git fixture mutation %q", args)
+	}
+	return ""
+}
+
+// state hashes the simulated refs/index and all fixture files outside
+// docs/releases, which is the only path the desk may create.
 func (r *releaseTransport) state() string {
 	r.t.Helper()
 	h := sha256.New()
-	fmt.Fprintln(h, r.git("for-each-ref", "--format=%(refname) %(objectname)"))
-	fmt.Fprintln(h, r.git("symbolic-ref", "HEAD"), r.git("rev-parse", "HEAD"))
-	if index, err := os.ReadFile(filepath.Join(r.dir, ".git", "index")); err == nil {
-		fmt.Fprintf(h, "%x\n", sha256.Sum256(index))
+	var files []string
+	if err := filepath.WalkDir(r.dir, func(path string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		rel, err := filepath.Rel(r.dir, path)
+		if err != nil {
+			return err
+		}
+		if rel == "go.mod" {
+			return nil // the repository-surface test adds a contract fixture module.
+		}
+		if entry.IsDir() && rel == ".vrooli" {
+			return filepath.SkipDir // the repository-surface test adds a contract input later.
+		}
+		if entry.IsDir() && (rel == filepath.Join("docs", "releases") || strings.HasPrefix(rel, filepath.Join("docs", "releases")+string(filepath.Separator))) {
+			return filepath.SkipDir
+		}
+		if entry.IsDir() {
+			return nil
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		files = append(files, fmt.Sprintf("%s %x", filepath.ToSlash(rel), sha256.Sum256(data)))
+		return nil
+	}); err != nil {
+		r.t.Fatal(err)
 	}
-	fmt.Fprintln(h, r.git("ls-files", "-s"))
+	sort.Strings(files)
+	fmt.Fprintln(h, strings.Join(files, "\n"))
+	if r.runner != nil {
+		fmt.Fprintf(h, "branch %s %s %s\n", r.runner.Branch.Head, r.runner.Branch.OID, r.runner.Branch.Upstream)
+		for _, labelAndFiles := range []struct {
+			label string
+			files map[string]string
+		}{{"staged", r.runner.Staged}, {"unstaged", r.runner.Unstaged}} {
+			paths := make([]string, 0, len(labelAndFiles.files))
+			for path := range labelAndFiles.files {
+				paths = append(paths, path)
+			}
+			sort.Strings(paths)
+			for _, path := range paths {
+				fmt.Fprintf(h, "%s %s %x\n", labelAndFiles.label, path, sha256.Sum256([]byte(labelAndFiles.files[path])))
+			}
+		}
+	}
 	return fmt.Sprintf("%x", h.Sum(nil))
 }
 
 func newReleaseTransport(t *testing.T) *releaseTransport {
 	t.Helper()
-	r := &releaseTransport{t: t, dir: t.TempDir()}
-	r.git("init", "-q", "-b", "master")
-	r.git("config", "user.name", "Fixture Author")
-	r.git("config", "user.email", "fixture@example.invalid")
+	r := &releaseTransport{t: t, dir: t.TempDir(), reader: newReleaseRecordReader()}
 	r.write("scenarios/alpha/README.md", "# Alpha\n\nAlpha tracks deliveries.\n")
-	r.git("add", "-A")
-	r.git("commit", "-q", "-m", "Initial import")
-	r.git("tag", "v0.1.0")
-	r.git("checkout", "-q", "-b", "agi")
 	r.write("scenarios/alpha/README.md", "# Alpha\n\nAlpha tracks deliveries and drafts releases.\n")
 	r.write("scenarios/beta/README.md", "# Beta\n\nBeta writes release notes.\n")
-	r.git("add", "-A")
-	r.git("commit", "-q", "-m", "Release desk")
-	r.git("checkout", "-q", "master")
-	r.git("remote", "add", "origin", "git@github.com:example-org/example-repo.git")
+	remoteURL := "git@github.com:example-org/example-repo.git"
 
 	ctx := context.Background()
 	store := newTestRepoStore(t)
-	record, err := store.Upsert(ctx, RepoRecord{Path: r.dir, Name: "fixture"})
+	record, err := store.Upsert(ctx, RepoRecord{Path: r.dir, Name: "fixture", RemoteURL: remoteURL})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,10 +263,22 @@ func newReleaseTransport(t *testing.T) *releaseTransport {
 	db.SetMaxOpenConns(1)
 	t.Cleanup(func() { _ = db.Close() })
 
-	gitRunner := &ExecGitRunner{}
+	gitRunner := &releaseTransportGit{FakeGitRunner: NewFakeGitRunner().WithRepoRoot(r.dir).WithRemoteURL(remoteURL)}
+	r.runner = gitRunner
+	gitRunner.Branch.Head = "master"
+	gitRunner.Branch.OID = r.reader.baseOID
+	gitRunner.Branch.Upstream = "origin/master"
+	gitRunner.LocalBranches = map[string]FakeBranchRef{
+		"master": {Name: "master", Upstream: "origin/master", OID: r.reader.baseOID},
+		"agi":    {Name: "agi", OID: r.reader.headOID},
+	}
+	gitRunner.RemoteBranches = map[string]FakeBranchRef{
+		"origin/master": {Name: "origin/master", OID: r.reader.baseOID},
+	}
 	clock := time.Now().UTC()
 	r.server = &Server{
 		git: gitRunner, repos: NewRepoService(store, gitRunner), repoLock: NewRepoLock(), audit: &NoOpAuditLogger{},
+		worktrees:     &worktreemocks.FakeInspector{IdentifyResult: worktree.Identity{CommonRepoRoot: r.dir, Branch: "master", WorktreeHead: r.reader.baseOID}},
 		intentService: policygate.NewIntentService(policygate.NewMemoryIntentStore()).WithClock(func() time.Time { return clock }),
 	}
 	deskStore, err := releasedesk.NewStore(ctx, db)
@@ -127,12 +293,12 @@ func newReleaseTransport(t *testing.T) *releaseTransport {
 	// The AI stages are covered with a fake model in internal/releasedesk.
 	r.server.releaseDesk = &releasedesk.Service{
 		Store: deskStore, Runner: &releasedesk.Runner{Jobs: jobs, Validate: releasedesk.ValidateResult, NewID: releasedesk.NewID},
-		Git: releasedesk.ExecReader{GitPath: "git"}, Repos: r.server.releaseRepo, Publisher: releasedesk.LockedPublisher{},
+		Git: r.reader, Repos: r.server.releaseRepo, Publisher: releasedesk.LockedPublisher{},
 	}
 	path, handler := releaseconnect.NewReleaseDeskServiceHandler(releaseDeskConnectServer{server: r.server}, connect.WithInterceptors(policygate.NewInterceptor(config.PolicyConfig{}, nil)))
 	mux := http.NewServeMux()
 	mux.Handle(path, handler)
-	httpServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+	transport := http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		ctx := req.Context()
 		if kind := req.Header.Get("X-Test-Principal"); kind != "" {
 			principal := policygate.Principal{Subject: "test-" + kind, Kind: cliutil.CallerKindHuman, Verified: true}
@@ -142,9 +308,8 @@ func newReleaseTransport(t *testing.T) *releaseTransport {
 			ctx = policygate.WithPrincipal(ctx, principal)
 		}
 		mux.ServeHTTP(w, req.WithContext(ctx))
-	}))
-	t.Cleanup(httpServer.Close)
-	r.client = releaseconnect.NewReleaseDeskServiceClient(httpServer.Client(), httpServer.URL)
+	})
+	r.client = releaseconnect.NewReleaseDeskServiceClient(inProcessHTTPClient(transport), "http://gct.test")
 	return r
 }
 
@@ -276,8 +441,8 @@ func TestReleaseDeskSaveNeedsItsOwnIntentAndArrivesUnstaged(t *testing.T) {
 	if after := r.state(); after != before {
 		t.Fatal("saving changed refs, HEAD or the index; the file must arrive unstaged")
 	}
-	if status := r.git("status", "--porcelain", "--untracked-files=all"); status != "?? docs/releases/v0.2.0.md" {
-		t.Fatalf("git status after save = %q", status)
+	if status, err := r.server.git.StatusPorcelainV2(ctx, r.dir); err != nil || strings.Contains(string(status), "docs/releases/v0.2.0.md") {
+		t.Fatalf("release write altered the injected index/status: %q err=%v", status, err)
 	}
 	if _, err := r.client.SaveReleaseFile(ctx, request(r.intent(releaseSaveOperation), "v0.2.0", digest)); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("second save = %v, want refusal to overwrite", err)

@@ -66,17 +66,32 @@ func TestCollectUsesInjectedIdentityAndClock(t *testing.T) {
 
 func TestQueueSelectionCapturesWithoutStartingAndFinalizesExactStagedContent(t *testing.T) {
 	s, store, _, provider := serviceFixture(t)
-	dir, git := fixtureGit(t)
-	s.snapshots = GitSnapshotter{}
+	dir := t.TempDir()
+	reader := &repositorySnapshotGitFake{head: []byte("base-head\n"), blobs: map[string][]byte{}}
+	unrelated := make([]snapshotFixtureFile, 0, 80)
 	writeFixture(t, dir, "file.txt", "captured staged content\n")
-	git("", "add", "file.txt")
+	selectedBytes := []byte("captured staged content\n")
+	selectedID, err := gitBlobID("sha1", selectedBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	selected := snapshotFixtureFile{path: "file.txt", oldID: strings.Repeat("0", 40), newID: selectedID, oldMode: "000000", newMode: "100644", status: "A"}
+	reader.blobs[selectedID] = selectedBytes
 	for i := 0; i < 80; i++ {
 		path := fmt.Sprintf("unrelated-%03d.bin", i)
-		if err := os.WriteFile(filepath.Join(dir, path), bytes.Repeat([]byte{'x'}, 128<<10), 0o600); err != nil {
+		content := bytes.Repeat([]byte{'x'}, 128<<10)
+		if err := os.WriteFile(filepath.Join(dir, path), content, 0o600); err != nil {
 			t.Fatal(err)
 		}
-		git("", "add", "--", path)
+		blobID, hashErr := gitBlobID("sha1", content)
+		if hashErr != nil {
+			t.Fatal(hashErr)
+		}
+		unrelated = append(unrelated, snapshotFixtureFile{path: path, oldID: strings.Repeat("0", 40), newID: blobID, oldMode: "000000", newMode: "100644", status: "A"})
+		reader.blobs[blobID] = content
 	}
+	reader.setManifest(append(unrelated, selected))
+	s.snapshots = GitSnapshotter{Reader: reader}
 	queued, err := s.QueueWorktreeSelection(context.Background(), "repo", dir, &v1.QueueWorktreeSelectionRequest{SelectionId: "selection-1", Source: v1.WorktreeSelectionSource_WORKTREE_SELECTION_SOURCE_HEAD_TO_INDEX, Paths: []string{"file.txt"}})
 	if err != nil {
 		t.Fatal(err)
@@ -91,7 +106,8 @@ func TestQueueSelectionCapturesWithoutStartingAndFinalizesExactStagedContent(t *
 	if len(queue.Entries) != 1 || queue.Entries[0].JobId != "" || queue.Entries[0].SelectionId != "selection-1" || queue.Entries[0].SelectionSource != v1.WorktreeSelectionSource_WORKTREE_SELECTION_SOURCE_HEAD_TO_INDEX {
 		t.Fatalf("queue list did not expose captured selection: %+v", queue)
 	}
-	git("", "reset", "HEAD", "--", "file.txt")
+	reader.setManifest(unrelated)
+	reader.untracked = []byte("file.txt\x00")
 	finalized, err := s.FinalizeQueuedSelection(context.Background(), "repo", dir, &v1.FinalizeQueuedSelectionRequest{SelectionId: "selection-1", ExpectedSnapshotDigest: queued.SnapshotDigest})
 	if err != nil {
 		t.Fatal(err)
@@ -104,7 +120,8 @@ func TestQueueSelectionCapturesWithoutStartingAndFinalizesExactStagedContent(t *
 		t.Fatalf("start accepted content changed since queue capture: %v", err)
 	}
 	writeFixture(t, dir, "file.txt", "captured staged content\n")
-	git("", "add", "file.txt")
+	reader.setManifest(append(unrelated, selected))
+	reader.untracked = nil
 	storedQueue, err := store.ListWorktreeQueue(context.Background(), "repo")
 	if err != nil {
 		t.Fatal(err)
@@ -144,8 +161,9 @@ func TestQueueSelectionCapturesWithoutStartingAndFinalizesExactStagedContent(t *
 
 func TestExtendQueuedSelectionUnionsPathsUntilAgentStarts(t *testing.T) {
 	s, _, _, provider := serviceFixture(t)
-	dir, _ := fixtureGit(t)
-	s.snapshots = GitSnapshotter{}
+	dir := t.TempDir()
+	reader := &repositorySnapshotGitFake{head: []byte("base-head\n"), untracked: []byte("file.txt\x00second.txt\x00"), blobs: map[string][]byte{}}
+	s.snapshots = GitSnapshotter{Reader: reader}
 	writeFixture(t, dir, "file.txt", "changed worktree\n")
 	writeFixture(t, dir, "second.txt", "untracked second\n")
 	queued, err := s.QueueWorktreeSelection(context.Background(), "repo", dir, &v1.QueueWorktreeSelectionRequest{
@@ -161,9 +179,9 @@ func TestExtendQueuedSelectionUnionsPathsUntilAgentStarts(t *testing.T) {
 	}
 
 	extended, err := s.ExtendQueuedSelection(context.Background(), "repo", dir, &v1.ExtendQueuedSelectionRequest{
-		SelectionId:           "selection-1",
+		SelectionId:            "selection-1",
 		ExpectedSnapshotDigest: queued.SnapshotDigest,
-		Paths:                 []string{"second.txt"},
+		Paths:                  []string{"second.txt"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -179,18 +197,18 @@ func TestExtendQueuedSelectionUnionsPathsUntilAgentStarts(t *testing.T) {
 	}
 
 	job, err := s.StartQueuedSelection(context.Background(), "repo", dir, &v1.StartQueuedSelectionRequest{
-		SelectionId:   "selection-1",
+		SelectionId:    "selection-1",
 		SnapshotDigest: extended.SnapshotDigest,
-		RequestKey:    "start-extended",
-		Mode:          v1.StagedMessageMode_STAGED_MESSAGE_MODE_QUICK,
+		RequestKey:     "start-extended",
+		Mode:           v1.StagedMessageMode_STAGED_MESSAGE_MODE_QUICK,
 	})
 	if err != nil || job.GetId() == "" || provider.starts != 1 {
 		t.Fatalf("start after extend failed: job=%+v starts=%d err=%v", job, provider.starts, err)
 	}
 	if _, err = s.ExtendQueuedSelection(context.Background(), "repo", dir, &v1.ExtendQueuedSelectionRequest{
-		SelectionId:           "selection-1",
+		SelectionId:            "selection-1",
 		ExpectedSnapshotDigest: extended.SnapshotDigest,
-		Paths:                 []string{"third.txt"},
+		Paths:                  []string{"third.txt"},
 	}); !errors.Is(err, ErrConflict) {
 		t.Fatalf("extend accepted files after an agent started: %v", err)
 	}
@@ -198,8 +216,8 @@ func TestExtendQueuedSelectionUnionsPathsUntilAgentStarts(t *testing.T) {
 
 func TestExtendQueuedSelectionRejectsPathOwnedByAnotherGroup(t *testing.T) {
 	s, _, _, _ := serviceFixture(t)
-	dir, _ := fixtureGit(t)
-	s.snapshots = GitSnapshotter{}
+	dir := t.TempDir()
+	s.snapshots = GitSnapshotter{Reader: &repositorySnapshotGitFake{head: []byte("base-head\n"), untracked: []byte("a.txt\x00b.txt\x00"), blobs: map[string][]byte{}}}
 	writeFixture(t, dir, "a.txt", "a\n")
 	writeFixture(t, dir, "b.txt", "b\n")
 	first, err := s.QueueWorktreeSelection(context.Background(), "repo", dir, &v1.QueueWorktreeSelectionRequest{
@@ -219,9 +237,9 @@ func TestExtendQueuedSelectionRejectsPathOwnedByAnotherGroup(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err = s.ExtendQueuedSelection(context.Background(), "repo", dir, &v1.ExtendQueuedSelectionRequest{
-		SelectionId:           "selection-a",
+		SelectionId:            "selection-a",
 		ExpectedSnapshotDigest: first.SnapshotDigest,
-		Paths:                 []string{"b.txt"},
+		Paths:                  []string{"b.txt"},
 	}); !errors.Is(err, reviewjobs.ErrQueuePathConflict) {
 		t.Fatalf("extend accepted a path owned by another group: %v", err)
 	}
@@ -230,14 +248,24 @@ func TestExtendQueuedSelectionRejectsPathOwnedByAnotherGroup(t *testing.T) {
 
 func TestQueueSelectionAcceptsLargeExactStagedSelection(t *testing.T) {
 	s, _, _, provider := serviceFixture(t)
-	dir, git := fixtureGit(t)
-	s.snapshots = GitSnapshotter{}
+	dir := t.TempDir()
 	paths := make([]string, 40)
+	files := make([]snapshotFixtureFile, 0, len(paths))
+	blobs := make(map[string][]byte, len(paths))
 	for i := range paths {
 		paths[i] = fmt.Sprintf("queued-%02d.txt", i)
-		writeFixture(t, dir, paths[i], strings.Repeat("x", 100<<10))
-		git("", "add", "--", paths[i])
+		content := strings.Repeat("x", 100<<10)
+		writeFixture(t, dir, paths[i], content)
+		blobID, err := gitBlobID("sha1", []byte(content))
+		if err != nil {
+			t.Fatal(err)
+		}
+		files = append(files, snapshotFixtureFile{path: paths[i], oldID: strings.Repeat("0", 40), newID: blobID, oldMode: "000000", newMode: "100644", status: "A"})
+		blobs[blobID] = []byte(content)
 	}
+	reader := &repositorySnapshotGitFake{head: []byte("base-head\n"), blobs: blobs}
+	reader.setManifest(files)
+	s.snapshots = GitSnapshotter{Reader: reader}
 
 	queued, err := s.QueueWorktreeSelection(context.Background(), "repo", dir, &v1.QueueWorktreeSelectionRequest{
 		SelectionId: "large-selection", Source: v1.WorktreeSelectionSource_WORKTREE_SELECTION_SOURCE_HEAD_TO_INDEX, Paths: paths,
@@ -255,21 +283,30 @@ func TestQueueSelectionAcceptsLargeExactStagedSelection(t *testing.T) {
 
 func TestFailedQueueEntryCanRetryWhenItsSuggestionJobWasDeleted(t *testing.T) {
 	s, store, _, provider, db := serviceFixtureWithDB(t)
-	dir, git := fixtureGit(t)
-	s.snapshots = GitSnapshotter{}
+	dir := t.TempDir()
 	writeFixture(t, dir, "file.txt", "captured staged content\n")
-	git("", "add", "file.txt")
+	content := []byte("captured staged content\n")
+	blobID, err := gitBlobID("sha1", content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := snapshotFixtureFile{path: "file.txt", oldID: strings.Repeat("0", 40), newID: blobID, oldMode: "000000", newMode: "100644", status: "A"}
+	reader := &repositorySnapshotGitFake{head: []byte("base-head\n"), blobs: map[string][]byte{blobID: content}}
+	reader.setManifest([]snapshotFixtureFile{file})
+	s.snapshots = GitSnapshotter{Reader: reader}
 	queued, err := s.QueueWorktreeSelection(context.Background(), "repo", dir, &v1.QueueWorktreeSelectionRequest{
 		SelectionId: "orphaned-selection", Source: v1.WorktreeSelectionSource_WORKTREE_SELECTION_SOURCE_HEAD_TO_INDEX, Paths: []string{"file.txt"},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	git("", "reset", "HEAD", "--", "file.txt")
+	reader.setManifest(nil)
+	reader.untracked = []byte("file.txt\x00")
 	if _, err = s.FinalizeQueuedSelection(context.Background(), "repo", dir, &v1.FinalizeQueuedSelectionRequest{SelectionId: "orphaned-selection", ExpectedSnapshotDigest: queued.SnapshotDigest}); err != nil {
 		t.Fatal(err)
 	}
-	git("", "add", "file.txt")
+	reader.setManifest([]snapshotFixtureFile{file})
+	reader.untracked = nil
 	first, err := s.StartQueuedSelection(context.Background(), "repo", dir, &v1.StartQueuedSelectionRequest{
 		SelectionId: "orphaned-selection", SnapshotDigest: queued.SnapshotDigest, RequestKey: "initial-orphaned-attempt", Mode: v1.StagedMessageMode_STAGED_MESSAGE_MODE_QUICK,
 	})
@@ -893,7 +930,24 @@ func TestCollectionNeverStartsAgentWhenNoReusableMessage(t *testing.T) {
 
 func TestWorktreeSelectionCreatesIndependentJobDuringStagedJob(t *testing.T) {
 	s, store, _, provider := serviceFixture(t)
-	dir, git := fixtureGit(t)
+	dir := t.TempDir()
+	reader := &repositorySnapshotGitFake{head: []byte("base-head\n"), blobs: map[string][]byte{}}
+	indexBytes := []byte("index value\n")
+	baseBytes := []byte("base value\n")
+	baseID, err := gitBlobID("sha1", baseBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	indexID, err := gitBlobID("sha1", indexBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFixture(t, dir, "file.txt", string(indexBytes))
+	reader.blobs[baseID] = baseBytes
+	reader.blobs[indexID] = indexBytes
+	indexed := snapshotFixtureFile{path: "file.txt", oldID: baseID, newID: indexID, oldMode: "100644", newMode: "100644", status: "M"}
+	reader.setManifest([]snapshotFixtureFile{indexed})
+	s.snapshots = GitSnapshotter{Reader: reader}
 	stagedCollection, err := s.Collect(context.Background(), "repo", "fixture")
 	if err != nil {
 		t.Fatal(err)
@@ -902,10 +956,19 @@ func TestWorktreeSelectionCreatesIndependentJobDuringStagedJob(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	writeFixture(t, dir, "file.txt", "index value\n")
-	git("", "add", "file.txt")
 	writeFixture(t, dir, "file.txt", "unstaged value\n")
 	writeFixture(t, dir, "new.txt", "untracked value\n")
+	reader.untracked = []byte("new.txt\x00")
+	unstagedID, err := gitBlobID("sha1", []byte("unstaged value\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	newID, err := gitBlobID("sha1", []byte("untracked value\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader.blobs[unstagedID] = []byte("unstaged value\n")
+	reader.blobs[newID] = []byte("untracked value\n")
 	worktree, err := s.StartWorktree(context.Background(), "repo", dir, &v1.StartWorktreeStagedMessageRequest{Paths: []string{"file.txt", "new.txt"}, RequestKey: "selected-worktree", Mode: v1.StagedMessageMode_STAGED_MESSAGE_MODE_DEEP})
 	if err != nil {
 		t.Fatal(err)
@@ -943,14 +1006,22 @@ func TestWorktreeSelectionCreatesIndependentJobDuringStagedJob(t *testing.T) {
 	if err != nil || len(page.Files) != 2 || !page.Files[0].CompletePatch || !page.Files[1].CompletePatch {
 		t.Fatalf("deep evidence did not use its durable captured identity: page=%#v err=%v", page, err)
 	}
-	git("", "add", "file.txt", "new.txt")
+	stagedFile := snapshotFixtureFile{path: "file.txt", oldID: baseID, newID: unstagedID, oldMode: "100644", newMode: "100644", status: "M"}
+	stagedNew := snapshotFixtureFile{path: "new.txt", oldID: strings.Repeat("0", 40), newID: newID, oldMode: "000000", newMode: "100644", status: "A"}
+	reader.setManifest([]snapshotFixtureFile{stagedFile, stagedNew})
+	reader.untracked = nil
 	stagedExact, err := s.Job(context.Background(), "repo", dir, worktree.Id, "", "advance", 0)
 	if err != nil || !stagedExact.Applicable {
 		t.Fatalf("exactly staged selection lost applicability: result=%#v err=%v", stagedExact, err)
 	}
 	writeFixture(t, dir, "unrelated.txt", "unrelated commit\n")
-	git("", "add", "unrelated.txt")
-	git("", "commit", "--only", "-m", "unrelated HEAD movement", "--", "unrelated.txt")
+	unrelatedID, err := gitBlobID("sha1", []byte("unrelated commit\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader.blobs[unrelatedID] = []byte("unrelated commit\n")
+	reader.setManifest([]snapshotFixtureFile{stagedFile, stagedNew, {path: "unrelated.txt", oldID: strings.Repeat("0", 40), newID: unrelatedID, oldMode: "000000", newMode: "100644", status: "A"}})
+	reader.head = []byte("unrelated-head\n")
 	afterHeadMove, err := s.Job(context.Background(), "repo", dir, worktree.Id, "", "advance", 0)
 	if err != nil || !afterHeadMove.Applicable {
 		t.Fatalf("unrelated HEAD movement staled selected worktree paths: result=%#v err=%v", afterHeadMove, err)
@@ -973,10 +1044,9 @@ func TestWorktreeAdmissionPathsPersistProviderContextLimits(t *testing.T) {
 	for _, path := range []string{"worktree", "queued-selection"} {
 		t.Run(path, func(t *testing.T) {
 			s, store, _, provider := serviceFixture(t)
-			dir, git := fixtureGit(t)
-			s.snapshots = GitSnapshotter{}
+			dir := t.TempDir()
+			s.snapshots = GitSnapshotter{Reader: &repositorySnapshotGitFake{head: []byte("base-head\n"), untracked: []byte("file.txt\x00"), blobs: map[string][]byte{}}}
 			writeFixture(t, dir, "file.txt", "captured content\n")
-			git("", "add", "file.txt")
 			writeFixture(t, dir, "file.txt", "changed worktree content\n")
 			provider.omissions = []*v1.Omission{{Path: "private/file.txt", Reason: "context source unavailable"}}
 			provider.searchErr = errors.New("provider timeout api_key=supersecret " + strings.Repeat("transcript", 80))
@@ -1031,7 +1101,8 @@ func TestRetryDraftUsesSavedInputWithoutBrowserAdmission(t *testing.T) {
 
 func TestWorktreeRefreshReplacesDurableQueueEntryAtomicallyAndReplays(t *testing.T) {
 	s, _, _, _ := serviceFixture(t)
-	dir, _ := fixtureGit(t)
+	dir := t.TempDir()
+	s.snapshots = GitSnapshotter{Reader: &repositorySnapshotGitFake{head: []byte("base-head\n"), untracked: []byte("first.txt\x00second.txt\x00"), blobs: map[string][]byte{}}}
 	writeFixture(t, dir, "first.txt", "first selection\n")
 	first, err := s.StartWorktree(context.Background(), "repo", dir, &v1.StartWorktreeStagedMessageRequest{Paths: []string{"first.txt"}, RequestKey: "first-selection"})
 	if err != nil {

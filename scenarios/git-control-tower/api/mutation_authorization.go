@@ -84,6 +84,8 @@ func writerIntentOperation(operation string) string {
 		return "repo.precommit"
 	case "save grouping rules":
 		return "repo.grouping-rules"
+	case "source mirror apply":
+		return sourceMirrorApplyOperation
 	case "set active repository":
 		return "repo.active"
 	case "remove repository":

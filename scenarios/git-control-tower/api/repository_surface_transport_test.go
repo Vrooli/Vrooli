@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"net/http"
-	"net/http/httptest"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -20,7 +19,7 @@ import (
 	repoconnect "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/repo/repo_v1connect"
 )
 
-// Cover the repository HTTP read surface against a private, non-empty index.
+// Cover the repository Connect read surface against a private, simulated index.
 // Default-valued protobuf fields need not appear on the wire.
 func TestRepositoryReadSurface(t *testing.T) {
 	r := newReleaseTransport(t)
@@ -41,9 +40,8 @@ func TestRepositoryReadSurface(t *testing.T) {
 	}
 	defer db.Close()
 	mux.Handle("/health", s.repositoryHealthHandler(db))
-	server := httptest.NewServer(mux)
-	defer server.Close()
-	client := repoconnect.NewRepoServiceClient(server.Client(), server.URL)
+	httpClient := inProcessHTTPClient(mux)
+	client := repoconnect.NewRepoServiceClient(httpClient, "http://gct.test")
 	ctx := context.Background()
 	t.Run("status", func(t *testing.T) {
 		resp, err := client.GetRepoStatus(ctx, connect.NewRequest(&repov1.GetRepoStatusRequest{RepositoryId: r.repoID}))
@@ -68,7 +66,7 @@ func TestRepositoryReadSurface(t *testing.T) {
 		}
 	})
 	t.Run("branches", func(t *testing.T) {
-		branches := branchconnect.NewBranchServiceClient(server.Client(), server.URL)
+		branches := branchconnect.NewBranchServiceClient(httpClient, "http://gct.test")
 		resp, err := branches.ListBranches(ctx, connect.NewRequest(&branchv1.ListBranchesRequest{RepositoryId: r.repoID}))
 		if err != nil {
 			t.Fatal(err)
@@ -78,7 +76,7 @@ func TestRepositoryReadSurface(t *testing.T) {
 		}
 	})
 	t.Run("health", func(t *testing.T) {
-		resp, err := server.Client().Get(server.URL + "/health")
+		resp, err := httpClient.Get("http://gct.test/health")
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -30,13 +30,13 @@
 - [ ] OT-P0-010 | Safe advisory artifacts | The system shall produce immutable change subjects, bounded evidence bundles, grounded summaries, findings, and editable commit, PR, and release drafts without actuating repository or host writes.
 - [ ] OT-P0-011 | Human-only repository authority | If an agent, anonymous caller, forged header, expired intent, wrong repository, or replayed intent requests a repository mutation, then the system shall refuse before invoking a writer.
 - [ ] OT-P0-012 | Truthful durable advisory execution | The system shall durably identify advisory jobs, preserve exact evidence and validation receipts, report partial or unavailable inputs explicitly, and support idempotent recovery.
-- [ ] OT-P0-013 | Safe validation admission | The system shall admit only tests and delegated workflows whose subprocess and fixture effects are proven repository-safe, with unsafe historical paths reported as degraded.
+- [ ] OT-P0-013 | Safe validation admission | The system shall run validation only with immutable supplied data, recording fakes, and filesystem-only fixtures; no admitted test or delegated validation may invoke Git or mutate a repository. Unsafe historical paths shall remain blocked and be reported as degraded.
 - [ ] OT-P0-014 | Operator workspace and controls | The system shall provide a diff-first workspace with explicit subject identity, evidence inspection, draft editing, human action previews, and exact precondition controls.
 
 ### 🟠 P1 – Should have post-launch
 
 - [ ] OT-P1-001 | Branch operations | The system should list, create, and switch branches with uncommitted-change detection and verified human authority.
-- [ ] OT-P1-002 | AI-assisted commit messages | When an operator requests a commit message, the system SHOULD offer reusable messages and quick or direct deep drafting for the exact immutable staged selection, preserve the operator's text when inference is unavailable, and capture each queued follow-up selection as an independent immutable subject for concurrent suggestion work; after a successful commit, the system SHOULD stage the next unchanged selection for review.
+- [ ] OT-P1-002 | AI-assisted commit messages | When an operator requests a commit message, the system should offer reusable messages and quick or direct deep drafting for the exact immutable staged selection, preserve operator text when inference is unavailable, and capture each queued follow-up selection as an independent immutable subject for concurrent suggestion work. Capture and advisory analysis should continue while checks run; mutations to a shared Git index remain serialized unless an isolated index and lossless reconciliation are proven. After a successful commit, the system should stage the next unchanged selection for review.
 - [ ] OT-P1-003 | Conflict detection and reporting | The system should detect active merge conflicts and potential conflicts from local and remote state without performing an agent merge.
 - [ ] OT-P1-004 | Change preview | The system should preview commit impact with bounded line, affected-scope, and deployment-risk evidence.
 - [ ] OT-P1-005 | Trailer and work-reference resolution | The system should parse supported Vrooli trailers, preserve unknown keys, resolve current work references, and disclose unresolved links without rewriting history.
@@ -45,7 +45,8 @@
 - [ ] OT-P1-008 | Mention-driven advisory requests | The system should normalize mention events, deduplicate edited deliveries, persist request and reply state, refuse stale revisions, and expose durable delivery outcomes.
 - [ ] OT-P1-009 | Host-neutral collaboration | The system should expose provider-neutral change, review, check, release, and publish capability semantics without owning provider authentication or SDK connectors.
 - [ ] OT-P1-010 | Governed skills and programs | The system should publish validated usage, feature, improve, provenance, review, and draft skills plus governed programs with explicit contracts and failure semantics.
-- [ ] OT-P1-011 | Measured improvement | The system should preserve missing observations, apply anti-gaming floors, and produce setpoint reads that distinguish unavailable evidence from measured improvement.
+- [ ] OT-P1-011 | Measured improvement | The system should measure queue age and stage latency, p50/p95/p99 where sample counts support them, cache hits and freshness, known AI token/cost values, retry and ambiguous-outcome rates, and missing-sensor coverage. It should preserve unavailable observations and use independent corpora and declared targets before claiming improvement.
+- [ ] OT-P1-012 | Verified scenario mirror to a destination repository | The operator should be able to select a supported scenario, choose a configured destination repository and ecosystem-fitting layout, inspect the exact verified source and dependency-closure file plan, then explicitly confirm one-way file creation with durable read-back and recovery. Conflicts block application; source history is not synchronized. Resource targets require their own closure-owner contract.
 
 ### 🟢 P2 – Future / expansion
 
@@ -78,5 +79,5 @@
 
 ## 📎 Appendix
 
-- Canonical maturity plan: `~/.vrooli/plans/git-control-tower-advisory-maturity-20260905.md`.
+- Canonical maturity plan: `/home/matthalloran8/.vrooli/plans/git-control-tower-advisory-maturity-20260905.md`.
 - Detailed acceptance dossier and security posture live under `docs/internal/`.

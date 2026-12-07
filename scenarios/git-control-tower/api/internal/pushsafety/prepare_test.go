@@ -50,6 +50,21 @@ type preparationCommands struct {
 	fail  int
 }
 
+type preparationCommandCall struct {
+	dir  string
+	args []string
+}
+
+type recordingPreparationCommands struct {
+	preparationCommands
+	commands []preparationCommandCall
+}
+
+func (c *recordingPreparationCommands) Run(ctx context.Context, dir string, input []byte, args ...string) ([]byte, error) {
+	c.commands = append(c.commands, preparationCommandCall{dir: dir, args: append([]string(nil), args...)})
+	return c.preparationCommands.Run(ctx, dir, input, args...)
+}
+
 func (c *preparationCommands) Run(ctx context.Context, dir string, in []byte, args ...string) ([]byte, error) {
 	c.calls++
 	if c.calls == c.fail {
@@ -125,6 +140,40 @@ func TestPreparationRequiresDurableReservation(t *testing.T) {
 	if _, e = Prepare(ctx, c, s, "/source", preparationReport()); e == nil || s.record.State != "failed" {
 		t.Fatal("cancellation became prepared")
 	}
+}
+
+func TestPreparationRunsGitOnlyInArtifactOwnedRepositories(t *testing.T) {
+	source := filepath.Join(t.TempDir(), "source")
+	commands := &recordingPreparationCommands{}
+	artifactStore := &memoryArtifacts{}
+	artifact, err := Prepare(context.Background(), commands, artifactStore, source, preparationReport())
+	if err != nil || artifact.State != "prepared" {
+		t.Fatalf("artifact=%+v err=%v", artifact, err)
+	}
+	if len(commands.commands) == 0 {
+		t.Fatal("preparation did not exercise the command boundary")
+	}
+	for _, call := range commands.commands {
+		if filepath.Clean(call.dir) == source {
+			t.Fatalf("command ran in the source repository: %v", call.args)
+		}
+		if len(call.args) == 0 {
+			t.Fatal("recorded an empty command")
+		}
+	}
+	first := commands.commands[0]
+	if first.args[0] != "clone" || !containsString(first.args, source) {
+		t.Fatalf("source should only be read as the clone operand: %+v", first)
+	}
+}
+
+func containsString(values []string, want string) bool {
+	for _, value := range values {
+		if value == want {
+			return true
+		}
+	}
+	return false
 }
 
 func TestDiskArtifactIntegrityAndIsolation(t *testing.T) {

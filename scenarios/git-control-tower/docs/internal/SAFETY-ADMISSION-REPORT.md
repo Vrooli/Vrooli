@@ -1,66 +1,88 @@
 # Pre-baseline safety admission report
 
-Status: **safe fixture gate green; comprehensive admission still degraded**  
-Measured: 2026-09-06  
+Status: **static API and CLI Go test gate passed; broad Test Genie admission remains blocked pending execution-path audit**
+Measured: 2026-12-07
 Schema: `gct.safety-admission.v1`
 
 ## Decision
 
-The scenario is not yet eligible for an automated baseline or full suite. A
-temporary directory is a real Git repository and does not make mutation safe.
-The admission gate therefore rejects any test path that invokes a repository
-mutator, even when the path is cleaned up by the test framework.
+Do not run the scenario-wide Test Genie suite yet. A temporary directory is
+still a real Git repository, and a disposable repository does not make Git
+mutations safe. Validation must use immutable records, recording fakes, and
+filesystem-only fixtures.
 
-The machine-readable classifier is implemented by
-`api/internal/safetyadmission`. It is pure and receives command inventories;
-it does not execute processes or touch a repository. Read-only Git commands
-are eligible. Repository mutations, external writes, and unknown commands are
-not eligible.
+`api/internal/safetyadmission` provides a pure command classifier. The static
+gate parses Go test sources in both `api` and `cli` and rejects direct
+`os/exec` Git launches (including aliased imports and absolute Git executable
+paths), known live-Git helpers, `safetyCommands` adapter constructions,
+references to production `ExecGitRunner`, and `GitSnapshotter` or
+`GitContinuations` constructions without an injected reader. The scenario `make test` target runs this gate before requesting the
+Test Genie run. Direct invocation of `vrooli scenario test git-control-tower`
+bypasses the Makefile prerequisite and is not admitted while this report is
+blocked.
 
-The API test-tree gate is `TestSafetyAdmissionGate`. It scans all API test
-sources for Git repository setup and mutator helper calls and currently passes.
-This is narrower than full scenario admission: delegated Agent Manager
-bootstrap and existing BAS/API writer expectations still require separate
-review.
+The exact gate command now passes across both trees. The releasedesk harness's two findings were
+removed by replacing its shell-backed temporary repository with a synthetic
+in-memory refs/commits/trees/index model and filesystem-only worktree bytes.
+The complete `go test ./internal/releasedesk -count=1` suite passed against
+that model. It retains movement, branch rewrite, unrelated-history, pinned
+patch, and release-file index assertions without creating `.git` metadata or
+launching Git. The gate also rejects references to releasedesk `ExecReader`
+and the worktree adapter, closing indirect-adapter gaps found in the audit.
 
-## Current findings
-
-The original inventory found these areas. The commit, staging, repository
-status, path-snapshot, file-content, diff, and baseline handler fixtures have
-now been converted to immutable records, filesystem-only fixtures, or
-recording fakes. The remaining precondition is a static/audited gate over the
-whole API test tree plus any delegated bootstrap path.
-
-| Area | Observed effect | Required disposition |
+| Source | Finding | Disposition |
 |---|---|---|
-| `api/repo_status_service_test.go` | `init`, branch creation, `add`, `commit`, `mv` | **Converted** to porcelain/status and diff records supplied to `FakeGitRunner`. |
-| `api/precommit_hook_test.go` | `init`, `config` | **Converted** to controlled `.git/hooks` filesystem fixtures and an injected read-only config reader. |
-| `api/internal/baseline/path_snapshot_test.go` | `init` | **Converted** to an explicit immutable candidate-path seam. |
-| `api/handlers/baseline/connect_handler_test.go` | `init` | **Converted** to an injected source-evidence fixture. |
-| `api/file_content_service_test.go` | `SetupTestRepo` (transitive `init`) | **Converted** to filesystem-only temporary directories. |
-| `api/diff_service_test.go` | `init`, `add`, `commit` (via integration fixtures) | **Converted** to `FakeGitRunner` diff records. |
-| `api/commit_service_test.go` | `add` | **Converted** to `FakeGitRunner`. |
-| `api/staging_service_test.go` | direct read after staging | **Converted** to fake state/call assertions. |
+| `api/internal/releasedesk/harness_test.go` | Former direct `exec.Command("git", ...)` fixture and `ExecReader` reference | Resolved with the synthetic repository model; the releasedesk package suite and static gate passed. |
+| `api/diff_service_test.go`, `api/proposal_connect_test.go` | Production runner references in an invalid-repository guard and an already-expired deadline test | Converted to `FakeGitRunner`; focused checks pass. |
+| `api/mutation_authorization_test.go` | The opt-in benchmark previously accepted a live repository path | Replaced with a synthetic fake-backed benchmark; 100 iterations measured 15,436 ns/op for presentation status and 1,621 ns/op for authorization snapshot, with no comparable baseline. |
 
-The production `ExecGitRunner` remains the runtime adapter for human-scoped
-operations. This report does not claim that adapter is safe for agent
-actuation; Phase 2 must enforce that boundary in the transport and domain
-layers.
+The test gate is intentionally conservative and does not prove that every
+possible delegated subprocess is harmless; dynamic command construction,
+wrappers, and non-Go setup sources need separate review. Agent Manager
+bootstrap and any external Test Genie caller path still need separate review.
+No baseline or comprehensive scenario suite was run.
 
-## Admission rule
+## Safe evidence
 
-An automated validation run is admitted only when every resolved subprocess
-command is classified as `pure_read`, and every writer-facing test uses a fake
-that records the intended decision without invoking a writer. The current
-test-tree census has no Git subprocess call sites outside the production
-adapter and no calls to the removed mutation fixture helpers. Missing
-historical evidence is recorded as `unknown` or `degraded`; it is never
-reinterpreted as a pass.
+The complete `api/internal/stagedmessages` Go package suite passed with
+`GOCACHE=/tmp/gct-gocache` and `GOTMPDIR=/tmp`. Its test tree has no direct Git
+subprocess helper; snapshot, continuation, selected-path queue, and committed
+readback cases use injected command records and temporary filesystem bytes.
+The synthetic status-pagination benchmark remains in-memory. Focused UI,
+commit-attempt, candidate-security, and other safe checks are recorded in
+`SAFETY-ADMISSION.md`; they do not substitute for the blocked API or
+scenario-wide suite.
 
-## Explicit pre-change evidence standing
+The `api/push_recovery_http_test.go` fixture no longer embeds
+`ExecGitRunner`: it uses `FakeGitRunner` and filesystem-backed `DiskStore`
+artifacts for digest, stale-state, and tamper handling. Its exact HTTP recovery
+test passed. Push-safety tests were also converted to fake Git and recording
+commands; focused fake-backed tests passed. The browser status fixture now uses
+an in-memory status runner and injected worktree inspector; its synthetic
+snapshot/mutation and direct Connect-handler seam tests passed. The release
+desk Connect tests were converted to immutable Git records, a fake repository
+runner, and in-process Connect transport; both authorization/write-boundary
+tests passed. `TestRepositoryReadSurface` also passed against the fake index,
+fake refs, and injected worktree inspector using in-process Connect transport.
+Branch enrichment now receives that inspector as an explicit dependency; repo
+status returns unavailable if it is missing instead of constructing a Git
+adapter behind the test seam.
+The proposal candidate tests now use `proposals.MemoryGit`; focused cases for
+frozen capture, unrelated work, staged-state preservation, content drift, and
+base movement passed. The former live-Git adapter cases for hooks, filters,
+filesystem modes/symlinks, and lost acknowledgments were retired and are
+tracked as uncovered until a recording command boundary is available. The
+source gate passes after the releasedesk conversion. Proposal adapter
+coverage and the external/delegated Test Genie execution path remain open.
+
+`api/internal/pushsafety` passed its full package suite using injected
+`Commands` and temporary artifact bytes. The API fake-push test now asserts the
+explicit inspected object ID reaches the remote while the simulated source
+head remains unchanged. No real repository is initialized.
+
+## Evidence standing
 
 No pre-change baseline is claimed. The current worktree contains concurrent
-changes outside this scenario, and the safety admission gate is not yet green.
-After the test paths above are converted, the owner workflow may request a
-degraded anchor. Until then, no baseline capture or comprehensive scenario
-suite should be started.
+changes outside this scenario. Preserve unavailable historical evidence as
+degraded. The static gate is green; admit the scenario suite only after the
+remaining proposal boundary and delegated execution path are reviewed.

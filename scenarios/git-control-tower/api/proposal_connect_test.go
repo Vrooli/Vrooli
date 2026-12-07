@@ -70,7 +70,7 @@ func TestApplyProposalReservesGitTimeWhenSkippingPrecommit(t *testing.T) {
 }
 
 func TestProposalGitWriteReportsElapsedDeadline(t *testing.T) {
-	git := newProposalGit(&ExecGitRunner{}, t.TempDir())
+	git := newProposalGit(NewFakeGitRunner(), t.TempDir())
 	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
 	defer cancel()
 	err := git.write(ctx, nil, "fetch")

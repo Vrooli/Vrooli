@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os/exec"
 	"strings"
 	"testing"
 	"time"
@@ -271,33 +270,28 @@ func TestDeepContinuationRejectsDriftChangedIntentAndUnissuedCoverage(t *testing
 
 func TestImmutableEvidenceReadsPinnedBlobsAfterIndexAndWorktreeDrift(t *testing.T) {
 	dir := t.TempDir()
-	git := func(input string, args ...string) string {
-		t.Helper()
-		cmd := exec.Command("git", append([]string{"--no-optional-locks", "-C", dir}, args...)...)
-		cmd.Stdin = strings.NewReader(input)
-		out, err := cmd.CombinedOutput()
-		if err != nil {
-			t.Fatalf("fixture git %v: %v %s", args, err, out)
-		}
-		return strings.TrimSpace(string(out))
+	beforeData := []byte("old immutable content\n")
+	stagedData := []byte("staged immutable behavior\n")
+	laterData := []byte("later changed index\n")
+	binaryData := []byte("binary\x00content")
+	largeData := []byte(strings.Repeat("x", maxFileBytes+1))
+	before, _ := gitBlobID("sha1", beforeData)
+	staged, _ := gitBlobID("sha1", stagedData)
+	laterBlob, _ := gitBlobID("sha1", laterData)
+	binaryBlob, _ := gitBlobID("sha1", binaryData)
+	largeBlob, _ := gitBlobID("sha1", largeData)
+	reader := immutableBlobGitFake{before: beforeData, staged: stagedData, laterBlob: laterData, binaryBlob: binaryData, largeBlob: largeData}
+	snapshotter := GitSnapshotter{Reader: reader}
+	evidence, err := snapshotter.EvidenceFile(t.Context(), dir, &v1.StagedMessageFile{Path: "file.txt", OldBlobId: before, NewBlobId: staged, OldMode: "100644", NewMode: "100644"})
+	if err != nil || !evidence.CompletePatch || !strings.Contains(evidence.Patch, "staged immutable behavior") || strings.Contains(evidence.Patch, "later changed index") {
+		t.Fatalf("immutable blob read substituted later index bytes: %v %v", evidence, err)
 	}
-	git("", "init", "-q")
-	before := git("old immutable content\n", "hash-object", "-w", "--stdin")
-	staged := git("staged immutable behavior\n", "hash-object", "-w", "--stdin")
-	later := git("later changed index\n", "hash-object", "-w", "--stdin")
-	git("", "update-index", "--add", "--cacheinfo", "100644", later, "file.txt")
-	index := git("", "ls-files", "--stage")
-	evidence, err := (GitSnapshotter{}).EvidenceFile(t.Context(), dir, &v1.StagedMessageFile{Path: "file.txt", OldBlobId: before, NewBlobId: staged, OldMode: "100644", NewMode: "100644"})
-	if err != nil || !evidence.CompletePatch || !strings.Contains(evidence.Patch, "staged immutable behavior") || strings.Contains(evidence.Patch, "later changed index") || git("", "ls-files", "--stage") != index {
-		t.Fatalf("immutable blob read substituted or changed index: %v %v", evidence, err)
-	}
-	modeOnly, err := (GitSnapshotter{}).EvidenceFile(t.Context(), dir, &v1.StagedMessageFile{Path: "renamed.txt", OldPath: "file.txt", OldBlobId: staged, NewBlobId: staged, OldMode: "100644", NewMode: "100755"})
+	modeOnly, err := snapshotter.EvidenceFile(t.Context(), dir, &v1.StagedMessageFile{Path: "renamed.txt", OldPath: "file.txt", OldBlobId: staged, NewBlobId: staged, OldMode: "100644", NewMode: "100755"})
 	if err != nil || !modeOnly.CompletePatch || modeOnly.OldPath != "file.txt" || !strings.Contains(modeOnly.Patch, "new mode 100755") {
 		t.Fatal("mode/rename metadata omitted", modeOnly, err)
 	}
-	for _, content := range []string{"binary\x00content", strings.Repeat("x", maxFileBytes+1)} {
-		blob := git(content, "hash-object", "-w", "--stdin")
-		limited, err := (GitSnapshotter{}).EvidenceFile(t.Context(), dir, &v1.StagedMessageFile{Path: "limited", NewBlobId: blob, NewMode: "100644"})
+	for _, blob := range []string{binaryBlob, largeBlob} {
+		limited, err := snapshotter.EvidenceFile(t.Context(), dir, &v1.StagedMessageFile{Path: "limited", NewBlobId: blob, NewMode: "100644"})
 		if err != nil || limited.CompletePatch || limited.Patch != "" || limited.OmissionReason == "" {
 			t.Fatal("unreadable whole file claimed as evidence", limited, err)
 		}

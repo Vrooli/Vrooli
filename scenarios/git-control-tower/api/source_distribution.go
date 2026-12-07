@@ -1,11 +1,15 @@
 package main
 
-// Source-distribution integration is deliberately read-only. The source-ramp
-// owns closure, recipes, policy, artifacts, verification, publication state,
-// and destination read-back; GCT only projects that evidence for operators.
+// This adapter reads source-ramp evidence and verified artifact bytes. GCT's
+// separately owned source mirror service controls local destination writes.
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -72,7 +76,19 @@ type SourceDistributionReader interface {
 	Contents(context.Context, string) (*sourcev1.DistributionContentsResponse, error)
 	Handoff(context.Context, string) (*sourcev1.PublicationHandoffResponse, error)
 	Drift(context.Context, string) (*sourcev1.DistributionDriftResponse, error)
+	Download(context.Context, string, string) (VerifiedExportStream, error)
 }
+
+type VerifiedExportStream interface {
+	Receive() bool
+	Msg() *sourcev1.ExportChunk
+	Err() error
+}
+
+const (
+	maxVerifiedExportBytes = 600 << 20
+	maxVerifiedExportChunk = 256 << 10
+)
 
 type sourceRampReader struct {
 	baseURL string
@@ -83,15 +99,36 @@ func NewSourceRampReader(baseURL string) SourceDistributionReader {
 	return &sourceRampReader{baseURL: strings.TrimRight(baseURL, "/"), client: &http.Client{Timeout: 15 * time.Second}}
 }
 func (r *sourceRampReader) rpc(ctx context.Context) (sourceconnect.SourceRepositoryServiceClient, error) {
+	base, err := r.resolveBaseURL(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return sourceconnect.NewSourceRepositoryServiceClient(r.client, base), nil
+}
+
+func (r *sourceRampReader) resolveBaseURL(ctx context.Context) (string, error) {
 	base := r.baseURL
 	if base == "" {
 		var err error
 		base, err = discovery.ResolveScenarioURLDefault(ctx, "scenario-to-repository")
 		if err != nil {
-			return nil, err
+			return "", err
 		}
 	}
-	return sourceconnect.NewSourceRepositoryServiceClient(r.client, base), nil
+	return base, nil
+}
+
+func (r *sourceRampReader) Download(ctx context.Context, artifactID, expectedDigest string) (VerifiedExportStream, error) {
+	base, err := r.resolveBaseURL(ctx)
+	if err != nil {
+		return nil, err
+	}
+	// http.Client.Timeout covers the entire response body. Keep streamed
+	// artifact reads bounded by the caller's context instead of a fixed 15s.
+	streamClient := *r.client
+	streamClient.Timeout = 0
+	client := sourceconnect.NewSourceRepositoryServiceClient(&streamClient, base)
+	return client.DownloadVerifiedExport(ctx, connect.NewRequest(&sourcev1.DownloadVerifiedExportRequest{ArtifactId: artifactID, ExpectedArchiveDigest: expectedDigest}))
 }
 func (r *sourceRampReader) List(ctx context.Context, scenario, repositoryContext string, limit int) ([]*sourcev1.Distribution, string, string, error) {
 	c, err := r.rpc(ctx)
@@ -147,6 +184,65 @@ func (r *sourceRampReader) Drift(ctx context.Context, id string) (*sourcev1.Dist
 		return nil, err
 	}
 	return resp.Msg, nil
+}
+
+// CopyVerifiedExport validates every frame and the final archive digest while
+// writing the bounded response to a caller-owned private sink. It never opens
+// an archive path supplied by the source owner.
+func CopyVerifiedExport(stream VerifiedExportStream, expectedDigest string, destination io.Writer) (int64, error) {
+	if stream == nil || destination == nil || strings.TrimSpace(expectedDigest) == "" {
+		return 0, fmt.Errorf("verified export stream, digest, and destination are required")
+	}
+	h := sha256.New()
+	var total int64
+	var complete bool
+	var terminalDigest string
+	for stream.Receive() {
+		chunk := stream.Msg()
+		if chunk == nil {
+			return total, fmt.Errorf("source stream returned an empty frame")
+		}
+		if complete {
+			return total, fmt.Errorf("source stream returned data after its terminal frame")
+		}
+		if chunk.GetOffset() != uint64(total) {
+			return total, fmt.Errorf("source stream offset mismatch at byte %d", total)
+		}
+		if chunk.GetComplete() {
+			if len(chunk.GetData()) != 0 {
+				return total, fmt.Errorf("source terminal frame contains data")
+			}
+			complete = true
+			terminalDigest = strings.TrimSpace(chunk.GetArchiveDigest())
+			continue
+		}
+		data := chunk.GetData()
+		if len(data) == 0 || len(data) > maxVerifiedExportChunk {
+			return total, fmt.Errorf("source chunk size is outside the supported bound")
+		}
+		if total+int64(len(data)) > maxVerifiedExportBytes {
+			return total, fmt.Errorf("source archive exceeds the download size limit")
+		}
+		n, err := io.Copy(io.MultiWriter(destination, h), bytes.NewReader(data))
+		total += n
+		if err != nil {
+			return total, fmt.Errorf("write verified export chunk: %w", err)
+		}
+		if n != int64(len(data)) {
+			return total, io.ErrShortWrite
+		}
+	}
+	if err := stream.Err(); err != nil {
+		return total, fmt.Errorf("source artifact stream failed: %w", err)
+	}
+	if !complete {
+		return total, fmt.Errorf("source artifact stream ended without a terminal frame")
+	}
+	actualDigest := "sha256:" + hex.EncodeToString(h.Sum(nil))
+	if terminalDigest != expectedDigest || actualDigest != expectedDigest {
+		return total, fmt.Errorf("source artifact digest does not match the requested identity")
+	}
+	return total, nil
 }
 
 func mapDistribution(d *sourcev1.Distribution, owner, freshness string) SourceDistribution {

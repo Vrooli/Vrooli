@@ -26,13 +26,14 @@ type CandidateCheck struct {
 }
 
 type candidateCheckRun struct {
-	ctx      context.Context
-	cancel   context.CancelFunc
-	done     chan struct{}
-	repoPath string
-	config   PrecommitConfig
-	state    string
-	started  bool
+	ctx       context.Context
+	cancel    context.CancelFunc
+	done      chan struct{}
+	repoPath  string
+	indexFile string
+	config    PrecommitConfig
+	state     string
+	started   bool
 }
 
 func candidateDigest(ctx context.Context, git GitRunner, repoDir string) (string, error) {
@@ -148,7 +149,11 @@ func (s *PrecommitService) StartCandidateCheck(ctx context.Context, repoDir stri
 	if s.candidateActive >= s.candidateMaxWork {
 		state = "queued"
 	}
-	run := &candidateCheckRun{ctx: workerCtx, cancel: cancelWorker, done: make(chan struct{}), repoPath: repoDir, config: cfg, state: state}
+	indexFile := ""
+	if indexed, ok := git.(candidateIndexPath); ok {
+		indexFile = indexed.CandidateIndexPath()
+	}
+	run := &candidateCheckRun{ctx: workerCtx, cancel: cancelWorker, done: make(chan struct{}), repoPath: repoDir, indexFile: indexFile, config: cfg, state: state}
 	s.candidateRuns[jobID] = run
 	stamp := time.Now().UTC().Format(time.RFC3339Nano)
 	_, err = s.db.ExecContext(ctx, `
@@ -168,7 +173,7 @@ func (s *PrecommitService) StartCandidateCheck(ctx context.Context, repoDir stri
 	} else {
 		s.candidateActive++
 		run.started = true
-		go s.runCandidateCheck(workerCtx, repoDir, cfg, jobID)
+		go s.runCandidateCheck(workerCtx, repoDir, cfg, jobID, indexFile)
 	}
 	s.candidateMu.Unlock()
 	return CandidateCheck{JobID: jobID, State: state, CandidateDigest: candidate, ConfigDigest: config}, nil
@@ -216,8 +221,8 @@ func scanCandidateCheck(scanner candidateCheckScanner) (CandidateCheck, error) {
 	return row, nil
 }
 
-func (s *PrecommitService) runCandidateCheck(ctx context.Context, repoDir string, cfg PrecommitConfig, jobID string) {
-	result, err := s.runConfig(ctx, repoDir, cfg)
+func (s *PrecommitService) runCandidateCheck(ctx context.Context, repoDir string, cfg PrecommitConfig, jobID, indexFile string) {
+	result, err := s.runConfigWithIndex(ctx, repoDir, cfg, indexFile)
 	state := result.Status
 	if err != nil {
 		state = "incomplete"
@@ -264,7 +269,7 @@ func (s *PrecommitService) startQueuedCandidateChecksLocked() {
 		result, err := s.db.ExecContext(context.WithoutCancel(run.ctx), `UPDATE git_precommit_candidate_checks SET state='running', updated_at=? WHERE job_id=? AND state='queued'`, time.Now().UTC().Format(time.RFC3339Nano), jobID)
 		if err == nil {
 			if changed, rowsErr := result.RowsAffected(); rowsErr == nil && changed == 1 {
-				go s.runCandidateCheck(run.ctx, run.repoPath, run.config, jobID)
+				go s.runCandidateCheck(run.ctx, run.repoPath, run.config, jobID, run.indexFile)
 				continue
 			}
 		}

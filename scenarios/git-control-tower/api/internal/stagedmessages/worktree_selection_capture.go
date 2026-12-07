@@ -140,7 +140,7 @@ func (s *Service) captureQueuedSelection(ctx context.Context, repo, dir string, 
 	var err error
 	switch source {
 	case v1.WorktreeSelectionSource_WORKTREE_SELECTION_SOURCE_INDEX_TO_WORKTREE:
-		captured, err = captureWorktreeSnapshot(ctx, repo, dir, paths, s.now)
+		captured, err = captureWorktreeSnapshotWithReader(ctx, repo, dir, paths, s.now, s.gitCommandReader())
 	case v1.WorktreeSelectionSource_WORKTREE_SELECTION_SOURCE_HEAD_TO_INDEX:
 		captured, err = s.captureSelectedStaged(ctx, repo, dir, paths, true)
 	default:
@@ -163,7 +163,7 @@ func (s *Service) captureQueuedSelection(ctx context.Context, repo, dir string, 
 		// capture already has the immutable bytes, so do not reread every blob.
 		current, err = s.captureSelectedStaged(ctx, repo, dir, paths, false)
 	} else {
-		current, err = captureWorktreeSnapshot(ctx, repo, dir, paths, s.now)
+		current, err = captureWorktreeSnapshotWithReader(ctx, repo, dir, paths, s.now, s.gitCommandReader())
 	}
 	if err != nil {
 		return Captured{}, "", err
@@ -179,7 +179,11 @@ func (s *Service) captureQueuedSelection(ctx context.Context, repo, dir string, 
 }
 
 func (s *Service) captureSelectedStaged(ctx context.Context, repo, dir string, paths []string, captureContent bool) (Captured, error) {
-	head, err := gitRead(ctx, dir, "rev-parse", "--verify", "HEAD")
+	return s.captureSelectedStagedWithReader(ctx, repo, dir, paths, captureContent, s.gitCommandReader())
+}
+
+func (s *Service) captureSelectedStagedWithReader(ctx context.Context, repo, dir string, paths []string, captureContent bool, reader GitCommandReader) (Captured, error) {
+	head, err := reader.Read(ctx, dir, nil, "rev-parse", "--verify", "HEAD")
 	if err != nil {
 		head = nil
 	}
@@ -193,7 +197,7 @@ func (s *Service) captureSelectedStaged(ctx context.Context, repo, dir string, p
 	}
 	args = append(args, "--")
 	args = append(args, paths...)
-	raw, err := gitRead(ctx, dir, args...)
+	raw, err := reader.Read(ctx, dir, nil, args...)
 	if err != nil {
 		return Captured{}, err
 	}
@@ -235,7 +239,7 @@ func (s *Service) captureSelectedStaged(ctx context.Context, repo, dir string, p
 	// process per path. This also rejects unresolved merge entries and catches
 	// index changes between the diff and index reads.
 	indexArgs := append([]string{"ls-files", "--stage", "-z", "--"}, paths...)
-	indexRaw, err := gitRead(ctx, dir, indexArgs...)
+	indexRaw, err := reader.Read(ctx, dir, nil, indexArgs...)
 	if err != nil {
 		return Captured{}, err
 	}
@@ -276,7 +280,7 @@ func (s *Service) captureSelectedStaged(ctx context.Context, repo, dir string, p
 				oids = append(oids, file.NewBlobId)
 			}
 		}
-		blobs, sizes, readErr := readQueuedBlobs(ctx, dir, oids)
+		blobs, sizes, readErr := readQueuedBlobsWithinWithReader(ctx, dir, oids, maxQueuedCaptureBytes, reader)
 		if readErr != nil {
 			return Captured{}, readErr
 		}
@@ -310,14 +314,18 @@ func readQueuedBlobs(ctx context.Context, dir string, oids []string) (map[string
 }
 
 func readQueuedBlobsWithin(ctx context.Context, dir string, oids []string, budget int) (map[string][]byte, map[string]int, error) {
+	return readQueuedBlobsWithinWithReader(ctx, dir, oids, budget, execGitCommandReader{})
+}
+
+func readQueuedBlobsWithinWithReader(ctx context.Context, dir string, oids []string, budget int, reader GitCommandReader) (map[string][]byte, map[string]int, error) {
 	if len(oids) == 0 {
 		return map[string][]byte{}, map[string]int{}, nil
 	}
-	batchInput, sizesByOID, err := inspectQueuedBlobInventory(ctx, dir, oids, budget)
+	batchInput, sizesByOID, err := inspectQueuedBlobInventoryWithReader(ctx, dir, oids, budget, reader)
 	if err != nil {
 		return nil, nil, err
 	}
-	output, err := gitReadInput(ctx, dir, batchInput, "cat-file", "--batch")
+	output, err := reader.Read(ctx, dir, batchInput, "cat-file", "--batch")
 	if err != nil {
 		return nil, nil, err
 	}
@@ -331,12 +339,16 @@ func readQueuedBlobsWithin(ctx context.Context, dir string, oids []string, budge
 // inspectQueuedBlobInventory validates object identities and enforces the
 // aggregate immutable-capture budget before Git returns any blob contents.
 func inspectQueuedBlobInventory(ctx context.Context, dir string, oids []string, budget int) ([]byte, map[string]int, error) {
+	return inspectQueuedBlobInventoryWithReader(ctx, dir, oids, budget, execGitCommandReader{})
+}
+
+func inspectQueuedBlobInventoryWithReader(ctx context.Context, dir string, oids []string, budget int, reader GitCommandReader) ([]byte, map[string]int, error) {
 	input := make([]byte, 0, len(oids)*42)
 	for _, oid := range oids {
 		input = append(input, oid...)
 		input = append(input, '\n')
 	}
-	checked, err := gitReadInput(ctx, dir, input, "cat-file", "--batch-check=%(objectname) %(objecttype) %(objectsize)")
+	checked, err := reader.Read(ctx, dir, input, "cat-file", "--batch-check=%(objectname) %(objecttype) %(objectsize)")
 	if err != nil {
 		return nil, nil, err
 	}

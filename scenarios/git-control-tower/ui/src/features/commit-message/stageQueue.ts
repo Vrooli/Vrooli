@@ -21,7 +21,7 @@ export interface QueuedCommitTarget {
   snapshotDigest: string;
 }
 
-export type QueueCommitBlockReason = "awaiting_unstage" | "stale" | "stage_failed" | "partial_selection" | "not_head";
+export type QueueCommitBlockReason = "awaiting_unstage" | "stale" | "stage_failed" | "partial_selection" | "extra_staged_files" | "not_head";
 export type QueueCommitReadiness =
   | { ready: true; target: QueuedCommitTarget | null }
   | { ready: false; reason: QueueCommitBlockReason; selection: QueuedStageSelection };
@@ -163,6 +163,12 @@ export function inspectQueueCommitReadiness(queue: readonly QueuedStageSelection
     if (selection.state === "stage_failed") return { ready: false, reason: "stage_failed", selection };
     if (stagedCount !== selection.paths.length) return { ready: false, reason: "partial_selection", selection };
     if (index !== 0) return { ready: false, reason: "not_head", selection };
+    if (selection.state === "commit_pending" || selection.state === "staged") {
+      const tail = inspectStagedCommitPendingTail(queue.slice(1), selection.paths, staged, selection);
+      if (tail) return tail;
+    } else if (staged.size !== selection.paths.length) {
+      return { ready: false, reason: "extra_staged_files", selection };
+    }
     if (!selection.snapshotDigest || !["queued", "staged", "commit_pending"].includes(selection.state)) {
       return { ready: false, reason: "stage_failed", selection };
     }
@@ -171,12 +177,44 @@ export function inspectQueueCommitReadiness(queue: readonly QueuedStageSelection
   return { ready: true, target: null };
 }
 
+function inspectStagedCommitPendingTail(
+  tail: readonly QueuedStageSelection[],
+  headPaths: readonly string[],
+  staged: ReadonlySet<string>,
+  headSelection: QueuedStageSelection,
+): Extract<QueueCommitReadiness, { ready: false }> | undefined {
+  const head = new Set(headPaths);
+  const owned = new Set<string>();
+  for (const selection of tail) {
+    const stagedCount = selection.paths.reduce((count, path) => count + Number(staged.has(path)), 0);
+    if (stagedCount === 0) continue;
+    if (selection.state === "awaiting_unstage") return { ready: false, reason: "awaiting_unstage", selection };
+    if (selection.state === "stale") return { ready: false, reason: "stale", selection };
+    if (selection.state === "stage_failed") return { ready: false, reason: "stage_failed", selection };
+    if (stagedCount !== selection.paths.length) return { ready: false, reason: "partial_selection", selection };
+    if (!selection.snapshotDigest || !["queued", "staged"].includes(selection.state)) {
+      return { ready: false, reason: "stage_failed", selection };
+    }
+    for (const path of selection.paths) {
+      if (head.has(path) || owned.has(path)) return { ready: false, reason: "not_head", selection };
+      owned.add(path);
+    }
+  }
+  for (const path of staged) {
+    if (!head.has(path) && !owned.has(path)) {
+      return { ready: false, reason: "extra_staged_files", selection: headSelection };
+    }
+  }
+  return undefined;
+}
+
 export function queueCommitBlockMessage(reason: QueueCommitBlockReason) {
   switch (reason) {
     case "awaiting_unstage": return "Finish saving this queued selection before committing; some files are still staged."
     case "stale": return "A stale queued group overlaps the staged files. Keep the staged files and clear it, or remove the group."
     case "stage_failed": return "A queued group failed to stage. Retry staging or remove the group before committing."
     case "partial_selection": return "Only part of a queued group is staged. Stage the rest or remove the group before committing."
+    case "extra_staged_files": return "Other files are staged alongside this queued group. Unstage them or review the queued selection before committing."
     case "not_head": return "A later queued group overlaps the staged files. Stage it into this commit or review the group."
   }
 }
@@ -190,6 +228,14 @@ export function queuedSelectionAwaitingUnstage(queue: readonly QueuedStageSelect
 
 export function retireCommittedQueueHead(queue: readonly QueuedStageSelection[], committedSelectionId: string | null) {
   return committedSelectionId && queue[0]?.id === committedSelectionId ? queue.slice(1) : [...queue];
+}
+
+/** A precommitting head may stage the next disjoint immutable selection. */
+export function nextQueueStageSelection(queue: readonly QueuedStageSelection[]) {
+  const head = queue[0];
+  if (!head) return undefined;
+  if (head.state !== "commit_pending") return head;
+  return queue.slice(1).find(item => item.state === "queued" || item.state === "stage_failed");
 }
 
 export type StageQueueLock = <Result>(name: string, update: () => Result | Promise<Result>) => Promise<Result>;

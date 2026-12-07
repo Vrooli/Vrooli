@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 )
@@ -19,9 +20,15 @@ func (s *Server) logCommitAudit(repoDir string, req CommitRequest, result *Commi
 		Success:       result != nil && result.Success,
 	}
 	if err != nil {
-		auditEntry.Error = err.Error()
+		code, message := commitAuditFailure(err)
+		auditEntry.Error = message
+		auditEntry.Metadata = map[string]interface{}{"error_code": code}
 	} else if result != nil {
-		auditEntry.Error = commitAuditError(result)
+		code, message := commitAuditResult(result)
+		auditEntry.Error = message
+		if code != "" {
+			auditEntry.Metadata = map[string]interface{}{"error_code": code}
+		}
 		if result.Success {
 			auditEntry.CommitHash = result.Hash
 		}
@@ -33,15 +40,43 @@ func (s *Server) logCommitAudit(repoDir string, req CommitRequest, result *Commi
 	}()
 }
 
-// commitAuditError returns the error string for a failed commit result.
-func commitAuditError(result *CommitResponse) string {
-	if result.Success {
-		return ""
+func commitAuditResult(result *CommitResponse) (code, message string) {
+	if result == nil || result.Success {
+		return "", ""
 	}
 	if len(result.ValidationErrors) > 0 {
-		return strings.Join(result.ValidationErrors, "; ")
+		return "commit_validation_failed", strings.Join(result.ValidationErrors, "; ")
 	}
-	return result.Error
+	if result.Precommit != nil {
+		switch result.Precommit.Status {
+		case "failed":
+			return "precommit_failed", "Configured precommit check failed."
+		case "timeout":
+			return "precommit_timeout", "Configured precommit check timed out."
+		case "incomplete":
+			return "precommit_incomplete", "Configured precommit check did not produce a complete result."
+		case "cancelled":
+			return "precommit_cancelled", "Configured precommit check was cancelled."
+		default:
+			return "candidate_security_failed", "The staged candidate security check did not pass."
+		}
+	}
+	return "commit_refused", "Commit was refused before a confirmed Git outcome."
+}
+
+func commitAuditFailure(err error) (code, message string) {
+	switch {
+	case errors.Is(err, ErrCommitTreeMismatch):
+		return "commit_tree_mismatch", "Git committed a tree that differs from the reviewed candidate; inspect history before retrying."
+	case errors.Is(err, ErrCommitOutcomeUnknown):
+		return "commit_outcome_unknown", "Commit outcome is unknown; inspect repository history before retrying."
+	case errors.Is(err, ErrCommitAttemptConflict):
+		return "duplicate_commit_attempt_refused", "An attempt with this authorization already exists; inspect its status before retrying."
+	case errors.Is(err, ErrCommitAttemptPersistence):
+		return "commit_attempt_persistence_failed", "Could not durably record this attempt; this request did not start a new Git mutation."
+	default:
+		return "commit_preparation_failed", "Commit preparation failed before a confirmed Git outcome."
+	}
 }
 
 // notifyCommitToSandbox fires a background notification to workspace-sandbox about committed files.

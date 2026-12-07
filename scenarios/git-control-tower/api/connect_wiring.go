@@ -28,6 +28,7 @@ import (
 	reviewconnect "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/review/review_v1connect"
 	scenariosconnect "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/scenarios/scenarios_v1connect"
 	source_distributionsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/source_distributions/source_distributions_v1connect"
+	source_mirrorconnect "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/source_mirror/source_mirror_v1connect"
 	tidinessconnect "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/tidiness/tidiness_v1connect"
 	visualcapturesconnect "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/visual_captures/visual_captures_v1connect"
 )
@@ -48,11 +49,11 @@ func (g gctGitRunner) Run(ctx context.Context, repoDir string, args ...string) (
 	return exec.CommandContext(ctx, bin, full...).CombinedOutput()
 }
 
-// newWorktreeInspector builds a fresh worktree.Inspector wired to the
-// production GitRunner adapter. Used both by mountConnectHandlers and
-// by the typed BranchService list handler for worktree-aware enrichment.
-func newWorktreeInspector() worktreeD.Inspector {
-	return worktreeD.NewGitInspector(gctGitRunner{gitPath: "git"})
+func (s *Server) worktreeInspector() worktreeD.Inspector {
+	if s == nil {
+		return nil
+	}
+	return s.worktrees
 }
 
 // mountConnectHandlers registers WorktreeService and RepoService Connect
@@ -64,6 +65,7 @@ func newWorktreeInspector() worktreeD.Inspector {
 func (s *Server) mountConnectHandlers() {
 	runner := gctGitRunner{gitPath: "git"}
 	inspector := worktreeD.NewGitInspector(runner)
+	s.worktrees = inspector
 	mutator := worktreeD.NewGitMutator(runner)
 
 	worktreeSvc := worktreeD.NewService(inspector, mutator)
@@ -128,6 +130,7 @@ func (s *Server) mountConnectHandlers() {
 		StageFiles:                    s.stageFilesConnect,
 		UnstageFiles:                  s.unstageFilesConnect,
 		CreateCommit:                  s.createCommitConnect,
+		GetCommitAttempt:              s.getCommitAttemptConnect,
 		ListCredentials:               s.listCredentialsConnect,
 		SaveCredential:                s.saveCredentialConnect,
 		DeleteCredential:              s.deleteCredentialConnect,
@@ -170,6 +173,7 @@ func (s *Server) mountConnectHandlers() {
 	// handler-managed human intent (see policygate.HandlerManagedIntentProcedures).
 	proposalsPath, proposalsHandler := proposalsconnect.NewProposalServiceHandler(proposalConnectServer{server: s}, policyOpt)
 	sourceDistributionsPath, sourceDistributionsHandler := source_distributionsconnect.NewSourceDistributionServiceHandler(sourceDistributionConnectServer{server: s}, policyOpt)
+	sourceMirrorPath, sourceMirrorHandler := source_mirrorconnect.NewSourceMirrorServiceHandler(&sourceMirrorConnectServer{server: s}, policyOpt)
 	tidinessPath, tidinessHandler := tidinessconnect.NewTidinessServiceHandler(tidinessConnectServer{server: s}, policyOpt)
 	agentReadsPath, agentReadsHandler := agentreadsconnect.NewAgentReadServiceHandler(agentReadConnectServer{server: s}, policyOpt)
 	integrationPath, integrationHandler := integrationconnect.NewIntegrationServiceHandler(integrationConnectServer{server: s}, policyOpt)
@@ -196,6 +200,7 @@ func (s *Server) mountConnectHandlers() {
 		connectx.ServiceMount{Path: reviewPath, Handler: reviewHandler},
 		connectx.ServiceMount{Path: proposalsPath, Handler: proposalsHandler},
 		connectx.ServiceMount{Path: sourceDistributionsPath, Handler: sourceDistributionsHandler},
+		connectx.ServiceMount{Path: sourceMirrorPath, Handler: sourceMirrorHandler},
 		connectx.ServiceMount{Path: tidinessPath, Handler: tidinessHandler},
 		connectx.ServiceMount{Path: agentReadsPath, Handler: agentReadsHandler},
 		connectx.ServiceMount{Path: integrationPath, Handler: integrationHandler},

@@ -44,9 +44,9 @@ func (s *Service) FinalizeQueuedSelection(ctx context.Context, repo, dir string,
 	}
 	var applicable bool
 	if entry.State == reviewjobs.WorktreeQueueAwaitingUnstage && entry.SelectionSource == int32(v1.WorktreeSelectionSource_WORKTREE_SELECTION_SOURCE_HEAD_TO_INDEX) {
-		applicable, err = WorktreeSelectionUnstagedApplicable(ctx, dir, input.Snapshot)
+		applicable, err = worktreeSelectionUnstagedApplicableWithReader(ctx, dir, input.Snapshot, s.gitCommandReader())
 	} else {
-		applicable, err = WorktreeSelectionApplicable(ctx, dir, input.Snapshot)
+		applicable, err = worktreeSelectionApplicableWithReader(ctx, dir, input.Snapshot, true, s.gitCommandReader())
 	}
 	if err != nil {
 		return nil, err
@@ -87,7 +87,7 @@ func (s *Service) StartQueuedSelection(ctx context.Context, repo, dir string, re
 	if err != nil {
 		return nil, err
 	}
-	applicable, err := WorktreeSelectionApplicable(ctx, dir, input.Snapshot)
+	applicable, err := worktreeSelectionApplicableWithReader(ctx, dir, input.Snapshot, true, s.gitCommandReader())
 	if err != nil {
 		return nil, err
 	}

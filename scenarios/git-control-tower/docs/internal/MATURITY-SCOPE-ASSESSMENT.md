@@ -116,18 +116,20 @@ current behavior limits, not a general status-response byte limit: status has
 no aggregate pagination or truncation contract. A 4 MiB per-file content limit
 does not cap annotation or JSON expansion, nor the total status response.
 
-The reproducible owner benchmark is
-[`repo_status_scale_benchmark_test.go`](../../api/repo_status_scale_benchmark_test.go).
-It builds disposable 256- and 4,096-tracked-file repositories (one quarter
-modified, plus one quarter as untracked), runs the actual status assembler and
-one-file diff service, and records JSON bytes. Ten one-operation repetitions
-are reported; p50 is the median, and p95 uses nearest-rank (the maximum for ten
-samples). Run with:
+The current no-Git pagination benchmark is
+[`repo_status_synthetic_benchmark_test.go`](../../api/repo_status_synthetic_benchmark_test.go).
+It builds in-memory status responses at three sizes and measures fresh page
+projection and cached continuation. It does not measure Git status discovery
+or diff service latency. Run with:
 
 ```sh
-go -C scenarios/git-control-tower/api test . -run '^$' -bench '^BenchmarkRepoStatusScale' -benchtime=1x -count=10
-GCT_BENCH_REAL_REPO=/absolute/path/to/checkout go -C scenarios/git-control-tower/api test . -run '^$' -bench '^BenchmarkRepoStatusRealWorktree' -benchtime=1x -count=10
+GOWORK=off go -C scenarios/git-control-tower/api test . -run '^$' -bench '^BenchmarkRepoStatusPagingSynthetic' -benchtime=1x
 ```
+
+The following status-assembler and real-worktree measurements are historical
+receipts from an earlier harness. That harness has been removed because it
+created Git repositories or invoked Git on a selected checkout; reproduce them
+only after a separately admitted, no-Git fixture strategy exists.
 
 Environment for the recorded run: Linux/amd64, AMD Ryzen 9 7950X, Go 1.26.0,
 Git 2.43.0, local NVMe filesystem. Synthetic results after the bounded
@@ -231,9 +233,9 @@ and 32/32 vs 32/1. Traversal p50/p95 (ms) was 450.15/508.8 vs 293.0/400.0,
 serialized bytes (fresh/cached) were 245,896/246,505, 983,952/987,012, and
 1,968,008/1,974,289; maximum page bytes were 67,391/67,594, 67,393/67,597,
 and 67,394/67,596. Cached resident bytes were 818,434, 3,269,894 and
-6,538,498, below the 64 MiB / 128-entry cap. The harness is reusable with
-`GOWORK=off go -C scenarios/git-control-tower/api test . -run '^$' -bench '^BenchmarkRepoStatusPageMatrix/tracked_<SIZE>$' -benchtime=1x -count=<N>`
-using sizes `4096,16384,32768` and counts `10,5,3`. Per-sample receipts:
+6,538,498, below the 64 MiB / 128-entry cap. These are historical measurements
+from the retired Git-backed harness and cannot be reproduced by the current
+no-Git benchmark. Per-sample receipts:
 `evidence/pt2-gct-status-matrix-{4096,16384,32768}.log`.
 
 Browser consumer proof runs production `fetchRepoStatus` in Chrome through Vite
@@ -307,10 +309,10 @@ source pointer from this fallback.
 The prepared-status serializer/client aggregation run at page size 256 produced
 8 pages, 240,366 B and 36.76 ms. This is not end-to-end latency. Neither that
 run nor the old single-response measurement is an apples-to-apples comparison
-with the paired continuation benchmark. Reproduce the paired result with:
+with the current synthetic projection/cache benchmark. Run that benchmark with:
 
 ```sh
-GOWORK=off go -C scenarios/git-control-tower/api test . -run '^$' -bench '^BenchmarkRepoStatusScale/files_4096/status_page_comparable_pair$' -benchtime=1x -count=10
+GOWORK=off go -C scenarios/git-control-tower/api test . -run '^$' -bench '^BenchmarkRepoStatusPagingSynthetic' -benchtime=1x
 ```
 
 The corresponding owner regressions cover content changes within the same

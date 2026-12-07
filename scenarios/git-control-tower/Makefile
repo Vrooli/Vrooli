@@ -14,7 +14,7 @@
 # This Makefile is a thin wrapper. All user-facing output (status, banners,
 # colors) is owned by the `vrooli scenario` CLI itself.
 
-.PHONY: help start run stop restart test logs status clean build dev fmt fmt-go fmt-ui lint lint-go lint-ui check setup open
+.PHONY: help start run stop restart test safety-admission logs status clean build dev fmt fmt-go fmt-ui lint lint-go lint-ui check setup open
 
 .DEFAULT_GOAL := help
 
@@ -47,8 +47,11 @@ stop: ## Stop the scenario
 restart: ## Restart the scenario
 	@vrooli scenario restart "$(SCENARIO_NAME)"
 
-test: ## Run scenario tests
+test: safety-admission ## Run scenario tests after the no-live-Git admission gate
 	@vrooli scenario test "$(SCENARIO_NAME)"
+
+safety-admission: ## Reject API and CLI Go test sources that can reach live Git
+	@cd api && GOCACHE=/tmp/gct-go-build-cache GOTMPDIR=/tmp go test . -run '^TestSafetyAdmissionGate$$' -count=1
 
 logs: ## Show scenario logs
 	@vrooli scenario logs "$(SCENARIO_NAME)" --tail 50

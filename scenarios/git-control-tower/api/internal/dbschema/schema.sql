@@ -77,6 +77,27 @@ CREATE TABLE IF NOT EXISTS git_commit_check_runs (
 CREATE INDEX IF NOT EXISTS idx_commit_check_runs_repo_hash ON git_commit_check_runs(repo_path, commit_hash);
 CREATE INDEX IF NOT EXISTS idx_commit_check_runs_repo_created ON git_commit_check_runs(repo_path, created_at DESC);
 
+-- A commit attempt records the candidate and the terminal result of one
+-- human-authorized Git mutation. Diagnostics are stable categories and safe
+-- summaries; raw hook/Git output and message text are never stored here.
+CREATE TABLE IF NOT EXISTS git_commit_attempts (
+    intent_id TEXT PRIMARY KEY,
+    repository TEXT NOT NULL,
+    base_head TEXT NOT NULL DEFAULT '',
+    candidate_tree TEXT NOT NULL,
+    message_digest TEXT NOT NULL,
+    amend INTEGER NOT NULL DEFAULT 0,
+    state TEXT NOT NULL,
+    commit_hash TEXT NOT NULL DEFAULT '',
+    error_code TEXT NOT NULL DEFAULT '',
+    failure_stage TEXT NOT NULL DEFAULT '',
+    safe_summary TEXT NOT NULL DEFAULT '',
+    mutation_ms INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_commit_attempt_repo_updated ON git_commit_attempts(repository, updated_at DESC);
+
 -- Candidate checks are durable, candidate-bound work. A row in `running`
 -- state without a live owner is incomplete and must be restarted, never read
 -- as a passing result.
@@ -111,3 +132,32 @@ CREATE TABLE IF NOT EXISTS git_mutation_intents (
 );
 CREATE INDEX IF NOT EXISTS idx_mutation_intents_expiry ON git_mutation_intents(expires_at);
 CREATE INDEX IF NOT EXISTS idx_mutation_intents_principal ON git_mutation_intents(principal_id, issued_at DESC);
+
+-- Source mirror operations contain only review metadata and receipts. Artifact
+-- bytes remain owned by source-ramp and private staging snapshots are ephemeral.
+CREATE TABLE IF NOT EXISTS git_source_mirror_operations (
+    operation_id TEXT PRIMARY KEY,
+    distribution_id TEXT NOT NULL,
+    repository_id TEXT NOT NULL,
+    target_identity TEXT NOT NULL,
+    destination_prefix TEXT NOT NULL,
+    plan_json TEXT NOT NULL,
+    unresolved_json TEXT NOT NULL DEFAULT '[]',
+    runtime_json TEXT NOT NULL DEFAULT '[]',
+    artifact_digest TEXT NOT NULL,
+    source_scenario TEXT NOT NULL DEFAULT '',
+    source_digest TEXT NOT NULL DEFAULT '',
+    closure_digest TEXT NOT NULL DEFAULT '',
+    recipe_digest TEXT NOT NULL DEFAULT '',
+    policy_digest TEXT NOT NULL DEFAULT '',
+    artifact_id TEXT NOT NULL DEFAULT '',
+    approval_digest TEXT NOT NULL DEFAULT '',
+    state TEXT NOT NULL,
+    manifest_digest TEXT NOT NULL DEFAULT '',
+    applied_paths_json TEXT NOT NULL DEFAULT '[]',
+    error_category TEXT NOT NULL DEFAULT '',
+    safe_error TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_source_mirror_repo_updated ON git_source_mirror_operations(repository_id, updated_at DESC);

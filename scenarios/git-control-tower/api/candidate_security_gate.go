@@ -24,12 +24,21 @@ func scanStagedCandidate(ctx context.Context, git GitRunner, repoDir string, sca
 	if git == nil {
 		return incomplete("Git index reader is unavailable")
 	}
+	treeBefore, err := git.WriteTree(ctx, repoDir)
+	if err != nil {
+		return incomplete("candidate tree could not be captured")
+	}
 	files, err := git.ReadStagedCandidate(ctx, repoDir)
 	if err != nil {
 		return incomplete("exact staged content could not be read")
 	}
 	if len(files) == 0 {
+		treeAfter, err := git.WriteTree(ctx, repoDir)
+		if err != nil || treeAfter != treeBefore {
+			return incomplete("candidate changed while coverage was being established")
+		}
 		result.Status = "passed"
+		result.receiptTree = treeBefore
 		result.Summary = "No changed staged content required a secret scan"
 		return result
 	}
@@ -37,6 +46,10 @@ func scanStagedCandidate(ctx context.Context, git GitRunner, repoDir string, sca
 		return incomplete("security scanner is unavailable")
 	}
 	scan, err := scanner.Scan(ctx, files)
+	treeAfter, treeErr := git.WriteTree(ctx, repoDir)
+	if treeErr != nil || treeAfter != treeBefore {
+		return incomplete("candidate changed while security scanning was in progress")
+	}
 	if err != nil || !scan.Complete {
 		if scan.FixtureOnly {
 			return incomplete("fixture benign provider rejected a non-allowlisted candidate")
@@ -45,6 +58,7 @@ func scanStagedCandidate(ctx context.Context, git GitRunner, repoDir string, sca
 	}
 	if len(scan.Findings) == 0 {
 		result.Status = "passed"
+		result.receiptTree = treeBefore
 		if scan.FixtureOnly {
 			result.Summary = "Fixture-only benign provider passed; this is not staged-secret coverage or later-index revalidation"
 		} else {

@@ -677,8 +677,11 @@ func TestFixtureIgnoresAmbientGitIndex(t *testing.T) {
 	if _, err := os.Stat(index); !os.IsNotExist(err) {
 		t.Fatalf("fixture touched external index: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(fixture.dir, ".git", "index")); err != nil {
-		t.Fatal(err)
+	if _, err := os.Stat(filepath.Join(fixture.dir, ".git")); !os.IsNotExist(err) {
+		t.Fatalf("synthetic fixture created Git metadata: %v", err)
+	}
+	if len(fixture.index) == 0 {
+		t.Fatal("synthetic fixture did not retain its modeled index")
 	}
 }
 
