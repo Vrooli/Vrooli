@@ -154,11 +154,7 @@ func TestAttemptSendIntentSurvivesSQLiteRoundTripWithoutUpgradingLegacy(t *testi
 	manager := AttemptManager{Attempts: NewSQLiteAttempts(db), Vault: vault, Profiles: &fixtureProfiles{profile: Profile{Kind: DesktopClient, ClientID: "client", RedirectURI: "http://127.0.0.1:4444/callback"}}, Now: func() time.Time { return now }}
 	for _, send := range []bool{false, true} {
 		var result StartResult
-		if send {
-			result, err = manager.StartWithSend(context.Background(), "owner", "profile")
-		} else {
-			result, err = manager.Start(context.Background(), "owner", "profile")
-		}
+		result, err = manager.StartWithPermissions(context.Background(), "owner", "profile", send, false, false)
 		if err != nil {
 			t.Fatal(err)
 		}

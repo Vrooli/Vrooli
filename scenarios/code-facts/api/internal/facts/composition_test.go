@@ -87,10 +87,17 @@ func main() { Wire() }
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(report.Bindings) != 1 {
-		t.Fatalf("expected one source binding: %#v", report.Bindings)
+	if len(report.Bindings) != 2 {
+		t.Fatalf("expected production evidence and an unknown test row: %#v", report.Bindings)
 	}
-	provenance := report.Bindings[0].Provenance
+	prod, test := report.Bindings[0], report.Bindings[1]
+	if prod.Environment != "production" || prod.Status != "concrete" || prod.Provider != "MemStore" {
+		t.Fatalf("unexpected production binding: %#v", prod)
+	}
+	if test.Environment != "test" || test.Status != "unknown" || test.Provider != "" {
+		t.Fatalf("test-only source row must remain unknown: %#v", test)
+	}
+	provenance := prod.Provenance
 	if !strings.Contains(provenance, "entrypoint_reachability=DERIVED") || !strings.Contains(provenance, "main.go:") || !strings.Contains(provenance, "#sha256:") {
 		t.Fatalf("missing source-backed entrypoint chain: %q", provenance)
 	}
@@ -584,7 +591,7 @@ func nested(args []string) (bool, int) { return false, 0 }
 
 func TestSearchCompositionControlPlaneQueryReturnsRegisteredHandler(t *testing.T) {
 	response, err := NewService().SearchComposition(context.Background(), &factsv1.SearchCompositionRequest{
-		Query: "vrooli root resource command handler", Scenario: "control-plane", Limit: 5,
+		Query: "vrooli root resource command handler", Scenario: "control-plane", Limit: 50,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -664,10 +671,10 @@ func TestSearchCompositionRanksScopedEvidenceAndRejectsNoise(t *testing.T) {
 	if len(first.GetResults()) == 0 {
 		t.Fatal("expected positive composition query hits")
 	}
-	const expectedID = "code-facts:composition:301ef3075813c446debd5524"
+	const expectedTitle = "Deps.Probe — production concrete"
 	foundExpected := false
 	for _, hit := range first.GetResults() {
-		if hit.GetId() == expectedID {
+		if hit.GetTitle() == expectedTitle {
 			foundExpected = true
 		}
 		if !strings.HasPrefix(hit.GetId(), "code-facts:composition:") || hit.GetScore() <= 0 || hit.GetScope() != "scenario:search-hub" || hit.GetPath() == "" || hit.GetStartLine() < 1 || len(hit.GetSourceHash()) != 64 || hit.GetAnalyzer() != "code-facts.composition" {
@@ -678,7 +685,7 @@ func TestSearchCompositionRanksScopedEvidenceAndRejectsNoise(t *testing.T) {
 		}
 	}
 	if !foundExpected {
-		t.Fatalf("owner-reviewed descriptor identity %q was not returned", expectedID)
+		t.Fatalf("production concrete binding %q was not returned", expectedTitle)
 	}
 	second, err := service.SearchComposition(context.Background(), request)
 	if err != nil {

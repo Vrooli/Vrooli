@@ -556,6 +556,7 @@ func (s *Service) analyze(ctx context.Context, target *factsv1.TargetContext, un
 	var evidence []*factsv1.Evidence
 	var graphHashes []string
 	var graphs []*factsv1.LanguageGraph
+	reuseSourceHash := reusableSourceFingerprintUnit(target, units)
 	for _, unit := range units {
 		if unit.GetStatus() != factsv1.EvidenceStatus_EVIDENCE_STATUS_PROVEN {
 			warnings = append(warnings, providerWarning("code-facts.analyzer-broker", unit.GetLanguage()+"_unsupported", firstUnitMessage(unit), factsv1.EvidenceStatus_EVIDENCE_STATUS_UNSUPPORTED))
@@ -579,7 +580,13 @@ func (s *Service) analyze(ctx context.Context, target *factsv1.TargetContext, un
 		// Graph entries are scoped to one parse unit. A fleet/report-wide source
 		// hash would invalidate every language surface when one file changes,
 		// defeating the cache's purpose for incremental edits.
-		unitSourceHash, unitConfigHash := sourceFingerprintForUnit(unit)
+		unitSourceHash := sourceHash
+		var unitConfigHash string
+		if unit != reuseSourceHash {
+			unitSourceHash, unitConfigHash = sourceFingerprintForUnit(unit)
+		} else {
+			unitConfigHash = sourceConfigFingerprintForUnit(unit)
+		}
 		extractionProfile := providerExtractionProfile(provider, include)
 		graphPlan := graphCachePlan(target, unit, provider, extractionProfile, unitSourceHash, unitConfigHash)
 		var result *factsv1.LanguageGraph
@@ -665,7 +672,11 @@ func (s *Service) analyze(ctx context.Context, target *factsv1.TargetContext, un
 			})
 		}
 		if includeGraphs {
-			graph := proto.Clone(result).(*factsv1.LanguageGraph)
+			graph := result
+			if !graphCacheHit {
+				// A graph-flight result may be shared with concurrent waiters.
+				graph = proto.Clone(result).(*factsv1.LanguageGraph)
+			}
 			graph.ParseUnit = proto.Clone(unit).(*factsv1.ParseUnit)
 			state := "miss"
 			reason := "shared language graph from Code Facts provider cache"

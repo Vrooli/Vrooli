@@ -365,6 +365,41 @@ func TestSelectionAllowsNonCommercialModelForNormalUse(t *testing.T) {
 	}
 }
 
+// A user-imported model carries no shared rights facts, so the evaluator cannot
+// decode a record for it. That must not block normal local use of operator-owned
+// weights (the same stance RequireLocalUsePermitted takes), while every use
+// beyond local inference still fails closed without a record.
+func TestUserImportedModelWithoutRightsRecordIsAllowedForLocalInferenceOnly(t *testing.T) {
+	// An evaluator that fails on an absent record, as the shared adapter does
+	// ("unexpected end of JSON input"), proves the bypass happens before it.
+	failing := func(context.Context, json.RawMessage, string) (RightsDecision, error) {
+		return RightsDecision{Status: "unknown", Reason: "model_rights_facts_are_invalid"}, errors.New("unexpected end of JSON input")
+	}
+	model := Model{
+		ID:               "imported-sd15",
+		CapabilityLabels: CapabilityLabels{Provenance: ProvenanceUserImported, CommercialUse: CommercialUseConditional},
+	}
+	decision, err := EvaluateCurrentModelRights(context.Background(), failing, model, RightsUseLocalInference)
+	if err != nil {
+		t.Fatalf("local inference for an imported model without rights facts = %v, want allowed", err)
+	}
+	if decision.Status != "allowed" || !strings.Contains(decision.Reason, "user_imported_model_without_shared_rights_record") {
+		t.Fatalf("imported model local-use decision = %+v, want explicit user-imported allow", decision)
+	}
+	for _, use := range []string{RightsUseMonetizedUse, RightsUseHostedInference, RightsUseRedistributeWeights} {
+		if leaked, _ := EvaluateCurrentModelRights(context.Background(), failing, model, use); leaked.Status == "allowed" {
+			t.Fatalf("user-imported bypass leaked to %s: %+v", use, leaked)
+		}
+	}
+
+	// A record that does exist still decides every use, including local use.
+	recorded := model
+	recorded.Rights = json.RawMessage(`{"artifact_id":"imported-sd15"}`)
+	if _, err := EvaluateCurrentModelRights(context.Background(), failing, recorded, RightsUseLocalInference); err == nil {
+		t.Fatal("a model with a rights record must still go through the evaluator")
+	}
+}
+
 // Under the operator's standing normal-use answer every enabled local seed model
 // is allowed for local inference whatever its license class, and none of them is
 // allowed for monetized use, hosted inference or redistribution unless its own

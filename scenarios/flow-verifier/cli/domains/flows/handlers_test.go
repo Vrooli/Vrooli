@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"path/filepath"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -20,12 +21,14 @@ import (
 
 type fakeService struct {
 	listResp     *flowsv1.ListFlowsResponse
+	listInputs   []*flowsv1.ListFlowsRequest
 	explainResp  *flowsv1.ExplainFlowResponse
 	createErr    error
 	createInputs []*flowsv1.CreateFlowRequest
 }
 
-func (f *fakeService) ListFlows(context.Context, *connect.Request[flowsv1.ListFlowsRequest]) (*connect.Response[flowsv1.ListFlowsResponse], error) {
+func (f *fakeService) ListFlows(_ context.Context, req *connect.Request[flowsv1.ListFlowsRequest]) (*connect.Response[flowsv1.ListFlowsResponse], error) {
+	f.listInputs = append(f.listInputs, req.Msg)
 	if f.listResp == nil {
 		f.listResp = &flowsv1.ListFlowsResponse{}
 	}
@@ -87,6 +90,22 @@ func TestFlowsList_RendersResults(t *testing.T) {
 	require.NoError(t, h.list(ctx))
 	require.Contains(t, out.String(), "Found 1 flow(s)")
 	require.Contains(t, out.String(), "a/b/flow.json")
+	wantRoot, err := filepath.Abs(".")
+	require.NoError(t, err)
+	require.Len(t, svc.listInputs, 1)
+	require.Equal(t, wantRoot, svc.listInputs[0].Root)
+}
+
+func TestFlowsListLeavesEmptyRootForAggregateListing(t *testing.T) {
+	svc := &fakeService{}
+	core := clitest.NewTestApp(t, connectAPI(t, svc))
+	h := newHandlers(core)
+	schema := cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "root"}, {Name: "kind"}}}
+	ctx, _ := cliapptest.NewCapturedRunContext(core, schema, cliapptest.TestRunContextOptions{})
+
+	require.NoError(t, h.list(ctx))
+	require.Len(t, svc.listInputs, 1)
+	require.Empty(t, svc.listInputs[0].Root)
 }
 
 func TestFlowsExplain_RendersReport(t *testing.T) {

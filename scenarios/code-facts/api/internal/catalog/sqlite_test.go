@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -178,6 +179,111 @@ func TestSQLiteRepositoryUsesStableKeysetPages(t *testing.T) {
 	}
 	if _, err := repository.PageFiles(ctx, "g", "not base64!", 2); err == nil {
 		t.Fatal("invalid token must fail closed")
+	}
+}
+
+func TestSQLiteRepositoryPagesFilesUnderPathAndUsesPathIndex(t *testing.T) {
+	ctx := context.Background()
+	db := openCatalogDB(t)
+	if err := Migrate(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	repository := NewSQLiteRepository(db, fixedClock{value: time.Unix(100, 0)})
+	if err := repository.BeginGeneration(ctx, Generation{ID: "g", Policy: "v1"}); err != nil {
+		t.Fatal(err)
+	}
+	paths := []string{"internal", "internal/a.go", "internal/sub/b.go", "internal0/not-child.go", "internal-tools/not-child.go", "internal.go"}
+	files := make([]SourceFile, 0, len(paths))
+	for _, path := range paths {
+		files = append(files, fixtureSource(path))
+	}
+	for i := 0; i < 1200; i++ {
+		files = append(files, fixtureSource(fmt.Sprintf("internal0/unrelated-%04d.go", i)))
+	}
+	if err := repository.UpsertFiles(ctx, "g", files); err != nil {
+		t.Fatal(err)
+	}
+	first, err := repository.PageFilesUnder(ctx, "g", "internal\\", "", 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(first.Files) != 2 || first.Files[0].Path != "internal" || first.Files[1].Path != "internal/a.go" || first.NextToken == "" {
+		t.Fatalf("unexpected first scoped page: %+v", first)
+	}
+	second, err := repository.PageFilesUnder(ctx, "g", "internal", first.NextToken, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(second.Files) != 1 || second.Files[0].Path != "internal/sub/b.go" || second.NextToken != "" {
+		t.Fatalf("unexpected second scoped page: %+v", second)
+	}
+	allPages, allRows, err := countCatalogPages(ctx, repository.PageFiles, "g", 128)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scopedPages, scopedRows, err := countCatalogPages(ctx, func(ctx context.Context, generation, token string, limit int) (Page, error) {
+		return repository.PageFilesUnder(ctx, generation, "internal", token, limit)
+	}, "g", 128)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if allPages != 10 || allRows != 1206 || scopedPages != 1 || scopedRows != 3 {
+		t.Fatalf("catalog scan pages/rows: all=%d/%d scoped=%d/%d", allPages, allRows, scopedPages, scopedRows)
+	}
+	t.Logf("catalog scan pages/rows: all=%d/%d scoped=%d/%d", allPages, allRows, scopedPages, scopedRows)
+
+	rows, err := db.QueryContext(ctx, `EXPLAIN QUERY PLAN
+SELECT id, path, language, role, scope, authority, owner, content_hash,
+       size_bytes, mod_time_unix_nano, searchable
+FROM (
+    SELECT id, path, language, role, scope, authority, owner, content_hash,
+           size_bytes, mod_time_unix_nano, searchable
+    FROM code_facts_source_files
+    WHERE generation_id = ? AND path = ? AND path > ?
+    UNION ALL
+    SELECT id, path, language, role, scope, authority, owner, content_hash,
+           size_bytes, mod_time_unix_nano, searchable
+    FROM code_facts_source_files
+    WHERE generation_id = ? AND path > ? AND path >= ? AND path < ?
+)
+ORDER BY path
+LIMIT ?`, "g", "internal", "", "g", "", "internal/", "internal0", 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var details []string
+	for rows.Next() {
+		var id, parent, unused int
+		var detail string
+		if err := rows.Scan(&id, &parent, &unused, &detail); err != nil {
+			t.Fatal(err)
+		}
+		details = append(details, detail)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	plan := strings.Join(details, "\n")
+	t.Logf("scoped query plan:\n%s", plan)
+	if strings.Count(plan, "SEARCH code_facts_source_files USING INDEX") != 2 || !strings.Contains(plan, "path=?") || !strings.Contains(plan, "path<?") {
+		t.Fatalf("scoped page must seek the exact target and bounded descendant range using the path index, got plan:\n%s", plan)
+	}
+}
+
+func countCatalogPages(ctx context.Context, page func(context.Context, string, string, int) (Page, error), generation string, limit int) (int, int, error) {
+	pages, rows := 0, 0
+	for token := ""; ; {
+		result, err := page(ctx, generation, token, limit)
+		if err != nil {
+			return pages, rows, err
+		}
+		pages++
+		rows += len(result.Files)
+		if result.NextToken == "" {
+			return pages, rows, nil
+		}
+		token = result.NextToken
 	}
 }
 

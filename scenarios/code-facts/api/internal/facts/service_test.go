@@ -2622,6 +2622,57 @@ func TestDescribeRetainsAllSurfacesWhileDerivedCacheWriterIsBusy(t *testing.T) {
 	}
 }
 
+type cacheHitGraphObserver struct {
+	CacheRepository
+	lastHit *factsv1.LanguageGraph
+}
+
+func (c *cacheHitGraphObserver) GetGraph(ctx context.Context, key string) (*factsv1.LanguageGraph, *cacheEntry, bool, error) {
+	graph, entry, ok, err := c.CacheRepository.GetGraph(ctx, key)
+	if ok {
+		c.lastHit = graph
+	}
+	return graph, entry, ok, err
+}
+
+func TestDescribeGraphCacheHitUsesOwnedResultWithoutCloning(t *testing.T) {
+	ctx := context.Background()
+	_, root := writeScenarioFixture(t, "graph-cache-hit-owner")
+	writeFile(t, filepath.Join(root, "api", "main.go"), "package main\n")
+	provider := &countingProvider{fakeProvider: fakeProvider{
+		language: "go", analyzer: "go-code-graph", result: cacheTestGraph("cache-hit-owner"),
+	}}
+	cache := &cacheHitGraphObserver{CacheRepository: NewMemoryCacheRepository()}
+	svc := NewService(WithBroker(NewBroker(provider)), WithCacheRepository(cache))
+	request := &factsv1.DescribeCodeFactsRequest{
+		Target:        &factsv1.CodeTarget{Kind: factsv1.TargetKind_TARGET_KIND_PATH, Path: filepath.Join(root, "api")},
+		Include:       []factsv1.FactFamily{factsv1.FactFamily_FACT_FAMILY_UNSPECIFIED},
+		IncludeGraphs: true,
+		UseCache:      true,
+	}
+
+	first, err := svc.Describe(ctx, request)
+	if err != nil || len(first.GetGraphs()) != 1 {
+		t.Fatalf("initial graph extraction: graphs=%d err=%v", len(first.GetGraphs()), err)
+	}
+	if first.GetGraphs()[0] == provider.result {
+		t.Fatal("graph-flight result was shared with the response instead of cloned")
+	}
+	first.GetGraphs()[0].GetGraph().GetNodes()[0].Path = "caller-mutation"
+
+	second, err := svc.Describe(ctx, request)
+	if err != nil || len(second.GetGraphs()) != 1 {
+		t.Fatalf("cached graph read: graphs=%d err=%v", len(second.GetGraphs()), err)
+	}
+	graph := second.GetGraphs()[0]
+	if provider.calls != 1 || graph != cache.lastHit {
+		t.Fatalf("provider calls=%d, response graph equals owned cache result=%v; want one extraction and direct cache result", provider.calls, graph == cache.lastHit)
+	}
+	if graph.GetGraph().GetNodes()[0].GetPath() != "" || graph.GetParseUnit().GetRootPath() != filepath.Join(root, "api") || graph.GetCache().GetState() != "hit" {
+		t.Fatalf("cached graph lost its payload or request metadata: %v", graph)
+	}
+}
+
 func TestDescribeRetainsExtractedGraphWhileDerivedCacheWriterIsBusy(t *testing.T) {
 	ctx := context.Background()
 	repo, root := writeScenarioFixture(t, "graph-contention")

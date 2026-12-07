@@ -2,15 +2,19 @@
 // write must leave behind, and how much of the disk a job may ask the shared
 // host ledger to hold.
 //
-// The shared capacity ledger enforces a host-wide minimum floor on every
-// ordinary disk job (120 GiB, which it refuses to lower outside tests). Image
-// Tools therefore asks for exactly the host minimum by default and never a
-// private, larger number: a job is refused only when the host's own policy
-// refuses it. An operator who wants more headroom raises it with
-// IMAGE_TOOLS_DISK_FLOOR. Writes that are genuinely small (at most the ledger's
-// small-write bound) use the ledger's small-write class and its far lower
-// floor, so a 5 MB import is never refused for a promise made to a 40 GB
-// download.
+// The install-sized floor is 120 GiB: the promise a multi-gigabyte checkpoint
+// download must keep for the host. A write that is genuinely small is not held
+// to that promise, because doing so refused a 300 MB safety classifier on a host
+// that merely sat inside the install floor. There are three classes:
+//
+//   - metadata writes (at most 64 MiB total) use the ledger's small-write class;
+//   - bounded acquisitions (at most 2 GiB total) use the 8 GiB bounded floor;
+//   - everything else uses the install floor, which an operator may only raise
+//     with IMAGE_TOOLS_DISK_FLOOR.
+//
+// The bounded class applies to both the pre-acquisition headroom check
+// (ForAcquisition) and the ledger reservation (Request), so the decision is the
+// same wherever it is made.
 package diskpolicy
 
 import (
@@ -35,12 +39,27 @@ const (
 
 	// SmallWriteMaxBytes is the most a small-write disk job may declare in total.
 	SmallWriteMaxBytes = sharedcapacity.DiskJobMetadataMaxPeakBytes
+
+	// SmallAcquisitionMaxPeakBytes is the largest write that may use the
+	// bounded acquisition floor instead of the install-sized host floor. A
+	// safety classifier or a LoRA is a few hundred MB; holding it to the same
+	// 120 GiB promise as a 40 GB diffusion checkpoint refused useful work on a
+	// host that was merely inside the install floor.
+	SmallAcquisitionMaxPeakBytes int64 = 2 << 30
+
+	// SmallAcquisitionFloorBytes is the free space a bounded acquisition must
+	// leave. It is well above the write itself, so a host that is truly out of
+	// space still refuses.
+	SmallAcquisitionFloorBytes int64 = 8 << 30
 )
 
 // Floor is the resolved post-job free-space requirement and why.
 type Floor struct {
 	Bytes   int64    `json:"bytes"`
 	Reasons []string `json:"reasons"`
+	// OperatorRaised records that IMAGE_TOOLS_DISK_FLOOR set a value above the
+	// host minimum. A raised floor applies to every write, including small ones.
+	OperatorRaised bool `json:"operator_raised,omitempty"`
 }
 
 // Resolve reads the operator override and returns the floor.
@@ -63,20 +82,55 @@ func Resolve(getenv func(string) string) Floor {
 		f.Reasons = append(f.Reasons, fmt.Sprintf("%s=%s is not above the host minimum: ignored (the ledger would raise it anyway)", EnvFloor, human(v)))
 	default:
 		f.Bytes = v
+		f.OperatorRaised = true
 		f.Reasons = append(f.Reasons, fmt.Sprintf("operator raised the floor to %s with %s", human(v), EnvFloor))
 	}
 	return f
 }
 
+// ForAcquisition returns the floor a write of need bytes must leave behind.
+// Writes below SmallAcquisitionMaxPeakBytes use the bounded floor unless an
+// operator raised the floor explicitly; everything else keeps the configured
+// install-sized floor. Callers use this for the pre-acquisition headroom check,
+// and Request applies the same rule to the ledger reservation.
+func (f Floor) ForAcquisition(need int64) Floor {
+	if f.OperatorRaised || need <= 0 || need > SmallAcquisitionMaxPeakBytes {
+		return f
+	}
+	out := f
+	out.Bytes = SmallAcquisitionFloorBytes
+	out.Reasons = append(append([]string(nil), f.Reasons...), fmt.Sprintf(
+		"bounded acquisition %s leaves %s free instead of the install floor: the write is at most %s",
+		human(need), human(SmallAcquisitionFloorBytes), human(SmallAcquisitionMaxPeakBytes)))
+	return out
+}
+
 // Request fills a ledger request for a write of the declared paths: small
-// writes use the ledger's small-write class, everything else is held to floor.
+// writes use the ledger's small-write class, bounded acquisitions use the
+// bounded floor, and everything else is held to the configured floor.
 func (f Floor) Request(owner, job string, paths []sharedcapacity.DiskJobPath) sharedcapacity.DiskJobRequest {
 	req := sharedcapacity.DiskJobRequest{OwnerID: owner, JobID: job, Paths: paths, FloorBytes: f.Bytes}
 	if SmallWrite(paths) {
 		req.Class = sharedcapacity.DiskJobClassMetadata
 		req.FloorBytes = 0
+		return req
+	}
+	if peak, ok := totalPeak(paths); ok && !f.OperatorRaised && peak <= SmallAcquisitionMaxPeakBytes {
+		req.FloorBytes = SmallAcquisitionFloorBytes
 	}
 	return req
+}
+
+// totalPeak sums declared peaks and reports whether the declaration is usable.
+func totalPeak(paths []sharedcapacity.DiskJobPath) (int64, bool) {
+	var total int64
+	for _, p := range paths {
+		if p.PeakBytes <= 0 || total > int64(^uint64(0)>>1)-p.PeakBytes {
+			return 0, false
+		}
+		total += p.PeakBytes
+	}
+	return total, total > 0
 }
 
 // SmallWrite reports whether the declared peaks fit the ledger's small-write
@@ -125,7 +179,7 @@ func Describe(path string, getenv func(string) string) (Status, error) {
 		SmallWriteMaxBytes:  SmallWriteMaxBytes,
 		SmallWriteFloor:     "the shared ledger's small-write floor (8 GiB) for writes of at most 64 MiB in total, such as a link import",
 		InstallPeakFormula:  "model install = artifact + max(10%, 64 MiB) at the model root + tool scratch max(128 MiB, min(artifact/16, 2 GiB)) + Hub cache allowance min(artifact, 512 MiB); growth extends the lease to observed bytes + 25% (at least 1 GiB) before each further write",
-		JobAdmissionSummary: "a job is admitted when free space >= (every other active reservation) + this job's peak + the floor; when only other owners' in-flight reservations cause a denial the job waits and is admitted again instead of failing",
+		JobAdmissionSummary: fmt.Sprintf("a job is admitted when free space >= (every other active reservation) + this job's peak + the floor; writes of at most %s use the bounded %s floor instead of the install floor, and when only other owners' in-flight reservations cause a denial the job waits and is admitted again instead of failing", human(SmallAcquisitionMaxPeakBytes), human(SmallAcquisitionFloorBytes)),
 	}
 	if total > 0 {
 		st.FloorPercentOfDisk = float64(f.Bytes) / float64(total) * 100

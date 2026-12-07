@@ -355,6 +355,20 @@ WHERE id = ? AND state = 'shadow'`, failure, r.clock.Now().UTC().Unix(), generat
 }
 
 func (r *SQLiteRepository) PageFiles(ctx context.Context, generationID, token string, limit int) (Page, error) {
+	return r.pageFiles(ctx, generationID, "", token, limit)
+}
+
+// PageFilesUnder returns a stable keyset page for a catalog path and its
+// descendants. Catalog paths use slash separators on every host.
+func (r *SQLiteRepository) PageFilesUnder(ctx context.Context, generationID, root, token string, limit int) (Page, error) {
+	root = strings.Trim(strings.ReplaceAll(root, "\\", "/"), "/")
+	if root == "" {
+		return r.PageFiles(ctx, generationID, token, limit)
+	}
+	return r.pageFiles(ctx, generationID, root, token, limit)
+}
+
+func (r *SQLiteRepository) pageFiles(ctx context.Context, generationID, root, token string, limit int) (Page, error) {
 	if err := r.ready(); err != nil {
 		return Page{}, err
 	}
@@ -368,13 +382,37 @@ func (r *SQLiteRepository) PageFiles(ctx context.Context, generationID, token st
 	if err != nil {
 		return Page{}, err
 	}
-	rows, err := r.db.QueryContext(ctx, `
+	query := `
 SELECT id, path, language, role, scope, authority, owner, content_hash,
        size_bytes, mod_time_unix_nano, searchable
 FROM code_facts_source_files
-WHERE generation_id = ? AND path > ?
+WHERE generation_id = ? AND path > ?`
+	args := []any{generationID, after}
+	if root != "" {
+		// Keep the exact target and descendant range in separate branches so
+		// SQLite can seek the existing path index for both predicates. '/' sorts
+		// before '0', which bounds the slash-delimited descendants.
+		query = `
+SELECT id, path, language, role, scope, authority, owner, content_hash,
+       size_bytes, mod_time_unix_nano, searchable
+FROM (
+    SELECT id, path, language, role, scope, authority, owner, content_hash,
+           size_bytes, mod_time_unix_nano, searchable
+    FROM code_facts_source_files
+    WHERE generation_id = ? AND path = ? AND path > ?
+    UNION ALL
+    SELECT id, path, language, role, scope, authority, owner, content_hash,
+           size_bytes, mod_time_unix_nano, searchable
+    FROM code_facts_source_files
+    WHERE generation_id = ? AND path > ? AND path >= ? AND path < ?
+)`
+		args = []any{generationID, root, after, generationID, after, root + "/", root + "0"}
+	}
+	query += `
 ORDER BY path
-LIMIT ?`, generationID, after, limit+1)
+LIMIT ?`
+	args = append(args, limit+1)
+	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return Page{}, fmt.Errorf("page catalog files: %w", err)
 	}

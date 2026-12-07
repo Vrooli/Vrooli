@@ -54,6 +54,51 @@ func TestSmallWritesUseTheLedgersSmallWriteClass(t *testing.T) {
 	}
 }
 
+// A small acquisition must not be held to the install floor: the request and
+// the pre-acquisition headroom check must agree on the same bounded floor.
+func TestSmallAcquisitionsUseTheBoundedFloor(t *testing.T) {
+	// Given a 300 MB classifier beside a 120 GiB install floor
+	paths := []sharedcapacity.DiskJobPath{
+		{Path: "/models", PeakBytes: 300 << 20},
+		{Path: "/cache", PeakBytes: 100 << 20},
+	}
+	req := Resolve(nil).Request("owner", "job", paths)
+	if req.Class != "" || req.FloorBytes != SmallAcquisitionFloorBytes {
+		t.Fatalf("bounded acquisition request = %+v, want the %s floor", req, human(SmallAcquisitionFloorBytes))
+	}
+
+	floor := Resolve(nil).ForAcquisition(400 << 20)
+	if floor.Bytes != SmallAcquisitionFloorBytes || !strings.Contains(strings.Join(floor.Reasons, " "), "bounded acquisition") {
+		t.Fatalf("ForAcquisition = %+v, want the bounded floor and its reason", floor)
+	}
+
+	// The install floor still governs a bulk download.
+	bulk := Resolve(nil).ForAcquisition(17 << 30)
+	if bulk.Bytes != HostMinimumFloorBytes {
+		t.Fatalf("bulk acquisition floor = %d, want the host minimum", bulk.Bytes)
+	}
+	bulkReq := Resolve(nil).Request("owner", "job", []sharedcapacity.DiskJobPath{{Path: "/x", PeakBytes: 17 << 30}})
+	if bulkReq.FloorBytes != HostMinimumFloorBytes {
+		t.Fatalf("bulk request floor = %d, want the host minimum", bulkReq.FloorBytes)
+	}
+}
+
+// An operator who raises the floor wants that promise everywhere, including a
+// small acquisition.
+func TestOperatorRaisedFloorAppliesToSmallAcquisitions(t *testing.T) {
+	raised := Resolve(env(map[string]string{EnvFloor: "200GiB"}))
+	if !raised.OperatorRaised {
+		t.Fatal("a raised floor must be marked operator-raised")
+	}
+	if got := raised.ForAcquisition(300 << 20); got.Bytes != 200<<30 {
+		t.Fatalf("ForAcquisition with a raised floor = %d, want 200 GiB", got.Bytes)
+	}
+	req := raised.Request("owner", "job", []sharedcapacity.DiskJobPath{{Path: "/x", PeakBytes: 300 << 20}})
+	if req.FloorBytes != 200<<30 {
+		t.Fatalf("request with a raised floor = %d, want 200 GiB", req.FloorBytes)
+	}
+}
+
 func TestDescribeReportsDiskSizeAndHeadroom(t *testing.T) {
 	st, err := Describe(t.TempDir(), nil)
 	if err != nil {

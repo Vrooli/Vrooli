@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"os"
 	"sort"
 	"strings"
 	"sync"
@@ -14,6 +15,7 @@ import (
 	sharedcapacity "github.com/vrooli/vrooli/packages/capacity"
 	"github.com/vrooli/vrooli/packages/scheduler"
 
+	"image-tools/internal/diskpolicy"
 	"image-tools/internal/fetch"
 	"image-tools/internal/jobs"
 	"image-tools/internal/models"
@@ -604,12 +606,21 @@ func (s *Service) EnsureInstalled(ctx context.Context, id, jobID string, emit fu
 		}
 	}
 	policy := s.cfg.Policy
+	// A small acquisition (a classifier, a LoRA) must not be held to the same
+	// free-space promise as a multi-gigabyte checkpoint. Size the floor to the
+	// write, keeping any operator-raised floor and the install floor for large
+	// downloads.
+	floor := diskpolicy.Resolve(os.Getenv)
+	if policy.FloorBytes > floor.Bytes {
+		floor.Bytes = policy.FloorBytes
+	}
+	floor = floor.ForAcquisition(need)
 	free, err := s.deps.DiskAvail(s.deps.Root)
 	if err != nil {
 		return fmt.Errorf("modelstorage: observe free disk before acquiring %q: %w", id, err)
 	}
 	offloaded := 0
-	if free-policy.FloorBytes < policy.ReserveBytes+need && s.cfg.AutoOffload {
+	if free-floor.Bytes < policy.ReserveBytes+need && s.cfg.AutoOffload {
 		// Abandoned staging is pure waste: reclaim it before evicting weights.
 		if _, err := s.SweepStaging(ctx, TriggerAcquire+":"+id, false); err != nil {
 			s.deps.Logger.Printf("modelstorage: pre-acquire staging sweep for %s: %v", id, err)
@@ -618,7 +629,7 @@ func (s *Service) EnsureInstalled(ctx context.Context, id, jobID string, emit fu
 			return fmt.Errorf("modelstorage: observe free disk before acquiring %q: %w", id, err)
 		}
 	}
-	if free-policy.FloorBytes < policy.ReserveBytes+need && s.cfg.AutoOffload {
+	if free-floor.Bytes < policy.ReserveBytes+need && s.cfg.AutoOffload {
 		emit(0, fmt.Sprintf("making room to acquire %s: offloading idle model weights", id))
 		_, receipts, err := s.Offload(ctx, TriggerAcquire+":"+id, need, nil, false)
 		if err != nil {
@@ -633,9 +644,9 @@ func (s *Service) EnsureInstalled(ctx context.Context, id, jobID string, emit fu
 			return fmt.Errorf("modelstorage: observe free disk before acquiring %q: %w", id, err)
 		}
 	}
-	if headroom := free - policy.FloorBytes; headroom < need {
+	if headroom := free - floor.Bytes; headroom < need {
 		return fmt.Errorf("%w: %q needs about %s above the %s shared disk floor but only %s is free above it after offloading %d idle model(s); free disk space, unkeep pinned models (`image-tools models unkeep <id>`), or review `image-tools models storage`",
-			ErrAcquireInsufficientDisk, id, humanBytes(need), humanBytes(policy.FloorBytes), humanBytes(max(headroom, 0)), offloaded)
+			ErrAcquireInsufficientDisk, id, humanBytes(need), humanBytes(floor.Bytes), humanBytes(max(headroom, 0)), offloaded)
 	}
 	started := s.deps.Now()
 	emit(0, fmt.Sprintf("acquiring weights for %s (~%d MB)", id, m.SizeMBApprox))

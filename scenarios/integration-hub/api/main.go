@@ -35,7 +35,8 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	hub := NewHub(store, cliCredentialStore{})
+	credentials := authorityCredentialStore{}
+	hub := NewHub(store, credentials)
 	var oauth googleOAuthOperations
 	var readBroker gmailReadOperation
 	var sendBroker gmailSendOperation
@@ -53,7 +54,7 @@ func main() {
 		log.Printf("Google authorization unavailable: attempt storage initialization failed")
 	} else {
 		defer db.Close()
-		google := &googleOAuth{db: db, store: store, credentials: cliCredentialStore{}, authority: credentialauthority.Default, transport: http.DefaultTransport, now: time.Now, verifiers: &googleauth.GoogleVerifierFactory{Transport: http.DefaultTransport, Now: time.Now}}
+		google := &googleOAuth{db: db, store: store, credentials: credentials, authority: credentialauthority.Default, transport: http.DefaultTransport, now: time.Now, verifiers: &googleauth.GoogleVerifierFactory{Transport: http.DefaultTransport, Now: time.Now}}
 		oauth = google
 		readBroker = googleMailReadBroker{hub: hub, oauth: google}
 		sendBroker = googleMailSendBroker{googleMailReadBroker{hub: hub, oauth: google}}
@@ -63,10 +64,10 @@ func main() {
 	mux.HandleFunc("/health", healthHandler())
 	path, handler := commonv1connect.NewConnectionServiceHandler(hub)
 	mux.Handle(path, authn.Middleware(authConfig)(handler))
-	mux.Handle("/google/client-profile", authn.Middleware(authConfig)(googleProfileHandler(googleProfiles{store: store, credentials: cliCredentialStore{}})))
+	mux.Handle("/google/client-profile", authn.Middleware(authConfig)(googleProfileHandler(googleProfiles{store: store, credentials: credentials})))
 	mux.Handle("/google/oauth/start", authn.Middleware(authConfig)(googleStartHandler(oauth)))
-	mux.Handle("/google/oauth/candidate", authn.Middleware(authConfig)(googleCandidateHandler(googleCandidateStager{store: store, credentials: cliCredentialStore{}})))
-	mux.Handle("/google/oauth/candidates", authn.Middleware(authConfig)(googleCandidateListHandler(googleCandidateStager{store: store, credentials: cliCredentialStore{}})))
+	mux.Handle("/google/oauth/candidate", authn.Middleware(authConfig)(googleCandidateHandler(googleCandidateStager{store: store, credentials: credentials})))
+	mux.Handle("/google/oauth/candidates", authn.Middleware(authConfig)(googleCandidateListHandler(googleCandidateStager{store: store, credentials: credentials})))
 	mux.Handle("/google/oauth/callback", authn.Middleware(authConfig)(googleCallbackHandler(oauth)))
 	mux.Handle("/internal/mail/read", authn.Middleware(authConfig)(gmailReadHandler(readBroker)))
 	mux.Handle("/internal/mail/send", authn.Middleware(authConfig)(gmailSendHandler(sendBroker)))

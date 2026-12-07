@@ -26,12 +26,17 @@ func normalizeGraphFacts(unit *factsv1.ParseUnit, provider GraphProvider, result
 		warnings = append(warnings, providerWarning(analyzer, "empty_graph", "Graph provider returned no graph payload.", factsv1.EvidenceStatus_EVIDENCE_STATUS_UNKNOWN))
 		return facts, warnings, evidence
 	}
-	for _, node := range graph.GetNodes() {
-		family, ok := n.familyForNode(unit.GetLanguage(), node)
-		if !ok || !n.includes[family] {
-			continue
+	// An explicit empty include set is used by graph-only requests. Keep the
+	// graph intact, but avoid classifying every node when no normalized fact
+	// family can be emitted.
+	if len(n.includes) > 0 {
+		for _, node := range graph.GetNodes() {
+			family, ok := n.familyForNode(unit.GetLanguage(), node)
+			if !ok || !n.includes[family] {
+				continue
+			}
+			facts = append(facts, n.factFromNode(unit, analyzer, family, node))
 		}
-		facts = append(facts, n.factFromNode(unit, analyzer, family, node))
 	}
 	for _, warning := range result.Warnings {
 		warnings = append(warnings, graphWarning(analyzer, warning))

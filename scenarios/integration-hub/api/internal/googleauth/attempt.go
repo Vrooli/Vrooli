@@ -56,24 +56,8 @@ type StartResult struct {
 
 var ErrAttemptUnavailable = errors.New("authorization attempt unavailable")
 
-// Start binds a short-lived authorization attempt to a verified owner chosen
-// by the trusted ingress. The caller must not pass an unverified request field.
-func (m AttemptManager) Start(ctx context.Context, owner, profileID string) (StartResult, error) {
-	return m.start(ctx, owner, profileID, consentIntent{})
-}
-
-// StartWithSend records a distinct send-consent commitment in the profile digest.
-func (m AttemptManager) StartWithSend(ctx context.Context, owner, profileID string) (StartResult, error) {
-	return m.start(ctx, owner, profileID, consentIntent{send: true})
-}
-
-// Reauthorize asks Google to show consent again, without changing the scopes
-// selected by the owner for this particular attempt.
-func (m AttemptManager) Reauthorize(ctx context.Context, owner, profileID string, allowSend bool) (StartResult, error) {
-	return m.start(ctx, owner, profileID, consentIntent{send: allowSend, reauthorize: true})
-}
-
-// StartWithPermissions binds both independently selected permissions to the attempt.
+// StartWithPermissions binds each independently selected permission and
+// reauthorization intent to a short-lived attempt for the verified owner.
 func (m AttemptManager) StartWithPermissions(ctx context.Context, owner, profileID string, send, modify, reauthorize bool) (StartResult, error) {
 	return m.start(ctx, owner, profileID, consentIntent{send: send, modify: modify, reauthorize: reauthorize})
 }

@@ -34,8 +34,9 @@ var (
 )
 
 // CredentialStore is the narrow secret-authority seam. The hub can test its
-// lifecycle without importing or persisting provider values, and production
-// wiring uses credentialclient-go over the canonical credential authority.
+// lifecycle without importing or persisting provider values. The Hub is a
+// control-plane-adjacent owner and production wiring uses the direct
+// credential-authority-go boundary; scenario consumers use credentialclient-go.
 type CredentialStore interface {
 	Provision(context.Context, CredentialProvisionRequest) error
 	Status(context.Context, string, string) (CredentialStatus, error)

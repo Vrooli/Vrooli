@@ -50,6 +50,18 @@ func AdaptRightsEvaluator(evaluator *policy.CurrentRightsEvaluator) RightsEvalua
 }
 
 func EvaluateCurrentModelRights(ctx context.Context, evaluator RightsEvaluator, model Model, use string) (RightsDecision, error) {
+	// Normal local use of operator-imported weights is allowed even when the
+	// shared evaluator has no rights facts to read. Passing an absent record to
+	// the evaluator decodes as "unexpected end of JSON input" and used to fail
+	// the model closed at execution time, which made a successfully installed
+	// import impossible to run. This mirrors RequireLocalUsePermitted's stance;
+	// every use beyond local inference still requires a real record below.
+	if use == RightsUseLocalInference && model.CapabilityLabels.Provenance == ProvenanceUserImported && !hasRightsRecord(model) {
+		return RightsDecision{
+			Status: "allowed",
+			Reason: "user_imported_model_without_shared_rights_record: local inference is normal use of operator-owned weights",
+		}, nil
+	}
 	unknown := RightsDecision{Status: "unknown", Reason: "shared_model_rights_evaluator_unavailable"}
 	if evaluator == nil {
 		if len(model.Rights) == 0 {

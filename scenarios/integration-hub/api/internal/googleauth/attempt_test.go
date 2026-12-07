@@ -59,7 +59,7 @@ func TestAttemptBindsOwnerAndClaimsOnlyOnce(t *testing.T) {
 	p := Profile{Kind: WebClient, ClientID: "client", ClientSecretRef: "ref", ClientSecretVersion: "v1", RedirectURI: "https://example.test/callback"}
 	profiles := &fixtureProfiles{profile: p}
 	m := AttemptManager{Attempts: store, Vault: vault, Profiles: profiles, Now: func() time.Time { return now }}
-	started, err := m.Start(context.Background(), "owner", "profile")
+	started, err := m.StartWithPermissions(context.Background(), "owner", "profile", false, false, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +81,7 @@ func TestAttemptBindsOwnerAndClaimsOnlyOnce(t *testing.T) {
 	if _, err := m.ClaimCallback(context.Background(), "owner", state); !errors.Is(err, ErrAttemptUnavailable) {
 		t.Fatalf("replay: %v", err)
 	}
-	started, err = m.Start(context.Background(), "owner", "profile")
+	started, err = m.StartWithPermissions(context.Background(), "owner", "profile", false, false, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +98,7 @@ func TestAttemptRejectsChangedProfile(t *testing.T) {
 	p := Profile{Kind: WebClient, ClientID: "client", ClientSecretRef: "ref", ClientSecretVersion: "v1", RedirectURI: "https://example.test/callback"}
 	profiles := &fixtureProfiles{profile: p}
 	m := AttemptManager{Attempts: store, Vault: vault, Profiles: profiles, Now: time.Now}
-	started, err := m.Start(context.Background(), "owner", "profile")
+	started, err := m.StartWithPermissions(context.Background(), "owner", "profile", false, false, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +117,7 @@ func TestAttemptRejectsRotatedClientSecret(t *testing.T) {
 	vault := &memoryVault{values: map[string]string{}}
 	profiles := &fixtureProfiles{profile: Profile{Kind: WebClient, ClientID: "client", ClientSecretRef: "ref", ClientSecretVersion: "v1", RedirectURI: "https://example.test/callback"}}
 	m := AttemptManager{Attempts: store, Vault: vault, Profiles: profiles, Now: time.Now}
-	started, err := m.Start(context.Background(), "owner", "profile")
+	started, err := m.StartWithPermissions(context.Background(), "owner", "profile", false, false, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +136,7 @@ func TestAttemptCreateFailureCleansVerifier(t *testing.T) {
 	vault := &memoryVault{values: map[string]string{}}
 	p := Profile{Kind: WebClient, ClientID: "client", ClientSecretRef: "ref", ClientSecretVersion: "v1", RedirectURI: "https://example.test/callback"}
 	m := AttemptManager{Attempts: store, Vault: vault, Profiles: &fixtureProfiles{profile: p}, Now: time.Now}
-	if _, err := m.Start(context.Background(), "owner", "profile"); !errors.Is(err, ErrAttemptUnavailable) {
+	if _, err := m.StartWithPermissions(context.Background(), "owner", "profile", false, false, false); !errors.Is(err, ErrAttemptUnavailable) {
 		t.Fatalf("start: %v", err)
 	}
 	if len(vault.values) != 0 {

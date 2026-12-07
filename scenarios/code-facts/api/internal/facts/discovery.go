@@ -99,9 +99,7 @@ func addManifestEvidence(root string, surfaces []*factsv1.Surface) []*factsv1.Su
 		sort.Strings(ids)
 		for _, id := range ids {
 			declared := service.Components[id].surface(root, id, servicePath)
-			if existing := findSurface(surfaces, id); existing != nil {
-				*existing = *declared
-			} else {
+			if !replaceSurface(surfaces, id, declared) {
 				surfaces = append(surfaces, declared)
 			}
 		}
@@ -175,6 +173,16 @@ func findSurface(surfaces []*factsv1.Surface, id string) *factsv1.Surface {
 		}
 	}
 	return nil
+}
+
+func replaceSurface(surfaces []*factsv1.Surface, id string, replacement *factsv1.Surface) bool {
+	for i, surface := range surfaces {
+		if surface.GetId() == id {
+			surfaces[i] = replacement
+			return true
+		}
+	}
+	return false
 }
 
 func discoverParseUnits(target *factsv1.TargetContext) []*factsv1.ParseUnit {

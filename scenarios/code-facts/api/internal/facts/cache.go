@@ -44,6 +44,7 @@ var lastCacheSweepAtUnix atomic.Int64
 type CacheRepository interface {
 	GetReport(ctx context.Context, key string) (*factsv1.CodeFactsReport, *cacheEntry, bool, error)
 	PutReport(ctx context.Context, entry cacheEntry, report *factsv1.CodeFactsReport) error
+	// GetGraph returns a freshly decoded graph owned by the caller.
 	GetGraph(ctx context.Context, key string) (*factsv1.LanguageGraph, *cacheEntry, bool, error)
 	PutGraph(ctx context.Context, entry cacheEntry, result *factsv1.LanguageGraph) error
 	Status(ctx context.Context, targetRoot, key string) ([]cacheEntry, error)
@@ -1085,11 +1086,44 @@ func sourceFingerprintForUnit(unit *factsv1.ParseUnit) (sourceHash string, confi
 	if root == "." || root == "" {
 		return "", ""
 	}
+	return fileStatSignature(root, sourceFiles(sourceRootsForUnit(unit))), sourceConfigFingerprintForUnit(unit)
+}
+
+func sourceConfigFingerprintForUnit(unit *factsv1.ParseUnit) string {
+	if unit == nil {
+		return ""
+	}
+	root := filepath.Clean(unit.GetRootPath())
+	if root == "." || root == "" {
+		return ""
+	}
 	configs := map[string]bool{}
 	if unit.GetConfigPath() != "" {
 		configs[unit.GetConfigPath()] = true
 	}
-	return fileStatSignature(root, sourceFiles(sourceRootsForUnit(unit))), fileStatSignature(root, keys(configs))
+	return fileStatSignature(root, keys(configs))
+}
+
+// reusableSourceFingerprintUnit identifies the only case where the target
+// fingerprint has exactly the same source scope as a graph's per-unit key.
+// Keeping this narrow lets analysis reuse target metadata without another
+// recursive source walk while preserving per-unit config hashing.
+func reusableSourceFingerprintUnit(target *factsv1.TargetContext, units []*factsv1.ParseUnit) *factsv1.ParseUnit {
+	if target == nil || target.GetRootPath() == "" || filepath.Clean(target.GetRootPath()) != target.GetRootPath() || target.GetRootPath() == "." {
+		return nil
+	}
+	root := target.GetRootPath()
+	var candidate *factsv1.ParseUnit
+	for _, unit := range units {
+		if unit == nil || unit.GetStatus() != factsv1.EvidenceStatus_EVIDENCE_STATUS_PROVEN {
+			continue
+		}
+		if candidate != nil || unit.GetRootPath() != root {
+			return nil
+		}
+		candidate = unit
+	}
+	return candidate
 }
 
 // sourceRootsForUnit narrows source identity to the package patterns the Go

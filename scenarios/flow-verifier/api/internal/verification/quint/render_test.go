@@ -36,6 +36,57 @@ func TestRenderKeepsTransitionTableOutOfVerifiedInvariants(t *testing.T) {
 	}
 }
 
+func TestRenderProductTransitionsUseStateAndEventTags(t *testing.T) {
+	c := testkit.ValidRawContract()
+	c.Product = &contract.Product{
+		Variables: []contract.ProductVariable{{
+			ID:    "decision",
+			Quint: "decision",
+			Values: []contract.ProductValue{
+				{ID: "pending", Quint: "Pending"},
+				{ID: "started", Quint: "Started"},
+			},
+		}},
+		Initial: map[string]string{"decision": "pending"},
+		Transitions: []contract.ProductTransition{{
+			FromStatus: "idle",
+			Event:      "start",
+			From:       map[string]string{"decision": "pending"},
+			ToStatus:   "busy",
+			To:         map[string]string{"decision": "started"},
+		}},
+		Invariants: []contract.ProductInvariant{{
+			ID:          "decision_domain",
+			Quint:       "DecisionDomainInvariant",
+			Description: "Decision remains in its declared domain.",
+			Expression:  "decision.in(Set(Pending, Started))",
+		}},
+		Traces: []contract.ProductTrace{{
+			Name:          "start_decision",
+			InitialStatus: "idle",
+			Initial:       map[string]string{"decision": "pending"},
+			Steps: []contract.ProductTraceStep{{
+				Event:      "start",
+				WantStatus: "busy",
+				State:      map[string]string{"decision": "started"},
+			}},
+		}},
+	}
+	rendered := quint.Render(testkit.MustCompile(t, c))
+	for _, want := range []string{
+		"pure def nextDecision(stateTag: str, eventTag: str, decision: DecisionDomain)",
+		"stateTag == \"Idle\" and eventTag == \"Start\"",
+		"nextDecision(\"Idle\", \"Start\", Pending)",
+	} {
+		if !strings.Contains(rendered, want) {
+			t.Fatalf("generated product transition is missing %q:\n%s", want, rendered)
+		}
+	}
+	if strings.Contains(rendered, "nextDecision(s: Status, e: Event") {
+		t.Fatalf("product transition still accepts sum-state values directly:\n%s", rendered)
+	}
+}
+
 func boolPtr(value bool) *bool {
 	return &value
 }

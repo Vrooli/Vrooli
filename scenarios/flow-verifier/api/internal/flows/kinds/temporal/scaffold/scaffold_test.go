@@ -75,6 +75,36 @@ func TestWriteInfersLanguageFromAPIPath(t *testing.T) {
 	}
 }
 
+func TestWriteUsesRootGoModuleForControlPlaneFlow(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example.com/vrooli\n\ngo 1.23\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	parent := "internal/lifecycle"
+	if err := os.MkdirAll(filepath.Join(root, filepath.FromSlash(parent)), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	flowDir, err := Write(Options{
+		Root:      root,
+		ParentDir: parent,
+		FlowID:    "lifecycle.resource-dependency.api",
+		Language:  layout.LanguageGo,
+	})
+	if err != nil {
+		t.Fatalf("Write() error = %v", err)
+	}
+	transition, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(flowDir), "transition.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := string(transition), "example.com/vrooli/internal/lifecycle/flow/generated"; !strings.Contains(got, want) {
+		t.Fatalf("transition import does not use root module path %q:\n%s", want, got)
+	}
+	if strings.Contains(string(transition), "{{SCENARIO_ID}}") {
+		t.Fatalf("transition retains scenario placeholder:\n%s", transition)
+	}
+}
+
 func TestWriteRequiresThreeSegmentFlowID(t *testing.T) {
 	root := t.TempDir()
 	parent := "ui/src/features/foo"

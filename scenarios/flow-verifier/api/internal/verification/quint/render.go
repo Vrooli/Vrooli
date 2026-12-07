@@ -16,6 +16,7 @@ type productRender struct {
 const TransitionTableRun = GeneratedCheckTransitionTable
 
 func Render(flow model.Flow) string {
+	useTaggedRecords := usesTaggedRecords(flow)
 	stateTags := make([]string, 0, len(flow.States))
 	for _, state := range flow.States {
 		stateTags = append(stateTags, state.Quint)
@@ -28,13 +29,11 @@ func Render(flow model.Flow) string {
 	transitionClauses := make([]string, 0)
 	validClauses := make([]string, 0)
 	for _, t := range flow.Matrix.Rows() {
-		from := quintState(flow, t.From)
-		event := quintEvent(flow, t.Event)
 		to := quintState(flow, t.To)
 		if !t.WantError {
-			validClauses = append(validClauses, fmt.Sprintf("(s == %s and e == %s)", from, event))
+			validClauses = append(validClauses, fmt.Sprintf("(%s and %s)", stateMatches(flow, "s", t.From), eventMatches(flow, "e", t.Event)))
 			if t.From != t.To {
-				transitionClauses = append(transitionClauses, fmt.Sprintf("    else if (s == %s and e == %s) %s", from, event, to))
+				transitionClauses = append(transitionClauses, fmt.Sprintf("    else if (%s and %s) %s", stateMatches(flow, "s", t.From), eventMatches(flow, "e", t.Event), to))
 			}
 		}
 	}
@@ -48,10 +47,9 @@ func Render(flow model.Flow) string {
 	for i, t := range rows {
 		from := quintState(flow, t.From)
 		event := quintEvent(flow, t.Event)
-		to := quintState(flow, t.To)
-		expectation := fmt.Sprintf("isValid(%s, %s) and nextStatus(%s, %s) == %s", from, event, from, event, to)
+		expectation := fmt.Sprintf("isValid(%s, %s) and %s", from, event, stateMatches(flow, "nextStatus("+from+", "+event+")", t.To))
 		if t.WantError {
-			expectation = fmt.Sprintf("not(isValid(%s, %s)) and nextStatus(%s, %s) == %s", from, event, from, event, to)
+			expectation = fmt.Sprintf("not(isValid(%s, %s)) and %s", from, event, stateMatches(flow, "nextStatus("+from+", "+event+")", t.To))
 		}
 		if i == 0 {
 			transitionAssertions = append(transitionAssertions, fmt.Sprintf("    assert(%s)", expectation))
@@ -71,10 +69,11 @@ func Render(flow model.Flow) string {
 		clauses := make([]string, 0, len(terminalStates))
 		for _, state := range terminalStates {
 			events := make([]string, 0, len(eventTags))
-			for _, event := range eventTags {
-				events = append(events, fmt.Sprintf("nextStatus(%s, %s) == %s", state, event, state))
+			for _, event := range flow.Events {
+				stateID := stateIDByQuint(flow, state)
+				events = append(events, stateMatches(flow, "nextStatus("+quintState(flow, stateID)+", "+quintEvent(flow, event.ID)+")", stateID))
 			}
-			clauses = append(clauses, fmt.Sprintf("(status != %s or (%s))", state, strings.Join(events, " and ")))
+			clauses = append(clauses, fmt.Sprintf("(not(%s) or (%s))", stateMatches(flow, "status", stateIDByQuint(flow, state)), strings.Join(events, " and ")))
 		}
 		terminalClosure = strings.Join(clauses, " and\n    ")
 	}
@@ -95,9 +94,21 @@ func Render(flow model.Flow) string {
 	}
 	productDecls, productInit, productUpdates, productTypeOK, productInvariants, productChecks := renderProduct(flow)
 
+	statusType, eventType := "type Status = | "+strings.Join(stateTags, " | "), "type Event = | "+strings.Join(eventTags, " | ")
+	if useTaggedRecords {
+		statusType, eventType = "type Status = { tag: str }", "type Event = { tag: str }"
+	}
+	typeOKStatus, typeOKEvent := "status.in(Set("+strings.Join(stateTags, ", ")+"))", "event.in(Set("+strings.Join(eventTags, ", ")+"))"
+	if useTaggedRecords {
+		typeOKStatus, typeOKEvent = "status.tag.in(Set("+quoted(stateTags)+"))", "event.tag.in(Set("+quoted(eventTags)+"))"
+	}
+	illegalPreservation := "nextStatus(status, event) == status"
+	if useTaggedRecords {
+		illegalPreservation = "nextStatus(status, event).tag == status.tag"
+	}
 	body := fmt.Sprintf(`%smodule %s {
-  type Status = | %s
-  type Event = | %s
+  %s
+  %s
 
   var status: Status
   var event: Event
@@ -130,14 +141,14 @@ func Render(flow model.Flow) string {
 %s
   }
 
-  val TypeOK = status.in(Set(%s)) and
-    event.in(Set(%s))%s
+  val TypeOK = %s and
+    %s%s
 
   val TerminalClosure =
     %s
 
   val IllegalTransitionsPreserveState =
-    not(rejected) or nextStatus(status, event) == status
+    not(rejected) or %s
 
 %s
 
@@ -152,21 +163,22 @@ func Render(flow model.Flow) string {
 `,
 		Header(flow),
 		flow.Model.Module,
-		strings.Join(stateTags, " | "),
-		strings.Join(eventTags, " | "),
+		statusType,
+		eventType,
 		productDecls,
 		joinOrFalse(validClauses),
 		joinOrSelf(transitionClauses),
 		productUpdates.Definitions,
-		flow.Initial.Quint,
-		eventTags[0],
+		quintState(flow, flow.Initial.ID),
+		quintEvent(flow, flow.Events[0].ID),
 		productInit,
 		productUpdates.ApplyAssignments,
-		joinEventApplies(eventTags),
-		strings.Join(stateTags, ", "),
-		strings.Join(eventTags, ", "),
+		joinEventApplies(flow),
+		typeOKStatus,
+		typeOKEvent,
 		productTypeOK,
 		terminalClosure,
+		illegalPreservation,
 		strings.Join(customInvariants, ""),
 		productInvariants,
 		TransitionTableRun,
@@ -190,14 +202,17 @@ func renderProduct(flow model.Flow) (declarations, initAssignments string, updat
 		fmt.Fprintf(&decl, "  type %s = | %s\n  var %s: %s\n", productType(variable), strings.Join(values, " | "), variable.Quint, productType(variable))
 		fmt.Fprintf(&init, "    %s' = %s,\n", variable.Quint, productValue(variable, p.Initial[variable.ID]))
 		valuesIn := make([]string, 0, len(p.Variables)+2)
-		valuesIn = append(valuesIn, "s: Status", "e: Event")
+		valuesIn = append(valuesIn, "stateTag: str", "eventTag: str")
 		for _, other := range p.Variables {
 			valuesIn = append(valuesIn, other.Quint+": "+productType(other))
 		}
 		fmt.Fprintf(&defs, "  pure def next%s(%s): %s =\n", pascal(variable.ID), strings.Join(valuesIn, ", "), productType(variable))
 		clauses := make([]string, 0)
 		for _, transition := range p.Transitions {
-			conditions := []string{"s == " + quintState(flow, transition.FromStatus), "e == " + quintEvent(flow, transition.Event)}
+			conditions := []string{
+				fmt.Sprintf("stateTag == %q", stateTag(flow, transition.FromStatus)),
+				fmt.Sprintf("eventTag == %q", eventTag(flow, transition.Event)),
+			}
 			for _, other := range p.Variables {
 				conditions = append(conditions, other.Quint+" == "+productValue(other, transition.From[other.ID]))
 			}
@@ -216,7 +231,7 @@ func renderProduct(flow model.Flow) (declarations, initAssignments string, updat
 		} else {
 			defs.WriteString("    " + variable.Quint + "\n")
 		}
-		args := []string{"status", "e"}
+		args := []string{"status.tag", "e.tag"}
 		for _, other := range p.Variables {
 			args = append(args, other.Quint)
 		}
@@ -242,9 +257,12 @@ func renderProduct(flow model.Flow) (declarations, initAssignments string, updat
 		fmt.Fprintf(&traceChecks, "  run productTrace%s = {\n", pascal(trace.Name))
 		status, tuple := trace.InitialStatus, trace.Initial
 		for j, step := range trace.Steps {
-			parts := []string{"nextStatus(" + quintState(flow, status) + ", " + quintEvent(flow, step.Event) + ") == " + quintState(flow, step.WantStatus)}
+			parts := []string{stateMatches(flow, "nextStatus("+quintState(flow, status)+", "+quintEvent(flow, step.Event)+")", step.WantStatus)}
 			for _, variable := range p.Variables {
-				args := []string{quintState(flow, status), quintEvent(flow, step.Event)}
+				args := []string{
+					fmt.Sprintf("%q", stateTag(flow, status)),
+					fmt.Sprintf("%q", eventTag(flow, step.Event)),
+				}
 				for _, input := range p.Variables {
 					args = append(args, productValue(input, tuple[input.ID]))
 				}
@@ -267,6 +285,41 @@ func renderProduct(flow model.Flow) (declarations, initAssignments string, updat
 }
 
 func productType(variable contract.ProductVariable) string { return pascal(variable.ID) + "Domain" }
+
+func usesTaggedRecords(flow model.Flow) bool {
+	return flow.Product != nil || len(flow.States) > 2 || len(flow.Events) > 2
+}
+
+func quoted(values []string) string {
+	parts := make([]string, len(values))
+	for i, value := range values {
+		parts[i] = fmt.Sprintf("%q", value)
+	}
+	return strings.Join(parts, ", ")
+}
+
+func stateMatches(flow model.Flow, expression, id string) string {
+	if usesTaggedRecords(flow) {
+		return fmt.Sprintf("%s.tag == %q", expression, stateTag(flow, id))
+	}
+	return fmt.Sprintf("%s == %s", expression, quintState(flow, id))
+}
+
+func eventMatches(flow model.Flow, expression, id string) string {
+	if usesTaggedRecords(flow) {
+		return fmt.Sprintf("%s.tag == %q", expression, eventTag(flow, id))
+	}
+	return fmt.Sprintf("%s == %s", expression, quintEvent(flow, id))
+}
+
+func stateIDByQuint(flow model.Flow, quintName string) string {
+	for _, state := range flow.States {
+		if state.Quint == quintName {
+			return state.ID
+		}
+	}
+	return quintName
+}
 
 func productValue(variable contract.ProductVariable, id string) string {
 	for _, value := range variable.Values {
@@ -312,24 +365,54 @@ func joinOrSelf(values []string) string {
 	return strings.Join(values, "\n")
 }
 
-func joinEventApplies(events []string) string {
-	lines := make([]string, 0, len(events))
-	for _, event := range events {
-		lines = append(lines, "    apply("+event+"),")
+func joinEventApplies(flow model.Flow) string {
+	lines := make([]string, 0, len(flow.Events))
+	for _, event := range flow.Events {
+		lines = append(lines, "    apply("+quintEvent(flow, event.ID)+"),")
 	}
 	return strings.Join(lines, "\n")
 }
 
 func quintState(flow model.Flow, id string) string {
 	if state, ok := flow.StateByID[id]; ok {
+		if usesTaggedRecords(flow) {
+			return fmt.Sprintf(`{tag: %q}`, state.Quint)
+		}
 		return state.Quint
+	}
+	return id
+}
+
+func stateTag(flow model.Flow, id string) string {
+	if state, ok := flow.StateByID[id]; ok {
+		return state.Quint
+	}
+	for _, state := range flow.States {
+		if state.Quint == id {
+			return state.Quint
+		}
 	}
 	return id
 }
 
 func quintEvent(flow model.Flow, id string) string {
 	if event, ok := flow.EventByID[id]; ok {
+		if usesTaggedRecords(flow) {
+			return fmt.Sprintf(`{tag: %q}`, event.Quint)
+		}
 		return event.Quint
+	}
+	return id
+}
+
+func eventTag(flow model.Flow, id string) string {
+	if event, ok := flow.EventByID[id]; ok {
+		return event.Quint
+	}
+	for _, event := range flow.Events {
+		if event.Quint == id {
+			return event.Quint
+		}
 	}
 	return id
 }

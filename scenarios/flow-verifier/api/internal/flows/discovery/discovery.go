@@ -14,16 +14,18 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 
 	"flow-verifier/internal/flows/kind"
 )
 
 var ErrFlowNotFound = errors.New("flow not found")
 
-// ignoredDirs mirrors fsadapter's ignore list so a recursive walk does
-// not descend into VCS, build, or dependency caches.
+// ignoredDirs mirrors fsadapter's ignore list; hidden directory trees and
+// generated runtime state are also excluded from source contract discovery.
 var ignoredDirs = map[string]bool{
 	".git":          true,
+	".vrooli":       true,
 	"node_modules":  true,
 	"dist":          true,
 	"build":         true,
@@ -148,7 +150,7 @@ func findContractFiles(root string) ([]string, error) {
 			return fmt.Errorf("discover flow contracts: %w", err)
 		}
 		if entry.IsDir() {
-			if ignoredDirs[entry.Name()] && path != root {
+			if (ignoredDirs[entry.Name()] || strings.HasPrefix(entry.Name(), ".")) && path != root {
 				return filepath.SkipDir
 			}
 			return nil

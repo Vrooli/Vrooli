@@ -54,7 +54,8 @@ func TestDescribeFileMetricsUsesActiveCatalogAndFencesStaleFiles(t *testing.T) {
 	}
 	digest := sha256.Sum256(content)
 	file := catalog.SourceFile{ID: catalog.StableFileID(filePath), Path: filePath, Language: "go", Role: catalog.RoleImplementation, Scope: "scenario:demo", Authority: "authoritative", Owner: "scenario:demo", Hash: fmt.Sprintf("sha256:%x", digest), Size: int64(len(content)), ModTime: now, Searchable: true}
-	if err := index.catalog.UpsertFiles(context.Background(), "metrics-g1", []catalog.SourceFile{file}); err != nil {
+	sibling := catalog.SourceFile{ID: catalog.StableFileID("scenarios/demo-extra/api/missing.go"), Path: "scenarios/demo-extra/api/missing.go", Language: "go", Role: catalog.RoleImplementation, Scope: "scenario:demo-extra", Authority: "authoritative", Owner: "scenario:demo-extra", Hash: "sha256:sibling", Searchable: true}
+	if err := index.catalog.UpsertFiles(context.Background(), "metrics-g1", []catalog.SourceFile{file, sibling}); err != nil {
 		t.Fatal(err)
 	}
 	if err := index.catalog.CompleteGeneration(context.Background(), "metrics-g1", "sha256:test", "fixture"); err != nil {

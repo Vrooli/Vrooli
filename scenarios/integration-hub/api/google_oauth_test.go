@@ -28,13 +28,15 @@ import (
 type oauthFixture struct {
 	starts, completes, cancels int
 	owner, state, code         string
+	send, modify, reauthorize  bool
 	result                     googleauth.CallbackResult
 	err                        error
 }
 
-func (f *oauthFixture) Start(_ context.Context, owner, profile string) (googleauth.StartResult, error) {
+func (f *oauthFixture) StartWithPermissions(_ context.Context, owner, profile string, send, modify, reauthorize bool) (googleauth.StartResult, error) {
 	f.starts++
 	f.owner = owner
+	f.send, f.modify, f.reauthorize = send, modify, reauthorize
 	return googleauth.StartResult{AttemptID: "attempt", AuthorizationURL: "https://accounts.google.com/test", ExpiresAt: time.Unix(1900000000, 0)}, f.err
 }
 func (f *oauthFixture) Complete(_ context.Context, owner, state, code string) (googleauth.CallbackResult, error) {
@@ -194,27 +196,8 @@ type oauthRoundTrip func(*http.Request) (*http.Response, error)
 
 func (f oauthRoundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
-type sendOAuthFixture struct {
-	oauthFixture
-	sendStarts   int
-	reauthStarts int
-	reauthSend   bool
-}
-
-func (f *sendOAuthFixture) Reauthorize(_ context.Context, owner, profile string, allowSend bool) (googleauth.StartResult, error) {
-	f.reauthStarts++
-	f.reauthSend = allowSend
-	f.owner = owner
-	return googleauth.StartResult{AttemptID: "reauth", AuthorizationURL: "https://accounts.google.com/test", ExpiresAt: time.Now().Add(time.Minute)}, nil
-}
-
-func (f *sendOAuthFixture) StartWithSend(_ context.Context, owner, profile string) (googleauth.StartResult, error) {
-	f.sendStarts++
-	f.owner = owner
-	return googleauth.StartResult{AttemptID: "send-attempt", AuthorizationURL: "https://accounts.google.com/test", ExpiresAt: time.Now().Add(time.Minute)}, nil
-}
 func TestGoogleStartSendScopeRequiresExplicitIndependentOwner(t *testing.T) {
-	f := &sendOAuthFixture{}
+	f := &oauthFixture{}
 	h := googleStartHandler(f)
 	human := identity.Principal{Kind: identity.ActorHuman, Subject: "owner", Source: identity.SourceScenarioAuthenticator, Verified: true, ExpiresAt: time.Now().Add(time.Hour)}
 	invoke := func(p identity.Principal, body string) int {
@@ -225,15 +208,15 @@ func TestGoogleStartSendScopeRequiresExplicitIndependentOwner(t *testing.T) {
 		h.ServeHTTP(w, req)
 		return w.Code
 	}
-	if code := invoke(human, `{"profile_id":"work"}`); code != 200 || f.starts != 1 || f.sendStarts != 0 {
-		t.Fatalf("default %d read=%d send=%d", code, f.starts, f.sendStarts)
+	if code := invoke(human, `{"profile_id":"work"}`); code != 200 || f.starts != 1 || f.send {
+		t.Fatalf("default %d read=%d send=%v", code, f.starts, f.send)
 	}
 	plain := httptest.NewRequest("POST", "/google/oauth/start", strings.NewReader(`{"profile_id":"work","request_send_access":true}`))
 	plain = plain.WithContext(identity.WithPrincipal(plain.Context(), human))
 	plain.Header.Set("Content-Type", "text/plain")
 	refused := httptest.NewRecorder()
 	h.ServeHTTP(refused, plain)
-	if refused.Code != http.StatusUnsupportedMediaType || f.sendStarts != 0 {
+	if refused.Code != http.StatusUnsupportedMediaType || f.send {
 		t.Fatalf("non-JSON send request: %d", refused.Code)
 	}
 	plain = httptest.NewRequest("POST", "/google/oauth/start", strings.NewReader(`{"profile_id":"work","reauthorize":true}`))
@@ -241,24 +224,24 @@ func TestGoogleStartSendScopeRequiresExplicitIndependentOwner(t *testing.T) {
 	plain.Header.Set("Content-Type", "text/plain")
 	refused = httptest.NewRecorder()
 	h.ServeHTTP(refused, plain)
-	if refused.Code != http.StatusUnsupportedMediaType || f.reauthStarts != 0 {
+	if refused.Code != http.StatusUnsupportedMediaType || f.reauthorize {
 		t.Fatalf("non-JSON reauthorization: %d", refused.Code)
 	}
-	if code := invoke(human, `{"profile_id":"work","request_send_access":true}`); code != 200 || f.sendStarts != 1 {
-		t.Fatalf("explicit %d send=%d", code, f.sendStarts)
+	if code := invoke(human, `{"profile_id":"work","request_send_access":true}`); code != 200 || !f.send || f.modify {
+		t.Fatalf("explicit %d %+v", code, f)
 	}
-	if code := invoke(human, `{"profile_id":"work","reauthorize":true}`); code != 200 || f.reauthStarts != 1 || f.reauthSend {
+	if code := invoke(human, `{"profile_id":"work","reauthorize":true}`); code != 200 || !f.reauthorize || f.send {
 		t.Fatalf("read-only reauthorization: %d %+v", code, f)
 	}
-	if code := invoke(human, `{"profile_id":"work","reauthorize":true,"request_send_access":true}`); code != 200 || f.reauthStarts != 2 || !f.reauthSend {
+	if code := invoke(human, `{"profile_id":"work","reauthorize":true,"request_send_access":true}`); code != 200 || !f.reauthorize || !f.send {
 		t.Fatalf("send reauthorization: %d %+v", code, f)
 	}
 	agent := human
 	agent.Kind = identity.ActorAgent
-	if code := invoke(agent, `{"profile_id":"work","request_send_access":true}`); code != 403 || f.sendStarts != 1 {
-		t.Fatalf("agent %d send=%d", code, f.sendStarts)
+	if code := invoke(agent, `{"profile_id":"work","request_send_access":true}`); code != 403 || !f.send {
+		t.Fatalf("agent %d send=%v", code, f.send)
 	}
-	if code := invoke(agent, `{"profile_id":"work","reauthorize":true}`); code != 403 || f.reauthStarts != 2 {
+	if code := invoke(agent, `{"profile_id":"work","reauthorize":true}`); code != 403 || !f.reauthorize {
 		t.Fatalf("agent reauthorization: %d", code)
 	}
 }

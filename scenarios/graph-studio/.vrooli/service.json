@@ -105,7 +105,9 @@
         "enabled": true,
         "required": true,
         "purpose": "Store graph metadata, relationships, and versioning",
-        "database": "graph_studio",
+        "config": {
+          "database": "graph_studio"
+        },
         "startup_policy": "must_start"
       },
       "minio": {

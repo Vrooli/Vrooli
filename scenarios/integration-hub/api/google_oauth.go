@@ -38,42 +38,10 @@ func (g *googleOAuth) manager() (googleauth.AttemptManager, googleCredentials, e
 	vault := googleCredentials{authority: authority}
 	return googleauth.AttemptManager{Attempts: googleauth.NewSQLiteAttempts(g.db), Vault: vault, Profiles: googleProfiles{store: g.store, credentials: g.credentials}, Now: g.now}, vault, nil
 }
-func (g *googleOAuth) Start(ctx context.Context, owner, profileID string) (googleauth.StartResult, error) {
-	manager, vault, err := g.manager()
-	if err != nil {
-		return googleauth.StartResult{}, err
-	}
-	if _, err = googleauth.CleanupExpired(ctx, googleauth.NewSQLiteAttempts(g.db), vault, g.now(), 20); err != nil {
-		return googleauth.StartResult{}, err
-	}
-	return manager.Start(ctx, owner, profileID)
-}
 
-// StartWithSend is available only through the independently authenticated
-// owner's explicit send-consent request. It does not bind an account or send.
-func (g *googleOAuth) StartWithSend(ctx context.Context, owner, profileID string) (googleauth.StartResult, error) {
-	manager, vault, err := g.manager()
-	if err != nil {
-		return googleauth.StartResult{}, err
-	}
-	if _, err = googleauth.CleanupExpired(ctx, googleauth.NewSQLiteAttempts(g.db), vault, g.now(), 20); err != nil {
-		return googleauth.StartResult{}, err
-	}
-	return manager.StartWithSend(ctx, owner, profileID)
-}
-
-func (g *googleOAuth) Reauthorize(ctx context.Context, owner, profileID string, allowSend bool) (googleauth.StartResult, error) {
-	manager, vault, err := g.manager()
-	if err != nil {
-		return googleauth.StartResult{}, err
-	}
-	if _, err = googleauth.CleanupExpired(ctx, googleauth.NewSQLiteAttempts(g.db), vault, g.now(), 20); err != nil {
-		return googleauth.StartResult{}, err
-	}
-	return manager.Reauthorize(ctx, owner, profileID, allowSend)
-}
-
-// StartWithPermissions requires independently authenticated owner intent for each scope.
+// StartWithPermissions requires independently authenticated owner intent for
+// each scope. Every OAuth start uses this path so cleanup and consent handling
+// cannot drift between read-only, send, modify, and reauthorization requests.
 func (g *googleOAuth) StartWithPermissions(ctx context.Context, owner, profileID string, send, modify, reauthorize bool) (googleauth.StartResult, error) {
 	manager, vault, err := g.manager()
 	if err != nil {
@@ -107,7 +75,7 @@ func (g *googleOAuth) Cancel(ctx context.Context, owner, state string) error {
 }
 
 type googleOAuthOperations interface {
-	Start(context.Context, string, string) (googleauth.StartResult, error)
+	StartWithPermissions(context.Context, string, string, bool, bool, bool) (googleauth.StartResult, error)
 	Complete(context.Context, string, string, string) (googleauth.CallbackResult, error)
 	Cancel(context.Context, string, string) error
 }
@@ -154,37 +122,7 @@ func googleStartHandler(oauth googleOAuthOperations) http.Handler {
 			http.Error(w, "Google authorization unavailable", 503)
 			return
 		}
-		var result googleauth.StartResult
-		if request.RequestModifyAccess {
-			provider, ok := oauth.(interface {
-				StartWithPermissions(context.Context, string, string, bool, bool, bool) (googleauth.StartResult, error)
-			})
-			if !ok {
-				http.Error(w, "Google modify authorization unavailable", 503)
-				return
-			}
-			result, err = provider.StartWithPermissions(r.Context(), owner, request.ProfileID, request.RequestSendAccess, true, request.Reauthorize)
-		} else if request.Reauthorize {
-			provider, ok := oauth.(interface {
-				Reauthorize(context.Context, string, string, bool) (googleauth.StartResult, error)
-			})
-			if !ok {
-				http.Error(w, "Google reauthorization unavailable", 503)
-				return
-			}
-			result, err = provider.Reauthorize(r.Context(), owner, request.ProfileID, request.RequestSendAccess)
-		} else if request.RequestSendAccess {
-			provider, ok := oauth.(interface {
-				StartWithSend(context.Context, string, string) (googleauth.StartResult, error)
-			})
-			if !ok {
-				http.Error(w, "Google send authorization unavailable", 503)
-				return
-			}
-			result, err = provider.StartWithSend(r.Context(), owner, request.ProfileID)
-		} else {
-			result, err = oauth.Start(r.Context(), owner, request.ProfileID)
-		}
+		result, err := oauth.StartWithPermissions(r.Context(), owner, request.ProfileID, request.RequestSendAccess, request.RequestModifyAccess, request.Reauthorize)
 		if err != nil {
 			http.Error(w, "Google authorization unavailable", 503)
 			return

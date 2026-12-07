@@ -3,10 +3,12 @@ package facts
 import (
 	"context"
 	"crypto/subtle"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -93,11 +95,75 @@ func NewConnectHandler(d Deps) *connectHandler {
 }
 
 func (h *connectHandler) DescribeCodeFacts(ctx context.Context, req *connect.Request[factsv1.DescribeCodeFactsRequest]) (*connect.Response[factsv1.CodeFactsReport], error) {
+	requestID := strings.TrimSpace(req.Header().Get("X-Request-ID"))
+	if requestID == "" {
+		requestID = fmt.Sprintf("code-facts-%d", time.Now().UnixNano())
+	}
+	started := time.Now()
 	report, err := h.deps.Service.Describe(ctx, req.Msg)
+	h.logDescribeRequest(requestID, req.Msg, report, started, err)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	return connect.NewResponse(report), nil
+}
+
+func (h *connectHandler) logDescribeRequest(requestID string, request *factsv1.DescribeCodeFactsRequest, report *factsv1.CodeFactsReport, started time.Time, err error) {
+	result := "ok"
+	if err != nil {
+		result = "error"
+		if errors.Is(err, context.Canceled) {
+			result = "canceled"
+		} else if errors.Is(err, context.DeadlineExceeded) {
+			result = "deadline_exceeded"
+		}
+	}
+	fields := map[string]interface{}{
+		"type": "describe_code_facts", "request_id": requestID,
+		"target_kind": request.GetTarget().GetKind().String(), "target_path": request.GetTarget().GetPath(),
+		"target_scenario": request.GetTarget().GetScenario(), "target_repo_root": request.GetTarget().GetRepoRoot(),
+		"include": factFamilyNames(request.GetInclude()), "include_graphs": request.GetIncludeGraphs(),
+		"use_cache": request.GetUseCache(), "elapsed_ms": time.Since(started).Milliseconds(), "result": result,
+	}
+	if err != nil {
+		fields["error"] = err.Error()
+	}
+	if report != nil {
+		states := make(map[string]int)
+		hashes := make(map[string]string)
+		for _, graph := range report.GetGraphs() {
+			if graph == nil {
+				continue
+			}
+			root := graph.GetParseUnit().GetRootPath()
+			cache := graph.GetCache()
+			state, hash := "unavailable", graph.GetGraphHash()
+			if cache != nil {
+				state = cache.GetState()
+				if cache.GetGraphHash() != "" {
+					hash = cache.GetGraphHash()
+				}
+			}
+			states[state]++
+			if root != "" && hash != "" {
+				hashes[root] = hash
+			}
+		}
+		fields["graph_count"] = len(report.GetGraphs())
+		fields["graph_cache_states"] = states
+		fields["graph_hashes"] = hashes
+	}
+	if encoded, marshalErr := json.Marshal(fields); marshalErr == nil {
+		h.deps.Logger.Printf("%s", encoded)
+	}
+}
+
+func factFamilyNames(include []factsv1.FactFamily) []string {
+	names := make([]string, len(include))
+	for i, family := range include {
+		names[i] = family.String()
+	}
+	return names
 }
 
 func (h *connectHandler) Search(ctx context.Context, req *connect.Request[factsv1.SearchRequest]) (*connect.Response[factsv1.SearchResponse], error) {

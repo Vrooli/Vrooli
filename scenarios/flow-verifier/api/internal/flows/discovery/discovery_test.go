@@ -19,6 +19,8 @@ func TestFindContractsIgnoresGeneratedAndDependencyDirs(t *testing.T) {
 	root := t.TempDir()
 	writeFlow(t, root, "api/visible/flow/flow.json", "example.visible.api")
 	writeFlow(t, root, ".git/flow/flow.json", "example.git.api")
+	writeFlow(t, root, ".scenario-fixture-abc123/api/flow/flow.json", "example.hidden.api")
+	writeFlow(t, root, ".vrooli/template-validation/run-123/scenarios/generated/flow/flow.json", "example.runtime.api")
 	writeFlow(t, root, "node_modules/flow/flow.json", "example.node.api")
 	writeFlow(t, root, "dist/flow/flow.json", "example.dist.api")
 	writeFlow(t, root, "build/flow/flow.json", "example.build.api")

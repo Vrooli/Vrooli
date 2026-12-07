@@ -5,11 +5,13 @@ import (
 	"testing"
 
 	internalfacts "code-facts/internal/facts"
+	"code-facts/internal/testutil"
 	"connectrpc.com/connect"
 	factsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/code-facts/v1/facts"
 )
 
 func TestInvariantCandidateConnectPositiveAndNegative(t *testing.T) {
+	testutil.UseInvariantCandidateFixture(t)
 	handler := NewConnectHandler(Deps{Service: internalfacts.NewService()})
 	positive, err := handler.SearchInvariantCandidates(context.Background(), connect.NewRequest(&factsv1.SearchInvariantCandidatesRequest{Query: "cache max bytes less than zero", Scenario: "code-facts", Path: "api", Limit: 5}))
 	if err != nil {

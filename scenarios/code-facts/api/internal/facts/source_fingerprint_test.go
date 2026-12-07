@@ -55,6 +55,57 @@ func TestSourceFingerprintUsesScopedGoPatterns(t *testing.T) {
 	}
 }
 
+func TestReusableTargetFingerprintMatchesSingleUnitScope(t *testing.T) {
+	root := t.TempDir()
+	writeFingerprintFixture(t, root, "go.mod", "module example.test/project\n")
+	writeFingerprintFixture(t, root, "internal/owned/a.go", "package owned\nfunc A() {}\n")
+	writeFingerprintFixture(t, root, "docs/concepts/DOMAINS.md", "# Domains\n")
+	unit := &factsv1.ParseUnit{
+		RootPath: root, ConfigPath: filepath.Join(root, "go.mod"), Language: "go",
+		PackagePatterns: []string{"./..."}, Status: factsv1.EvidenceStatus_EVIDENCE_STATUS_PROVEN,
+	}
+	target := &factsv1.TargetContext{RootPath: root}
+	if got := reusableSourceFingerprintUnit(target, []*factsv1.ParseUnit{unit}); got != unit {
+		t.Fatalf("reusable unit = %p, want %p", got, unit)
+	}
+	targetHash, targetConfigHash := sourceFingerprint(target, []*factsv1.ParseUnit{unit})
+	unitHash, unitConfigHash := sourceFingerprintForUnit(unit)
+	if targetHash != unitHash || targetConfigHash == unitConfigHash {
+		t.Fatalf("expected reusable source hash with target-wide config scope: target=(%s,%s), unit=(%s,%s)", targetHash, targetConfigHash, unitHash, unitConfigHash)
+	}
+	if got := sourceConfigFingerprintForUnit(unit); got != unitConfigHash {
+		t.Fatalf("unit config hash = %s, sourceFingerprintForUnit config hash = %s", got, unitConfigHash)
+	}
+	writeFingerprintFixture(t, root, "internal/owned/a.go", "package owned\nfunc A() { println(1) }\n")
+	changedTargetHash, _ := sourceFingerprint(target, []*factsv1.ParseUnit{unit})
+	if changedTargetHash == targetHash {
+		t.Fatal("target source hash did not remain fresh after source content changed")
+	}
+}
+
+func TestReusableTargetFingerprintRequiresOneSameRootProvenUnit(t *testing.T) {
+	root := t.TempDir()
+	other := t.TempDir()
+	target := &factsv1.TargetContext{RootPath: root}
+	unit := &factsv1.ParseUnit{RootPath: root, Status: factsv1.EvidenceStatus_EVIDENCE_STATUS_PROVEN}
+	trailingSeparatorTarget := &factsv1.TargetContext{RootPath: root + string(os.PathSeparator)}
+	if got := reusableSourceFingerprintUnit(trailingSeparatorTarget, []*factsv1.ParseUnit{unit}); got != nil {
+		t.Fatalf("trailing-separator target returned reusable unit %p", got)
+	}
+	if got := reusableSourceFingerprintUnit(target, []*factsv1.ParseUnit{unit, {RootPath: other, Status: factsv1.EvidenceStatus_EVIDENCE_STATUS_PROVEN}}); got != nil {
+		t.Fatalf("multiple units returned reusable unit %p", got)
+	}
+	unit.RootPath = other
+	if got := reusableSourceFingerprintUnit(target, []*factsv1.ParseUnit{unit}); got != nil {
+		t.Fatalf("different-root unit returned reusable unit %p", got)
+	}
+	unit.RootPath = root
+	unit.Status = factsv1.EvidenceStatus_EVIDENCE_STATUS_UNSUPPORTED
+	if got := reusableSourceFingerprintUnit(target, []*factsv1.ParseUnit{unit}); got != nil {
+		t.Fatalf("unsupported unit returned reusable unit %p", got)
+	}
+}
+
 func TestExactGoPackagePatternDoesNotFingerprintChildPackages(t *testing.T) {
 	root := t.TempDir()
 	writeFingerprintFixture(t, root, "go.mod", "module example.test/project\n")

@@ -3,6 +3,7 @@ package flows
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/cli-core/cliapp"
@@ -22,8 +23,12 @@ func newHandlers(core *cliapp.ScenarioApp) *handlers {
 }
 
 func (h *handlers) list(ctx cliapp.RunContext) error {
+	root, err := resolveRoot(ctx.Flag("root"))
+	if err != nil {
+		return err
+	}
 	resp, err := h.client.ListFlows(context.Background(), connect.NewRequest(&flowsv1.ListFlowsRequest{
-		Root: ctx.Flag("root"),
+		Root: root,
 		Kind: ctx.Flag("kind"),
 	}))
 	if err != nil {
@@ -45,8 +50,12 @@ func (h *handlers) list(ctx cliapp.RunContext) error {
 }
 
 func (h *handlers) validate(ctx cliapp.RunContext) error {
+	root, err := resolveRoot(ctx.Flag("root"))
+	if err != nil {
+		return err
+	}
 	resp, err := h.client.ValidateFlow(context.Background(), connect.NewRequest(&flowsv1.ValidateFlowRequest{
-		Root:   ctx.Flag("root"),
+		Root:   root,
 		FlowId: ctx.Flag("flow"),
 	}))
 	if err != nil {
@@ -64,6 +73,10 @@ func (h *handlers) validate(ctx cliapp.RunContext) error {
 }
 
 func (h *handlers) create(ctx cliapp.RunContext) error {
+	root, err := resolveRoot(ctx.Flag("root"))
+	if err != nil {
+		return err
+	}
 	kindName := ctx.Flag("kind")
 	lang := ctx.Flag("lang")
 	if kindName == "" || kindName == "temporal" {
@@ -76,7 +89,7 @@ func (h *handlers) create(ctx cliapp.RunContext) error {
 		FlowId:    ctx.Flag("flow-id"),
 		Kind:      kindName,
 		Language:  lang,
-		Root:      ctx.Flag("root"),
+		Root:      root,
 	}))
 	if err != nil {
 		return cliapp.WrapAPIError("create flow", err, nil)
@@ -88,8 +101,12 @@ func (h *handlers) create(ctx cliapp.RunContext) error {
 }
 
 func (h *handlers) explain(ctx cliapp.RunContext) error {
+	root, err := resolveRoot(ctx.Flag("root"))
+	if err != nil {
+		return err
+	}
 	resp, err := h.client.ExplainFlow(context.Background(), connect.NewRequest(&flowsv1.ExplainFlowRequest{
-		Root:   ctx.Flag("root"),
+		Root:   root,
 		FlowId: ctx.Flag("flow"),
 	}))
 	if err != nil {
@@ -103,8 +120,12 @@ func (h *handlers) explain(ctx cliapp.RunContext) error {
 }
 
 func (h *handlers) show(ctx cliapp.RunContext) error {
+	root, err := resolveRoot(ctx.Flag("root"))
+	if err != nil {
+		return err
+	}
 	resp, err := h.client.GetFlow(context.Background(), connect.NewRequest(&flowsv1.GetFlowRequest{
-		Root:   ctx.Flag("root"),
+		Root:   root,
 		FlowId: ctx.Flag("flow"),
 	}))
 	if err != nil {
@@ -130,9 +151,13 @@ func (h *handlers) show(ctx cliapp.RunContext) error {
 }
 
 func (h *handlers) codegen(ctx cliapp.RunContext) error {
+	root, err := resolveRoot(ctx.Flag("root"))
+	if err != nil {
+		return err
+	}
 	write := ctx.Flag("write") == "true"
 	resp, err := h.client.CodegenFlow(context.Background(), connect.NewRequest(&flowsv1.CodegenFlowRequest{
-		Root:     ctx.Flag("root"),
+		Root:     root,
 		FlowId:   ctx.Flag("flow"),
 		Language: ctx.Flag("lang"),
 		Write:    write,
@@ -155,10 +180,18 @@ func (h *handlers) codegen(ctx cliapp.RunContext) error {
 }
 
 func (h *handlers) reconcile(ctx cliapp.RunContext) error {
+	root, err := resolveRoot(ctx.Flag("root"))
+	if err != nil {
+		return err
+	}
+	scenarioRoot, err := resolveRoot(ctx.Flag("scenario"))
+	if err != nil {
+		return err
+	}
 	resp, err := h.client.ReconcileFlow(context.Background(), connect.NewRequest(&flowsv1.ReconcileFlowRequest{
-		Root:         ctx.Flag("root"),
+		Root:         root,
 		FlowId:       ctx.Flag("flow"),
-		ScenarioRoot: ctx.Flag("scenario"),
+		ScenarioRoot: scenarioRoot,
 	}))
 	if err != nil {
 		return cliapp.WrapAPIError("reconcile flow", err, nil)
@@ -183,8 +216,12 @@ func (h *handlers) reconcile(ctx cliapp.RunContext) error {
 }
 
 func (h *handlers) studio(ctx cliapp.RunContext) error {
+	root, err := resolveRoot(ctx.Flag("root"))
+	if err != nil {
+		return err
+	}
 	resp, err := h.client.GetNavigationStudio(context.Background(), connect.NewRequest(&flowsv1.GetNavigationStudioRequest{
-		Root:   ctx.Flag("root"),
+		Root:   root,
 		FlowId: ctx.Flag("flow"),
 	}))
 	if err != nil {
@@ -214,6 +251,17 @@ func (h *handlers) studio(ctx cliapp.RunContext) error {
 		ResultsHeading: "Descriptor",
 		Results:        results,
 	})
+}
+
+func resolveRoot(root string) (string, error) {
+	if root == "" {
+		return "", nil
+	}
+	resolved, err := filepath.Abs(root)
+	if err != nil {
+		return "", fmt.Errorf("resolve flow root %q: %w", root, err)
+	}
+	return resolved, nil
 }
 
 func formatSummary(f *flowsv1.FlowSummary) string {

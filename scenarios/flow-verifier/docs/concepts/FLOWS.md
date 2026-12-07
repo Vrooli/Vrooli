@@ -214,8 +214,16 @@ flow-verifier flows new ui/src/features/<feature> --flow-id <flow-id> --lang ts 
 flow-verifier flows new api/internal/<domain>     --flow-id <flow-id> --lang go --root .
 ```
 
-The scaffold writes the hand-authored files and immediately runs
-`generate`, so `check` is green from the moment it returns.
+Flow CLI commands resolve a nonempty `--root` against the caller's working
+directory before contacting the service. For example, `--root .` means the
+checkout from which the command runs, not the Flow Verifier server's directory.
+
+`flows new` writes the hand-authored files. It does not generate the
+formal artifacts. Edit the contract and wrapper, then run
+`flow-verifier verify run --root <root> --flow <flow-id>` to generate
+the Quint model, formal artifact, declarations, and replay helper. Run
+`flow-verifier verify check` afterward to confirm those generated files
+are current and the model verifies.
 
 To add or rename a state/event:
 

@@ -58,7 +58,7 @@ func TestCallbackBindsOwnerVerifiesNonceAndStagesOnce(t *testing.T) {
 	profile := Profile{Kind: WebClient, ClientID: "client", ClientSecretRef: "ref", ClientSecretVersion: "v1", RedirectURI: "https://example.test/callback"}
 	profiles := &fixtureProfiles{profile: profile}
 	manager := AttemptManager{Attempts: store, Vault: vault, Profiles: profiles, Now: func() time.Time { return now }}
-	started, err := manager.Start(context.Background(), "owner", "profile")
+	started, err := manager.StartWithPermissions(context.Background(), "owner", "profile", false, false, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +98,7 @@ func TestCallbackDoesNotStageFailedIdentity(t *testing.T) {
 	now := time.Now()
 	vault := &memoryVault{values: map[string]string{}}
 	manager := AttemptManager{Attempts: &memoryAttempts{items: map[[32]byte]Attempt{}}, Vault: vault, Profiles: &fixtureProfiles{profile: Profile{Kind: DesktopClient, ClientID: "client", RedirectURI: "http://127.0.0.1:4444/callback"}}, Now: func() time.Time { return now }}
-	started, err := manager.Start(context.Background(), "owner", "profile")
+	started, err := manager.StartWithPermissions(context.Background(), "owner", "profile", false, false, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,11 +136,7 @@ func TestCallbackRetainsOnlyExplicitlyRequestedSendScope(t *testing.T) {
 			manager := AttemptManager{Attempts: &memoryAttempts{items: map[[32]byte]Attempt{}}, Vault: vault, Profiles: &fixtureProfiles{profile: Profile{Kind: DesktopClient, ClientID: "client", RedirectURI: "http://127.0.0.1:4444/callback"}}, Now: func() time.Time { return now }}
 			var started StartResult
 			var err error
-			if tc.requestSend {
-				started, err = manager.StartWithSend(context.Background(), "owner", "profile")
-			} else {
-				started, err = manager.Start(context.Background(), "owner", "profile")
-			}
+			started, err = manager.StartWithPermissions(context.Background(), "owner", "profile", tc.requestSend, false, false)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -55,6 +55,16 @@ func Write(opts Options) (string, error) {
 	}
 
 	data := buildTemplateData(opts.FlowID, parts, lang, opts.ParentDir)
+	if lang == layout.LanguageGo {
+		modulePath, err := layout.ResolveGoModulePath(opts.Root)
+		if err != nil {
+			return "", err
+		}
+		if modulePath != "" {
+			generatedDir := filepath.ToSlash(filepath.Join(flowDirRel, layout.GeneratedDirName))
+			data.GeneratedImportPath = modulePath + "/" + generatedDir
+		}
+	}
 	files, err := renderFiles(lang, data)
 	if err != nil {
 		return "", err

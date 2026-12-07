@@ -63,6 +63,7 @@ func (index *ProductionIndex) DescribeFileMetrics(ctx context.Context, target *f
 	if rootRel == "." {
 		rootRel = ""
 	}
+	rootRel = filepath.ToSlash(rootRel)
 	generation, err := index.catalog.Active(ctx)
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("read active Code Facts catalog for file metrics: %w", err)
@@ -74,14 +75,11 @@ func (index *ProductionIndex) DescribeFileMetrics(ctx context.Context, target *f
 		if err := ctx.Err(); err != nil {
 			return nil, nil, nil, err
 		}
-		page, pageErr := index.catalog.PageFiles(ctx, generation.ID, token, 1024)
+		page, pageErr := index.catalog.PageFilesUnder(ctx, generation.ID, rootRel, token, 1024)
 		if pageErr != nil {
 			return nil, nil, nil, pageErr
 		}
 		for _, file := range page.Files {
-			if rootRel != "" && file.Path != rootRel && !strings.HasPrefix(file.Path, rootRel+"/") {
-				continue
-			}
 			if !pathfilter.IsSourceExt(filepath.Ext(file.Path)) || excludedCatalogPath(file.Path) {
 				continue
 			}

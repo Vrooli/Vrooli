@@ -8,6 +8,8 @@ import (
 
 	factsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/code-facts/v1/facts"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
 )
 
 func TestDescribeGraphsSharesProviderCacheAndPreservesContract(t *testing.T) {
@@ -57,6 +59,53 @@ func TestDescribeGraphsSharesProviderCacheAndPreservesContract(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestDescribeGraphsWithUnspecifiedFamilySkipsDefaultFacts(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "go.mod"), "module example.com/graph\n\ngo 1.25\n")
+	writeFile(t, filepath.Join(root, "main.go"), "package main\n")
+	provider := &countingProvider{fakeProvider: fakeProvider{language: "go", analyzer: "go-code-graph", result: &factsv1.LanguageGraph{
+		GraphHash: "graph", Graph: &commonv1.CodeGraph{Nodes: []*commonv1.CodeGraphNode{
+			{Id: "file:main.go", Path: "main.go", Kind: commonv1.NodeKind_NODE_KIND_FILE},
+			{Id: "func:main.go:Handle", Name: "Handle", Path: "main.go", Attributes: map[string]string{"kind": "go_func", "start_line": "1", "end_line": "4", "body_hash": "body"}},
+		}},
+	}}}
+	svc := NewService(WithBroker(NewBroker(provider)))
+	target := &factsv1.CodeTarget{Kind: factsv1.TargetKind_TARGET_KIND_PATH, Path: root}
+	graphOnly, err := svc.Describe(context.Background(), &factsv1.DescribeCodeFactsRequest{
+		Target: target, Include: []factsv1.FactFamily{factsv1.FactFamily_FACT_FAMILY_UNSPECIFIED}, IncludeGraphs: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	symbols, err := svc.Describe(context.Background(), &factsv1.DescribeCodeFactsRequest{
+		Target: target, Include: []factsv1.FactFamily{factsv1.FactFamily_FACT_FAMILY_SYMBOLS}, IncludeGraphs: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(graphOnly.GetGraphs()) != 1 || len(symbols.GetGraphs()) != 1 || provider.calls != 2 {
+		t.Fatalf("graph results = %d/%d, provider calls = %d, want one graph each and two calls", len(graphOnly.GetGraphs()), len(symbols.GetGraphs()), provider.calls)
+	}
+	if len(graphOnly.GetFacts()) != 0 || len(graphOnly.GetSurfaces()) != 0 || len(graphOnly.GetParseUnits()) != 0 {
+		t.Fatalf("unspecified family selected default facts: facts=%d surfaces=%d parse_units=%d", len(graphOnly.GetFacts()), len(graphOnly.GetSurfaces()), len(graphOnly.GetParseUnits()))
+	}
+	if len(symbols.GetFacts()) == 0 || !proto.Equal(graphOnly.GetGraphs()[0].GetGraph(), symbols.GetGraphs()[0].GetGraph()) {
+		t.Fatalf("symbol request did not add facts while preserving the graph: graph-only=%v symbols=%v", graphOnly, symbols)
+	}
+	graphOnlyJSON, err := protojson.Marshal(graphOnly)
+	if err != nil {
+		t.Fatal(err)
+	}
+	symbolsJSON, err := protojson.Marshal(symbols)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(graphOnlyJSON) >= len(symbolsJSON) {
+		t.Fatalf("graph-only JSON = %d bytes, symbol JSON = %d bytes; expected omitted facts to reduce output", len(graphOnlyJSON), len(symbolsJSON))
+	}
+	t.Logf("fixture response bytes: symbols=%d graph-only=%d saved=%d", len(symbolsJSON), len(graphOnlyJSON), len(symbolsJSON)-len(graphOnlyJSON))
 }
 
 func TestDescribeGraphsRetriesUnavailableProviderWithoutSourceChange(t *testing.T) {

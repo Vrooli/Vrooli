@@ -4,9 +4,12 @@ import (
 	"context"
 	"strings"
 	"testing"
+
+	"code-facts/internal/testutil"
 )
 
 func TestSearchInvariantCandidatesSeparatesCandidateFromEnforcement(t *testing.T) {
+	testutil.UseInvariantCandidateFixture(t)
 	response, err := NewService().SearchInvariantCandidates(context.Background(), "cache max bytes negative", "code-facts", "api", 5)
 	if err != nil {
 		t.Fatal(err)
@@ -29,6 +32,7 @@ func TestSearchInvariantCandidatesSeparatesCandidateFromEnforcement(t *testing.T
 }
 
 func TestSearchInvariantCandidatesNegativeAndScopeLimits(t *testing.T) {
+	testutil.UseInvariantCandidateFixture(t)
 	response, err := NewService().SearchInvariantCandidates(context.Background(), "underwater penguin invoice telescope", "code-facts", "api", 5)
 	if err != nil {
 		t.Fatal(err)

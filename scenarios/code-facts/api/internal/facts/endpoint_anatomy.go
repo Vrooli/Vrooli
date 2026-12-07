@@ -217,23 +217,7 @@ func scanEndpointAnatomy(root, scenario, query string, limit int) (*EndpointAnat
 
 func declaredEndpoints(file *ast.File, fset *token.FileSet) []apiDeclaration {
 	var out []apiDeclaration
-	ast.Inspect(file, func(node ast.Node) bool {
-		if call, ok := node.(*ast.CallExpr); ok {
-			if name, ok := call.Fun.(*ast.Ident); ok && (name.Name == "indexEndpoint" || name.Name == "sharedControlEndpoint") && len(call.Args) >= 3 {
-				row := apiDeclaration{id: stringValue(call.Args[0]), method: "POST", summary: stringValue(call.Args[2]), pathExpr: expressionName(call.Args[1]), line: fset.Position(call.Pos()).Line}
-				if row.id != "" && row.pathExpr != "" {
-					out = append(out, row)
-				}
-			}
-		}
-		lit, ok := node.(*ast.CompositeLit)
-		if !ok {
-			return true
-		}
-		typ, ok := lit.Type.(*ast.SelectorExpr)
-		if !ok || typ.Sel.Name != "EndpointDescriptor" {
-			return true
-		}
+	appendDescriptor := func(lit *ast.CompositeLit) {
 		row := apiDeclaration{line: fset.Position(lit.Pos()).Line}
 		for _, elt := range lit.Elts {
 			kv, ok := elt.(*ast.KeyValueExpr)
@@ -260,6 +244,36 @@ func declaredEndpoints(file *ast.File, fset *token.FileSet) []apiDeclaration {
 		}
 		if row.id != "" && (row.path != "" || row.pathExpr != "") && row.method != "" {
 			out = append(out, row)
+		}
+	}
+	ast.Inspect(file, func(node ast.Node) bool {
+		if call, ok := node.(*ast.CallExpr); ok {
+			if name, ok := call.Fun.(*ast.Ident); ok && (name.Name == "indexEndpoint" || name.Name == "sharedControlEndpoint") && len(call.Args) >= 3 {
+				row := apiDeclaration{id: stringValue(call.Args[0]), method: "POST", summary: stringValue(call.Args[2]), pathExpr: expressionName(call.Args[1]), line: fset.Position(call.Pos()).Line}
+				if row.id != "" && row.pathExpr != "" {
+					out = append(out, row)
+				}
+			}
+		}
+		lit, ok := node.(*ast.CompositeLit)
+		if !ok {
+			return true
+		}
+		switch typ := lit.Type.(type) {
+		case *ast.SelectorExpr:
+			if typ.Sel.Name == "EndpointDescriptor" {
+				appendDescriptor(lit)
+			}
+		case *ast.ArrayType:
+			element, ok := typ.Elt.(*ast.SelectorExpr)
+			if !ok || element.Sel.Name != "EndpointDescriptor" {
+				break
+			}
+			for _, item := range lit.Elts {
+				if descriptor, ok := item.(*ast.CompositeLit); ok {
+					appendDescriptor(descriptor)
+				}
+			}
 		}
 		return true
 	})
