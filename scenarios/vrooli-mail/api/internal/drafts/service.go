@@ -3,7 +3,6 @@ package drafts
 import (
 	"context"
 	"errors"
-	"strings"
 	"time"
 
 	"github.com/vrooli/api-core/authn"
@@ -74,18 +73,7 @@ func (s Service) UploadAttachment(ctx context.Context, accountID, filename, medi
 }
 
 func validAccount(id string) bool {
-	if len(id) == 0 || len(id) > 128 {
-		return false
-	}
-	for _, c := range id {
-		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-' || c == '_') {
-			return false
-		}
-	}
-	return true
-}
-func verified(p identity.Principal) bool {
-	return p.IsVerified() && p.Source != "" && p.Source != identity.SourceUnknown && p.Source != identity.SourceUIFailOpen && strings.TrimSpace(p.OwnerSubject()) != "" && (p.ExpiresAt.IsZero() || time.Now().Before(p.ExpiresAt))
+	return accounts.ValidLocalID(id)
 }
 
 // authorize derives owner from the trusted principal. Unassigned buffers are
@@ -99,8 +87,8 @@ func (s Service) authorize(ctx context.Context, accountID string) (Scope, identi
 			return Scope{}, identity.Principal{}, ErrDenied
 		}
 	}
-	p, err := accounts.RequireAccountCapability(ctx, "vrooli-mail:write", "mail.draft.write", accountID)
-	if err != nil || !verified(p) {
+	p, err := accounts.RequireAccountActor(ctx, "vrooli-mail:write", "mail.draft.write", accountID, time.Now())
+	if err != nil {
 		return Scope{}, identity.Principal{}, ErrDenied
 	}
 	if accountID == "" {

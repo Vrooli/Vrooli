@@ -23,7 +23,7 @@ func NewSQLGrantReader(db SQLExecutor) *SQLGrantReader {
 }
 
 func (r *SQLGrantReader) CanRead(ctx context.Context, principal identity.Principal, accountID string) (bool, error) {
-	if !principal.IsHuman() || strings.TrimSpace(accountID) == "" || principal.Source == "" || principal.Source == identity.SourceUnknown || principal.Source == identity.SourceUIFailOpen {
+	if !r.validActor(principal, accountID) {
 		return false, nil
 	}
 	var exists int
@@ -43,22 +43,16 @@ func (r *SQLGrantReader) CanRead(ctx context.Context, principal identity.Princip
 // CanDraft checks an explicit object grant; an OAuth grant or read grant does
 // not imply permission to prepare an outbound message for the account.
 func (r *SQLGrantReader) CanDraft(ctx context.Context, principal identity.Principal, accountID string) (bool, error) {
-	if !principal.IsHuman() {
-		return false, nil
-	}
 	return r.canAct(ctx, principal, accountID, `SELECT 1 FROM mail_account_draft_grants WHERE account_id = ? AND owner_subject = ? AND actor_kind = ? AND actor_source = ? AND actor_issuer = ? AND actor_subject = ? AND expires_at_unix > ?`)
 }
 
 // CanSend is independent of read, draft and provider OAuth permissions.
 func (r *SQLGrantReader) CanSend(ctx context.Context, principal identity.Principal, accountID string) (bool, error) {
-	if !principal.IsHuman() {
-		return false, nil
-	}
 	return r.canAct(ctx, principal, accountID, `SELECT 1 FROM mail_account_send_grants WHERE account_id = ? AND owner_subject = ? AND actor_kind = ? AND actor_source = ? AND actor_issuer = ? AND actor_subject = ? AND expires_at_unix > ?`)
 }
 
 func (r *SQLGrantReader) canAct(ctx context.Context, principal identity.Principal, accountID, query string) (bool, error) {
-	if !principal.IsVerified() || strings.TrimSpace(accountID) == "" || strings.TrimSpace(principal.OwnerSubject()) == "" || principal.Source == "" || principal.Source == identity.SourceUnknown || principal.Source == identity.SourceUIFailOpen {
+	if !r.validActor(principal, accountID) {
 		return false, nil
 	}
 	var exists int
@@ -70,6 +64,10 @@ func (r *SQLGrantReader) canAct(ctx context.Context, principal identity.Principa
 		return false, err
 	}
 	return true, nil
+}
+
+func (r *SQLGrantReader) validActor(principal identity.Principal, accountID string) bool {
+	return principal.IsHuman() && strings.TrimSpace(accountID) != "" && ValidAccountActor(principal, r.now())
 }
 
 // IsVerifiedSender only reads provider-attested, unexpired aliases. It cannot

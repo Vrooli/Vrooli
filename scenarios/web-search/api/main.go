@@ -37,6 +37,7 @@ import (
 	internalevidence "web-search/internal/evidence"
 	internalfindings "web-search/internal/findings"
 	internallivesearch "web-search/internal/livesearch"
+	"web-search/internal/livesearch/searxng"
 	internalresearch "web-search/internal/research"
 	researchagent "web-search/internal/research/agentmanager"
 	researchfetch "web-search/internal/research/fetch"
@@ -142,16 +143,27 @@ func main() {
 		ControlToken:   func(providerID string) string { return tokens.get(providerID) },
 	})
 
-	// Live web search (L0) + optional snippet synthesis (L1). The SearXNG
-	// client, in-memory TTL cache, budget governor, and synthesizer are all
-	// seams constructed here from env (with localhost defaults for SearXNG and
-	// Ollama); the service owns the orchestration. Synthesis is off unless a
-	// request opts in, and the raw L0 results are never blocked by it.
+	// Live web search (L0) + optional snippet synthesis (L1). Provider selection
+	// is explicit: SearXNG remains the default, while Exa and Firecrawl require
+	// a named provider and its credential. Additional hosted providers require
+	// a separate opt-in list so credentials alone never trigger paid requests.
+	// The service owns caching, budgeting, normalization, and synthesis.
 	liveClock := schedule.System()
 	liveMetrics := internallivesearch.NewMetrics(liveClock.Now)
 	outcomeMetrics := internalresearch.NewOutcomeMetrics()
+	primaryName := selectedLiveProviderName(os.Getenv)
+	primaryProvider, providerErr := configuredLiveProvider(os.Getenv)
+	if providerErr != nil {
+		logger.Printf("[web-search] primary provider configuration unavailable (%v); falling back to SearXNG", providerErr)
+		primaryName = "searxng"
+		primaryProvider = searxng.NewClient(os.Getenv("SEARXNG_URL"), nil)
+	}
+	explicitProviders, providerIssues := explicitLiveProviders(os.Getenv)
+	for _, issue := range providerIssues {
+		logger.Printf("[web-search] optional provider disabled: %v", issue)
+	}
 	liveService := internallivesearch.NewService(internallivesearch.Deps{
-		Client:      internallivesearch.NewHTTPSearxngClient(os.Getenv("SEARXNG_URL"), nil),
+		Client:      internallivesearch.NewFanoutProvider(namedLiveProviders(primaryName, primaryProvider, explicitProviders)),
 		Cache:       internallivesearch.NewCache(tuning.CacheTTL, liveClock),
 		Governor:    internallivesearch.NewGovernor(tuning.GovernorCapacity, internallivesearch.DefaultGovernorWindow, liveClock),
 		Synthesizer: internallivesearch.NewOllamaSynthesizer(os.Getenv("OLLAMA_SYNTHESIS_ROLE")),

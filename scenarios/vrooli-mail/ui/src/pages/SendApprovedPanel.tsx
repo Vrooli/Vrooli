@@ -39,9 +39,10 @@ export function SendApprovedPanel({ account, draft, proposal, reviewedRevision, 
       if (!result.providerMessageId) throw new Error("missing receipt");
       save({ ...next, state: "sent", providerMessageId: result.providerMessageId, providerThreadId: result.providerThreadId });
     } catch (cause) {
-      // Permission denial is emitted only before the provider call on this
-      // attempt; persisting the same ID permits an explicit later attempt.
-      if (ConnectError.from(cause).code === Code.PermissionDenied) {
+      // PermissionDenied is pre-submit; Aborted means the server released the
+      // claim after proving the provider request was not dispatched.
+      const code = ConnectError.from(cause).code;
+      if (code === Code.PermissionDenied || code === Code.Aborted) {
         try { save({ ...next, state: "blocked" }); } catch { setError(t(strings.sendApproved.unknown)); }
       } else setError(t(strings.sendApproved.unknown));
     } finally { inFlight.current = false; setWorking(false); }

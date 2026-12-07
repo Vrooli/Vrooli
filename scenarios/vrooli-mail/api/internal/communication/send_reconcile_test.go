@@ -94,6 +94,11 @@ func TestReconcileUncertainSendRechecksAuthorityAndNeverRetries(t *testing.T) {
 	if err != nil || receipt.MessageID != "provider-msg" || finder.calls != calls || store.recorded != 1 {
 		t.Fatalf("receipt retry %+v %v", receipt, err)
 	}
+	store.command.ProviderThreadID = " \t"
+	if receipt, err = svc.Reconcile(ctx, "account", "command"); !errors.Is(err, ErrSendReconciliation) || receipt != (ProviderReceipt{}) || finder.calls != calls {
+		t.Fatalf("malformed sent receipt was accepted: %+v %v", receipt, err)
+	}
+	store.command.ProviderThreadID = "provider-thread"
 	agent := p
 	agent.Kind, agent.Subject, agent.Owner, agent.Source = identity.ActorAgent, "run-1", "owner", identity.SourceAgentProvenance
 	if receipt, err = svc.Reconcile(identity.WithPrincipal(context.Background(), agent), "account", "command"); err != nil || receipt.MessageID != "provider-msg" {

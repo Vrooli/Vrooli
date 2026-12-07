@@ -33,6 +33,11 @@ func TestSQLGrantReaderUsesExactVerifiedActorAccountAndExpiry(t *testing.T) {
 	if ok, err := reader.CanRead(ctx, p, "account-a"); err != nil || !ok {
 		t.Fatalf("granted: %v %v", ok, err)
 	}
+	expiredActor := p
+	expiredActor.ExpiresAt = time.Unix(99, 0)
+	if ok, err := reader.CanRead(ctx, expiredActor, "account-a"); err != nil || ok {
+		t.Fatalf("expired actor: %v %v", ok, err)
+	}
 	agent := identity.Principal{Kind: identity.ActorAgent, Subject: "run", Owner: "alex", Source: identity.SourceAgentProvenance, Verified: true}
 	if _, err := db.Exec(`INSERT INTO mail_account_read_grants VALUES (?, ?, ?, ?, ?, ?)`, "account-a", string(agent.Kind), string(agent.Source), agent.Issuer, agent.Subject, 200); err != nil {
 		t.Fatal(err)
@@ -94,6 +99,11 @@ func TestDraftGrantRequiresExactOwnerActorAccountAndLiveGrant(t *testing.T) {
 	}
 	if ok, err := r.CanDraft(ctx, p, "account-a"); err != nil || !ok {
 		t.Fatalf("granted: %v %v", ok, err)
+	}
+	expiredActor := p
+	expiredActor.ExpiresAt = time.Unix(99, 0)
+	if ok, err := r.CanDraft(ctx, expiredActor, "account-a"); err != nil || ok {
+		t.Fatalf("expired actor: %v %v", ok, err)
 	}
 	otherOwner := p
 	otherOwner.Subject = "other-owner"

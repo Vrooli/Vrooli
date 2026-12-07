@@ -42,18 +42,11 @@ func (r Registrar) Register(ctx context.Context, connectionID string, expires ti
 	if expires.IsZero() || !expires.After(now) || expires.After(now.Add(366*24*time.Hour)) {
 		return Account{}, ErrRegistration
 	}
-	p, err := authn.RequireIndependentHuman(ctx)
-	if err != nil || !p.IsHuman() || p.Source == "" || p.Source == identity.SourceUnknown || p.Source == identity.SourceUIFailOpen || (!p.ExpiresAt.IsZero() && !now.Before(p.ExpiresAt)) {
-		return Account{}, ErrRegistration
-	}
-	actual, err := authn.RequireOperation(ctx, "vrooli-mail:write", "mail.account.register", "vrooli-mail:connection/"+connectionID)
-	if err != nil || !actual.IsHuman() || actual.Subject != p.Subject || actual.Issuer != p.Issuer || actual.Source != p.Source {
+	p, err := requireIndependentOwnerOperation(ctx, now, "mail.account.register", "vrooli-mail:connection/"+connectionID)
+	if err != nil {
 		return Account{}, ErrRegistration
 	}
 	owner := p.OwnerSubject()
-	if strings.TrimSpace(owner) == "" {
-		return Account{}, ErrRegistration
-	}
 	binding, err := r.Bindings.Resolve(ctx, owner, connectionID, "")
 	if err != nil || binding.OwnerSubject != owner || binding.ConnectionID != connectionID || binding.Provider != "gmail" || binding.BindingID == "" || binding.ProviderAccountID == "" {
 		return Account{}, ErrRegistration
@@ -120,12 +113,8 @@ func (r Registrar) RenewReadGrant(ctx context.Context, accountID string, expires
 	if expires.IsZero() || !expires.After(now) || expires.After(now.Add(366*24*time.Hour)) {
 		return ErrRegistration
 	}
-	p, err := authn.RequireIndependentHuman(ctx)
-	if err != nil || !p.IsHuman() || p.Source == "" || p.Source == identity.SourceUnknown || p.Source == identity.SourceUIFailOpen || (!p.ExpiresAt.IsZero() && !now.Before(p.ExpiresAt)) || strings.TrimSpace(p.OwnerSubject()) == "" {
-		return ErrRegistration
-	}
-	actual, err := authn.RequireOperation(ctx, "vrooli-mail:write", "mail.account.renew-read", "vrooli-mail:account/"+accountID)
-	if err != nil || !actual.IsHuman() || actual.Subject != p.Subject || actual.Issuer != p.Issuer || actual.Source != p.Source {
+	p, err := requireIndependentOwnerOperation(ctx, now, "mail.account.renew-read", "vrooli-mail:account/"+accountID)
+	if err != nil {
 		return ErrRegistration
 	}
 	// Read metadata before the external check; the conditional write below
@@ -234,7 +223,7 @@ func ownerAgentOperation(ctx context.Context, p identity.Principal, accountID, c
 }
 
 func eligibleOwnerAgent(p identity.Principal) bool {
-	return p.IsVerified() && p.Kind == identity.ActorAgent && p.Source == identity.SourceAgentProvenance && strings.TrimSpace(p.Subject) != "" && strings.TrimSpace(p.OwnerSubject()) != "" && (p.ExpiresAt.IsZero() || time.Now().Before(p.ExpiresAt))
+	return ValidAccountActor(p, time.Now()) && p.Kind == identity.ActorAgent && p.Source == identity.SourceAgentProvenance
 }
 
 func (g BindingAwareGrants) CanSend(ctx context.Context, p identity.Principal, accountID string) (bool, error) {
@@ -259,45 +248,8 @@ func (g BindingAwareGrants) authorize(ctx context.Context, p identity.Principal,
 	return g.authorizeBinding(ctx, p, accountID, false, local)
 }
 func (g BindingAwareGrants) authorizeBinding(ctx context.Context, p identity.Principal, accountID string, requireSend bool, local func() (bool, error)) (bool, error) {
-	if g.Local == nil || g.DB == nil {
-		return false, ErrBindingUnavailable
-	}
-	allowed, err := local()
-	if err != nil || !allowed {
-		return false, err
-	}
-	if g.Bindings == nil {
-		return false, ErrBindingUnavailable
-	}
-	var owner, connection, binding, provider, providerAccount, address string
-	err = g.DB.QueryRowContext(ctx, `SELECT b.owner_subject,b.connection_id,b.binding_id,a.provider,a.provider_account_id,a.address FROM mail_account_bindings b JOIN mail_accounts a ON a.id=b.account_id WHERE b.account_id=?`, accountID).Scan(&owner, &connection, &binding, &provider, &providerAccount, &address)
-	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	if owner != p.OwnerSubject() {
-		return false, nil
-	}
-	current, err := g.Bindings.Resolve(ctx, owner, connection, binding)
-	if err != nil {
-		return false, err
-	}
-	if current.OwnerSubject != owner || current.ConnectionID != connection || current.BindingID != binding || current.Provider != provider || current.ProviderAccountID != providerAccount || current.Address != address || (requireSend && !current.SendEnabled) {
-		return false, nil
-	}
-	// The Hub lookup can take time. Do not return authority based on a local
-	// grant or binding that was revoked or replaced while it was in flight.
-	var present int
-	err = g.DB.QueryRowContext(ctx, `SELECT 1 FROM mail_account_bindings b JOIN mail_accounts a ON a.id=b.account_id AND a.binding_id=b.binding_id WHERE b.account_id=? AND b.owner_subject=? AND b.connection_id=? AND b.binding_id=? AND a.provider=? AND a.provider_account_id=? AND a.address=?`, accountID, owner, connection, binding, provider, providerAccount, address).Scan(&present)
-	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	return local()
+	_, allowed, err := g.accountBinding(ctx, p, accountID, requireSend, local)
+	return allowed, err
 }
 
 // Rebind explicitly reconnects an existing mailbox to a new Hub binding for
@@ -312,12 +264,8 @@ func (r Registrar) Rebind(ctx context.Context, accountID, connectionID, expected
 	if expires.IsZero() || !expires.After(now) || expires.After(now.Add(366*24*time.Hour)) {
 		return Account{}, ErrRegistration
 	}
-	p, err := authn.RequireIndependentHuman(ctx)
-	if err != nil || !p.IsHuman() || p.Source == "" || p.Source == identity.SourceUnknown || p.Source == identity.SourceUIFailOpen || (!p.ExpiresAt.IsZero() && !now.Before(p.ExpiresAt)) {
-		return Account{}, ErrRegistration
-	}
-	actual, err := authn.RequireOperation(ctx, "vrooli-mail:write", "mail.account.rebind", "vrooli-mail:account/"+accountID)
-	if err != nil || !actual.IsHuman() || actual.Subject != p.Subject || actual.Issuer != p.Issuer || actual.Source != p.Source || strings.TrimSpace(p.OwnerSubject()) == "" {
+	p, err := requireIndependentOwnerOperation(ctx, now, "mail.account.rebind", "vrooli-mail:account/"+accountID)
+	if err != nil {
 		return Account{}, ErrRegistration
 	}
 	owner := p.OwnerSubject()

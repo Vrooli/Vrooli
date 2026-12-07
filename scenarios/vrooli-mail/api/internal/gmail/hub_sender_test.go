@@ -15,6 +15,7 @@ import (
 	"github.com/vrooli/api-core/servicetoken"
 	_ "modernc.org/sqlite"
 	"vrooli-mail/internal/accounts"
+	"vrooli-mail/internal/communication"
 )
 
 func TestHubSenderUsesExactBindingAndDoesNotRetry(t *testing.T) {
@@ -71,5 +72,17 @@ func TestHubSenderUsesExactBindingAndDoesNotRetry(t *testing.T) {
 	fail = true
 	if _, err = sender.Submit(context.Background(), "binding", "thread", []byte("synthetic")); err == nil || calls != 2 {
 		t.Fatalf("lost response %v calls=%d", err, calls)
+	}
+	noToken, err := NewHubSender(db, func(context.Context) (string, error) { return "credential", nil }, HubGatewayConfig{
+		ResolveURL: cfg.ResolveURL,
+		TokenOptions: []servicetoken.Option{servicetoken.WithExchanger(func(context.Context, string) (servicetoken.Exchanged, error) {
+			return servicetoken.Exchanged{}, errors.New("synthetic token exchange unavailable")
+		})},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = noToken.Submit(context.Background(), "binding", "thread", []byte("synthetic")); !errors.Is(err, communication.ErrProviderNotDispatched) || calls != 2 {
+		t.Fatalf("pre-dispatch token failure = %v calls=%d", err, calls)
 	}
 }

@@ -1,33 +1,22 @@
 package livesearch
 
 import (
-	"encoding/json"
 	"strconv"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 )
 
-// searxngFixture is a trimmed real-shape SearXNG JSON response: the documented
-// {"results":[{url,title,content,engine,score,category}]} envelope.
-const searxngFixture = `{
-  "results": [
-    {"url":"https://www.anthropic.com/claude","title":"Claude","content":"Anthropic's AI assistant.","engine":"google","score":1.5,"category":"general"},
-    {"url":"https://docs.anthropic.com","title":"Docs","content":"API reference.","engine":"duckduckgo","score":0.8,"category":"general"}
-  ]
-}`
-
-func TestNormalizationMapsSearxngFixture(t *testing.T) {
-	var env searxngEnvelope
-	require.NoError(t, json.Unmarshal([]byte(searxngFixture), &env))
-	require.Len(t, env.Results, 2)
-
-	got := normalizeAll(env.Results)
+func TestNormalizationMapsProviderResults(t *testing.T) {
+	got := normalizeAll([]RawResult{
+		{URL: "https://www.anthropic.com/claude", Title: "Claude", Content: "Anthropic's AI assistant.", Engine: "google", Score: 1.5, Category: "general"},
+		{URL: "https://docs.anthropic.com", Title: "Docs", Content: "API reference.", Engine: "duckduckgo", Score: 0.8, Category: "general"},
+	})
 	require.Len(t, got, 2)
 
 	require.Equal(t, "https://www.anthropic.com/claude", got[0].URL)
 	require.Equal(t, "Claude", got[0].Title)
-	// SearXNG "content" maps to the domain snippet.
+	// Provider content maps to the domain snippet.
 	require.Equal(t, "Anthropic's AI assistant.", got[0].Snippet)
 	require.Equal(t, "google", got[0].Engine)
 	// Score carried RAW (no re-normalization), so >1.0 survives.
@@ -46,21 +35,13 @@ func TestNormalizeTrimsWhitespace(t *testing.T) {
 	require.Equal(t, "e", got.Engine)
 }
 
-// TestNormalizeMissingOptionalFieldsDefaults pins the missing-optional-field
-// contract: a SearXNG result that omits content/score/category (engines vary in
-// what they populate) still decodes and normalizes into a valid Result with
-// empty/zero defaults — never a panic, never a dropped hit.
-func TestNormalizeMissingOptionalFieldsDefaults(t *testing.T) {
-	const sparseFixture = `{
-	  "results": [
-	    {"url":"https://no-snippet.example","title":"Bare"},
-	    {"url":"https://no-title.example","content":"only content","engine":"bing"}
-	  ]
-	}`
-	var env searxngEnvelope
-	require.NoError(t, json.Unmarshal([]byte(sparseFixture), &env))
-
-	got := normalizeAll(env.Results)
+// Empty provider fields stay empty through normalization. Provider-specific
+// JSON omission and decoding belong to each upstream adapter's tests.
+func TestNormalizePreservesOptionalFields(t *testing.T) {
+	got := normalizeAll([]RawResult{
+		{URL: "https://no-snippet.example", Title: "Bare"},
+		{URL: "https://no-title.example", Content: "only content", Engine: "bing"},
+	})
 	require.Len(t, got, 2)
 
 	// No snippet/engine/score/category → empty/zero defaults, fields present.
@@ -79,9 +60,9 @@ func TestNormalizeMissingOptionalFieldsDefaults(t *testing.T) {
 }
 
 // TestNormalizeAllDeduplicatesByURL pins the REQ-P0-001 dedup contract:
-// SearXNG fans a query across engines, so the same page returns repeatedly;
-// normalization keeps ONE hit per URL — the highest-scored occurrence (with
-// its engine attribution) — at the position of the URL's first appearance.
+// fan-out providers may return the same page; normalization keeps ONE hit per
+// URL — the highest-scored occurrence, with its engine attribution — at the
+// position of the URL's first appearance.
 func TestNormalizeAllDeduplicatesByURL(t *testing.T) {
 	got := normalizeAll([]RawResult{
 		{URL: "https://dup.example", Title: "Dup (low)", Engine: "bing", Score: 0.4},

@@ -32,8 +32,8 @@ func (a AccountSendAuthority) AuthorizeSend(ctx context.Context, scope ProposalS
 	if _, err := snapshot.Digest(); err != nil {
 		return ErrSendNotAuthorized
 	}
-	p, err := accounts.RequireAccountCapability(ctx, "vrooli-mail:write", "mail.send.approved", scope.AccountID)
-	if err != nil || !p.IsVerified() || p.Source == "" || p.Source == identity.SourceUnknown || p.Source == identity.SourceUIFailOpen || p.OwnerSubject() != scope.OwnerSubject || (!p.ExpiresAt.IsZero() && !time.Now().Before(p.ExpiresAt)) {
+	p, err := accounts.RequireAccountActorForOwner(ctx, "vrooli-mail:write", "mail.send.approved", scope.AccountID, scope.OwnerSubject, time.Now())
+	if err != nil {
 		return ErrSendNotAuthorized
 	}
 	allowed, err := a.Grants.CanSend(ctx, p, scope.AccountID)

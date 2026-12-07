@@ -45,8 +45,8 @@ type sentIDReader interface {
 // exact run. The account grant remains required by List. Filtering occurs after
 // paging, so callers must follow a cursor even when a page has no entries.
 func (s FollowUpReader) ListAssigned(ctx context.Context, accountID, after string, limit int) ([]FollowUpEntry, string, error) {
-	p, err := accounts.RequireAccountCapability(ctx, "vrooli-mail:read", "mail.message.read", accountID)
-	if err != nil || !p.IsVerified() || p.Kind != identity.ActorAgent || p.Source != identity.SourceAgentProvenance || !validFollowUpRunID(p.Subject) || (!p.ExpiresAt.IsZero() && !time.Now().Before(p.ExpiresAt)) {
+	p, err := accounts.RequireAccountActor(ctx, "vrooli-mail:read", "mail.message.read", accountID, time.Now())
+	if err != nil || p.Kind != identity.ActorAgent || p.Source != identity.SourceAgentProvenance || !validFollowUpRunID(p.Subject) {
 		return nil, "", ErrFollowUpUnavailable
 	}
 	entries, next, err := s.List(ctx, accountID, after, limit)

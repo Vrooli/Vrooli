@@ -178,3 +178,11 @@ Added a Document Manager-owned internal original-content service with explicit a
 ### Explicit owned document ingestion (2026-12-05)
 
 Added an internal Document Manager ingestion boundary that requires an independently authenticated human with document write authority to supply complete bytes before creating a time-limited self-only original-content grant. It verifies the returned content hash and rechecks identity before granting. Duplicate content may reuse storage, but the grant is scoped to the submitting actor and replay does not extend it. Synthetic tests cover anonymous/service denial, other-actor isolation, missing bytes, hash mismatch and non-extending replay. A failed grant may leave an inaccessible ingested document; retrying the supplied bytes is safe. Runtime API, agent delegation, grant renewal/revocation and Mail source integration remain pending.
+
+### Shared worker mechanics and reconciled receipt validation (2026-12-07)
+
+Moved Mail's sync and reply-notice workers onto the existing `backgroundbatch` owner and routed both local account-ID checks through `accounts.ValidLocalID`; the four-file source diff removes 115 net lines. Reconciliation now refuses a persisted sent receipt with a blank thread ID without repeating the Sent lookup. Mailbox, reply-capture, drafts, and communication suites pass. See the DR9 evidence for the whole-boundary measurement and fresh-owner transfer limits.
+
+### Shared Integration Hub transport (2026-12-07)
+
+Mail's read, send, and modify adapters now use one transport for Hub discovery, service-token exchange, URL validation, redirect refusal, and request encoding. Per-operation principals, scopes, fixed paths, timeout defaults, and response handling remain at their owning adapters. The three adapter files remove 122 net lines; the 77-line shared transport leaves a 45-line net reduction in this production slice. The full Mail API suite passes with loopback access, and `make -C scenarios/vrooli-mail test-hub-journey` passes: the synthetic lost-response path refuses redispatch, reconciles through Sent lookup and raw-message read, and observes exactly one accepted provider submission. These tests use synthetic accounts; live Google behavior remains unqualified.

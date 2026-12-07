@@ -13,6 +13,7 @@ import (
 	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/identity"
 	conversations "github.com/vrooli/vrooli/packages/proto/gen/go/notification-hub/v1/conversations"
+	"vrooli-mail/internal/accounts"
 	"vrooli-mail/internal/drafts"
 )
 
@@ -73,7 +74,7 @@ func (r AuthorizedPacketResolver) ResolveDecisionPacket(ctx context.Context, sco
 		var source ReviewSource
 		if file.MediaType != "" {
 			p, err := authn.RequireIndependentHuman(ctx)
-			if err != nil || !p.IsVerified() || p.Source == "" || p.Source == identity.SourceUnknown || p.Source == identity.SourceUIFailOpen || p.OwnerSubject() != scope.OwnerSubject || (!p.ExpiresAt.IsZero() && !time.Now().Before(p.ExpiresAt)) {
+			if err != nil || !accounts.ValidAccountActor(p, time.Now()) || p.OwnerSubject() != scope.OwnerSubject {
 				return SealedPacket{}, ErrDecisionFilesUnavailable
 			}
 			directHuman = &p
@@ -130,7 +131,7 @@ func (r AuthorizedPacketResolver) ResolveDecisionPacket(ctx context.Context, sco
 	return SealedPacket{Attachments: packet, Recheck: func(ctx context.Context) error {
 		if directHuman != nil {
 			p, err := authn.RequireIndependentHuman(ctx)
-			if err != nil || !p.IsVerified() || p.Kind != directHuman.Kind || p.Source != directHuman.Source || p.Issuer != directHuman.Issuer || p.Subject != directHuman.Subject || p.OwnerSubject() != scope.OwnerSubject || (!p.ExpiresAt.IsZero() && !time.Now().Before(p.ExpiresAt)) {
+			if err != nil || !accounts.ValidAccountActor(p, time.Now()) || p.Kind != directHuman.Kind || p.Source != directHuman.Source || p.Issuer != directHuman.Issuer || p.Subject != directHuman.Subject || p.OwnerSubject() != scope.OwnerSubject {
 				return ErrDecisionFilesUnavailable
 			}
 		}

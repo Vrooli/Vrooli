@@ -9,6 +9,8 @@ import (
 
 var (
 	ErrSendNotAuthorized     = errors.New("send authorization or approval unavailable")
+	ErrProviderNotDispatched = errors.New("provider request was not dispatched")
+	ErrSendNotDispatched     = errors.New("message was not submitted; retry the same command")
 	ErrSendOutcomeUnknown    = errors.New("send outcome unknown; reconcile before retry")
 	ErrSendRejected          = errors.New("provider rejected the message")
 	ErrSendReceiptUnrecorded = errors.New("provider receipt could not be recorded; reconcile before retry")
@@ -26,6 +28,7 @@ type ApprovalReader interface {
 type SendStore interface {
 	Prepare(context.Context, ProposalScope, string, string, string, string, Snapshot, ApprovalObservation) error
 	ClaimSubmission(context.Context, ProposalScope, string) error
+	ReleaseSubmission(context.Context, ProposalScope, string) error
 	MarkUncertain(context.Context, ProposalScope, string) error
 	RecordSent(context.Context, ProposalScope, string, string, string) error
 	RecordRejection(context.Context, ProposalScope, string) error
@@ -36,8 +39,9 @@ type ProviderReceipt struct {
 	Rejected            bool
 }
 
-// Provider must return Rejected only for a definitive non-delivery response.
-// Any error, malformed receipt, or lost response is treated as uncertain.
+// Provider must return Rejected only for a definitive provider rejection. It
+// may return ErrProviderNotDispatched only when it can prove no request reached
+// the provider. Any other error, malformed receipt, or lost response is uncertain.
 type SendProvider interface {
 	Submit(context.Context, string, string, []byte) (ProviderReceipt, error)
 }
@@ -98,6 +102,12 @@ func (s Sender) Send(ctx context.Context, scope ProposalScope, commandID, propos
 	// leaves the command submitting and therefore still ineligible for retry.
 	recordCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
+	if errors.Is(sendErr, ErrProviderNotDispatched) && receipt == (ProviderReceipt{}) {
+		if err = s.Commands.ReleaseSubmission(recordCtx, scope, commandID); err != nil {
+			return ProviderReceipt{}, ErrSendOutcomeUnknown
+		}
+		return ProviderReceipt{}, ErrSendNotDispatched
+	}
 	if sendErr != nil || (receipt.Rejected && (receipt.MessageID != "" || receipt.ThreadID != "")) || (!receipt.Rejected && (strings.TrimSpace(receipt.MessageID) == "" || strings.TrimSpace(receipt.ThreadID) == "")) {
 		_ = s.Commands.MarkUncertain(recordCtx, scope, commandID)
 		return ProviderReceipt{}, ErrSendOutcomeUnknown

@@ -49,7 +49,7 @@ func (r SendReconciler) Reconcile(ctx context.Context, accountID, commandID stri
 		return ProviderReceipt{}, ErrSendReconciliation
 	}
 	if command.State == "sent" {
-		if strings.TrimSpace(command.ProviderMessageID) == "" {
+		if strings.TrimSpace(command.ProviderMessageID) == "" || strings.TrimSpace(command.ProviderThreadID) == "" {
 			return ProviderReceipt{}, ErrSendReconciliation
 		}
 		if r.AfterSent != nil {
@@ -78,8 +78,8 @@ func (r SendReconciler) Reconcile(ctx context.Context, accountID, commandID stri
 	return receipt, nil
 }
 func (r SendReconciler) authorize(ctx context.Context, accountID string) (ProposalScope, error) {
-	p, err := accounts.RequireAccountCapability(ctx, "vrooli-mail:read", "mail.message.read", accountID)
-	if err != nil || !p.IsVerified() || p.Source == "" || p.Source == identity.SourceUnknown || p.Source == identity.SourceUIFailOpen || strings.TrimSpace(p.OwnerSubject()) == "" || (!p.ExpiresAt.IsZero() && !time.Now().Before(p.ExpiresAt)) {
+	p, err := accounts.RequireAccountActor(ctx, "vrooli-mail:read", "mail.message.read", accountID, time.Now())
+	if err != nil {
 		return ProposalScope{}, ErrSendReconciliation
 	}
 	ok, err := r.Grants.CanRead(ctx, p, accountID)

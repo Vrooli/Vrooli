@@ -85,3 +85,18 @@ it("reuses the command after a definite permission denial", async () => {
   expect(mocks.sendApproved.mock.calls[1]?.[0]).toEqual(original);
   expect(await screen.findByText(en.sendApproved.sent)).toBeInTheDocument();
 });
+
+it("reuses the command after the provider request is proven not dispatched", async () => {
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  mocks.sendApproved.mockRejectedValueOnce(new ConnectError("message was not submitted", Code.Aborted)).mockResolvedValueOnce({ providerMessageId: "message", providerThreadId: "thread" });
+  const user = userEvent.setup(); const view = render(panel());
+  await user.click(screen.getByRole("button", { name: "Send if approved" }));
+  await screen.findByRole("button", { name: "Try sending again" });
+  const original = mocks.sendApproved.mock.calls[0]?.[0];
+  expect(await screen.findByText("The message was not submitted. After resolving the issue, you can retry the same command.")).toBeInTheDocument();
+  view.unmount(); render(panel());
+  await user.click(screen.getByRole("button", { name: "Try sending again" }));
+  await waitFor(() => expect(mocks.sendApproved).toHaveBeenCalledTimes(2));
+  expect(mocks.sendApproved.mock.calls[1]?.[0]).toEqual(original);
+  expect(await screen.findByText(en.sendApproved.sent)).toBeInTheDocument();
+});

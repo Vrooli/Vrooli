@@ -14,7 +14,7 @@
 # This Makefile is a thin wrapper. All user-facing output (status, banners,
 # colors) is owned by the `vrooli scenario` CLI itself.
 
-.PHONY: help start run stop restart test logs status clean build dev fmt fmt-go fmt-ui lint lint-go lint-ui check setup open orient temporal-models endpoints
+.PHONY: help start run stop restart test test-hub-journey logs status clean build dev fmt fmt-go fmt-ui lint lint-go lint-ui check setup open orient temporal-models endpoints
 
 .DEFAULT_GOAL := help
 
@@ -32,6 +32,7 @@ help: ## Show the supported scenario entrypoints
 	@printf "  make status                     Show scenario runtime status\n"
 	@printf "  make logs                       Show scenario logs\n"
 	@printf "  make test                       Run scenario tests\n"
+	@printf "  make test-hub-journey           Run the synthetic Mail-to-Integration-Hub send and recovery journey\n"
 	@printf "  make temporal-models            Check formal temporal-model artifacts\n"
 	@printf "  make open                       Open the scenario in a browser\n"
 	@printf "  make orient                     Show generated-scenario orientation progress\n"
@@ -58,6 +59,9 @@ logs: ## Show scenario logs
 
 test: ## Run scenario tests
 	@vrooli scenario test "$(SCENARIO_NAME)"
+
+test-hub-journey: ## Exercise reviewed send, uncertain delivery, reconciliation, and modify across Mail and Integration Hub
+	@cd ../integration-hub/api && VROOLI_RUN_MAIL_HUB_JOURNEY=1 go test . -run '^TestMailHubSyntheticJourney$$' -count=1 -v
 
 clean: ## Clean build artifacts
 	@rm -rf ui/dist 2>/dev/null || true

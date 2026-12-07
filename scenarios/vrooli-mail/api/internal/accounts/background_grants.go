@@ -41,21 +41,11 @@ func (m BackgroundGrantManager) Grant(ctx context.Context, accountID, grantID st
 		return ErrBackgroundGrant
 	}
 	policy := BindingAwareGrants{Local: NewSQLGrantReader(m.DB), DB: m.DB, Bindings: m.Bindings}
-	if allowed, e := policy.CanRead(ctx, p, accountID); e != nil || !allowed {
-		return ErrBackgroundGrant
-	}
-	account, err := NewSQLRepository(m.DB).Get(ctx, accountID)
+	snapshot, err := policy.grantableAccount(ctx, p, accountID, false)
 	if err != nil {
 		return ErrBackgroundGrant
 	}
-	var owner, connection, binding string
-	if err = m.DB.QueryRowContext(ctx, `SELECT owner_subject,connection_id,binding_id FROM mail_account_bindings WHERE account_id=?`, accountID).Scan(&owner, &connection, &binding); err != nil || owner != p.OwnerSubject() || binding != account.BindingID {
-		return ErrBackgroundGrant
-	}
-	current, err := m.Bindings.Resolve(ctx, owner, connection, binding)
-	if err != nil || current.OwnerSubject != owner || current.ConnectionID != connection || current.BindingID != binding || current.Provider != account.Provider || current.ProviderAccountID != account.ProviderAccountID || current.Address != account.Address {
-		return ErrBackgroundGrant
-	}
+	owner, connection, binding, account := snapshot.Owner, snapshot.Connection, snapshot.BindingID, snapshot.Account
 	tx, err := m.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return ErrBackgroundGrant

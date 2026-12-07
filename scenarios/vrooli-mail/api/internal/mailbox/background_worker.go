@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/vrooli/api-core/identity"
+	"vrooli-mail/internal/backgroundbatch"
 )
 
 type BackgroundPendingDB interface {
@@ -30,47 +31,13 @@ func (w BackgroundWorker) cycle(ctx context.Context, after string) (string, erro
 	if w.DB == nil || w.Authority == nil || w.Principal == nil || w.Now == nil {
 		return after, errors.New("background sync worker unavailable")
 	}
-	rows, err := w.DB.QueryContext(ctx, `SELECT g.grant_id FROM mail_background_grants g JOIN mail_sync_state s ON s.account_id=g.account_id AND s.binding_id=g.binding_id WHERE g.grant_id>? AND g.revoked=0 AND g.allow_sync=1 AND g.expires_at_unix>? AND s.phase IN ('full','catchup','idle') ORDER BY g.grant_id LIMIT 16`, after, w.Now().Unix())
-	if err != nil {
-		return after, err
-	}
-	var ids []string
-	for rows.Next() {
-		var id string
-		if err = rows.Scan(&id); err != nil {
-			rows.Close()
-			return after, err
-		}
-		ids = append(ids, id)
-	}
-	err = rows.Err()
-	rows.Close()
-	if err != nil {
-		return after, err
-	}
-	if len(ids) == 0 {
-		return "", nil
-	}
-	principal, err := w.Principal(ctx)
-	if err != nil {
-		return after, err
-	}
-	ctx = identity.WithPrincipal(ctx, principal)
-	for _, id := range ids {
-		if err = ctx.Err(); err != nil {
-			return after, err
-		}
-		bounded, cancel := context.WithTimeout(ctx, 30*time.Second)
-		_, err = w.Service.AdvanceBackground(bounded, w.Authority, id)
-		cancel()
-		if err != nil && w.OnError != nil {
-			w.OnError(err)
-		}
-	}
-	if len(ids) < 16 {
-		return "", nil
-	}
-	return ids[len(ids)-1], nil
+	return (backgroundbatch.Batch{
+		DB: w.DB, Principal: w.Principal, OnError: w.OnError,
+		Process: func(ctx context.Context, id string) error {
+			_, err := w.Service.AdvanceBackground(ctx, w.Authority, id)
+			return err
+		},
+	}).Advance(ctx, after, `SELECT g.grant_id FROM mail_background_grants g JOIN mail_sync_state s ON s.account_id=g.account_id AND s.binding_id=g.binding_id WHERE g.grant_id>? AND g.revoked=0 AND g.allow_sync=1 AND g.expires_at_unix>? AND s.phase IN ('full','catchup','idle') ORDER BY g.grant_id LIMIT ?`, after, w.Now().Unix(), backgroundbatch.Limit)
 }
 
 func (w BackgroundWorker) Run(ctx context.Context) {
@@ -78,21 +45,5 @@ func (w BackgroundWorker) Run(ctx context.Context) {
 	if interval <= 0 {
 		interval = time.Minute
 	}
-	var cursor string
-	for {
-		next, err := w.cycle(ctx, cursor)
-		if err != nil && ctx.Err() == nil && w.OnError != nil {
-			w.OnError(err)
-		}
-		if err == nil {
-			cursor = next
-		}
-		timer := time.NewTimer(interval)
-		select {
-		case <-ctx.Done():
-			timer.Stop()
-			return
-		case <-timer.C:
-		}
-	}
+	backgroundbatch.Run(ctx, interval, w.cycle, w.OnError)
 }

@@ -2,6 +2,7 @@ package livesearch_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -13,13 +14,17 @@ import (
 	internallivesearch "web-search/internal/livesearch"
 )
 
-// fakeClient is a SearxngClient seam for the handler test.
+// fakeClient is a live-search Provider seam for the handler test.
 type fakeClient struct {
 	results      []internallivesearch.RawResult
 	engineIssues []internallivesearch.EngineIssue
+	err          error
 }
 
 func (f *fakeClient) Search(_ context.Context, _ string, _ int) (internallivesearch.SearchPage, error) {
+	if f.err != nil {
+		return internallivesearch.SearchPage{}, f.err
+	}
 	return internallivesearch.SearchPage{Results: f.results, UnresponsiveEngines: f.engineIssues}, nil
 }
 
@@ -32,7 +37,7 @@ func (f *fakeSynthesizer) Synthesize(_ context.Context, _ string, _ []internalli
 	return f.out, nil
 }
 
-func newHandler(client internallivesearch.SearxngClient, syn internallivesearch.Synthesizer) *handler.Deps {
+func newHandler(client internallivesearch.Provider, syn internallivesearch.Synthesizer) *handler.Deps {
 	svc := internallivesearch.NewService(internallivesearch.Deps{Client: client, Synthesizer: syn})
 	return &handler.Deps{Service: svc}
 }
@@ -116,4 +121,34 @@ func TestSearchDegradedOnBudgetExhaustion(t *testing.T) {
 	require.True(t, resp.Msg.Degraded)
 	require.NotEmpty(t, resp.Msg.DegradedReason)
 	require.Empty(t, resp.Msg.Results)
+}
+
+func TestSearchSanitizesUpstreamTransportErrors(t *testing.T) {
+	client := &fakeClient{err: errors.New(`Get "http://localhost:8280/search?format=json": dial tcp 127.0.0.1:8280: connect: connection refused`)}
+	h := handler.NewConnectHandler(*newHandler(client, nil))
+
+	_, err := h.Search(context.Background(), connect.NewRequest(&livesearchv1.SearchRequest{Query: "q"}))
+	require.Error(t, err)
+	require.Equal(t, connect.CodeUnavailable, connect.CodeOf(err))
+	require.Contains(t, err.Error(), "live search upstream unavailable")
+	require.NotContains(t, err.Error(), "localhost:8280")
+	require.NotContains(t, err.Error(), "connection refused")
+}
+
+func TestSearchPreservesCancellationAndDeadlineCodes(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		err  error
+		code connect.Code
+	}{
+		{name: "canceled", err: context.Canceled, code: connect.CodeCanceled},
+		{name: "deadline", err: context.DeadlineExceeded, code: connect.CodeDeadlineExceeded},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := handler.NewConnectHandler(*newHandler(&fakeClient{err: tc.err}, nil))
+			_, err := h.Search(context.Background(), connect.NewRequest(&livesearchv1.SearchRequest{Query: "q"}))
+			require.Error(t, err)
+			require.Equal(t, tc.code, connect.CodeOf(err))
+		})
+	}
 }

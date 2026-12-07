@@ -107,6 +107,13 @@ func (l *SQLSendLedger) ClaimSubmission(ctx context.Context, scope ProposalScope
 	return l.transition(ctx, scope, commandID, `UPDATE mail_send_commands SET state='submitting' WHERE command_id=? AND owner_subject=? AND account_id=? AND state='ready'`)
 }
 
+// ReleaseSubmission returns a command to ready only when its provider adapter
+// proved that no request was dispatched. A retry still rechecks the draft,
+// account binding, send grant, and human approval before claiming again.
+func (l *SQLSendLedger) ReleaseSubmission(ctx context.Context, scope ProposalScope, commandID string) error {
+	return l.transition(ctx, scope, commandID, `UPDATE mail_send_commands SET state='ready' WHERE command_id=? AND owner_subject=? AND account_id=? AND state='submitting'`)
+}
+
 // MarkUncertain records a timeout or a known interrupted worker. It must not
 // be called on a live worker merely because an observation timed out.
 func (l *SQLSendLedger) MarkUncertain(ctx context.Context, scope ProposalScope, commandID string) error {
@@ -178,8 +185,8 @@ func (l *SQLSendLedger) ClaimReviewedSubmission(ctx context.Context, scope Propo
 	if !scope.valid() || strings.TrimSpace(commandID) == "" || strings.TrimSpace(proposalID) == "" || strings.TrimSpace(link.DraftID) == "" || link.Revision < 1 || !validSHA256(link.Digest) {
 		return ErrSendConflict
 	}
-	p, err := accounts.RequireAccountCapability(ctx, "vrooli-mail:write", "mail.send.approved", scope.AccountID)
-	if err != nil || !p.IsVerified() || p.Source == "" || p.Source == identity.SourceUnknown || p.Source == identity.SourceUIFailOpen || p.OwnerSubject() != scope.OwnerSubject || (!p.ExpiresAt.IsZero() && !time.Now().Before(p.ExpiresAt)) || strings.TrimSpace(senderAddress) == "" {
+	p, err := accounts.RequireAccountActorForOwner(ctx, "vrooli-mail:write", "mail.send.approved", scope.AccountID, scope.OwnerSubject, time.Now())
+	if err != nil || strings.TrimSpace(senderAddress) == "" {
 		return ErrSendConflict
 	}
 	sharedGrant := false

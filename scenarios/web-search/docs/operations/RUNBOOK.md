@@ -37,8 +37,13 @@ naming, ports, health checks, and logs.
 dependencies to confirm during any incident:
 
 - **SearXNG** (`SEARXNG_URL`) — live-web engine for `web-search.live`
-  (L0/L1) and the L2 source. **Verify this first for any live-search
-  issue.**
+  (L0/L1) and the L2 source. It remains the default provider. **Verify this
+  first for any live-search issue unless a hosted provider is selected.**
+- **Exa / Firecrawl** — optional hosted providers selected through
+  `WEB_SEARCH_LIVE_PROVIDER` or the explicit `WEB_SEARCH_EXPLICIT_PROVIDERS`
+  list. Their credentials must be present in the web-search process
+  environment. The call governor budgets every upstream request, including
+  fan-out calls.
 - **Qdrant** — semantic index `web-search-findings` for
   `web-search.learnings`.
 - **Ollama** — embeddings (`embedding.default`) + chat model for L1/L2/L3
@@ -57,6 +62,7 @@ absence only degrades, never fails health.
 | Scenario does not start | `make status`, `make logs`, SQLite path writable | `make restart`; verify `web-search.db` data dir is writable | Record recurring failures in `../internal/PROBLEMS.md`. |
 | API unhealthy | `/health`, SQLite `PingContext`, API logs | Run `make setup`; verify writable data dir | Check `INTEGRATIONS.md` dependency expectations. |
 | **SearXNG down / unreachable** | `/health` SearXNG status, `SEARXNG_URL`, SearXNG resource health | **Expected:** `web-search.live` degrades to unavailable with a surfaced warning; the budget governor returns "rate-limited, try later". **Learnings (findings) are unaffected and keep serving.** Restore the SearXNG resource. | If SearXNG itself is unhealthy, treat as a resource incident; record in `../internal/PROBLEMS.md`. |
+| Hosted search provider unavailable | `WEB_SEARCH_LIVE_PROVIDER`, `WEB_SEARCH_EXPLICIT_PROVIDERS`, provider-specific API key presence, request logs | If one selected provider fails while another succeeds, results remain available with a degradation signal. If the primary selection is invalid, the service logs the issue and falls back to SearXNG. Restore the key or remove that provider from the explicit selection. | Do not print API key values into logs or support artifacts. |
 | Live web "rate-limited, try later" | Budget-governor remaining tokens, cache hit-rate | **Expected, not a fault.** The token-bucket governor is protecting SearXNG/external engines per time window. Wait for the window to refill or serve from cache; never bypass the governor. | Only escalate if the window/limit is mistuned for legitimate load. |
 | Findings search returns nothing / poor recall | `/health` Qdrant status, index size vs SQLite row count | **Qdrant down → expected text-match fallback** (degraded recall, reindex deferred). When Qdrant returns, trigger a reconcile/reindex. | If recall stays poor with Qdrant healthy, investigate the index/embedding path. |
 | Synthesis missing / no cited answer | `/health` Ollama status | **Ollama down → expected:** raw hits still returned; L1/L2/L3 synthesis and distillation unavailable. Restore Ollama. | — |

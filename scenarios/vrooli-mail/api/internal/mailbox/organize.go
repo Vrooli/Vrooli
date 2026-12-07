@@ -36,7 +36,7 @@ func (s Organizer) authorize(ctx context.Context, account, message, action strin
 		return accounts.Account{}, ErrOrganizeDenied
 	}
 	p, err := authn.RequireOperation(ctx, "vrooli-mail:write", "mail.message.organize", "vrooli-mail:account/"+account)
-	if err != nil || !p.IsVerified() || p.Source == "" || p.Source == identity.SourceUnknown || p.Source == identity.SourceUIFailOpen || (!p.ExpiresAt.IsZero() && !s.Now().Before(p.ExpiresAt)) {
+	if err != nil || !accounts.ValidAccountActor(p, s.Now()) {
 		return accounts.Account{}, ErrOrganizeDenied
 	}
 	if p.IsHuman() {

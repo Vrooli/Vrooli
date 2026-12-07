@@ -2,9 +2,9 @@ package livesearch
 
 import "strings"
 
-// Result is the normalized domain view of a SearXNG hit. Score is the RAW
-// SearXNG relevance score, carried through unchanged so downstream consumers
-// (and the federation layer) can apply their own normalization.
+// Result is the normalized domain view of an upstream hit. Score is carried
+// through unchanged so downstream consumers can apply provider-specific
+// normalization when they have the required calibration.
 type Result struct {
 	URL      string
 	Title    string
@@ -38,15 +38,15 @@ type SearchOutcome struct {
 	Cached         bool
 	Degraded       bool
 	DegradedReason string
-	// DegradedEngines lists upstream engines that did not answer this query
-	// (per-query signal from SearXNG). Results may be partial when non-empty.
+	// DegradedEngines lists upstream engines or providers that did not answer
+	// this query. Results may be partial when non-empty.
 	// On cache hits this reflects the engines at fetch time — acceptable,
 	// the TTL bounds the staleness.
 	DegradedEngines []EngineIssue
 }
 
-// normalize maps a SearXNG RawResult onto the domain Result. The SearXNG
-// "content" field is the snippet; the score is carried through raw.
+// normalize maps an upstream RawResult onto the domain Result. The provider's
+// content field is the snippet; the score is carried through raw.
 func normalize(r RawResult) Result {
 	return Result{
 		URL:      strings.TrimSpace(r.URL),
@@ -58,11 +58,9 @@ func normalize(r RawResult) Result {
 	}
 }
 
-// normalizeAll maps a slice of raw results onto domain results in order,
-// deduplicating by URL: SearXNG fans one query out to many engines, so the
-// same page often comes back several times. The highest-scored hit for a URL
-// wins (keeping its engine attribution); order follows each URL's first
-// appearance so upstream relevance ordering is preserved.
+// normalizeAll maps raw results onto domain results in order, deduplicating by
+// URL. Fan-out providers may return the same page; the first selected provider
+// keeps attribution and ordering because provider scores are not comparable.
 func normalizeAll(raw []RawResult) []Result {
 	out := make([]Result, 0, len(raw))
 	seen := make(map[string]int, len(raw))

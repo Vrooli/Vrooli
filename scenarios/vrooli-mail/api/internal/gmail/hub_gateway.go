@@ -1,10 +1,8 @@
 package gmail
 
 import (
-	"bytes"
 	"context"
 	"database/sql"
-	"encoding/json"
 	"io"
 	"net/http"
 	"net/url"
@@ -13,8 +11,6 @@ import (
 	"time"
 
 	"github.com/vrooli/api-core/database"
-	"github.com/vrooli/api-core/discovery"
-	"github.com/vrooli/api-core/provenance"
 	"github.com/vrooli/api-core/servicetoken"
 )
 
@@ -32,30 +28,15 @@ type HubGatewayConfig struct {
 	TokenOptions []servicetoken.Option
 }
 type HubGateway struct {
-	db      BindingDB
-	resolve func(context.Context) (string, error)
-	client  *http.Client
-	tokens  *servicetoken.Tokens
+	db        BindingDB
+	transport hubTransport
 }
 
 func NewHubGateway(db BindingDB, credential servicetoken.CredentialSource, cfg HubGatewayConfig) (*HubGateway, error) {
 	if db == nil || credential == nil {
 		return nil, ErrReadUnavailable
 	}
-	resolve := cfg.ResolveURL
-	if resolve == nil {
-		resolve = func(ctx context.Context) (string, error) {
-			return discovery.ResolveScenarioURLDefault(ctx, "integration-hub")
-		}
-	}
-	client := cfg.HTTPClient
-	if client == nil {
-		client = &http.Client{Timeout: 40 * time.Second}
-	}
-	copyClient := *client
-	copyClient.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	tokens := servicetoken.New(servicetoken.Config{Name: "Mail Gmail reader", Credential: credential, Expect: servicetoken.ExpectIdentity(hubReadSubject, hubReadAudience, hubReadScope)}, cfg.TokenOptions...)
-	return &HubGateway{db: db, resolve: resolve, client: &copyClient, tokens: tokens}, nil
+	return &HubGateway{db: db, transport: newHubTransport(cfg, credential, "Mail Gmail reader", hubReadSubject, hubReadScope, 40*time.Second)}, nil
 }
 
 type hubReadRequest struct {
@@ -76,7 +57,7 @@ type hubReadRequest struct {
 // Hub's Google broker has no paired test credential store, so test-routed calls
 // fail closed instead of reaching an owner's real provider account.
 func (g *HubGateway) Read(ctx context.Context, binding, path string, q url.Values, limit int64) (int, []byte, error) {
-	if database.IsTestMode(ctx) || g == nil || g.db == nil || g.tokens == nil || strings.TrimSpace(binding) == "" || len(binding) > 128 || limit < 1 || limit > 32<<20 {
+	if database.IsTestMode(ctx) || g == nil || g.db == nil || !g.transport.ready() || strings.TrimSpace(binding) == "" || len(binding) > 128 || limit < 1 || limit > 32<<20 {
 		return 0, nil, ErrReadUnavailable
 	}
 	input := hubReadRequest{Binding: binding}
@@ -117,30 +98,7 @@ func (g *HubGateway) Read(ctx context.Context, binding, path string, q url.Value
 		return 0, nil, ErrReadUnavailable
 	}
 	input.Owner, input.Connection = owner, connection
-	ctx = provenance.WithoutCallerIdentity(ctx)
-	token, err := g.tokens.Token(ctx)
-	if err != nil {
-		return 0, nil, ErrReadUnavailable
-	}
-	base, err := g.resolve(ctx)
-	if err != nil {
-		return 0, nil, ErrReadUnavailable
-	}
-	u, err := url.Parse(base)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.ForceQuery {
-		return 0, nil, ErrReadUnavailable
-	}
-	body, err := json.Marshal(input)
-	if err != nil {
-		return 0, nil, ErrReadUnavailable
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(u.String(), "/")+hubReadPath, bytes.NewReader(body))
-	if err != nil {
-		return 0, nil, ErrReadUnavailable
-	}
-	req.Header.Set("Authorization", "Bearer "+token)
-	req.Header.Set("Content-Type", "application/json")
-	resp, err := g.client.Do(req)
+	resp, err := g.transport.post(ctx, hubReadPath, input)
 	if err != nil || resp == nil || resp.Body == nil {
 		return 0, nil, ErrReadUnavailable
 	}

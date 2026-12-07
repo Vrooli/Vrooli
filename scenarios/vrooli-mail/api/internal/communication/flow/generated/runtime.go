@@ -19,6 +19,7 @@ const (
 
 const (
 	SendClaim         Event = "claim"
+	SendNotDispatched Event = "not_dispatched"
 	SendMarkUncertain Event = "mark_uncertain"
 	SendReceipt       Event = "receipt"
 	SendReject        Event = "reject"
@@ -27,8 +28,8 @@ const (
 const SendContractPath = "api/internal/communication/flow/flow.json"
 const SendModelPath = "api/internal/communication/flow/generated/model.qnt"
 const SendGeneratorPath = "flow-verifier"
-const SendContractSHA256 = "4e81b4d769b218e81cf61802abd79d7c17f154fab160dbf93653fda66d35da1d"
-const SendModelSHA256 = "157b00426e81961b95d17698809c9c3b5dc7ecefc82c2b0d376f76d29e82f5af"
+const SendContractSHA256 = "c4ff97d6e9743d1e5780889e8fcdf24b31bae32112d886fff63d27bcb33d0aed"
+const SendModelSHA256 = "e4f751df82fdd4e93667ab11e40f55b4867f9b3b299cd22b649ffbb25a49f215"
 const SendGeneratorSHA256 = "1737e2a389135a2c6b6ee2dcfa653680a67b7d237f2d701cc60af362864e3090"
 
 var sendFormalInvariants = []string{"TypeOK", "ClaimRequiresReady", "RejectRequiresSubmitting"}
@@ -39,7 +40,7 @@ func AllSendStatuses() []Status {
 }
 
 func AllSendEvents() []Event {
-	return []Event{SendClaim, SendMarkUncertain, SendReceipt, SendReject}
+	return []Event{SendClaim, SendNotDispatched, SendMarkUncertain, SendReceipt, SendReject}
 }
 
 func SendIsValidEvent(status Status, event Event) bool {
@@ -51,6 +52,8 @@ func SendIsValidEvent(status Status, event Event) bool {
 		}
 	case SendSubmitting:
 		switch event {
+		case SendNotDispatched:
+			return true
 		case SendMarkUncertain:
 			return true
 		case SendReceipt:
@@ -81,6 +84,8 @@ func SendNextStatus(status Status, event Event) Status {
 		switch event {
 		case SendClaim:
 			return SendSubmitting
+		case SendNotDispatched:
+			return SendReady
 		case SendMarkUncertain:
 			return SendReady
 		case SendReceipt:
@@ -92,6 +97,8 @@ func SendNextStatus(status Status, event Event) Status {
 		switch event {
 		case SendClaim:
 			return SendSubmitting
+		case SendNotDispatched:
+			return SendReady
 		case SendMarkUncertain:
 			return SendUncertain
 		case SendReceipt:
@@ -102,6 +109,8 @@ func SendNextStatus(status Status, event Event) Status {
 	case SendUncertain:
 		switch event {
 		case SendClaim:
+			return SendUncertain
+		case SendNotDispatched:
 			return SendUncertain
 		case SendMarkUncertain:
 			return SendUncertain
@@ -114,6 +123,8 @@ func SendNextStatus(status Status, event Event) Status {
 		switch event {
 		case SendClaim:
 			return SendSent
+		case SendNotDispatched:
+			return SendSent
 		case SendMarkUncertain:
 			return SendSent
 		case SendReceipt:
@@ -124,6 +135,8 @@ func SendNextStatus(status Status, event Event) Status {
 	case SendRejected:
 		switch event {
 		case SendClaim:
+			return SendRejected
+		case SendNotDispatched:
 			return SendRejected
 		case SendMarkUncertain:
 			return SendRejected

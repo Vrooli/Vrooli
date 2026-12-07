@@ -7,7 +7,7 @@ import (
 	"github.com/vrooli/api-core/schedule"
 )
 
-// Default budget governor settings: how many live SearXNG calls are allowed per
+// Default budget governor settings: how many upstream search calls are allowed per
 // rolling window. Live web search is an EXTERNAL, rate-limited dependency, so
 // the governor caps spend and degrades gracefully rather than hammering it.
 const (
@@ -15,9 +15,9 @@ const (
 	DefaultGovernorWindow   = time.Minute
 )
 
-// Governor is a fixed-window token-bucket rate limiter for live SearXNG calls.
+// Governor is a fixed-window token-bucket limiter for upstream search calls.
 // It refills capacity tokens at the start of each window. On exhaustion the
-// service returns a degraded response WITHOUT calling SearXNG. The clock is
+// service returns a degraded response without calling upstream. The clock is
 // injected so window rollover is deterministic in tests.
 type Governor struct {
 	capacity int
@@ -51,10 +51,17 @@ func NewGovernor(capacity int, window time.Duration, clk schedule.Clock) *Govern
 	}
 }
 
-// Allow consumes one token, refilling the bucket first if the current window
-// has elapsed. It returns false when no tokens remain in the active window —
-// the caller must then degrade without calling the upstream.
+// Allow consumes one upstream-call token.
 func (g *Governor) Allow() bool {
+	return g.AllowN(1)
+}
+
+// AllowN consumes n upstream-call tokens atomically. A fan-out query is
+// rejected as a whole if the complete provider set does not fit the budget.
+func (g *Governor) AllowN(n int) bool {
+	if n <= 0 {
+		return true
+	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
 
@@ -63,9 +70,9 @@ func (g *Governor) Allow() bool {
 		g.tokens = g.capacity
 		g.windowStart = now
 	}
-	if g.tokens <= 0 {
+	if g.tokens < n {
 		return false
 	}
-	g.tokens--
+	g.tokens -= n
 	return true
 }

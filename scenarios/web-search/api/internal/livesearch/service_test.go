@@ -13,7 +13,7 @@ import (
 	"github.com/vrooli/api-core/scheduletest"
 )
 
-// fakeClient is a SearxngClient seam that records calls and returns canned raw
+// fakeClient is a Provider seam that records calls and returns canned raw
 // results. callCount lets a test assert the upstream was (not) hit; delay
 // simulates a normal upstream response time for latency-budget tests.
 type fakeClient struct {
@@ -170,6 +170,26 @@ func TestServiceGovernorExhaustionDegradesWithoutClient(t *testing.T) {
 	require.NotEmpty(t, out.DegradedReason)
 	require.Empty(t, out.Results)
 	require.Equal(t, 1, client.callCount, "budget exhaustion must NOT call searxng")
+}
+
+func TestServiceFanoutBudgetRejectsWholeQueryBeforeAnyProviderCall(t *testing.T) {
+	clk := scheduletest.New(time.Time{})
+	first := &providerFixture{}
+	second := &providerFixture{}
+	provider := livesearch.NewFanoutProvider([]livesearch.NamedProvider{
+		{Name: "first", Provider: first}, {Name: "second", Provider: second},
+	})
+	governor := livesearch.NewGovernor(1, time.Minute, clk)
+	service := livesearch.NewService(livesearch.Deps{Client: provider, Governor: governor})
+
+	out, err := service.Search(context.Background(), livesearch.SearchInput{Query: "query"})
+	require.NoError(t, err)
+	require.True(t, out.Degraded)
+	require.Empty(t, out.Results)
+	require.Zero(t, first.calls.Load())
+	require.Zero(t, second.calls.Load())
+	// A rejected two-call fan-out must not consume the one available token.
+	require.True(t, governor.Allow())
 }
 
 func TestServiceGovernorWindowRefill(t *testing.T) {

@@ -43,7 +43,7 @@ func TestVerifiedAuthorityRequiresCapabilityAndObjectGrant(t *testing.T) {
 	if _, err := resolver.Resolve(identity.WithPrincipal(context.Background(), expired), nil); err == nil {
 		t.Fatal("expired identity accepted")
 	}
-	agent := identity.Principal{Kind: identity.ActorAgent, Subject: "run", Verified: true, Source: identity.SourceAgentProvenance, Scopes: []string{readCapability}, ExpiresAt: now.Add(time.Hour)}
+	agent := identity.Principal{Kind: identity.ActorAgent, Subject: "run", Owner: "owner", Verified: true, Source: identity.SourceAgentProvenance, Scopes: []string{readCapability}, ExpiresAt: now.Add(time.Hour)}
 	agentCtx := identity.WithPrincipal(context.Background(), agent)
 	agentPolicy, err := resolver.Resolve(agentCtx, nil)
 	if err != nil {

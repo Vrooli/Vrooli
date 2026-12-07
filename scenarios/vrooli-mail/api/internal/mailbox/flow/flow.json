@@ -134,13 +134,13 @@
       "id": "history_finish_requires_catchup",
       "quint": "HistoryFinishRequiresCatchup",
       "description": "A history checkpoint can only complete catch-up.",
-      "expression": "not(isValid(status, HistoryFinish)) or status == Catchup"
+      "expression": "not(isValid(status, {tag: \"HistoryFinish\"})) or status.tag == \"Catchup\""
     },
     {
       "id": "incremental_requires_idle",
       "quint": "IncrementalRequiresIdle",
       "description": "Incremental replay starts only from a completed checkpoint.",
-      "expression": "not(isValid(status, BeginIncremental)) or status == Idle"
+      "expression": "not(isValid(status, {tag: \"BeginIncremental\"})) or status.tag == \"Idle\""
     }
   ],
   "traces": [

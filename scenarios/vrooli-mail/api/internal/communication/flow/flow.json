@@ -14,6 +14,7 @@
   ],
   "events": [
     {"id": "claim", "quint": "Claim"},
+    {"id": "not_dispatched", "quint": "NotDispatched"},
     {"id": "mark_uncertain", "quint": "MarkUncertain"},
     {"id": "receipt", "quint": "Receipt"},
     {"id": "reject", "quint": "Reject"}
@@ -21,6 +22,7 @@
   "transitionDefaults": {"invalid": {"to": "self", "wantError": true}},
   "transitions": [
     {"from": "ready", "event": "claim", "to": "submitting"},
+    {"from": "submitting", "event": "not_dispatched", "to": "ready"},
     {"from": "submitting", "event": "mark_uncertain", "to": "uncertain"},
     {"from": "submitting", "event": "receipt", "to": "sent"},
     {"from": "uncertain", "event": "receipt", "to": "sent"},
@@ -29,8 +31,9 @@
   ],
   "invariants": [
     {"id": "type_ok", "quint": "TypeOK", "description": "States and events stay in the declared sets."},
-    {"id": "claim_requires_ready", "quint": "ClaimRequiresReady", "description": "An uncertain or completed send cannot be claimed again.", "expression": "not(isValid(status, Claim)) or status == Ready"},
-    {"id": "reject_requires_submitting", "quint": "RejectRequiresSubmitting", "description": "An uncertain outcome cannot become a definitive rejection without evidence.", "expression": "not(isValid(status, Reject)) or status == Submitting"}
+    {"id": "claim_requires_ready", "quint": "ClaimRequiresReady", "description": "An uncertain or completed send cannot be claimed again.", "expression": "not(isValid(status, {tag: \"Claim\"})) or status.tag == \"Ready\""},
+    {"id": "not_dispatched_returns_ready", "quint": "NotDispatchedReturnsReady", "description": "Only a submission proven not to have reached the provider can return to ready for a fully revalidated retry.", "expression": "not(isValid(status, {tag: \"NotDispatched\"})) or status.tag == \"Submitting\""},
+    {"id": "reject_requires_submitting", "quint": "RejectRequiresSubmitting", "description": "An uncertain outcome cannot become a definitive rejection without evidence.", "expression": "not(isValid(status, {tag: \"Reject\"})) or status.tag == \"Submitting\""}
   ],
   "traces": [
     {"name": "uncertain_then_confirmed", "initial": "ready", "steps": [
@@ -39,6 +42,12 @@
       {"event": "claim", "want": "uncertain", "wantError": true},
       {"event": "reject", "want": "uncertain", "wantError": true},
       {"event": "receipt", "want": "sent", "wantError": false},
+      {"event": "receipt", "want": "sent", "wantError": false}
+    ]},
+    {"name": "proven_not_dispatched_then_retry", "initial": "ready", "steps": [
+      {"event": "claim", "want": "submitting", "wantError": false},
+      {"event": "not_dispatched", "want": "ready", "wantError": false},
+      {"event": "claim", "want": "submitting", "wantError": false},
       {"event": "receipt", "want": "sent", "wantError": false}
     ]},
     {"name": "definitive_rejection", "initial": "ready", "steps": [

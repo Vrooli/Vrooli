@@ -47,7 +47,7 @@
       "id": "metadata_requires_bytes_stored",
       "quint": "MetadataRequiresBytesStored",
       "description": "Metadata recording can only be valid after bytes are stored.",
-      "expression": "not(isValid(status, RecordMetadata)) or status == BytesStored"
+      "expression": "not(isValid(status, {tag: \"RecordMetadata\"})) or status.tag == \"BytesStored\""
     }
   ],
   "traces": [

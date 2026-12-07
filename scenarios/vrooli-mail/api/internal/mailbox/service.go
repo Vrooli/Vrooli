@@ -101,7 +101,7 @@ func (s Service) authorize(ctx context.Context, account, operation string) (acco
 		return accounts.Account{}, ErrSyncDenied
 	}
 	human, err := authn.RequireIndependentHuman(ctx)
-	if err != nil || !human.IsHuman() || human.Source == "" || human.Source == identity.SourceUnknown || human.Source == identity.SourceUIFailOpen || (!human.ExpiresAt.IsZero() && !s.Now().Before(human.ExpiresAt)) {
+	if err != nil || !human.IsHuman() || !accounts.ValidAccountActor(human, s.Now()) {
 		return accounts.Account{}, ErrSyncDenied
 	}
 	p, err := authn.RequireOperation(ctx, "vrooli-mail:write", operation, "vrooli-mail:account/"+account)
@@ -148,7 +148,7 @@ func (s Service) Status(ctx context.Context, account string) (State, error) {
 		return State{}, ErrSyncDenied
 	}
 	p, err := authn.RequireCapability(ctx, "vrooli-mail:read")
-	if err != nil || !p.IsVerified() || p.Source == "" || p.Source == identity.SourceUnknown || p.Source == identity.SourceUIFailOpen || strings.TrimSpace(p.OwnerSubject()) == "" || (!p.ExpiresAt.IsZero() && !s.Now().Before(p.ExpiresAt)) {
+	if err != nil || !accounts.ValidAccountActor(p, s.Now()) {
 		return State{}, ErrSyncDenied
 	}
 	allowed, err := s.Grants.CanRead(ctx, p, account)

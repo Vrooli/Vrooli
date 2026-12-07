@@ -12,6 +12,7 @@ import (
 	"github.com/vrooli/api-core/schedule"
 
 	"web-search/internal/livesearch"
+	searxngadapter "web-search/internal/livesearch/searxng"
 	"web-search/internal/research"
 	"web-search/internal/research/fetch"
 )
@@ -70,7 +71,7 @@ func TestL2AnswerQualityEval(t *testing.T) {
 
 	searxng := os.Getenv("SEARXNG_URL")
 	live := livesearch.NewService(livesearch.Deps{
-		Client:   livesearch.NewHTTPSearxngClient(searxng, nil),
+		Client:   searxngadapter.NewClient(searxng, nil),
 		Cache:    livesearch.NewCache(livesearch.DefaultCacheTTL, schedule.System()),
 		Governor: livesearch.NewGovernor(livesearch.DefaultGovernorCapacity, livesearch.DefaultGovernorWindow, schedule.System()),
 	})

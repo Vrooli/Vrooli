@@ -38,15 +38,19 @@ func (a *approvalFixture) ReadApproval(context.Context, ProposalScope, string, S
 }
 
 type providerFixture struct {
-	calls   int
-	receipt ProviderReceipt
-	err     error
-	raw     []byte
+	calls        int
+	receipt      ProviderReceipt
+	err          error
+	retryReceipt ProviderReceipt
+	raw          []byte
 }
 
 func (p *providerFixture) Submit(_ context.Context, _ string, _ string, raw []byte) (ProviderReceipt, error) {
 	p.calls++
 	p.raw = raw
+	if p.calls > 1 && p.retryReceipt != (ProviderReceipt{}) {
+		return p.retryReceipt, nil
+	}
 	return p.receipt, p.err
 }
 
@@ -59,9 +63,11 @@ func TestSenderRequiresCurrentApprovalAndNeverRepeatsUncertainSubmission(t *test
 		expected                    error
 		state                       string
 		calls                       int
+		retryReceipt                ProviderReceipt
 	}{
 		{name: "sent", receipt: ProviderReceipt{MessageID: "provider-id", ThreadID: "thread"}, state: "sent", calls: 1},
 		{name: "timeout", providerErr: errors.New("timeout"), expected: ErrSendOutcomeUnknown, state: "uncertain", calls: 1},
+		{name: "proven not dispatched", providerErr: ErrProviderNotDispatched, expected: ErrSendNotDispatched, state: "ready", calls: 1, retryReceipt: ProviderReceipt{MessageID: "provider-id", ThreadID: "thread"}},
 		{name: "malformed receipt", expected: ErrSendOutcomeUnknown, state: "uncertain", calls: 1},
 		{name: "receipt without thread", receipt: ProviderReceipt{MessageID: "provider-id"}, expected: ErrSendOutcomeUnknown, state: "uncertain", calls: 1},
 		{name: "rejected", receipt: ProviderReceipt{Rejected: true}, expected: ErrSendRejected, state: "rejected", calls: 1},
@@ -102,7 +108,7 @@ func TestSenderRequiresCurrentApprovalAndNeverRepeatsUncertainSubmission(t *test
 			}
 			auth := &sendAuthorityFixture{denyAt: tc.authorityDeny}
 			approval := &approvalFixture{observation: ApprovalObservation{AskID: "ask", Digest: digest, AnsweredBy: "owner", AnsweredAt: now}, denyAt: tc.approvalDeny}
-			provider := &providerFixture{receipt: tc.receipt, err: tc.providerErr}
+			provider := &providerFixture{receipt: tc.receipt, err: tc.providerErr, retryReceipt: tc.retryReceipt}
 			commands := NewSQLSendLedger(db)
 			callbacks := 0
 			sender := Sender{Authority: auth, Approvals: approval, Commands: commands, Provider: provider, Now: func() time.Time { return now }, AfterSent: func(context.Context, ProposalScope) { callbacks++ }}
@@ -125,7 +131,12 @@ func TestSenderRequiresCurrentApprovalAndNeverRepeatsUncertainSubmission(t *test
 					t.Fatal("empty provider message")
 				}
 				_, err = sender.Send(ctx, scope, "command", "proposal", "binding", "<command@example.test>", snapshot)
-				if !errors.Is(err, ErrSendConflict) || provider.calls != 1 {
+				if errors.Is(tc.expected, ErrSendNotDispatched) {
+					command, getErr := commands.Get(ctx, scope, "command")
+					if err != nil || getErr != nil || command.State != "sent" || provider.calls != 2 {
+						t.Fatalf("safe retry: command=%+v send=%v get=%v provider calls=%d", command, err, getErr, provider.calls)
+					}
+				} else if !errors.Is(err, ErrSendConflict) || provider.calls != 1 {
 					t.Fatalf("duplicate submission: %v calls=%d", err, provider.calls)
 				}
 			}

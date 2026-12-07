@@ -28,21 +28,11 @@ func (m DraftGrantManager) Grant(ctx context.Context, accountID string, expires 
 		return ErrDraftGrant
 	}
 	policy := BindingAwareGrants{Local: NewSQLGrantReader(m.DB), DB: m.DB, Bindings: m.Bindings}
-	if ok, err := policy.CanRead(ctx, p, accountID); err != nil || !ok {
+	snapshot, err := policy.grantableAccount(ctx, p, accountID, false)
+	if err != nil {
 		return ErrDraftGrant
 	}
-	account, err := NewSQLRepository(m.DB).Get(ctx, accountID)
-	if err != nil || account.ID != accountID {
-		return ErrDraftGrant
-	}
-	var owner, connection, binding string
-	if err = m.DB.QueryRowContext(ctx, `SELECT owner_subject,connection_id,binding_id FROM mail_account_bindings WHERE account_id=?`, accountID).Scan(&owner, &connection, &binding); err != nil || owner != p.OwnerSubject() || binding != account.BindingID {
-		return ErrDraftGrant
-	}
-	current, err := m.Bindings.Resolve(ctx, owner, connection, binding)
-	if err != nil || current.OwnerSubject != owner || current.ConnectionID != connection || current.BindingID != binding || current.Provider != account.Provider || current.ProviderAccountID != account.ProviderAccountID || current.Address != account.Address {
-		return ErrDraftGrant
-	}
+	owner, connection, binding, account := snapshot.Owner, snapshot.Connection, snapshot.BindingID, snapshot.Account
 	tx, err := m.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return ErrDraftGrant

@@ -46,6 +46,10 @@ lifecycle injects each resource's endpoint from its
 | Variable | Used by | Default / source | Purpose |
 |---|---|---|---|
 | `SEARXNG_URL` | livesearch (L0/L1), research (L2 source) | local SearXNG resource endpoint | Live web search JSON API. If unreachable, `web-search.live` degrades to unavailable; learnings unaffected. |
+| `WEB_SEARCH_LIVE_PROVIDER` | `searxng` | `searxng`, `exa`, or `firecrawl` | Chooses the primary L0 provider. Hosted providers require their matching API key; invalid configuration logs a warning and falls back to SearXNG. |
+| `EXA_API_KEY` | unset | operator-provisioned secret | Required only when Exa is selected as primary or listed in `WEB_SEARCH_EXPLICIT_PROVIDERS`. |
+| `FIRECRAWL_API_KEY` | unset | operator-provisioned secret | Required only when Firecrawl is selected as primary or listed in `WEB_SEARCH_EXPLICIT_PROVIDERS`. |
+| `WEB_SEARCH_EXPLICIT_PROVIDERS` | empty | comma-separated `exa`, `firecrawl` | Opts additional hosted providers into each live query. Credentials alone do not trigger paid calls. Results are fairly interleaved; provider scores are not compared. The governor counts each upstream call against its shared capacity. |
 | `QDRANT_URL` | findings | local Qdrant resource endpoint | Semantic index (collection `web-search-findings`) via aisearch-go. If unreachable, recall falls back to text matching. |
 | `OLLAMA_URL` | findings (embeddings), livesearch/research (synthesis, distillation) | local Ollama resource endpoint | `embedding.default` embeddings + small chat role. If unreachable, no embeddings/synthesis; raw hits still returned. |
 | `RERANKER_URL` | findings (ranking) | local reranker resource endpoint | TEI cross-encoder (bge-reranker-v2-m3). Falls back to raw dense order. |
@@ -68,7 +72,7 @@ NOT exposed, like the 1-minute governor window) is recorded in
 | `WEB_SEARCH_DECAY_HALF_LIFE` | `4320h` = 180d (`findings.DecayHalfLife`) | Go duration > 0 | Findings stay trusted longer; the GC supersede min-age (2× half-life) stretches with it. |
 | `WEB_SEARCH_MAX_GATHER_FINDINGS` | `20` (`research.MaxGatherFindings`) | int ≥ 1 | The bounded GATHER sweep reads more nearby findings per L3 cycle — more reconcile context, more read cost. |
 | `WEB_SEARCH_L3_MAX_LOOPS` | `10` (`research.DefaultMaxResearchLoops`) | int ≥ 1 | The L3 task contract allows more search→read→gap→re-search loops before the agent must converge — deeper research, longer/costlier runs. Prompt-level budget; the hard run timeout is agent-manager's. |
-| `WEB_SEARCH_GOVERNOR_CAPACITY` | `60` (`livesearch.DefaultGovernorCapacity`) | int ≥ 1 | More live SearXNG calls allowed per rolling minute before the service degrades to "rate-limited". |
+| `WEB_SEARCH_GOVERNOR_CAPACITY` | `60` (`livesearch.DefaultGovernorCapacity`) | int ≥ 1 | More upstream search calls allowed per rolling minute. Fan-out consumes one token per selected provider, so additional hosted sources reduce the number of queries allowed by the same total budget. |
 | `WEB_SEARCH_CACHE_TTL` | `5m` (`livesearch.DefaultCacheTTL`) | Go duration > 0 | Identical live queries are served from cache longer — fresher-is-better vs. budget-is-scarce tradeoff. |
 | `WEB_SEARCH_GC_INTERVAL` | unset = background GC off | Go duration > 0 | Enables the periodic store-consistency GC loop at this cadence (`findings gc` CLI works either way). |
 | `WEB_SEARCH_SYNC_INTERVAL` | aisearch-go default (5m) | Go duration > 0 | Periodic findings-index reconcile cadence. Since the capture-kick landed, every successful findings write also kicks an immediate (2s-debounced) reconcile, so this interval is purely the **repair** cadence for drift (e.g. qdrant restored from backup) — do not shorten it to chase freshness. |

@@ -39,6 +39,8 @@ func TestSendFormalReplayAgainstSQLLedger(t *testing.T) {
 		switch event {
 		case generated.SendClaim:
 			e = ledger.ClaimSubmission(ctx, scope, "command")
+		case generated.SendNotDispatched:
+			e = ledger.ReleaseSubmission(ctx, scope, "command")
 		case generated.SendMarkUncertain:
 			e = ledger.MarkUncertain(ctx, scope, "command")
 		case generated.SendReceipt:

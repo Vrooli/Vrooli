@@ -3,7 +3,6 @@ package communication
 import (
 	"context"
 	"errors"
-	"strings"
 	"time"
 
 	"github.com/vrooli/api-core/identity"
@@ -25,8 +24,8 @@ func AuthorizeProposal(ctx context.Context, accountID string, grants DraftGrants
 	if grants == nil || !validLocalAccountID(accountID) {
 		return ProposalScope{}, ErrDeniedProposal
 	}
-	p, err := accounts.RequireAccountCapability(ctx, "vrooli-mail:write", "mail.draft.write", accountID)
-	if err != nil || !p.IsVerified() || p.Source == "" || p.Source == identity.SourceUnknown || p.Source == identity.SourceUIFailOpen || strings.TrimSpace(p.OwnerSubject()) == "" || (!p.ExpiresAt.IsZero() && !time.Now().Before(p.ExpiresAt)) {
+	p, err := accounts.RequireAccountActor(ctx, "vrooli-mail:write", "mail.draft.write", accountID, time.Now())
+	if err != nil {
 		return ProposalScope{}, ErrDeniedProposal
 	}
 	allowed, err := grants.CanDraft(ctx, p, accountID)
@@ -40,13 +39,5 @@ func AuthorizeProposal(ctx context.Context, accountID string, grants DraftGrants
 }
 
 func validLocalAccountID(id string) bool {
-	if len(id) == 0 || len(id) > 128 {
-		return false
-	}
-	for _, c := range id {
-		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-' || c == '_') {
-			return false
-		}
-	}
-	return true
+	return accounts.ValidLocalID(id)
 }

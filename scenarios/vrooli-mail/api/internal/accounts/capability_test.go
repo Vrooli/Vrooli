@@ -4,11 +4,33 @@ import (
 	"context"
 	"database/sql"
 	"testing"
+	"time"
 
 	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/identity"
 	_ "modernc.org/sqlite"
 )
+
+func TestValidAccountActorSharesTrustedIdentityFloor(t *testing.T) {
+	now := time.Now().UTC()
+	human := identity.Principal{Kind: identity.ActorHuman, Subject: "owner", Source: identity.SourceScenarioAuthenticator, Verified: true, ExpiresAt: now.Add(time.Hour)}
+	agent := identity.Principal{Kind: identity.ActorAgent, Subject: "run", Owner: "owner", Source: identity.SourceAgentProvenance, Verified: true, ExpiresAt: now.Add(time.Hour)}
+	if !ValidAccountActor(human, now) || !ValidAccountActor(agent, now) {
+		t.Fatal("valid human or delegated account actor rejected")
+	}
+	for name, candidate := range map[string]identity.Principal{
+		"unknown source":   {Kind: identity.ActorHuman, Subject: "owner", Source: identity.SourceUnknown, Verified: true},
+		"fail-open source": {Kind: identity.ActorHuman, Subject: "owner", Source: identity.SourceUIFailOpen, Verified: true},
+		"expired":          {Kind: identity.ActorHuman, Subject: "owner", Source: identity.SourceScenarioAuthenticator, Verified: true, ExpiresAt: now},
+		"ownerless agent":  {Kind: identity.ActorAgent, Subject: "run", Source: identity.SourceAgentProvenance, Verified: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if ValidAccountActor(candidate, now) {
+				t.Fatal("invalid account actor accepted")
+			}
+		})
+	}
+}
 
 type exactAuthority struct{}
 
@@ -61,5 +83,21 @@ func TestAccountCapabilityAdmitsOnlyTheVerifiedExactOperation(t *testing.T) {
 	}
 	if _, err := RequireAccountCapability(ctx, "vrooli-mail:read", "mail.message.read", ""); err == nil {
 		t.Fatal("unscoped proof accepted")
+	}
+}
+
+func TestRequireAccountActorComposesPairedOperationAndOwner(t *testing.T) {
+	now := time.Now().UTC()
+	agent := identity.Principal{Kind: identity.ActorAgent, Subject: "run", Owner: "owner", Verified: true, Source: identity.SourceAgentProvenance}
+	ctx := authn.WithRequestOperationAuthority(identity.WithPrincipal(context.Background(), agent), exactAuthority{})
+	actor, err := RequireAccountActorForOwner(ctx, "vrooli-mail:read", "mail.message.read", "a", "owner", now)
+	if err != nil || actor.Subject != "run" {
+		t.Fatalf("exact paired operation rejected: %+v %v", actor, err)
+	}
+	if _, err = RequireAccountActorForOwner(ctx, "vrooli-mail:read", "mail.message.read", "a", "another-owner", now); err == nil {
+		t.Fatal("paired operation was accepted for another owner")
+	}
+	if _, err = RequireAccountActorForOwner(ctx, "vrooli-mail:read", "mail.message.read", "b", "owner", now); err == nil {
+		t.Fatal("paired operation was accepted for another account")
 	}
 }

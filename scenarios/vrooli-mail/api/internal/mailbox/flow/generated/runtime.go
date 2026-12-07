@@ -29,8 +29,8 @@ const (
 const SyncContractPath = "api/internal/mailbox/flow/flow.json"
 const SyncModelPath = "api/internal/mailbox/flow/generated/model.qnt"
 const SyncGeneratorPath = "flow-verifier"
-const SyncContractSHA256 = "5cb929ba5435b84915095ecc0351df25e3dcee19a22ac92dbe4a7d724b02db2e"
-const SyncModelSHA256 = "79be92689d4f38e4b6118a1503633db023d9efb72c2116a3760b3fa87f7f22b7"
+const SyncContractSHA256 = "3a8f012fcf5da4b1b5d44b52cc3c1812e4e029e7537be3de37b3c17d2ab21078"
+const SyncModelSHA256 = "457725c3d18399e58093fa85a24ed987c674422893aae4904a271c7d57c8cb15"
 const SyncGeneratorSHA256 = "1737e2a389135a2c6b6ee2dcfa653680a67b7d237f2d701cc60af362864e3090"
 
 var syncFormalInvariants = []string{"TypeOK", "HistoryFinishRequiresCatchup", "IncrementalRequiresIdle"}

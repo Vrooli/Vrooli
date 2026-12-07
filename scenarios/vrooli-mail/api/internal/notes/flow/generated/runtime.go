@@ -25,8 +25,8 @@ const (
 const AttachmentUploadContractPath = "api/internal/notes/flow/flow.json"
 const AttachmentUploadModelPath = "api/internal/notes/flow/generated/model.qnt"
 const AttachmentUploadGeneratorPath = "flow-verifier"
-const AttachmentUploadContractSHA256 = "bfb1c9e2650de4160080c15634c609f912893d463efc46b987f01035bf38ab47"
-const AttachmentUploadModelSHA256 = "b8e146cc1fb92c21a0a7c01f41c60beba73fc2fbc4fb5ad2d26edcf1feac2b66"
+const AttachmentUploadContractSHA256 = "ccf3fbb4bb492425e6c1365231006b395cbcb0b72ab9f002a0276a491683fc11"
+const AttachmentUploadModelSHA256 = "40dc9156932673c2346894982967194f4fcab8b99addd713d87576afdde7338a"
 const AttachmentUploadGeneratorSHA256 = "1737e2a389135a2c6b6ee2dcfa653680a67b7d237f2d701cc60af362864e3090"
 
 var attachmentUploadFormalInvariants = []string{"TypeOK", "TerminalClosure", "IllegalTransitionsPreserveState", "MetadataRequiresBytesStored"}

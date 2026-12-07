@@ -171,6 +171,10 @@ func TestSendApprovedTransportPreservesStableCommandAndUncertainOutcome(t *testi
 	if _, err = client.SendApproved(context.Background(), request("command")); connect.CodeOf(err) != connect.CodeUnavailable || !strings.Contains(err.Error(), "reconcile the same command") {
 		t.Fatalf("uncertain %v", err)
 	}
+	f.err = communication.ErrSendNotDispatched
+	if _, err = client.SendApproved(context.Background(), request("command")); connect.CodeOf(err) != connect.CodeAborted || !strings.Contains(err.Error(), "retry the same command") {
+		t.Fatalf("not dispatched %v", err)
+	}
 	f.err = communication.ErrDraftChanged
 	if _, err = client.SendApproved(context.Background(), request("command")); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("changed %v", err)

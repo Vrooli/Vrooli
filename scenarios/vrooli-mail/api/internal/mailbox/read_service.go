@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"strings"
 	"time"
 
 	"github.com/vrooli/api-core/identity"
@@ -45,8 +44,8 @@ func (s ReadService) authorize(ctx context.Context, account string) (identity.Pr
 	if s.DB == nil || s.Grants == nil || s.Now == nil || !valid(account, 128) {
 		return identity.Principal{}, ErrMessageDenied
 	}
-	p, err := accounts.RequireAccountCapability(ctx, "vrooli-mail:read", "mail.message.read", account)
-	if err != nil || !p.IsVerified() || p.Source == "" || p.Source == identity.SourceUnknown || p.Source == identity.SourceUIFailOpen || strings.TrimSpace(p.OwnerSubject()) == "" || (!p.ExpiresAt.IsZero() && !s.Now().Before(p.ExpiresAt)) {
+	p, err := accounts.RequireAccountActor(ctx, "vrooli-mail:read", "mail.message.read", account, s.Now())
+	if err != nil {
 		return identity.Principal{}, ErrMessageDenied
 	}
 	ok, err := s.Grants.CanRead(ctx, p, account)

@@ -174,7 +174,7 @@
     "disabled": "The saved draft has changed or has unsaved edits.",
     "attachmentUnavailable": "Outgoing attachments are not supported by this send flow yet.",
     "providerMessage": "Provider message",
-    "blocked": "Approval or send access was unavailable. After resolving it, you can try the same command again.",
+    "blocked": "The message was not submitted. After resolving the issue, you can retry the same command.",
     "retry": "Try sending again"
   },
   "replyNotice": {

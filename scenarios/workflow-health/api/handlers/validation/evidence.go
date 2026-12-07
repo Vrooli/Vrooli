@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"slices"
@@ -19,12 +18,11 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/discovery"
-	cliv1 "github.com/vrooli/vrooli/packages/proto/gen/go/cli/v1"
+	vroolicli "github.com/vrooli/vrooli-cli-go"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	scenariov1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-validation/v1"
 	validationv1 "github.com/vrooli/vrooli/packages/proto/gen/go/test-genie/v1/validation"
 	validationconnect "github.com/vrooli/vrooli/packages/proto/gen/go/test-genie/v1/validation/validation_v1connect"
-	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/structpb"
@@ -71,13 +69,9 @@ func resolveEvidenceIdentity(ctx context.Context, request *validationv1.ResolveS
 func evidenceRuntimeFresh(ctx context.Context, scenario string) error {
 	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
-	output, err := exec.CommandContext(ctx, "vrooli", "scenario", "freshness", scenario, "--json").Output()
+	report, err := vroolicli.New().ScenarioFreshness(ctx, scenario)
 	if err != nil {
 		return fmt.Errorf("runtime freshness unavailable: %w", err)
-	}
-	var report cliv1.ScenarioFreshnessResponse
-	if err := protojson.Unmarshal(output, &report); err != nil {
-		return err
 	}
 	if !report.GetSuccess() || report.GetScenario() != scenario || report.GetStale() {
 		return fmt.Errorf("target build is stale or freshness is unavailable")

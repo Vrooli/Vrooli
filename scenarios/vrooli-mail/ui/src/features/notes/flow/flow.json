@@ -52,7 +52,7 @@
       "id": "stale_completion_is_ignored",
       "quint": "StaleCompletionIsIgnored",
       "description": "Completion callbacks outside the active uploading state cannot change UI status.",
-      "expression": "status == Uploading or (nextStatus(status, Succeed) == status and nextStatus(status, Fail) == status)"
+      "expression": "status.tag == \"Uploading\" or (nextStatus(status, {tag: \"Succeed\"}).tag == status.tag and nextStatus(status, {tag: \"Fail\"}).tag == status.tag)"
     }
   ],
   "traces": [

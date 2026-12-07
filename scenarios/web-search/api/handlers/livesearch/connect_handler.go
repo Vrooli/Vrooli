@@ -2,6 +2,7 @@ package livesearch
 
 import (
 	"context"
+	"errors"
 	"log"
 	"math"
 
@@ -45,7 +46,16 @@ func (h *connectHandler) Search(ctx context.Context, req *connect.Request[livese
 	})
 	if err != nil {
 		h.deps.Logger.Printf("livesearch.Search: %v", err)
-		return nil, connect.NewError(connect.CodeInternal, err)
+		if errors.Is(err, context.Canceled) {
+			return nil, connect.NewError(connect.CodeCanceled, errors.New("live search request canceled"))
+		}
+		if errors.Is(err, context.DeadlineExceeded) {
+			return nil, connect.NewError(connect.CodeDeadlineExceeded, errors.New("live search request timed out"))
+		}
+		// Keep transport details in the service log. The public RPC only needs
+		// to tell callers that its upstream is unavailable; returning the raw
+		// error can disclose internal URLs and socket details.
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("live search upstream unavailable"))
 	}
 
 	resp := &livesearchv1.SearchResponse{

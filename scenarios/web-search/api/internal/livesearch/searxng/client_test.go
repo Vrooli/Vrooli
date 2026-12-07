@@ -1,4 +1,4 @@
-package livesearch_test
+package searxng_test
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"web-search/internal/livesearch"
+	"web-search/internal/livesearch/searxng"
 
 	"github.com/vrooli/api-core/apihttptest"
 
@@ -23,7 +24,7 @@ func TestHTTPSearxngClientParsesUnresponsiveEngines(t *testing.T) {
 		"unresponsive_engines": [["duckduckgo", "CAPTCHA"], ["qwant", "parsing error"]]
 	}`))
 
-	client := livesearch.NewHTTPSearxngClient("http://searxng.local", doer)
+	client := searxng.NewClient("http://searxng.local", doer)
 	page, err := client.Search(context.Background(), "query", 5)
 	require.NoError(t, err)
 	require.Len(t, page.Results, 1)
@@ -37,10 +38,25 @@ func TestHTTPSearxngClientNoUnresponsiveEnginesIsNil(t *testing.T) {
 	doer := &apihttptest.FakeDoer{}
 	doer.AddResponse(http.StatusOK, []byte(`{"results": [], "unresponsive_engines": []}`))
 
-	client := livesearch.NewHTTPSearxngClient("http://searxng.local", doer)
+	client := searxng.NewClient("http://searxng.local", doer)
 	page, err := client.Search(context.Background(), "query", 5)
 	require.NoError(t, err)
 	require.Nil(t, page.UnresponsiveEngines)
+}
+
+func TestHTTPSearxngClientMapsCompleteAndSparseResults(t *testing.T) {
+	doer := &apihttptest.FakeDoer{}
+	doer.AddResponse(http.StatusOK, []byte(`{"results":[
+		{"url":"https://example.org/complete","title":"Complete","content":"snippet","engine":"google","score":1.5,"category":"general"},
+		{"url":"https://example.org/sparse","title":"Sparse"}
+	]}`))
+
+	page, err := searxng.NewClient("http://searxng.local", doer).Search(context.Background(), "query", 5)
+	require.NoError(t, err)
+	require.Equal(t, []livesearch.RawResult{
+		{URL: "https://example.org/complete", Title: "Complete", Content: "snippet", Engine: "google", Score: 1.5, Category: "general"},
+		{URL: "https://example.org/sparse", Title: "Sparse"},
+	}, page.Results)
 }
 
 func TestHTTPSearxngClientToleratesMalformedUnresponsiveEntries(t *testing.T) {
@@ -52,7 +68,7 @@ func TestHTTPSearxngClientToleratesMalformedUnresponsiveEntries(t *testing.T) {
 		"unresponsive_engines": [["google", "Suspended", true], [], [42, "weird"], ["brave", "rate limited"]]
 	}`))
 
-	client := livesearch.NewHTTPSearxngClient("http://searxng.local", doer)
+	client := searxng.NewClient("http://searxng.local", doer)
 	page, err := client.Search(context.Background(), "query", 5)
 	require.NoError(t, err)
 	require.Equal(t, []livesearch.EngineIssue{

@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/identity"
 )
 
@@ -50,32 +49,22 @@ func (m SendGrantManager) Grant(ctx context.Context, accountID, confirmedAddress
 		return ErrSendGrant
 	}
 	policy := BindingAwareGrants{Local: NewSQLGrantReader(m.DB), DB: m.DB, Bindings: m.Bindings}
-	allowed, err := policy.CanRead(ctx, p, accountID)
-	if err != nil || !allowed {
+	snapshot, err := policy.grantableAccount(ctx, p, accountID, true)
+	if err != nil || snapshot.Account.Provider != "gmail" || snapshot.Account.ID != accountID || snapshot.Account.Address != confirmedAddress {
 		return ErrSendGrant
 	}
-	account, err := NewSQLRepository(m.DB).Get(ctx, accountID)
-	if err != nil || account.Provider != "gmail" || account.ID != accountID || account.Address != confirmedAddress {
-		return ErrSendGrant
-	}
+	account := snapshot.Account
 	parsed, err := mail.ParseAddress(confirmedAddress)
 	if err != nil || parsed.Address != confirmedAddress {
 		return ErrSendGrant
 	}
-	var owner, connection, binding string
-	if err = m.DB.QueryRowContext(ctx, `SELECT owner_subject,connection_id,binding_id FROM mail_account_bindings WHERE account_id=?`, accountID).Scan(&owner, &connection, &binding); err != nil || owner != p.OwnerSubject() || binding != account.BindingID {
-		return ErrSendGrant
-	}
-	current, err := m.Bindings.Resolve(ctx, owner, connection, binding)
-	if err != nil || !validSendBinding(current, owner, connection, account) {
-		return ErrSendGrant
-	}
+	owner, connection, binding, current := snapshot.Owner, snapshot.Connection, snapshot.BindingID, snapshot.HubBinding
 	verified, err := m.Verifier.PrimarySender(ctx, binding)
 	if err != nil || !strings.EqualFold(verified, confirmedAddress) {
 		return ErrSendGrant
 	}
 	currentAgain, err := m.Bindings.Resolve(ctx, owner, connection, binding)
-	if err != nil || currentAgain != current || !validSendBinding(currentAgain, owner, connection, account) {
+	if err != nil || currentAgain != current {
 		return ErrSendGrant
 	}
 	attestationExpiry := now.Add(24 * time.Hour)
@@ -123,19 +112,12 @@ func (m SendGrantManager) Grant(ctx context.Context, accountID, confirmedAddress
 	}
 	return nil
 }
-func validSendBinding(b Binding, owner, connection string, a Account) bool {
-	return b.OwnerSubject == owner && b.ConnectionID == connection && b.BindingID == a.BindingID && b.Provider == a.Provider && b.ProviderAccountID == a.ProviderAccountID && b.Address == a.Address && b.SendEnabled
-}
 func (m SendGrantManager) owner(ctx context.Context, accountID string, now time.Time) (identity.Principal, error) {
 	return grantOwner(ctx, accountID, now, "mail.account.grant_send")
 }
 func grantOwner(ctx context.Context, accountID string, now time.Time, operation string) (identity.Principal, error) {
-	p, err := authn.RequireIndependentHuman(ctx)
-	if err != nil || !p.IsHuman() || p.Source == "" || p.Source == identity.SourceUnknown || p.Source == identity.SourceUIFailOpen || strings.TrimSpace(p.OwnerSubject()) == "" || (!p.ExpiresAt.IsZero() && !now.Before(p.ExpiresAt)) {
-		return identity.Principal{}, ErrSendGrant
-	}
-	actual, err := authn.RequireOperation(ctx, "vrooli-mail:write", operation, "vrooli-mail:account/"+accountID)
-	if err != nil || !actual.IsHuman() || actual.Subject != p.Subject || actual.Source != p.Source || actual.Issuer != p.Issuer || actual.OwnerSubject() != p.OwnerSubject() {
+	p, err := requireIndependentOwnerOperation(ctx, now, operation, "vrooli-mail:account/"+accountID)
+	if err != nil {
 		return identity.Principal{}, ErrSendGrant
 	}
 	return p, nil

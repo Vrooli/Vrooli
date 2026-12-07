@@ -267,6 +267,8 @@ func (h Handler) SendApproved(ctx context.Context, req *connect.Request[proposal
 		switch {
 		case errors.Is(err, communication.ErrSendNotAuthorized):
 			return nil, connect.NewError(connect.CodePermissionDenied, errors.New("send authority or approval unavailable"))
+		case errors.Is(err, communication.ErrSendNotDispatched):
+			return nil, connect.NewError(connect.CodeAborted, errors.New("message was not submitted; retry the same command after resolving the issue"))
 		case errors.Is(err, communication.ErrDraftChanged), errors.Is(err, communication.ErrSendConflict), errors.Is(err, communication.ErrDecisionFilesUnavailable):
 			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("draft changed or command already claimed; inspect its status before any retry"))
 		case errors.Is(err, communication.ErrSendOutcomeUnknown), errors.Is(err, communication.ErrSendReceiptUnrecorded):

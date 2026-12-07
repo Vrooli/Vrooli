@@ -55,6 +55,11 @@ func TestSendGrantRequiresHumanCurrentScopeAndVerifiedPrimarySender(t *testing.T
 	if ok, err := policy.CanSend(ctx, p, account.ID); err != nil || !ok {
 		t.Fatalf("human grant %v %v", ok, err)
 	}
+	expiredActor := p
+	expiredActor.ExpiresAt = now.Add(-time.Second)
+	if ok, err := policy.CanSend(ctx, expiredActor, account.ID); err != nil || ok {
+		t.Fatalf("expired actor %v %v", ok, err)
+	}
 	if ok, err := policy.IsVerifiedSender(ctx, account.ID, "binding", account.Address); err != nil || !ok {
 		t.Fatalf("attestation %v %v", ok, err)
 	}

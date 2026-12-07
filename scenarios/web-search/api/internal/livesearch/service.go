@@ -21,7 +21,7 @@ const degradedBudgetReason = "live search budget exhausted; try again shortly"
 // Raw results are always returned (when available); synthesis is additive and
 // off unless requested. A synthesis failure never blocks the raw results.
 type Service struct {
-	client      SearxngClient
+	client      Provider
 	cache       *Cache
 	governor    *Governor
 	synthesizer Synthesizer
@@ -29,11 +29,11 @@ type Service struct {
 	metrics     *Metrics
 }
 
-// Deps wires the service's seams. Client is required; Cache, Governor, and
+// Deps wires the service's seams. Client is a required Provider; Cache, Governor, and
 // Synthesizer are optional (a nil Cache/Governor disables that shield, a nil
 // Synthesizer makes synthesis a no-op).
 type Deps struct {
-	Client      SearxngClient
+	Client      Provider
 	Cache       *Cache
 	Governor    *Governor
 	Synthesizer Synthesizer
@@ -73,20 +73,27 @@ func (s *Service) Search(ctx context.Context, in SearchInput) (SearchOutcome, er
 		limit = DefaultLimit
 	}
 
-	// Cache hit serves without spending budget or touching SearXNG. The
+	// Cache hit serves without spending budget or touching upstream providers. The
 	// engine-degradation snapshot stored with the entry rides along.
 	if s.cache != nil && !in.Fresh {
 		if cached, engineIssues, ok := s.cache.Get(query, limit); ok {
 			s.metrics.RecordNow(MetricCacheHit)
-			out := SearchOutcome{Results: cached, Cached: true, DegradedEngines: engineIssues}
+			out := SearchOutcome{Results: cached, Cached: true, DegradedEngines: engineIssues, Degraded: len(engineIssues) > 0}
+			if out.Degraded {
+				out.DegradedReason = "some live search sources were unavailable"
+			}
 			return s.withSynthesis(ctx, query, cached, out, in.Synthesize), nil
 		}
 		s.metrics.RecordNow(MetricCacheMiss)
 	}
 
-	// Budget governor: on exhaustion, degrade gracefully WITHOUT calling
-	// SearXNG. Synthesis is skipped (no results to ground it).
-	if s.governor != nil && !s.governor.Allow() {
+	// Budget governor: on exhaustion, degrade gracefully without calling any
+	// upstream provider. Synthesis is skipped (no results to ground it).
+	providerCalls := 1
+	if budgeted, ok := s.client.(ProviderBudget); ok {
+		providerCalls = budgeted.ProviderCallsPerSearch()
+	}
+	if s.governor != nil && !s.governor.AllowN(providerCalls) {
 		s.metrics.RecordNow(MetricGovernorRefusal)
 		return SearchOutcome{
 			Results:        nil,
@@ -106,6 +113,10 @@ func (s *Service) Search(ctx context.Context, in SearchInput) (SearchOutcome, er
 	}
 
 	out := SearchOutcome{Results: results, DegradedEngines: page.UnresponsiveEngines}
+	if len(page.UnresponsiveEngines) > 0 {
+		out.Degraded = true
+		out.DegradedReason = "some live search sources were unavailable"
+	}
 	return s.withSynthesis(ctx, query, results, out, in.Synthesize), nil
 }
 
