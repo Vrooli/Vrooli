@@ -160,6 +160,20 @@ func (a *Adapter) Describe(ctx context.Context) (strategy.Declaration, error) {
 		return strategy.WithSupportedHostOS(unavailable(next), "linux", "darwin", "windows"), nil
 	}
 	caps := map[string]strategy.Capability{}
+	// Capture probes can be slow on Android TV. Run the independent screenshot
+	// and recorder checks alongside the other capability probes so a slow PNG
+	// does not consume the entire inventory deadline before recorder detection.
+	type screenshotResult struct {
+		available bool
+		next      string
+	}
+	screenshot := make(chan screenshotResult, 1)
+	recorder := make(chan error, 1)
+	go func() { available, next := a.probeScreenshot(ctx); screenshot <- screenshotResult{available, next} }()
+	go func() {
+		_, err := a.runner.Run(ctx, "adb", a.args("shell", "screenrecord", "--help")...)
+		recorder <- err
+	}()
 	// AndroidADB's public `input keyevent` command emits a complete key event
 	// pair. It does not expose persistent key-down/up state or analog axes, so
 	// CapInput must not be promoted to the stronger stateful controller claim.
@@ -198,8 +212,8 @@ func (a *Adapter) Describe(ctx context.Context) (strategy.Declaration, error) {
 			// others return non-image bytes. Require an actually decodable frame
 			// so the declaration cannot claim screenshot support the observer
 			// path would then reject with "image: unknown format".
-			available, next := a.probeScreenshot(ctx)
-			caps[probe.name] = strategy.ProbeCapability(probe.name, available, next, next, "adb exec-out screencap -p")
+			// The independently running probe is collected after the lightweight
+			// checks; its result remains tied to this exact device and context.
 			continue
 		}
 		_, err := a.runner.Run(ctx, "adb", a.args(probe.args...)...)
@@ -211,7 +225,27 @@ func (a *Adapter) Describe(ctx context.Context) (strategy.Declaration, error) {
 	debugState := a.readWirelessDebuggingState(ctx)
 	nativeAvailable := a.transport == "usb" && debugState != nil && debugState.NativeSupported != nil && *debugState.NativeSupported
 	caps[strategy.CapWirelessDebugging] = strategy.ProbeCapability(strategy.CapWirelessDebugging, nativeAvailable, "native wireless debugging requires a supported Android version and an authorized USB connection", "Connect the device over USB and authorize debugging; use legacy wireless promotion on older Android versions", "Android SDK level and device class; execution must verify the setting")
-	_, recordingErr := a.runner.Run(ctx, "adb", a.args("shell", "screenrecord", "--help")...)
+	var screenshotProbe screenshotResult
+	select {
+	case screenshotProbe = <-screenshot:
+	default:
+		select {
+		case screenshotProbe = <-screenshot:
+		case <-ctx.Done():
+			screenshotProbe.next = "screenshot probe timed out"
+		}
+	}
+	caps[strategy.CapScreenshot] = strategy.ProbeCapability(strategy.CapScreenshot, screenshotProbe.available, screenshotProbe.next, screenshotProbe.next, "adb exec-out screencap -p")
+	var recordingErr error
+	select {
+	case recordingErr = <-recorder:
+	default:
+		select {
+		case recordingErr = <-recorder:
+		case <-ctx.Done():
+			recordingErr = ctx.Err()
+		}
+	}
 	caps[strategy.CapNativeRecording] = strategy.ProbeCapability(strategy.CapNativeRecording, recordingErr == nil, "adb screenrecord is unavailable on this device image", "Install a device image with screenrecord support", "adb shell screenrecord --help")
 	caps[strategy.CapScreenRecording] = caps[strategy.CapNativeRecording]
 	caps[strategy.CapRecordingAudio] = a.probeAudioCapture(ctx)

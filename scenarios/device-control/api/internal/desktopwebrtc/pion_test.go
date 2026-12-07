@@ -3,6 +3,7 @@ package desktopwebrtc
 import (
 	"context"
 	"errors"
+	"net"
 	"testing"
 	"time"
 
@@ -170,17 +171,34 @@ func TestPionPeerDispatchesDataMessages(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	received := make(chan string, 1)
-	companion, err := NewPionPeerWithDataHandler(ctx, webrtc.Configuration{}, func(label string, payload []byte) {
+	interfaces, err := net.Interfaces()
+	if err != nil {
+		t.Fatal(err)
+	}
+	loopback := make(map[string]bool)
+	for _, iface := range interfaces {
+		if iface.Flags&net.FlagLoopback != 0 && iface.Flags&net.FlagUp != 0 {
+			loopback[iface.Name] = true
+		}
+	}
+	if len(loopback) == 0 {
+		t.Skip("no active loopback interface")
+	}
+	settings := webrtc.SettingEngine{}
+	settings.SetIncludeLoopbackCandidate(true)
+	settings.SetInterfaceFilter(func(name string) bool { return loopback[name] })
+	settings.SetNetworkTypes([]webrtc.NetworkType{webrtc.NetworkTypeUDP4})
+	companion, err := newPionPeerWithSettings(ctx, webrtc.Configuration{}, func(label string, payload []byte) {
 		if label == "data" {
 			received <- string(payload)
 		}
-	})
+	}, &settings)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer companion.Close()
 
-	browser, err := webrtc.NewAPI().NewPeerConnection(webrtc.Configuration{})
+	browser, err := webrtc.NewAPI(webrtc.WithSettingEngine(settings)).NewPeerConnection(webrtc.Configuration{})
 	if err != nil {
 		t.Fatal(err)
 	}

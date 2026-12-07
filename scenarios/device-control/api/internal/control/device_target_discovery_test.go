@@ -63,3 +63,25 @@ func TestDeviceTargetSnapshotReconcilesRestoredTarget(t *testing.T) {
 	require.Equal(t, "ready", targets[0].Availability)
 	require.True(t, targets[0].CanControl)
 }
+
+func TestRestoredDeviceStateReconcilesWithoutListingTargets(t *testing.T) {
+	_, db := testService(t)
+	_, adapter := newNativeWorkspaceFixture(t)
+	registry := strategyregistry.New(adapter)
+	service, err := NewWithDB(registry, db)
+	require.NoError(t, err)
+	initial := service.ListDeviceTargets(t.Context(), "owner")
+	require.Len(t, initial, 1)
+	require.NoError(t, service.QuiesceObservers(t.Context()))
+
+	restarted, err := NewWithDB(registry, db)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = restarted.QuiesceObservers(context.Background()) })
+	first, err := restarted.GetDeviceTarget(t.Context(), initial[0].ID, "owner")
+	require.NoError(t, err)
+	require.Equal(t, "offline", first.Availability)
+	require.Eventually(t, func() bool {
+		target, err := restarted.GetDeviceTarget(t.Context(), initial[0].ID, "owner")
+		return err == nil && target.Availability == "ready"
+	}, 2*time.Second, 10*time.Millisecond)
+}

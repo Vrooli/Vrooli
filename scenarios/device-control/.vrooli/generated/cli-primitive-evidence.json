@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "device-control",
   "generator": "v1.0.0",
-  "manifest_hash": "c41d2dd140674a28bfc02dd3c9dfde351d734c5a90155b2e3bda13dffc2e1f0b",
+  "manifest_hash": "0fa9fda194d08c1ebda7180573d7b7e5943c14299c662b3d948ccfdac26dc1bc",
   "commands": [
     {
       "path": "agent abort",

@@ -153,6 +153,7 @@ type (
 		DecisionMS                              int64    `json:"decision_ms"`
 		DecisionCalls                           int      `json:"decision_calls"`
 		SemanticDecisionMS                      int64    `json:"semantic_decision_ms"`
+		SemanticDecisionBypassReason            string   `json:"semantic_decision_bypass_reason,omitempty"`
 		SemanticObservationCalls                int      `json:"semantic_observation_calls"`
 		SemanticEventChannelCalls               int      `json:"semantic_event_channel_calls"`
 		SemanticDumpFallbackCalls               int      `json:"semantic_dump_fallback_calls"`

@@ -3,6 +3,7 @@ package control
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -166,6 +167,28 @@ func TestUnlockAuditRetainsSafeTransactionMetadata(t *testing.T) {
 	require.Equal(t, "locked", records[0].BeforeLockState)
 	require.Equal(t, "unlocked", records[0].AfterLockState)
 	require.NotContains(t, string(mustJSON(t, records[0])), "runtime-only-fixture")
+}
+
+func TestCredentialProvisionProducesRedactedAudit(t *testing.T) {
+	svc, _ := testService(t)
+	store, err := authdomain.NewStore(nil, &flowAuthResolver{})
+	require.NoError(t, err)
+	svc.auth = store
+	profile, err := store.Create(context.Background(), authdomain.Profile{ID: "profile-audit", DeviceID: "phone", Method: authdomain.MethodPIN, CredentialIdentity: authdomain.CredentialNamespace + "phone/profile", CredentialField: "pin", Verification: "fresh_lock_state_unlocked"})
+	require.NoError(t, err)
+	_, err = svc.ProvisionAuthCredential(context.Background(), profile.ID, strings.NewReader("fixture-secret"), "operator")
+	require.NoError(t, err)
+	records := svc.Audit()
+	require.Len(t, records, 1)
+	require.Equal(t, "auth_credential_provision", records[0].Verb)
+	require.Equal(t, "operator", records[0].Actor)
+	require.Equal(t, "phone", records[0].DeviceID)
+	require.Equal(t, profile.ID, records[0].ProfileID)
+	require.Equal(t, "success", records[0].Outcome)
+	require.NotContains(t, string(mustJSON(t, records)), "fixture-secret")
+	_, err = svc.ProvisionAuthCredential(context.Background(), profile.ID, strings.NewReader(""), "operator")
+	require.Error(t, err)
+	require.Len(t, svc.Audit(), 1)
 }
 
 func TestUnlockRequiresHeldLease(t *testing.T) {

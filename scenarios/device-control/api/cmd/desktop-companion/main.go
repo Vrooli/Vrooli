@@ -39,6 +39,9 @@ func main() {
 	sessionID := flag.String("x11-session", "", "exact local logind session ID or active-user")
 	display := flag.Uint("x11-display", 0, "local X11 display number")
 	authority := flag.String("x11-authority", "", "private Xauthority file path")
+	waylandSession := flag.String("wayland-session", "", "exact local Wayland logind session ID")
+	waylandPeer := flag.Int("wayland-peer-pid", 0, "optional exact login process; zero discovers a user-owned peer in the session scope")
+	waylandCompositor := flag.String("wayland-compositor", "", "Wayland compositor: gnome or kde")
 	flag.Parse()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -59,24 +62,36 @@ func main() {
 
 	var listener net.Listener
 	if runtime.GOOS == "linux" {
-		if *sessionID == "" || *display > 65535 || !filepath.IsAbs(*authority) {
-			log.Fatal("Linux companion requires an exact X11 session and private authority file")
-		}
 		var err error
 		listener, err = activationListener()
 		if err != nil {
 			log.Fatal(err)
 		}
 		defer listener.Close()
-		linux, err := desktopcompanion.NewX11(desktopcompanion.X11Config{
-			Display: uint16(*display), AuthorityFile: *authority, SessionID: *sessionID,
-			SessionBusSocket: filepath.Join("/run/user", strconv.Itoa(os.Getuid()), "bus"),
-		}, companionVersion)
-		if err != nil {
-			log.Fatalf("desktop X11 binding failed: %v", err)
+		if *waylandSession != "" {
+			if *sessionID != "" || *authority != "" || *waylandPeer < 0 {
+				log.Fatal("Wayland companion requires an exact Wayland session and an optional user-owned peer")
+			}
+			linux, err := newWaylandCompanion(*waylandSession, *waylandPeer, *waylandCompositor, companionVersion)
+			if err != nil {
+				log.Fatalf("desktop Wayland binding failed: %v", err)
+			}
+			defer linux.Shutdown()
+			provider = linux
+		} else {
+			if *sessionID == "" || *display > 65535 || !filepath.IsAbs(*authority) || *waylandPeer != 0 || *waylandCompositor != "" {
+				log.Fatal("Linux companion requires an exact X11 session and private authority file")
+			}
+			linux, err := desktopcompanion.NewX11(desktopcompanion.X11Config{
+				Display: uint16(*display), AuthorityFile: *authority, SessionID: *sessionID,
+				SessionBusSocket: filepath.Join("/run/user", strconv.Itoa(os.Getuid()), "bus"),
+			}, companionVersion)
+			if err != nil {
+				log.Fatalf("desktop X11 binding failed: %v", err)
+			}
+			defer linux.Shutdown()
+			provider = linux
 		}
-		defer linux.Shutdown()
-		provider = linux
 	}
 	port := strings.TrimSpace(environment.Value(processEnv, "DEVICE_CONTROL_COMPANION_PORT"))
 	if port == "" {
@@ -94,7 +109,9 @@ func main() {
 	srv := server.New(server.Deps{Clock: internalclock.System(), Logger: log.Default()}, desktop.Module(manager))
 	httpServer := &http.Server{
 		Addr: "127.0.0.1:" + port, Handler: srv.Handler(),
-		ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 45 * time.Second, WriteTimeout: 20 * time.Second,
+		// The Wayland portal may wait up to 30 seconds for an on-device grant.
+		// Leave time to return its result before the upstream 45-second proxy limit.
+		ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 45 * time.Second, WriteTimeout: 40 * time.Second,
 	}
 	go func() {
 		<-ctx.Done()

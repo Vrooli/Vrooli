@@ -12,6 +12,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"device-control/internal/androidinput"
 	devicedomain "device-control/internal/devices"
 	"device-control/strategy"
 	"device-control/strategy/androidadb"
@@ -28,14 +29,15 @@ const (
 )
 
 var (
-	ErrDeviceTargetUnknown     = errors.New("Android target not found")
-	ErrDeviceTargetUnavailable = errors.New("Android screen is unavailable")
-	ErrDeviceTargetBusy        = errors.New("device input is already held or draining")
-	ErrDeviceTargetLease       = errors.New("device input lease is missing, expired or no longer current")
-	ErrDeviceTargetTap         = errors.New("tap coordinates must be inside the displayed frame")
-	ErrDeviceTargetInput       = errors.New("invalid Android input")
-	ErrDeviceTargetFrame       = errors.New("the display geometry changed. Refresh the live screen before sending input")
-	ErrDeviceTargetHandoff     = errors.New("invalid device target handoff")
+	ErrDeviceTargetUnknown        = errors.New("Android target not found")
+	ErrDeviceTargetUnavailable    = errors.New("Android screen is unavailable")
+	ErrDeviceTargetBusy           = errors.New("device input is already held or draining")
+	ErrDeviceTargetLease          = errors.New("device input lease is missing, expired or no longer current")
+	ErrDeviceTargetTap            = errors.New("tap coordinates must be inside the displayed frame")
+	ErrDeviceTargetInput          = errors.New("invalid Android input")
+	ErrDeviceTargetInputUncertain = errors.New("input may have been applied; check the device before repeating it")
+	ErrDeviceTargetFrame          = errors.New("the display geometry changed. Refresh the live screen before sending input")
+	ErrDeviceTargetHandoff        = errors.New("invalid device target handoff")
 )
 
 // DeviceTarget is the workspace projection of a Device Control inventory row.
@@ -203,12 +205,17 @@ func (s *Service) GetDeviceTarget(ctx context.Context, id, owner string) (Device
 		adapter, route = s.deviceTargetRoute(record, false, false)
 	}
 	if adapter == nil || target.ConnectionIssue != "" {
+		// Restored workspaces poll this endpoint without necessarily listing
+		// targets first. Reconcile stale inventory in the background so an
+		// attached device can become available without an operator retry.
+		s.startDeviceTargetDiscovery(ctx)
 		return target, nil
 	}
 	probeCtx, cancel := context.WithTimeout(ctx, deviceTargetIOTimeout)
 	defer cancel()
 	state, readErr := readDeviceTargetScreen(probeCtx, adapter)
 	if readErr != nil || !hasObservedDeviceState(state) {
+		s.startDeviceTargetDiscovery(ctx)
 		target.Availability, target.CanObserve, target.CanControl = "offline", false, false
 		if target.Driver == "idle" {
 			target.ControlID = ""
@@ -541,6 +548,7 @@ func (s *Service) inputDeviceTarget(ctx context.Context, session Session, action
 
 	var route string
 	var actuate func(string) error
+	var releaseInput func()
 	if action.isVolume() {
 		send, transport := s.deviceTargetVolumeRoute(record, action.Kind)
 		if send == nil {
@@ -551,10 +559,11 @@ func (s *Service) inputDeviceTarget(ctx context.Context, session Session, action
 			return send(opCtx, causationID)
 		}
 	} else {
-		actuate, route, err = s.deviceTargetScreenAction(opCtx, record, action)
+		actuate, releaseInput, route, err = s.deviceTargetScreenAction(opCtx, record, action)
 		if err != nil {
 			return err
 		}
+		defer releaseInput()
 	}
 	if err := opCtx.Err(); err != nil {
 		return ErrDeviceTargetLease
@@ -565,13 +574,18 @@ func (s *Service) inputDeviceTarget(ctx context.Context, session Session, action
 	s.mu.Unlock()
 	err = actuate(causationID)
 	outcome := "success"
-	if err != nil {
+	if errors.Is(err, androidinput.ErrUncertainDelivery) {
+		outcome = "failed_uncertain"
+	} else if err != nil {
 		outcome = "failed"
 	}
 	auditCtx, cancelAudit := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
 	defer cancelAudit()
 	s.persistDirectAudit(auditCtx, Audit{ID: uuid.NewString(), Actor: session.Actor, DeviceID: id, Transport: route, CausationID: causationID, LeaseID: session.ID, Verb: "device-target-" + action.Kind, Outcome: outcome, CreatedAt: time.Now().UTC(), RedactionVerified: true, Interactive: true})
 	if err != nil {
+		if errors.Is(err, androidinput.ErrUncertainDelivery) {
+			return ErrDeviceTargetInputUncertain
+		}
 		if opCtx.Err() != nil {
 			return ErrDeviceTargetLease
 		}
@@ -580,32 +594,58 @@ func (s *Service) inputDeviceTarget(ctx context.Context, session Session, action
 	return nil
 }
 
-func (s *Service) deviceTargetScreenAction(opCtx context.Context, record devicedomain.Record, action DeviceTargetInput) (func(string) error, string, error) {
+func (s *Service) deviceTargetScreenAction(opCtx context.Context, record devicedomain.Record, action DeviceTargetInput) (func(string) error, func(), string, error) {
 	adapter, route := s.deviceTargetAdapter(record, true)
 	if adapter == nil {
-		return nil, "", ErrDeviceTargetUnavailable
+		return nil, nil, "", ErrDeviceTargetUnavailable
 	}
+	var fastInput func(androidinput.Command) error
+	release := func() {}
 	if native, ok := adapter.(*androidadb.Adapter); ok {
 		scoped, err := native.ForWorkspaceOperation(opCtx)
 		if err != nil {
 			if opCtx.Err() != nil {
-				return nil, "", ErrDeviceTargetLease
+				return nil, nil, "", ErrDeviceTargetLease
 			}
-			return nil, "", ErrDeviceTargetUnavailable
+			return nil, nil, "", ErrDeviceTargetUnavailable
 		}
 		adapter = scoped
+		// Swipes can remain down for up to a second. Keep the existing route
+		// until the persistent helper can explicitly cancel an active gesture.
+		if action.Kind != "swipe" {
+			fastInput, release, err = scoped.AcquireWorkspaceInput(opCtx)
+			if err != nil {
+				return nil, nil, "", ErrDeviceTargetLease
+			}
+		}
 	}
 	input, ok := adapter.(strategy.InputActuator)
 	if !ok {
-		return nil, "", ErrDeviceTargetUnavailable
+		release()
+		return nil, nil, "", ErrDeviceTargetUnavailable
 	}
 	if err := action.checkScreen(opCtx, adapter, wirelessTVTarget(record, route)); err != nil {
+		release()
 		if opCtx.Err() != nil {
-			return nil, "", ErrDeviceTargetLease
+			return nil, nil, "", ErrDeviceTargetLease
 		}
-		return nil, "", err
+		return nil, nil, "", err
+	}
+	if fastInput != nil {
+		command := androidinput.Command{Kind: action.Kind}
+		if key := action.keyCode(); key != "" {
+			command.Kind, command.Key = "key", key
+		} else {
+			command.X, command.Y = *action.X, *action.Y
+			if action.Kind == "swipe" {
+				command.EndX, command.EndY, command.DurationMS = *action.EndX, *action.EndY, action.DurationMS
+			}
+		}
+		if _, err := androidinput.Encode(1, command); err == nil {
+			return func(string) error { return fastInput(command) }, release, route, nil
+		}
 	}
 	return func(causationID string) error {
 		return input.Actuate(opCtx, action.actuation(causationID))
-	}, route, nil
+	}, release, route, nil
 }

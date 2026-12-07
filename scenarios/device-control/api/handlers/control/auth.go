@@ -74,7 +74,7 @@ func (h *handler) revokeAuthProfile(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *handler) provisionAuthCredential(w http.ResponseWriter, r *http.Request) {
-	status, err := h.service.ProvisionAuthCredential(r.Context(), mux.Vars(r)["id"], io.LimitReader(r.Body, 4097))
+	status, err := h.service.ProvisionAuthCredential(r.Context(), mux.Vars(r)["id"], io.LimitReader(r.Body, 4097), r.Header.Get("X-Vrooli-Actor"))
 	if err != nil {
 		writeError(w, http.StatusConflict, "credential_provision_failed", safeCredentialError(err))
 		return

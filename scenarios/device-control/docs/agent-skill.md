@@ -55,3 +55,9 @@ Flows should prefer semantic targets and use coordinates only when the target
 cannot be resolved from the Android accessibility tree. Evidence is redacted
 by default. An unredacted capture requires an actor and creates an explicit
 audit exception.
+
+The owner-wide observation boundary is configured with
+`DEVICE_CONTROL_AGENT_OBSERVATION_POLICY_FILE`; see the [configuration
+reference](reference/configuration.md#environment-variables). Per-run
+`observation_preference` selects priority within that boundary; see the
+[CLI reference](reference/cli-commands.md).

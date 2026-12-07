@@ -16,10 +16,89 @@ import (
 	"strings"
 	"time"
 
+	"device-control/internal/androidvideo"
 	"device-control/strategy"
 )
 
 var ErrWorkspaceLiveCaptureUnavailable = errors.New("Android live encoder is unavailable")
+
+// WorkspaceH264Picture is one assembled H.264 picture. ReceivedAt is host
+// receipt time, not an Android presentation timestamp or a latency measure.
+type WorkspaceH264Picture struct {
+	AnnexB        []byte
+	Keyframe      bool
+	ReceivedAt    time.Time
+	Width, Height int
+}
+
+// CaptureWorkspaceH264Pictures assembles complete pictures from a newly
+// opened device encoder. It does not enforce workspace display or lease
+// authority; the owning session must do so before exposing any bytes.
+// Raw screenrecord provides no frame timestamps, and the final partial picture
+// is intentionally discarded when capture stops or fails.
+func (a *Adapter) CaptureWorkspaceH264Pictures(ctx context.Context, display WorkspaceDisplay, publish func(WorkspaceH264Picture) error) error {
+	if publish == nil {
+		return ErrWorkspaceLiveCaptureUnavailable
+	}
+	return assembleWorkspaceH264(func(onNAL func([]byte) error) error {
+		return a.CaptureWorkspaceH264NALs(ctx, display, onNAL)
+	}, func(picture WorkspaceH264Picture) error {
+		picture.Width, picture.Height = display.Width, display.Height
+		return publish(picture)
+	})
+}
+
+func assembleWorkspaceH264(capture func(func([]byte) error) error, publish func(WorkspaceH264Picture) error) error {
+	assembler := androidvideo.NewAccessUnitAssembler(8 << 20)
+	return capture(func(nal []byte) error {
+		unit, err := assembler.Push(nal)
+		if err != nil {
+			return err
+		}
+		if unit == nil {
+			return nil
+		}
+		return publish(WorkspaceH264Picture{AnnexB: unit.AnnexB, Keyframe: unit.Keyframe, ReceivedAt: time.Now().UTC()})
+	})
+}
+
+// CaptureWorkspaceH264NALs exposes bounded device-encoded NAL units to an
+// owning stream session. The caller must enforce display, lock and session
+// authority before publishing; NAL boundaries alone are not video frames.
+func (a *Adapter) CaptureWorkspaceH264NALs(ctx context.Context, display WorkspaceDisplay, publish func([]byte) error) error {
+	if publish == nil {
+		return ErrWorkspaceLiveCaptureUnavailable
+	}
+	width, height := workspaceLiveSize(display)
+	if width < 2 || height < 2 {
+		return ErrWorkspaceLiveCaptureUnavailable
+	}
+	raw, stop, err := a.startWorkspaceRecorder(ctx, "h264", width, height)
+	if err != nil {
+		return err
+	}
+	defer stop()
+	input, err := workspaceRecorderOutput(raw)
+	if err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return err
+	}
+	reader := androidvideo.NewAnnexBReader(input, 4<<20)
+	for {
+		unit, err := reader.Next()
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if err != nil {
+			return err
+		}
+		if err := publish(unit); err != nil {
+			return err
+		}
+	}
+}
 
 const (
 	workspaceLiveBoundary         = "vrooli-android-live"
@@ -167,6 +246,9 @@ func (a *Adapter) captureFramedWorkspace(ctx context.Context, display WorkspaceD
 		if err := readWorkspaceRGBFrame(reader, width, height, pixels); err != nil {
 			return sent, err
 		}
+		// Freshness must include conversion and JPEG encoding time, not just
+		// the time spent waiting for the display guard after encoding.
+		capturedAt := time.Now().UTC()
 		startup.Stop()
 		for y := 0; y < contentHeight; y++ {
 			src := ((y+offsetY)*width + offsetX) * 3
@@ -185,7 +267,7 @@ func (a *Adapter) captureFramedWorkspace(ctx context.Context, display WorkspaceD
 		if err := streamCtx.Err(); err != nil {
 			return sent, err
 		}
-		publish(strategy.Frame{Width: display.Width, Height: display.Height, Scale: 1, Timestamp: time.Now().UTC(), MediaType: "image/jpeg", Bytes: jpegFrame.Bytes()})
+		publish(strategy.Frame{Width: display.Width, Height: display.Height, Scale: 1, Timestamp: capturedAt, MediaType: "image/jpeg", Bytes: jpegFrame.Bytes()})
 		sent = true
 
 		// Pace reads as well as JPEG encoding so the ADB pipe applies

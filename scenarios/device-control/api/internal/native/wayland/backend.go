@@ -15,10 +15,12 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"device-control/internal/desktopinput"
 	"device-control/internal/sessions"
 	"github.com/godbus/dbus/v5"
 	"github.com/google/uuid"
@@ -53,11 +55,15 @@ type Backend struct {
 	session        dbus.ObjectPath
 	screenSession  dbus.ObjectPath
 	stream         uint32
+	streamSerial   uint64
+	logicalWidth   int32
+	logicalHeight  int32
 	started        bool
 	heldKeys       map[int32]bool
 	heldButtons    map[uint32]bool
 	displayID      string
 	revision       string
+	geometryStream bool
 	width          int
 	height         int
 	closeOnce      sync.Once
@@ -65,6 +71,7 @@ type Backend struct {
 	requestFn      func(context.Context, string, string, ...any) (map[string]dbus.Variant, error)
 	callFn         func(context.Context, string, ...any) error
 	sessionCheckFn func(context.Context) error
+	openRemoteFn   func(context.Context, dbus.ObjectPath) (*os.File, error)
 }
 
 func New(ctx context.Context, compositor string) (*Backend, error) {
@@ -72,7 +79,9 @@ func New(ctx context.Context, compositor string) (*Backend, error) {
 	if compositor != "gnome" && compositor != "kde" {
 		return nil, ErrUnavailable
 	}
-	conn, err := dbus.SessionBusPrivate()
+	// Bind to the current user's runtime bus, not an inherited or remotely
+	// supplied DBUS_SESSION_BUS_ADDRESS that could select a different bus.
+	conn, err := dbus.Connect("unix:path=/run/user/" + strconv.Itoa(os.Getuid()) + "/bus")
 	if err != nil {
 		return nil, ErrUnavailable
 	}
@@ -98,6 +107,81 @@ func (b *Backend) CheckSession(ctx context.Context) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.checkSessionLocked(ctx)
+}
+
+type PipeWireStream struct {
+	NodeID        uint32
+	Serial        uint64
+	LogicalWidth  int32
+	LogicalHeight int32
+}
+
+// OpenPipeWireStream returns a caller-owned connection to the exact monitor
+// stream granted by the portal. Closing the returned file does not close the
+// portal session; Close releases the session and held input separately.
+func (b *Backend) OpenPipeWireStream(ctx context.Context) (*os.File, PipeWireStream, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if err := b.checkSessionLocked(ctx); err != nil {
+		return nil, PipeWireStream{}, err
+	}
+	if err := b.ensureRemoteDesktop(ctx); err != nil {
+		return nil, PipeWireStream{}, err
+	}
+	if b.stream == 0 || b.screenSession == "" || b.screenSession != b.session {
+		return nil, PipeWireStream{}, ErrUnavailable
+	}
+	stream := PipeWireStream{NodeID: b.stream, Serial: b.streamSerial, LogicalWidth: b.logicalWidth, LogicalHeight: b.logicalHeight}
+	if b.openRemoteFn != nil {
+		f, err := b.openRemoteFn(ctx, b.session)
+		if err != nil || f == nil {
+			return nil, PipeWireStream{}, ErrUnavailable
+		}
+		return f, stream, nil
+	}
+	if b.conn == nil {
+		return nil, PipeWireStream{}, ErrUnavailable
+	}
+	bounded, cancel := context.WithTimeout(ctx, portalTimeout)
+	defer cancel()
+	var fd dbus.UnixFD
+	if err := b.conn.Object(portalName, portalPath).CallWithContext(bounded, "org.freedesktop.portal.ScreenCast.OpenPipeWireRemote", 0, b.session, map[string]dbus.Variant{}).Store(&fd); err != nil || int(fd) < 0 {
+		return nil, PipeWireStream{}, ErrUnavailable
+	}
+	f := portalRemoteFile(fd)
+	if f == nil {
+		return nil, PipeWireStream{}, ErrUnavailable
+	}
+	return f, stream, nil
+}
+
+// BindStreamFrame ties input geometry to the same granted stream that produced
+// the frame. A portal screenshot can cover a different monitor and must never
+// be used as a coordinate authority for that stream.
+func (b *Backend) BindStreamFrame(ctx context.Context, stream PipeWireStream, width, height int) (string, string, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if err := b.checkSessionLocked(ctx); err != nil {
+		return "", "", err
+	}
+	if !b.started || b.screenSession == "" || b.screenSession != b.session || stream.NodeID == 0 || stream.NodeID != b.stream || stream.Serial != b.streamSerial || b.logicalWidth <= 0 || b.logicalHeight <= 0 || width <= 0 || height <= 0 || width > 8192 || height > 8192 || int64(width)*int64(height) > maxCapturePixels {
+		return "", "", ErrUnavailable
+	}
+	// Scaling must preserve the selected monitor's aspect ratio. Allow one
+	// output pixel of rounding error at either edge.
+	diff := int64(width)*int64(b.logicalHeight) - int64(height)*int64(b.logicalWidth)
+	if diff < 0 {
+		diff = -diff
+	}
+	if diff > int64(b.logicalWidth)+int64(b.logicalHeight) {
+		return "", "", ErrUnavailable
+	}
+	if !b.geometryStream || b.revision == "" || b.width != width || b.height != height {
+		b.width, b.height = width, height
+		b.revision = fmt.Sprintf("%s/%dx%d/%s", b.displayID, width, height, uuid.NewString())
+	}
+	b.geometryStream = true
+	return b.displayID, b.revision, nil
 }
 
 // checkSessionLocked verifies that the helper is still attached to the same
@@ -139,8 +223,12 @@ func (b *Backend) Observe(ctx context.Context) (sessions.DesktopObservation, err
 	if err != nil {
 		return sessions.DesktopObservation{}, err
 	}
-	b.width, b.height = img.Bounds().Dx(), img.Bounds().Dy()
-	b.revision = fmt.Sprintf("%s/%dx%d/%d", b.displayID, b.width, b.height, time.Now().UnixNano())
+	width, height := img.Bounds().Dx(), img.Bounds().Dy()
+	if b.geometryStream || b.revision == "" || b.width != width || b.height != height {
+		b.width, b.height = width, height
+		b.revision = fmt.Sprintf("%s/%dx%d/%s", b.displayID, width, height, uuid.NewString())
+	}
+	b.geometryStream = false
 	return sessions.DesktopObservation{Image: img, DisplayID: b.displayID, GeometryRevision: b.revision, CapturedAt: time.Now().UTC()}, nil
 }
 
@@ -237,6 +325,15 @@ func (b *Backend) validateAction(ctx context.Context, command sessions.DesktopCo
 		return ErrUnavailable
 	}
 	if p := action.GetPointer(); p != nil {
+		if !b.geometryStream {
+			return ErrUnavailable
+		}
+		if p.Kind >= desktopv1.PointerAction_KIND_RELATIVE_MOVE && p.Kind <= desktopv1.PointerAction_KIND_RELATIVE_UP {
+			if p.DisplayId != b.displayID || !desktopinput.RelativePointer(p) {
+				return ErrUnavailable
+			}
+			return b.ensureRemoteDesktop(ctx)
+		}
 		if p.DisplayId != b.displayID || p.Kind < desktopv1.PointerAction_KIND_MOVE || p.Kind > desktopv1.PointerAction_KIND_CLICK || p.X < 0 || p.Y < 0 || p.X >= float64(b.width) || p.Y >= float64(b.height) {
 			return ErrUnavailable
 		}
@@ -258,6 +355,9 @@ func (b *Backend) validateAction(ctx context.Context, command sessions.DesktopCo
 		return b.ensureRemoteDesktop(ctx)
 	}
 	if w := action.GetWheel(); w != nil {
+		if !b.geometryStream {
+			return ErrUnavailable
+		}
 		if w.DisplayId != b.displayID || w.X < 0 || w.Y < 0 || w.X >= float64(b.width) || w.Y >= float64(b.height) || w.VerticalTicks < -20 || w.VerticalTicks > 20 || w.HorizontalTicks < -20 || w.HorizontalTicks > 20 || (w.VerticalTicks == 0 && w.HorizontalTicks == 0) {
 			return ErrUnavailable
 		}
@@ -293,7 +393,7 @@ func (b *Backend) screenshot(ctx context.Context) ([]byte, error) {
 	return data, nil
 }
 
-func (b *Backend) ensureRemoteDesktop(ctx context.Context) error {
+func (b *Backend) ensureRemoteDesktop(ctx context.Context) (err error) {
 	if b.started {
 		return nil
 	}
@@ -309,15 +409,28 @@ func (b *Backend) ensureRemoteDesktop(ctx context.Context) error {
 	if !ok || path == "" {
 		return ErrPermissionDenied
 	}
+	committed := false
+	defer func() {
+		if committed {
+			return
+		}
+		b.screenSession = ""
+		if b.conn != nil || b.callFn != nil {
+			cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			err = errors.Join(err, b.closeSession(cleanup, path))
+		}
+	}()
 	if _, err = b.portalRequest(ctx, "org.freedesktop.portal.RemoteDesktop", "SelectDevices", path, map[string]dbus.Variant{"types": dbus.MakeVariant(deviceKeyboard | devicePointer)}); err != nil {
 		return err
 	}
 	// Select monitor sources on the same RemoteDesktop session before Start.
 	// RemoteDesktop.Start then returns the stream list, which is the only safe
 	// coordinate space for absolute pointer notifications.
-	if _, selectErr := b.portalRequest(ctx, "org.freedesktop.portal.ScreenCast", "SelectSources", path, map[string]dbus.Variant{"types": dbus.MakeVariant(uint32(1))}); selectErr == nil {
-		b.screenSession = path
+	if _, err = b.portalRequest(ctx, "org.freedesktop.portal.ScreenCast", "SelectSources", path, screenSourceOptions(b.availableCursorModes(ctx))); err != nil {
+		return err
 	}
+	b.screenSession = path
 	started, err := b.portalRequest(ctx, "org.freedesktop.portal.RemoteDesktop", "Start", path, "", map[string]dbus.Variant{})
 	if err != nil {
 		return err
@@ -325,11 +438,35 @@ func (b *Backend) ensureRemoteDesktop(ctx context.Context) error {
 	// An absolute pointer requires a ScreenCast stream. The portal may omit it
 	// for keyboard-only grants; refusing in that case prevents a wrong-target
 	// relative motion from being mistaken for a coordinate action.
-	if stream, ok := extractStreamID(started["streams"]); ok {
-		b.stream = stream
+	if stream, serial, width, height, ok := extractStream(started["streams"]); ok {
+		b.stream, b.streamSerial, b.logicalWidth, b.logicalHeight = stream, serial, width, height
 	}
 	b.session, b.started = path, true
+	committed = true
 	return nil
+}
+
+func (b *Backend) availableCursorModes(ctx context.Context) uint32 {
+	if b.conn == nil {
+		return 0
+	}
+	bounded, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	var value dbus.Variant
+	if err := b.conn.Object(portalName, portalPath).CallWithContext(bounded, "org.freedesktop.DBus.Properties.Get", 0, "org.freedesktop.portal.ScreenCast", "AvailableCursorModes").Store(&value); err != nil {
+		return 0
+	}
+	modes, _ := value.Value().(uint32)
+	return modes
+}
+
+func screenSourceOptions(cursorModes uint32) map[string]dbus.Variant {
+	options := map[string]dbus.Variant{"types": dbus.MakeVariant(uint32(1))}
+	const embeddedCursor = uint32(2)
+	if cursorModes&embeddedCursor != 0 {
+		options["cursor_mode"] = dbus.MakeVariant(embeddedCursor)
+	}
+	return options
 }
 
 func sessionOptions() map[string]dbus.Variant {
@@ -353,43 +490,68 @@ func sessionPath(value dbus.Variant) (dbus.ObjectPath, bool) {
 	return "", false
 }
 
-func extractStreamID(v dbus.Variant) (uint32, bool) {
-	streams, ok := v.Value().([]struct {
+func extractStream(v dbus.Variant) (uint32, uint64, int32, int32, bool) {
+	var streams []struct {
 		ID         uint32
 		Properties map[string]dbus.Variant
-	})
-	if !ok || len(streams) == 0 {
-		return 0, false
 	}
-	return streams[0].ID, true
+	// The D-Bus decoder represents structs as []interface{} even inside
+	// arrays; Store converts that wire representation to the typed tuple.
+	if err := dbus.Store([]any{v.Value()}, &streams); err != nil || len(streams) != 1 {
+		return 0, 0, 0, 0, false
+	}
+	var width, height int32
+	var serial uint64
+	if value, ok := streams[0].Properties["pipewire-serial"]; ok {
+		serial, _ = value.Value().(uint64)
+	}
+	if size, ok := streams[0].Properties["size"]; ok {
+		switch value := size.Value().(type) {
+		case []any:
+			if len(value) == 2 {
+				width, _ = value[0].(int32)
+				height, _ = value[1].(int32)
+			}
+		case struct{ Width, Height int32 }:
+			width, height = value.Width, value.Height
+		}
+	}
+	return streams[0].ID, serial, width, height, true
 }
 
 func (b *Backend) pointer(ctx context.Context, p *desktopv1.PointerAction) error {
-	if b.stream == 0 {
+	if b.stream == 0 || b.logicalWidth <= 0 || b.logicalHeight <= 0 || b.width <= 0 || b.height <= 0 {
 		return ErrUnavailable
 	}
-	if err := b.call(ctx, "NotifyPointerMotionAbsolute", b.session, map[string]dbus.Variant{}, b.stream, p.X/float64(b.width), p.Y/float64(b.height)); err != nil {
-		return err
+	if p.Kind == desktopv1.PointerAction_KIND_RELATIVE_MOVE {
+		return b.call(ctx, "NotifyPointerMotion", b.session, map[string]dbus.Variant{}, p.X, p.Y)
+	}
+	if p.Kind != desktopv1.PointerAction_KIND_RELATIVE_DOWN && p.Kind != desktopv1.PointerAction_KIND_RELATIVE_UP {
+		if err := b.call(ctx, "NotifyPointerMotionAbsolute", b.session, map[string]dbus.Variant{}, b.stream, p.X*float64(b.logicalWidth)/float64(b.width), p.Y*float64(b.logicalHeight)/float64(b.height)); err != nil {
+			return err
+		}
 	}
 	if p.Kind == desktopv1.PointerAction_KIND_MOVE {
 		return nil
 	}
-	button := uint32(1)
+	button := uint32(0x110) // Linux input-event-codes.h: BTN_LEFT.
 	if p.Button == desktopv1.PointerAction_BUTTON_SECONDARY {
-		button = 3
+		button = 0x111 // BTN_RIGHT
 	} else if p.Button == desktopv1.PointerAction_BUTTON_MIDDLE {
-		button = 2
+		button = 0x112 // BTN_MIDDLE
 	}
-	if p.Kind == desktopv1.PointerAction_KIND_DOWN && b.heldButtons[button] {
+	down := p.Kind == desktopv1.PointerAction_KIND_DOWN || p.Kind == desktopv1.PointerAction_KIND_RELATIVE_DOWN
+	up := p.Kind == desktopv1.PointerAction_KIND_UP || p.Kind == desktopv1.PointerAction_KIND_RELATIVE_UP
+	if down && b.heldButtons[button] {
 		return nil
 	}
-	if p.Kind == desktopv1.PointerAction_KIND_UP && !b.heldButtons[button] {
+	if up && !b.heldButtons[button] {
 		return ErrUnavailable
 	}
 	if p.Kind == desktopv1.PointerAction_KIND_CLICK && b.heldButtons[button] {
 		return ErrUnavailable
 	}
-	if p.Kind == desktopv1.PointerAction_KIND_DOWN || p.Kind == desktopv1.PointerAction_KIND_CLICK {
+	if down || p.Kind == desktopv1.PointerAction_KIND_CLICK {
 		if b.heldButtons == nil {
 			b.heldButtons = make(map[uint32]bool)
 		}
@@ -399,7 +561,7 @@ func (b *Backend) pointer(ctx context.Context, p *desktopv1.PointerAction) error
 			return err
 		}
 	}
-	if p.Kind == desktopv1.PointerAction_KIND_UP || p.Kind == desktopv1.PointerAction_KIND_CLICK {
+	if up || p.Kind == desktopv1.PointerAction_KIND_CLICK {
 		if err := b.call(ctx, "NotifyPointerButton", b.session, map[string]dbus.Variant{}, int32(button), uint32(0)); err != nil {
 			return err
 		}
@@ -409,10 +571,10 @@ func (b *Backend) pointer(ctx context.Context, p *desktopv1.PointerAction) error
 }
 
 func (b *Backend) wheel(ctx context.Context, w *desktopv1.WheelAction) error {
-	if b.stream == 0 {
+	if b.stream == 0 || b.logicalWidth <= 0 || b.logicalHeight <= 0 || b.width <= 0 || b.height <= 0 {
 		return ErrUnavailable
 	}
-	if err := b.call(ctx, "NotifyPointerMotionAbsolute", b.session, map[string]dbus.Variant{}, b.stream, w.X/float64(b.width), w.Y/float64(b.height)); err != nil {
+	if err := b.call(ctx, "NotifyPointerMotionAbsolute", b.session, map[string]dbus.Variant{}, b.stream, w.X*float64(b.logicalWidth)/float64(b.width), w.Y*float64(b.logicalHeight)/float64(b.height)); err != nil {
 		return err
 	}
 	return b.call(ctx, "NotifyPointerAxis", b.session, map[string]dbus.Variant{}, float64(w.HorizontalTicks*15), float64(w.VerticalTicks*15))
@@ -507,6 +669,23 @@ func (b *Backend) closeSession(ctx context.Context, path dbus.ObjectPath) error 
 }
 
 func (b *Backend) portalRequest(ctx context.Context, iface, method string, args ...any) (map[string]dbus.Variant, error) {
+	if len(args) == 0 {
+		return nil, ErrUnavailable
+	}
+	options, ok := args[len(args)-1].(map[string]dbus.Variant)
+	if !ok {
+		return nil, ErrUnavailable
+	}
+	// Each portal Request object lives on the shared session bus. Reusing the
+	// portal's default token can collide with an earlier request, even after
+	// its response has arrived.
+	copyOptions := make(map[string]dbus.Variant, len(options)+1)
+	for key, value := range options {
+		copyOptions[key] = value
+	}
+	copyOptions["handle_token"] = dbus.MakeVariant("vrooli" + strings.ReplaceAll(uuid.NewString(), "-", ""))
+	args = append([]any(nil), args...)
+	args[len(args)-1] = copyOptions
 	if b.requestFn != nil {
 		return b.requestFn(ctx, iface, method, args...)
 	}
@@ -528,6 +707,11 @@ func (b *Backend) portalRequest(ctx context.Context, iface, method string, args 
 	for {
 		select {
 		case <-ctx.Done():
+			// Cancellation of the D-Bus method call does not cancel the portal
+			// Request object or dismiss its consent dialog.
+			cleanup, stop := context.WithTimeout(context.Background(), 2*time.Second)
+			_ = b.conn.Object(portalName, request).CallWithContext(cleanup, requestIface+".Close", 0).Err
+			stop()
 			return nil, ctx.Err()
 		case signal := <-ch:
 			if signal == nil || signal.Path != request || len(signal.Body) != 2 {

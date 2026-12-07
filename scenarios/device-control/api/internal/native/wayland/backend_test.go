@@ -54,7 +54,7 @@ func exercisePortalFlow(t *testing.T, compositor string) {
 			streams := []struct {
 				ID         uint32
 				Properties map[string]dbus.Variant
-			}{{ID: 17}}
+			}{{ID: 17, Properties: map[string]dbus.Variant{"size": dbus.MakeVariant([]any{int32(8), int32(6)})}}}
 			return map[string]dbus.Variant{"streams": dbus.MakeVariant(streams)}, nil
 		default:
 			t.Fatalf("unexpected portal request %s.%s", iface, method)
@@ -69,21 +69,192 @@ func exercisePortalFlow(t *testing.T, compositor string) {
 	require.NoError(t, err)
 	require.Equal(t, 8, snapshot.Image.Bounds().Dx())
 	require.Equal(t, "wayland-"+compositor+"-portal", snapshot.DisplayID)
+	newFrame, err := b.Observe(context.Background())
+	require.NoError(t, err)
+	require.Equal(t, snapshot.GeometryRevision, newFrame.GeometryRevision)
 	action := &desktopv1.Action{Action: &desktopv1.Action_Key{Key: &desktopv1.KeyAction{Kind: desktopv1.KeyAction_KIND_PRESS, Key: "A"}}}
 	command := sessions.DesktopCommand{GeometryRevision: snapshot.GeometryRevision, Payload: testAction(t, action)}
 	require.NoError(t, b.Validate(context.Background(), command))
 	require.NoError(t, b.Apply(context.Background(), command))
 	require.Equal(t, []string{"NotifyKeyboardKeysym", "NotifyKeyboardKeysym"}, calls)
+	_, streamRevision, err := b.BindStreamFrame(context.Background(), PipeWireStream{NodeID: 17}, 8, 6)
+	require.NoError(t, err)
 	wheel := &desktopv1.Action{Action: &desktopv1.Action_Wheel{Wheel: &desktopv1.WheelAction{DisplayId: snapshot.DisplayID, X: 2, Y: 3, VerticalTicks: 1}}}
-	wheelCommand := sessions.DesktopCommand{GeometryRevision: snapshot.GeometryRevision, Payload: testAction(t, wheel)}
+	wheelCommand := sessions.DesktopCommand{GeometryRevision: streamRevision, Payload: testAction(t, wheel)}
 	require.NoError(t, b.Validate(context.Background(), wheelCommand))
 	require.NoError(t, b.Apply(context.Background(), wheelCommand))
 	require.Equal(t, []string{"NotifyKeyboardKeysym", "NotifyKeyboardKeysym", "NotifyPointerMotionAbsolute", "NotifyPointerAxis"}, calls)
-	require.Equal(t, []string{"org.freedesktop.portal.Screenshot.Screenshot", "org.freedesktop.portal.RemoteDesktop.CreateSession", "org.freedesktop.portal.RemoteDesktop.SelectDevices", "org.freedesktop.portal.ScreenCast.SelectSources", "org.freedesktop.portal.RemoteDesktop.Start"}, requests)
+	require.Equal(t, []string{"org.freedesktop.portal.Screenshot.Screenshot", "org.freedesktop.portal.Screenshot.Screenshot", "org.freedesktop.portal.RemoteDesktop.CreateSession", "org.freedesktop.portal.RemoteDesktop.SelectDevices", "org.freedesktop.portal.ScreenCast.SelectSources", "org.freedesktop.portal.RemoteDesktop.Start"}, requests)
 }
 
 func TestPortalBackendCapturesAndUsesGrantedRemoteDesktop(t *testing.T) {
 	exercisePortalFlow(t, "gnome")
+}
+
+func TestPortalGeometryRevisionChangesOnlyWhenDimensionsChange(t *testing.T) {
+	path := testPNG(t)
+	b := &Backend{displayID: "wayland-gnome-portal"}
+	b.requestFn = func(_ context.Context, iface, method string, _ ...any) (map[string]dbus.Variant, error) {
+		require.Equal(t, "org.freedesktop.portal.Screenshot.Screenshot", iface+"."+method)
+		return map[string]dbus.Variant{"uri": dbus.MakeVariant("file://" + path)}, nil
+	}
+	first, err := b.Observe(context.Background())
+	require.NoError(t, err)
+	second, err := b.Observe(context.Background())
+	require.NoError(t, err)
+	require.Equal(t, first.GeometryRevision, second.GeometryRevision)
+
+	f, err := os.Create(path)
+	require.NoError(t, err)
+	require.NoError(t, png.Encode(f, image.NewRGBA(image.Rect(0, 0, 9, 6))))
+	require.NoError(t, f.Close())
+	resized, err := b.Observe(context.Background())
+	require.NoError(t, err)
+	require.NotEqual(t, first.GeometryRevision, resized.GeometryRevision)
+	command := sessions.DesktopCommand{GeometryRevision: first.GeometryRevision, Payload: testAction(t, &desktopv1.Action{Action: &desktopv1.Action_Key{Key: &desktopv1.KeyAction{Kind: desktopv1.KeyAction_KIND_PRESS, Key: "A"}}})}
+	require.ErrorIs(t, b.Validate(context.Background(), command), ErrUnavailable)
+}
+
+func TestPipeWireStreamUsesGrantedDesktopSession(t *testing.T) {
+	path := dbus.ObjectPath("/org/freedesktop/portal/desktop/session/1")
+	b := &Backend{displayID: "wayland-gnome-portal"}
+	b.requestFn = func(_ context.Context, iface, method string, _ ...any) (map[string]dbus.Variant, error) {
+		switch iface + "." + method {
+		case "org.freedesktop.portal.RemoteDesktop.CreateSession":
+			return map[string]dbus.Variant{"session_handle": dbus.MakeVariant(path)}, nil
+		case "org.freedesktop.portal.RemoteDesktop.SelectDevices", "org.freedesktop.portal.ScreenCast.SelectSources":
+			return map[string]dbus.Variant{}, nil
+		case "org.freedesktop.portal.RemoteDesktop.Start":
+			streams := []struct {
+				ID         uint32
+				Properties map[string]dbus.Variant
+			}{{ID: 17, Properties: map[string]dbus.Variant{"pipewire-serial": dbus.MakeVariant(uint64(12345))}}}
+			return map[string]dbus.Variant{"streams": dbus.MakeVariant(streams)}, nil
+		default:
+			return nil, ErrUnavailable
+		}
+	}
+	read, write, err := os.Pipe()
+	require.NoError(t, err)
+	defer write.Close()
+	b.openRemoteFn = func(_ context.Context, session dbus.ObjectPath) (*os.File, error) {
+		require.Equal(t, path, session)
+		return read, nil
+	}
+	remote, stream, err := b.OpenPipeWireStream(context.Background())
+	require.NoError(t, err)
+	require.Equal(t, uint32(17), stream.NodeID)
+	require.Equal(t, uint64(12345), stream.Serial)
+	require.Same(t, read, remote)
+	require.NoError(t, remote.Close())
+}
+
+func TestExtractStreamAcceptsDBusDecodedTuple(t *testing.T) {
+	sig, err := dbus.ParseSignature("a(ua{sv})")
+	require.NoError(t, err)
+	sizeSig, err := dbus.ParseSignature("(ii)")
+	require.NoError(t, err)
+	wire := [][]any{{uint32(31), map[string]dbus.Variant{
+		"size":            dbus.MakeVariantWithSignature([]any{int32(1920), int32(1080)}, sizeSig),
+		"pipewire-serial": dbus.MakeVariant(uint64(777)),
+	}}}
+	id, serial, width, height, ok := extractStream(dbus.MakeVariantWithSignature(wire, sig))
+	require.True(t, ok)
+	require.Equal(t, uint32(31), id)
+	require.Equal(t, uint64(777), serial)
+	require.Equal(t, int32(1920), width)
+	require.Equal(t, int32(1080), height)
+	_, _, _, _, ok = extractStream(dbus.MakeVariantWithSignature(append(wire, wire[0]), sig))
+	require.False(t, ok, "a multi-monitor response must not silently select a monitor")
+}
+
+func TestPipeWireStreamRefusesMissingMonitorGrant(t *testing.T) {
+	b := &Backend{started: true, session: "/session", screenSession: "/session", requestFn: func(context.Context, string, string, ...any) (map[string]dbus.Variant, error) { return nil, nil }}
+	b.openRemoteFn = func(context.Context, dbus.ObjectPath) (*os.File, error) {
+		t.Fatal("must not open a PipeWire remote without a monitor stream")
+		return nil, nil
+	}
+	_, _, err := b.OpenPipeWireStream(context.Background())
+	require.ErrorIs(t, err, ErrUnavailable)
+}
+
+func TestPortalClosesUncommittedSessionWhenStartFails(t *testing.T) {
+	var closed dbus.ObjectPath
+	b := &Backend{requestFn: func(_ context.Context, iface, method string, _ ...any) (map[string]dbus.Variant, error) {
+		switch iface + "." + method {
+		case "org.freedesktop.portal.RemoteDesktop.CreateSession":
+			return map[string]dbus.Variant{"session_handle": dbus.MakeVariant(dbus.ObjectPath("/session/1"))}, nil
+		case "org.freedesktop.portal.RemoteDesktop.SelectDevices", "org.freedesktop.portal.ScreenCast.SelectSources":
+			return map[string]dbus.Variant{}, nil
+		default:
+			return nil, context.DeadlineExceeded
+		}
+	}, callFn: func(_ context.Context, method string, args ...any) error {
+		require.Equal(t, "Session.Close", method)
+		closed = args[0].(dbus.ObjectPath)
+		return nil
+	}}
+	require.ErrorIs(t, b.ensureRemoteDesktop(context.Background()), context.DeadlineExceeded)
+	require.Equal(t, dbus.ObjectPath("/session/1"), closed)
+	require.False(t, b.started)
+	require.Empty(t, b.screenSession)
+}
+
+func TestPortalDoesNotRequestControlWhenScreenSelectionFails(t *testing.T) {
+	selectionErr := errors.New("screen selection unavailable")
+	var started, closed bool
+	b := &Backend{requestFn: func(_ context.Context, iface, method string, _ ...any) (map[string]dbus.Variant, error) {
+		switch iface + "." + method {
+		case "org.freedesktop.portal.RemoteDesktop.CreateSession":
+			return map[string]dbus.Variant{"session_handle": dbus.MakeVariant(dbus.ObjectPath("/session/1"))}, nil
+		case "org.freedesktop.portal.RemoteDesktop.SelectDevices":
+			return map[string]dbus.Variant{}, nil
+		case "org.freedesktop.portal.ScreenCast.SelectSources":
+			return nil, selectionErr
+		case "org.freedesktop.portal.RemoteDesktop.Start":
+			started = true
+		}
+		return nil, nil
+	}, callFn: func(_ context.Context, method string, _ ...any) error {
+		if method == "Session.Close" {
+			closed = true
+		}
+		return nil
+	}}
+	require.ErrorIs(t, b.ensureRemoteDesktop(context.Background()), selectionErr)
+	require.False(t, started)
+	require.True(t, closed)
+}
+
+func TestScreenSourceUsesEmbeddedCursorOnlyWhenAdvertised(t *testing.T) {
+	for _, modes := range []uint32{0, 1, 4, 5} {
+		options := screenSourceOptions(modes)
+		require.Equal(t, uint32(1), options["types"].Value())
+		require.NotContains(t, options, "cursor_mode")
+	}
+	for _, modes := range []uint32{2, 3, 7} {
+		options := screenSourceOptions(modes)
+		require.Equal(t, uint32(2), options["cursor_mode"].Value())
+	}
+}
+
+func TestStreamFrameGeometryBindsExactGrantedMonitor(t *testing.T) {
+	b := &Backend{displayID: "wayland-gnome-portal", started: true, session: "/session", screenSession: "/session", stream: 17, streamSerial: 99, logicalWidth: 1920, logicalHeight: 1080, requestFn: func(context.Context, string, string, ...any) (map[string]dbus.Variant, error) { return nil, nil }}
+	stream := PipeWireStream{NodeID: 17, Serial: 99}
+	_, first, err := b.BindStreamFrame(context.Background(), stream, 1280, 720)
+	require.NoError(t, err)
+	_, again, err := b.BindStreamFrame(context.Background(), stream, 1280, 720)
+	require.NoError(t, err)
+	require.Equal(t, first, again)
+	_, resized, err := b.BindStreamFrame(context.Background(), stream, 640, 360)
+	require.NoError(t, err)
+	require.NotEqual(t, first, resized)
+	_, _, err = b.BindStreamFrame(context.Background(), PipeWireStream{NodeID: 17, Serial: 100}, 640, 360)
+	require.ErrorIs(t, err, ErrUnavailable)
+	_, _, err = b.BindStreamFrame(context.Background(), stream, 640, 640)
+	require.ErrorIs(t, err, ErrUnavailable)
+	command := sessions.DesktopCommand{GeometryRevision: first, Payload: testAction(t, &desktopv1.Action{Action: &desktopv1.Action_Pointer{Pointer: &desktopv1.PointerAction{Kind: desktopv1.PointerAction_KIND_MOVE, DisplayId: b.displayID, X: 1, Y: 1}}})}
+	require.ErrorIs(t, b.Validate(context.Background(), command), ErrUnavailable)
 }
 
 func TestAcceptanceNAT06GNOMEWaylandPortalCaptureAndInput(t *testing.T) {
@@ -105,6 +276,43 @@ func TestPortalBackendAbsolutePointerRequiresAStream(t *testing.T) {
 	require.ErrorIs(t, b.Validate(context.Background(), command), ErrUnavailable)
 	err := b.Apply(context.Background(), command)
 	require.ErrorIs(t, err, ErrUnavailable)
+}
+
+func TestWaylandRelativePointerUsesPortalDeltas(t *testing.T) {
+	var calls []string
+	b := &Backend{displayID: "display", revision: "revision", geometryStream: true, width: 200, height: 100, logicalWidth: 200, logicalHeight: 100, stream: 7, started: true, session: "/session", screenSession: "/session", heldButtons: map[uint32]bool{}, requestFn: func(context.Context, string, string, ...any) (map[string]dbus.Variant, error) { return nil, nil }}
+	b.callFn = func(_ context.Context, method string, args ...any) error {
+		calls = append(calls, method)
+		if method == "NotifyPointerMotion" {
+			require.Equal(t, float64(-12), args[2])
+			require.Equal(t, float64(7), args[3])
+		}
+		return nil
+	}
+	p := &desktopv1.PointerAction{Kind: desktopv1.PointerAction_KIND_RELATIVE_MOVE, DisplayId: "display", X: -12, Y: 7}
+	command := sessions.DesktopCommand{GeometryRevision: "revision", Payload: testAction(t, &desktopv1.Action{Action: &desktopv1.Action_Pointer{Pointer: p}})}
+	require.NoError(t, b.Apply(context.Background(), command))
+	require.Equal(t, []string{"NotifyPointerMotion"}, calls)
+	p.X = 2049
+	command.Payload = testAction(t, &desktopv1.Action{Action: &desktopv1.Action_Pointer{Pointer: p}})
+	require.Error(t, b.Apply(context.Background(), command))
+	require.Len(t, calls, 1)
+	p.X, p.Y, p.Button, p.Kind = 0, 0, desktopv1.PointerAction_BUTTON_PRIMARY, desktopv1.PointerAction_KIND_RELATIVE_DOWN
+	command.Payload = testAction(t, &desktopv1.Action{Action: &desktopv1.Action_Pointer{Pointer: p}})
+	require.NoError(t, b.Apply(context.Background(), command))
+	p.Kind = desktopv1.PointerAction_KIND_RELATIVE_UP
+	command.Payload = testAction(t, &desktopv1.Action{Action: &desktopv1.Action_Pointer{Pointer: p}})
+	require.NoError(t, b.Apply(context.Background(), command))
+	require.Equal(t, []string{"NotifyPointerMotion", "NotifyPointerButton", "NotifyPointerButton"}, calls)
+	for _, button := range []desktopv1.PointerAction_Button{desktopv1.PointerAction_BUTTON_PRIMARY, desktopv1.PointerAction_BUTTON_SECONDARY} {
+		p.Kind, p.Button = desktopv1.PointerAction_KIND_RELATIVE_DOWN, button
+		command.Payload = testAction(t, &desktopv1.Action{Action: &desktopv1.Action_Pointer{Pointer: p}})
+		require.NoError(t, b.Apply(context.Background(), command))
+	}
+	require.Len(t, b.heldButtons, 2)
+	require.NoError(t, b.ReleaseHeld(context.Background()))
+	require.Empty(t, b.heldButtons)
+	require.Len(t, calls, 7)
 }
 
 func TestRemoteDesktopUsesSharedSessionForScreenCastStream(t *testing.T) {
@@ -149,6 +357,26 @@ func TestRemoteDesktopUsesSharedSessionForScreenCastStream(t *testing.T) {
 	require.Equal(t, []string{"org.freedesktop.portal.RemoteDesktop.CreateSession", "org.freedesktop.portal.RemoteDesktop.SelectDevices", "org.freedesktop.portal.ScreenCast.SelectSources", "org.freedesktop.portal.RemoteDesktop.Start"}, requests)
 }
 
+func TestPortalRequestsUseDistinctHandlesWithoutMutatingOptions(t *testing.T) {
+	var tokens []string
+	b := &Backend{requestFn: func(_ context.Context, _, _ string, args ...any) (map[string]dbus.Variant, error) {
+		options := args[len(args)-1].(map[string]dbus.Variant)
+		token, ok := options["handle_token"].Value().(string)
+		require.True(t, ok)
+		require.Regexp(t, `^vrooli[0-9a-f]{32}$`, token)
+		require.Equal(t, uint32(3), options["types"].Value())
+		tokens = append(tokens, token)
+		return nil, nil
+	}}
+	options := map[string]dbus.Variant{"types": dbus.MakeVariant(uint32(3))}
+	_, err := b.portalRequest(context.Background(), "iface", "first", options)
+	require.NoError(t, err)
+	_, err = b.portalRequest(context.Background(), "iface", "second", options)
+	require.NoError(t, err)
+	require.NotEqual(t, tokens[0], tokens[1])
+	require.NotContains(t, options, "handle_token")
+}
+
 func TestKeySymAcceptsUnicodeAndNamedKeys(t *testing.T) {
 	v, ok := keySym("é")
 	require.True(t, ok)
@@ -179,12 +407,14 @@ func TestPortalBackendStopsGrantedSessionOnClose(t *testing.T) {
 func TestPortalBackendReleasesHeldKeysAndButtons(t *testing.T) {
 	var calls []string
 	b := &Backend{
-		displayID: "wayland-gnome-portal",
-		width:     100,
-		height:    100,
-		stream:    7,
-		started:   true,
-		session:   dbus.ObjectPath("/session/1"),
+		displayID:     "wayland-gnome-portal",
+		width:         100,
+		height:        100,
+		logicalWidth:  100,
+		logicalHeight: 100,
+		stream:        7,
+		started:       true,
+		session:       dbus.ObjectPath("/session/1"),
 		callFn: func(_ context.Context, method string, _ ...any) error {
 			calls = append(calls, method)
 			return nil
@@ -193,11 +423,33 @@ func TestPortalBackendReleasesHeldKeysAndButtons(t *testing.T) {
 	require.NoError(t, b.key(context.Background(), &desktopv1.KeyAction{Kind: desktopv1.KeyAction_KIND_DOWN, Key: "A"}))
 	require.NoError(t, b.pointer(context.Background(), &desktopv1.PointerAction{Kind: desktopv1.PointerAction_KIND_DOWN, DisplayId: b.displayID, X: 10, Y: 20, Button: desktopv1.PointerAction_BUTTON_PRIMARY}))
 	require.True(t, b.heldKeys[int32('A')])
-	require.True(t, b.heldButtons[1])
+	require.True(t, b.heldButtons[0x110])
 	require.NoError(t, b.ReleaseHeld(context.Background()))
 	require.Empty(t, b.heldKeys)
 	require.Empty(t, b.heldButtons)
 	require.Equal(t, []string{"NotifyKeyboardKeysym", "NotifyPointerMotionAbsolute", "NotifyPointerButton", "NotifyKeyboardKeysym", "NotifyPointerButton"}, calls)
+}
+
+func TestPortalPointerUsesLogicalCoordinatesAndEvdevButtons(t *testing.T) {
+	var motion, button []any
+	b := &Backend{displayID: "wayland-gnome-portal", width: 200, height: 100, logicalWidth: 100, logicalHeight: 50, stream: 7, started: true, session: "/session/1"}
+	b.callFn = func(_ context.Context, method string, args ...any) error {
+		if method == "NotifyPointerMotionAbsolute" {
+			motion = args
+		}
+		if method == "NotifyPointerButton" {
+			button = args
+		}
+		return nil
+	}
+	err := b.pointer(context.Background(), &desktopv1.PointerAction{Kind: desktopv1.PointerAction_KIND_DOWN, DisplayId: b.displayID, X: 150, Y: 40, Button: desktopv1.PointerAction_BUTTON_SECONDARY})
+	require.NoError(t, err)
+	require.Equal(t, float64(75), motion[3])
+	require.Equal(t, float64(20), motion[4])
+	require.Equal(t, int32(0x111), button[2])
+	require.Equal(t, uint32(1), button[3])
+	b.logicalWidth = 0
+	require.ErrorIs(t, b.pointer(context.Background(), &desktopv1.PointerAction{Kind: desktopv1.PointerAction_KIND_MOVE, X: 1, Y: 1}), ErrUnavailable)
 }
 
 func TestPortalBackendRetainsHeldStateWhenReleaseFails(t *testing.T) {
@@ -226,7 +478,7 @@ func TestPortalBackendCloseReleasesHeldInputBeforeSessionClose(t *testing.T) {
 		started:     true,
 		session:     dbus.ObjectPath("/session/1"),
 		heldKeys:    map[int32]bool{65: true},
-		heldButtons: map[uint32]bool{1: true},
+		heldButtons: map[uint32]bool{0x110: true},
 		callFn: func(_ context.Context, method string, _ ...any) error {
 			calls = append(calls, method)
 			return nil

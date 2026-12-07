@@ -157,7 +157,7 @@ func (p AgentObservationPolicy) Select(world AgentWorld) (AgentWorld, string, st
 			selection, reason = "text+image", "available_image"
 		}
 	case "accessibility-first":
-		if hasAccessibility && HasExecutableSemanticOptions(world) {
+		if hasAccessibility && HasAddressableSemanticControls(world) {
 			keepImage = false
 			selection, reason = "text+accessibility", "accessibility_preferred"
 		} else if hasImage {

@@ -60,6 +60,28 @@ Media type 'audio/avc':
 	require.Nil(t, encoders[1].HardwareAccelerated)
 }
 
+func TestVideoEncoderInventoryHandlesDuplicateAndLaterDecoderSection(t *testing.T) {
+	data := `Encoder infos by media types:
+Media type 'video/avc':
+  Encoder "codec.first" supports
+    hw-accelerated: 1
+  Encoder "codec.first" supports
+    hw-accelerated: 0
+  Encoder "codec.second" supports
+    software-only: 1
+Decoder infos by media types:
+Media type 'video/avc':
+  Encoder "not-an-encoder" supports
+`
+	encoders := parseVideoEncoders(data)
+	require.Len(t, encoders, 2)
+	require.Equal(t, "codec.first", encoders[0].Name)
+	require.True(t, *encoders[0].HardwareAccelerated)
+	require.Equal(t, "codec.second", encoders[1].Name)
+	require.True(t, *encoders[1].SoftwareOnly)
+	require.Nil(t, encoders[1].HardwareAccelerated)
+}
+
 func TestInspectionPreservesUnknownRatherThanZero(t *testing.T) {
 	runner := &scriptedRunner{responses: map[string][]byte{
 		"adb -s tv shell am get-current-user":            []byte("0"),

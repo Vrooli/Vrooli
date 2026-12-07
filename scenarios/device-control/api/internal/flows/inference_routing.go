@@ -2,6 +2,8 @@ package flows
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"strings"
 
@@ -49,10 +51,13 @@ func WithInferenceRouting(ctx context.Context, routing InferenceRouting) (contex
 		routing.ConsentGrant = ""
 	case InferenceSourceOwnKey, InferenceSourceVrooliCredit:
 		if routing.AgentManagerIdentityToken != "" {
-			if source != InferenceSourceOwnKey || !validRunBoundAgentCredential(routing) {
-				return nil, fmt.Errorf("run-bound own-key inference proof is incomplete")
+			if !validRunBoundAgentCredential(routing) {
+				return nil, fmt.Errorf("run-bound remote inference proof is incomplete")
 			}
 			routing.Authorization, routing.ConsentGrant = "", ""
+			if source == InferenceSourceVrooliCredit && strings.TrimSpace(routing.CreditCallerAuthorization) == "" {
+				return nil, fmt.Errorf("run-bound Vrooli-credit inference requires an LPBS caller identity")
+			}
 		} else {
 			authorization := strings.TrimSpace(routing.Authorization)
 			fields := strings.Fields(authorization)
@@ -69,6 +74,9 @@ func WithInferenceRouting(ctx context.Context, routing InferenceRouting) (contex
 		return nil, fmt.Errorf("unsupported inference source %q", source)
 	}
 	routing.Source = source
+	if source == InferenceSourceVrooliCredit && (routing.MaxSpendMicros <= 0 || routing.MaxInferenceCalls <= 0 || routing.MaxSpendMicros/int64(routing.MaxInferenceCalls) <= 0) {
+		return nil, fmt.Errorf("Vrooli-credit inference requires a positive spend ceiling divided across bounded inference calls")
+	}
 	routing.CreditCallerAuthorization = strings.TrimSpace(routing.CreditCallerAuthorization)
 	if source != InferenceSourceVrooliCredit {
 		routing.CreditCallerAuthorization = ""
@@ -148,15 +156,30 @@ func applyInferenceRouting[T any](ctx context.Context, req *connect.Request[T]) 
 			if (routing.Source == InferenceSourceVrooliCredit || routing.AgentManagerIdentityToken != "") && strings.TrimSpace(msg.GetRootOperationId()) == "" {
 				msg.RootOperationId = uuid.NewString()
 			}
-			if routing.AgentManagerIdentityToken != "" {
+			if routing.Source == InferenceSourceVrooliCredit {
+				limit := &inferencev1.SpendLimit{
+					MaxCostMicros: routing.MaxSpendMicros / int64(routing.MaxInferenceCalls),
+					OperationId:   msg.GetRootOperationId(), FundingRoute: "vrooli_credits",
+				}
+				for _, attachment := range msg.GetAttachments() {
+					if attachment == nil || attachment.GetModality() != sharedv1.Modality_MODALITY_IMAGE || attachment.GetInlineBytes() == nil {
+						continue
+					}
+					digest := sha256.Sum256(attachment.GetInlineBytes())
+					limit.ReferenceSha256 = append(limit.ReferenceSha256, hex.EncodeToString(digest[:]))
+				}
+				limit.ImageCount = int32(len(limit.ReferenceSha256))
+				msg.SpendLimit = limit
+			}
+			if routing.AgentManagerIdentityToken != "" && routing.Source != InferenceSourceVrooliCredit {
 				msg.SpendLimit = &inferencev1.SpendLimit{MaxCostMicros: perCallSpendLimit, FundingRoute: "byok"}
 			}
 		case *inferencev1.DecideRequest:
 			msg.Profile = inferenceProfile(ctx)
-			if (routing.Source == InferenceSourceVrooliCredit || routing.AgentManagerIdentityToken != "") && strings.TrimSpace(msg.GetRootOperationId()) == "" {
+			if routing.AgentManagerIdentityToken != "" && strings.TrimSpace(msg.GetRootOperationId()) == "" {
 				msg.RootOperationId = uuid.NewString()
 			}
-			if routing.AgentManagerIdentityToken != "" {
+			if routing.AgentManagerIdentityToken != "" && routing.Source != InferenceSourceVrooliCredit {
 				msg.SpendLimit = &inferencev1.SpendLimit{MaxCostMicros: perCallSpendLimit, FundingRoute: "byok"}
 			}
 		}

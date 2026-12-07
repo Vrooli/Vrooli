@@ -60,6 +60,10 @@ var Endpoints = []module.EndpointDescriptor{
 		Reason: module.RESTReasonBrowserSurface,
 		Note:   "An ephemeral binary feed carries bounded JPEG frames and logical Android input dimensions.",
 	}},
+	{ID: "device_target_h264_stream", Path: Path + "/{id}/h264-stream", Method: "GET", Summary: "Stream encoded Android pictures without taking control", Category: "devices", RESTException: &module.RESTException{
+		Reason: module.RESTReasonBrowserSurface,
+		Note:   "An ephemeral binary feed carries bounded H.264 pictures with keyframe flags and host receipt times.",
+	}},
 	{ID: "device_target_claim", Path: Path + "/{id}/claim", Method: "POST", Summary: "Claim or renew exclusive native Android input", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "device_target_share", Path: Path + "/{id}/share", Method: "POST", Summary: "Share exclusive native Android input with a verified run", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
 	{ID: "device_target_take_control", Path: Path + "/{id}/take-control", Method: "POST", Summary: "Take back exclusive native Android input from a run", Category: "devices", RESTException: module.ThirdPartyJSONREST("POST")},
@@ -88,6 +92,7 @@ func moduleWithEmulators(service *control.Service, verifier authn.TokenVerifier,
 	frameHub := workspaceFrameHub{streams: make(map[string]*workspaceFrameCapture)}
 	if service != nil {
 		frameHub.produce = service.WatchDeviceTargetFrames
+		frameHub.produceH264 = service.WatchDeviceTargetH264Pictures
 	}
 	return module.Module{Name: "device-workspace", Endpoints: Endpoints, Mount: func(router *mux.Router) {
 		mountHandoff(router, service, verifier)
@@ -199,6 +204,7 @@ func moduleWithEmulators(service *control.Service, verifier authn.TokenVerifier,
 			_, _ = w.Write(frame.Bytes)
 		})).Methods(http.MethodGet)
 		router.Handle(Path+"/{id}/frame-stream", requireGateway(service, verifier, frameHub.serve)).Methods(http.MethodGet)
+		router.Handle(Path+"/{id}/h264-stream", requireGateway(service, verifier, frameHub.serveH264)).Methods(http.MethodGet)
 		router.Handle(Path+"/{id}/claim", requireGateway(service, verifier, func(w http.ResponseWriter, r *http.Request, owner, id, token string) {
 			target, err := service.ClaimDeviceTarget(r.Context(), id, owner, token)
 			if err != nil {
@@ -303,6 +309,8 @@ func writeError(w http.ResponseWriter, err error) {
 		writeRefusal(w, http.StatusNotFound, "unknown_target", control.ErrDeviceTargetUnknown.Error())
 	case errors.Is(err, control.ErrDeviceTargetPrepareForbidden):
 		writeRefusal(w, http.StatusForbidden, "prepare_forbidden", control.ErrDeviceTargetPrepareForbidden.Error())
+	case errors.Is(err, control.ErrDeviceTargetInputUncertain):
+		writeRefusal(w, http.StatusUnprocessableEntity, "input_uncertain", control.ErrDeviceTargetInputUncertain.Error())
 	case errors.Is(err, control.ErrDeviceTargetUnavailable):
 		writeRefusal(w, http.StatusServiceUnavailable, "target_unavailable", control.ErrDeviceTargetUnavailable.Error())
 	case errors.Is(err, control.ErrDeviceTargetBusy):

@@ -24,6 +24,14 @@ import (
 
 type workspaceVerifier func(context.Context, string) (identity.Principal, error)
 
+func TestUncertainInputReturnsDistinctRefusal(t *testing.T) {
+	w := httptest.NewRecorder()
+	writeError(w, control.ErrDeviceTargetInputUncertain)
+	require.Equal(t, http.StatusUnprocessableEntity, w.Code)
+	require.Contains(t, w.Body.String(), "input_uncertain")
+	require.Contains(t, w.Body.String(), "check the device")
+}
+
 func (v workspaceVerifier) Verify(ctx context.Context, token string) (identity.Principal, error) {
 	return v(ctx, token)
 }

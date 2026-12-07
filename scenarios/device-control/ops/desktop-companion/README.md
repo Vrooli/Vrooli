@@ -1,5 +1,23 @@
 # Linux desktop companion
 
+For a Wayland login, build the Linux companion and install it from the desktop
+account with `install-linux --wayland <binary> active-user gnome` (or `kde`).
+The host control plane must include `vrooli host desktop-session
+--wayland-user-peer`; GStreamer needs `pipewiresrc`, `videoconvert`,
+`videoscale`, and `fdsink`, and VP8 encoding needs FFmpeg with libvpx. The
+desktop portal asks the user to authorize the selected monitor and input.
+Each grant is bound to the active login; a changed login closes the old grant
+before a new one can be admitted. Clipboard transfer is unavailable. Wayland
+capture uses manual preview privacy: pause the preview before opening a
+protected field. The current Wayland path has not yet been qualified on a
+real portal session.
+The current pointer mapping requires the portal's optional logical stream
+`size`; a portal that omits it cannot yet provide this companion's video and
+input session, even if screen sharing was approved.
+The source candidate supports lease-bound browser pointer lock and relative
+mouse input on Wayland. The viewer and companion must both include that
+contract; first-person game camera control has not yet been qualified live.
+
 The companion binds an explicitly selected local X11 display and verifies its
 logind session through the Vrooli host inventory before observing or applying
 input. Its user service is socket activated and accepts local calls at a

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -17,6 +18,7 @@ import (
 
 type fakeProvider struct {
 	ready           desktopv1.ReadinessState
+	relativePointer bool
 	selectedDisplay string
 	clipboard       string
 	inputs          int
@@ -110,7 +112,49 @@ func (f *fakeProvider) Readiness(context.Context, string) (*desktopv1.DesktopRea
 	if display == "" {
 		display = "main"
 	}
-	return &desktopv1.DesktopReadiness{State: f.ready, ReasonCode: "fixture", SelectedDisplayId: display, GeometryRevision: "geometry-1"}, nil
+	return &desktopv1.DesktopReadiness{State: f.ready, ReasonCode: "fixture", SelectedDisplayId: display, GeometryRevision: "geometry-1", RelativePointerAllowed: f.relativePointer}, nil
+}
+
+func TestManagerRequiresAdvertisedRelativePointerCapability(t *testing.T) {
+	for _, allowed := range []bool{false, true} {
+		p := &fakeProvider{ready: desktopv1.ReadinessState_READINESS_STATE_READY, relativePointer: allowed}
+		m := NewManager(p)
+		s, err := m.Open(context.Background(), &desktopv1.OpenSessionRequest{Surface: surface(), DisplayId: "main", Control: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := &desktopv1.InputRequest{Session: s.Ref, LeaseId: s.LeaseId, LeaseEpoch: s.LeaseEpoch, DisplayId: "main", GeometryRevision: s.GeometryRevision, Action: &desktopv1.Action{Action: &desktopv1.Action_Pointer{Pointer: &desktopv1.PointerAction{Kind: desktopv1.PointerAction_KIND_RELATIVE_MOVE, DisplayId: "main", X: 1}}}}
+		_, err = m.Input(context.Background(), req)
+		if allowed && (err != nil || p.inputs != 1) {
+			t.Fatalf("advertised input: err=%v inputs=%d", err, p.inputs)
+		}
+		if !allowed && (!errors.Is(err, ErrInvalidCall) || p.inputs != 0) {
+			t.Fatalf("unadvertised input: err=%v inputs=%d", err, p.inputs)
+		}
+	}
+}
+
+func TestManagerRejectsInvalidRelativePointerBeforeProvider(t *testing.T) {
+	p := &fakeProvider{ready: desktopv1.ReadinessState_READINESS_STATE_READY, relativePointer: true}
+	m := NewManager(p)
+	s, err := m.Open(context.Background(), &desktopv1.OpenSessionRequest{Surface: surface(), DisplayId: "main", Control: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, pointer := range []*desktopv1.PointerAction{
+		{Kind: desktopv1.PointerAction_KIND_RELATIVE_MOVE, DisplayId: "other", X: 1},
+		{Kind: desktopv1.PointerAction_KIND_RELATIVE_MOVE, DisplayId: "main", X: 2049},
+		{Kind: desktopv1.PointerAction_KIND_RELATIVE_MOVE, DisplayId: "main", X: math.NaN()},
+		{Kind: desktopv1.PointerAction_KIND_RELATIVE_DOWN, DisplayId: "main", X: 1, Button: desktopv1.PointerAction_BUTTON_PRIMARY},
+	} {
+		req := &desktopv1.InputRequest{Session: s.Ref, LeaseId: s.LeaseId, LeaseEpoch: s.LeaseEpoch, DisplayId: "main", GeometryRevision: s.GeometryRevision, Action: &desktopv1.Action{Action: &desktopv1.Action_Pointer{Pointer: pointer}}}
+		if _, err := m.Input(context.Background(), req); !errors.Is(err, ErrInvalidCall) {
+			t.Fatalf("pointer=%v err=%v", pointer, err)
+		}
+	}
+	if p.inputs != 0 {
+		t.Fatalf("provider received %d invalid actions", p.inputs)
+	}
 }
 func (f *fakeProvider) ApplyInput(context.Context, *desktopv1.InputRequest) error {
 	f.inputs++
@@ -195,6 +239,7 @@ func TestManagerReleaseControlIsBoundedAndIdempotent(t *testing.T) {
 func TestManagerReleaseControlDrainsActionsAndReleasesBeforeRevocation(t *testing.T) {
 	p := &orderedReleaseProvider{inputEntered: make(chan struct{}), inputFinish: make(chan struct{}), releaseStart: make(chan struct{}), releaseFinish: make(chan struct{})}
 	p.ready = desktopv1.ReadinessState_READINESS_STATE_READY
+	p.relativePointer = true
 	m := NewManager(p)
 	opened, err := m.Open(context.Background(), &desktopv1.OpenSessionRequest{Surface: surface(), DisplayId: "main", Control: true})
 	if err != nil {
@@ -202,7 +247,7 @@ func TestManagerReleaseControlDrainsActionsAndReleasesBeforeRevocation(t *testin
 	}
 	inputDone := make(chan error, 1)
 	go func() {
-		_, err := m.Input(context.Background(), &desktopv1.InputRequest{Session: opened.Ref, LeaseId: opened.LeaseId, LeaseEpoch: opened.LeaseEpoch, DisplayId: "main", GeometryRevision: "geometry-1", CommandId: "in-flight"})
+		_, err := m.Input(context.Background(), &desktopv1.InputRequest{Session: opened.Ref, LeaseId: opened.LeaseId, LeaseEpoch: opened.LeaseEpoch, DisplayId: "main", GeometryRevision: "geometry-1", CommandId: "in-flight", Action: &desktopv1.Action{Action: &desktopv1.Action_Pointer{Pointer: &desktopv1.PointerAction{Kind: desktopv1.PointerAction_KIND_RELATIVE_DOWN, DisplayId: "main", Button: desktopv1.PointerAction_BUTTON_PRIMARY}}}})
 		inputDone <- err
 	}()
 	<-p.inputEntered
@@ -233,7 +278,7 @@ func TestManagerReleaseControlDrainsActionsAndReleasesBeforeRevocation(t *testin
 		t.Fatal("held input release began before the in-flight action completed")
 	default:
 	}
-	if _, err := m.Input(context.Background(), &desktopv1.InputRequest{Session: opened.Ref, LeaseId: opened.LeaseId, LeaseEpoch: opened.LeaseEpoch, DisplayId: "main", GeometryRevision: "geometry-1", CommandId: "after-release-start"}); !errors.Is(err, ErrNotControl) {
+	if _, err := m.Input(context.Background(), &desktopv1.InputRequest{Session: opened.Ref, LeaseId: opened.LeaseId, LeaseEpoch: opened.LeaseEpoch, DisplayId: "main", GeometryRevision: "geometry-1", CommandId: "after-release-start", Action: &desktopv1.Action{Action: &desktopv1.Action_Pointer{Pointer: &desktopv1.PointerAction{Kind: desktopv1.PointerAction_KIND_RELATIVE_MOVE, DisplayId: "main", X: 1}}}}); !errors.Is(err, ErrNotControl) {
 		t.Fatalf("action accepted after release gate closed: %v", err)
 	}
 	close(p.inputFinish)

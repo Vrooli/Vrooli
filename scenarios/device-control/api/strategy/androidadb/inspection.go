@@ -106,33 +106,38 @@ func parseVideoEncoders(data string) []strategy.VideoEncoder {
 	flagPattern := regexp.MustCompile(`^\s*(software-only|hw-accelerated):\s*([01])\b`)
 	var result []strategy.VideoEncoder
 	var mime string
+	current := -1
 	seen := map[string]bool{}
 	for _, line := range strings.Split(data[section:], "\n") {
+		if strings.HasPrefix(strings.TrimSpace(line), "Decoder infos by media types:") {
+			break
+		}
 		if strings.HasPrefix(line, "Media type '") {
 			mime = ""
+			current = -1
 			if match := mimePattern.FindStringSubmatch(strings.TrimSpace(line)); len(match) == 2 {
 				mime = match[1]
 			}
 			continue
 		}
 		if match := encoderPattern.FindStringSubmatch(line); len(match) == 2 {
+			current = -1
 			if mime != "" && len(result) < 64 && !seen[mime+"/"+match[1]] {
 				result = append(result, strategy.VideoEncoder{MIMEType: mime, Name: match[1]})
 				seen[mime+"/"+match[1]] = true
-			} else {
-				mime = ""
+				current = len(result) - 1
 			}
 			continue
 		}
-		if len(result) == 0 || mime == "" {
+		if current < 0 || mime == "" {
 			continue
 		}
 		if match := flagPattern.FindStringSubmatch(line); len(match) == 3 {
 			value := match[2] == "1"
 			if match[1] == "software-only" {
-				result[len(result)-1].SoftwareOnly = &value
+				result[current].SoftwareOnly = &value
 			} else {
-				result[len(result)-1].HardwareAccelerated = &value
+				result[current].HardwareAccelerated = &value
 			}
 		}
 	}

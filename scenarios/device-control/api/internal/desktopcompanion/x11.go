@@ -42,6 +42,7 @@ type X11Provider struct {
 	inputMu       sync.Mutex
 	inputRevision atomic.Uint64
 	privacyFrame  []byte
+	encoder       desktopvideo.VP8Encoder
 }
 
 func NewX11(config X11Config, version string) (*X11Provider, error) {
@@ -112,7 +113,7 @@ func (p *X11Provider) Readiness(ctx context.Context, displayID string) (*desktop
 
 func (p *X11Provider) CaptureVP8(ctx context.Context, displayID string) ([]byte, time.Duration, error) {
 	frame, err := p.capture(ctx, displayID, func(ctx context.Context, view x11.Snapshot) ([]byte, error) {
-		return desktopvideo.EncodeRGBA(ctx, view.Image.Bounds().Dx(), view.Image.Bounds().Dy(), view.Image.Pix)
+		return p.encoder.EncodeRGBA(ctx, view.Image.Bounds().Dx(), view.Image.Bounds().Dy(), view.Image.Pix)
 	})
 	if errors.Is(err, desktopwebrtc.ErrPreviewProtected) || errors.Is(err, desktopwebrtc.ErrPreviewFocusUnknown) {
 		p.mu.Lock()
@@ -125,7 +126,7 @@ func (p *X11Provider) CaptureVP8(ctx context.Context, displayID string) ([]byte,
 		}
 		frame = p.privacyFrame
 	}
-	return frame, 33 * time.Millisecond, err
+	return frame, time.Second / 60, err
 }
 
 func (p *X11Provider) ApplyInput(ctx context.Context, request *desktopv1.InputRequest) error {
@@ -182,8 +183,16 @@ func (p *X11Provider) ReleaseHeld(ctx context.Context) error {
 	return backend.ReleaseHeld(ctx)
 }
 
+// Close is called by the session manager when the last viewer leaves.
+// The X11 binding remains reusable; the idle encoder process does not.
+func (p *X11Provider) Close(context.Context) error {
+	p.encoder.Reset()
+	return nil
+}
+
 func (p *X11Provider) Shutdown() error {
 	p.focus.cancel()
+	_ = p.encoder.Close()
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.closed = true

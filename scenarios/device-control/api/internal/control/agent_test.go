@@ -103,12 +103,12 @@ func TestFramelessAgentUsesTypedStateAndDryRunDoesNotActuate(t *testing.T) {
 }
 
 func TestAgentPlannerReceivesSemanticSnapshotAndActionHistory(t *testing.T) {
-	fixture := &semanticAgentFixture{semanticSnapshotFixture: &semanticSnapshotFixture{Strategy: fakes.New("semantic-agent", strategy.StatusAvailable, strategy.CapSemanticTree, strategy.CapScreenshot, strategy.CapInput), notClickable: true}}
+	fixture := &semanticAgentFixture{semanticSnapshotFixture: &semanticSnapshotFixture{Strategy: fakes.New("semantic-agent", strategy.StatusAvailable, strategy.CapSemanticTree, strategy.CapScreenshot, strategy.CapInput)}}
 	svc := New(strategyregistry.New(fixture))
 	svc.devices.Upsert(devicedomain.Record{ID: "target", StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
 	planner := &capturingAgentPlanner{}
 	svc.SetAgentPlanner(planner)
-	run, err := svc.StartAgentWithOptions(context.Background(), "open settings", "target", "test", true, false)
+	run, err := svc.StartAgentWithOptions(context.Background(), "inspect the screen", "target", "test", true, false)
 	require.NoError(t, err)
 	require.Equal(t, "unverified", run.State)
 	require.Equal(t, "unverified", run.Result.Disposition)
@@ -145,7 +145,7 @@ func TestAgentPlannerReceivesSemanticSnapshotAndActionHistory(t *testing.T) {
 	require.Equal(t, "completed", planner.worlds[1].History[0].Outcome)
 	require.NotEmpty(t, planner.worlds[1].History[0].BeforeSnapshotHash)
 	require.Equal(t, planner.worlds[1].History[0].BeforeSnapshotHash, planner.worlds[1].History[0].AfterSnapshotHash)
-	require.Empty(t, planner.worlds[1].History[0].VisibleControls)
+	require.Equal(t, []string{"Settings"}, planner.worlds[1].History[0].VisibleControls)
 	require.NotNil(t, planner.worlds[1].History[0].SnapshotChanged)
 	require.False(t, *planner.worlds[1].History[0].SnapshotChanged)
 	require.Empty(t, svc.ListLiveSessions())
@@ -181,6 +181,28 @@ func TestAgentUsesVisualFrameWhenSemanticsAreUnavailable(t *testing.T) {
 	require.True(t, planner.worlds[0].FrameAvailable)
 	require.NotEmpty(t, planner.worlds[0].FrameBytes)
 	require.NotEmpty(t, planner.worlds[0].FrameDigest)
+}
+
+func TestAgentUsesImageFallbackWhenSemanticsHaveNoAddressableControls(t *testing.T) {
+	fixture := &semanticAgentFixture{semanticSnapshotFixture: &semanticSnapshotFixture{
+		Strategy:     fakes.New("ambiguous-semantic-agent", strategy.StatusAvailable, strategy.CapSemanticTree, strategy.CapScreenshot, strategy.CapInput),
+		notClickable: true,
+	}}
+	svc := New(strategyregistry.New(fixture))
+	svc.devices.Upsert(devicedomain.Record{ID: "ambiguous-target", StrategyID: fixture.ID(), Transport: "usb", Status: strategy.StatusAvailable, Health: strategy.StatusAvailable})
+	planner := &capturingAgentPlanner{}
+	svc.SetAgentPlanner(planner)
+
+	run, err := svc.StartAgentWithOptions(context.Background(), "tap the unlabelled control", "ambiguous-target", "test", true, true)
+	require.NoError(t, err)
+	require.Equal(t, "planned", run.State)
+	require.Len(t, planner.worlds, 1)
+	require.NotNil(t, planner.worlds[0].Semantics, "the bounded semantic snapshot remains available as context")
+	require.True(t, planner.worlds[0].FrameAvailable, "safe key choices must not suppress image fallback when no actionable control is addressable")
+	require.NotEmpty(t, planner.worlds[0].FrameBytes)
+	require.Contains(t, run.StageMetrics.SelectedObservationModalities, "image")
+	require.Contains(t, run.StageMetrics.ObservationFallbackReasons, "semantic snapshot has no uniquely addressable actionable control")
+	require.Empty(t, fixture.Calls(), "dry run must not actuate")
 }
 
 func TestAgentObservationPreferenceSelectsAndRecordsModality(t *testing.T) {

@@ -231,7 +231,7 @@ prerequisite and next action.
 
 | Declared capabilities | Panel |
 |---|---|
-| `screenshot` + `input` | polled live view |
+| `screenshot` + `input` | on-demand screen capture and input controls |
 | `input` without `screenshot` | directional remote |
 | `media` | media transport and now-playing |
 | `property` | descriptor-generated controls |
@@ -239,14 +239,16 @@ prerequisite and next action.
 | `device-logs` | device log panel |
 
 No component branches on a device type name, model, strategy id, or transport
-name to choose a panel. The live view repeats observation at a labeled refresh
-rate; it is not a video stream. A state event updates the existing panel
-without requiring a manual refresh.
+name to choose a panel. The device detail panel captures a screen only when
+requested; its periodic refresh reads device state, not screen frames. The
+separate Web Console device workspace offers a bounded JPEG frame stream when
+the current provider supports it and the viewer has workspace authorization.
+A state event updates the existing panel without requiring a manual refresh.
 
 ```mermaid
 flowchart LR
     D[Device declaration] --> C{Capabilities}
-    C -->|screenshot + input| L[Polled live view]
+    C -->|screenshot + input| L[Screen capture and input]
     C -->|input, no screenshot| R[Directional remote]
     C -->|media| M[Media transport]
     C -->|property| P[Generated property controls]

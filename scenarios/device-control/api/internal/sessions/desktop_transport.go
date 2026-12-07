@@ -14,6 +14,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"device-control/internal/desktopinput"
+
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/targetmodel"
 	desktopv1 "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/desktop"
@@ -280,6 +282,9 @@ func validDesktopAction(action *desktopv1.Action) bool {
 	switch a := action.Action.(type) {
 	case *desktopv1.Action_Pointer:
 		p := a.Pointer
+		if p != nil && p.Kind >= desktopv1.PointerAction_KIND_RELATIVE_MOVE && p.Kind <= desktopv1.PointerAction_KIND_RELATIVE_UP {
+			return desktopinput.RelativePointer(p)
+		}
 		return p != nil && p.Kind >= desktopv1.PointerAction_KIND_MOVE && p.Kind <= desktopv1.PointerAction_KIND_CLICK && p.DisplayId != "" && len(p.DisplayId) <= 256 && !math.IsNaN(p.X) && !math.IsNaN(p.Y) && !math.IsInf(p.X, 0) && !math.IsInf(p.Y, 0) && p.Button >= desktopv1.PointerAction_BUTTON_UNSPECIFIED && p.Button <= desktopv1.PointerAction_BUTTON_MIDDLE && (p.Kind == desktopv1.PointerAction_KIND_MOVE || p.Button != desktopv1.PointerAction_BUTTON_UNSPECIFIED)
 	case *desktopv1.Action_Wheel:
 		w := a.Wheel

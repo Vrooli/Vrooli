@@ -78,6 +78,17 @@ func HasExecutableSemanticOptions(world AgentWorld) bool {
 	return len(choiceSet.ControlOptionIDs) > 0 || len(choiceSet.Options) > 0
 }
 
+// HasAddressableSemanticControls reports whether the current snapshot offers
+// at least one uniquely resolvable visible control. Safe navigation keys and
+// scroll choices can make a semantic decision executable without providing a
+// target for the user's task, so they must not suppress image fallback.
+func HasAddressableSemanticControls(world AgentWorld) bool {
+	if world.Semantics == nil || world.Semantics.Truncated {
+		return false
+	}
+	return len(buildSemanticOptionChoiceSet(world).ControlOptionIDs) > 0
+}
+
 type semanticLeaseSession struct {
 	mu    sync.Mutex
 	lease *inferencev1.AcquireLeaseResponse
@@ -335,6 +346,11 @@ func (c *SemanticOptionController) Choose(ctx context.Context, world AgentWorld)
 	if lease != nil {
 		request.Msg.PinResourceRole = semanticLeaseRole
 		request.Msg.ResidencyLeaseId = lease.GetLeaseId()
+	} else if inferenceRoutingFromContext(ctx).Source == InferenceSourceOwnKey && UsesAgentManagerRunInference(ctx) {
+		// Remote run-bound decisions are admitted by Gateway only through the
+		// enum-constrained OpenRouter-backed classify path. Pin it explicitly so
+		// a local residency preference cannot select an unusable resource route.
+		request.Msg.PinResourceRole = "classify.fast"
 	}
 	evidence.GatewayCallAttempted = true
 	response, callErr := c.Gateway.Decide(callCtx, request)

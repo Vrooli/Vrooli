@@ -6,6 +6,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/require"
+	"github.com/vrooli/api-core/lpbsidentity"
 	inferencev1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/inference"
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/shared"
 )
@@ -44,9 +45,15 @@ func TestInferenceRoutingRequiresCallerIdentityAndConsentForRemoteSources(t *tes
 
 func TestInferenceRoutingSelectsRemoteSourceWithoutProviderSelection(t *testing.T) {
 	for _, source := range []string{InferenceSourceOwnKey, InferenceSourceVrooliCredit} {
-		ctx, err := WithInferenceRouting(context.Background(), InferenceRouting{
+		routing := InferenceRouting{
 			Source: source, Authorization: "Bearer user-token", ConsentGrant: "source-scoped-receipt",
-		})
+		}
+		if source == InferenceSourceVrooliCredit {
+			routing.CreditCallerAuthorization = "device-control-test-caller"
+			routing.MaxSpendMicros = 1000
+			routing.MaxInferenceCalls = 8
+		}
+		ctx, err := WithInferenceRouting(context.Background(), routing)
 		require.NoError(t, err)
 		run := connect.NewRequest(&inferencev1.RunRequest{Role: AgentPlanRole})
 		applyInferenceRouting(ctx, run)
@@ -62,5 +69,10 @@ func TestInferenceRoutingSelectsRemoteSourceWithoutProviderSelection(t *testing.
 		require.Equal(t, source, decision.Header().Get("X-Vrooli-AI-Source"))
 		require.Equal(t, "Bearer user-token", decision.Header().Get("Authorization"))
 		require.Equal(t, "source-scoped-receipt", decision.Header().Get("X-Vrooli-AI-Consent-Grant"))
+		if source == InferenceSourceVrooliCredit {
+			require.Equal(t, "Bearer device-control-test-caller", decision.Header().Get(lpbsidentity.CreditCallerAuthorizationHeader))
+			require.Nil(t, decision.Msg.GetSpendLimit(), "Gateway does not admit Vrooli-credit Decide calls")
+			require.Empty(t, decision.Msg.GetRootOperationId())
+		}
 	}
 }

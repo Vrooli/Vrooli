@@ -97,7 +97,7 @@ func AuthGroup(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 			}
 			return emit(ctx, b, "Authentication profile revoked")
 		}),
-		command("provision", "Provision the credential from stdin into the credential authority", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "id", Required: true}}}, func(ctx cliapp.RunContext) error {
+		command("provision", "Provision the credential from stdin into the credential authority", cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "id", Required: true}}, Flags: []cliapp.Flag{{Name: "actor", Default: "cli"}}}, func(ctx cliapp.RunContext) error {
 			value, err := io.ReadAll(io.LimitReader(os.Stdin, 4097))
 			if err != nil {
 				return fmt.Errorf("read credential from stdin: %w", err)
@@ -107,7 +107,7 @@ func AuthGroup(core *cliapp.ScenarioApp) cliapp.SubcommandGroup {
 					value[i] = 0
 				}
 			}()
-			b, err := core.Request(http.MethodPost, "/auth/profiles/"+ctx.Positional("id")+"/provision", nil, value)
+			b, err := core.RequestWithHeaders(http.MethodPost, "/auth/profiles/"+ctx.Positional("id")+"/provision", nil, value, map[string]string{"X-Vrooli-Actor": ctx.Flag("actor")})
 			if err != nil {
 				return err
 			}

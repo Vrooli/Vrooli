@@ -222,6 +222,7 @@ class Programs(unittest.TestCase):
         calls=[]
         prepared={'status':'ok','signals':{'device_id':'durable-tv'},'evidence':[]}
         record={'id':'run-12','state':'completed','goal_verified':True,'duration_ms':3210,'planner_calls':2,
+                'inference_source':'local','inference_calls':[],
                 'action_attempts':1,'action_completions':1,
                 'result':{'disposition':'passed','evidence':[{'id':'ev-12'}]}}
         api=NS(agent=NS(start=lambda **kw:(calls.append(kw) or Handle([{'agent':record}]))))
@@ -238,7 +239,7 @@ class Programs(unittest.TestCase):
         self.assertEqual('decide_accurate_controller',calls[0]['planning_mode'])
         self.assertEqual('image-only',calls[0]['observation_preference'])
         self.assertEqual([{'device':'tv','include_flows':False}],prep_calls)
-        self.assertEqual({'device':'tv','context_key':'','goal':'turn screen off',
+        self.assertEqual({'device':'tv','context_key':'','goal':'turn screen off','inference_source':'local',
                           'assertion':{'kind':'expect_screen_state','value':'off'}},
                          self.learning.tasks[0]['key'])
         self.assertEqual(3210,self.learning.outcomes[-1][1]['measurements']['duration_ms'])

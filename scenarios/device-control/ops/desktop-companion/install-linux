@@ -1,17 +1,27 @@
 #!/usr/bin/env bash
-# Provision the current Unix user's companion, with an explicitly selected X11 display.
+# Provision the current Unix user's companion for an explicitly selected local session.
 set -euo pipefail
-if [[ $# != 4 || ! "$2" =~ ^[0-9]{1,5}$ || "$3" != /* ||
-      ! "$4" =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$ ]]; then
-    printf '%s\n' 'Usage: install-linux COMPANION_BINARY DISPLAY_NUMBER ABSOLUTE_XAUTHORITY SESSION_ID_OR_ACTIVE_USER' >&2
-    exit 2
+mode=x11
+if [[ ${1:-} == --wayland ]]; then
+    mode=wayland
+    if [[ $# != 4 || ! "$3" =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$ || ( "$4" != gnome && "$4" != kde ) ]]; then
+        printf '%s\n' 'Usage: install-linux --wayland COMPANION_BINARY SESSION_ID_OR_ACTIVE_USER gnome|kde' >&2
+        exit 2
+    fi
+    binary=$2
+else
+    if [[ $# != 4 || ! "$2" =~ ^[0-9]{1,5}$ || "$3" != /* || ! "$4" =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$ ]]; then
+        printf '%s\n' 'Usage: install-linux COMPANION_BINARY DISPLAY_NUMBER ABSOLUTE_XAUTHORITY SESSION_ID_OR_ACTIVE_USER' >&2
+        exit 2
+    fi
+    if [[ ! -r "$3" ]] || (( 10#$2 > 65535 )); then
+        printf '%s\n' 'X11 requires a readable authority file and display number from 0 through 65535.' >&2
+        exit 2
+    fi
+    binary=$1
 fi
-if [[ $(uname -s) != Linux || $(id -u) == 0 || ! -x "$1" || ! -r "$3" ]]; then
-    printf '%s\n' 'Run from the intended unprivileged desktop account with a built Linux companion and readable Xauthority file.' >&2
-    exit 2
-fi
-if (( 10#$2 > 65535 )); then
-    printf '%s\n' 'X11 display number is out of range.' >&2
+if [[ $(uname -s) != Linux || $(id -u) == 0 || ! -x "$binary" ]]; then
+    printf '%s\n' 'Run from the intended unprivileged desktop account with a built Linux companion.' >&2
     exit 2
 fi
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
@@ -29,14 +39,24 @@ artifact=$(mktemp "$HOME/.vrooli/bin/.device-control-companion.XXXXXX")
 trap 'rm -f -- "$config" "$artifact"' EXIT
 {
     write_var VROOLI_ROOT "$root"
-    write_var VROOLI_DESKTOP_SESSION "$4"
-    write_var VROOLI_DESKTOP_DISPLAY "$((10#$2))"
-    write_var VROOLI_DESKTOP_AUTHORITY "$3"
+    if [[ $mode == wayland ]]; then
+        write_var VROOLI_DESKTOP_SESSION "$3"
+        write_var VROOLI_DESKTOP_COMPOSITOR "$4"
+    else
+        write_var VROOLI_DESKTOP_SESSION "$4"
+        write_var VROOLI_DESKTOP_DISPLAY "$((10#$2))"
+        write_var VROOLI_DESKTOP_AUTHORITY "$3"
+    fi
 } > "$config"
-install -m755 "$1" "$artifact"
+install -m755 "$binary" "$artifact"
 mv -f -- "$artifact" "$HOME/.vrooli/bin/device-control-companion"
-mv -f -- "$config" "$HOME/.config/vrooli/desktop-companion-x11.env"
-install -m644 "$here"/vrooli-desktop-companion.{socket,service} "$HOME/.config/systemd/user/"
+mv -f -- "$config" "$HOME/.config/vrooli/desktop-companion-$mode.env"
+install -m644 "$here/vrooli-desktop-companion.socket" "$HOME/.config/systemd/user/"
+if [[ $mode == wayland ]]; then
+    install -m644 "$here/vrooli-desktop-companion-wayland.service" "$HOME/.config/systemd/user/vrooli-desktop-companion.service"
+else
+    install -m644 "$here/vrooli-desktop-companion.service" "$HOME/.config/systemd/user/"
+fi
 systemctl --user daemon-reload
 if systemctl --user is-active --quiet vrooli-desktop-companion.service; then
     systemctl --user restart vrooli-desktop-companion.service

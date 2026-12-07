@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"device-control/internal/androidinput"
 	devicedomain "device-control/internal/devices"
 	"device-control/strategy"
 	"device-control/strategy/fakes"
@@ -152,6 +153,19 @@ func TestDeviceTargetLeaseBindsTargetActorAndNativeTap(t *testing.T) {
 	require.NotEqual(t, claim.ControlID, next.ControlID)
 	require.ErrorIs(t, svc.ReleaseDeviceTarget(ctx, deviceTargetTestID, "owner-a", claim.LeaseToken), ErrDeviceTargetLease)
 	require.ErrorIs(t, svc.TapDeviceTarget(ctx, deviceTargetTestID, "owner-a", claim.LeaseToken, workspaceTap(0, 0, 2, 2)), ErrDeviceTargetLease)
+}
+
+func TestDeviceTargetReportsUncertainInputWithoutRetry(t *testing.T) {
+	ctx := t.Context()
+	svc, fake := newNativeWorkspaceFixture(t)
+	svc.ListDeviceTargets(ctx, "owner-a")
+	claim, err := svc.ClaimDeviceTarget(ctx, deviceTargetTestID, "owner-a", "")
+	require.NoError(t, err)
+	fake.ActuateErr = androidinput.ErrUncertainDelivery
+	err = svc.TapDeviceTarget(ctx, deviceTargetTestID, "owner-a", claim.LeaseToken, workspaceTap(1, 0, 2, 2))
+	require.ErrorIs(t, err, ErrDeviceTargetInputUncertain)
+	require.Len(t, fake.Calls(), 1)
+	require.Equal(t, "failed_uncertain", svc.Audit()[0].Outcome)
 }
 
 func TestDeviceTargetWithholdsFramesAndInputWhenScreenLocks(t *testing.T) {

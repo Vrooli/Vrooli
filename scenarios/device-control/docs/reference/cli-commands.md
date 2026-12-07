@@ -242,17 +242,18 @@ selection requires `VROOLI_AI_AUTH_TOKEN` (the Gateway user bearer) and
 `VROOLI_AI_CONSENT_GRANT`; these are forwarded separately from the Device
 Control API credential. AI Gateway authenticates the user and validates the
 source-scoped consent receipt before a remote provider call. `own-key` currently
-uses Gateway operator-configured provider credentials; it does not select a
-per-user key. Vrooli-credit inference also requires Device Control's
-Credential Authority-backed LPBS `lpbs:ai-inference.call` service principal.
-That principal is declared but has not yet been applied or issued in this
-environment, so the credit route fails closed until an operator applies it.
-
-The governed `device-control.do-task` Program Runtime contract defaults to local
-inference and does not accept a remote source choice. Its run-bound inference
-grant and relay are not implemented yet. Use this direct CLI only for an
-explicitly authorized remote task; do not pass provider credentials or consent
-receipts through a governed program's ordinary inputs.
+uses the configured Gateway provider credential. Agent Manager run-bound
+`own-key` calls instead resolve the admitted user's Integration Hub account in
+Gateway. The governed `device-control.do-task` Program Runtime contract accepts
+an explicit source choice and receives verified run and Program Runtime
+operation proof from its invocation; provider credentials and consent receipts
+are not ordinary program inputs. Vrooli-credit calls require Device Control's
+Credential Authority-backed LPBS `lpbs:ai-inference.call` principal; Agent
+Manager run-bound credits also require Gateway's LPBS run-assertion issuer.
+Those principals are declared, but their credentials are not confirmed issued
+in this environment, and neither route has live qualification. Use direct
+remote CLI only for an explicitly authorized task; do not pass provider
+credentials or consent receipts through a governed program's ordinary inputs.
 
 Agent runs default to at most 8 iterations and 90 seconds. Use
 `--max-iterations` (1–8) and `--max-duration-ms` (1–90000) to lower either

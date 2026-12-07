@@ -12,6 +12,8 @@ import (
 	"sync"
 	"time"
 
+	"device-control/internal/desktopinput"
+
 	"github.com/pion/webrtc/v4"
 	"github.com/vrooli/platform-go/desktopowner"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
@@ -87,6 +89,7 @@ type Manager struct {
 }
 
 type state struct {
+	relativePointer bool
 	nextFrame       time.Time
 	session         *desktopv1.DesktopSession
 	clipboard       bool
@@ -327,7 +330,7 @@ func (m *Manager) Open(ctx context.Context, req *desktopv1.OpenSessionRequest) (
 			}
 		}
 	}
-	m.sessions[id] = &state{session: s, clipboard: req.GetClipboard()}
+	m.sessions[id] = &state{session: s, clipboard: req.GetClipboard(), relativePointer: ready.GetRelativePointerAllowed()}
 	return cloneSession(s), nil
 }
 
@@ -354,7 +357,9 @@ func (m *Manager) startCapture(sessionID, displayID string) {
 			// Re-run terminal cleanup after the capture worker has actually exited.
 			m.Revoke(sessionID)
 		}()
+		var lastFrame time.Time
 		for {
+			started := time.Now()
 			m.mu.Lock()
 			current := m.sessions[sessionID]
 			if current != s || s.revoked {
@@ -363,6 +368,7 @@ func (m *Manager) startCapture(sessionID, displayID string) {
 			}
 			preview := m.displayPreviewLocked(displayID)
 			if preview.paused {
+				lastFrame = time.Time{}
 				m.mu.Unlock()
 				select {
 				case <-ctx.Done():
@@ -387,7 +393,9 @@ func (m *Manager) startCapture(sessionID, displayID string) {
 				continue
 			}
 			if err == nil && len(payload) > 0 {
-				err = s.peer.AddVP8Sample(ctx, payload, duration)
+				now := time.Now()
+				err = s.peer.AddVP8Sample(ctx, payload, captureSampleDuration(lastFrame, now, duration))
+				lastFrame = now
 			}
 			m.mu.Unlock()
 			if err != nil {
@@ -397,13 +405,38 @@ func (m *Manager) startCapture(sessionID, displayID string) {
 				m.Revoke(sessionID)
 				return
 			}
+			wait := captureDelay(started, time.Now(), duration)
+			timer := time.NewTimer(wait)
 			select {
 			case <-ctx.Done():
+				timer.Stop()
 				return
-			case <-time.After(33 * time.Millisecond):
+			case <-timer.C:
 			}
 		}
 	}()
+}
+
+func captureInterval(target time.Duration) time.Duration {
+	if target < time.Millisecond || target > time.Second {
+		return 33 * time.Millisecond
+	}
+	return target
+}
+
+func captureDelay(started, now time.Time, target time.Duration) time.Duration {
+	wait := captureInterval(target) - now.Sub(started)
+	if wait < 0 {
+		return 0
+	}
+	return wait
+}
+
+func captureSampleDuration(previous, now time.Time, target time.Duration) time.Duration {
+	if previous.IsZero() || !now.After(previous) || now.Sub(previous) > time.Second {
+		return captureInterval(target)
+	}
+	return now.Sub(previous)
 }
 
 func (m *Manager) AttachViewer(_ context.Context, req *desktopv1.AttachViewerRequest) (*desktopv1.DesktopSession, error) {
@@ -613,6 +646,14 @@ func (m *Manager) Input(ctx context.Context, req *desktopv1.InputRequest) (*desk
 	}
 	if err == nil && req.GetGeometryRevision() != s.session.GetGeometryRevision() {
 		err = ErrStaleEpoch
+	}
+	if err == nil {
+		pointer := req.GetAction().GetPointer()
+		if pointer != nil && pointer.GetKind() >= desktopv1.PointerAction_KIND_RELATIVE_MOVE && pointer.GetKind() <= desktopv1.PointerAction_KIND_RELATIVE_UP {
+			if !s.relativePointer || pointer.GetDisplayId() != s.session.GetSelectedDisplayId() || !desktopinput.RelativePointer(pointer) {
+				err = ErrInvalidCall
+			}
+		}
 	}
 	if err == nil {
 		s.inFlight++

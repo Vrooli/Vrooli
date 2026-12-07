@@ -73,6 +73,9 @@ func (h *handler) executeAgentStart(ctx context.Context, headers http.Header, in
 	}
 	creditCallerAuthorization := ""
 	if strings.EqualFold(strings.TrimSpace(in.AISource), internalflows.InferenceSourceVrooliCredit) {
+		if in.AIMaxSpendMicros <= 0 || policy.MaxIterations <= 0 || in.AIMaxSpendMicros/int64(policy.MaxIterations) <= 0 {
+			return internal.AgentRun{}, "invalid_inference_routing", errors.New("Vrooli-credit inference requires a positive ai_max_spend_micros ceiling large enough for the bounded iteration count")
+		}
 		if h.resolveGatewayCreditCaller == nil {
 			return internal.AgentRun{}, "credit_caller_unavailable", errors.New("Device Control LPBS caller service identity is unavailable")
 		}
@@ -86,18 +89,22 @@ func (h *handler) executeAgentStart(ctx context.Context, headers http.Header, in
 		Source: in.AISource, Authorization: aiCallerAuthorizationFromHeader(headers),
 		ConsentGrant: headers.Get("X-Vrooli-AI-Consent-Grant"), CreditCallerAuthorization: creditCallerAuthorization,
 	}
-	if strings.EqualFold(strings.TrimSpace(in.AISource), internalflows.InferenceSourceOwnKey) && len(identityValues) > 0 {
+	if (strings.EqualFold(strings.TrimSpace(in.AISource), internalflows.InferenceSourceOwnKey) || strings.EqualFold(strings.TrimSpace(in.AISource), internalflows.InferenceSourceVrooliCredit)) && len(identityValues) > 0 {
 		runTokens := headers.Values(cliutil.HeaderAgentIdentityToken)
 		operationTokens := headers.Values(cliutil.HeaderAgentOperationToken)
 		sessionIDs := headers.Values("X-Vrooli-Program-Runtime-Session-ID")
 		programIDs := headers.Values("X-Vrooli-Program-Runtime-Program-ID")
 		if len(runTokens) != 1 || len(operationTokens) != 1 || len(sessionIDs) != 1 || len(programIDs) != 1 {
-			return internal.AgentRun{}, "invalid_inference_routing", errors.New("run-bound own-key inference requires server-derived Agent Manager and Program Runtime proof")
+			return internal.AgentRun{}, "invalid_inference_routing", errors.New("run-bound remote inference requires server-derived Agent Manager and Program Runtime proof")
 		}
 		routing.AgentManagerIdentityToken = strings.TrimSpace(runTokens[0])
 		routing.AgentOperationToken = strings.TrimSpace(operationTokens[0])
 		routing.ProgramRuntimeSessionID = strings.TrimSpace(sessionIDs[0])
 		routing.ProgramRuntimeProgramID = strings.TrimSpace(programIDs[0])
+		routing.MaxSpendMicros = in.AIMaxSpendMicros
+		routing.MaxInferenceCalls = policy.MaxIterations
+	}
+	if strings.EqualFold(strings.TrimSpace(in.AISource), internalflows.InferenceSourceVrooliCredit) {
 		routing.MaxSpendMicros = in.AIMaxSpendMicros
 		routing.MaxInferenceCalls = policy.MaxIterations
 	}

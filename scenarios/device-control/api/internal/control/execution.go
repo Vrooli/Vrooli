@@ -1135,8 +1135,19 @@ func (s *Service) executeWithBinding(ctx context.Context, flow Flow, deviceID, a
 					stepErr = dispatch(stepctx, strategy.Actuation{Action: step.Kind, Package: packageName, Permission: permission, Value: value})
 					managedReadback, _ := step.Arguments["outcome_managed_by_agent"].(bool)
 					if !managedReadback && len(step.Postconditions) == 0 && (step.Kind == "install" || step.Kind == "launch" || step.Kind == "home-set") {
-						if stepErr = authorizeAgentRunOperation(stepctx); stepErr == nil {
-							stepErr = verifyLifecycleFlowOutcome(stepctx, strat, step.Kind, packageName, activeOutcome, stepErr)
+						dispatchErr := stepErr
+						if authorizationErr := authorizeAgentRunOperation(stepctx); authorizationErr != nil {
+							if dispatchErr != nil {
+								stepErr = errors.Join(dispatchErr, authorizationErr)
+							} else {
+								stepErr = authorizationErr
+							}
+							if activeOutcome != nil {
+								activeOutcome.ObservationStatus = "unavailable"
+								activeOutcome.PostconditionStatus = "unavailable"
+							}
+						} else {
+							stepErr = verifyLifecycleFlowOutcome(stepctx, strat, step.Kind, packageName, activeOutcome, dispatchErr)
 						}
 					}
 				case "install-artifact":

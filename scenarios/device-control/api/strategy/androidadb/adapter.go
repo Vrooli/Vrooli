@@ -27,6 +27,8 @@ type Adapter struct {
 	probes                 *probeCache
 	semanticChannels       *semanticChannelRegistry
 	semanticChannel        *semanticChannelState
+	workspaceInputs        *workspaceInputRegistry
+	workspaceInput         *workspaceInputState
 }
 
 // semanticChannelState belongs to one verified Android identity and is shared
@@ -99,11 +101,12 @@ func (a *Adapter) semanticIdentityKey() string {
 
 func newAdapter(runner Runner, serial string) *Adapter {
 	channels := newSemanticChannelRegistry()
+	inputs := newWorkspaceInputRegistry()
 	identity := ""
 	if strings.TrimSpace(serial) != "" {
 		identity = "serial:" + strings.TrimSpace(serial)
 	}
-	return &Adapter{runner: runner, serial: serial, identitySerial: serial, transport: transportForSerial(serial), recordings: map[string]activeRecording{}, rendererTarget: discoverWebViewRenderer, signingInspector: androidartifact.AndroidSDKSigningInspector{ADBPath: "adb"}, probes: newProbeCache(), semanticChannels: channels, semanticChannel: channels.forIdentity(identity)}
+	return &Adapter{runner: runner, serial: serial, identitySerial: serial, transport: transportForSerial(serial), recordings: map[string]activeRecording{}, rendererTarget: discoverWebViewRenderer, signingInspector: androidartifact.AndroidSDKSigningInspector{ADBPath: "adb"}, probes: newProbeCache(), semanticChannels: channels, semanticChannel: channels.forIdentity(identity), workspaceInputs: inputs, workspaceInput: inputs.forIdentity(identity)}
 }
 
 type Config struct {
@@ -137,6 +140,7 @@ func (a *Adapter) ForDevice(serial string) strategy.Strategy {
 	}
 	adapter.serial, adapter.identitySerial = serial, serial
 	adapter.semanticChannel = adapter.semanticChannels.forIdentity(adapter.semanticIdentityKey())
+	adapter.workspaceInput = adapter.workspaceInputs.forIdentity(adapter.semanticIdentityKey())
 	adapter.transport = transportForSerial(serial)
 	if identity.IsAndroidAVD(serial) {
 		adapter.runner = avdRunner{Runner: adapter.runner, identity: serial}
@@ -166,6 +170,7 @@ func (a *Adapter) RestoreWireless(endpoint string) strategy.Strategy {
 	adapter.serial, adapter.identitySerial = identity, identity
 	adapter.endpoint, adapter.transport = strings.TrimSpace(endpoint), "wireless"
 	adapter.semanticChannel = adapter.semanticChannels.forIdentity(adapter.semanticIdentityKey())
+	adapter.workspaceInput = adapter.workspaceInputs.forIdentity(adapter.semanticIdentityKey())
 	return adapter
 }
 
@@ -175,6 +180,7 @@ func (a *Adapter) newScope() *Adapter {
 		recordings: map[string]activeRecording{}, rendererID: a.rendererID, rendererTarget: a.rendererTarget,
 		signingInspector: a.signingInspector, probes: a.probes,
 		semanticChannels: a.semanticChannels, semanticChannel: a.semanticChannels.forIdentity(a.semanticIdentityKey()),
+		workspaceInputs: a.workspaceInputs, workspaceInput: a.workspaceInputs.forIdentity(a.semanticIdentityKey()),
 	}
 }
 

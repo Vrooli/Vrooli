@@ -41,11 +41,17 @@ func (s *Service) UpdateAuthProfile(ctx context.Context, profileID string, profi
 	return updated, err
 }
 
-func (s *Service) ProvisionAuthCredential(ctx context.Context, profileID string, input io.Reader) (authdomain.ProviderStatus, error) {
+func (s *Service) ProvisionAuthCredential(ctx context.Context, profileID string, input io.Reader, actor string) (authdomain.ProviderStatus, error) {
 	if s.auth == nil {
 		return authdomain.ProviderStatus{}, fmt.Errorf("authentication profile store is unavailable")
 	}
-	return s.auth.Provision(ctx, profileID, input)
+	status, err := s.auth.Provision(ctx, profileID, input)
+	if err == nil {
+		profile, _ := s.auth.Get(ctx, profileID)
+		// Do not retain the credential or provider error in the audit trail.
+		s.recordAuthAudit(ctx, actor, profile.DeviceID, "auth_credential_provision", "success", "", &authdomain.UnlockResponse{ProfileID: profileID, Method: profile.Method, ProviderState: status.ProviderState})
+	}
+	return status, err
 }
 
 func (s *Service) DeleteAuthCredential(ctx context.Context, profileID, actor string) (authdomain.ProviderStatus, error) {

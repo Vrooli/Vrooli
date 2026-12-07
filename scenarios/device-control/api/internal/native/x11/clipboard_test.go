@@ -72,6 +72,7 @@ func TestNativeX11DisposableSignInWithClipboardAndKeys(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	result := filepath.Join(t.TempDir(), "result")
+	focus := filepath.Join(t.TempDir(), "focus")
 	app := exec.CommandContext(ctx, "/usr/bin/python3", "-c", `
 from pathlib import Path
 import sys
@@ -85,7 +86,8 @@ password = Gtk.Entry(placeholder_text='Password', visibility=False)
 code = Gtk.Entry(placeholder_text='Verification code')
 name.connect('changed', lambda entry: Path(sys.argv[1]).write_text('account' if entry.get_text() == 'Renée 日本語 🧪' else 'different'))
 code.connect('activate', lambda entry: Path(sys.argv[1]).write_text('signed-in' if (name.get_text(), password.get_text(), entry.get_text()) == ('Renée 日本語 🧪', 'TestPass!4', '143789') else 'different'))
-for field in (name, password, code):
+for field, label in ((name, 'account'), (password, 'password'), (code, 'code')):
+    field.connect('notify::has-focus', lambda entry, _, label=label: Path(sys.argv[2]).write_text(label) if entry.has_focus() else None)
     form.add(field)
 window.add(form)
 window.show_all()
@@ -94,7 +96,7 @@ window.get_window().focus(Gdk.CURRENT_TIME)
 Gdk.flush()
 print('ready', flush=True)
 Gtk.main()
-`, result)
+`, result, focus)
 	app.Env = append(os.Environ(), fmt.Sprintf("DISPLAY=:%d", display), "XAUTHORITY=", "GDK_BACKEND=x11", "NO_AT_BRIDGE=1", "GSETTINGS_BACKEND=memory")
 	ready, err := app.StdoutPipe()
 	require.NoError(t, err)
@@ -128,10 +130,18 @@ Gtk.main()
 	key(desktopv1.KeyAction_KIND_UP, "ControlLeft")
 	waitFor("account")
 	press("Tab")
+	require.Eventually(t, func() bool {
+		value, err := os.ReadFile(focus)
+		return err == nil && string(value) == "password"
+	}, 2*time.Second, 20*time.Millisecond)
 	for _, character := range "TestPass!4" {
 		press(string(character))
 	}
 	press("Tab")
+	require.Eventually(t, func() bool {
+		value, err := os.ReadFile(focus)
+		return err == nil && string(value) == "code"
+	}, 2*time.Second, 20*time.Millisecond)
 	for _, digit := range "143789" {
 		press(string(digit))
 	}

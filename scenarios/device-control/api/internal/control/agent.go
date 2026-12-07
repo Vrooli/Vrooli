@@ -364,7 +364,7 @@ func (s *Service) StartAgentWithPlanningMode(ctx context.Context, goal, deviceID
 			// Capture images only for planners that can consume them and when the
 			// device is awake and unlocked. The preference selects whether image is
 			// the primary modality or a bounded fallback; pixels stay out of JSON.
-			semanticTargetsUnavailable := planner != nil && worldModel.Semantics != nil && !internalflows.HasExecutableSemanticOptions(worldModel)
+			semanticTargetsUnavailable := planner != nil && worldModel.Semantics != nil && !internalflows.HasAddressableSemanticControls(worldModel)
 			imageFallback := observationPlan.ImageFallback && (worldModel.Semantics == nil || worldModel.Semantics.Truncated || semanticTargetsUnavailable)
 			canObserveImage := planner != nil && declaration.Capabilities[strategy.CapScreenshot].Status == strategy.StatusAvailable && state.ScreenState == "on" && state.LockState == "unlocked"
 			visualObservationAttempted := false
@@ -416,7 +416,7 @@ func (s *Service) StartAgentWithPlanningMode(ctx context.Context, goal, deviceID
 			if observationPlan.CaptureImage || imageFallback {
 				reason := "semantic observation was unavailable or truncated"
 				if semanticTargetsUnavailable {
-					reason = "semantic snapshot has no uniquely addressable control or bounded navigation choice"
+					reason = "semantic snapshot has no uniquely addressable actionable control"
 				}
 				capturePlannerFrame(imageFallback, reason)
 			}
@@ -482,6 +482,7 @@ func (s *Service) StartAgentWithPlanningMode(ctx context.Context, goal, deviceID
 			decisionStarted := time.Now()
 			semanticDecisionUsed := false
 			semanticOptionAttempted := false
+			semanticOptionBypassed := false
 			var semanticOptionEvidence *internalflows.AgentInferenceEvidence
 			forcedDPadPlan := false
 			var replayedEdge *navigationmemory.Transition
@@ -585,7 +586,15 @@ func (s *Service) StartAgentWithPlanningMode(ctx context.Context, goal, deviceID
 					}
 				}
 			}
-			if !semanticDecisionUsed && !forcedDPadPlan && semanticOptions != nil && worldModel.Semantics != nil && declaration.Capabilities[strategy.CapSemanticTree].Status == strategy.StatusAvailable {
+			semanticOptionsAvailable := !semanticDecisionUsed && !forcedDPadPlan && semanticOptions != nil && worldModel.Semantics != nil && declaration.Capabilities[strategy.CapSemanticTree].Status == strategy.StatusAvailable
+			if semanticOptionsAvailable && internalflows.InferenceSourceFromContext(agentCtx) == internalflows.InferenceSourceVrooliCredit {
+				// Gateway Decide refuses Vrooli-credit inference before provider
+				// dispatch. Go directly to the bounded planner Run instead of paying
+				// its network/deadline cost on every iteration.
+				semanticOptionBypassed = true
+				stageMetrics.SemanticDecisionBypassReason = "vrooli_credits_requires_bounded_run"
+			}
+			if semanticOptionsAvailable && !semanticOptionBypassed {
 				semanticOptionAttempted = true
 				stageMetrics.DecisionCalls++
 				if planningErr = authorizeAgentRunOperation(agentCtx); planningErr == nil {
@@ -666,7 +675,7 @@ func (s *Service) StartAgentWithPlanningMode(ctx context.Context, goal, deviceID
 					}
 				}
 				fallbackCancel()
-				if semanticOptionAttempted {
+				if semanticOptionAttempted || semanticOptionBypassed {
 					stageMetrics.FallbackPlannerMS += time.Since(fallbackStarted).Milliseconds()
 					stageMetrics.FallbackOutcome = fallbackOutcome
 				}
@@ -1024,7 +1033,7 @@ func (s *Service) StartAgentWithPlanningMode(ctx context.Context, goal, deviceID
 				appendChapter(fmt.Sprintf("iteration-%d", iteration), "failed", fmt.Sprintf("proposed=%s verdict=accepted actuation=failed error=%v", plan.StepKind, iterationErr))
 			}
 			continueDirectSequence := false
-			if iterationErr == nil && (usedDirectRoute || iteration == 1 && hasTypedTerminalAssertion || semanticOptionAttempted && hasTypedTerminalAssertion) && !(replayedEdge != nil && replayedPathLength > 1) {
+			if iterationErr == nil && (usedDirectRoute || iteration == 1 && hasTypedTerminalAssertion || (semanticOptionAttempted || semanticOptionBypassed) && hasTypedTerminalAssertion) && !(replayedEdge != nil && replayedPathLength > 1) {
 				verifyErr := verifyAgentGoalOutcome(goal, observedAfter, state, expectSelected, expectForegroundPackage, expectScreenState)
 				if verifyErr != nil && usedDirectRoute && strings.EqualFold(strings.TrimSpace(goal), "open_wifi_settings") {
 					wifiVerifyStarted := time.Now()

@@ -410,3 +410,21 @@ func startDesktopUnixHelperForShutdownTest(t *testing.T, native DesktopNative, r
 	t.Cleanup(func() { _ = stop() })
 	return controller, repo, lease, socketPath, private, stop
 }
+
+func TestRelativePointerWireValidation(t *testing.T) {
+	pointer := &desktopv1.PointerAction{Kind: desktopv1.PointerAction_KIND_RELATIVE_MOVE, DisplayId: "display", X: -12, Y: 7}
+	action := &desktopv1.Action{Action: &desktopv1.Action_Pointer{Pointer: pointer}}
+	require.True(t, validDesktopAction(action))
+	pointer.X = 2049
+	require.False(t, validDesktopAction(action))
+	pointer.X, pointer.Y = 0, 0
+	require.False(t, validDesktopAction(action))
+	pointer.X, pointer.Button = 1, desktopv1.PointerAction_BUTTON_PRIMARY
+	require.False(t, validDesktopAction(action))
+	pointer.X, pointer.Kind = 0, desktopv1.PointerAction_KIND_RELATIVE_DOWN
+	require.True(t, validDesktopAction(action))
+	pointer.Kind = desktopv1.PointerAction_KIND_RELATIVE_UP
+	require.True(t, validDesktopAction(action))
+	pointer.Y = 1
+	require.False(t, validDesktopAction(action))
+}

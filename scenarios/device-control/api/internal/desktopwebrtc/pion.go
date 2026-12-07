@@ -66,6 +66,12 @@ func NewPionPeerWithConfiguration(ctx context.Context, configuration webrtc.Conf
 }
 
 func NewPionPeerWithDataHandler(ctx context.Context, configuration webrtc.Configuration, handler DataMessageHandler) (*PionPeer, error) {
+	return newPionPeerWithSettings(ctx, configuration, handler, nil)
+}
+
+// newPionPeerWithSettings allows local integration tests to restrict their
+// ICE interface without changing production candidate selection.
+func newPionPeerWithSettings(ctx context.Context, configuration webrtc.Configuration, handler DataMessageHandler, settings *webrtc.SettingEngine) (*PionPeer, error) {
 	if ctx == nil {
 		return nil, errors.New("context is required")
 	}
@@ -73,7 +79,11 @@ func NewPionPeerWithDataHandler(ctx context.Context, configuration webrtc.Config
 	if err := mediaEngine.RegisterCodec(webrtc.RTPCodecParameters{RTPCodecCapability: webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeVP8, ClockRate: 90000}, PayloadType: 96}, webrtc.RTPCodecTypeVideo); err != nil {
 		return nil, err
 	}
-	api := webrtc.NewAPI(webrtc.WithMediaEngine(mediaEngine))
+	options := []func(*webrtc.API){webrtc.WithMediaEngine(mediaEngine)}
+	if settings != nil {
+		options = append(options, webrtc.WithSettingEngine(*settings))
+	}
+	api := webrtc.NewAPI(options...)
 	pc, err := api.NewPeerConnection(configuration)
 	if err != nil {
 		return nil, err

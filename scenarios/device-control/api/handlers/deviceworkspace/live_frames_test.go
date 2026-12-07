@@ -2,6 +2,8 @@ package deviceworkspace
 
 import (
 	"context"
+	"errors"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -57,4 +59,19 @@ func TestWorkspaceFrameHubSharesCaptureAndKeepsOnlyLatest(t *testing.T) {
 	}
 	require.ErrorIs(t, first.err, context.Canceled)
 	require.Empty(t, feeds)
+}
+
+func TestWorkspaceFrameHubDoesNotServeFrameAfterCaptureStopped(t *testing.T) {
+	done := make(chan struct{})
+	close(done)
+	capture := &workspaceFrameCapture{
+		cancel: func() {}, done: done, err: errors.New("capture stopped"),
+		viewers: map[chan strategy.Frame]struct{}{make(chan strategy.Frame, 1): {}},
+		latest:  strategy.Frame{Width: 10, Height: 10, Bytes: []byte("old frame"), Timestamp: time.Now()},
+	}
+	hub := workspaceFrameHub{streams: map[string]*workspaceFrameCapture{"target": capture}}
+	w := httptest.NewRecorder()
+	hub.serve(w, httptest.NewRequest("GET", "/", nil), "", "target", "")
+	require.NotEqual(t, "application/octet-stream", w.Header().Get("Content-Type"))
+	require.NotContains(t, w.Body.String(), "old frame")
 }

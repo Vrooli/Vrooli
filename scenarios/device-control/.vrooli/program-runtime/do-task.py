@@ -50,7 +50,7 @@ def stage_metrics_summary(value):
     if not isinstance(value, dict):
         return None
     result = {}
-    string_fields = ("observation_preference", "observation_policy", "observation_policy_revision", "semantic_source")
+    string_fields = ("observation_preference", "observation_policy", "observation_policy_revision", "semantic_source", "semantic_decision_bypass_reason")
     list_fields = (("selected_observation_modalities", 8, 80), ("observation_fallback_reasons", 8, 160))
     int_fields = (
         "visual_observation_calls", "visual_observation_us", "visual_observation_timing_unavailable_calls",
@@ -111,8 +111,12 @@ try:
             raise ValueError("Unsupported observation_preference")
         requested_source = inputs.get("ai_source", "local")
         spend_limit = inputs.get("ai_max_spend_micros")
-        if requested_source not in ("local", "own-key") or (requested_source == "own-key" and (type(spend_limit) is not int or spend_limit <= 0)):
-            raise ValueError("ai_source must be local or own-key; own-key requires a positive ai_max_spend_micros")
+        if requested_source not in ("local", "own-key", "vrooli-credits"):
+            raise ValueError("ai_source must be local, own-key, or vrooli-credits")
+        if requested_source == "vrooli-credits" and (type(spend_limit) is not int or spend_limit <= 0):
+            raise ValueError("vrooli-credits requires a positive total ai_max_spend_micros ceiling")
+        if spend_limit is not None and (type(spend_limit) is not int or spend_limit <= 0):
+            raise ValueError("ai_max_spend_micros must be a positive integer when supplied")
     if inputs.get("flow") and inputs.get("flow_id"):
         raise ValueError("Select a candidate or a saved flow, not both")
     if is_agent and (inputs.get("flow") or inputs.get("flow_id")):

@@ -89,6 +89,7 @@
   },
   "budget": {
     "wall_ms": 30000,
+    "output_bytes": 65536,
     "inference_calls": 0,
     "delegated_runs": 0,
     "materialize_limit": 1

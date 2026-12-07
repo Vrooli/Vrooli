@@ -16,22 +16,21 @@ import (
 )
 
 type activeRecording struct {
-	handle          strategy.RecordingHandle
-	process         Process
-	path            string
-	projectedVideo  bool
-	stopping        bool
-	stopAttempted   bool
-	audioSessionID  string
-	videoStartNanos int64
-	priorStayAwake  string
-	priorTimeout    string
-	priorDoze       dozeState
-	keepAliveStop   chan struct{}
-	keepAliveDone   chan struct{}
-	screenshotStop  chan struct{}
-	screenshotDone  chan struct{}
-	screenshots     *recordingScreenshots
+	handle         strategy.RecordingHandle
+	process        Process
+	path           string
+	projectedVideo bool
+	stopping       bool
+	stopAttempted  bool
+	audioSessionID string
+	priorStayAwake string
+	priorTimeout   string
+	priorDoze      dozeState
+	keepAliveStop  chan struct{}
+	keepAliveDone  chan struct{}
+	screenshotStop chan struct{}
+	screenshotDone chan struct{}
+	screenshots    *recordingScreenshots
 }
 
 const recordingScreenOffTimeout = "1800000"
@@ -198,7 +197,7 @@ func (a *Adapter) startRecording(ctx context.Context, class strategy.ClaimClass,
 	if sessionID != "" {
 		// Required-audio sessions already own a consented MediaProjection video
 		// recorder. Do not start a second, uncounted screenrecord producer.
-		return a.finishRecordingStart(ctx, class, id, audioCaptureDirectory(id)+"/recording.mp4", priorStayAwake, priorTimeout, priorDoze, nil, 0, true)
+		return a.finishRecordingStart(ctx, class, id, audioCaptureDirectory(id)+"/recording.mp4", priorStayAwake, priorTimeout, priorDoze, nil, true)
 	}
 	// Each caller-owned recording is chapter-scoped, so the native encoder has
 	// no artificial thirty-second ceiling. StopRecording sends the encoder its
@@ -208,30 +207,6 @@ func (a *Adapter) startRecording(ctx context.Context, class strategy.ClaimClass,
 	if err := ctx.Err(); err != nil {
 		return strategy.RecordingHandle{}, errors.Join(err, restore())
 	}
-	videoStartNanos := int64(0)
-	if sessionID != "" {
-		before, clockErr := a.readDeviceUptime(ctx)
-		if clockErr != nil {
-			return strategy.RecordingHandle{}, errors.Join(fmt.Errorf("read device clock before recording: %w", clockErr), restore())
-		}
-		process, err := processRunner.Start("adb", a.args("shell", "screenrecord", "--bit-rate", "1000000", path)...)
-		if err != nil {
-			return strategy.RecordingHandle{}, errors.Join(fmt.Errorf("start adb screenrecord: %w", err), restore())
-		}
-		if err := process.Start(); err != nil {
-			return strategy.RecordingHandle{}, errors.Join(fmt.Errorf("start screenrecord process: %w", err), restore())
-		}
-		after, clockErr := a.readDeviceUptime(ctx)
-		if clockErr != nil {
-			_ = process.Interrupt()
-			_ = process.Kill()
-			_ = process.Wait()
-			return strategy.RecordingHandle{}, errors.Join(fmt.Errorf("read device clock after recording start: %w", clockErr), restore())
-		}
-		videoStartNanos = before + (after-before)/2
-		activeProcess := process
-		return a.finishRecordingStart(ctx, class, id, path, priorStayAwake, priorTimeout, priorDoze, activeProcess, videoStartNanos, false)
-	}
 	process, err := processRunner.Start("adb", a.args("shell", "screenrecord", "--bit-rate", "1000000", path)...)
 	if err != nil {
 		return strategy.RecordingHandle{}, errors.Join(fmt.Errorf("start adb screenrecord: %w", err), restore())
@@ -239,10 +214,10 @@ func (a *Adapter) startRecording(ctx context.Context, class strategy.ClaimClass,
 	if err := process.Start(); err != nil {
 		return strategy.RecordingHandle{}, errors.Join(fmt.Errorf("start screenrecord process: %w", err), restore())
 	}
-	return a.finishRecordingStart(ctx, class, id, path, priorStayAwake, priorTimeout, priorDoze, process, videoStartNanos, false)
+	return a.finishRecordingStart(ctx, class, id, path, priorStayAwake, priorTimeout, priorDoze, process, false)
 }
 
-func (a *Adapter) finishRecordingStart(ctx context.Context, class strategy.ClaimClass, id, path string, priorStayAwake, priorTimeout string, priorDoze dozeState, process Process, videoStartNanos int64, projectedVideo bool) (strategy.RecordingHandle, error) {
+func (a *Adapter) finishRecordingStart(ctx context.Context, class strategy.ClaimClass, id, path string, priorStayAwake, priorTimeout string, priorDoze dozeState, process Process, projectedVideo bool) (strategy.RecordingHandle, error) {
 	handle := strategy.RecordingHandle{ID: id, ClaimClass: class, StartedAt: time.Now().UTC()}
 	keepAliveStop := make(chan struct{})
 	keepAliveDone := make(chan struct{})
@@ -252,8 +227,8 @@ func (a *Adapter) finishRecordingStart(ctx context.Context, class strategy.Claim
 	screenshots := &recordingScreenshots{windowStartedAt: time.Now().UTC()}
 	go a.captureDisplaySamples(screenshotStop, screenshotDone, screenshots)
 	a.recordingMu.Lock()
-	active := activeRecording{handle: handle, process: process, path: path, projectedVideo: projectedVideo, priorStayAwake: priorStayAwake, priorTimeout: priorTimeout, priorDoze: priorDoze, keepAliveStop: keepAliveStop, keepAliveDone: keepAliveDone, screenshotStop: screenshotStop, screenshotDone: screenshotDone, screenshots: screenshots, videoStartNanos: videoStartNanos}
-	if strings.HasPrefix(id, "android-recording-") && (videoStartNanos > 0 || projectedVideo) {
+	active := activeRecording{handle: handle, process: process, path: path, projectedVideo: projectedVideo, priorStayAwake: priorStayAwake, priorTimeout: priorTimeout, priorDoze: priorDoze, keepAliveStop: keepAliveStop, keepAliveDone: keepAliveDone, screenshotStop: screenshotStop, screenshotDone: screenshotDone, screenshots: screenshots}
+	if projectedVideo {
 		active.audioSessionID = id
 	}
 	a.recordings[id] = active
@@ -397,31 +372,6 @@ func (a *Adapter) StopRecording(ctx context.Context, handle strategy.RecordingHa
 		return strategy.RecordingArtifact{}, fmt.Errorf("read screenrecord artifact %q: adb returned zero bytes", active.path)
 	}
 	_, _ = a.runner.Run(ctx, "adb", a.args("shell", "rm", "-f", active.path)...)
-	var audioPreRollMS *int64
-	audioMetricsStatus, audioMetricsReason := "", ""
-	var audioRMSDBFS *float64
-	var audioPeakSample *int
-	if active.audioSessionID != "" {
-		wave, status, audioErr := a.stopAudioCapture(ctx, active.audioSessionID)
-		switch status.State {
-		case "stopped", "failed", "duration_limit", "projection_stopped", "audio_permission_denied", "projection_consent_denied", "unavailable":
-			audioTerminal = true
-		}
-		if audioErr != nil {
-			return strategy.RecordingArtifact{}, fmt.Errorf("finalize required Android playback audio (state=%s, rms=%.1f dBFS): %w", status.State, status.RMSDBFS, audioErr)
-		}
-		audioMetricsStatus, audioMetricsReason, audioRMSDBFS, audioPeakSample = audioLevelMetrics(status)
-		offset, offsetErr := audioTrimOffset(status.FirstSampleElapsedNanos, active.videoStartNanos)
-		if offsetErr != nil {
-			return strategy.RecordingArtifact{}, fmt.Errorf("align Android playback audio: %w", offsetErr)
-		}
-		video, err = muxPlaybackAudio(ctx, video, wave, offset)
-		if err != nil {
-			return strategy.RecordingArtifact{}, err
-		}
-		preRoll := offset.Milliseconds()
-		audioPreRollMS = &preRoll
-	}
 	stopBackground()
 	active.screenshots.endWindow()
 	nativeVisible := nativeVideoVisible(video)
@@ -436,7 +386,7 @@ func (a *Adapter) StopRecording(ctx context.Context, handle strategy.RecordingHa
 			}
 		}
 	}
-	return strategy.RecordingArtifact{Bytes: video, Method: method, ClaimClass: handle.ClaimClass, Duration: captureElapsed, EffectiveFPS: sampleFPS, AudioPreRollMS: audioPreRollMS, AudioMetricsStatus: audioMetricsStatus, AudioMetricsReason: audioMetricsReason, AudioRMSDBFS: audioRMSDBFS, AudioPeakSample: audioPeakSample, AuxiliarySamplerCounters: ptrSamplerCounters(active.screenshots.counterSnapshot())}, retErr
+	return strategy.RecordingArtifact{Bytes: video, Method: method, ClaimClass: handle.ClaimClass, Duration: captureElapsed, EffectiveFPS: sampleFPS, AuxiliarySamplerCounters: ptrSamplerCounters(active.screenshots.counterSnapshot())}, retErr
 }
 
 func ptrSamplerCounters(value strategy.SamplerCounters) *strategy.SamplerCounters { return &value }

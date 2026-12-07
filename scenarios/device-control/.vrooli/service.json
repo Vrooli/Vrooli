@@ -217,6 +217,11 @@
   },
   "credentials": {},
   "environment": {},
+  "build_identity": {
+    "exclude_paths": [
+      "ui/src/consts/selectors.manifest.json"
+    ]
+  },
   "components": {
     "api": {
       "role": "api",

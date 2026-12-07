@@ -298,6 +298,9 @@ type AgentInferenceEvidence struct {
 	InputTokens                    *int64      `json:"input_tokens,omitempty"`
 	OutputTokens                   *int64      `json:"output_tokens,omitempty"`
 	CostMicros                     *int64      `json:"cost_micros,omitempty"`
+	CreditsCharged                 *int64      `json:"credits_charged,omitempty"`
+	AccountingStatus               string      `json:"accounting_status,omitempty"`
+	BillingOperationID             string      `json:"billing_operation_id,omitempty"`
 	InputProvenance                string      `json:"input_tokens_provenance,omitempty"`
 	OutputProvenance               string      `json:"output_tokens_provenance,omitempty"`
 	CostProvenance                 string      `json:"cost_provenance,omitempty"`
@@ -575,7 +578,8 @@ func agentInferenceEvidence(response *inferencev1.RunResponse, role string) *Age
 	evidence := &AgentInferenceEvidence{
 		Role:     role,
 		Provider: response.GetProvider(), Model: response.GetModel(), ProviderCallsMade: response.GetProviderCallsMade(),
-		PrivacyClass: sharedv1.PrivacyClass_PRIVACY_CLASS_CONFIDENTIAL.String(), PrivacyProvenance: agentPlanPrivacyProvenance,
+		BillingOperationID: response.GetBillingOperationId(),
+		PrivacyClass:       sharedv1.PrivacyClass_PRIVACY_CLASS_CONFIDENTIAL.String(), PrivacyProvenance: agentPlanPrivacyProvenance,
 	}
 	usage := response.GetUsage()
 	if usage == nil {
@@ -586,5 +590,10 @@ func agentInferenceEvidence(response *inferencev1.RunResponse, role string) *Age
 	evidence.InputProvenance = usage.GetInputTokensProvenance().String()
 	evidence.OutputProvenance = usage.GetOutputTokensProvenance().String()
 	evidence.CostProvenance = usage.GetCostProvenance().String()
+	evidence.AccountingStatus = usage.GetAccountingStatus()
+	if usage.CreditsCharged != nil {
+		credits := usage.GetCreditsCharged()
+		evidence.CreditsCharged = &credits
+	}
 	return evidence
 }
