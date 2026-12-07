@@ -5,9 +5,8 @@ type PropsOf<Component extends ElementType> = ComponentPropsWithRef<Component>;
 /**
  * The element type the component declares for its collection property. It is
  * not narrowed to objects: a string collection keeps `string`, and a generic
- * component (whose parameter was erased to `unknown`) keeps `unknown`, so the
- * facade neither rejects every item nor invents a shape. Field requirements
- * apply only to object items (see generated-contract-limits.ts).
+ * component (whose parameter was erased to `unknown`) keeps `unknown`. The
+ * contract validates explicit object items without inventing a source type.
  */
 type CollectionItem<Props, Property extends PropertyKey> = Property extends keyof Props
   ? NonNullable<Props[Property]> extends readonly (infer Item)[]
@@ -45,8 +44,14 @@ type WithPropertyOptionality<Props, Property extends PropertyKey, Value> =
 type RebindUnknownFirstArg<Value, Item> = NonNullable<Value> extends (
   ...args: infer Args
 ) => infer Result
-  ? Args extends [unknown, ...infer Rest]
-    ? (...args: [Item, ...Rest]) => Result
+  ? Args extends [infer First, ...infer Rest]
+    ? First extends readonly unknown[]
+      ? unknown extends First[number]
+        ? (...args: [Item[], ...Rest]) => Result
+        : Value
+      : unknown extends First
+        ? (...args: [Item, ...Rest]) => Result
+        : Value
     : Value
   : Value;
 type RebindCollectionEntry<Entry, Item> = Entry extends object

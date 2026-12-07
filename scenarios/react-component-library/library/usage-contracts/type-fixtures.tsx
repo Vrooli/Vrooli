@@ -7,8 +7,9 @@ import {
   BottomNav,
   type BottomNavItem,
 } from "../components/BottomNav/versions/1.5.7/BottomNav";
-import { CollectionList } from "../components/CollectionList/versions/1.3.6/CollectionList";
+import { CollectionList } from "../components/CollectionList/versions/1.3.11/CollectionList";
 import { SearchResults } from "../components/SearchResults/versions/1.0.11/SearchResults";
+import { Tabs } from "../components/Tabs/versions/1.3.9/Tabs";
 import { VirtualList } from "../components/VirtualList/versions/1.3.8/VirtualList";
 import type {
   ContractCollectionItems,
@@ -35,8 +36,46 @@ const dynamicBottomItems: BottomNavItem[] = navItems;
 const validDynamicBottomNav = (
   <BottomNav label="Primary" items={dynamicBottomItems} />
 );
+const ContractedCollection =
+  null as unknown as ContractedComponent<
+    typeof CollectionList,
+    "react-component-library:CollectionList@1.3.11",
+    "items"
+  >;
 const validCollection = (
-  <CollectionList items={[{ id: "a", title: "Alpha" }]} label="Items" />
+  <ContractedCollection items={[{ id: "a", title: "Alpha" }]} label="Items" />
+);
+const validCollectionAction = (
+  <ContractedCollection
+    items={[{ id: "a", title: "Alpha" }]}
+    label="Items"
+    actions={[{
+      id: "open",
+      label: "Open",
+      onSelect: (rows) => {
+        const first = rows[0];
+        if (first) {
+          const stableId: string = first.id;
+          void stableId;
+        }
+      },
+    }]}
+  />
+);
+const ContractedTabs =
+  null as unknown as ContractedComponent<
+    typeof Tabs,
+    "react-component-library:Tabs@1.3.9",
+    "items"
+  >;
+const validTabChange = (
+  <ContractedTabs
+    items={[{ id: "home", label: "Home" }]}
+    onChange={(id: string) => {
+      const selectedId: string = id;
+      void selectedId;
+    }}
+  />
 );
 const unknownItems: unknown[] = [];
 const incompleteCollectionItems: { title: string }[] = [
@@ -60,9 +99,10 @@ const malformedBottomItem = (
 );
 // @ts-expect-error Unknown dynamic data does not satisfy BottomNav's stable item shape.
 const unknownBottomItems = <BottomNav label="Primary" items={unknownItems} />;
-const malformedCollection = (
-  // @ts-expect-error CollectionList's contract requires its stable id and title fields.
-  <CollectionList items={incompleteCollectionItems} label="Items" />
+// A generic component's erased item type intentionally receives only count
+// validation; its shape cannot be inferred from the public component type.
+const genericCollectionWithoutInferredShape = (
+  <ContractedCollection items={incompleteCollectionItems} label="Items" />
 );
 const multipleShellChildren = [<main key="a" />, <aside key="b" />] as const;
 const tooManyShellChildren = (
@@ -148,10 +188,12 @@ void [
   validShell,
   validDynamicBottomNav,
   validCollection,
+  validCollectionAction,
+  validTabChange,
   tooManyBottomItems,
   malformedBottomItem,
   unknownBottomItems,
-  malformedCollection,
+  genericCollectionWithoutInferredShape,
   tooManyShellChildren,
   validStringResults,
   validDynamicStringResults,
