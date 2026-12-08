@@ -260,7 +260,9 @@
         "enabled": true,
         "required": true,
         "description": "Secrets metadata and scan history",
-        "database": "vrooli_secrets_manager",
+        "config": {
+          "database": "vrooli_secrets_manager"
+        },
         "startup_policy": "must_start"
       },
       "claude-code": {

@@ -1,4 +1,4 @@
-"""program-runtime.weekly-debt-ledger v1: owner-backed seven-day debt snapshots."""
+"""program-runtime.weekly-debt-ledger v2: owner-backed seven-day debt snapshots."""
 
 import datetime
 import json
@@ -8,7 +8,7 @@ import re
 inputs = program.inputs()
 envelope = {
     "program": "program-runtime.weekly-debt-ledger",
-    "version": "1",
+    "version": "2",
     "status": "failed",
     "phase": "validate",
     "inputs": {},
@@ -16,6 +16,8 @@ envelope = {
         "window": {},
         "previous_window": None,
         "line_trend": {"status": "unknown", "rows": []},
+        "core_line_trend": {"status": "unknown", "rows": []},
+        "core_metrics": [],
         "source_trend": {"status": "unknown", "rows": [], "approach_rows": []},
         "detector_snapshot": {"status": "unknown", "rows": []},
         "lifecycle_inventory": {"status": "unknown", "reason": "no retained lifecycle artifact supplied"},
@@ -319,6 +321,81 @@ def scenario_metric_call(scenario):
     )
 
 
+# Code Facts runs with cwd=scenarios/code-facts/api. These repository-relative
+# paths keep the aggregate scopes portable across checkout locations and OSes.
+CORE_METRIC_TARGETS = (
+    ("cmd-vrooli", "../../../cmd/vrooli"),
+    ("internal", "../../../internal"),
+    ("packages", "../../../packages"),
+)
+
+
+def core_metric_call(target_path):
+    return code_facts.facts.describe(
+        target={"kind": "TARGET_KIND_PATH", "path": target_path, "repo_root": "../../../"},
+        include=["FACT_FAMILY_FILE_METRICS"],
+        rows="facts",
+    )
+
+
+def summarize_core_metrics(scope, handle):
+    rows = handle.head(10000)
+    meta = handle.meta()
+    total = as_int(meta.get("totalFacts", meta.get("total_facts", handle.count())), handle.count())
+    role_lines = {}
+    test_files = 0
+    bad = 0
+    for fact in rows:
+        attrs = fact.get("attributes", {})
+        if not isinstance(attrs, dict):
+            bad += 1
+            continue
+        line_count = as_int(attrs.get("line_count"), -1)
+        role = str(attrs.get("role", "other"))
+        if line_count < 0 or not role:
+            bad += 1
+            continue
+        role_lines[role] = role_lines.get(role, 0) + line_count
+        if attrs.get("is_test_file") == "true":
+            test_files += 1
+    complete = total == len(rows) and bad == 0 and not meta.get("nextPageToken", meta.get("next_page_token", ""))
+    cache = meta.get("cache", {}) if isinstance(meta.get("cache", {}), dict) else {}
+    return {
+        "scope": scope,
+        "file_metrics": len(rows),
+        "implementation_lines": role_lines.get("implementation", 0) if complete else None,
+        "test_files": test_files if complete else None,
+        "role_lines": dict(sorted(role_lines.items())) if complete else None,
+        "source_hash": cache.get("source_hash", cache.get("sourceHash")),
+        "config_hash": cache.get("config_hash", cache.get("configHash")),
+        "metrics_revision": cache.get("analyzer_version", cache.get("analyzerVersion")),
+        "complete": complete,
+        "bad_facts": bad,
+        "warnings": len(meta.get("warnings", [])) if isinstance(meta.get("warnings", []), list) else None,
+    }
+
+
+def core_metric_trend(previous, current):
+    old = previous[1].get("core_metrics") if previous else None
+    if not isinstance(old, list) or not isinstance(current, list) or not current:
+        return {"status": "unknown", "reason": "adjacent complete core metrics are unavailable", "rows": []}
+    old_by_scope = {row.get("scope"): row for row in old if isinstance(row, dict)}
+    rows = []
+    for row in current:
+        prior = old_by_scope.get(row.get("scope"))
+        if not row.get("complete") or not isinstance(prior, dict) or not prior.get("complete"):
+            return {"status": "unknown", "reason": "one or more shared-core scopes are incomplete in either week", "rows": []}
+        count = row.get("implementation_lines")
+        prior_count = prior.get("implementation_lines")
+        if not isinstance(count, int) or isinstance(count, bool) or not isinstance(prior_count, int) or isinstance(prior_count, bool):
+            return {"status": "unknown", "reason": "one or more shared-core line totals are unavailable", "rows": []}
+        rows.append({"scope": row["scope"], "implementation_line_delta": count - prior_count,
+                     "prior_source_hash": prior.get("source_hash"), "source_hash": row.get("source_hash")})
+    if len(old_by_scope) != len(current):
+        return {"status": "unknown", "reason": "shared-core scope sets differ", "rows": []}
+    return {"status": "measured", "rows": rows}
+
+
 def summarize_scenario(scenario, handle):
     rows = handle.head(10000)
     meta = handle.meta()
@@ -361,6 +438,7 @@ def compact_snapshot(snapshot):
             [row.get("scenario"), row.get("production_lines"), row.get("source_hash"), row.get("config_hash"), row.get("metrics_revision"), row.get("complete")]
             for row in snapshot.get("scenario_metrics", [])
         ],
+        "core_metrics": snapshot.get("core_metrics"),
         "template_debt": snapshot.get("template_debt"),
         "lifecycle_inventory": snapshot.get("lifecycle_inventory"),
         "reduction_receipts": snapshot.get("reduction_receipts"),
@@ -396,6 +474,7 @@ def expand_snapshot(snapshot):
         "observed_at": snapshot.get("observed_at"),
         "window": snapshot.get("window", {}),
         "scenario_metrics": rows,
+        "core_metrics": snapshot.get("core_metrics"),
         "template_debt": snapshot.get("template_debt"),
         "lifecycle_inventory": snapshot.get("lifecycle_inventory"),
         "reduction_receipts": snapshot.get("reduction_receipts", {}),
@@ -654,6 +733,16 @@ def main():
             except Exception as exc:
                 metric_failures.append(scenario)
                 fail("invalid_response", exc, "aggregate:code_facts:" + scenario)
+    core_metrics = []
+    for scope, target_path in CORE_METRIC_TARGETS:
+        try:
+            core_metrics.append(summarize_core_metrics(scope, core_metric_call(target_path)))
+        except Exception as exc:
+            error_status(exc, "collect:code_facts_core:" + scope)
+            core_metrics.append({"scope": scope, "file_metrics": 0, "implementation_lines": None,
+                                 "test_files": None, "role_lines": None, "complete": False,
+                                 "bad_facts": 0, "warnings": None})
+    envelope["signals"]["core_metrics"] = core_metrics
     envelope["signals"]["scenario_coverage"] = {
         "roster_count": roster_count,
         "selected_count": len(scenarios),
@@ -669,6 +758,7 @@ def main():
     previous, current_snapshot_id = read_previous_snapshot(start, end, observed_on)
     line_trend, previous_snapshot = previous_trend(previous, start, end, metric_rows)
     envelope["signals"]["line_trend"] = line_trend
+    envelope["signals"]["core_line_trend"] = core_metric_trend(previous, core_metrics)
     detector_snapshot = {"status": "unknown", "rows": []}
     detector_targets = detector_input.get("scenarios", [])
     if isinstance(detector_targets, list):
@@ -762,6 +852,7 @@ def main():
         lifecycle["reason"] = "live Flow Verifier route was stopped after 45 seconds; no retry or estimate used"
     envelope["signals"]["source_coverage"] = {
         "scenario_metrics_complete": bool(metric_rows) and not metric_failures and not roster_truncated and all(row["complete"] for row in metric_rows),
+        "core_metrics_complete": len(core_metrics) == len(CORE_METRIC_TARGETS) and all(row["complete"] for row in core_metrics),
         "template_debt_complete": template_debt.get("status") == "measured",
         "lifecycle_complete": False,
         "lifecycle_saved_evidence_present": lifecycle.get("status") == "supplied_saved",
@@ -775,6 +866,7 @@ def main():
         "observed_at": observed_at,
         "window": envelope["signals"]["window"],
         "scenario_metrics": metric_rows,
+        "core_metrics": core_metrics,
         "template_debt": {"status": template_debt.get("status"), "total": template_debt.get("total"), "by_status": template_debt.get("by_status")},
         "lifecycle_inventory": lifecycle,
         "reduction_receipts": receipts,

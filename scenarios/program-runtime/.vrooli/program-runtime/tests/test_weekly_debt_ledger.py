@@ -1,6 +1,7 @@
 """The ledger accepts only complete owner metrics and balanced source receipts."""
 
 import contextlib
+import datetime
 import io
 import json
 from pathlib import Path
@@ -56,6 +57,7 @@ def compact_snapshot(snapshot):
             [row.get("scenario"), row.get("production_lines"), row.get("source_hash"), row.get("config_hash"), row.get("metrics_revision"), row.get("complete")]
             for row in snapshot.get("scenario_metrics", [])
         ],
+        "core_metrics": snapshot.get("core_metrics"),
         "template_debt": snapshot.get("template_debt"),
         "lifecycle_inventory": snapshot.get("lifecycle_inventory"),
         "reduction_receipts": snapshot.get("reduction_receipts"),
@@ -80,7 +82,21 @@ def run_program(window_start="2026-11-08", window_end="2026-11-15", overrides=No
         return value
 
     def fact_metrics(**kwargs):
-        scenario = kwargs["target"]["scenario"]
+        calls.append(("code_facts", kwargs))
+        target = kwargs["target"]
+        if target["kind"] == "TARGET_KIND_PATH":
+            scope = next(scope for scope, path in (
+                ("cmd-vrooli", "../../../cmd/vrooli"),
+                ("internal", "../../../internal"),
+                ("packages", "../../../packages"),
+            ) if path == target["path"])
+            n = {"cmd-vrooli": 7, "internal": 11, "packages": 13}[scope]
+            return Handle(
+                [{"attributes": {"role": "implementation", "line_count": str(n), "is_test_file": "false"}},
+                 {"attributes": {"role": "tests", "line_count": "3", "is_test_file": "true"}}],
+                {"totalFacts": 2, "cache": {"sourceHash": "source-" + scope, "configHash": "config-core", "analyzerVersion": "metric-v1"}},
+            )
+        scenario = target["scenario"]
         n = 15 if scenario == "alpha" else 4
         return Handle(
             [{"attributes": {"role": "implementation", "line_count": str(n)}}],
@@ -187,6 +203,18 @@ def test_balanced_receipts_and_owner_metrics_are_counted_with_unknown_sources_ke
     assert signals["reduction_receipts"]["delivery"]["valid_receipts"] == 1
     assert signals["approach_yield"][0]["mean_net_reduction_per_landed_unit"] == 9
     assert signals["line_trend"]["status"] == "unknown"
+    assert signals["core_metrics"][0]["scope"] == "cmd-vrooli"
+    assert signals["core_metrics"][0]["implementation_lines"] == 7
+    assert signals["core_metrics"][0]["test_files"] == 1
+    assert signals["core_metrics"][0]["source_hash"] == "source-cmd-vrooli"
+    assert signals["source_coverage"]["core_metrics_complete"] is True
+    assert signals["core_line_trend"]["status"] == "unknown"
+    core_calls = [kwargs["target"] for name, kwargs in calls if name == "code_facts" and kwargs["target"]["kind"] == "TARGET_KIND_PATH"]
+    assert core_calls == [
+        {"kind": "TARGET_KIND_PATH", "path": "../../../cmd/vrooli", "repo_root": "../../../"},
+        {"kind": "TARGET_KIND_PATH", "path": "../../../internal", "repo_root": "../../../"},
+        {"kind": "TARGET_KIND_PATH", "path": "../../../packages", "repo_root": "../../../"},
+    ]
     assert signals["source_trend"]["status"] == "unknown"
     assert len([call for call in calls if call[0] == "scopes"]) == 1
 
@@ -222,13 +250,24 @@ def test_partial_source_population_does_not_publish_approach_yield():
 
 
 def test_adjacent_week_snapshots_produce_unattributed_role_deltas():
+    observed_on = datetime.datetime.now(datetime.timezone.utc).date()
+    current_end = observed_on - datetime.timedelta(days=1)
+    current_start = current_end - datetime.timedelta(days=7)
+    previous_end = current_start
+    previous_start = previous_end - datetime.timedelta(days=7)
+    previous_observed = previous_end + datetime.timedelta(days=1)
     previous = {
         "schema": "dr6-weekly-debt-snapshot/1",
-        "observed_at": "2026-11-09T00:00:00Z",
-        "window": {"start_inclusive": "2026-11-01", "end_exclusive": "2026-11-08", "days": 7, "timezone": "UTC"},
+        "observed_at": previous_observed.isoformat() + "T00:00:00Z",
+        "window": {"start_inclusive": previous_start.isoformat(), "end_exclusive": previous_end.isoformat(), "days": 7, "timezone": "UTC"},
         "scenario_metrics": [
             {"scenario": "alpha", "complete": True, "source_hash": "old-alpha", "config_hash": "cfg", "metrics_revision": "metric-v1", "production_lines": 10},
             {"scenario": "beta", "complete": True, "source_hash": "old-beta", "config_hash": "cfg", "metrics_revision": "metric-v1", "production_lines": 4},
+        ],
+        "core_metrics": [
+            {"scope": "cmd-vrooli", "complete": True, "implementation_lines": 5, "source_hash": "old-cmd"},
+            {"scope": "internal", "complete": True, "implementation_lines": 8, "source_hash": "old-internal"},
+            {"scope": "packages", "complete": True, "implementation_lines": 12, "source_hash": "old-packages"},
         ],
         "template_debt": {"status": "measured", "total": 3, "by_status": {"open": 2, "resolved": 1}},
         "source_coverage": {
@@ -249,12 +288,21 @@ def test_adjacent_week_snapshots_produce_unattributed_role_deltas():
         ],
     }
     prior_row = {
-        "createdAt": "2026-11-09T00:00:00Z",
+        "createdAt": previous_observed.isoformat() + "T00:00:00Z",
         "id": "prior-entry",
         "body": "DR6_WEEKLY_SNAPSHOT: " + json.dumps({"schema": "dr6-weekly-ledger-record/1", "snapshot": compact_snapshot(previous)}, separators=(",", ":")),
     }
-    result, _ = run_program(overrides={"snapshot_history": Handle([prior_row])})
+    current_journals = {
+        "debt-reduction": Handle([{"id": "r2", "createdAt": current_start.isoformat() + "T00:00:00Z", "body": receipt("research", "receipt-research")}]),
+        "ecosystem-hunt": Handle([{"id": "h1", "createdAt": current_start.isoformat() + "T00:00:00Z", "body": receipt("ecosystem-hunt", "receipt-hunt")}]),
+        "team:alpha-delivery": Handle([{"id": "d1", "createdAt": current_start.isoformat() + "T00:00:00Z", "body": receipt("delivery", "receipt-delivery", "team:alpha-delivery")}]),
+    }
+    result, _ = run_program(current_start.isoformat(), current_end.isoformat(), overrides={"snapshot_history": Handle([prior_row])}, journal_overrides=current_journals)
     assert result["signals"]["line_trend"]["status"] == "measured"
+    assert result["signals"]["core_line_trend"]["status"] == "measured"
+    assert {row["scope"]: row["implementation_line_delta"] for row in result["signals"]["core_line_trend"]["rows"]} == {
+        "cmd-vrooli": 2, "internal": 3, "packages": 1,
+    }
     alpha = result["signals"]["weekly_snapshot"]["scenario_metrics"][0]
     assert alpha["weekly_production_line_delta"] == 5
     assert alpha["prior_source_hash"] == "old-alpha"
@@ -279,6 +327,7 @@ def test_publish_appends_one_immutable_compact_snapshot_to_source_ledger():
     assert record["schema"] == "dr6-weekly-ledger-record/1"
     assert record["snapshot"]["schema"] == "dr6-weekly-debt-snapshot-store/1"
     assert len(record["snapshot"]["scenario_metrics"]) == 2
+    assert len(record["snapshot"]["core_metrics"]) == 3
 
 
 def test_incomplete_prior_history_is_not_exposed_or_used_as_a_trend():
