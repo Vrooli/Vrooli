@@ -130,6 +130,9 @@ func (s *Server) AppendTranscriptAt(ctx context.Context, role ConversationRole, 
 		// every subscribed client with no delay — audio is handled separately
 		// below.
 		s.publishConversationEvent(event)
+		// A locally summarized and played reply can authorize one bounded
+		// preparation for the next long reply in this session.
+		s.prepareNextSpeechSummary(event)
 
 		policy := s.getSummarizeAutoPolicy()
 		spoken := role == ConversationRoleAssistant && isSpokenReply(event)

@@ -11,12 +11,13 @@ import (
 )
 
 var (
-	ErrMissingThread     = errors.New("codex native thread is missing")
-	ErrMissingTurn       = errors.New("codex completed turn boundary is missing")
-	ErrInvalidFork       = errors.New("codex app-server returned an invalid fork")
-	ErrGenerationChanged = errors.New("codex native session generation changed")
-	ErrTurnChanged       = errors.New("codex active turn changed")
-	ErrTurnBusy          = errors.New("codex native thread is busy")
+	ErrMissingThread          = errors.New("codex native thread is missing")
+	ErrMissingOwnerGeneration = errors.New("codex native owner generation is missing")
+	ErrMissingTurn            = errors.New("codex completed turn boundary is missing")
+	ErrInvalidFork            = errors.New("codex app-server returned an invalid fork")
+	ErrGenerationChanged      = errors.New("codex native session generation changed")
+	ErrTurnChanged            = errors.New("codex active turn changed")
+	ErrTurnBusy               = errors.New("codex native thread is busy")
 )
 
 // ManagedOwner is the single live owner for one Web Console-managed Codex
@@ -24,6 +25,7 @@ var (
 // and recovery evidence only.
 type ManagedOwner struct {
 	client             *Client
+	dynamicTools       DynamicToolCatalog
 	mu                 sync.RWMutex
 	ownerID            string
 	threadID           string
@@ -48,7 +50,24 @@ func NewManagedOwner(client *Client, ownerID, threadID string) (*ManagedOwner, e
 	return &ManagedOwner{client: client, ownerID: ownerID, threadID: threadID, originalThreadID: threadID}, nil
 }
 
+// NewManagedOwnerWithToolCatalog binds the exact provider tool definitions to
+// a managed owner. It is also useful to compose deterministic owner fixtures.
+func NewManagedOwnerWithToolCatalog(client *Client, ownerID, threadID string, tools DynamicToolCatalog) (*ManagedOwner, error) {
+	owner, err := NewManagedOwner(client, ownerID, threadID)
+	if err != nil {
+		return nil, err
+	}
+	owner.dynamicTools = tools
+	return owner, nil
+}
+
 func StartManagedWithEnv(ctx context.Context, executable, ownerID, clientName, clientVersion, cwd string, env []string, args ...string) (*ManagedOwner, error) {
+	return StartManagedWithToolCatalog(ctx, executable, ownerID, clientName, clientVersion, cwd, env, DynamicToolCatalog{}, args...)
+}
+
+// StartManagedWithToolCatalog registers the immutable owner-selected catalog
+// at thread creation. Callback execution requires a separate admission owner.
+func StartManagedWithToolCatalog(ctx context.Context, executable, ownerID, clientName, clientVersion, cwd string, env []string, tools DynamicToolCatalog, args ...string) (*ManagedOwner, error) {
 	// The provider is owned by the Web Console session, not by the HTTP/RPC
 	// request that created it. A request context is normally canceled as soon
 	// as Create returns; binding exec.CommandContext to it would silently kill
@@ -61,7 +80,7 @@ func StartManagedWithEnv(ctx context.Context, executable, ownerID, clientName, c
 		_ = client.Close()
 		return nil, err
 	}
-	thread, err := client.StartThread(ctx, cwd)
+	thread, err := client.startThread(ctx, cwd, tools)
 	if err != nil || strings.TrimSpace(thread.ID()) == "" {
 		_ = client.Close()
 		if err != nil {
@@ -74,10 +93,18 @@ func StartManagedWithEnv(ctx context.Context, executable, ownerID, clientName, c
 		_ = client.Close()
 		return nil, err
 	}
+	owner.dynamicTools = tools
 	return owner, nil
 }
 
 func ResumeManagedInDirWithEnv(ctx context.Context, executable, cwd, ownerID, clientName, clientVersion, threadID string, env []string, args ...string) (*ManagedOwner, error) {
+	return ResumeManagedInDirWithToolCatalog(ctx, executable, cwd, ownerID, clientName, clientVersion, threadID, env, DynamicToolCatalog{}, args...)
+}
+
+// ResumeManagedInDirWithToolCatalog binds the current owner's catalog to the
+// recovered thread. Codex restores the thread's advertised definitions from
+// its history. That history does not authorize callback execution.
+func ResumeManagedInDirWithToolCatalog(ctx context.Context, executable, cwd, ownerID, clientName, clientVersion, threadID string, env []string, tools DynamicToolCatalog, args ...string) (*ManagedOwner, error) {
 	if strings.TrimSpace(threadID) == "" {
 		return nil, ErrMissingThread
 	}
@@ -97,7 +124,23 @@ func ResumeManagedInDirWithEnv(ctx context.Context, executable, cwd, ownerID, cl
 		}
 		return nil, ErrInvalidFork
 	}
-	return NewManagedOwner(client, ownerID, threadID)
+	owner, err := NewManagedOwner(client, ownerID, threadID)
+	if err != nil {
+		_ = client.Close()
+		return nil, err
+	}
+	owner.dynamicTools = tools
+	return owner, nil
+}
+
+// HasDynamicTool reports membership in the current owner's immutable catalog.
+// This is only the definition check. A callback still needs operation authority.
+func (o *ManagedOwner) HasDynamicTool(name string) bool {
+	if o == nil {
+		return false
+	}
+	_, ok := o.dynamicTools.names[name]
+	return ok
 }
 
 func (o *ManagedOwner) Close() error { return o.CloseContext(context.Background()) }
@@ -262,6 +305,13 @@ func (o *ManagedOwner) RejectRequest(id json.RawMessage, reason string) error {
 		return ErrClosed
 	}
 	return o.client.Respond(id, nil, &RPCError{Code: -32001, Message: reason})
+}
+
+func (o *ManagedOwner) Respond(id json.RawMessage, result any) error {
+	if o == nil || o.client == nil || o.closing.Load() {
+		return ErrClosed
+	}
+	return o.client.Respond(id, result, nil)
 }
 
 // ForkThrough changes the active branch only after app-server returns a new

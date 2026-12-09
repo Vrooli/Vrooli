@@ -11,6 +11,7 @@ import (
 	"github.com/gorilla/mux"
 
 	metricsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/web-console/v1/metrics/metrics_v1connect"
+	"web-console/internal/buildidentity"
 )
 
 // [REQ:P0-004a] Proxy-Correct Networking - all expected routes are registered
@@ -100,6 +101,9 @@ func TestHandler_HealthEndpoint(t *testing.T) {
 }
 
 func TestHandler_HealthReportsLifecycleBuildIdentity(t *testing.T) {
+	previousArtifactIdentity := buildidentity.SourceIdentity
+	buildidentity.SourceIdentity = "sha256:embedded-web-console-build"
+	t.Cleanup(func() { buildidentity.SourceIdentity = previousArtifactIdentity })
 	t.Setenv("VROOLI_BUILD_IDENTITY", "sha256:test-web-console-build")
 	srv := newFakeTestServer()
 	srv.setupRoutes()
@@ -110,13 +114,17 @@ func TestHandler_HealthReportsLifecycleBuildIdentity(t *testing.T) {
 	handler.ServeHTTP(rec, req)
 
 	var got struct {
-		BuildIdentity string `json:"build_identity"`
+		BuildIdentity         string `json:"build_identity"`
+		ArtifactBuildIdentity string `json:"artifact_build_identity"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatalf("decode health response: %v; body=%s", err, rec.Body.String())
 	}
 	if got.BuildIdentity != "sha256:test-web-console-build" {
 		t.Fatalf("build_identity = %q, want sha256:test-web-console-build", got.BuildIdentity)
+	}
+	if got.ArtifactBuildIdentity != "sha256:embedded-web-console-build" {
+		t.Fatalf("artifact_build_identity = %q, want sha256:embedded-web-console-build", got.ArtifactBuildIdentity)
 	}
 }
 

@@ -24,6 +24,7 @@ type NativeThreadState struct {
 
 type NativeGoalState struct {
 	ThreadID        string `json:"threadId"`
+	Objective       string `json:"objective"`
 	Status          string `json:"status"`
 	TokensUsed      int64  `json:"tokensUsed"`
 	TimeUsedSeconds int64  `json:"timeUsedSeconds"`

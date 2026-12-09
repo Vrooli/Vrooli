@@ -263,6 +263,7 @@ type CreateInput struct {
 	HumanOwnerSubject string
 	// AgentRunIdentityToken is a sensitive child-run credential accepted only on the verified local reserved-create path.
 	AgentRunIdentityToken string
+	ManagedToolProfile    string
 	// HumanOwnerCredentials are request-local credential candidates carried only
 	// for a best-effort delegation mint before a new PTY environment is built.
 	// They are never persisted, logged, or placed in the agent env; only the

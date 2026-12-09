@@ -151,6 +151,8 @@ type Server struct {
 	sttPort         audioports.SpeechToText
 	ttsPort         audioports.TextToSpeech
 	summarizer      audioports.Summarizer
+	// summaryPreparation owns the short-lived, demand-bound speech preview.
+	summaryPreparation speechSummaryPreparation
 
 	// Admin / runtime ports backing the audio_admin + audio_runtime
 	// handlers that web-console exposes to its own UI. All same-origin
@@ -397,6 +399,7 @@ func newServer(db *database.RoutedDB, boot string) *Server {
 	}
 	srv.sessionNotifier.label = srv.sessionNoticeLabel
 	srv.managedCodex = newManagedCodexRegistry(sessionStore)
+	srv.managedCodex.reviewOwner = newManagedReviewHTTPClient()
 	srv.managedCodex.intents = &codexRecoveryIntents{db: db.Primary(), boot: boot}
 	srv.managedCodex.setRegistrar(srv.registerManagedCodexOwner)
 	srv.managedCodex.setEventSink(srv.captureManagedCodexEvent)

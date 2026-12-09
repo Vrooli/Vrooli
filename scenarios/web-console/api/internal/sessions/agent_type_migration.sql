@@ -32,5 +32,6 @@ CREATE TABLE IF NOT EXISTS sessions (
 			,native_turn_activity TEXT NOT NULL DEFAULT ''
 			,forked_from_native_session TEXT NOT NULL DEFAULT ''
 			,launch_descriptor_json TEXT NOT NULL DEFAULT '',
-    create_fingerprint TEXT NOT NULL DEFAULT ''
+    create_fingerprint TEXT NOT NULL DEFAULT '',
+    managed_tool_profile TEXT NOT NULL DEFAULT ''
 		);

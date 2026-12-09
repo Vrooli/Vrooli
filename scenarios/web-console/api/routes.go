@@ -26,6 +26,7 @@ import (
 	snippetsH "web-console/handlers/snippets"
 	terminalH "web-console/handlers/terminal"
 	workspaceH "web-console/handlers/workspace"
+	"web-console/internal/buildidentity"
 	internalContinuity "web-console/internal/continuity"
 	"web-console/internal/dbx"
 	"web-console/internal/workspaceactor"
@@ -55,7 +56,9 @@ func (s *Server) setupRoutes() {
 	s.router.Use(discovery.ExternalHostMiddleware)
 	s.privateBrowsers.mount(s.router)
 
-	healthBuilder := health.New().Version("1.0.0").BuildIdentity(os.Getenv("VROOLI_BUILD_IDENTITY"))
+	healthBuilder := health.New().Version("1.0.0").
+		BuildIdentity(os.Getenv("VROOLI_BUILD_IDENTITY")).
+		ArtifactBuildIdentity(buildidentity.SourceIdentity)
 	if s.db != nil {
 		healthBuilder = healthBuilder.Check(health.CheckerFunc(func(ctx context.Context) health.CheckResult {
 			started := time.Now()
@@ -114,6 +117,10 @@ func (s *Server) setupRoutes() {
 	s.router.HandleFunc("/api/v1/credentials/test", s.credentialTestHandler).Methods(http.MethodPost)
 	s.router.HandleFunc("/api/v1/activation/status", s.activationStatusHandler).Methods(http.MethodGet)
 	s.router.HandleFunc("/api/v1/integrations/connections", s.connectionsHandler).Methods(http.MethodGet)
+	s.router.HandleFunc("/api/v1/integrations/google/client-profile", s.googleProfileProxy).Methods(http.MethodGet, http.MethodPut)
+	s.router.HandleFunc("/api/v1/integrations/google/oauth/start", s.googleStartProxy).Methods(http.MethodPost)
+	s.router.HandleFunc("/api/v1/integrations/google/oauth/candidates", s.googleCandidatesProxy).Methods(http.MethodGet)
+	s.router.HandleFunc("/api/v1/integrations/google/oauth/candidate", s.googleCandidateProxy).Methods(http.MethodGet, http.MethodPost)
 	s.router.HandleFunc("/api/v1/commercial-context", s.commercialContextHandler).Methods(http.MethodGet)
 	s.router.Handle("/api/v1/internal/monetization/journey", monetization.JourneyModule{Deps: monetization.JourneyDeps{
 		AppKey: "web-console", BundleKey: "business_suite",

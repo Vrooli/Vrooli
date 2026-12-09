@@ -35,6 +35,11 @@ func responseFormatFromString(s string) commonv1.ResponseFormat {
 type RemoteTextToSpeech struct {
 	Client      *audiotools.Client
 	Credentials func(ctx context.Context) audiotools.Credentials
+	// ObserveSynthesis and GetPreparedAudio connect the remote adapter to the
+	// server's demand-bound preparation state without coupling the port package
+	// to web-console's conversation model.
+	ObserveSynthesis func(TTSRequest, TTSResult)
+	GetPreparedAudio func(context.Context, CacheLookup) (TTSResult, bool)
 }
 
 var _ TextToSpeech = (*RemoteTextToSpeech)(nil)
@@ -55,7 +60,9 @@ func (r *RemoteTextToSpeech) Synthesize(ctx context.Context, in TTSRequest) (TTS
 		Version:        in.Version,
 		ChunkIndex:     in.ChunkIndex,
 	})
-	if r.Credentials != nil {
+	if in.LocalOnly {
+		req.Header().Set("X-Audio-Processing-Destination", "local")
+	} else if r.Credentials != nil {
 		req = audiotools.AttachCredentials(req, r.Credentials(ctx))
 	}
 	resp, err := r.Client.Clients().TTS.Synthesize(ctx, req)
@@ -68,11 +75,15 @@ func (r *RemoteTextToSpeech) Synthesize(ctx context.Context, in TTSRequest) (TTS
 	if resp == nil || resp.Msg == nil {
 		return TTSResult{}, errors.New("audiotools: empty synthesize response")
 	}
-	return TTSResult{
+	result := TTSResult{
 		Audio: resp.Msg.GetAudio(), ContentType: resp.Msg.GetContentType(), ContentHash: resp.Msg.GetContentHash(),
 		ProviderTier: int32(resp.Msg.GetProviderTier()), ProviderID: resp.Msg.GetProviderId(),
 		ModelID: resp.Msg.GetModelId(), VoiceUsed: resp.Msg.GetVoiceUsed(), LatencyMS: resp.Msg.GetLatencyMs(),
-	}, nil
+	}
+	if !in.LocalOnly && r.ObserveSynthesis != nil {
+		r.ObserveSynthesis(in, result)
+	}
+	return result, nil
 }
 
 func (r *RemoteTextToSpeech) ListVoices(ctx context.Context) ([]Voice, error) {
@@ -100,6 +111,11 @@ func (r *RemoteTextToSpeech) ListVoices(ctx context.Context) ([]Voice, error) {
 }
 
 func (r *RemoteTextToSpeech) GetCached(ctx context.Context, key CacheLookup) (TTSResult, bool) {
+	if r != nil && r.GetPreparedAudio != nil {
+		if result, ok := r.GetPreparedAudio(ctx, key); ok {
+			return result, true
+		}
+	}
 	if r == nil || r.Client == nil {
 		return TTSResult{}, false
 	}

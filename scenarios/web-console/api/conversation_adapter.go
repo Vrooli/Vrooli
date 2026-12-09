@@ -218,7 +218,7 @@ func (a *conversationAdapter) SummarizeEvent(ctx context.Context, sessionID, eve
 		return conversationH.SummarizeResult{}, fmt.Errorf("only assistant events can be summarized: %w", conversationH.ErrInvalidArgument)
 	}
 
-	policy := a.srv.getSummarizeAutoPolicy()
+	policy := a.srv.summaryPolicyForDemand(ctx)
 	if strings.TrimSpace(event.Text) == "" {
 		return conversationH.SummarizeResult{
 			Error: "Event text is empty",
@@ -232,11 +232,24 @@ func (a *conversationAdapter) SummarizeEvent(ctx context.Context, sessionID, eve
 	cctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	out, err := a.srv.summarizer.Summarize(cctx, audioports.SummarizeInput{
-		Text:           event.Text,
-		Level:          policy.Level,
-		TimeoutSeconds: policy.TimeoutSeconds,
-	})
+	out, prepared := audioports.SummarizeOutput{}, false
+	if a.srv.hasPreparedSpeechSummary(*event, policy) {
+		allowPrepared := true
+		if gate, ok := a.srv.summarizer.(interface{ AllowsPreparedLocal(context.Context) bool }); ok {
+			allowPrepared = gate.AllowsPreparedLocal(cctx)
+		}
+		if allowPrepared {
+			out, prepared = a.srv.takePreparedSpeechSummary(cctx, *event, policy)
+		}
+	}
+	var err error
+	if !prepared {
+		out, err = a.srv.summarizer.Summarize(cctx, audioports.SummarizeInput{
+			Text:           event.Text,
+			Level:          policy.Level,
+			TimeoutSeconds: policy.TimeoutSeconds,
+		})
+	}
 	if err != nil {
 		logSummarizeResult("on-demand", policy, eventID, len(event.Text), out, err)
 		return conversationH.SummarizeResult{
@@ -253,6 +266,10 @@ func (a *conversationAdapter) SummarizeEvent(ctx context.Context, sessionID, eve
 	}
 	if err := a.srv.conversations.UpdateSpeechParagraphs(ctx, sessionID, eventID, newParagraphs); err != nil {
 		return conversationH.SummarizeResult{Error: "Summarization completed, but the result could not be persisted"}, nil
+	}
+	if out.ProviderTier == "local" {
+		a.srv.confirmPreparedSpeechAudio(eventID, newParagraphs)
+		a.srv.armSpeechSummaryPreparation(sessionID, eventID, newParagraphs, policy)
 	}
 
 	return conversationH.SummarizeResult{

@@ -18,6 +18,7 @@ func TestLaunchDescriptorNativeControlsValidateAndRetainLegacy(t *testing.T) {
 	for _, raw := range []string{
 		`{"agent":"codex","launchMode":"codex_app_server","controlsVersion":2}`,
 		`{"agent":"codex","launchMode":"codex_app_server","controlsVersion":1,"sandbox":"danger-full-access","approvalPolicy":"never","unsupportedControl":true}`,
+		`{"agent":"codex","launchMode":"codex_app_server","controlsVersion":1,"sandbox":"workspace-write","approvalPolicy":"never","networkAccessDisabled":true,"loopbackNetworkOnly":true}`,
 		`{"agent":"codex","launchMode":"codex_app_server","reasoningEffort":"max"}`,
 		`{"agent":"codex","launchMode":"codex_app_server","contextLimitTokens":-1}`,
 		`{"agent":"codex","launchMode":"codex_app_server","networkAccessDisabled":true,"sandbox":"danger-full-access"}`,

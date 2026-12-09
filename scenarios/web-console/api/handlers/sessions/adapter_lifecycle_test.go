@@ -991,6 +991,40 @@ func TestAdapterReservedNativeCreateRoutesTypedIdentityToManagedOwner(t *testing
 	}
 }
 
+func TestAdapterManagedToolProfileRequiresVerifiedNetworkDeniedChild(t *testing.T) {
+	for _, scenario := range []string{"reserved owner", "foreign service", "no child", "open network", "human delegate"} {
+		t.Run(scenario, func(t *testing.T) {
+			managed := &reservedNativeCreateCapture{}
+			a := &Adapter{Manager: session.NewManagerWithFactory(ptyfake.NewFactory()), Store: sessionstore.NewInMemory(), ManagedCodex: managed}
+			principal := identity.Principal{Kind: identity.ActorService, Subject: "agent-manager", Verified: true, Source: identity.SourceScenarioAuthenticator}
+			in := CreateInput{
+				RequestedSessionID: uuid.NewString(), Backend: "persistent", Origin: "programmatic",
+				AgentRunIdentityToken: "fixture-child", AgentType: "codex", LaunchMode: string(sessionstore.LaunchModeCodexAppServer),
+				LaunchDescriptorJSON: `{"agent":"codex","launchMode":"codex_app_server","controlsVersion":1,"approvalPolicy":"never","sandbox":"workspace-write","networkAccessDisabled":true}`,
+				ManagedToolProfile:   sessionstore.ManagedToolProfileResearchReview,
+			}
+			switch scenario {
+			case "foreign service":
+				principal.Subject = "foreign"
+			case "no child":
+				in.AgentRunIdentityToken = ""
+			case "open network":
+				in.LaunchDescriptorJSON = `{"agent":"codex","launchMode":"codex_app_server","controlsVersion":1,"approvalPolicy":"never","sandbox":"danger-full-access"}`
+			case "human delegate":
+				in.HumanOwnerSubject = "person"
+			}
+			_, err := a.Create(identity.WithPrincipal(t.Context(), principal), in)
+			if scenario == "reserved owner" {
+				if err != nil || managed.input.ManagedToolProfile != in.ManagedToolProfile {
+					t.Fatalf("verified launch did not reach owner registry: %v", err)
+				}
+			} else if !errors.Is(err, ErrFailedPrecondition) || managed.input.RequestedSessionID != "" {
+				t.Fatalf("refused profile reached managed owner or returned wrong error: %v", err)
+			}
+		})
+	}
+}
+
 type refusedReservedSave struct{ sessionstore.Store }
 
 func (s refusedReservedSave) Save(context.Context, sessionstore.Metadata) error {

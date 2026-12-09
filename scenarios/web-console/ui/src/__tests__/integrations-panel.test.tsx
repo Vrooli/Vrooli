@@ -21,6 +21,11 @@ const mocks = vi.hoisted(() => ({
   getSubscriptionSummary: vi.fn(),
   testOpenRouterKey: vi.fn(),
   removeOpenRouterKey: vi.fn(),
+  getGoogleClientProfile: vi.fn(),
+  putGoogleClientProfile: vi.fn(),
+  startGoogleAuthorization: vi.fn(),
+  listGoogleAuthorizationCandidates: vi.fn(),
+  selectGoogleAuthorizationCandidate: vi.fn(),
   fetchScenarioLink: vi.fn(),
   getAccessToken: vi.fn(),
 }));
@@ -39,6 +44,11 @@ vi.mock("../api/monetization", async (importOriginal) => {
     getSubscriptionSummary: mocks.getSubscriptionSummary,
     testOpenRouterKey: mocks.testOpenRouterKey,
     removeOpenRouterKey: mocks.removeOpenRouterKey,
+    getGoogleClientProfile: mocks.getGoogleClientProfile,
+    putGoogleClientProfile: mocks.putGoogleClientProfile,
+    startGoogleAuthorization: mocks.startGoogleAuthorization,
+    listGoogleAuthorizationCandidates: mocks.listGoogleAuthorizationCandidates,
+    selectGoogleAuthorizationCandidate: mocks.selectGoogleAuthorizationCandidate,
   };
 });
 
@@ -136,6 +146,43 @@ beforeEach(async () => {
 });
 
 describe("IntegrationsPanel", () => {
+  it("guides an owner from a saved profile through read-only consent to explicit account selection", async () => {
+    mocks.fetchCapabilities.mockResolvedValue(catalogue);
+    mocks.getGoogleClientProfile.mockResolvedValue({
+      id: "work", kind: "web", client_id: "client.apps.googleusercontent.com",
+      redirect_uri: "https://hub.test/api/v1/google/oauth/callback",
+      credential_ref: "vrooli/integration-hub/owners/owner/google-clients/work",
+      credential_field: "google-client-secret",
+    });
+    mocks.startGoogleAuthorization.mockResolvedValue({
+      attempt_id: "attempt-1", authorization_url: "https://accounts.google.com/o/oauth2/v2/auth?state=fixture",
+      expires_at: "2999-01-01T00:00:00Z",
+    });
+    mocks.listGoogleAuthorizationCandidates.mockResolvedValue({ candidates: [{
+      id: "candidate-1", email: "owner@example.test", scopes: ["gmail.readonly"], status: "pending_selection",
+    }] });
+    mocks.selectGoogleAuthorizationCandidate.mockResolvedValue({
+      id: "candidate-1", email: "owner@example.test", scopes: ["gmail.readonly"], status: "selected", connection_id: "gmail-candidate-1",
+    });
+    renderWithProviders(<IntegrationsPanel open />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Connect Google account" }));
+    fireEvent.click(screen.getByRole("button", { name: "Load profile" }));
+    await screen.findByText("Profile work · client.apps.googleusercontent.com");
+    expect(screen.getByLabelText("Allow Vrooli Mail to send Gmail messages")).not.toBeChecked();
+    expect(screen.getByText(/vrooli credentials provision --identity/)).toBeInTheDocument();
+    expect(screen.queryByText(/synthetic-client-secret/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Prepare Google consent" }));
+    const continueLink = await screen.findByRole("link", { name: "Continue to Google" });
+    expect(continueLink).toHaveAttribute("href", expect.stringContaining("https://accounts.google.com/"));
+    fireEvent.click(screen.getByRole("button", { name: "Check for verified accounts" }));
+    expect(await screen.findByText("owner@example.test")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Connect this account" }));
+    expect(await screen.findByText("Account connected. Mail setup remains separate.")).toBeInTheDocument();
+    expect(mocks.selectGoogleAuthorizationCandidate).toHaveBeenCalledWith("candidate-1");
+  });
+
   it("does not fetch while the tab is closed", () => {
     renderWithProviders(<IntegrationsPanel open={false} />);
     expect(mocks.fetchCapabilities).not.toHaveBeenCalled();

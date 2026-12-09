@@ -48,6 +48,7 @@ CREATE TABLE IF NOT EXISTS sessions (
     launch_descriptor_json TEXT NOT NULL DEFAULT '',
     create_fingerprint TEXT NOT NULL DEFAULT '',
     business_account_id TEXT NOT NULL DEFAULT '',
+    managed_tool_profile TEXT NOT NULL DEFAULT '',
     -- Why a policy archived the session (empty for a manual archive).
     archive_note TEXT NOT NULL DEFAULT ''
 );

@@ -188,6 +188,8 @@
     "lastYear": "Last year",
     "messageCount": "{{count}} messages",
     "messageCount_one": "1 message",
+    "messageKind": "Message",
+    "indexedKind": "Indexed",
     "nativeTimeFilterNotice": "Native archive messages without a source timestamp are excluded from date-filtered results.",
     "myMessages": "My messages",
     "noResults": "No archived messages match these filters.",
@@ -445,6 +447,9 @@
     "into": "Into {{name}}",
     "noGroupHint": "Stays on its own",
     "noGroupsYet": "No groups yet — name one below.",
+    "needsYouCount": "Needs you: {{count}}",
+    "doneCount": "Done: {{count}}",
+    "unreadCount": "Unread: {{count}}",
     "sessionCount": "{{count}} sessions",
     "sessionCount_one": "1 session",
     "ungroupNote": "Closing a group ungroups its sessions. It never closes them, and it can be undone.",
@@ -581,6 +586,58 @@
     },
     "groups": {
       "accounts": "Accounts"
+    },
+    "googleSetup": {
+      "connectGoogle": "Connect Google account",
+      "title": "Connect a Google account",
+      "intro": "Save a Google client profile, choose the permissions to request, then select the account Google verifies.",
+      "close": "Close setup",
+      "progress": "Google connection steps",
+      "stepProfile": "Client profile",
+      "stepConsent": "Google consent",
+      "stepChoose": "Choose account",
+      "profileID": "Profile name",
+      "clientKind": "Google client type",
+      "webClient": "Web application",
+      "desktopClient": "Desktop application",
+      "clientID": "Google client ID",
+      "redirectURI": "Authorized redirect URI",
+      "loadProfile": "Load profile",
+      "loadingProfile": "Loading…",
+      "saveProfile": "Save profile",
+      "savingProfile": "Saving…",
+      "profileHint": "Use the exact redirect URI registered in your Google Cloud OAuth client. Profile metadata is stored in Integration Hub.",
+      "profileLoaded": "Profile loaded.",
+      "profileSaved": "Profile saved.",
+      "profileMissing": "No profile has that name yet. Enter the client details and save it.",
+      "identityError": "Sign in with the verified owner account before managing Google connections.",
+      "requestError": "Google setup could not be completed. Check the profile and credential setup, then try again.",
+      "secretInstruction": "This web client needs its secret in the credential authority. Run this command, then provide the secret through its secure input; the secret is never shown here:",
+      "profileSummary": "Profile {{id}} · {{client}}",
+      "requestedPermissions": "Request these additional Gmail permissions",
+      "consentSend": "Allow Vrooli Mail to send Gmail messages",
+      "consentModify": "Allow Vrooli Mail to organize Gmail messages",
+      "reauthorize": "Ask Google to show consent again for this account",
+      "startAuthorization": "Prepare Google consent",
+      "startingAuthorization": "Preparing…",
+      "afterConsent": "Next",
+      "afterConsentHint": "Google verifies the account. You choose which verified account to connect after returning.",
+      "continueGoogle": "Continue to Google",
+      "attemptExpires": "This consent link expires at {{time}}.",
+      "checkCandidates": "Check for verified accounts",
+      "checkingCandidates": "Checking…",
+      "noCandidates": "No account is ready to select yet. Finish the Google step, return here, and check again.",
+      "chooseAccount": "Choose the account to connect",
+      "chooseAccountHint": "Selecting an account creates a connection. It does not start mail sync or approve sending.",
+      "candidateSelected": "Connected",
+      "connectAccount": "Connect this account",
+      "connectingAccount": "Connecting…",
+      "moreCandidates": "Load more accounts",
+      "mailSeparate": "Mail sync, send access, and approval of each message remain separate settings.",
+      "changeProfile": "Change profile",
+      "unsafeAuthorizationURL": "Integration Hub returned an unexpected Google authorization link. Nothing was opened.",
+      "authorizationStarted": "Google consent is ready. Open it, finish the provider step, then check for verified accounts.",
+      "accountConnected": "Account connected. Mail setup remains separate."
     },
     "facts": {
       "id": "ID",
@@ -1189,6 +1246,8 @@
   },
   "messagesPane": {
     "rewindDialogLabel": "Return to message",
+    "selectMessages": "Select messages",
+    "cancelMessageSelection": "Cancel message selection",
     "rewindHeading": "Return to message #{{sequence}}",
     "rewindNativeTarget": "Provider: {{provider}} · launch: {{launchMode}} · control: {{controlMode}}",
     "rewindOperationLabel": "Control operation",
@@ -1337,13 +1396,6 @@
       "empty": "No messages here yet."
     }
   },
-  "composerState": {
-    "label": "What the session is doing",
-    "idle": "idle at prompt",
-    "working": "working",
-    "waiting": "waiting on you",
-    "unknown": "unknown"
-  },
   "sentHistory": {
     "title": "Sent from this device",
     "control": "History",
@@ -1390,6 +1442,9 @@
     "label": "Actions",
     "more": "More",
     "actions": "actions"
+  },
+  "toolbar": {
+    "overflowRegionLabel": "Additional toolbar controls"
   },
   "playbackMode": {
     "heavy": "Heavy",
@@ -1449,6 +1504,29 @@
     "recoveringUnknown": "Recovering sessions…",
     "view": "View"
   },
+  "sessionAttention": {
+    "queueTitle": "Attention",
+    "queueBadgeAria": "Open attention inbox; {{count}} items, {{sessions}} sessions and {{approvals}} approvals",
+    "closeQueue": "Close attention inbox",
+    "allAttention": "All attention",
+    "searchPlaceholder": "Search attention…",
+    "sessionsTitle": "Sessions that need attention ({{count}})",
+    "machineSessionsTitle": "Agent sessions on this machine",
+    "machineSessionsEmpty": "No active sessions on this machine.",
+    "openSession": "Open session",
+    "promptLabel": "Pending prompt",
+    "promptUnavailable": "The agent is waiting, but prompt details are unavailable.",
+    "sourceLabel": "Activity source: {{source}} · {{harness}}",
+    "unreadReplies": "{{count}} unread replies",
+    "unreadReplies_one": "1 unread reply",
+    "manualUnread": "Marked unread",
+    "emptyQueue": "No sessions need attention.",
+    "needsYou": "Needs you",
+    "done": "Done",
+    "working": "Working",
+    "idle": "Idle",
+    "unknown": "Unknown"
+  },
   "sessionSidebar": {
     "archive": "Archive",
     "archiveBack": "Back to sessions",
@@ -1486,6 +1564,13 @@
   "settings": {
     "closeAriaLabel": "Close settings",
     "eyebrow": "Settings",
+    "groups": {
+      "account": "Account & notifications",
+      "connections": "Connections",
+      "interaction": "Input & voice",
+      "workflows": "Workflows",
+      "workspace": "Workspace"
+    },
     "integrationsSection": {
       "description": "Accounts, coding agents and the other apps Aquila relies on.",
       "eyebrow": "Providers",
@@ -1576,7 +1661,7 @@
       "useGovernedLaunch": "Use governed launch"
     },
     "sidebarAria": "Settings sections",
-    "tabHandoffRules": "Suggestions",
+    "tabHandoffRules": "Handoff rules",
     "tabTemplates": "Templates",
     "tabs": {
       "account": {
@@ -1588,6 +1673,11 @@
         "description": "Computers you can run terminals on, and the screens this console is open from.",
         "label": "Devices",
         "shortLabel": "Devices"
+      },
+      "deployments": {
+        "description": "Review staging profiles and deployment status.",
+        "label": "Deployments",
+        "shortLabel": "Deployments"
       },
       "integrations": {
         "description": "Connected services and provider configuration.",
@@ -2284,7 +2374,24 @@
     "launchChooseAgent": "Choose an agent this machine can start.",
     "launchModelLoading": "Checking available models…",
     "launchModelBlocked": "This model is paused while the model list is out of date. Choose another model or refresh the list.",
-    "launchBillingBlocked": "A business account with available credits is required for this model."
+    "launchBillingBlocked": "A business account with available credits is required for this model.",
+    "privacyConsent": {
+      "title": "Confidential data sharing",
+      "description": "Provider selection and saved keys do not grant permission. If you allow a remote source, confidential prompts and relevant session or workspace context may leave this device for that source and follow its data policies. Secret material remains local-only.",
+      "source": "Remote source",
+      "ownKey": "Your configured OpenRouter account",
+      "credits": "Vrooli AI credits",
+      "allow": "Allow confidential data for {{source}}",
+      "saving": "Saving…",
+      "receiptActive": "A consent receipt is active for this browser tab.",
+      "receiptInactive": "No consent receipt is active in this browser tab.",
+      "activeGrants": "Active remote consent grants",
+      "allowedUntil": "Allowed for {{source}} until {{date}}.",
+      "revoke": "Revoke",
+      "loadError": "Unable to load consent status.",
+      "saveError": "Unable to save consent.",
+      "revokeError": "Unable to revoke consent."
+    }
   },
   "terminalPane": {
     "inputRejected": "That input was rejected — it never reached the terminal.",
@@ -2350,7 +2457,12 @@
     "settingsTitle": "Settings",
     "switchToMessagesTitle": "Switch to messages view",
     "switchToTerminalTitle": "Switch to terminal view",
-    "tagline": "Browser terminal with PTY-backed sessions"
+    "tagline": "Browser terminal with PTY-backed sessions",
+    "browserDevicesLoading": "Loading Browser & devices…",
+    "backToWorkspace": "Back to workspace",
+    "filePreviewLoading": "Opening file preview…",
+    "filePreviewLabel": "File preview",
+    "terminalViewControls": "Terminal view controls"
   },
   "workspaceMinimap": {
     "scrollPosition": "Scroll position"
@@ -2386,6 +2498,368 @@
   "fileViewerActions": {
     "handOff": "Hand off",
     "handOffTitle": "Hand this file to another session",
-    "run": "Run"
+    "run": "Run",
+    "closePreview": "Close preview"
+  },
+  "workspaceTargetPicker": {
+    "title": {
+      "physical": "Connect a device",
+      "emulator": "Start an emulator",
+      "machine": "Connect to a machine",
+      "browserProfiles": "Saved browser profiles",
+      "add": "Add or connect",
+      "switch": "Switch target",
+      "targets": "Browser & devices"
+    },
+    "kind": {
+      "browser": "Browser",
+      "physicalDevice": "Physical device",
+      "tv": "TV",
+      "emulator": "Emulator",
+      "machine": "Machine"
+    },
+    "status": {
+      "activeRun": "Active run",
+      "offline": "Offline",
+      "releasing": "Releasing control",
+      "agentDriving": "Agent driving",
+      "agentDrivingNamed": "{{name}} is driving",
+      "agentHasControl": "Agent has control",
+      "anotherViewer": "Another viewer has control",
+      "youHaveControl": "You have control",
+      "browserUnavailable": "Browser unavailable",
+      "deviceUnavailable": "Device unavailable",
+      "tapToControl": "Tap to control",
+      "inUse": "In use",
+      "standby": "Standby",
+      "screenOff": "Screen off",
+      "locked": "Locked",
+      "ready": "Ready",
+      "connected": "Connected"
+    },
+    "empty": {
+      "targets": "No targets available."
+    },
+    "targetGuide": "A target is a browser or device you can open here. The status shows who can send input: an agent may be driving, another person may be using it, or you can take control. Control is a temporary lease; release it when you are done.",
+    "emptyState": {
+      "errorTitle": "Target unavailable",
+      "loadingTitle": "Opening your workspace",
+      "conversationTitle": "No target is open for this conversation",
+      "workspaceTitle": "Nothing open yet",
+      "checkingShared": "Checking for a shared browser or device…",
+      "checkingBrowser": "Opening your browser…",
+      "conversationDescription": "Choose a browser or device to view here. Your conversation stays available while you switch targets.",
+      "workspaceDescription": "Open a browser or connect a device to view its screen here.",
+      "browse": "Browse targets",
+      "retryShared": "Check shared target again",
+      "retryBrowser": "Retry opening browser"
+    },
+    "attachment": {
+      "activeRun": "Attached to",
+      "shared": "Shared with"
+    },
+    "browserProfiles": {
+      "intro": "Start a separate browser with a copy of a profile saved by Browser Automation Studio for this workspace.",
+      "empty": "Open a browser first to create a profile.",
+      "listLabel": "Browser profiles",
+      "openCopy": "Open a copy of this profile"
+    },
+    "add": {
+      "listLabel": "Add a target",
+      "newBrowser": "New browser",
+      "newBrowserDescription": "Open a separate browser with a fresh profile.",
+      "savedProfile": "Use a saved browser profile",
+      "savedProfileDescription": "Start with a profile from this workspace.",
+      "physicalDescription": "Find or reconnect a physical Android device.",
+      "emulatorDescription": "Choose a configured virtual Android device.",
+      "machineDescription": "Open the desktop of a paired computer."
+    },
+    "action": {
+      "refresh": "Refresh targets",
+      "backToTargets": "Back to targets",
+      "closePicker": "Close target picker",
+      "targetsLabel": "Targets",
+      "back": "Back",
+      "retry": "Retry",
+      "open": "Open",
+      "check": "Check",
+      "checkAgain": "Check again",
+      "reconnect": "Reconnect",
+      "start": "Start"
+    },
+    "loading": {
+      "more": "Checking for more targets…",
+      "initial": "Finding your targets…",
+      "browserProfiles": "Loading profiles…",
+      "connecting": "Connecting to {{name}}…",
+      "checkingAndroid": "Checking Device Control for Android devices…",
+      "emulatorProfiles": "Loading emulator profiles…",
+      "waitingForEmulator": "Waiting for {{name}} to boot…",
+      "machines": "Loading paired machines…"
+    },
+    "physical": {
+      "discoveryFailed": "Device Control could not scan for new Android devices.",
+      "knownDevicesAvailable": "You can still try a known device below.",
+      "empty": "No physical Android devices found.",
+      "listLabel": "Physical Android devices",
+      "checkConnection": "Check connection",
+      "approvalNeeded": "Debugging approval needed",
+      "setupTitle": "Set up a new Android device",
+      "setupStep1": "Turn on USB debugging in Android Developer options.",
+      "setupStep2": "Plug the phone into the Device Control host with a data cable. Select File transfer if Android asks.",
+      "setupStep3": "Unlock the phone and approve the debugging prompt for that host, then check for devices.",
+      "checkForDevices": "Check for devices"
+    },
+    "emulator": {
+      "empty": "Device Control has no configured Android emulators.",
+      "listLabel": "Emulator profiles"
+    },
+    "machines": {
+      "refreshFailed": "Could not refresh paired machines.",
+      "empty": "No paired machines with a linked desktop. Add a machine in Settings → Devices.",
+      "listLabel": "Paired machines",
+      "reachabilityUnknown": "Reachability unknown"
+    }
+  },
+  "workspaceTargetHeader": {
+    "hideSidebar": "Hide sessions sidebar",
+    "showSidebar": "Show sessions sidebar",
+    "back": "Back to workspace",
+    "chooseTarget": "Choose a target",
+    "working": "Working",
+    "options": "Target options"
+  },
+  "workspaceTargetCommand": {
+    "pageBack": "Page back",
+    "forward": "Forward",
+    "reloadPage": "Reload page",
+    "takeControl": "Take control",
+    "agentActivity": "Agent activity",
+    "shareWithName": "Share with {{name}}",
+    "returnToName": "Return to {{name}}",
+    "returnToAgent": "Return to agent",
+    "retryBrowserView": "Retry browser view",
+    "desktopView": "Desktop view",
+    "fitToPhone": "Fit to phone",
+    "inspectLive": "Inspect Live",
+    "releaseControl": "Release control",
+    "messages": "Messages",
+    "terminal": "Terminal",
+    "attachedTo": "Attached to {{name}}",
+    "sharedWith": "Shared with {{name}}",
+    "copiedTargetID": "Copied target ID",
+    "copyTargetID": "Copy target ID",
+    "browserKeyboard": "Browser keyboard",
+    "hideBrowserKeyboard": "Hide browser keyboard"
+  },
+  "workspaceBrowserNavigation": {
+    "form": "Browser navigation",
+    "url": "Browser URL",
+    "browserAddress": "Browser address",
+    "enterAddress": "Enter a website address",
+    "go": "Go to website",
+    "reload": "Reload",
+    "history": "Page history",
+    "back": "Back",
+    "pageBack": "Page back",
+    "opening": "Opening website…",
+    "openTitle": "Open a website",
+    "starting": "Starting your browser. You can enter an address now.",
+    "driverCanOpen": "The current driver can open a website.",
+    "getStarted": "Enter a web address to get started.",
+    "savedProfiles": "Saved profiles",
+    "browseTargets": "Browse targets"
+  },
+  "workspaceTargetError": {
+    "browserUnavailable": "Browser unavailable.",
+    "browserTargetsUnavailable": "Browser targets are unavailable.",
+    "deviceTargetsUnavailable": "Device targets are unavailable.",
+    "runBrowserUnavailable": "The run browser is no longer available.",
+    "browserControlNotReturned": "Browser control has not been returned to the run. Try again.",
+    "controlChanged": "Control changed. Claim it again to continue.",
+    "controlExpired": "Control expired.",
+    "browserControlExpired": "Browser control expired. Claim it again to continue.",
+    "browserProfilesUnavailable": "Could not load browser profiles. Try again.",
+    "copyTargetFailed": "Could not copy the target ID.",
+    "browserFramesUnavailable": "Live frames are unavailable. Reconnect to the browser.",
+    "physicalDiscoveryFailed": "Device Control could not check for Android devices. Check again to retry.",
+    "androidApprovalRequired": "Unlock Android and approve the debugging prompt, then check again.",
+    "deviceStillOffline": "This device is still offline. Check its USB or wireless connection and try again.",
+    "emulatorProfilesUnavailable": "Emulator profiles are unavailable. Try loading them again.",
+    "emulatorStarting": "Device Control is still starting the emulator. Open this list again to check its progress.",
+    "emulatorProfileUnavailable": "This emulator profile is no longer available. Go back and check the list again.",
+    "emulatorBusy": "An emulator is already starting. Wait a moment, then try again.",
+    "emulatorNotReady": "The emulator did not become ready. You can retry from this list.",
+    "targetProviderMismatch": "The target provider returned a different target.",
+    "invalidAndroidStreamGeometry": "Android returned a screen frame with invalid dimensions.",
+    "invalidAndroidDiscoveryResponse": "Device Control returned an invalid Android device list.",
+    "androidDeviceUnavailable": "This Android device is no longer available. Check for devices again.",
+    "androidReconnectFailed": "Device Control could not reconnect this device. Check its USB or wireless connection and try again.",
+    "androidDifferentDevice": "Device Control returned a different device. Check for devices again.",
+    "androidEmulatorNotReady": "Device Control has not confirmed that this emulator is ready.",
+    "controlNotConfirmed": "The provider did not confirm control.",
+    "agentHandoffNotConfirmed": "The {{provider}} provider did not confirm the agent handoff.",
+    "browserOpenSiteBeforeSharing": "Open a website in this browser before sharing it with this Codex turn.",
+    "conversationNoActiveRun": "This conversation has no active run authorized for {{provider}} control.",
+    "browserCouldNotOpenAddress": "The browser could not open your address. Check its connection or take control and try again.",
+    "browserViewNotConfirmed": "The browser did not confirm the requested view.",
+    "deviceDifferentReturned": "Device Control returned a different device.",
+    "deviceAwakeUnlockNotVerified": "Device Control could not verify an awake, unlocked screen. Check the device and try again.",
+    "emulatorDifferentReturned": "Device Control returned a different emulator.",
+    "deviceControlExpired": "Device control expired. Claim it again to continue."
+  },
+  "targetScreenshotHistory": {
+    "action": {
+      "agentConnected": "Agent connected",
+      "navigation": "Navigation",
+      "click": "Click",
+      "textEntry": "Text entry",
+      "scroll": "Scroll",
+      "tap": "Tap",
+      "screenshot": "Screenshot"
+    },
+    "actor": {
+      "agentRun": "Agent run {{id}}",
+      "agent": "Agent"
+    },
+    "timeUnknown": "Time unknown",
+    "status": {
+      "withheld": "Withheld",
+      "unavailable": "Unavailable",
+      "locked": "Locked"
+    },
+    "live": "Live",
+    "liveWithStatus": "Live · {{status}}",
+    "lastCapture": "Last capture",
+    "empty": {
+      "historyUnavailable": "Screenshot history is unavailable.",
+      "agentScreenshots": "Screenshots appear here when an agent works on this target.",
+      "loading": "Loading screenshots…",
+      "chooseToReview": "Choose a screenshot to review."
+    },
+    "error": {
+      "screenshotUnavailable": "This screenshot is unavailable.",
+      "screenshotCouldNotOpen": "This screenshot could not be opened.",
+      "screenshotCouldNotDisplay": "This screenshot could not be displayed.",
+      "expired": "This screenshot has expired.",
+      "loadingScreenshot": "Loading screenshot…",
+      "withheldByPolicy": "This screenshot was withheld by the capture policy.",
+      "selectedExpired": "Selected screenshot expired"
+    },
+    "review": {
+      "figure": "Screenshot review",
+      "title": "Reviewing screenshot",
+      "readOnly": "Read-only",
+      "runID": "Run ID",
+      "openSourceConversation": "Open source conversation",
+      "fitImage": "Fit image",
+      "zoomImage": "Zoom image",
+      "zoomedScrollRegion": "Zoomed screenshot, scroll to inspect",
+      "savedTargetScreen": "Saved target screen"
+    },
+    "timeline": "Screenshot timeline",
+    "jumpToTurn": "Jump to turn",
+    "reviewActivity": "Review agent activity",
+    "savedScreenshots": "Saved screenshots, oldest to newest",
+    "activityUnavailable": "Activity updates are temporarily unavailable.",
+    "title": "Agent activity",
+    "close": "Close agent activity"
+  },
+  "workspaceSurface": {
+    "state": {
+      "loading": "Loading",
+      "ready": "Ready",
+      "observe": "Observe",
+      "controlling": "Controlling",
+      "permission-blocked": "Blocked",
+      "offline": "Offline",
+      "revoked": "Revoked",
+      "choosing": "Choose target",
+      "unsupported": "Unsupported",
+      "reconnecting": "Reconnecting",
+      "failed": "Failed",
+      "closed": "Closed"
+    },
+    "announcement": {
+      "loading": "Surface is loading or connecting. Content will appear when ready.",
+      "ready": "Surface is ready.",
+      "observe": "Observe mode. Changes are not being sent to the remote surface.",
+      "controlling": "Control is active for this surface.",
+      "permission-blocked": "Access is blocked by this surface's permission.",
+      "offline": "The surface is offline.",
+      "revoked": "Access to this surface was revoked. Close and reopen it to check whether access is available.",
+      "choosing": "Choose an item to continue. The preview is waiting for a selection.",
+      "unsupported": "This preview format is not supported.",
+      "reconnecting": "The connection was lost. Reconnect is available if the owner is still online.",
+      "failed": "The surface connection failed. Review the message and retry if available.",
+      "closed": "Surface is closed."
+    },
+    "transportStatistics": "transport statistics",
+    "connectionDetails": "Connection details"
+  },
+  "nativeDeviceWorkspace": {
+    "liveDevice": "Live device",
+    "liveFrame": "Live device frame",
+    "navigation": "Android navigation",
+    "back": "Android Back",
+    "home": "Android Home",
+    "releaseControl": "Release control",
+    "inputRejected": "The device rejected the input.",
+    "status": {
+      "emulatorOffline": "Emulator offline. Start its profile to resume Live.",
+      "approveDebugging": "Approve the debugging prompt on Android, then check again.",
+      "deviceOffline": "Device offline. Reconnect it to Device Control to resume.",
+      "tvStandby": "TV connected. In standby.",
+      "deviceScreenOff": "Device connected. Screen is off.",
+      "wakeDeviceToContinue": "Device connected. Wake its screen to continue.",
+      "androidLocked": "Android is locked.",
+      "unlockToResume": "Android is locked. Unlock the device to resume Live.",
+      "liveUnavailable": "Live screen unavailable.",
+      "openingLive": "Opening the live device screen…"
+    },
+    "action": {
+      "preparingDevice": "Preparing device…",
+      "wakeUnlock": "Wake and unlock",
+      "wakeTV": "Wake TV",
+      "wakeDevice": "Wake device",
+      "unlockDevice": "Unlock device",
+      "startEmulator": "Start an emulator",
+      "wakeEmulator": "Wake emulator",
+      "reconnectEmulator": "Reconnect emulator",
+      "reconnectDevice": "Reconnect device",
+      "retryLiveView": "Retry live view",
+      "checkDevice": "Check device"
+    }
+  },
+  "liveScreenInspection": {
+    "title": "Inspect Live",
+    "closeInspection": "Close inspection",
+    "readOnly": "Read-only",
+    "zoomOut": "Zoom out",
+    "zoomIn": "Zoom in",
+    "fit": "Fit",
+    "fitScreen": "Fit screen",
+    "panLiveScreen": "Pan live screen",
+    "magnifiedLiveFrame": "Magnified live frame",
+    "unavailable": "Live screen unavailable."
+  },
+  "privateBrowserLaunch": {
+    "title": "Private browser sessions",
+    "creatingLink": "Creating link…",
+    "openInBrowser": "Open {{target}} in your browser",
+    "linkExpiry": "Use this link within two minutes.",
+    "createFailed": "Unable to create a private link. Check that the scenario is running on this device."
+  },
+  "desktopViewport": {
+    "selectedDisplay": "Selected desktop display",
+    "magnifiedArea": "Magnified desktop area",
+    "viewControls": "Desktop view controls",
+    "zoomLevel": "Desktop zoom level",
+    "panView": "Pan desktop view",
+    "trackpad": "Trackpad",
+    "trackpadInstructions": "Drag to move · Tap to click · Two fingers to scroll · Hold to right-click",
+    "fit": "Fit",
+    "fill": "Fill",
+    "actualSize": "100%"
   }
 }

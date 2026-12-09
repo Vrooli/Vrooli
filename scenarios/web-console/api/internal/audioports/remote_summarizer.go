@@ -55,6 +55,9 @@ type SummarizeInput struct {
 	Level          string // "light" | "moderate" | "heavy"
 	Model          string // optional override
 	TimeoutSeconds int
+	// LocalOnly pins a speculative request to the declared local summarize role
+	// and prevents consumer credentials from entering the request.
+	LocalOnly bool
 }
 
 // SummarizeOutput is the response shape callers care about. Provider trace
@@ -92,7 +95,9 @@ func (r *RemoteSummarizer) Summarize(ctx context.Context, in SummarizeInput) (Su
 		Model:          in.Model,
 		TimeoutSeconds: int32(in.TimeoutSeconds),
 	})
-	if r.Credentials != nil {
+	if in.LocalOnly {
+		req.Msg.LocalModelRole = "summarize.audio_tools"
+	} else if r.Credentials != nil {
 		req = audiotools.AttachCredentials(req, r.Credentials(ctx))
 	}
 	resp, err := r.Client.Clients().Summarize.Summarize(ctx, req)
@@ -114,4 +119,16 @@ func (r *RemoteSummarizer) Summarize(ctx context.Context, in SummarizeInput) (Su
 		ModelID:      resp.Msg.ModelId,
 		Latency:      time.Duration(resp.Msg.LatencyMs) * time.Millisecond,
 	}, nil
+}
+
+// AllowsPreparedLocal reports whether the current demand has a credential
+// route that must take precedence over a speculative local result. The
+// caller still invokes Summarize for paid requests, preserving one standard
+// provider-selection path.
+func (r *RemoteSummarizer) AllowsPreparedLocal(ctx context.Context) bool {
+	if r == nil || r.Credentials == nil {
+		return true
+	}
+	creds := r.Credentials(ctx)
+	return creds.BYOKKey == "" && creds.LPBSToken == ""
 }

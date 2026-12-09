@@ -18,7 +18,7 @@ import (
 	"web-console/cli/internal/support"
 )
 
-var namedVariablePattern = regexp.MustCompile(`\{\{([a-z][a-z0-9_]*)\}\}`)
+var namedVariablePattern = regexp.MustCompile(`\{\{([a-z][a-z0-9_]*)(?:\|([^{}\r\n]+))?\}\}`)
 
 type handlers struct {
 	core *cliapp.ScenarioApp

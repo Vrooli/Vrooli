@@ -188,6 +188,8 @@
     "lastYear": "السنة الماضية",
     "messageCount": "{{count}} رسالة",
     "messageCount_one": "رسالة واحدة",
+    "messageKind": "رسالة",
+    "indexedKind": "مفهرس",
     "nativeTimeFilterNotice": "تُستبعد رسائل الأرشيف الأصلي التي لا تحتوي على طابع زمني للمصدر من النتائج المصفاة حسب التاريخ.",
     "myMessages": "رسائلي",
     "noResults": "لا توجد رسائل مؤرشفة تطابق عوامل التصفية.",
@@ -420,6 +422,9 @@
     "into": "إلى {{name}}",
     "noGroupHint": "تبقى بمفردها",
     "noGroupsYet": "لا توجد مجموعات بعد — سمِّ واحدة أدناه.",
+    "needsYouCount": "بحاجة إليك: {{count}}",
+    "doneCount": "مكتملة: {{count}}",
+    "unreadCount": "غير مقروءة: {{count}}",
     "sessionCount": "{{count}} جلسات",
     "sessionCount_one": "جلسة واحدة",
     "ungroupNote": "إغلاق المجموعة يلغي تجميع جلساتها. لا يغلقها أبدًا، ويمكن التراجع عنه.",
@@ -550,6 +555,58 @@
     },
     "groups": {
       "accounts": "الحسابات"
+    },
+    "googleSetup": {
+      "connectGoogle": "ربط حساب Google",
+      "title": "ربط حساب Google",
+      "intro": "احفظ ملف عميل Google، واختر الأذونات المطلوبة، ثم حدّد الحساب الذي يتحقق منه Google.",
+      "close": "إغلاق الإعداد",
+      "progress": "خطوات ربط Google",
+      "stepProfile": "ملف العميل",
+      "stepConsent": "موافقة Google",
+      "stepChoose": "اختيار الحساب",
+      "profileID": "اسم الملف",
+      "clientKind": "نوع عميل Google",
+      "webClient": "تطبيق ويب",
+      "desktopClient": "تطبيق سطح مكتب",
+      "clientID": "معرّف عميل Google",
+      "redirectURI": "عنوان إعادة التوجيه المعتمد",
+      "loadProfile": "تحميل الملف",
+      "loadingProfile": "جارٍ التحميل…",
+      "saveProfile": "حفظ الملف",
+      "savingProfile": "جارٍ الحفظ…",
+      "profileHint": "استخدم عنوان إعادة التوجيه المسجّل تمامًا في عميل OAuth على Google Cloud. تُحفظ بيانات الملف في Integration Hub.",
+      "profileLoaded": "تم تحميل الملف.",
+      "profileSaved": "تم حفظ الملف.",
+      "profileMissing": "لا يوجد ملف بهذا الاسم. أدخل بيانات العميل واحفظها.",
+      "identityError": "سجّل الدخول بحساب المالك الذي تم التحقق منه لإدارة اتصالات Google.",
+      "requestError": "تعذّر إكمال إعداد Google. تحقّق من الملف وبيانات الاعتماد ثم حاول مرة أخرى.",
+      "secretInstruction": "يحتاج عميل الويب إلى حفظ سره في مخزن بيانات الاعتماد. شغّل هذا الأمر ثم أدخل السر عبر الإدخال الآمن؛ لن يظهر السر هنا:",
+      "profileSummary": "الملف {{id}} · {{client}}",
+      "requestedPermissions": "طلب أذونات Gmail الإضافية التالية",
+      "consentSend": "السماح لـ Vrooli Mail بإرسال رسائل Gmail",
+      "consentModify": "السماح لـ Vrooli Mail بتنظيم رسائل Gmail",
+      "reauthorize": "طلب عرض الموافقة مجددًا لهذا الحساب من Google",
+      "startAuthorization": "إعداد موافقة Google",
+      "startingAuthorization": "جارٍ الإعداد…",
+      "afterConsent": "التالي",
+      "afterConsentHint": "يتحقق Google من الحساب. بعد العودة، اختر الحساب الذي تريد ربطه.",
+      "continueGoogle": "المتابعة إلى Google",
+      "attemptExpires": "تنتهي صلاحية رابط الموافقة عند {{time}}.",
+      "checkCandidates": "التحقق من الحسابات المعتمدة",
+      "checkingCandidates": "جارٍ التحقق…",
+      "noCandidates": "لا يوجد حساب جاهز للاختيار بعد. أكمل خطوة Google، ثم عد إلى هنا وتحقق مجددًا.",
+      "chooseAccount": "اختر الحساب المراد ربطه",
+      "chooseAccountHint": "يؤدي الاختيار إلى إنشاء اتصال. ولا يبدأ مزامنة البريد أو يوافق على الإرسال.",
+      "candidateSelected": "تم الربط",
+      "connectAccount": "ربط هذا الحساب",
+      "connectingAccount": "جارٍ الربط…",
+      "moreCandidates": "تحميل مزيد من الحسابات",
+      "mailSeparate": "تظل مزامنة البريد وإذن الإرسال والموافقة على كل رسالة إعدادات منفصلة.",
+      "changeProfile": "تغيير الملف",
+      "unsafeAuthorizationURL": "أعاد Integration Hub رابط موافقة Google غير متوقع. لم يتم فتحه.",
+      "authorizationStarted": "موافقة Google جاهزة. افتح الرابط، وأكمل خطوة المزوّد، ثم تحقق من الحسابات.",
+      "accountConnected": "تم ربط الحساب. يظل إعداد البريد منفصلًا."
     },
     "facts": {
       "id": "المعرّف",
@@ -1200,6 +1257,8 @@
   },
   "messagesPane": {
     "restoreFailed": "تعذّر استعادة موضعك",
+    "selectMessages": "تحديد الرسائل",
+    "cancelMessageSelection": "إلغاء تحديد الرسائل",
     "copyMessageTitle": "نسخ الرسالة",
     "dismissError": "إغلاق الخطأ",
     "fileNotPreviewable": "لا يمكن معاينة هذا النوع من الملفات في Aquila.",
@@ -1348,13 +1407,6 @@
       "empty": "لا توجد رسائل هنا بعد."
     }
   },
-  "composerState": {
-    "label": "ما تفعله الجلسة",
-    "idle": "خامل عند الموجّه",
-    "working": "يعمل",
-    "waiting": "بانتظارك",
-    "unknown": "غير معروف"
-  },
   "sentHistory": {
     "title": "المُرسل من هذا الجهاز",
     "control": "السجل",
@@ -1401,6 +1453,9 @@
     "label": "الإجراءات",
     "more": "المزيد",
     "actions": "إجراءات"
+  },
+  "toolbar": {
+    "overflowRegionLabel": "عناصر تحكم إضافية لشريط الأدوات"
   },
   "playbackMode": {
     "heavy": "ثقيل",
@@ -1458,6 +1513,29 @@
     "recovering": "جارٍ استعادة الجلسات… {{recovered}}/{{total}}",
     "recoveringUnknown": "جارٍ استعادة الجلسات…",
     "view": "عرض"
+  },
+  "sessionAttention": {
+    "queueTitle": "الانتباه",
+    "queueBadgeAria": "فتح صندوق الانتباه؛ {{count}} عنصرًا، {{sessions}} جلسات و{{approvals}} موافقات",
+    "closeQueue": "إغلاق صندوق الانتباه",
+    "allAttention": "كل عناصر الانتباه",
+    "searchPlaceholder": "البحث في عناصر الانتباه…",
+    "sessionsTitle": "جلسات تحتاج إلى الانتباه ({{count}})",
+    "machineSessionsTitle": "جلسات الوكلاء على هذا الجهاز",
+    "machineSessionsEmpty": "لا توجد جلسات نشطة على هذا الجهاز.",
+    "openSession": "فتح الجلسة",
+    "promptLabel": "المطالبة المعلّقة",
+    "promptUnavailable": "الوكيل ينتظر، لكن تفاصيل المطالبة غير متاحة.",
+    "sourceLabel": "مصدر النشاط: {{source}} · {{harness}}",
+    "unreadReplies": "{{count}} ردود غير مقروءة",
+    "unreadReplies_one": "رد واحد غير مقروء",
+    "manualUnread": "معلّمة كغير مقروءة",
+    "emptyQueue": "لا توجد جلسات تحتاج إلى الانتباه.",
+    "needsYou": "بحاجة إليك",
+    "done": "اكتمل",
+    "working": "يعمل",
+    "idle": "خامل",
+    "unknown": "غير معروف"
   },
   "sessionSidebar": {
     "archive": "الأرشيف",
@@ -1574,6 +1652,13 @@
   "settings": {
     "closeAriaLabel": "إغلاق الإعدادات",
     "eyebrow": "الإعدادات",
+    "groups": {
+      "account": "الحساب والتنبيهات",
+      "connections": "الاتصالات",
+      "interaction": "الإدخال الصوتي والاختصارات",
+      "workflows": "سير العمل",
+      "workspace": "مساحة العمل"
+    },
     "integrationsSection": {
       "description": "الحسابات ووكلاء البرمجة والتطبيقات الأخرى التي يعتمد عليها Aquila.",
       "eyebrow": "المزودون",
@@ -1724,7 +1809,7 @@
       "useGovernedLaunch": "Use governed launch"
     },
     "sidebarAria": "أقسام الإعدادات",
-    "tabHandoffRules": "Suggestions",
+    "tabHandoffRules": "قواعد التسليم",
     "tabTemplates": "Templates",
     "tabs": {
       "integrations": {
@@ -1781,6 +1866,11 @@
         "description": "أجهزة الكمبيوتر التي يمكنك تشغيل الطرفيات عليها والشاشات المفتوح عليها هذا التطبيق.",
         "label": "الأجهزة",
         "shortLabel": "الأجهزة"
+      },
+      "deployments": {
+        "description": "راجع ملفات تعريف التجهيز وحالة عمليات النشر.",
+        "label": "عمليات النشر",
+        "shortLabel": "عمليات النشر"
       }
     },
     "title": "الإعدادات",
@@ -2292,7 +2382,24 @@
     "launchChooseAgent": "اختر وكيلًا يمكن لهذا الجهاز تشغيله.",
     "launchModelLoading": "جارٍ التحقق من النماذج المتاحة…",
     "launchModelBlocked": "تم إيقاف هذا النموذج مؤقتًا لأن قائمة النماذج قديمة. اختر نموذجًا آخر أو حدّث القائمة.",
-    "launchBillingBlocked": "يتطلب هذا النموذج حساب أعمال لديه أرصدة متاحة."
+    "launchBillingBlocked": "يتطلب هذا النموذج حساب أعمال لديه أرصدة متاحة.",
+    "privacyConsent": {
+      "title": "مشاركة البيانات السرية",
+      "description": "اختيار المزوّد والمفاتيح المحفوظة لا يمنحان الإذن. إذا سمحتَ لمصدر بعيد، فقد تغادر المطالبات السرية والسياق المرتبط بالجلسة أو مساحة العمل هذا الجهاز إلى ذلك المصدر، وتخضع لسياسات بياناته. تبقى المواد السرية على هذا الجهاز فقط.",
+      "source": "المصدر البعيد",
+      "ownKey": "حساب OpenRouter الذي أعددته",
+      "credits": "أرصدة Vrooli AI",
+      "allow": "السماح بمشاركة البيانات السرية مع {{source}}",
+      "saving": "جارٍ الحفظ…",
+      "receiptActive": "إيصال الموافقة نشط لعلامة تبويب المتصفح هذه.",
+      "receiptInactive": "لا يوجد إيصال موافقة نشط لعلامة تبويب المتصفح هذه.",
+      "activeGrants": "موافقات مشاركة البيانات البعيدة النشطة",
+      "allowedUntil": "مسموح لـ {{source}} حتى {{date}}.",
+      "revoke": "إلغاء",
+      "loadError": "تعذر تحميل حالة الموافقة.",
+      "saveError": "تعذر حفظ الموافقة.",
+      "revokeError": "تعذر إلغاء الموافقة."
+    }
   },
   "terminalPane": {
     "inputRejected": "تم رفض هذا الإدخال — لم يصل إلى الطرفية.",
@@ -2358,7 +2465,12 @@
     "settingsTitle": "الإعدادات",
     "switchToMessagesTitle": "التبديل إلى عرض الرسائل",
     "switchToTerminalTitle": "التبديل إلى عرض الطرفية",
-    "tagline": "طرفية متصفح بجلسات مدعومة بـ PTY"
+    "tagline": "طرفية متصفح بجلسات مدعومة بـ PTY",
+    "browserDevicesLoading": "جارٍ تحميل المتصفح والأجهزة…",
+    "backToWorkspace": "العودة إلى مساحة العمل",
+    "filePreviewLoading": "جارٍ فتح معاينة الملف…",
+    "filePreviewLabel": "معاينة الملف",
+    "terminalViewControls": "عناصر التحكم في عرض الطرفية"
   },
   "workspaceMinimap": {
     "scrollPosition": "موضع التمرير"
@@ -2394,6 +2506,368 @@
   "fileViewerActions": {
     "handOff": "Hand off",
     "handOffTitle": "Hand this file to another session",
-    "run": "تشغيل"
+    "run": "تشغيل",
+    "closePreview": "إغلاق المعاينة"
+  },
+  "workspaceTargetPicker": {
+    "title": {
+      "physical": "توصيل جهاز",
+      "emulator": "بدء محاكي",
+      "machine": "الاتصال بجهاز كمبيوتر",
+      "browserProfiles": "ملفات المتصفح المحفوظة",
+      "add": "إضافة أو توصيل",
+      "switch": "تبديل الهدف",
+      "targets": "المتصفح والأجهزة"
+    },
+    "kind": {
+      "browser": "متصفح",
+      "physicalDevice": "جهاز فعلي",
+      "tv": "تلفاز",
+      "emulator": "محاكي",
+      "machine": "جهاز كمبيوتر"
+    },
+    "status": {
+      "activeRun": "تشغيل نشط",
+      "offline": "غير متصل",
+      "releasing": "جارٍ تحرير التحكم",
+      "agentDriving": "الوكيل يتحكم",
+      "agentDrivingNamed": "يتحكم {{name}}",
+      "agentHasControl": "الوكيل لديه التحكم",
+      "anotherViewer": "مشاهد آخر لديه التحكم",
+      "youHaveControl": "لديك التحكم",
+      "browserUnavailable": "المتصفح غير متاح",
+      "deviceUnavailable": "الجهاز غير متاح",
+      "tapToControl": "المس للتحكم",
+      "inUse": "قيد الاستخدام",
+      "standby": "وضع الاستعداد",
+      "screenOff": "الشاشة مطفأة",
+      "locked": "مقفل",
+      "ready": "جاهز",
+      "connected": "متصل"
+    },
+    "empty": {
+      "targets": "لا توجد أهداف متاحة."
+    },
+    "targetGuide": "الهدف هو متصفح أو جهاز يمكنك فتحه هنا. توضح الحالة من يمكنه إرسال الإدخال: قد يتحكم الوكيل، أو يستخدمه شخص آخر، أو يمكنك تولي التحكم. التحكم مؤقت؛ حرره عند الانتهاء.",
+    "emptyState": {
+      "errorTitle": "الهدف غير متاح",
+      "loadingTitle": "جارٍ فتح مساحة العمل",
+      "conversationTitle": "لا يوجد هدف مفتوح لهذه المحادثة",
+      "workspaceTitle": "لا يوجد شيء مفتوح بعد",
+      "checkingShared": "جارٍ البحث عن متصفح أو جهاز مشترك…",
+      "checkingBrowser": "جارٍ فتح متصفحك…",
+      "conversationDescription": "اختر متصفحًا أو جهازًا لعرضه هنا. تظل محادثتك متاحة أثناء تبديل الأهداف.",
+      "workspaceDescription": "افتح متصفحًا أو صِل جهازًا لعرض شاشته هنا.",
+      "browse": "استعراض الأهداف",
+      "retryShared": "التحقق من الهدف المشترك مجددًا",
+      "retryBrowser": "إعادة محاولة فتح المتصفح"
+    },
+    "attachment": {
+      "activeRun": "مرفق بـ",
+      "shared": "تمت مشاركته مع"
+    },
+    "browserProfiles": {
+      "intro": "ابدأ متصفحًا منفصلًا بنسخة من ملف تعريف محفوظ في استوديو أتمتة المتصفح لمساحة العمل هذه.",
+      "empty": "افتح متصفحًا أولًا لإنشاء ملف تعريف.",
+      "listLabel": "ملفات المتصفح",
+      "openCopy": "افتح نسخة من ملف التعريف هذا"
+    },
+    "add": {
+      "listLabel": "إضافة هدف",
+      "newBrowser": "متصفح جديد",
+      "newBrowserDescription": "افتح متصفحًا منفصلًا بملف تعريف جديد.",
+      "savedProfile": "استخدام ملف تعريف محفوظ",
+      "savedProfileDescription": "ابدأ بملف تعريف من مساحة العمل هذه.",
+      "physicalDescription": "ابحث عن جهاز Android فعلي أو أعد توصيله.",
+      "emulatorDescription": "اختر جهاز Android افتراضيًا مُعدًا.",
+      "machineDescription": "افتح سطح مكتب كمبيوتر مقترن."
+    },
+    "action": {
+      "refresh": "تحديث الأهداف",
+      "backToTargets": "العودة إلى الأهداف",
+      "closePicker": "إغلاق محدد الهدف",
+      "targetsLabel": "الأهداف",
+      "back": "رجوع",
+      "retry": "إعادة المحاولة",
+      "open": "فتح",
+      "check": "تحقق",
+      "checkAgain": "تحقق مجددًا",
+      "reconnect": "إعادة الاتصال",
+      "start": "بدء"
+    },
+    "loading": {
+      "more": "جارٍ البحث عن مزيد من الأهداف…",
+      "initial": "جارٍ البحث عن أهدافك…",
+      "browserProfiles": "جارٍ تحميل الملفات…",
+      "connecting": "جارٍ الاتصال بـ {{name}}…",
+      "checkingAndroid": "جارٍ فحص الأجهزة عبر Device Control…",
+      "emulatorProfiles": "جارٍ تحميل ملفات المحاكيات…",
+      "waitingForEmulator": "بانتظار بدء {{name}}…",
+      "machines": "جارٍ تحميل الأجهزة المقترنة…"
+    },
+    "physical": {
+      "discoveryFailed": "تعذر على Device Control البحث عن أجهزة Android جديدة.",
+      "knownDevicesAvailable": "يمكنك تجربة جهاز معروف أدناه.",
+      "empty": "لم يتم العثور على أجهزة Android فعلية.",
+      "listLabel": "أجهزة Android الفعلية",
+      "checkConnection": "تحقق من الاتصال",
+      "approvalNeeded": "مطلوب قبول تصحيح الأخطاء",
+      "setupTitle": "إعداد جهاز Android جديد",
+      "setupStep1": "فعّل تصحيح أخطاء USB في خيارات المطوّر على Android.",
+      "setupStep2": "صِل الهاتف بمضيف Device Control باستخدام كابل بيانات. اختر نقل الملفات إذا طلب Android ذلك.",
+      "setupStep3": "افتح قفل الهاتف واقبل طلب تصحيح الأخطاء لهذا المضيف، ثم ابحث عن الأجهزة.",
+      "checkForDevices": "البحث عن أجهزة"
+    },
+    "emulator": {
+      "empty": "لا توجد محاكيات Android مُعدة في Device Control.",
+      "listLabel": "ملفات المحاكيات"
+    },
+    "machines": {
+      "refreshFailed": "تعذر تحديث الأجهزة المقترنة.",
+      "empty": "لا توجد أجهزة مقترنة بسطح مكتب مرتبط. أضف جهازًا من الإعدادات ← الأجهزة.",
+      "listLabel": "الأجهزة المقترنة",
+      "reachabilityUnknown": "إمكانية الوصول غير معروفة"
+    }
+  },
+  "workspaceTargetHeader": {
+    "hideSidebar": "إخفاء الشريط الجانبي للجلسات",
+    "showSidebar": "إظهار الشريط الجانبي للجلسات",
+    "back": "العودة إلى مساحة العمل",
+    "chooseTarget": "اختر هدفًا",
+    "working": "جارٍ العمل",
+    "options": "خيارات الهدف"
+  },
+  "workspaceTargetCommand": {
+    "pageBack": "الصفحة السابقة",
+    "forward": "الصفحة التالية",
+    "reloadPage": "إعادة تحميل الصفحة",
+    "takeControl": "تولي التحكم",
+    "agentActivity": "نشاط الوكيل",
+    "shareWithName": "مشاركة مع {{name}}",
+    "returnToName": "إعادة التحكم إلى {{name}}",
+    "returnToAgent": "إعادة التحكم إلى الوكيل",
+    "retryBrowserView": "إعادة محاولة عرض المتصفح",
+    "desktopView": "عرض سطح المكتب",
+    "fitToPhone": "ملاءمة للهاتف",
+    "inspectLive": "فحص الشاشة المباشرة",
+    "releaseControl": "تحرير التحكم",
+    "messages": "الرسائل",
+    "terminal": "الطرفية",
+    "attachedTo": "مرتبط بـ {{name}}",
+    "sharedWith": "تمت مشاركته مع {{name}}",
+    "copiedTargetID": "تم نسخ معرّف الهدف",
+    "copyTargetID": "نسخ معرّف الهدف",
+    "browserKeyboard": "لوحة مفاتيح المتصفح",
+    "hideBrowserKeyboard": "إخفاء لوحة مفاتيح المتصفح"
+  },
+  "workspaceBrowserNavigation": {
+    "form": "التنقل في المتصفح",
+    "url": "عنوان URL للمتصفح",
+    "browserAddress": "عنوان المتصفح",
+    "enterAddress": "أدخل عنوان موقع ويب",
+    "go": "الانتقال إلى الموقع",
+    "reload": "إعادة تحميل",
+    "history": "سجل الصفحات",
+    "back": "رجوع",
+    "pageBack": "الصفحة السابقة",
+    "opening": "جارٍ فتح الموقع…",
+    "openTitle": "افتح موقعًا",
+    "starting": "جارٍ بدء المتصفح. يمكنك إدخال عنوان الآن.",
+    "driverCanOpen": "يمكن للمتحكم الحالي فتح موقع ويب.",
+    "getStarted": "أدخل عنوان موقع ويب للبدء.",
+    "savedProfiles": "الملفات المحفوظة",
+    "browseTargets": "استعراض الأهداف"
+  },
+  "workspaceTargetError": {
+    "browserUnavailable": "المتصفح غير متاح.",
+    "browserTargetsUnavailable": "أهداف المتصفح غير متاحة.",
+    "deviceTargetsUnavailable": "أهداف الأجهزة غير متاحة.",
+    "runBrowserUnavailable": "لم يعد متصفح التشغيل متاحًا.",
+    "browserControlNotReturned": "لم تتم إعادة التحكم بالمتصفح إلى التشغيل. أعد المحاولة.",
+    "controlChanged": "تغير التحكم. توله مجددًا للمتابعة.",
+    "controlExpired": "انتهت صلاحية التحكم.",
+    "browserControlExpired": "انتهت صلاحية التحكم بالمتصفح. توله مجددًا للمتابعة.",
+    "browserProfilesUnavailable": "تعذر تحميل ملفات المتصفح. أعد المحاولة.",
+    "copyTargetFailed": "تعذر نسخ معرّف الهدف.",
+    "browserFramesUnavailable": "الإطارات المباشرة غير متاحة. أعد الاتصال بالمتصفح.",
+    "physicalDiscoveryFailed": "تعذر على Device Control التحقق من أجهزة Android. تحقق مجددًا لإعادة المحاولة.",
+    "androidApprovalRequired": "افتح قفل Android واقبل طلب تصحيح الأخطاء، ثم تحقق مجددًا.",
+    "deviceStillOffline": "لا يزال الجهاز غير متصل. تحقق من اتصال USB أو الاتصال اللاسلكي ثم أعد المحاولة.",
+    "emulatorProfilesUnavailable": "ملفات المحاكيات غير متاحة. حاول تحميلها مجددًا.",
+    "emulatorStarting": "لا يزال Device Control يبدأ المحاكي. افتح هذه القائمة مجددًا للتحقق من التقدم.",
+    "emulatorProfileUnavailable": "لم يعد ملف المحاكي متاحًا. ارجع وتحقق من القائمة مجددًا.",
+    "emulatorBusy": "يتم بدء محاكي بالفعل. انتظر قليلًا ثم أعد المحاولة.",
+    "emulatorNotReady": "لم يصبح المحاكي جاهزًا. يمكنك إعادة المحاولة من هذه القائمة.",
+    "targetProviderMismatch": "أعاد موفّر الهدف هدفًا مختلفًا.",
+    "invalidAndroidStreamGeometry": "أعاد Android إطار شاشة بأبعاد غير صالحة.",
+    "invalidAndroidDiscoveryResponse": "أعاد Device Control قائمة أجهزة Android غير صالحة.",
+    "androidDeviceUnavailable": "لم يعد جهاز Android هذا متاحًا. تحقق من الأجهزة مجددًا.",
+    "androidReconnectFailed": "تعذّر على Device Control إعادة توصيل هذا الجهاز. تحقق من اتصال USB أو الاتصال اللاسلكي ثم حاول مجددًا.",
+    "androidDifferentDevice": "أعاد Device Control جهازًا مختلفًا. تحقق من قائمة الأجهزة مجددًا.",
+    "androidEmulatorNotReady": "لم يؤكد Device Control أن هذا المحاكي جاهز.",
+    "controlNotConfirmed": "لم يؤكد الموفّر التحكم.",
+    "agentHandoffNotConfirmed": "لم يؤكد موفّر {{provider}} تسليم التحكم إلى الوكيل.",
+    "browserOpenSiteBeforeSharing": "افتح موقعًا في هذا المتصفح قبل مشاركته مع جلسة Codex هذه.",
+    "conversationNoActiveRun": "لا يوجد في هذه المحادثة تشغيل نشط مخوّل بالتحكم في {{provider}}.",
+    "browserCouldNotOpenAddress": "تعذّر على المتصفح فتح العنوان. تحقق من اتصاله أو تولّ التحكم ثم حاول مجددًا.",
+    "browserViewNotConfirmed": "لم يؤكد المتصفح العرض المطلوب.",
+    "deviceDifferentReturned": "أعاد Device Control جهازًا مختلفًا.",
+    "deviceAwakeUnlockNotVerified": "تعذّر على Device Control التحقق من أن الشاشة مستيقظة وغير مقفلة. تحقق من الجهاز ثم حاول مجددًا.",
+    "emulatorDifferentReturned": "أعاد Device Control محاكيًا مختلفًا.",
+    "deviceControlExpired": "انتهت صلاحية التحكم بالجهاز. تولّ التحكم مجددًا للمتابعة."
+  },
+  "targetScreenshotHistory": {
+    "action": {
+      "agentConnected": "اتصل الوكيل",
+      "navigation": "تنقل",
+      "click": "نقر",
+      "textEntry": "إدخال نص",
+      "scroll": "تمرير",
+      "tap": "لمس",
+      "screenshot": "لقطة شاشة"
+    },
+    "actor": {
+      "agentRun": "تشغيل الوكيل {{id}}",
+      "agent": "وكيل"
+    },
+    "timeUnknown": "الوقت غير معروف",
+    "status": {
+      "withheld": "محجوبة",
+      "unavailable": "غير متاحة",
+      "locked": "مقفل"
+    },
+    "live": "مباشر",
+    "liveWithStatus": "مباشر · {{status}}",
+    "lastCapture": "آخر لقطة",
+    "empty": {
+      "historyUnavailable": "سجل لقطات الشاشة غير متاح.",
+      "agentScreenshots": "تظهر لقطات الشاشة هنا عندما يعمل وكيل على هذا الهدف.",
+      "loading": "جارٍ تحميل لقطات الشاشة…",
+      "chooseToReview": "اختر لقطة شاشة لمراجعتها."
+    },
+    "error": {
+      "screenshotUnavailable": "لقطة الشاشة هذه غير متاحة.",
+      "screenshotCouldNotOpen": "تعذر فتح لقطة الشاشة هذه.",
+      "screenshotCouldNotDisplay": "تعذر عرض لقطة الشاشة هذه.",
+      "expired": "انتهت صلاحية لقطة الشاشة هذه.",
+      "loadingScreenshot": "جارٍ تحميل لقطة الشاشة…",
+      "withheldByPolicy": "حُجبت لقطة الشاشة هذه وفقًا لسياسة الالتقاط.",
+      "selectedExpired": "انتهت صلاحية لقطة الشاشة المحددة"
+    },
+    "review": {
+      "figure": "مراجعة لقطة الشاشة",
+      "title": "مراجعة لقطة الشاشة",
+      "readOnly": "للقراءة فقط",
+      "runID": "معرّف التشغيل",
+      "openSourceConversation": "فتح المحادثة المصدر",
+      "fitImage": "ملاءمة الصورة",
+      "zoomImage": "تكبير الصورة",
+      "zoomedScrollRegion": "لقطة مكبرة؛ مرر لاستعراضها",
+      "savedTargetScreen": "شاشة الهدف المحفوظة"
+    },
+    "timeline": "الخط الزمني لقطات الشاشة",
+    "jumpToTurn": "الانتقال إلى دور",
+    "reviewActivity": "مراجعة نشاط الوكيل",
+    "savedScreenshots": "لقطات الشاشة المحفوظة، من الأقدم إلى الأحدث",
+    "activityUnavailable": "تحديثات النشاط غير متاحة مؤقتًا.",
+    "title": "نشاط الوكيل",
+    "close": "إغلاق نشاط الوكيل"
+  },
+  "workspaceSurface": {
+    "state": {
+      "loading": "جارٍ التحميل",
+      "ready": "جاهز",
+      "observe": "عرض",
+      "controlling": "تحكم نشط",
+      "permission-blocked": "محظور",
+      "offline": "غير متصل",
+      "revoked": "تم الإلغاء",
+      "choosing": "اختر هدفًا",
+      "unsupported": "غير مدعوم",
+      "reconnecting": "جارٍ إعادة الاتصال",
+      "failed": "فشل",
+      "closed": "مغلق"
+    },
+    "announcement": {
+      "loading": "يتم تحميل السطح أو الاتصال به. سيظهر المحتوى عند الجاهزية.",
+      "ready": "السطح جاهز.",
+      "observe": "وضع العرض. لا يتم إرسال التغييرات إلى السطح البعيد.",
+      "controlling": "التحكم نشط لهذا السطح.",
+      "permission-blocked": "تم حظر الوصول بسبب أذونات هذا السطح.",
+      "offline": "السطح غير متصل.",
+      "revoked": "تم إلغاء الوصول إلى هذا السطح. أغلقه وأعد فتحه للتحقق من توفر الوصول.",
+      "choosing": "اختر عنصرًا للمتابعة. المعاينة بانتظار اختيار.",
+      "unsupported": "تنسيق المعاينة هذا غير مدعوم.",
+      "reconnecting": "انقطع الاتصال. تتوفر إعادة الاتصال إذا ظل المالك متصلًا.",
+      "failed": "فشل اتصال السطح. راجع الرسالة وأعد المحاولة إن أمكن.",
+      "closed": "السطح مغلق."
+    },
+    "transportStatistics": "إحصاءات النقل",
+    "connectionDetails": "تفاصيل الاتصال"
+  },
+  "nativeDeviceWorkspace": {
+    "liveDevice": "الجهاز المباشر",
+    "liveFrame": "إطار الجهاز المباشر",
+    "navigation": "التنقل في Android",
+    "back": "رجوع Android",
+    "home": "الرئيسية في Android",
+    "releaseControl": "تحرير التحكم",
+    "inputRejected": "رفض الجهاز الإدخال.",
+    "status": {
+      "emulatorOffline": "المحاكي غير متصل. ابدأ ملفه لاستئناف العرض المباشر.",
+      "approveDebugging": "اقبل طلب تصحيح الأخطاء على Android ثم تحقق مجددًا.",
+      "deviceOffline": "الجهاز غير متصل. أعد توصيله بـ Device Control للاستئناف.",
+      "tvStandby": "التلفاز متصل وفي وضع الاستعداد.",
+      "deviceScreenOff": "الجهاز متصل وشاشته مطفأة.",
+      "wakeDeviceToContinue": "الجهاز متصل. أيقظ شاشته للمتابعة.",
+      "androidLocked": "جهاز Android مقفل.",
+      "unlockToResume": "جهاز Android مقفل. افتح قفله لاستئناف العرض المباشر.",
+      "liveUnavailable": "الشاشة المباشرة غير متاحة.",
+      "openingLive": "جارٍ فتح شاشة الجهاز المباشرة…"
+    },
+    "action": {
+      "preparingDevice": "جارٍ إعداد الجهاز…",
+      "wakeUnlock": "إيقاظ وفتح القفل",
+      "wakeTV": "إيقاظ التلفاز",
+      "wakeDevice": "إيقاظ الجهاز",
+      "unlockDevice": "فتح قفل الجهاز",
+      "startEmulator": "بدء المحاكي",
+      "wakeEmulator": "إيقاظ المحاكي",
+      "reconnectEmulator": "إعادة توصيل المحاكي",
+      "reconnectDevice": "إعادة توصيل الجهاز",
+      "retryLiveView": "إعادة محاولة العرض المباشر",
+      "checkDevice": "التحقق من الجهاز"
+    }
+  },
+  "liveScreenInspection": {
+    "title": "فحص الشاشة المباشرة",
+    "closeInspection": "إغلاق الفحص",
+    "readOnly": "للقراءة فقط",
+    "zoomOut": "تصغير",
+    "zoomIn": "تكبير",
+    "fit": "ملاءمة",
+    "fitScreen": "ملاءمة الشاشة",
+    "panLiveScreen": "تحريك الشاشة المباشرة",
+    "magnifiedLiveFrame": "إطار مباشر مكبّر",
+    "unavailable": "الشاشة المباشرة غير متاحة."
+  },
+  "privateBrowserLaunch": {
+    "title": "جلسات المتصفح الخاصة",
+    "creatingLink": "جارٍ إنشاء الرابط…",
+    "openInBrowser": "افتح {{target}} في متصفحك",
+    "linkExpiry": "استخدم هذا الرابط خلال دقيقتين.",
+    "createFailed": "تعذّر إنشاء رابط خاص. تحقّق من أن السيناريو يعمل على هذا الجهاز."
+  },
+  "desktopViewport": {
+    "selectedDisplay": "الشاشة المحددة لسطح المكتب",
+    "magnifiedArea": "منطقة مكبرة من سطح المكتب",
+    "viewControls": "عناصر التحكم في عرض سطح المكتب",
+    "zoomLevel": "مستوى تكبير سطح المكتب",
+    "panView": "تحريك عرض سطح المكتب",
+    "trackpad": "لوحة اللمس",
+    "trackpadInstructions": "اسحب للتحريك · انقر للنقر · استخدم إصبعين للتمرير · اضغط مطولًا للنقر بزر الفأرة الأيمن",
+    "fit": "ملاءمة",
+    "fill": "ملء",
+    "actualSize": "100%"
   }
 }

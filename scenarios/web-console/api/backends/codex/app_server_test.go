@@ -2,6 +2,7 @@ package codex
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"strings"
 	"testing"
@@ -13,6 +14,27 @@ import (
 type writeCloser struct{ io.Writer }
 
 func (writeCloser) Close() error { return nil }
+
+func TestClientRejectsProviderRequestWhenOwnerQueueIsFull(t *testing.T) {
+	var sent strings.Builder
+	client := NewClient(writeCloser{&sent}, strings.NewReader("{\"jsonrpc\":\"2.0\",\"id\":\"call-129\",\"method\":\"item/tool/call\"}\n"))
+	for i := 0; i < cap(client.requests); i++ {
+		client.requests <- Message{}
+	}
+	client.startReader()
+	select {
+	case <-client.readDone:
+	case <-time.After(time.Second):
+		t.Fatal("provider reader did not settle the overloaded request")
+	}
+	var response Message
+	if err := json.Unmarshal([]byte(strings.TrimSpace(sent.String())), &response); err != nil {
+		t.Fatal(err)
+	}
+	if string(response.ID) != "\"call-129\"" || response.Error == nil || response.Error.Code != -32002 {
+		t.Fatalf("overloaded request response = %+v", response)
+	}
+}
 
 func TestFilteredAppServerEnvironmentDropsAmbientAgentIdentity(t *testing.T) {
 	got := appServerEnvironment([]string{"PATH=/bin", "VROOLI_AGENT_IDENTITY_TOKEN=ambient", "HOME=/tmp"}, nil, envkit.Platform{})

@@ -135,3 +135,7 @@ change plan status or establish release readiness.
 
 The originating installation must retain these artifacts with its durable backups.
 Exact originals and SHA-256 hashes are in `backups/docs-html-progress-20260908/manifest.json`.
+
+### Variable examples
+
+Write `{{name|Example value}}` in a snippet body to show an example as a placeholder in the fill dialog. A plain `{{name}}` elsewhere in the body uses the same value. The first nonblank example for a name wins. Examples take a single line and accept no braces. The operator can enter multiple lines, and the example stays out of the filled message.

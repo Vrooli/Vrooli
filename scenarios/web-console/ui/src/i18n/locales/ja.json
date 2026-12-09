@@ -185,6 +185,8 @@
     "lastYear": "過去1年間",
     "messageCount": "{{count}}件のメッセージ",
     "messageCount_one": "1件のメッセージ",
+    "messageKind": "メッセージ",
+    "indexedKind": "インデックス済み",
     "nativeTimeFilterNotice": "元のタイムスタンプがないネイティブアーカイブのメッセージは、日付で絞り込んだ結果から除外されます。",
     "myMessages": "自分のメッセージ",
     "noResults": "条件に一致するアーカイブ済みメッセージはありません。",
@@ -417,6 +419,9 @@
     "into": "{{name}} に追加",
     "noGroupHint": "単独のままにする",
     "noGroupsYet": "グループがありません。下で名前を付けてください。",
+    "needsYouCount": "要対応: {{count}}",
+    "doneCount": "完了: {{count}}",
+    "unreadCount": "未読: {{count}}",
     "sessionCount": "{{count}} 件のセッション",
     "sessionCount_one": "1 件のセッション",
     "ungroupNote": "グループを閉じるとセッションはグループ解除されます。セッションは閉じられず、元に戻せます。",
@@ -547,6 +552,58 @@
     },
     "groups": {
       "accounts": "アカウント"
+    },
+    "googleSetup": {
+      "connectGoogle": "Google アカウントを接続",
+      "title": "Google アカウントを接続",
+      "intro": "Google クライアントのプロファイルを保存し、要求する権限を選び、Google が確認したアカウントを選択します。",
+      "close": "設定を閉じる",
+      "progress": "Google 接続の手順",
+      "stepProfile": "クライアントプロファイル",
+      "stepConsent": "Google の同意",
+      "stepChoose": "アカウントを選択",
+      "profileID": "プロファイル名",
+      "clientKind": "Google クライアントの種類",
+      "webClient": "ウェブアプリケーション",
+      "desktopClient": "デスクトップアプリケーション",
+      "clientID": "Google クライアント ID",
+      "redirectURI": "承認済みリダイレクト URI",
+      "loadProfile": "プロファイルを読み込む",
+      "loadingProfile": "読み込み中…",
+      "saveProfile": "プロファイルを保存",
+      "savingProfile": "保存中…",
+      "profileHint": "Google Cloud OAuth クライアントに登録したものと完全に同じリダイレクト URI を使用してください。プロファイル情報は Integration Hub に保存されます。",
+      "profileLoaded": "プロファイルを読み込みました。",
+      "profileSaved": "プロファイルを保存しました。",
+      "profileMissing": "この名前のプロファイルはありません。クライアント情報を入力して保存してください。",
+      "identityError": "Google 接続を管理するには、確認済みのオーナーアカウントでサインインしてください。",
+      "requestError": "Google の設定を完了できませんでした。プロファイルと認証情報を確認して、もう一度お試しください。",
+      "secretInstruction": "このウェブクライアントのシークレットは認証情報保管庫に保存する必要があります。このコマンドを実行し、安全な入力からシークレットを渡してください。ここにシークレットは表示されません：",
+      "profileSummary": "プロファイル {{id}} · {{client}}",
+      "requestedPermissions": "追加で要求する Gmail 権限",
+      "consentSend": "Vrooli Mail に Gmail メッセージの送信を許可する",
+      "consentModify": "Vrooli Mail に Gmail メッセージの整理を許可する",
+      "reauthorize": "このアカウントについて Google に同意画面を再表示する",
+      "startAuthorization": "Google の同意を準備",
+      "startingAuthorization": "準備中…",
+      "afterConsent": "次へ",
+      "afterConsentHint": "Google がアカウントを確認します。戻った後、接続する確認済みアカウントを選択します。",
+      "continueGoogle": "Google に進む",
+      "attemptExpires": "この同意リンクの有効期限: {{time}}。",
+      "checkCandidates": "確認済みアカウントを確認",
+      "checkingCandidates": "確認中…",
+      "noCandidates": "選択できるアカウントはまだありません。Google の手順を完了して戻り、もう一度確認してください。",
+      "chooseAccount": "接続するアカウントを選択",
+      "chooseAccountHint": "選択すると接続が作成されます。メール同期は開始されず、送信も承認されません。",
+      "candidateSelected": "接続済み",
+      "connectAccount": "このアカウントを接続",
+      "connectingAccount": "接続中…",
+      "moreCandidates": "さらにアカウントを読み込む",
+      "mailSeparate": "メール同期、送信権限、各メッセージの承認はそれぞれ別の設定です。",
+      "changeProfile": "プロファイルを変更",
+      "unsafeAuthorizationURL": "Integration Hub から想定外の Google 同意リンクが返されました。リンクは開いていません。",
+      "authorizationStarted": "Google の同意リンクを準備しました。開いてプロバイダーの手順を完了し、確認済みアカウントを確認してください。",
+      "accountConnected": "アカウントを接続しました。メールの設定は別途必要です。"
     },
     "facts": {
       "id": "ID",
@@ -1175,6 +1232,8 @@
   },
   "messagesPane": {
     "restoreFailed": "前回の位置を復元できませんでした",
+    "selectMessages": "メッセージを選択",
+    "cancelMessageSelection": "メッセージの選択をキャンセル",
     "copyMessageTitle": "メッセージをコピー",
     "dismissError": "エラーを閉じる",
     "fileNotPreviewable": "このファイル形式は Aquila でプレビューできません。",
@@ -1318,13 +1377,6 @@
       "empty": "まだメッセージはありません。"
     }
   },
-  "composerState": {
-    "label": "セッションの状態",
-    "idle": "プロンプトで待機",
-    "working": "作業中",
-    "waiting": "あなたの応答待ち",
-    "unknown": "不明"
-  },
   "sentHistory": {
     "title": "この端末から送信",
     "control": "履歴",
@@ -1371,6 +1423,9 @@
     "label": "操作",
     "more": "その他",
     "actions": "件の操作"
+  },
+  "toolbar": {
+    "overflowRegionLabel": "その他のツールバー操作"
   },
   "playbackMode": {
     "heavy": "重",
@@ -1428,6 +1483,29 @@
     "recovering": "セッションを復元中… {{recovered}}/{{total}}",
     "recoveringUnknown": "セッションを復元中…",
     "view": "表示"
+  },
+  "sessionAttention": {
+    "queueTitle": "要対応",
+    "queueBadgeAria": "要対応を開く。{{count}} 件：セッション {{sessions}} 件、承認 {{approvals}} 件",
+    "closeQueue": "要対応を閉じる",
+    "allAttention": "すべての要対応",
+    "searchPlaceholder": "要対応を検索…",
+    "sessionsTitle": "対応が必要なセッション（{{count}}）",
+    "machineSessionsTitle": "このマシン上のエージェントセッション",
+    "machineSessionsEmpty": "このマシンにアクティブなセッションはありません。",
+    "openSession": "セッションを開く",
+    "promptLabel": "保留中のプロンプト",
+    "promptUnavailable": "エージェントは応答を待っていますが、プロンプトの詳細を取得できません。",
+    "sourceLabel": "アクティビティの発生元: {{source}} · {{harness}}",
+    "unreadReplies": "未読の返信 {{count}} 件",
+    "unreadReplies_one": "未読の返信 1 件",
+    "manualUnread": "未読としてマーク済み",
+    "emptyQueue": "対応が必要なセッションはありません。",
+    "needsYou": "対応が必要",
+    "done": "完了",
+    "working": "作業中",
+    "idle": "待機中",
+    "unknown": "不明"
   },
   "sessionSidebar": {
     "archive": "アーカイブ",
@@ -1544,6 +1622,13 @@
   "settings": {
     "closeAriaLabel": "設定を閉じる",
     "eyebrow": "設定",
+    "groups": {
+      "account": "アカウントと通知",
+      "connections": "接続",
+      "interaction": "音声とショートカット",
+      "workflows": "ワークフロー",
+      "workspace": "ワークスペース"
+    },
     "integrationsSection": {
       "description": "Aquila が使うアカウント、コーディングエージェント、他のアプリ。",
       "eyebrow": "プロバイダー",
@@ -1694,7 +1779,7 @@
       "useGovernedLaunch": "Use governed launch"
     },
     "sidebarAria": "設定セクション",
-    "tabHandoffRules": "Suggestions",
+    "tabHandoffRules": "引き継ぎルール",
     "tabTemplates": "Templates",
     "tabs": {
       "integrations": {
@@ -1751,6 +1836,11 @@
         "description": "ターミナルを実行できるコンピューターと、このコンソールを開いている画面です。",
         "label": "デバイス",
         "shortLabel": "デバイス"
+      },
+      "deployments": {
+        "description": "ステージングプロファイルとデプロイ状況を確認します。",
+        "label": "デプロイ",
+        "shortLabel": "デプロイ"
       }
     },
     "title": "設定",
@@ -2262,7 +2352,24 @@
     "launchChooseAgent": "このマシンで起動できるエージェントを選択してください。",
     "launchModelLoading": "利用可能なモデルを確認中…",
     "launchModelBlocked": "モデル一覧が古いため、このモデルは一時停止中です。別のモデルを選ぶか、一覧を更新してください。",
-    "launchBillingBlocked": "このモデルには、利用可能なクレジットのあるビジネスアカウントが必要です。"
+    "launchBillingBlocked": "このモデルには、利用可能なクレジットのあるビジネスアカウントが必要です。",
+    "privacyConsent": {
+      "title": "機密データの共有",
+      "description": "プロバイダーを選択したりキーを保存したりしても、共有の許可にはなりません。リモートソースを許可すると、機密性のあるプロンプトや関連するセッション／ワークスペースのコンテキストがこの端末から送信され、そのソースのデータポリシーが適用される場合があります。秘密情報はこの端末内に保持されます。",
+      "source": "リモートソース",
+      "ownKey": "設定済みのOpenRouterアカウント",
+      "credits": "Vrooli AIクレジット",
+      "allow": "{{source}}への機密データ共有を許可",
+      "saving": "保存中…",
+      "receiptActive": "このブラウザータブでは同意の記録が有効です。",
+      "receiptInactive": "このブラウザータブでは有効な同意の記録がありません。",
+      "activeGrants": "有効なリモート共有の許可",
+      "allowedUntil": "{{source}}への共有は{{date}}まで許可されています。",
+      "revoke": "取り消す",
+      "loadError": "同意状況を読み込めませんでした。",
+      "saveError": "同意を保存できませんでした。",
+      "revokeError": "同意を取り消せませんでした。"
+    }
   },
   "terminalPane": {
     "inputRejected": "入力は拒否され、ターミナルに届きませんでした。",
@@ -2328,7 +2435,12 @@
     "settingsTitle": "設定",
     "switchToMessagesTitle": "メッセージビューに切り替え",
     "switchToTerminalTitle": "ターミナルビューに切り替え",
-    "tagline": "PTYバックエンドのブラウザーターミナル"
+    "tagline": "PTYバックエンドのブラウザーターミナル",
+    "browserDevicesLoading": "ブラウザーとデバイスを読み込み中…",
+    "backToWorkspace": "ワークスペースに戻る",
+    "filePreviewLoading": "ファイルプレビューを開いています…",
+    "filePreviewLabel": "ファイルプレビュー",
+    "terminalViewControls": "ターミナル表示の操作"
   },
   "workspaceMinimap": {
     "scrollPosition": "スクロール位置"
@@ -2364,6 +2476,368 @@
   "fileViewerActions": {
     "handOff": "Hand off",
     "handOffTitle": "Hand this file to another session",
-    "run": "実行"
+    "run": "実行",
+    "closePreview": "プレビューを閉じる"
+  },
+  "workspaceTargetPicker": {
+    "title": {
+      "physical": "デバイスを接続",
+      "emulator": "エミュレーターを起動",
+      "machine": "マシンに接続",
+      "browserProfiles": "保存済みブラウザープロファイル",
+      "add": "追加または接続",
+      "switch": "ターゲットを切り替え",
+      "targets": "ブラウザーとデバイス"
+    },
+    "kind": {
+      "browser": "ブラウザー",
+      "physicalDevice": "物理デバイス",
+      "tv": "テレビ",
+      "emulator": "エミュレーター",
+      "machine": "マシン"
+    },
+    "status": {
+      "activeRun": "実行中",
+      "offline": "オフライン",
+      "releasing": "制御を解放中",
+      "agentDriving": "エージェントが操作中",
+      "agentDrivingNamed": "{{name}} が操作中",
+      "agentHasControl": "エージェントが操作中",
+      "anotherViewer": "別のユーザーが操作中",
+      "youHaveControl": "操作権を取得しました",
+      "browserUnavailable": "ブラウザーを利用できません",
+      "deviceUnavailable": "デバイスを利用できません",
+      "tapToControl": "タップして操作",
+      "inUse": "使用中",
+      "standby": "スタンバイ",
+      "screenOff": "画面オフ",
+      "locked": "ロック中",
+      "ready": "準備完了",
+      "connected": "接続済み"
+    },
+    "empty": {
+      "targets": "利用可能なターゲットはありません。"
+    },
+    "targetGuide": "ターゲットは、ここで開けるブラウザーまたはデバイスです。状態には入力できる人が表示されます。エージェントが操作中、別の人が使用中、または自分で操作できる場合があります。操作権は一時的なリースです。終了したら解放してください。",
+    "emptyState": {
+      "errorTitle": "ターゲットを利用できません",
+      "loadingTitle": "ワークスペースを開いています",
+      "conversationTitle": "この会話に開いているターゲットはありません",
+      "workspaceTitle": "まだ何も開いていません",
+      "checkingShared": "共有ブラウザーまたはデバイスを確認中…",
+      "checkingBrowser": "ブラウザーを開いています…",
+      "conversationDescription": "ここに表示するブラウザーまたはデバイスを選択してください。ターゲットを切り替えても会話は引き続き利用できます。",
+      "workspaceDescription": "ブラウザーを開くかデバイスを接続すると、ここに画面が表示されます。",
+      "browse": "ターゲットを表示",
+      "retryShared": "共有ターゲットを再確認",
+      "retryBrowser": "ブラウザーを開き直す"
+    },
+    "attachment": {
+      "activeRun": "割り当て先:",
+      "shared": "共有先:"
+    },
+    "browserProfiles": {
+      "intro": "このワークスペース用にブラウザー自動化スタジオで保存したプロファイルのコピーを、別のブラウザーで起動します。",
+      "empty": "プロファイルを作成するには、先にブラウザーを開いてください。",
+      "listLabel": "ブラウザープロファイル",
+      "openCopy": "このプロファイルのコピーを開く"
+    },
+    "add": {
+      "listLabel": "ターゲットを追加",
+      "newBrowser": "新しいブラウザー",
+      "newBrowserDescription": "新しいプロファイルで別のブラウザーを開きます。",
+      "savedProfile": "保存済みプロファイルを使う",
+      "savedProfileDescription": "このワークスペースのプロファイルで開始します。",
+      "physicalDescription": "物理 Android デバイスを検索または再接続します。",
+      "emulatorDescription": "設定済みの仮想 Android デバイスを選択します。",
+      "machineDescription": "ペアリング済みコンピューターのデスクトップを開きます。"
+    },
+    "action": {
+      "refresh": "ターゲットを更新",
+      "backToTargets": "ターゲットに戻る",
+      "closePicker": "ターゲット選択を閉じる",
+      "targetsLabel": "ターゲット",
+      "back": "戻る",
+      "retry": "再試行",
+      "open": "開く",
+      "check": "確認",
+      "checkAgain": "もう一度確認",
+      "reconnect": "再接続",
+      "start": "起動"
+    },
+    "loading": {
+      "more": "ほかのターゲットを確認中…",
+      "initial": "ターゲットを検索中…",
+      "browserProfiles": "プロファイルを読み込み中…",
+      "connecting": "{{name}} に接続中…",
+      "checkingAndroid": "Device Control で Android デバイスを確認中…",
+      "emulatorProfiles": "エミュレータープロファイルを読み込み中…",
+      "waitingForEmulator": "{{name}} の起動を待っています…",
+      "machines": "ペアリング済みマシンを読み込み中…"
+    },
+    "physical": {
+      "discoveryFailed": "Device Control で新しい Android デバイスを検索できませんでした。",
+      "knownDevicesAvailable": "下の既知のデバイスは引き続き試せます。",
+      "empty": "物理 Android デバイスが見つかりません。",
+      "listLabel": "物理 Android デバイス",
+      "checkConnection": "接続を確認",
+      "approvalNeeded": "USB デバッグの承認が必要です",
+      "setupTitle": "新しい Android デバイスを設定",
+      "setupStep1": "Android の開発者向けオプションで USB デバッグを有効にします。",
+      "setupStep2": "データ通信対応ケーブルで Device Control ホストに接続します。Android が尋ねたら「ファイル転送」を選択します。",
+      "setupStep3": "端末のロックを解除し、そのホストからのデバッグ要求を承認して、デバイスを確認します。",
+      "checkForDevices": "デバイスを確認"
+    },
+    "emulator": {
+      "empty": "Device Control に設定済みの Android エミュレーターはありません。",
+      "listLabel": "エミュレータープロファイル"
+    },
+    "machines": {
+      "refreshFailed": "ペアリング済みマシンを更新できませんでした。",
+      "empty": "リンク済みデスクトップを持つマシンがありません。設定 → デバイスから追加してください。",
+      "listLabel": "ペアリング済みマシン",
+      "reachabilityUnknown": "到達性不明"
+    }
+  },
+  "workspaceTargetHeader": {
+    "hideSidebar": "セッションサイドバーを非表示",
+    "showSidebar": "セッションサイドバーを表示",
+    "back": "ワークスペースに戻る",
+    "chooseTarget": "ターゲットを選択",
+    "working": "処理中",
+    "options": "ターゲットのオプション"
+  },
+  "workspaceTargetCommand": {
+    "pageBack": "前のページ",
+    "forward": "次のページ",
+    "reloadPage": "ページを再読み込み",
+    "takeControl": "操作権を取得",
+    "agentActivity": "エージェントのアクティビティ",
+    "shareWithName": "{{name}} と共有",
+    "returnToName": "{{name}} に操作権を返す",
+    "returnToAgent": "エージェントに操作権を返す",
+    "retryBrowserView": "ブラウザー表示を再試行",
+    "desktopView": "デスクトップ表示",
+    "fitToPhone": "スマートフォンに合わせる",
+    "inspectLive": "ライブ画面を確認",
+    "releaseControl": "操作権を解放",
+    "messages": "メッセージ",
+    "terminal": "ターミナル",
+    "attachedTo": "{{name}} に接続",
+    "sharedWith": "{{name}} と共有",
+    "copiedTargetID": "ターゲット ID をコピーしました",
+    "copyTargetID": "ターゲット ID をコピー",
+    "browserKeyboard": "ブラウザーキーボード",
+    "hideBrowserKeyboard": "ブラウザーキーボードを非表示"
+  },
+  "workspaceBrowserNavigation": {
+    "form": "ブラウザーのナビゲーション",
+    "url": "ブラウザーの URL",
+    "browserAddress": "ブラウザーのアドレス",
+    "enterAddress": "ウェブサイトのアドレスを入力",
+    "go": "ウェブサイトを開く",
+    "reload": "再読み込み",
+    "history": "ページ履歴",
+    "back": "戻る",
+    "pageBack": "前のページ",
+    "opening": "ウェブサイトを開いています…",
+    "openTitle": "ウェブサイトを開く",
+    "starting": "ブラウザーを起動中です。アドレスを入力できます。",
+    "driverCanOpen": "現在の操作担当者がウェブサイトを開けます。",
+    "getStarted": "ウェブアドレスを入力して開始してください。",
+    "savedProfiles": "保存済みプロファイル",
+    "browseTargets": "ターゲットを表示"
+  },
+  "workspaceTargetError": {
+    "browserUnavailable": "ブラウザーを利用できません。",
+    "browserTargetsUnavailable": "ブラウザーターゲットを利用できません。",
+    "deviceTargetsUnavailable": "デバイスターゲットを利用できません。",
+    "runBrowserUnavailable": "実行のブラウザーを利用できなくなりました。",
+    "browserControlNotReturned": "ブラウザーの操作権が実行に戻されていません。再試行してください。",
+    "controlChanged": "操作権が変更されました。再度操作権を取得してください。",
+    "controlExpired": "操作権の有効期限が切れました。",
+    "browserControlExpired": "ブラウザーの操作権の有効期限が切れました。再度操作権を取得してください。",
+    "browserProfilesUnavailable": "ブラウザープロファイルを読み込めませんでした。再試行してください。",
+    "copyTargetFailed": "ターゲット ID をコピーできませんでした。",
+    "browserFramesUnavailable": "ライブフレームを利用できません。ブラウザーに再接続してください。",
+    "physicalDiscoveryFailed": "Device Control で Android デバイスを確認できませんでした。もう一度確認して再試行してください。",
+    "androidApprovalRequired": "Android のロックを解除し、デバッグ要求を承認してから再度確認してください。",
+    "deviceStillOffline": "デバイスはまだオフラインです。USB またはワイヤレス接続を確認して再試行してください。",
+    "emulatorProfilesUnavailable": "エミュレータープロファイルを利用できません。再読み込みしてください。",
+    "emulatorStarting": "Device Control はまだエミュレーターを起動中です。このリストを開き直して進行状況を確認してください。",
+    "emulatorProfileUnavailable": "このエミュレータープロファイルは利用できなくなりました。戻ってリストを確認してください。",
+    "emulatorBusy": "別のエミュレーターを起動中です。少し待ってから再試行してください。",
+    "emulatorNotReady": "エミュレーターを起動できませんでした。このリストから再試行できます。",
+    "targetProviderMismatch": "ターゲットプロバイダーから別のターゲットが返されました。",
+    "invalidAndroidStreamGeometry": "Android から不正な寸法の画面フレームが返されました。",
+    "invalidAndroidDiscoveryResponse": "Device Control から不正な Android デバイス一覧が返されました。",
+    "androidDeviceUnavailable": "この Android デバイスは利用できなくなりました。デバイス一覧を再確認してください。",
+    "androidReconnectFailed": "Device Control がデバイスを再接続できませんでした。USB または無線接続を確認して再試行してください。",
+    "androidDifferentDevice": "Device Control から別のデバイスが返されました。デバイス一覧を再確認してください。",
+    "androidEmulatorNotReady": "Device Control はこのエミュレーターの準備完了を確認できませんでした。",
+    "controlNotConfirmed": "プロバイダーが操作権を確認できませんでした。",
+    "agentHandoffNotConfirmed": "{{provider}} プロバイダーがエージェントへの操作権の引き渡しを確認できませんでした。",
+    "browserOpenSiteBeforeSharing": "この Codex ターンと共有する前に、ブラウザーでウェブサイトを開いてください。",
+    "conversationNoActiveRun": "この会話には {{provider}} の操作を許可されたアクティブな実行がありません。",
+    "browserCouldNotOpenAddress": "ブラウザーでアドレスを開けませんでした。接続を確認するか、操作権を取得して再試行してください。",
+    "browserViewNotConfirmed": "ブラウザーが指定された表示を確認できませんでした。",
+    "deviceDifferentReturned": "Device Control から別のデバイスが返されました。",
+    "deviceAwakeUnlockNotVerified": "Device Control は画面が点灯し、ロック解除済みであることを確認できませんでした。デバイスを確認して再試行してください。",
+    "emulatorDifferentReturned": "Device Control から別のエミュレーターが返されました。",
+    "deviceControlExpired": "デバイスの操作権の有効期限が切れました。再度操作権を取得してください。"
+  },
+  "targetScreenshotHistory": {
+    "action": {
+      "agentConnected": "エージェントが接続",
+      "navigation": "移動",
+      "click": "クリック",
+      "textEntry": "テキスト入力",
+      "scroll": "スクロール",
+      "tap": "タップ",
+      "screenshot": "スクリーンショット"
+    },
+    "actor": {
+      "agentRun": "エージェント実行 {{id}}",
+      "agent": "エージェント"
+    },
+    "timeUnknown": "時刻不明",
+    "status": {
+      "withheld": "非表示",
+      "unavailable": "利用不可",
+      "locked": "ロック中"
+    },
+    "live": "ライブ",
+    "liveWithStatus": "ライブ · {{status}}",
+    "lastCapture": "最後のキャプチャ",
+    "empty": {
+      "historyUnavailable": "スクリーンショット履歴を利用できません。",
+      "agentScreenshots": "エージェントがこのターゲットで作業すると、ここにスクリーンショットが表示されます。",
+      "loading": "スクリーンショットを読み込み中…",
+      "chooseToReview": "確認するスクリーンショットを選択してください。"
+    },
+    "error": {
+      "screenshotUnavailable": "このスクリーンショットは利用できません。",
+      "screenshotCouldNotOpen": "このスクリーンショットを開けませんでした。",
+      "screenshotCouldNotDisplay": "このスクリーンショットを表示できませんでした。",
+      "expired": "このスクリーンショットの有効期限が切れました。",
+      "loadingScreenshot": "スクリーンショットを読み込み中…",
+      "withheldByPolicy": "キャプチャポリシーにより、このスクリーンショットは非表示です。",
+      "selectedExpired": "選択したスクリーンショットの有効期限が切れました"
+    },
+    "review": {
+      "figure": "スクリーンショットの確認",
+      "title": "スクリーンショットを確認中",
+      "readOnly": "読み取り専用",
+      "runID": "実行 ID",
+      "openSourceConversation": "元の会話を開く",
+      "fitImage": "画像を全体表示",
+      "zoomImage": "画像を拡大",
+      "zoomedScrollRegion": "拡大されたスクリーンショット。スクロールして確認",
+      "savedTargetScreen": "保存されたターゲット画面"
+    },
+    "timeline": "スクリーンショットのタイムライン",
+    "jumpToTurn": "ターンに移動",
+    "reviewActivity": "エージェントのアクティビティを確認",
+    "savedScreenshots": "保存済みスクリーンショット（古い順）",
+    "activityUnavailable": "アクティビティを一時的に更新できません。",
+    "title": "エージェントのアクティビティ",
+    "close": "エージェントのアクティビティを閉じる"
+  },
+  "workspaceSurface": {
+    "state": {
+      "loading": "読み込み中",
+      "ready": "準備完了",
+      "observe": "閲覧",
+      "controlling": "操作中",
+      "permission-blocked": "ブロック",
+      "offline": "オフライン",
+      "revoked": "アクセス取消",
+      "choosing": "ターゲットを選択",
+      "unsupported": "未対応",
+      "reconnecting": "再接続中",
+      "failed": "失敗",
+      "closed": "閉じています"
+    },
+    "announcement": {
+      "loading": "サーフェスを読み込み中または接続中です。準備ができるとコンテンツが表示されます。",
+      "ready": "サーフェスを利用できます。",
+      "observe": "閲覧モードです。変更はリモートサーフェスに送信されません。",
+      "controlling": "このサーフェスを操作できます。",
+      "permission-blocked": "このサーフェスの権限によりアクセスがブロックされています。",
+      "offline": "サーフェスはオフラインです。",
+      "revoked": "このサーフェスへのアクセスが取り消されました。閉じて再度開き、アクセス可能か確認してください。",
+      "choosing": "続行する項目を選択してください。プレビューは選択を待っています。",
+      "unsupported": "このプレビュー形式には対応していません。",
+      "reconnecting": "接続が切断されました。所有者がオンラインの場合は再接続できます。",
+      "failed": "サーフェスへの接続に失敗しました。メッセージを確認し、可能であれば再試行してください。",
+      "closed": "サーフェスは閉じています。"
+    },
+    "transportStatistics": "転送統計",
+    "connectionDetails": "接続の詳細"
+  },
+  "nativeDeviceWorkspace": {
+    "liveDevice": "ライブデバイス",
+    "liveFrame": "デバイスのライブ画面",
+    "navigation": "Android ナビゲーション",
+    "back": "Android の戻る",
+    "home": "Android のホーム",
+    "releaseControl": "操作を解放",
+    "inputRejected": "デバイスが入力を受け付けませんでした。",
+    "status": {
+      "emulatorOffline": "エミュレーターはオフラインです。プロファイルを起動してライブ表示を再開してください。",
+      "approveDebugging": "Android でデバッグ要求を承認して、もう一度確認してください。",
+      "deviceOffline": "デバイスはオフラインです。Device Control に再接続して再開してください。",
+      "tvStandby": "テレビは接続済みでスタンバイ中です。",
+      "deviceScreenOff": "デバイスは接続済みですが、画面がオフです。",
+      "wakeDeviceToContinue": "デバイスは接続済みです。画面を起動して続行してください。",
+      "androidLocked": "Android はロックされています。",
+      "unlockToResume": "Android はロックされています。ロックを解除してライブ表示を再開してください。",
+      "liveUnavailable": "ライブ画面を利用できません。",
+      "openingLive": "デバイスのライブ画面を開いています…"
+    },
+    "action": {
+      "preparingDevice": "デバイスを準備中…",
+      "wakeUnlock": "起動してロック解除",
+      "wakeTV": "テレビを起動",
+      "wakeDevice": "デバイスを起動",
+      "unlockDevice": "ロックを解除",
+      "startEmulator": "エミュレーターを起動",
+      "wakeEmulator": "エミュレーターを起動",
+      "reconnectEmulator": "エミュレーターに再接続",
+      "reconnectDevice": "デバイスに再接続",
+      "retryLiveView": "ライブ表示を再試行",
+      "checkDevice": "デバイスを確認"
+    }
+  },
+  "liveScreenInspection": {
+    "title": "ライブ画面を確認",
+    "closeInspection": "確認を閉じる",
+    "readOnly": "読み取り専用",
+    "zoomOut": "縮小",
+    "zoomIn": "拡大",
+    "fit": "全体表示",
+    "fitScreen": "画面に合わせる",
+    "panLiveScreen": "ライブ画面を移動",
+    "magnifiedLiveFrame": "拡大されたライブ画面",
+    "unavailable": "ライブ画面を利用できません。"
+  },
+  "privateBrowserLaunch": {
+    "title": "プライベートブラウザーセッション",
+    "creatingLink": "リンクを作成しています…",
+    "openInBrowser": "ブラウザーで{{target}}を開く",
+    "linkExpiry": "このリンクは2分以内に使用してください。",
+    "createFailed": "プライベートリンクを作成できません。このデバイスでシナリオが実行中か確認してください。"
+  },
+  "desktopViewport": {
+    "selectedDisplay": "選択したデスクトップ画面",
+    "magnifiedArea": "拡大されたデスクトップ領域",
+    "viewControls": "デスクトップ表示コントロール",
+    "zoomLevel": "デスクトップのズーム倍率",
+    "panView": "デスクトップ表示を移動",
+    "trackpad": "トラックパッド",
+    "trackpadInstructions": "ドラッグで移動 · タップでクリック · 2本指でスクロール · 長押しで右クリック",
+    "fit": "全体表示",
+    "fill": "画面いっぱい",
+    "actualSize": "100%"
   }
 }

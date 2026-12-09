@@ -62,6 +62,8 @@ type TTSRequest struct {
 	Speed          float64
 	EventID        string
 	Version        string
+	// LocalOnly pins an explicitly speculative synthesis to the local route.
+	LocalOnly bool
 	// ChunkIndex is the paragraph index within EventID, forwarded to
 	// audio-tools so per-paragraph audio is cached under distinct keys.
 	ChunkIndex int32

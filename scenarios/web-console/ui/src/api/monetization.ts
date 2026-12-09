@@ -109,6 +109,64 @@ export interface ConnectionsResponse {
 
 export const getConnections = () => request<ConnectionsResponse>("/api/v1/integrations/connections");
 
+export interface GoogleClientProfile {
+  id: string;
+  kind: "web" | "desktop";
+  client_id: string;
+  redirect_uri: string;
+  credential_ref?: string;
+  credential_field?: string;
+}
+
+export interface GoogleAuthorizationCandidate {
+  id: string;
+  email: string;
+  scopes: string[];
+  status: "provisioning" | "pending_selection" | "selected";
+  connection_id?: string;
+}
+
+export interface GoogleAuthorizationStart {
+  attempt_id: string;
+  authorization_url: string;
+  expires_at: string;
+}
+
+export const getGoogleClientProfile = (id: string) => {
+  const query = new URLSearchParams({ id });
+  return request<GoogleClientProfile>(`/api/v1/integrations/google/client-profile?${query}`);
+};
+
+export const putGoogleClientProfile = (profile: GoogleClientProfile) =>
+  request<GoogleClientProfile>("/api/v1/integrations/google/client-profile", {
+    method: "PUT",
+    body: JSON.stringify({ id: profile.id, kind: profile.kind, client_id: profile.client_id, redirect_uri: profile.redirect_uri }),
+  });
+
+export const startGoogleAuthorization = (requestBody: {
+  profile_id: string;
+  request_send_access: boolean;
+  request_modify_access: boolean;
+  reauthorize: boolean;
+}) => request<GoogleAuthorizationStart>("/api/v1/integrations/google/oauth/start", {
+  method: "POST",
+  body: JSON.stringify(requestBody),
+});
+
+export const listGoogleAuthorizationCandidates = (after?: string) => {
+  const query = new URLSearchParams({ limit: "50" });
+  if (after) query.set("after", after);
+  return request<{ candidates: GoogleAuthorizationCandidate[]; next_after?: string }>(
+    `/api/v1/integrations/google/oauth/candidates?${query}`,
+  );
+};
+
+export const selectGoogleAuthorizationCandidate = (candidateID: string) =>
+  request<GoogleAuthorizationCandidate>("/api/v1/integrations/google/oauth/candidate", {
+    method: "POST",
+    body: JSON.stringify({ candidate_id: candidateID }),
+  });
+
 interface CommercialCacheEntry {
   token: string;
   value: CommercialContext;

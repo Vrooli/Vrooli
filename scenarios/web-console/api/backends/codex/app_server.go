@@ -216,6 +216,9 @@ func (c *Client) readLoop() {
 			select {
 			case c.requests <- msg:
 			default:
+				// Never leave the provider waiting on a request the owner
+				// discarded. Overload is a rejected operation with no effect.
+				_ = c.Respond(msg.ID, nil, &RPCError{Code: -32002, Message: "managed provider request capacity is exhausted"})
 			}
 			continue
 		}
@@ -398,8 +401,15 @@ func (r ThreadStartResult) ID() string {
 }
 
 func (c *Client) StartThread(ctx context.Context, cwd string) (ThreadStartResult, error) {
+	return c.startThread(ctx, cwd, DynamicToolCatalog{})
+}
+
+func (c *Client) startThread(ctx context.Context, cwd string, tools DynamicToolCatalog) (ThreadStartResult, error) {
 	var out ThreadStartResult
-	err := c.Call(ctx, "thread/start", map[string]string{"cwd": cwd}, &out)
+	err := c.Call(ctx, "thread/start", struct {
+		CWD          string          `json:"cwd"`
+		DynamicTools json.RawMessage `json:"dynamicTools,omitempty"`
+	}{cwd, tools.definitions}, &out)
 	return out, err
 }
 

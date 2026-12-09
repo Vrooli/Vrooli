@@ -236,7 +236,7 @@ func TestSQLStore_ReservedFingerprintSurvivesRuntimeAdoption(t *testing.T) {
 	ctx := t.Context()
 	id := "reserved"
 	fingerprint := "immutable-request-hash"
-	if err := s.Save(ctx, Metadata{ID: id, CreateFingerprint: fingerprint, Owner: "agent-manager", Origin: OriginProgrammatic}); err != nil {
+	if err := s.Save(ctx, Metadata{ID: id, CreateFingerprint: fingerprint, Owner: "agent-manager", Origin: OriginProgrammatic, ManagedToolProfile: ManagedToolProfileResearchReview}); err != nil {
 		t.Fatal(err)
 	}
 	adopted, err := s.Get(ctx, id)
@@ -244,15 +244,16 @@ func TestSQLStore_ReservedFingerprintSurvivesRuntimeAdoption(t *testing.T) {
 		t.Fatal(err)
 	}
 	adopted.Shell = "/bin/sh"
+	adopted.ManagedToolProfile = "replacement"
 	if err := s.Save(ctx, adopted); err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.Get(ctx, id)
-	if err != nil || got.CreateFingerprint != fingerprint || got.Owner != "agent-manager" {
+	if err != nil || got.CreateFingerprint != fingerprint || got.Owner != "agent-manager" || got.ManagedToolProfile != ManagedToolProfileResearchReview {
 		t.Fatalf("row=%+v err=%v", got, err)
 	}
 	rows, err := s.List(ctx)
-	if err != nil || len(rows) != 1 || rows[0].CreateFingerprint != fingerprint {
+	if err != nil || len(rows) != 1 || rows[0].CreateFingerprint != fingerprint || rows[0].ManagedToolProfile != ManagedToolProfileResearchReview {
 		t.Fatalf("rows=%+v err=%v", rows, err)
 	}
 }

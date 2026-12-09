@@ -99,17 +99,20 @@ const (
 	OriginRemote       Origin = "remote"
 )
 
+const ManagedToolProfileResearchReview = "research_review_registration"
+
 // Metadata holds persisted session state for restart recovery.
 type Metadata struct {
-	CreateFingerprint string
-	ID                string
-	Backend           backend.ID
-	Shell             string
-	Cols              uint16
-	Rows              uint16
-	Policy            policy.Policy
-	Created           time.Time
-	Detached          bool
+	CreateFingerprint  string
+	ManagedToolProfile string
+	ID                 string
+	Backend            backend.ID
+	Shell              string
+	Cols               uint16
+	Rows               uint16
+	Policy             policy.Policy
+	Created            time.Time
+	Detached           bool
 
 	Status Status
 
@@ -257,11 +260,11 @@ func (s *SQLStore) Save(ctx context.Context, meta Metadata) error {
 			last_activity_at, orphaned_at, recovered_into, archived_at, origin, owner, display_label,
 			launch_mode, control_mode, native_owner, native_transport, provider_version, native_thread_id,
 			last_verified_turn_id, forked_from_native_session, launch_descriptor_json, create_fingerprint,
-			business_account_id, archive_note, native_turn_activity
+			business_account_id, archive_note, native_turn_activity, managed_tool_profile
 		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
 			?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
 			?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-			?, ?, ?, ?, ?)
+			?, ?, ?, ?, ?, ?)
 		ON CONFLICT(id) DO UPDATE SET
 			backend=excluded.backend, shell=excluded.shell, cols=excluded.cols, rows=excluded.rows,
 			policy_mode=excluded.policy_mode, policy_duration=excluded.policy_duration,
@@ -303,7 +306,7 @@ func (s *SQLStore) Save(ctx context.Context, meta Metadata) error {
 		string(meta.LaunchMode), string(meta.ControlMode), meta.NativeOwner,
 		meta.NativeTransport, meta.ProviderVersion, meta.NativeThreadID,
 		meta.LastVerifiedTurnID, meta.ForkedFromNativeSession, meta.LaunchDescriptorJSON, meta.CreateFingerprint, meta.BusinessAccountID,
-		meta.ArchiveNote, meta.NativeTurnActivity,
+		meta.ArchiveNote, meta.NativeTurnActivity, meta.ManagedToolProfile,
 	)
 	return err
 }
@@ -314,7 +317,7 @@ const selectColumns = `
 	last_activity_at, orphaned_at, recovered_into, archived_at, origin, owner, display_label,
 	launch_mode, control_mode, native_owner, native_transport, provider_version, native_thread_id,
 	last_verified_turn_id, forked_from_native_session, launch_descriptor_json, create_fingerprint,
-	business_account_id, archive_note, native_turn_activity`
+	business_account_id, archive_note, native_turn_activity, managed_tool_profile`
 
 func (s *SQLStore) Get(ctx context.Context, id string) (Metadata, error) {
 	row := s.db.QueryRowContext(ctx, `SELECT `+selectColumns+` FROM sessions WHERE id = ?`, id)
@@ -617,7 +620,7 @@ func scanMetadata(row scannable) (Metadata, error) {
 		&launchMode, &controlMode, &meta.NativeOwner, &meta.NativeTransport,
 		&meta.ProviderVersion, &meta.NativeThreadID, &meta.LastVerifiedTurnID,
 		&meta.ForkedFromNativeSession, &meta.LaunchDescriptorJSON, &meta.CreateFingerprint, &meta.BusinessAccountID,
-		&meta.ArchiveNote, &meta.NativeTurnActivity,
+		&meta.ArchiveNote, &meta.NativeTurnActivity, &meta.ManagedToolProfile,
 	)
 	if err != nil {
 		return meta, fmt.Errorf("scan session metadata: %w", err)
@@ -697,6 +700,7 @@ func (s *InMemoryStore) Save(_ context.Context, meta Metadata) error {
 		if meta.CreateFingerprint == "" {
 			meta.CreateFingerprint = previous.CreateFingerprint
 		}
+		meta.ManagedToolProfile = previous.ManagedToolProfile
 		meta.Status = previous.Status
 		if meta.NativeTurnActivity == "" {
 			meta.NativeTurnActivity = previous.NativeTurnActivity

@@ -116,6 +116,14 @@ func (h *connectHandler) Create(ctx context.Context, req *connect.Request[sessio
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	digest := sha256.Sum256(raw)
+	var managedToolProfile string
+	switch req.Msg.GetManagedToolProfile() {
+	case sessionsv1.ManagedToolProfile_MANAGED_TOOL_PROFILE_UNSPECIFIED:
+	case sessionsv1.ManagedToolProfile_MANAGED_TOOL_PROFILE_RESEARCH_REVIEW_REGISTRATION:
+		managedToolProfile = sessionstore.ManagedToolProfileResearchReview
+	default:
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("unsupported managed tool profile"))
+	}
 	var agentLaunch *AgentLaunch
 	if intent := req.Msg.GetAgentLaunch(); intent != nil {
 		agentLaunch = &AgentLaunch{AgentID: intent.GetAgentId(), Model: intent.GetModel(), Provider: intent.GetProvider(), ContextLimitTokens: intent.GetContextLimitTokens(), MaxCredits: intent.GetMaxCredits()}
@@ -142,6 +150,7 @@ func (h *connectHandler) Create(ctx context.Context, req *connect.Request[sessio
 		IdempotencyKey:        req.Header().Get(idempotencyHeader),
 		HumanOwnerSubject:     strings.TrimSpace(req.Header().Get(humanOwnerSubjectHeader)),
 		AgentRunIdentityToken: req.Msg.GetAgentRunIdentityToken(),
+		ManagedToolProfile:    managedToolProfile,
 		BusinessAccountID:     strings.TrimSpace(req.Msg.GetBusinessAccountId()),
 	}
 	// Carry the operator's candidate human credentials down into the create flow

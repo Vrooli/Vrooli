@@ -319,6 +319,17 @@ report with an HTTP error document.
 
 HTML previews load relative presentation assets through `GET|HEAD /api/v1/sessions/{id}/file-previews/{previewId}/runtime/{resource}`. The route confines resources to the HTML document's directory, rejects escaping symlinks, and preserves the script-only iframe sandbox. Allowed audio/video resources stream directly from disk without a total-file-size cap; other presentation assets retain a 16 MiB bound. Both byte routes support native HEAD, suffix ranges, 64-bit offsets, and 206/416 responses. Preview writes renew the server's 150-second write deadline per chunk, allowing active transfers to outlast the ordinary response budget while bounding stalled writes. This does not change the preview ID's 30-minute lifetime; reopening an expired preview obtains a fresh ID.
 
+On desktop the file viewer is a sibling of the terminal or browser cell in all
+workspace layouts. Opening a file keeps the session in its existing pane. The dock
+is bounded by the available workspace width, and full-width preview is an explicit
+toggle. Phones use the RCL full-page drawer. The viewer header's file actions menu
+groups download, source copy and format details. Local paths opened from JSON
+and Markdown resolve relative to the containing file. Up follows the parent
+and Back follows preview history. Directory and archive sort and hidden-file
+preferences still apply when Back returns to a cached location. Both desktop
+seams use the RCL resize handle. Floating workspace controls stay outside the
+file dock so they cannot cover its controls.
+
 HTML viewing controls follow the drawer header surface: one shared `IconButton`
 swaps Preview/Source using the existing icon morph animation. A single compact
 row also provides Responsive, Phone (390px), Tablet (768px), and Desktop (1440px)
@@ -550,6 +561,32 @@ Scenario status is decoded from typed `vrooli scenario status <slug> --json` fie
 `audio-tools` is registered today as a `DependencyScenario` with the 9 feature keys it will unlock when shipped. The probe shells out via the Vrooli CLI (per the [wrap-not-use principle](../../../../docs/concepts/principles/wrap-not-use.md)) and returns "not yet available" until the scenario exists.
 
 The Integrations settings tab renders this registry, plus managed connections, through the shared RCL asset `IntegrationsOverview/1`: a readiness summary, broken items with one fix each, and groups for Accounts, Coding agents, Powered by other apps, AI models and Terminal sessions, each row opening a detail view (see `docs/internal/SEAMS.md` § Connected Scenarios Registry Seam). When audio-tools ships, no registry change is required: the existing checker starts returning `available`, and the dependent feature gates flip on automatically.
+
+### Google account connection target — agent-authored, 2026-12-07
+
+The Accounts group must let an owner configure or reuse an Integration Hub Google
+client profile, request only the scopes they choose, continue through Google's
+authorization page, review the verified account candidate, and explicitly select
+it. Profile metadata, OAuth state, scope policy, credential custody, candidate
+staging, and selection remain Integration Hub responsibilities; Web Console is
+an authenticated same-origin presentation and proxy layer. The default request
+is Gmail read-only. Mail binding, synchronization, send permission, and message
+approval remain separate steps owned by their existing domains.
+
+The connection journey is an inline, progressive setup surface within the
+existing Accounts list. Desktop can show the three setup stages side by side;
+phone shows one current stage at a time and retains the account list and return
+context. Missing client-secret configuration must give an owner-directed next
+step without asking Web Console to store or echo the secret. Errors and pending
+candidates remain recoverable by reloading the owner-scoped Hub state.
+
+Design reference: [`docs/mockups/google-account-setup.html`](../mockups/google-account-setup.html).
+The operator's active goal authorizes routine design and implementation without
+adding a review gate; this applies the repository rule over the experiential UI
+skill's conflicting human-checkpoint instruction. Concept: extend the existing
+calm Integrations account list with a guided connection journey, not a new
+visual metaphor. Preserve existing account actions, readiness groups, and
+separate Mail authorization boundaries.
 
 ### Capability Ports — Adoption Seam
 
@@ -1102,3 +1139,22 @@ Bound schema/table counts, column counts, cell bytes, response bytes, page size,
 and query duration; terminate the worker on close/replacement or deadline.
 Encrypted/corrupt/non-SQLite/oversized sources get recovery and download options.
 Snapshots are point-in-time; Refresh obtains a new preview handle and snapshot.
+
+### Settings IA refinement — 2026-12-08
+
+The 14 existing settings destinations are now grouped for faster scanning while preserving each tab ID, selector, deep link, stored location, and section behavior. The groups are Workspace (`sessions`, `workspace`, `new-pane-defaults`), Connections (`devices`, `integrations`, `deployments`), Workflows (`templates`, `snippets`, `handoff-rules`), Input & voice (`voice-input`, `voice-output`, `shortcuts`), and Account & notifications (`account`, `notifications`). Desktop headings and mobile category sections use the same localized grouping; search filters out groups with no matching destinations. The change also localizes Deployments navigation text and corrects the existing Handoff rules label in English, Arabic, and Japanese. The comparison and rationale are in `docs/mockups/settings-ia-20261208/`.
+
+Focused settings and locale tests, generated-string and selector checks, and the production UI build pass. This does not establish served-browser acceptance: current lifecycle freshness is stale, and the full viewport, theme, RTL, and language visual matrix remains open.
+
+### Appearance editor refinement — agent-authored, 2026-12-08
+
+- ID: `agent-refinement.wcx8-appearance-editor-20261208`
+- Source: WCX8 appearance ownership inventory and the current settings implementation.
+- Author: Codex.
+- Surfaces: active-pane Appearance and Settings → New Pane Defaults; desktop and phone.
+- Intended change: one `TerminalAppearanceEditor` owns the appearance preview, header color, terminal theme, and font size controls in both entry points.
+- Preserved behavior: pane changes still sync to the session; reset, apply-to-open, save-as-default, deep links, default editing, and plus-button behavior remain.
+- Rationale: keep one control vocabulary and let users see the combined terminal treatment while choosing defaults.
+- Tradeoff: the preview adds vertical content to the defaults form on phone; the 2026-10-29 captures predate this change.
+- Evidence: focused AppearanceModal and defaults tests pass 38/38; `pnpm run build` passes. Current freshness reports API `embedded_source_identity` changed and UI `dist/index.html` missing a freshness manifest; no exact-build served visual review is available.
+- Disposition: proposed pending a fresh desktop and phone capture against the selected settings direction; no removal or behavior change is approved by this refinement.

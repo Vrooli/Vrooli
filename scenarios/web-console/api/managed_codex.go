@@ -23,9 +23,10 @@ import (
 )
 
 type managedCodexEntry struct {
-	session  sessionsH.Session
-	owner    *codex.ManagedOwner
-	retiring bool
+	session   sessionsH.Session
+	owner     *codex.ManagedOwner
+	retiring  bool
+	reviewKey managedReviewAdmissionKey
 }
 
 type managedCodexRegistry struct {
@@ -44,16 +45,21 @@ type managedCodexRegistry struct {
 	retired      map[string]bool
 	register     func(context.Context, string, *codex.ManagedOwner, string, string, string) error
 	eventSink    func(string, codex.NativeEvent)
+	reviewOwner  managedReviewOwnerClient
+	startReview  func(context.Context, string, string, string, string, string, []string, codex.DynamicToolCatalog, ...string) (*codex.ManagedOwner, error)
+	resumeReview func(context.Context, string, string, string, string, string, string, []string, codex.DynamicToolCatalog, ...string) (*codex.ManagedOwner, error)
 	start        func(context.Context, string, string, string, string, string, []string, []string) (*codex.ManagedOwner, error)
 	resume       func(context.Context, string, string, string, string, string, string, []string, []string) (*codex.ManagedOwner, error)
 }
 
 func newManagedCodexRegistry(store sessionstore.Store) *managedCodexRegistry {
-	return &managedCodexRegistry{store: store, entries: make(map[string]managedCodexEntry), start: func(ctx context.Context, executable, ownerID, clientName, clientVersion, cwd string, env, args []string) (*codex.ManagedOwner, error) {
-		return codex.StartManagedWithEnv(ctx, executable, ownerID, clientName, clientVersion, cwd, env, args...)
-	}, resume: func(ctx context.Context, executable, ownerID, clientName, clientVersion, threadID, cwd string, env, args []string) (*codex.ManagedOwner, error) {
-		return codex.ResumeManagedInDirWithEnv(ctx, executable, cwd, ownerID, clientName, clientVersion, threadID, env, args...)
-	}}
+	return &managedCodexRegistry{store: store, entries: make(map[string]managedCodexEntry),
+		startReview: codex.StartManagedWithToolCatalog, resumeReview: codex.ResumeManagedInDirWithToolCatalog,
+		start: func(ctx context.Context, executable, ownerID, clientName, clientVersion, cwd string, env, args []string) (*codex.ManagedOwner, error) {
+			return codex.StartManagedWithEnv(ctx, executable, ownerID, clientName, clientVersion, cwd, env, args...)
+		}, resume: func(ctx context.Context, executable, ownerID, clientName, clientVersion, threadID, cwd string, env, args []string) (*codex.ManagedOwner, error) {
+			return codex.ResumeManagedInDirWithEnv(ctx, executable, cwd, ownerID, clientName, clientVersion, threadID, env, args...)
+		}}
 }
 
 // codexLaunchArgs are the app-server arguments a descriptor states, and nothing
@@ -174,10 +180,59 @@ func (r *managedCodexRegistry) watch(id string, owner *codex.ManagedOwner) {
 					requests = nil
 					continue
 				}
-				_ = owner.RejectRequest(request.ID, "approval policy does not permit interactive requests")
+				r.handleProviderRequest(id, owner, request)
 			}
 		}
 	}()
+}
+
+func (r *managedCodexRegistry) handleProviderRequest(sessionID string, owner *codex.ManagedOwner, request codex.Message) {
+	if request.Method != "item/tool/call" {
+		_ = owner.RejectRequest(request.ID, "interactive provider requests are not supported")
+		return
+	}
+	call, err := owner.DecodeDynamicToolCall(request.Params)
+	if err != nil {
+		_ = owner.RejectRequest(request.ID, "provider tool call failed owner validation")
+		return
+	}
+	r.mu.RLock()
+	entry, exists := r.entries[sessionID]
+	isCurrent := exists && entry.owner == owner && !entry.retiring &&
+		entry.session.ID == sessionID && entry.session.NativeThreadID == call.ThreadID &&
+		entry.session.NativeOwner == owner.OwnerID()
+	r.mu.RUnlock()
+	if !isCurrent {
+		_ = owner.RejectRequest(request.ID, "provider tool call has no current authorized owner")
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	r.mu.RLock()
+	current, stillCurrent := r.entries[sessionID]
+	stillCurrent = stillCurrent && current.owner == owner && !current.retiring && current.session.NativeOwner == owner.OwnerID() &&
+		current.session.NativeThreadID == call.ThreadID && current.session.CreateFingerprint == entry.session.CreateFingerprint
+	if !stillCurrent {
+		r.mu.RUnlock()
+		_ = owner.RejectRequest(request.ID, "provider tool call owner changed before its timer action")
+		return
+	}
+	ownerGeneration := owner.OwnerID()
+	var outcome managedReviewTimerOutcome
+	err = owner.WithActiveTurnAction(ctx, ownerGeneration, call, func(objective string) error {
+		var actionErr error
+		outcome, actionErr = armManagedReviewTimer(ctx, r.reviewOwner, entry, ownerGeneration, call, objective)
+		return actionErr
+	})
+	r.mu.RUnlock()
+	if err != nil {
+		_ = owner.RejectRequest(request.ID, "provider tool call owner changed during registration")
+		return
+	}
+	_ = owner.Respond(request.ID, map[string]any{
+		"success":      true,
+		"contentItems": []map[string]string{{"type": "inputText", "text": formatManagedReviewTimerOutcome(outcome)}},
+	})
 }
 
 func (r *managedCodexRegistry) markUnavailable(id string, owner *codex.ManagedOwner) {
@@ -351,7 +406,25 @@ func (r *managedCodexRegistry) Create(ctx context.Context, in sessionsH.CreateIn
 		}
 		launchEnv = append(launchEnv, "VROOLI_AGENT_IDENTITY_TOKEN="+token)
 	}
-	owner, err := start(ctx, executable, ownerID, "web-console", "1.0.0", cwd, launchEnv, codexLaunchArgs(effectiveDescriptor))
+	review, err := r.reviewAdmission(ctx, managedReviewLaunchKey(ctx, in), effectiveDescriptor)
+	if err != nil {
+		return sessionsH.Session{}, err
+	}
+	if in.ManagedToolProfile != "" && review == nil {
+		return sessionsH.Session{}, errors.New("managed review tool profile has no exact owner admission")
+	}
+	var owner *codex.ManagedOwner
+	var reviewKey managedReviewAdmissionKey
+	if review == nil {
+		owner, err = start(ctx, executable, ownerID, "web-console", "1.0.0", cwd, launchEnv, codexLaunchArgs(effectiveDescriptor))
+	} else {
+		catalog, catalogErr := managedReviewToolCatalog()
+		if catalogErr != nil || r.startReview == nil || r.store == nil {
+			return sessionsH.Session{}, errors.New("managed review catalog starter is unavailable")
+		}
+		reviewKey = review.Key
+		owner, err = r.startReview(ctx, executable, ownerID, "web-console", "1.0.0", cwd, launchEnv, catalog, codexLaunchArgs(effectiveDescriptor)...)
+	}
 	if err != nil {
 		return sessionsH.Session{}, fmt.Errorf("start managed Codex: %w", err)
 	}
@@ -364,7 +437,7 @@ func (r *managedCodexRegistry) Create(ctx context.Context, in sessionsH.CreateIn
 	}
 	createdAt := time.Now().UTC()
 	if r.store != nil {
-		if err := r.store.Save(ctx, sessionstore.Metadata{ID: id, Backend: backend.Persistent, Cols: uint16(in.Cols), Rows: uint16(in.Rows), Created: createdAt, Detached: true, AgentType: sessionstore.AgentCodex, LaunchMode: sessionstore.LaunchModeCodexAppServer, ControlMode: sessionstore.ControlModeUnknown, LaunchDescriptorJSON: raw, CWD: cwd, NativeTurnActivity: sessionstore.NativeTurnIdle, CreateFingerprint: in.RequestFingerprint}); err != nil {
+		if err := r.store.Save(ctx, sessionstore.Metadata{ID: id, Backend: backend.Persistent, Cols: uint16(in.Cols), Rows: uint16(in.Rows), Created: createdAt, Detached: true, AgentType: sessionstore.AgentCodex, LaunchMode: sessionstore.LaunchModeCodexAppServer, ControlMode: sessionstore.ControlModeUnknown, LaunchDescriptorJSON: raw, CWD: cwd, NativeTurnActivity: sessionstore.NativeTurnIdle, CreateFingerprint: in.RequestFingerprint, ManagedToolProfile: in.ManagedToolProfile}); err != nil {
 			_ = owner.Close()
 			return sessionsH.Session{}, err
 		}
@@ -393,7 +466,7 @@ func (r *managedCodexRegistry) Create(ctx context.Context, in sessionsH.CreateIn
 	}
 	s := sessionsH.Session{ID: id, CreateFingerprint: in.RequestFingerprint, CreatedAt: createdAt.Format(time.RFC3339), Cols: in.Cols, Rows: in.Rows, Backend: string(backend.Persistent), SurvivesRestart: true, Origin: in.Origin, Owner: in.Owner, DisplayLabel: in.DisplayLabel, LaunchMode: string(sessionstore.LaunchModeCodexAppServer), ControlMode: string(sessionstore.ControlModeNativeCapable), NativeOwner: owner.OwnerID(), NativeTransport: "stdio", ProviderVersion: version, NativeThreadID: owner.ThreadID()}
 	r.mu.Lock()
-	r.entries[id] = managedCodexEntry{session: s, owner: owner}
+	r.entries[id] = managedCodexEntry{session: s, owner: owner, reviewKey: reviewKey}
 	r.mu.Unlock()
 	r.watch(id, owner)
 	return s, nil
@@ -655,16 +728,22 @@ func (r *managedCodexRegistry) Recover(ctx context.Context) error {
 			}
 			continue
 		}
-		// AM's signed child credential is a one-use Create handoff, never a
-		// persisted launch environment. Until a supported recovery handshake
-		// exists, a restart cannot truthfully restore that agent identity.
-		// Owner is the verified service subject; the exact store marker also
-		// covers the service's human-labelled tunnel launches (AM phases/env.go).
+		// A child credential is never persisted. Only a fresh owner admission
+		// bound to the prior generation and thread can restore its review catalog.
+		var review *managedReviewAdmission
 		if managedCodexNeedsIdentityHandoff(meta.Owner, descriptor) {
-			if err := invalidate(meta.ID, errors.New("managed child identity has no authorized recovery handshake")); err != nil {
-				return err
+			var admissionErr error
+			if meta.Owner == "agent-manager" && meta.NativeOwner != "" && meta.ManagedToolProfile == sessionstore.ManagedToolProfileResearchReview {
+				review, admissionErr = r.reviewAdmission(ctx, managedReviewAdmissionKey{
+					SessionID: meta.ID, Fingerprint: meta.CreateFingerprint, PriorOwner: meta.NativeOwner, ThreadID: meta.NativeThreadID,
+				}, descriptor)
 			}
-			continue
+			if admissionErr != nil || review == nil || r.resumeReview == nil {
+				if err := invalidate(meta.ID, errors.New("managed child identity has no authorized recovery handshake")); err != nil {
+					return err
+				}
+				continue
+			}
 		}
 		ownerID := "web-console:" + meta.ID + ":" + uuid.NewString()
 		if err := r.intents.claim(ctx, meta.ID, meta.NativeThreadID, ownerID); err != nil {
@@ -676,7 +755,22 @@ func (r *managedCodexRegistry) Recover(ctx context.Context) error {
 			log.Printf("managed Codex recovery: session %s: %v", meta.ID, err)
 			continue
 		}
-		owner, resumeErr := r.resume(ctx, executable, ownerID, "web-console", meta.ProviderVersion, meta.NativeThreadID, meta.CWD, codexLaunchEnv(descriptor), codexLaunchArgs(descriptor))
+		launchEnv := codexLaunchEnv(descriptor)
+		var owner *codex.ManagedOwner
+		var resumeErr error
+		var reviewKey managedReviewAdmissionKey
+		if review == nil {
+			owner, resumeErr = r.resume(ctx, executable, ownerID, "web-console", meta.ProviderVersion, meta.NativeThreadID, meta.CWD, launchEnv, codexLaunchArgs(descriptor))
+		} else {
+			catalog, catalogErr := managedReviewToolCatalog()
+			if catalogErr != nil {
+				resumeErr = catalogErr
+			} else {
+				reviewKey = review.Key
+				launchEnv = append(launchEnv, "VROOLI_AGENT_IDENTITY_TOKEN="+review.RecoveryIdentity)
+				owner, resumeErr = r.resumeReview(ctx, executable, ownerID, "web-console", meta.ProviderVersion, meta.NativeThreadID, meta.CWD, launchEnv, catalog, codexLaunchArgs(descriptor)...)
+			}
+		}
 		if resumeErr != nil {
 			if err := invalidate(meta.ID, resumeErr); err != nil {
 				return err
@@ -720,7 +814,7 @@ func (r *managedCodexRegistry) Recover(ctx context.Context) error {
 		}
 		s := sessionsH.Session{ID: meta.ID, CreateFingerprint: meta.CreateFingerprint, CreatedAt: meta.Created.UTC().Format(time.RFC3339), Cols: int(meta.Cols), Rows: int(meta.Rows), Backend: string(backend.Persistent), SurvivesRestart: true, Origin: string(meta.Origin), Owner: meta.Owner, DisplayLabel: meta.DisplayLabel, LaunchMode: string(meta.LaunchMode), ControlMode: string(sessionstore.ControlModeNativeCapable), NativeOwner: owner.OwnerID(), NativeTransport: meta.NativeTransport, ProviderVersion: version, NativeThreadID: owner.ThreadID()}
 		r.mu.Lock()
-		r.entries[meta.ID] = managedCodexEntry{session: s, owner: owner}
+		r.entries[meta.ID] = managedCodexEntry{session: s, owner: owner, reviewKey: reviewKey}
 		r.mu.Unlock()
 		r.watch(meta.ID, owner)
 		if meta.NativeTurnActivity == sessionstore.NativeTurnActive {

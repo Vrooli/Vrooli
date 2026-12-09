@@ -22,6 +22,7 @@ import {
 } from "../api/monetization";
 import { getAccessToken } from "../lib/auth";
 import { PrivateBrowserLaunch } from "../features/desktop/PrivateBrowserLaunch";
+import GoogleAccountSetup from "./GoogleAccountSetup";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import {
   IntegrationsOverview,
@@ -300,6 +301,7 @@ export default function IntegrationsPanel({ open, header }: IntegrationsPanelPro
   const [pendingId, setPendingId] = useState<string>();
   const [outcome, setOutcome] = useState<ActionOutcome>();
   const [dismissed, setDismissed] = useState<Set<string>>(() => new Set());
+  const [googleSetupOpen, setGoogleSetupOpen] = useState(false);
 
   const action = useMutation({
     mutationFn: (cap: CapabilityState) => {
@@ -393,6 +395,12 @@ export default function IntegrationsPanel({ open, header }: IntegrationsPanelPro
     <div data-testid="integrations-panel">
       <PrivateBrowserLaunch open={open} />
       <OptionalDependencies open={open} />
+      <div className="mb-3 flex justify-end">
+        <Button type="button" size="sm" onClick={() => setGoogleSetupOpen((value) => !value)} aria-expanded={googleSetupOpen} aria-controls="google-account-setup">
+          {t(P.googleSetup.connectGoogle)}
+        </Button>
+      </div>
+      {googleSetupOpen && <GoogleAccountSetup onClose={() => setGoogleSetupOpen(false)} />}
       <IntegrationsOverview
         header={header}
         groups={groups}

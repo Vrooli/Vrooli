@@ -748,7 +748,8 @@
       "role": "api",
       "build": {
         "kind": "go_module",
-        "dir": "api"
+        "dir": "api",
+        "source_identity_symbol": "web-console/internal/buildidentity.SourceIdentity"
       },
       "run": {
         "argv": [
@@ -757,7 +758,9 @@
         "port": "api",
         "cwd": "api",
         "env": {
-          "GOMEMLIMIT": "2GiB"
+          "GOMEMLIMIT": "2GiB",
+          "WC_ARCHIVE_AGENT_HOME_AGE_DAYS": "30",
+          "WC_ARCHIVE_MAX_BYTES": "60GiB"
         }
       }
     },

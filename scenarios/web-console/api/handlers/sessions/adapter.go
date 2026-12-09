@@ -435,6 +435,13 @@ func (a *Adapter) Create(ctx context.Context, in CreateInput) (Session, error) {
 	if err := validateAgentRunIdentityCreate(ctx, in); err != nil {
 		return Session{}, err
 	}
+	if in.ManagedToolProfile != "" {
+		descriptor, err := sessionstore.ParseLaunchDescriptor(in.LaunchDescriptorJSON)
+		if in.ManagedToolProfile != sessionstore.ManagedToolProfileResearchReview || err != nil ||
+			descriptor.ControlsVersion != 1 || !descriptor.NetworkAccessDisabled || !reservedCodexIdentityCreate(in) || in.HumanOwnerSubject != "" {
+			return Session{}, fmt.Errorf("%w: managed tool profile requires the reserved network-denied Codex owner launch", ErrFailedPrecondition)
+		}
+	}
 	fingerprint := createFingerprint(in)
 	if in.RequestFingerprint != "" {
 		fingerprint = in.RequestFingerprint
@@ -2015,6 +2022,7 @@ func createFingerprint(in CreateInput) string {
 		TmuxMouseMode          bool
 		LaunchMode             string
 		LaunchDescriptorJSON   string
+		ManagedToolProfile     string `json:",omitempty"`
 		BusinessAccountID      string
 		AgentRunIdentityDigest string
 	}{
@@ -2023,7 +2031,7 @@ func createFingerprint(in CreateInput) string {
 		ExecuteLaunchCommand: in.ExecuteLaunchCommand, AgentType: in.AgentType,
 		Origin: in.Origin, Owner: in.Owner, DisplayLabel: in.DisplayLabel,
 		TargetID: in.TargetID, WorkingDir: in.WorkingDir, TmuxMouseMode: in.TmuxMouseMode,
-		LaunchMode: in.LaunchMode, LaunchDescriptorJSON: in.LaunchDescriptorJSON,
+		LaunchMode: in.LaunchMode, LaunchDescriptorJSON: in.LaunchDescriptorJSON, ManagedToolProfile: in.ManagedToolProfile,
 		BusinessAccountID: in.BusinessAccountID,
 		AgentRunIdentityDigest: func() string {
 			digest := sha256.Sum256([]byte(in.AgentRunIdentityToken))
