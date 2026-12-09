@@ -80,6 +80,70 @@ func TestSQLiteJobStorePersistsCancellationAndRestartEvidence(t *testing.T) {
 	}
 }
 
+func TestSQLiteJobStoreRecoveryReplacementIsIdempotentAndKeepsSupersededEvidence(t *testing.T) {
+	ctx := context.Background()
+	db := openControlDB(t)
+	store := NewSQLiteJobStore(db)
+	now := time.Unix(250, 0)
+	old := Job{ID: "old-reconcile", Kind: "reconcile", State: JobRunning, Generation: "g1", Cursor: "scenarios/demo/a.go", Progress: 4, Total: 9, CreatedAt: now, UpdatedAt: now}
+	if err := store.Create(ctx, old); err != nil {
+		t.Fatal(err)
+	}
+	oldConcurrent := Job{ID: "concurrent-reconcile", Kind: "reconcile", State: JobRunning, Generation: "g1", Cursor: "packages/demo/b.go", Progress: 2, Total: 5, CreatedAt: now, UpdatedAt: now}
+	if err := store.Create(ctx, oldConcurrent); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.RecoverInterrupted(ctx, now.Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	replacement := Job{ID: "replacement-1", Kind: "reconcile_recovery", State: JobRunning, Generation: "g1", CreatedAt: now.Add(time.Second), UpdatedAt: now.Add(time.Second)}
+	first, created, err := store.EnsureRecovery(ctx, "replay-key", replacement, []string{old.ID})
+	if err != nil || !created || first.ID != replacement.ID {
+		t.Fatalf("first recovery = %+v created=%v err=%v", first, created, err)
+	}
+	if _, err := store.RecoverInterrupted(ctx, now.Add(2*time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.ExtendRecoveryRoots(ctx, "replay-key", []string{oldConcurrent.ID}); err != nil {
+		t.Fatal(err)
+	}
+	second, created, err := store.EnsureRecovery(ctx, "replay-key", Job{ID: "replacement-duplicate", Kind: "reconcile_recovery", State: JobRunning, Generation: "g1", CreatedAt: now.Add(3 * time.Second), UpdatedAt: now.Add(3 * time.Second)}, []string{old.ID})
+	if err != nil || created || second.ID != first.ID || second.State != JobRunning {
+		t.Fatalf("re-entered recovery = %+v created=%v err=%v", second, created, err)
+	}
+	roots, err := store.RecoveryRoots(ctx, second.ID)
+	if err != nil || !reflect.DeepEqual(roots, []string{oldConcurrent.ID, old.ID}) {
+		t.Fatalf("supersession roots = %v err=%v", roots, err)
+	}
+	oldAfter, err := store.Get(ctx, old.ID)
+	if err != nil || oldAfter.State != JobInterrupted || oldAfter.Cursor != old.Cursor || oldAfter.Progress != old.Progress || oldAfter.Total != old.Total {
+		t.Fatalf("superseded job evidence changed: %+v err=%v", oldAfter, err)
+	}
+	concurrentAfter, err := store.Get(ctx, oldConcurrent.ID)
+	if err != nil || concurrentAfter.State != JobInterrupted || concurrentAfter.Cursor != oldConcurrent.Cursor || concurrentAfter.Progress != oldConcurrent.Progress || concurrentAfter.Total != oldConcurrent.Total {
+		t.Fatalf("concurrent superseded evidence changed: %+v err=%v", concurrentAfter, err)
+	}
+	var replacementCount int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM code_facts_index_jobs WHERE kind='reconcile_recovery'`).Scan(&replacementCount); err != nil || replacementCount != 1 {
+		t.Fatalf("replacement count=%d err=%v, want one durable row", replacementCount, err)
+	}
+	retryAt := now.Add(30 * time.Second)
+	if err := store.RecordRecoveryRetry(ctx, second.ID, "transient database write", retryAt, now.Add(4*time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.RecoverInterrupted(ctx, now.Add(5*time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	reentered, created, err := store.EnsureRecovery(ctx, "replay-key", Job{ID: "replacement-again", Kind: "reconcile_recovery", State: JobRunning, Generation: "g1", CreatedAt: now.Add(6 * time.Second), UpdatedAt: now.Add(6 * time.Second)}, roots)
+	if err != nil || created || reentered.ID != first.ID {
+		t.Fatalf("restart re-entry = %+v created=%v err=%v", reentered, created, err)
+	}
+	attempts, persistedRetryAt, err := store.RecoveryRetryState(ctx, reentered.ID)
+	if err != nil || attempts != 1 || !persistedRetryAt.Equal(retryAt) {
+		t.Fatalf("restart lost retry schedule: attempts=%d due=%v err=%v", attempts, persistedRetryAt, err)
+	}
+}
+
 func TestSQLiteJobStoreRejectsUnknownAndStaleLifecycleWrites(t *testing.T) {
 	db := openControlDB(t)
 	store := NewSQLiteJobStore(db)

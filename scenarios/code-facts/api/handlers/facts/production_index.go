@@ -13,6 +13,7 @@ import (
 	"go/token"
 	"io"
 	"io/fs"
+	"log"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -20,6 +21,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"code-facts/internal/catalog"
@@ -41,9 +43,41 @@ const (
 	maxIndexedFile        = 256 * 1024
 	indexedChunkBytes     = 8 * 1024
 	maxImportEdgesPerFile = 256
+	defaultSearchBudget   = 1400 * time.Millisecond
+	defaultLexicalBudget  = 900 * time.Millisecond
+	defaultSemanticBudget = 350 * time.Millisecond
+	defaultGraphBudget    = 150 * time.Millisecond
+	searchBudgetCushion   = 500 * time.Millisecond
+	maxSearchBudget       = aisearch.DefaultRouterPerProviderTimeout - searchBudgetCushion
+	defaultRecoveryRetry  = time.Second
+	maxRecoveryRetry      = 30 * time.Second
 )
 
 var errImportIndexUnavailable = errors.New("language import evidence is unavailable in the active index")
+
+// SearchQueryBudgetExceededError marks exhaustion of the public query's total
+// budget. Stage-local expirations remain successful partial responses with a
+// stable DegradedStages entry.
+type SearchQueryBudgetExceededError struct{ Budget time.Duration }
+
+func (err SearchQueryBudgetExceededError) Error() string {
+	return fmt.Sprintf("code-facts search exceeded its %s query budget", err.Budget)
+}
+
+func (SearchQueryBudgetExceededError) Unwrap() error { return context.DeadlineExceeded }
+
+// SearchBudgetLimitError rejects a caller-supplied budget above the fixed
+// server ceiling. Stage values within the ceiling but above the total are
+// safely capped to the total query budget.
+type SearchBudgetLimitError struct {
+	Field     string
+	Requested time.Duration
+	Maximum   time.Duration
+}
+
+func (err SearchBudgetLimitError) Error() string {
+	return fmt.Sprintf("code-facts search budget %s requests %s; server maximum is %s", err.Field, err.Requested, err.Maximum)
+}
 
 type wallClock struct{}
 
@@ -183,8 +217,18 @@ type ProductionIndex struct {
 	mu        sync.Mutex
 	refreshMu sync.Mutex
 	servingMu sync.RWMutex
-	cancels   map[string]context.CancelFunc
-	bootstrap sync.Once
+	// sourceRevision brackets atomic source refreshes. Search uses SQLite's
+	// transaction/hash fence for correctness and this counter only to keep
+	// cached responses coherent when a refresh overlaps a query.
+	sourceRevision    atomic.Uint64
+	cancels           map[string]context.CancelFunc
+	bootstrapMu       sync.Mutex
+	bootstrapped      bool
+	recoveryWorkers   map[string]bool
+	recoveryTimers    map[string]*time.Timer
+	recoveryAttempts  map[string]int
+	recoveryRetryBase time.Duration
+	recoveryRetryMax  time.Duration
 }
 
 func NewProductionIndex(db *sql.DB, admission *internalfacts.WeightedAdmission) (*ProductionIndex, error) {
@@ -208,7 +252,9 @@ func newProductionIndex(db *sql.DB, repoRoot string, admission *internalfacts.We
 		db: db, repoRoot: filepath.Clean(repoRoot), catalog: catalog.NewSQLiteRepository(db, clock),
 		inspector: catalog.OSFileInspector{}, lexical: lexical, vectors: retrieval.NewSQLiteVectorStore(db), admission: admission,
 		jobs: indexcontrol.NewSQLiteJobStore(db), clock: clock,
-		cancels: map[string]context.CancelFunc{},
+		cancels:         map[string]context.CancelFunc{},
+		recoveryWorkers: map[string]bool{}, recoveryTimers: map[string]*time.Timer{}, recoveryAttempts: map[string]int{},
+		recoveryRetryBase: defaultRecoveryRetry, recoveryRetryMax: maxRecoveryRetry,
 	}
 	index.engine = retrieval.HybridEngine{
 		Planner: retrieval.QueryPlanner{}, Lexical: lexical, Semantic: gateway.GatewaySemanticSearcher{Store: retrieval.NewSQLiteVectorStore(db)}, Freshness: lexical,
@@ -221,43 +267,523 @@ func newProductionIndex(db *sql.DB, repoRoot string, admission *internalfacts.We
 // Bootstrap is idempotent and non-blocking. It preserves an existing active
 // generation; otherwise it builds and promotes a fresh generation in the
 // background while status truthfully reports the durable job.
-func (index *ProductionIndex) Bootstrap() {
+func (index *ProductionIndex) Bootstrap() error {
+	return index.bootstrap(context.Background())
+}
+
+func (index *ProductionIndex) bootstrap(ctx context.Context) error {
 	if index == nil {
-		return
+		return nil
 	}
-	index.bootstrap.Do(func() {
-		ctx := context.Background()
-		interrupted, _ := index.jobs.RecoverInterrupted(ctx, index.clock.Now())
-		for _, job := range interrupted {
-			job.State = indexcontrol.JobFailed
-			job.Error = "process restarted before completion; start a fresh shadow generation"
-			job.UpdatedAt = index.clock.Now()
-			_ = index.jobs.Update(ctx, job)
+	index.bootstrapMu.Lock()
+	defer index.bootstrapMu.Unlock()
+	if index.bootstrapped {
+		return nil
+	}
+	if err := index.bootstrapWithContext(ctx); err != nil {
+		return err
+	}
+	index.bootstrapped = true
+	return nil
+}
+
+func (index *ProductionIndex) bootstrapWithContext(ctx context.Context) error {
+	interrupted, err := index.jobs.RecoverInterrupted(ctx, index.clock.Now())
+	if err != nil {
+		return fmt.Errorf("recover interrupted index jobs: %w", err)
+	}
+	active, activeErr := index.catalog.Active(ctx)
+	if activeErr != nil && !errors.Is(activeErr, catalog.ErrNoActiveGeneration) {
+		return fmt.Errorf("read active generation during recovery: %w", activeErr)
+	}
+	var recoveryRoots []string
+	var interruptedReconcileJobs []indexcontrol.Job
+	existingRecoveryKey := ""
+	for _, job := range interrupted {
+		if activeErr == nil && job.Generation == active.ID && job.Kind == "reconcile_recovery" {
+			if store, ok := index.jobs.(indexcontrol.RecoveryStore); ok {
+				key, keyErr := store.RecoveryKeyForJob(ctx, job.ID)
+				roots, rootsErr := store.RecoveryRoots(ctx, job.ID)
+				if keyErr != nil {
+					return fmt.Errorf("read recovery key for job %q: %w", job.ID, keyErr)
+				}
+				if rootsErr != nil {
+					return fmt.Errorf("read superseded jobs for recovery %q: %w", job.ID, rootsErr)
+				}
+				existingRecoveryKey = key
+				recoveryRoots = append(recoveryRoots, roots...)
+			} else {
+				return fmt.Errorf("index job store cannot recover interrupted reconcile jobs")
+			}
+			continue
+		}
+		if activeErr == nil && job.Generation == active.ID && job.Kind == "reconcile" {
+			recoveryRoots = append(recoveryRoots, job.ID)
+			interruptedReconcileJobs = append(interruptedReconcileJobs, job)
+			continue
+		}
+		job.State = indexcontrol.JobFailed
+		job.Error = "process restarted before completion; manifest audit replacement scheduled when source generation is active"
+		job.UpdatedAt = index.clock.Now()
+		if err := index.jobs.Update(ctx, job); err != nil {
+			return fmt.Errorf("mark interrupted index job %q failed: %w", job.ID, err)
+		}
+		if activeErr != nil || job.Generation != active.ID {
 			_ = index.catalog.FailGeneration(ctx, job.Generation, job.Error)
 		}
+	}
+	if store, ok := index.jobs.(indexcontrol.RecoveryStore); ok {
+		pendingFinalizations, err := store.PendingRecoveryFinalizations(ctx)
+		if err != nil {
+			return fmt.Errorf("read pending recovery finalizations: %w", err)
+		}
+		for _, job := range pendingFinalizations {
+			index.launchRecoveryFinalization(ctx, job)
+		}
+	}
+	if activeErr == nil {
+		if len(recoveryRoots) > 0 {
+			key := recoveryKey(active.ID, recoveryRoots)
+			if existingRecoveryKey != "" {
+				if store, ok := index.jobs.(indexcontrol.RecoveryStore); ok {
+					if err := store.ExtendRecoveryRoots(ctx, existingRecoveryKey, recoveryRoots); err != nil {
+						return fmt.Errorf("extend recovery supersession links: %w", err)
+					}
+					key = existingRecoveryKey
+				}
+			}
+			job, err := index.prepareManifestRecovery(ctx, active.ID, key, recoveryRoots)
+			if err != nil {
+				return err
+			}
+			for _, interruptedJob := range interruptedReconcileJobs {
+				interruptedJob.State = indexcontrol.JobFailed
+				interruptedJob.Error = "process restarted before completion; superseded by manifest audit recovery"
+				interruptedJob.UpdatedAt = index.clock.Now()
+				if err := index.jobs.Update(ctx, interruptedJob); err != nil {
+					return fmt.Errorf("mark superseded reconcile job %q failed: %w", interruptedJob.ID, err)
+				}
+			}
+			if job.State == indexcontrol.JobRunning {
+				index.launchManifestRecovery(ctx, job)
+			}
+		}
 		go index.watch(ctx)
-		if _, err := index.catalog.Active(ctx); err == nil {
-			return
-		} else if !errors.Is(err, catalog.ErrNoActiveGeneration) {
+		return nil
+	} else if !errors.Is(activeErr, catalog.ErrNoActiveGeneration) {
+		return activeErr
+	}
+	generation := fmt.Sprintf("bootstrap-%d", index.clock.Now().UnixNano())
+	go index.watch(ctx)
+	_, _ = index.start(generation, true)
+	return nil
+}
+
+func recoveryKey(generation string, roots []string) string {
+	roots = uniqueSortedStrings(roots)
+	digest := sha256.New()
+	_, _ = digest.Write([]byte(generation))
+	_, _ = digest.Write([]byte{0})
+	for _, root := range roots {
+		_, _ = digest.Write([]byte(root))
+		_, _ = digest.Write([]byte{0})
+	}
+	return "manifest-replay:" + hex.EncodeToString(digest.Sum(nil))
+}
+
+func (index *ProductionIndex) prepareManifestRecovery(ctx context.Context, generation, key string, roots []string) (indexcontrol.Job, error) {
+	store, ok := index.jobs.(indexcontrol.RecoveryStore)
+	if !ok {
+		return indexcontrol.Job{}, fmt.Errorf("index job store does not support durable reconcile recovery")
+	}
+	now := index.clock.Now()
+	job, _, err := store.EnsureRecovery(ctx, key, indexcontrol.Job{
+		ID: "reconcile-recovery-" + strings.TrimPrefix(key, "manifest-replay:"), Kind: "reconcile_recovery",
+		State: indexcontrol.JobRunning, Generation: generation, CreatedAt: now, UpdatedAt: now,
+	}, roots)
+	if err != nil {
+		return indexcontrol.Job{}, fmt.Errorf("create or re-enter manifest recovery for generation %q: %w", generation, err)
+	}
+	return job, nil
+}
+
+// runManifestRecovery replays a fresh manifest audit against the still-active
+// generation. The job's source cursor is progress evidence only; every restart
+// recomputes the candidate set from the durable generation revision and the
+// current Git/worktree/inventory state, so already committed file writes are
+// harmlessly skipped by their content hashes.
+func (index *ProductionIndex) launchManifestRecovery(ctx context.Context, job indexcontrol.Job) {
+	if ctx.Err() != nil {
+		index.interruptManifestRecovery(job, ctx.Err())
+		return
+	}
+	if store, ok := index.jobs.(indexcontrol.RecoveryStore); ok {
+		attempts, retryAt, err := store.RecoveryRetryState(ctx, job.ID)
+		if err != nil {
+			index.scheduleManifestRecoveryRetry(ctx, job, fmt.Sprintf("read persisted retry schedule: %v", err))
 			return
 		}
-		generation := fmt.Sprintf("bootstrap-%d", index.clock.Now().UnixNano())
-		_, _ = index.start(generation, true)
+		if retryAt.After(index.clock.Now()) {
+			index.schedulePersistedManifestRecoveryRetry(ctx, job, attempts, retryAt)
+			return
+		}
+		index.mu.Lock()
+		if attempts > index.recoveryAttempts[job.ID] {
+			index.recoveryAttempts[job.ID] = attempts
+		}
+		index.mu.Unlock()
+	}
+	index.mu.Lock()
+	if index.recoveryWorkers[job.ID] {
+		index.mu.Unlock()
+		return
+	}
+	if timer := index.recoveryTimers[job.ID]; timer != nil {
+		timer.Stop()
+		delete(index.recoveryTimers, job.ID)
+	}
+	index.recoveryWorkers[job.ID] = true
+	index.mu.Unlock()
+	go func() {
+		retryErr := index.runManifestRecovery(ctx, job)
+		index.mu.Lock()
+		delete(index.recoveryWorkers, job.ID)
+		if retryErr == "" {
+			delete(index.recoveryAttempts, job.ID)
+			index.mu.Unlock()
+			return
+		}
+		index.mu.Unlock()
+		index.scheduleManifestRecoveryRetry(ctx, job, retryErr)
+	}()
+}
+
+// launchRecoveryFinalization resumes only the metadata transition for a
+// terminal job. A failed FinishRecovery must never cause the completed audit
+// to run again, including when the process restarts before its retry timer.
+func (index *ProductionIndex) launchRecoveryFinalization(ctx context.Context, job indexcontrol.Job) {
+	store, ok := index.jobs.(indexcontrol.RecoveryStore)
+	if !ok {
+		return
+	}
+	attempts, retryAt, err := store.RecoveryRetryState(ctx, job.ID)
+	if err != nil {
+		index.scheduleManifestRecoveryRetry(ctx, job, fmt.Sprintf("read persisted finalization retry schedule: %v", err))
+		return
+	}
+	if retryAt.After(index.clock.Now()) {
+		index.schedulePersistedManifestRecoveryRetry(ctx, job, attempts, retryAt)
+		return
+	}
+	index.mu.Lock()
+	if index.recoveryWorkers[job.ID] || index.recoveryTimers[job.ID] != nil {
+		index.mu.Unlock()
+		return
+	}
+	if attempts > index.recoveryAttempts[job.ID] {
+		index.recoveryAttempts[job.ID] = attempts
+	}
+	index.recoveryWorkers[job.ID] = true
+	index.mu.Unlock()
+	go func() {
+		index.runManifestRecoveryRetry(ctx, job)
+		index.mu.Lock()
+		delete(index.recoveryWorkers, job.ID)
+		index.mu.Unlock()
+	}()
+}
+
+func (index *ProductionIndex) scheduleManifestRecoveryRetry(ctx context.Context, job indexcontrol.Job, reason string) {
+	if ctx.Err() != nil {
+		return
+	}
+	persistedAttempts := 0
+	if store, ok := index.jobs.(indexcontrol.RecoveryStore); ok {
+		if attempts, _, err := store.RecoveryRetryState(context.Background(), job.ID); err == nil {
+			persistedAttempts = attempts
+		}
+	}
+	index.mu.Lock()
+	if index.recoveryTimers[job.ID] != nil {
+		index.mu.Unlock()
+		return
+	}
+	if persistedAttempts > index.recoveryAttempts[job.ID] {
+		index.recoveryAttempts[job.ID] = persistedAttempts
+	}
+	index.recoveryAttempts[job.ID]++
+	attempt := index.recoveryAttempts[job.ID]
+	delay := index.recoveryRetryBase
+	if delay <= 0 {
+		delay = defaultRecoveryRetry
+	}
+	maximum := index.recoveryRetryMax
+	if maximum <= 0 {
+		maximum = maxRecoveryRetry
+	}
+	for i := 1; i < attempt && delay < maximum; i++ {
+		if delay > maximum/2 {
+			delay = maximum
+		} else {
+			delay *= 2
+		}
+	}
+	if delay > maximum {
+		delay = maximum
+	}
+	now := index.clock.Now()
+	index.recoveryTimers[job.ID] = time.AfterFunc(delay, func() {
+		index.mu.Lock()
+		delete(index.recoveryTimers, job.ID)
+		index.mu.Unlock()
+		index.runManifestRecoveryRetry(ctx, job)
 	})
+	index.mu.Unlock()
+	if store, ok := index.jobs.(indexcontrol.RecoveryStore); ok {
+		if err := store.RecordRecoveryRetry(context.Background(), job.ID, reason, now.Add(delay), now); err != nil {
+			log.Printf("code-facts manifest recovery %q retry in %s; retry state unavailable: %v; last error: %s", job.ID, delay, err, reason)
+			return
+		}
+	}
+	log.Printf("code-facts manifest recovery %q retry %d scheduled in %s: %s", job.ID, attempt, delay, reason)
+}
+
+func (index *ProductionIndex) schedulePersistedManifestRecoveryRetry(ctx context.Context, job indexcontrol.Job, attempts int, retryAt time.Time) {
+	if ctx.Err() != nil {
+		index.interruptManifestRecovery(job, ctx.Err())
+		return
+	}
+	index.mu.Lock()
+	if index.recoveryTimers[job.ID] != nil {
+		index.mu.Unlock()
+		return
+	}
+	if attempts > index.recoveryAttempts[job.ID] {
+		index.recoveryAttempts[job.ID] = attempts
+	}
+	delay := retryAt.Sub(index.clock.Now())
+	if delay < 0 {
+		delay = 0
+	}
+	index.recoveryTimers[job.ID] = time.AfterFunc(delay, func() {
+		index.mu.Lock()
+		delete(index.recoveryTimers, job.ID)
+		index.mu.Unlock()
+		index.runManifestRecoveryRetry(ctx, job)
+	})
+	index.mu.Unlock()
+}
+
+func (index *ProductionIndex) runManifestRecoveryRetry(ctx context.Context, job indexcontrol.Job) {
+	if ctx.Err() != nil {
+		index.interruptManifestRecovery(job, ctx.Err())
+		index.mu.Lock()
+		delete(index.recoveryAttempts, job.ID)
+		index.mu.Unlock()
+		return
+	}
+	current, err := index.jobs.Get(context.Background(), job.ID)
+	if err != nil {
+		index.scheduleManifestRecoveryRetry(ctx, job, fmt.Sprintf("read recovery job before retry: %v", err))
+		return
+	}
+	if current.State == indexcontrol.JobSucceeded || current.State == indexcontrol.JobFailed {
+		store, ok := index.jobs.(indexcontrol.RecoveryStore)
+		if !ok {
+			index.scheduleManifestRecoveryRetry(ctx, job, "recovery metadata store unavailable after terminal job write")
+			return
+		}
+		if err := store.FinishRecovery(context.Background(), current.ID, current.State, index.clock.Now()); err != nil {
+			index.scheduleManifestRecoveryRetry(ctx, current, fmt.Sprintf("finalize recovery metadata: %v", err))
+			return
+		}
+		index.mu.Lock()
+		delete(index.recoveryAttempts, job.ID)
+		index.mu.Unlock()
+		return
+	}
+	if current.State != indexcontrol.JobRunning {
+		return
+	}
+	index.launchManifestRecovery(ctx, current)
+}
+
+func (index *ProductionIndex) interruptManifestRecovery(job indexcontrol.Job, reason error) {
+	current, err := index.jobs.Get(context.Background(), job.ID)
+	if err != nil || current.State != indexcontrol.JobRunning {
+		return
+	}
+	current.State, current.Error, current.UpdatedAt = indexcontrol.JobInterrupted, reason.Error(), index.clock.Now()
+	if err := index.jobs.Update(context.Background(), current); err != nil {
+		log.Printf("code-facts manifest recovery %q could not persist lifecycle interruption: %v", job.ID, err)
+		return
+	}
+	index.clearManifestRecoveryRetry(job.ID)
+}
+
+func (index *ProductionIndex) clearManifestRecoveryRetry(jobID string) {
+	if store, ok := index.jobs.(indexcontrol.RecoveryStore); ok {
+		if err := store.ClearRecoveryRetry(context.Background(), jobID, index.clock.Now()); err != nil {
+			log.Printf("code-facts manifest recovery %q could not clear cancelled retry state: %v", jobID, err)
+		}
+	}
+}
+
+// runManifestRecovery replays a fresh manifest audit against the still-active
+// generation. A non-empty return value means persistence failed transiently;
+// the caller schedules a bounded retry. The job's source cursor is progress
+// evidence only: each retry recomputes candidates from the generation revision
+// and current repository state.
+func (index *ProductionIndex) runManifestRecovery(ctx context.Context, job indexcontrol.Job) (retryErr string) {
+	index.refreshMu.Lock()
+	defer index.refreshMu.Unlock()
+	store, ok := index.jobs.(indexcontrol.RecoveryStore)
+	if !ok {
+		return "index job store does not support durable recovery"
+	}
+	state := indexcontrol.JobState("")
+	defer func() {
+		if state != "" {
+			if err := store.FinishRecovery(context.Background(), job.ID, state, index.clock.Now()); err != nil {
+				log.Printf("code-facts manifest recovery %q terminal state was not persisted: %v", job.ID, err)
+				retryErr = fmt.Sprintf("finish recovery metadata: %v", err)
+			}
+		}
+	}()
+	interrupt := func(err error) string {
+		job.State, job.Error, job.UpdatedAt = indexcontrol.JobInterrupted, err.Error(), index.clock.Now()
+		if updateErr := index.jobs.Update(context.WithoutCancel(ctx), job); updateErr != nil {
+			return updateErr.Error()
+		}
+		index.clearManifestRecoveryRetry(job.ID)
+		return ""
+	}
+	for attempt := 0; attempt < 2; attempt++ {
+		if err := ctx.Err(); err != nil {
+			return interrupt(err)
+		}
+		active, err := index.catalog.Active(ctx)
+		if err != nil || active.ID != job.Generation {
+			if ctx.Err() != nil {
+				return interrupt(ctx.Err())
+			}
+			if err == nil {
+				err = fmt.Errorf("active generation changed during manifest recovery")
+			}
+			job.Error, job.State, job.UpdatedAt = err.Error(), indexcontrol.JobFailed, index.clock.Now()
+			if updateErr := index.jobs.Update(context.WithoutCancel(ctx), job); updateErr != nil {
+				return updateErr.Error()
+			}
+			state = indexcontrol.JobFailed
+			return ""
+		}
+		plan, err := index.planGenerationAudit(ctx, job.Generation)
+		if err != nil {
+			if ctx.Err() != nil {
+				return interrupt(ctx.Err())
+			}
+			job.Error, job.State, job.UpdatedAt = err.Error(), indexcontrol.JobFailed, index.clock.Now()
+			if updateErr := index.jobs.Update(context.WithoutCancel(ctx), job); updateErr != nil {
+				return updateErr.Error()
+			}
+			state = indexcontrol.JobFailed
+			return ""
+		}
+		job.Total, job.Progress, job.Cursor, job.Error = int64(len(plan.paths)), 0, "", ""
+		job.UpdatedAt = index.clock.Now()
+		if err := index.jobs.Update(ctx, job); err != nil {
+			return err.Error()
+		}
+		for _, path := range plan.paths {
+			if err := index.refreshPath(ctx, job.Generation, path); err != nil {
+				if ctx.Err() != nil || errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+					if ctx.Err() != nil {
+						err = ctx.Err()
+					}
+					return interrupt(err)
+				}
+				job.Error, job.State, job.UpdatedAt = err.Error(), indexcontrol.JobFailed, index.clock.Now()
+				if updateErr := index.jobs.Update(context.WithoutCancel(ctx), job); updateErr != nil {
+					return updateErr.Error()
+				}
+				state = indexcontrol.JobFailed
+				return ""
+			}
+			job.Progress++
+			job.Cursor, job.UpdatedAt = path, index.clock.Now()
+			if err := index.jobs.Update(ctx, job); err != nil {
+				return err.Error()
+			}
+		}
+		if plan.revision == "" {
+			job.State, job.UpdatedAt = indexcontrol.JobSucceeded, index.clock.Now()
+			if err := index.jobs.Update(ctx, job); err != nil {
+				return err.Error()
+			}
+			state = indexcontrol.JobSucceeded
+			return ""
+		}
+		currentRevision, err := index.gitRevision(ctx)
+		if err != nil {
+			if ctx.Err() != nil {
+				return interrupt(ctx.Err())
+			}
+			job.Error, job.State, job.UpdatedAt = err.Error(), indexcontrol.JobFailed, index.clock.Now()
+			if updateErr := index.jobs.Update(context.WithoutCancel(ctx), job); updateErr != nil {
+				return updateErr.Error()
+			}
+			state = indexcontrol.JobFailed
+			return ""
+		}
+		if currentRevision != plan.revision {
+			continue
+		}
+		dirty, err := index.dirtyPaths(ctx)
+		if err == nil {
+			err = index.catalog.CompleteGenerationAudit(ctx, job.Generation, plan.revision, dirty)
+		}
+		if err != nil {
+			if ctx.Err() != nil {
+				return interrupt(ctx.Err())
+			}
+			job.Error, job.State, job.UpdatedAt = err.Error(), indexcontrol.JobFailed, index.clock.Now()
+			if updateErr := index.jobs.Update(context.WithoutCancel(ctx), job); updateErr != nil {
+				return updateErr.Error()
+			}
+			state = indexcontrol.JobFailed
+			return ""
+		}
+		job.State, job.UpdatedAt = indexcontrol.JobSucceeded, index.clock.Now()
+		if err := index.jobs.Update(ctx, job); err != nil {
+			return err.Error()
+		}
+		state = indexcontrol.JobSucceeded
+		return ""
+	}
+	job.Error, job.State, job.UpdatedAt = "repository revision changed repeatedly during manifest recovery", indexcontrol.JobFailed, index.clock.Now()
+	if updateErr := index.jobs.Update(context.WithoutCancel(ctx), job); updateErr != nil {
+		return updateErr.Error()
+	}
+	state = indexcontrol.JobFailed
+	return ""
 }
 
 func (index *ProductionIndex) Search(ctx context.Context, req *factsv1.SearchRequest) (*factsv1.SearchResponse, error) {
-	index.servingMu.RLock()
-	defer index.servingMu.RUnlock()
 	if req == nil || strings.TrimSpace(req.GetQuery()) == "" {
 		return nil, fmt.Errorf("query is required")
 	}
+	budgets, err := searchBudgetsFromRequest(req)
+	if err != nil {
+		return nil, err
+	}
+	searchCtx, cancel := newSearchContext(ctx, budgets.Total)
+	defer cancel()
 	if err := validateImportSearchScope(req); err != nil {
 		return nil, err
 	}
-	generation, err := index.catalog.Active(ctx)
+	generation, err := index.catalog.Active(searchCtx)
 	if err != nil {
-		return nil, fmt.Errorf("indexed search unavailable: %w", err)
+		return nil, queryBudgetError(searchCtx, ctx, budgets.Total, fmt.Errorf("indexed search unavailable: %w", err))
 	}
 	if hasRequestedFamily(req, factsv1.FactFamily_FACT_FAMILY_IMPORTS) && !generationSupportsImportLanguages(generation.Policy, req.GetLanguages()) {
 		return nil, fmt.Errorf("%w; reconcile Code Facts before searching the requested import languages", errImportIndexUnavailable)
@@ -269,6 +795,7 @@ func (index *ProductionIndex) Search(ctx context.Context, req *factsv1.SearchReq
 	query := retrieval.Query{
 		Text: req.GetQuery(), Limit: limit, Generation: generation.ID,
 		Roles: append([]string(nil), req.GetRoles()...), Languages: append([]string(nil), req.GetLanguages()...),
+		Budgets: retrieval.StageBudgets{Lexical: budgets.Lexical, Semantic: budgets.Semantic, Graph: budgets.Graph},
 	}
 	query.Target, query.Scope = indexedTarget(req.GetTarget(), req.GetScope())
 	query.Families, err = indexedFamilies(req.GetFamilies())
@@ -284,8 +811,11 @@ func (index *ProductionIndex) Search(ctx context.Context, req *factsv1.SearchReq
 	}
 	engine := index.engine
 	if engine.Planner.Plan(query).UseSemantic {
-		policy, policyErr := aisearch.ResolveEmbeddingPolicy(ctx, retrieval.EmbeddingRole)
+		policy, policyErr := aisearch.ResolveEmbeddingPolicy(searchCtx, retrieval.EmbeddingRole)
 		if policyErr != nil {
+			if searchCtx.Err() != nil {
+				return nil, queryBudgetError(searchCtx, ctx, budgets.Total, policyErr)
+			}
 			// Force a separate cache identity and leave the lexical leg available.
 			query.EmbeddingModel = "policy-unavailable"
 			engine.Semantic = nil
@@ -293,9 +823,13 @@ func (index *ProductionIndex) Search(ctx context.Context, req *factsv1.SearchReq
 			query.EmbeddingModel, query.EmbeddingDimensions = policy.Model, policy.Dimensions
 		}
 	}
-	response, err := engine.Search(ctx, query)
+	// Source refreshes commit atomically in SQLite. Do not queue readers behind
+	// the refresh mutex: a long batch of individually atomic file updates can
+	// otherwise delay every search, and RWMutex acquisition cannot observe ctx
+	// cancellation. The revision fence prevents cache reuse across a refresh.
+	response, err := index.searchWithSourceRevision(searchCtx, engine, query)
 	if err != nil {
-		return nil, err
+		return nil, queryBudgetError(searchCtx, ctx, budgets.Total, err)
 	}
 	result := &factsv1.SearchResponse{Generation: generation.ID, DegradedStages: append([]string(nil), response.Degraded...)}
 	for _, candidate := range response.Results {
@@ -330,6 +864,81 @@ func (index *ProductionIndex) Search(ctx context.Context, req *factsv1.SearchReq
 	}
 	result.DegradedStages = uniqueSortedStrings(result.DegradedStages)
 	return result, nil
+}
+
+type resolvedSearchBudgets struct {
+	Total, Lexical, Semantic, Graph time.Duration
+}
+
+func searchBudgetsFromRequest(req *factsv1.SearchRequest) (resolvedSearchBudgets, error) {
+	for _, field := range []struct {
+		name  string
+		value int32
+	}{
+		{name: "budget_ms", value: req.GetBudgetMs()},
+		{name: "lexical_budget_ms", value: req.GetLexicalBudgetMs()},
+		{name: "semantic_budget_ms", value: req.GetSemanticBudgetMs()},
+		{name: "graph_budget_ms", value: req.GetGraphBudgetMs()},
+	} {
+		requested := budgetDuration(field.value, 0)
+		if requested > maxSearchBudget {
+			return resolvedSearchBudgets{}, SearchBudgetLimitError{Field: field.name, Requested: requested, Maximum: maxSearchBudget}
+		}
+	}
+	total := budgetDuration(req.GetBudgetMs(), defaultSearchBudget)
+	return resolvedSearchBudgets{
+		Total:    total,
+		Lexical:  min(budgetDuration(req.GetLexicalBudgetMs(), defaultLexicalBudget), total),
+		Semantic: min(budgetDuration(req.GetSemanticBudgetMs(), defaultSemanticBudget), total),
+		Graph:    min(budgetDuration(req.GetGraphBudgetMs(), defaultGraphBudget), total),
+	}, nil
+}
+
+func budgetDuration(milliseconds int32, fallback time.Duration) time.Duration {
+	if milliseconds <= 0 {
+		return fallback
+	}
+	return time.Duration(milliseconds) * time.Millisecond
+}
+
+func newSearchContext(parent context.Context, budget time.Duration) (context.Context, context.CancelFunc) {
+	if budget <= 0 || budget > maxSearchBudget {
+		budget = maxSearchBudget
+	}
+	return context.WithTimeout(parent, budget)
+}
+
+func queryBudgetError(searchCtx, parent context.Context, budget time.Duration, err error) error {
+	if err != nil && searchCtx.Err() == context.DeadlineExceeded && parent.Err() == nil {
+		return SearchQueryBudgetExceededError{Budget: budget}
+	}
+	return err
+}
+
+func (index *ProductionIndex) searchWithSourceRevision(ctx context.Context, engine retrieval.HybridEngine, query retrieval.Query) (retrieval.HybridResponse, error) {
+	for attempt := 0; attempt < 2; attempt++ {
+		revision := index.sourceRevision.Load()
+		searchEngine := engine
+		if revision%2 != 0 {
+			// A refresh is in progress. Each SQL statement observes an atomic
+			// database state, while disabling reuse avoids serving an older result.
+			searchEngine.Cache = nil
+			searchEngine.Flights = nil
+		}
+		response, err := searchEngine.Search(ctx, query)
+		if index.sourceRevision.Load() == revision {
+			return response, err
+		}
+		if engine.Cache != nil {
+			engine.Cache.Reset()
+		}
+		if attempt == 1 {
+			return response, err
+		}
+		engine.Cache = nil
+		engine.Flights = nil
+	}
+	return retrieval.HybridResponse{}, nil
 }
 
 func containsString(values []string, expected string) bool {
@@ -820,6 +1429,8 @@ func (index *ProductionIndex) refreshBatchLocked(ctx context.Context, generation
 func (index *ProductionIndex) refreshPath(ctx context.Context, generation, path string) error {
 	index.servingMu.Lock()
 	defer index.servingMu.Unlock()
+	index.sourceRevision.Add(1)
+	defer index.sourceRevision.Add(1)
 	return index.refreshPathLocked(ctx, generation, path)
 }
 

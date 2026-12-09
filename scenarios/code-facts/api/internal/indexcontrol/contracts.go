@@ -69,6 +69,20 @@ type JobStore interface {
 	RecoverInterrupted(context.Context, time.Time) ([]Job, error)
 }
 
+// RecoveryStore persists the replacement relationship for manifest replays.
+// Reusing a recovery key after restart returns the same durable job row.
+type RecoveryStore interface {
+	EnsureRecovery(context.Context, string, Job, []string) (Job, bool, error)
+	RecoveryRoots(context.Context, string) ([]string, error)
+	RecoveryKeyForJob(context.Context, string) (string, error)
+	ExtendRecoveryRoots(context.Context, string, []string) error
+	RecordRecoveryRetry(context.Context, string, string, time.Time, time.Time) error
+	RecoveryRetryState(context.Context, string) (int, time.Time, error)
+	PendingRecoveryFinalizations(context.Context) ([]Job, error)
+	ClearRecoveryRetry(context.Context, string, time.Time) error
+	FinishRecovery(context.Context, string, JobState, time.Time) error
+}
+
 type Status struct {
 	ActiveGeneration     string
 	PreviousGeneration   string

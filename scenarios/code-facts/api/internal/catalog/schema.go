@@ -23,6 +23,10 @@ func RevisionSchema() string { return revisionSchemaSQL }
 
 func IndexJobLifecycleSchema() string { return indexJobLifecycleSchemaSQL }
 
+func IndexJobRecoverySchema() string { return indexJobRecoverySchemaSQL }
+
+func IndexJobRecoveryRetrySchema() string { return indexJobRecoveryRetrySchemaSQL }
+
 func SemanticSchema() string { return semanticSchemaSQL }
 
 const semanticSchemaSQL = `
@@ -119,6 +123,31 @@ CREATE TABLE IF NOT EXISTS code_facts_promotions (
 
 const indexJobLifecycleSchemaSQL = `
 ALTER TABLE code_facts_index_jobs DROP COLUMN cancellation_requested;
+`
+
+const indexJobRecoverySchemaSQL = `
+CREATE TABLE IF NOT EXISTS code_facts_index_job_recoveries (
+  recovery_key TEXT PRIMARY KEY,
+  generation_id TEXT NOT NULL REFERENCES code_facts_generations(id) ON DELETE CASCADE,
+  replacement_job_id TEXT NOT NULL UNIQUE REFERENCES code_facts_index_jobs(id) ON DELETE CASCADE,
+  state TEXT NOT NULL CHECK (state IN ('running','succeeded','failed')),
+  created_at_unix INTEGER NOT NULL,
+  updated_at_unix INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS code_facts_index_job_supersessions (
+  recovery_key TEXT NOT NULL REFERENCES code_facts_index_job_recoveries(recovery_key) ON DELETE CASCADE,
+  superseded_job_id TEXT NOT NULL REFERENCES code_facts_index_jobs(id) ON DELETE CASCADE,
+  PRIMARY KEY (recovery_key, superseded_job_id)
+);
+CREATE INDEX IF NOT EXISTS code_facts_index_job_superseded
+  ON code_facts_index_job_supersessions(superseded_job_id);
+`
+
+const indexJobRecoveryRetrySchemaSQL = `
+ALTER TABLE code_facts_index_job_recoveries ADD COLUMN retry_attempts INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE code_facts_index_job_recoveries ADD COLUMN retry_at_unix INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE code_facts_index_job_recoveries ADD COLUMN last_error TEXT NOT NULL DEFAULT '';
 `
 
 const metricsSchemaSQL = `

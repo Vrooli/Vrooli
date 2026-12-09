@@ -73,7 +73,7 @@ Cancellation or a discovery/write failure marks the shadow generation failed. It
 3. Read at most 256 changes by durable cursor unless a lower configured limit applies.
 4. Apply one bounded catalog, lexical, vector, and graph batch.
 5. Persist cursor, progress, cancellation, error, and outcome after every batch.
-6. Mark a running job `interrupted` after restart; resume or explicitly replace it from its durable cursor.
+6. Mark a running job `interrupted` after restart. For active-generation reconcile jobs, preserve the old job and cursor evidence, then create one linked manifest-replay replacement from a newly computed generation audit. If that replacement is interrupted, reuse its durable row and recompute the audit again; do not rely on the old cursor or dirty-path ledger as a complete candidate list.
 7. Run a manifest audit every five minutes so a missed watcher event repairs.
 8. Validate a shadow generation before any alias or catalog promotion.
 9. Record promotion intent, move the vector alias, and then activate SQLite. If SQLite activation fails, restore the former alias and record `rolled_back`.

@@ -43,7 +43,9 @@ func Module(db *sql.DB, logger *log.Logger, cacheMaxBytes int64, admission *Admi
 			opts = append(opts, internalfacts.WithSearchBackend(productionIndex))
 			jobs = productionIndex.jobs
 			indexController = NewRuntimeIndexController(indexcontrol.NewSQLiteStatusReader(db, jobs), productionIndex)
-			productionIndex.Bootstrap()
+			if err := productionIndex.Bootstrap(); err != nil && logger != nil {
+				logger.Printf("code-facts index recovery failed: %v", err)
+			}
 		}
 	}
 	svc := internalfacts.NewService(opts...)

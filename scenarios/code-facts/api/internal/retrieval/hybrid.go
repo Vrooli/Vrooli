@@ -3,10 +3,13 @@ package retrieval
 import (
 	"container/list"
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"time"
 
 	aisearch "github.com/vrooli/ai-go/search"
 )
@@ -39,6 +42,9 @@ type HybridEngine struct {
 }
 
 func (engine HybridEngine) Search(ctx context.Context, query Query) (HybridResponse, error) {
+	if err := ctx.Err(); err != nil {
+		return HybridResponse{}, err
+	}
 	normalized, err := NormalizeQuery(query)
 	if err != nil {
 		return HybridResponse{}, err
@@ -60,7 +66,7 @@ func (engine HybridEngine) Search(ctx context.Context, query Query) (HybridRespo
 		}
 		defer release()
 		response, searchErr := engine.search(workCtx, normalized)
-		if searchErr == nil && normalized.Generation != "" && engine.Cache != nil {
+		if searchErr == nil && normalized.Generation != "" && engine.Cache != nil && !hasBudgetDegradation(response) {
 			engine.Cache.Put(key, response)
 		}
 		return response, searchErr
@@ -77,24 +83,42 @@ func (engine HybridEngine) search(ctx context.Context, normalized Query) (Hybrid
 		return HybridResponse{}, fmt.Errorf("hybrid engine requires lexical retrieval")
 	}
 	if plan.Regime == RegimeExact || engine.Semantic == nil {
-		results, err := engine.Lexical.SearchLexical(ctx, normalized)
+		results, err := runLexicalWithBudget(ctx, engine.Lexical, normalized, normalized.Budgets.Lexical)
 		response := HybridResponse{Results: results}
 		if engine.Semantic == nil && plan.Regime != RegimeExact {
 			response.Degraded = append(response.Degraded, "semantic")
 		}
+		if isStageBudgetExceeded(err) {
+			response.Degraded = append(response.Degraded, "lexical_budget_exhausted")
+			return response, nil
+		}
 		if err == nil {
-			engine.expandGraph(ctx, normalized, plan, &response)
+			if graphErr := engine.expandGraph(ctx, normalized, plan, &response); graphErr != nil {
+				return response, graphErr
+			}
 		}
 		return response, err
 	}
+	var lexicalTimeout, semanticTimeout atomic.Bool
 	shared := aisearch.ConcurrentFusion{
-		Lexical:  lexicalAdapter{searcher: engine.Lexical, query: normalized},
-		Semantic: semanticAdapter{searcher: engine.Semantic, query: normalized},
+		Lexical:  budgetedLexicalAdapter{searcher: engine.Lexical, query: normalized, budget: normalized.Budgets.Lexical, timedOut: &lexicalTimeout},
+		Semantic: budgetedSemanticAdapter{searcher: engine.Semantic, query: normalized, budget: normalized.Budgets.Semantic, timedOut: &semanticTimeout},
 		RRFK:     engine.RRFK,
 	}
 	fused, err := shared.Search(ctx, aisearch.SearchQuery{Query: normalized.Text, Limit: normalized.Limit})
+	if lexicalTimeout.Load() {
+		fused.Degraded = removeString(fused.Degraded, "lexical")
+		fused.Degraded = append(fused.Degraded, "lexical_budget_exhausted")
+	}
+	if semanticTimeout.Load() {
+		fused.Degraded = removeString(fused.Degraded, "semantic")
+		fused.Degraded = append(fused.Degraded, "semantic_budget_exhausted")
+	}
 	if err != nil {
-		return HybridResponse{Degraded: append([]string(nil), fused.Degraded...)}, err
+		if ctx.Err() == nil && (lexicalTimeout.Load() || semanticTimeout.Load()) {
+			return HybridResponse{Degraded: uniqueSorted(fused.Degraded)}, nil
+		}
+		return HybridResponse{Degraded: uniqueSorted(append([]string(nil), fused.Degraded...))}, err
 	}
 	response := HybridResponse{Degraded: append([]string(nil), fused.Degraded...)}
 	for _, result := range fused.Results {
@@ -135,7 +159,9 @@ func (engine HybridEngine) search(ctx context.Context, normalized Query) (Hybrid
 	if normalized.Limit > 0 && len(response.Results) > normalized.Limit {
 		response.Results = response.Results[:normalized.Limit]
 	}
-	engine.expandGraph(ctx, normalized, plan, &response)
+	if graphErr := engine.expandGraph(ctx, normalized, plan, &response); graphErr != nil {
+		return response, graphErr
+	}
 	return response, nil
 }
 
@@ -264,7 +290,7 @@ func normalizedQueryKey(query Query) string {
 	sort.Strings(roles)
 	sort.Strings(families)
 	sort.Strings(languages)
-	return strings.Join([]string{query.Generation, query.Text, query.Target, query.Scope, strings.Join(roles, ","), strings.Join(families, ","), strings.Join(languages, ","), fmt.Sprint(query.Limit), query.EmbeddingModel, fmt.Sprint(query.EmbeddingDimensions)}, "\x00")
+	return strings.Join([]string{query.Generation, query.Text, query.Target, query.Scope, strings.Join(roles, ","), strings.Join(families, ","), strings.Join(languages, ","), fmt.Sprint(query.Limit), query.EmbeddingModel, fmt.Sprint(query.EmbeddingDimensions), query.Budgets.Lexical.String(), query.Budgets.Semantic.String(), query.Budgets.Graph.String()}, "\x00")
 }
 
 func estimateHybridBytes(response HybridResponse) int64 {
@@ -295,22 +321,31 @@ func cloneFloatMap(source map[string]float64) map[string]float64 {
 	return clone
 }
 
-func (engine HybridEngine) expandGraph(ctx context.Context, query Query, plan Plan, response *HybridResponse) {
+func (engine HybridEngine) expandGraph(ctx context.Context, query Query, plan Plan, response *HybridResponse) error {
 	if plan.Regime != RegimeRelationship || response == nil || len(response.Results) == 0 {
-		return
+		return nil
 	}
 	if engine.Graph == nil {
 		response.Degraded = uniqueSorted(append(response.Degraded, "graph"))
-		return
+		return nil
 	}
 	subject := response.Results[0].ID
 	if response.Results[0].Title != "" {
 		subject = response.Results[0].Title
 	}
-	expanded, err := engine.Graph.Expand(ctx, response.Results[0].Generation, subject, query.Families, query.Limit)
+	graphCtx, cancel := stageContext(ctx, query.Budgets.Graph)
+	defer cancel()
+	expanded, err := engine.Graph.Expand(graphCtx, response.Results[0].Generation, subject, query.Families, query.Limit)
 	if err != nil {
-		response.Degraded = uniqueSorted(append(response.Degraded, "graph"))
-		return
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if isStageBudgetExceeded(wrapStageBudgetError(graphCtx, ctx, "graph", query.Budgets.Graph, err)) {
+			response.Degraded = uniqueSorted(append(response.Degraded, "graph_budget_exhausted"))
+		} else {
+			response.Degraded = uniqueSorted(append(response.Degraded, "graph"))
+		}
+		return nil
 	}
 	for index := range expanded {
 		expanded[index].Regime = RegimeRelationship
@@ -322,6 +357,89 @@ func (engine HybridEngine) expandGraph(ctx context.Context, query Query, plan Pl
 	if query.Limit > 0 && len(response.Results) > query.Limit {
 		response.Results = response.Results[:query.Limit]
 	}
+	return nil
+}
+
+func stageContext(ctx context.Context, budget time.Duration) (context.Context, context.CancelFunc) {
+	if budget <= 0 {
+		return context.WithCancel(ctx)
+	}
+	return context.WithTimeout(ctx, budget)
+}
+
+func wrapStageBudgetError(stageCtx, parent context.Context, stage string, budget time.Duration, err error) error {
+	if err != nil && stageCtx.Err() == context.DeadlineExceeded && parent.Err() == nil {
+		return StageBudgetExceededError{Stage: stage, Budget: budget}
+	}
+	return err
+}
+
+func isStageBudgetExceeded(err error) bool {
+	var budgetErr StageBudgetExceededError
+	return errors.As(err, &budgetErr)
+}
+
+func runLexicalWithBudget(ctx context.Context, searcher LexicalSearcher, query Query, budget time.Duration) ([]Candidate, error) {
+	stageCtx, cancel := stageContext(ctx, budget)
+	defer cancel()
+	results, err := searcher.SearchLexical(stageCtx, query)
+	return results, wrapStageBudgetError(stageCtx, ctx, "lexical", budget, err)
+}
+
+func runSemanticWithBudget(ctx context.Context, searcher SemanticSearcher, query Query, budget time.Duration) ([]Candidate, error) {
+	stageCtx, cancel := stageContext(ctx, budget)
+	defer cancel()
+	results, err := searcher.SearchSemantic(stageCtx, query)
+	return results, wrapStageBudgetError(stageCtx, ctx, "semantic", budget, err)
+}
+
+type budgetedLexicalAdapter struct {
+	searcher LexicalSearcher
+	query    Query
+	budget   time.Duration
+	timedOut *atomic.Bool
+}
+
+func (adapter budgetedLexicalAdapter) SearchLexical(ctx context.Context, _ aisearch.SearchQuery) ([]aisearch.SearchResult, error) {
+	candidates, err := runLexicalWithBudget(ctx, adapter.searcher, adapter.query, adapter.budget)
+	if isStageBudgetExceeded(err) {
+		adapter.timedOut.Store(true)
+	}
+	return sharedResults(candidates), err
+}
+
+type budgetedSemanticAdapter struct {
+	searcher SemanticSearcher
+	query    Query
+	budget   time.Duration
+	timedOut *atomic.Bool
+}
+
+func (adapter budgetedSemanticAdapter) SearchSemantic(ctx context.Context, _ aisearch.SearchQuery) ([]aisearch.SearchResult, error) {
+	candidates, err := runSemanticWithBudget(ctx, adapter.searcher, adapter.query, adapter.budget)
+	if isStageBudgetExceeded(err) {
+		adapter.timedOut.Store(true)
+	}
+	return sharedResults(candidates), err
+}
+
+func removeString(values []string, match string) []string {
+	filtered := values[:0]
+	for _, value := range values {
+		if value != match {
+			filtered = append(filtered, value)
+		}
+	}
+	return filtered
+}
+
+func hasBudgetDegradation(response HybridResponse) bool {
+	for _, stage := range response.Degraded {
+		if strings.HasSuffix(stage, "_budget_exhausted") {
+			return true
+		}
+	}
+	return false
 }
 
 type lexicalAdapter struct {

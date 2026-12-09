@@ -52,7 +52,8 @@
         "score_field": "score",
         "snippet_field": "text",
         "title_field": "title",
-        "path_field": "path"
+        "path_field": "path",
+        "degradations_field": "degradedStages"
       },
       "tuning": {"engine": "hybrid", "floor": {"hard_floor": 0, "max_gap": 0}},
       "performance": {"p95_ms": 1500, "degraded_rate_max": 0.2, "minimum_samples": 8, "telemetry_required": true},
@@ -462,7 +463,7 @@
       },
       "config_writable": false,
       "config_pinned_reason": "Code Facts contract indexing policy is generation-governed and intentionally not writable by Search Hub.",
-      "result_mapping": {"results_path": "results", "id_field": "id", "score_field": "score", "snippet_field": "text", "title_field": "title", "path_field": "path"},
+      "result_mapping": {"results_path": "results", "id_field": "id", "score_field": "score", "snippet_field": "text", "title_field": "title", "path_field": "path", "degradations_field": "degradedStages"},
       "tuning": {"engine": "hybrid", "floor": {"hard_floor": 0, "max_gap": 0}},
       "performance": {"p95_ms": 1500, "degraded_rate_max": 0.2, "minimum_samples": 8, "telemetry_required": true},
       "scoring": {"recall_at": 5, "recall_target": 0.8, "mrr_at": 3, "deep_k": 50},

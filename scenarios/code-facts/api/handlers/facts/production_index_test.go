@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -16,9 +17,11 @@ import (
 	"time"
 
 	"code-facts/internal/catalog"
+	internalfacts "code-facts/internal/facts"
 	"code-facts/internal/indexcontrol"
 	"code-facts/internal/retrieval"
 
+	"connectrpc.com/connect"
 	factsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/code-facts/v1/facts"
 	_ "modernc.org/sqlite"
 )
@@ -222,7 +225,29 @@ func TestProductionIndexSearchReadsActiveSQLiteGenerationAfterSourceRemoval(t *t
 		t.Fatal(err)
 	}
 
-	response, err := index.Search(context.Background(), &factsv1.SearchRequest{Query: "ComputeProviderDemotion", Limit: 5})
+	// A live refresh may own this mutex while it applies a batch of source
+	// changes. Search must remain available from the last committed SQLite
+	// state instead of waiting on an uncancellable RWMutex acquisition.
+	index.servingMu.Lock()
+	type searchResult struct {
+		response *factsv1.SearchResponse
+		err      error
+	}
+	searchDone := make(chan searchResult, 1)
+	go func() {
+		response, err := index.Search(context.Background(), &factsv1.SearchRequest{Query: "ComputeProviderDemotion", Limit: 5})
+		searchDone <- searchResult{response: response, err: err}
+	}()
+	var searched searchResult
+	select {
+	case searched = <-searchDone:
+		index.servingMu.Unlock()
+	case <-time.After(500 * time.Millisecond):
+		index.servingMu.Unlock()
+		<-searchDone
+		t.Fatal("search waited for a source refresh mutex despite committed indexed evidence")
+	}
+	response, err := searched.response, searched.err
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -235,6 +260,101 @@ func TestProductionIndexSearchReadsActiveSQLiteGenerationAfterSourceRemoval(t *t
 	}
 	if hit.GetAnalyzer() != "code-facts.sqlite-fts" || hit.GetRetrievalRegime() != "exact" {
 		t.Fatalf("retrieval evidence = %#v", hit)
+	}
+}
+
+type contextBlockingLexical struct{}
+
+func (contextBlockingLexical) SearchLexical(ctx context.Context, _ retrieval.Query) ([]retrieval.Candidate, error) {
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
+func TestProductionIndexSearchEnforcesStageAndTotalBudgets(t *testing.T) {
+	index := newImportEndpointFixture(t, indexPolicy, map[string]string{
+		"scenarios/demo/api/search.go": "package api\nfunc ComputeProviderDemotion() {}\n",
+	})
+	index.engine.Lexical = contextBlockingLexical{}
+
+	started := time.Now()
+	partial, err := index.Search(context.Background(), &factsv1.SearchRequest{
+		Query: "ComputeProviderDemotion", Limit: 5, BudgetMs: 150, LexicalBudgetMs: 15,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if elapsed := time.Since(started); elapsed >= 120*time.Millisecond {
+		t.Fatalf("stage-bounded query took %s", elapsed)
+	}
+	if len(partial.GetResults()) != 0 || !containsString(partial.GetDegradedStages(), "lexical_budget_exhausted") {
+		t.Fatalf("stage timeout was not returned as typed partial degradation: %+v", partial)
+	}
+
+	started = time.Now()
+	_, err = index.Search(context.Background(), &factsv1.SearchRequest{
+		Query: "ComputeProviderDemotion", Limit: 5, BudgetMs: 20, LexicalBudgetMs: 100,
+	})
+	var budgetErr SearchQueryBudgetExceededError
+	if !errors.As(err, &budgetErr) {
+		t.Fatalf("total budget error = %v, want SearchQueryBudgetExceededError", err)
+	}
+	if elapsed := time.Since(started); elapsed >= 120*time.Millisecond {
+		t.Fatalf("total-budget query took %s", elapsed)
+	}
+	handler := NewConnectHandler(Deps{Service: internalfacts.NewService(internalfacts.WithSearchBackend(index))})
+	_, err = handler.Search(context.Background(), connect.NewRequest(&factsv1.SearchRequest{
+		Query: "ComputeProviderDemotion", Limit: 5, BudgetMs: 20, LexicalBudgetMs: 100,
+	}))
+	if connect.CodeOf(err) != connect.CodeDeadlineExceeded {
+		t.Fatalf("Connect total-budget code = %v, want deadline_exceeded", connect.CodeOf(err))
+	}
+}
+
+func TestSearchBudgetCeilingRejectsOversizedFieldsAndBoundsContexts(t *testing.T) {
+	maxMS := int32(maxSearchBudget / time.Millisecond)
+	accepted, err := searchBudgetsFromRequest(&factsv1.SearchRequest{
+		BudgetMs: maxMS, LexicalBudgetMs: maxMS, SemanticBudgetMs: maxMS, GraphBudgetMs: maxMS,
+	})
+	if err != nil {
+		t.Fatalf("maximum legal budgets rejected: %v", err)
+	}
+	for name, value := range map[string]time.Duration{
+		"total": accepted.Total, "lexical": accepted.Lexical, "semantic": accepted.Semantic, "graph": accepted.Graph,
+	} {
+		if value <= 0 || value > maxSearchBudget {
+			t.Errorf("%s budget = %s, want (0,%s]", name, value, maxSearchBudget)
+		}
+	}
+
+	parent, parentCancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer parentCancel()
+	bounded, cancel := newSearchContext(parent, 100*24*time.Hour)
+	defer cancel()
+	deadline, ok := bounded.Deadline()
+	if !ok || time.Until(deadline) > maxSearchBudget {
+		t.Fatalf("search context deadline = %s, ceiling = %s", time.Until(deadline), maxSearchBudget)
+	}
+
+	tooLarge := maxMS + 1
+	cases := []struct {
+		name    string
+		field   string
+		request *factsv1.SearchRequest
+	}{
+		{name: "total", field: "budget_ms", request: &factsv1.SearchRequest{BudgetMs: tooLarge}},
+		{name: "lexical", field: "lexical_budget_ms", request: &factsv1.SearchRequest{LexicalBudgetMs: tooLarge}},
+		{name: "semantic", field: "semantic_budget_ms", request: &factsv1.SearchRequest{SemanticBudgetMs: tooLarge}},
+		{name: "graph", field: "graph_budget_ms", request: &factsv1.SearchRequest{GraphBudgetMs: tooLarge}},
+		{name: "int32 maximum", field: "budget_ms", request: &factsv1.SearchRequest{BudgetMs: int32(^uint32(0) >> 1)}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := searchBudgetsFromRequest(tc.request)
+			var limitErr SearchBudgetLimitError
+			if !errors.As(err, &limitErr) || limitErr.Field != tc.field || limitErr.Maximum != maxSearchBudget {
+				t.Fatalf("budget error = %#v, want typed %s limit at %s", err, tc.field, maxSearchBudget)
+			}
+		})
 	}
 }
 

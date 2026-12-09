@@ -167,6 +167,9 @@ func TestConnectSearchReturnsUnavailableForPreImportGeneration(t *testing.T) {
 	index := newImportEndpointFixture(t, "code-facts-corpus-v1", map[string]string{
 		"scenarios/demo/api/server.go": "package api\nimport \"context\"\n",
 	})
+	if _, err := index.db.ExecContext(context.Background(), `UPDATE code_facts_generations SET policy=? WHERE id='g-imports'`, "code-facts-corpus-v1"); err != nil {
+		t.Fatal(err)
+	}
 	handler := NewConnectHandler(Deps{Service: internalfacts.NewService(internalfacts.WithSearchBackend(index))})
 	_, err := handler.Search(context.Background(), connect.NewRequest(&factsv1.SearchRequest{
 		Query: "context", Families: []factsv1.FactFamily{factsv1.FactFamily_FACT_FAMILY_IMPORTS},
@@ -180,6 +183,7 @@ func TestConnectSearchReturnsUnavailableForPreImportGeneration(t *testing.T) {
 func newImportEndpointFixture(t *testing.T, policy string, files map[string]string) *ProductionIndex {
 	t.Helper()
 	repoRoot := t.TempDir()
+	writeProductionFixture(t, repoRoot, "packages/proto/gen/descriptor/image.binpb", "descriptor-image")
 	for path, body := range files {
 		writeProductionFixture(t, repoRoot, path, body)
 	}

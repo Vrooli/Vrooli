@@ -53,7 +53,7 @@ None.
 - Vector alias promotion failure: leave SQLite on the former active generation and mark the durable promotion failed.
 - SQLite activation failure after alias promotion: restore the former alias and mark the durable promotion rolled back.
 - Watcher event loss: the five-minute manifest audit supplies the missing change.
-- Process restart: mark running jobs interrupted and preserve their durable cursor and error evidence.
+- Process restart: mark running jobs interrupted and preserve their cursor and error evidence. Reconcile jobs against the active generation are superseded by one durable manifest-replay job. That replacement recomputes candidates from the generation's stored Git revision, current Git/worktree state, retained dirty paths, and inventory drift; it reuses the same replacement row if another restart interrupts it. Replaying a file is safe because each catalog and lexical source update commits atomically and is content-hash idempotent. Shadow-generation jobs still fail without changing the active generation.
 
 Descriptor reload and proto provenance behavior belong to planned CF-P0-019; no Code Facts runtime path currently claims those guarantees.
 

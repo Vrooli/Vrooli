@@ -172,6 +172,13 @@ func (h *connectHandler) Search(ctx context.Context, req *connect.Request[factsv
 		if errors.Is(err, errImportIndexUnavailable) {
 			return nil, connect.NewError(connect.CodeUnavailable, err)
 		}
+		var budgetErr SearchQueryBudgetExceededError
+		if errors.As(err, &budgetErr) || errors.Is(err, context.DeadlineExceeded) {
+			return nil, connect.NewError(connect.CodeDeadlineExceeded, err)
+		}
+		if errors.Is(err, context.Canceled) {
+			return nil, connect.NewError(connect.CodeCanceled, err)
+		}
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	return connect.NewResponse(response), nil

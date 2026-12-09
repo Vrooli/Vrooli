@@ -235,6 +235,33 @@ func TestHybridEngineDegradesTruthfullyAndExactSkipsAI(t *testing.T) {
 	}
 }
 
+func TestHybridEngineReturnsPartialResultsWhenOneLegExhaustsItsBudget(t *testing.T) {
+	lexical := &fakeLeg{delay: time.Second}
+	semantic := &fakeLeg{results: []Candidate{{ID: "semantic", Role: "implementation", Authority: "authoritative"}}}
+	query := Query{
+		Text: "find request routing implementation", Generation: "g1", Limit: 5,
+		Budgets: StageBudgets{Lexical: 20 * time.Millisecond, Semantic: 200 * time.Millisecond},
+	}
+	started := time.Now()
+	engine := HybridEngine{Lexical: fakeLexical{lexical}, Semantic: fakeSemantic{semantic}, Cache: NewResultCache(2, 4096)}
+	response, err := engine.Search(context.Background(), query)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if elapsed := time.Since(started); elapsed >= 150*time.Millisecond {
+		t.Fatalf("bounded partial query took %s", elapsed)
+	}
+	if !reflect.DeepEqual(response.Degraded, []string{"lexical_budget_exhausted"}) || len(response.Results) != 1 || response.Results[0].ID != "semantic" {
+		t.Fatalf("partial budget result = %+v", response)
+	}
+	lexical.delay = 0
+	lexical.results = []Candidate{{ID: "lexical", Role: "implementation", Authority: "authoritative"}}
+	response, err = engine.Search(context.Background(), query)
+	if err != nil || lexical.calls != 2 || reflect.DeepEqual(response.Degraded, []string{"lexical_budget_exhausted"}) {
+		t.Fatalf("budget-degraded result was cached: calls=%d response=%+v err=%v", lexical.calls, response, err)
+	}
+}
+
 func TestHybridEngineNamesRerankerFailure(t *testing.T) {
 	lexical := &fakeLeg{results: []Candidate{{ID: "one"}, {ID: "two"}}}
 	semantic := &fakeLeg{results: []Candidate{{ID: "two"}, {ID: "three"}}}

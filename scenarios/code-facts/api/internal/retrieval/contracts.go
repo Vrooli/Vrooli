@@ -1,7 +1,11 @@
 // Package retrieval owns query planning, retrieval legs, fusion, and ranking.
 package retrieval
 
-import "context"
+import (
+	"context"
+	"fmt"
+	"time"
+)
 
 const EmbeddingRole = "embedding.default"
 
@@ -25,6 +29,26 @@ type Query struct {
 	EmbeddingModel      string
 	EmbeddingDimensions int
 	Limit               int
+	Budgets             StageBudgets
+}
+
+// StageBudgets are caller-owned upper bounds for retrieval work. Zero leaves
+// a stage unbounded for internal callers that do not use the public RPC.
+type StageBudgets struct {
+	Lexical  time.Duration
+	Semantic time.Duration
+	Graph    time.Duration
+}
+
+// StageBudgetExceededError identifies a bounded retrieval leg that ran out of
+// its allocated time while the enclosing query still had budget remaining.
+type StageBudgetExceededError struct {
+	Stage  string
+	Budget time.Duration
+}
+
+func (err StageBudgetExceededError) Error() string {
+	return fmt.Sprintf("%s retrieval exceeded its %s budget", err.Stage, err.Budget)
 }
 
 type RankEvidence struct {

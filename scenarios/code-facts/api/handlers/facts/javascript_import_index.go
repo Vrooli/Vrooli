@@ -261,9 +261,10 @@ func lexJavaScriptModuleTokens(src []byte) ([]jsToken, *jsLexError) {
 			i++
 			continue
 		}
-		if c == '`' { // Template contents can contain executable interpolation; skip and abstain.
+		if c == '`' { // Only non-interpolated, unescaped templates are safe module literals.
 			start := line
 			i++
+			contentStart := i
 			escaped := false
 			closed := false
 			for i < len(src) {
@@ -285,11 +286,19 @@ func lexJavaScriptModuleTokens(src []byte) ([]jsToken, *jsLexError) {
 			if !closed {
 				return nil, &jsLexError{start, "unterminated template literal"}
 			}
-			kind := "template"
-			if bytes.Contains(src[start:i], []byte("${")) {
+			contentEnd := i - 1
+			content := src[contentStart:contentEnd]
+			kind, text := "template", ""
+			if bytes.Contains(content, []byte("${")) {
 				kind = "template-interpolation"
+			} else if bytes.IndexByte(content, '\\') >= 0 {
+				kind = "escaped-string"
+			} else {
+				// A template without interpolation or escapes is a literal module
+				// specifier and can be handled like a quoted string.
+				kind, text = "string", string(content)
 			}
-			tokens = append(tokens, jsToken{kind: kind, line: start})
+			tokens = append(tokens, jsToken{kind: kind, text: text, line: start})
 			continue
 		}
 		if isJSIdentStart(c) {

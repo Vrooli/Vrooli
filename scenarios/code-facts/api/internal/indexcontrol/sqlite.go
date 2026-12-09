@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -148,6 +149,223 @@ func (store *SQLiteJobStore) RecoverInterrupted(ctx context.Context, now time.Ti
 	return store.ListActive(ctx)
 }
 
+// EnsureRecovery creates one durable replacement for a set of interrupted
+// jobs. If that replacement itself was interrupted, the same row is re-entered
+// so repeated process restarts do not create duplicate replacement jobs.
+func (store *SQLiteJobStore) EnsureRecovery(ctx context.Context, key string, replacement Job, roots []string) (Job, bool, error) {
+	if err := store.ready(); err != nil {
+		return Job{}, false, err
+	}
+	key = strings.TrimSpace(key)
+	if key == "" || replacement.ID == "" || replacement.Generation == "" || replacement.Kind != "reconcile_recovery" {
+		return Job{}, false, fmt.Errorf("reconcile recovery requires key, generation, and recovery job")
+	}
+	tx, err := store.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Job{}, false, err
+	}
+	defer tx.Rollback()
+	var jobID, generation, recoveryState string
+	err = tx.QueryRowContext(ctx, `SELECT replacement_job_id,generation_id,state FROM code_facts_index_job_recoveries WHERE recovery_key=?`, key).Scan(&jobID, &generation, &recoveryState)
+	if err == nil {
+		if generation != replacement.Generation {
+			return Job{}, false, fmt.Errorf("recovery key %q belongs to generation %q", key, generation)
+		}
+		job, scanErr := scanJob(tx.QueryRowContext(ctx, jobSelect+` WHERE id=?`, jobID))
+		if scanErr != nil {
+			return Job{}, false, scanErr
+		}
+		if job.State == JobInterrupted && recoveryState == "running" {
+			now := replacement.UpdatedAt.UTC()
+			if now.IsZero() {
+				return Job{}, false, fmt.Errorf("re-entering recovery requires updated timestamp")
+			}
+			if _, err := tx.ExecContext(ctx, `UPDATE code_facts_index_jobs SET state='running',cursor='',processed=0,total=0,updated_at_unix=?,error='' WHERE id=? AND state='interrupted'`, now.Unix(), jobID); err != nil {
+				return Job{}, false, err
+			}
+			if _, err := tx.ExecContext(ctx, `UPDATE code_facts_index_job_recoveries SET state='running',updated_at_unix=? WHERE recovery_key=?`, now.Unix(), key); err != nil {
+				return Job{}, false, err
+			}
+			job.State, job.Cursor, job.Progress, job.Total, job.Error, job.UpdatedAt = JobRunning, "", 0, 0, "", now
+		}
+		if err := tx.Commit(); err != nil {
+			return Job{}, false, err
+		}
+		return job, false, nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return Job{}, false, err
+	}
+	created := replacement.CreatedAt.UTC()
+	if created.IsZero() {
+		return Job{}, false, fmt.Errorf("creating recovery requires created timestamp")
+	}
+	updated := replacement.UpdatedAt.UTC()
+	if updated.IsZero() {
+		updated = created
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO code_facts_index_jobs(id,generation_id,kind,state,cursor,processed,total,created_at_unix,updated_at_unix,error) VALUES(?,?,?,?,?,?,?,?,?,?)`, replacement.ID, replacement.Generation, replacement.Kind, JobRunning, replacement.Cursor, replacement.Progress, replacement.Total, created.Unix(), updated.Unix(), replacement.Error); err != nil {
+		return Job{}, false, fmt.Errorf("create recovery job: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO code_facts_index_job_recoveries(recovery_key,generation_id,replacement_job_id,state,created_at_unix,updated_at_unix) VALUES(?,?,?,'running',?,?)`, key, replacement.Generation, replacement.ID, created.Unix(), updated.Unix()); err != nil {
+		return Job{}, false, fmt.Errorf("record recovery job: %w", err)
+	}
+	for _, root := range roots {
+		root = strings.TrimSpace(root)
+		if root == "" {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO code_facts_index_job_supersessions(recovery_key,superseded_job_id) VALUES(?,?)`, key, root); err != nil {
+			return Job{}, false, fmt.Errorf("record superseded job %q: %w", root, err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return Job{}, false, err
+	}
+	replacement.State, replacement.CreatedAt, replacement.UpdatedAt = JobRunning, created, updated
+	return replacement, true, nil
+}
+
+func (store *SQLiteJobStore) RecoveryRoots(ctx context.Context, jobID string) ([]string, error) {
+	if err := store.ready(); err != nil {
+		return nil, err
+	}
+	rows, err := store.db.QueryContext(ctx, `SELECT s.superseded_job_id FROM code_facts_index_job_supersessions s JOIN code_facts_index_job_recoveries r USING(recovery_key) WHERE r.replacement_job_id=? ORDER BY s.superseded_job_id`, strings.TrimSpace(jobID))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var roots []string
+	for rows.Next() {
+		var root string
+		if err := rows.Scan(&root); err != nil {
+			return nil, err
+		}
+		roots = append(roots, root)
+	}
+	return roots, rows.Err()
+}
+
+func (store *SQLiteJobStore) RecoveryKeyForJob(ctx context.Context, jobID string) (string, error) {
+	if err := store.ready(); err != nil {
+		return "", err
+	}
+	var key string
+	err := store.db.QueryRowContext(ctx, `SELECT recovery_key FROM code_facts_index_job_recoveries WHERE replacement_job_id=?`, strings.TrimSpace(jobID)).Scan(&key)
+	return key, err
+}
+
+func (store *SQLiteJobStore) ExtendRecoveryRoots(ctx context.Context, key string, roots []string) error {
+	if err := store.ready(); err != nil {
+		return err
+	}
+	tx, err := store.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, root := range roots {
+		root = strings.TrimSpace(root)
+		if root == "" {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO code_facts_index_job_supersessions(recovery_key,superseded_job_id) VALUES(?,?)`, strings.TrimSpace(key), root); err != nil {
+			return fmt.Errorf("extend recovery supersession with %q: %w", root, err)
+		}
+	}
+	return tx.Commit()
+}
+
+func (store *SQLiteJobStore) RecordRecoveryRetry(ctx context.Context, jobID, message string, retryAt, now time.Time) error {
+	if err := store.ready(); err != nil {
+		return err
+	}
+	result, err := store.db.ExecContext(ctx, `UPDATE code_facts_index_job_recoveries
+SET retry_attempts=retry_attempts+1,retry_at_unix=?,last_error=?,updated_at_unix=?
+WHERE replacement_job_id=? AND state='running'`, retryAt.UTC().Unix(), strings.TrimSpace(message), now.UTC().Unix(), strings.TrimSpace(jobID))
+	if err != nil {
+		return err
+	}
+	if affected, _ := result.RowsAffected(); affected != 1 {
+		return fmt.Errorf("recovery job %q has no running recovery record", jobID)
+	}
+	return nil
+}
+
+func (store *SQLiteJobStore) ClearRecoveryRetry(ctx context.Context, jobID string, now time.Time) error {
+	if err := store.ready(); err != nil {
+		return err
+	}
+	result, err := store.db.ExecContext(ctx, `UPDATE code_facts_index_job_recoveries SET retry_at_unix=0,updated_at_unix=? WHERE replacement_job_id=? AND state='running'`, now.UTC().Unix(), strings.TrimSpace(jobID))
+	if err != nil {
+		return err
+	}
+	if affected, _ := result.RowsAffected(); affected != 1 {
+		return fmt.Errorf("recovery job %q has no running recovery record", jobID)
+	}
+	return nil
+}
+
+func (store *SQLiteJobStore) RecoveryRetryState(ctx context.Context, jobID string) (int, time.Time, error) {
+	if err := store.ready(); err != nil {
+		return 0, time.Time{}, err
+	}
+	var attempts int
+	var retryAt int64
+	err := store.db.QueryRowContext(ctx, `SELECT retry_attempts,retry_at_unix FROM code_facts_index_job_recoveries WHERE replacement_job_id=?`, strings.TrimSpace(jobID)).Scan(&attempts, &retryAt)
+	if err != nil {
+		return 0, time.Time{}, err
+	}
+	if retryAt == 0 {
+		return attempts, time.Time{}, nil
+	}
+	return attempts, time.Unix(retryAt, 0).UTC(), nil
+}
+
+// PendingRecoveryFinalizations returns terminal jobs whose durable recovery
+// metadata still says running. This can happen when the job update committed
+// but FinishRecovery failed immediately before process exit.
+func (store *SQLiteJobStore) PendingRecoveryFinalizations(ctx context.Context) ([]Job, error) {
+	if err := store.ready(); err != nil {
+		return nil, err
+	}
+	rows, err := store.db.QueryContext(ctx, `SELECT code_facts_index_jobs.id,code_facts_index_jobs.kind,code_facts_index_jobs.state,code_facts_index_jobs.generation_id,code_facts_index_jobs.processed,code_facts_index_jobs.total,code_facts_index_jobs.error,code_facts_index_jobs.cursor,code_facts_index_jobs.created_at_unix,code_facts_index_jobs.updated_at_unix
+FROM code_facts_index_jobs
+JOIN code_facts_index_job_recoveries r ON r.replacement_job_id=code_facts_index_jobs.id
+WHERE r.state='running' AND code_facts_index_jobs.state IN ('succeeded','failed')
+ORDER BY code_facts_index_jobs.created_at_unix,code_facts_index_jobs.id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var jobs []Job
+	for rows.Next() {
+		job, err := scanJob(rows)
+		if err != nil {
+			return nil, err
+		}
+		jobs = append(jobs, job)
+	}
+	return jobs, rows.Err()
+}
+
+func (store *SQLiteJobStore) FinishRecovery(ctx context.Context, jobID string, state JobState, now time.Time) error {
+	if err := store.ready(); err != nil {
+		return err
+	}
+	if state != JobSucceeded && state != JobFailed {
+		return fmt.Errorf("recovery completion state must be succeeded or failed")
+	}
+	result, err := store.db.ExecContext(ctx, `UPDATE code_facts_index_job_recoveries SET state=?,updated_at_unix=?,retry_at_unix=0 WHERE replacement_job_id=?`, state, now.UTC().Unix(), strings.TrimSpace(jobID))
+	if err != nil {
+		return err
+	}
+	if affected, _ := result.RowsAffected(); affected != 1 {
+		return fmt.Errorf("recovery job %q has no durable recovery record", jobID)
+	}
+	return nil
+}
+
 func (store *SQLiteJobStore) ready() error {
 	if store == nil || store.db == nil {
 		return fmt.Errorf("index job store requires database")
@@ -255,6 +473,13 @@ func (reader *SQLiteStatusReader) Status(ctx context.Context) (Status, error) {
 	}
 	if len(status.ActiveJobs) > 0 {
 		status.State = "updating"
+	}
+	var retrying int
+	if err := reader.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM code_facts_index_job_recoveries WHERE generation_id=? AND state='running' AND retry_at_unix>0`, status.ActiveGeneration).Scan(&retrying); err != nil {
+		return Status{}, err
+	}
+	if retrying > 0 {
+		status.Degraded = append(status.Degraded, "reconcile_recovery_retry")
 	}
 	return status, nil
 }

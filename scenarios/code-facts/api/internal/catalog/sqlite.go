@@ -31,6 +31,8 @@ func Migrate(ctx context.Context, db *sql.DB) error {
 		{Version: 5, SQL: RevisionSchema()},
 		{Version: 6, SQL: IndexJobLifecycleSchema()},
 		{Version: 7, SQL: SemanticSchema()},
+		{Version: 8, SQL: IndexJobRecoverySchema()},
+		{Version: 9, SQL: IndexJobRecoveryRetrySchema()},
 	})
 }
 

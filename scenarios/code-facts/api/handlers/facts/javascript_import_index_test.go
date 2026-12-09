@@ -35,8 +35,23 @@ func TestJavaScriptImportDocumentsExtractLiteralModuleEdgesWithProvenance(t *tes
 func TestJavaScriptImportDocumentsIgnoresCommentsAndMarksUnsupportedSpecifierPartial(t *testing.T) {
 	source := catalog.SourceFile{ID: "ui-1", Path: "scenarios/demo/ui/index.js", Language: "javascript", Scope: "scenario:demo", Hash: "sha256:test"}
 	docs, partial, err := javascriptImportDocuments(source, []byte("import(`./${name}`);\n// require('fake')\nimport(`./static`);\n"))
-	if err != nil || !partial || len(docs) != 1 || docs[0].ExactText != "./static" {
+	if err != nil || !partial || len(docs) != 2 {
 		t.Fatalf("docs=%+v partial=%v err=%v", docs, partial, err)
+	}
+	foundLiteral, foundPartial := false, false
+	for _, doc := range docs {
+		if doc.Kind == "imports" && doc.ExactText == "./static" {
+			foundLiteral = true
+		}
+		if doc.Kind == "imports_partial" {
+			foundPartial = true
+		}
+		if strings.Contains(doc.ExactText, "fake") {
+			t.Fatalf("comment import was indexed: %+v", doc)
+		}
+	}
+	if !foundLiteral || !foundPartial {
+		t.Fatalf("literal and partial evidence mismatch: docs=%+v", docs)
 	}
 }
 
