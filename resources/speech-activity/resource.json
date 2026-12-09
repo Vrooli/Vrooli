@@ -308,6 +308,33 @@
     "shutdown": { "signal": "terminate" }
   },
   "platforms": { "linux": "supported", "macos": "unsupported", "windows": "unsupported" },
+  "deployment": {
+    "profiles": {
+      "desktop": {
+        "linux": {
+          "support": "conditional",
+          "mode": "bundled-service",
+          "architectures": ["amd64"],
+          "limitations": [
+            "The composed CPython, wheel, and model artifact is Linux amd64 only; this contract verifies composition and checksums but does not record a desktop launch/health smoke."
+          ],
+          "evidence": ["manifest-validation", "artifact-checksum"]
+        },
+        "macos": {
+          "support": "unsupported",
+          "mode": "bundled-service",
+          "reason": "The managed artifact composes a Linux x86_64 CPython runtime and manylinux wheels; there is no macOS acquisition target.",
+          "limitations": ["No macOS runtime artifact or native wheel catalog is declared."]
+        },
+        "windows": {
+          "support": "unsupported",
+          "mode": "bundled-service",
+          "reason": "The managed artifact composes a Linux x86_64 CPython runtime and manylinux wheels; there is no Windows acquisition target.",
+          "limitations": ["No Windows runtime artifact or native wheel catalog is declared."]
+        }
+      }
+    }
+  },
   "requirements": {
     "ram_mb": 512,
     "disk_mb": 1024,

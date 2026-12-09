@@ -35,7 +35,7 @@ func runEnginesList(deps Deps, args []string) error {
 		Name  string   `json:"name"`
 		Kinds []string `json:"kinds"`
 	}
-	rows := make([]engineRow, 0, 6)
+	rows := make([]engineRow, 0, 7)
 	for _, name := range deps.Registry.Names() {
 		engine, err := deps.Registry.Resolve(name)
 		if err != nil {
@@ -45,6 +45,7 @@ func runEnginesList(deps Deps, args []string) error {
 		for _, kind := range []modelvariant.RecipeKind{
 			modelvariant.KindQuantize, modelvariant.KindLoRASFT, modelvariant.KindQLoRASFT,
 			modelvariant.KindAbliterate, modelvariant.KindMerge, modelvariant.KindExport, modelvariant.KindDistill,
+			modelvariant.KindAudioCTCLoRA,
 		} {
 			if engine.Supports(kind) {
 				row.Kinds = append(row.Kinds, string(kind))

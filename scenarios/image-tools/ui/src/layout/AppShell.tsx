@@ -9,6 +9,8 @@ import { useTheme, type ThemeChoice } from "../theme/ThemeProvider";
 import { THEME_CHOICES, THEME_CHOICE_LABEL } from "../theme/themeChoiceLabel";
 import { NAV_ITEMS } from "./navItems";
 
+const PHONE_TAB_KEYS = new Set(["home", "workspace", "library", "select"]);
+
 function ShellUtility() {
   const { t } = useTranslation();
   const { choice, setTheme } = useTheme();
@@ -39,8 +41,9 @@ export function AppShell() {
   return (
     <LibraryAppShell
       density="sidebar"
-      // Keep the full tool collection in the phone drawer without a bottom bar.
-      mobileNav="drawer"
+      // Put the four everyday studio routes on the phone bar; keep the full
+      // tool collection reachable from the menu.
+      mobileNav="menu-tabs"
       mainMode="scroll"
       brand={<span data-testid={selectors.app.title} className="flex items-center gap-2"><LumeMark size={22} />{t(strings.app.title)}</span>}
       brandHref="/"
@@ -52,6 +55,7 @@ export function AppShell() {
           label: t(item.labelKey),
           icon: <Icon size={16} aria-hidden />,
           current: item.end ? pathname === item.path : pathname === item.path || pathname.startsWith(`${item.path}/`),
+          mobile: PHONE_TAB_KEYS.has(item.key),
           testId: selectors.layout.navLink({ key: item.key }),
         };
       })}

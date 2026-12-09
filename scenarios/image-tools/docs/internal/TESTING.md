@@ -238,7 +238,7 @@ For an ONNX background-removal comparison, set
 `make onnx-bg-removal-speedup-e2e`. It defaults to the installed, rights-qualified
 `u2netp` artifact (override only with `ONNX_BG_REMOVAL_MODEL`), captures host
 footprint diffs before CPU and GPU work and after the run, and refuses when a
-2 GiB peak would cross the 120 GiB free-disk floor or the conservative
+2 GiB peak would cross the 50 GiB free-disk floor or the conservative
 system-wide free-space-decrease 25 GiB ceiling. It runs
 the same fixed fixture through forced CPU and required-GPU jobs, checks the
 released GPU capacity receipt, retains both outputs and receipts, records exact

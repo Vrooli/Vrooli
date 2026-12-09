@@ -79,6 +79,36 @@
       "service": "crater-atomfeed-db",
       "reference": "mysql:5.7@sha256:4bc6bc963e6d8443453676cae56536f4b8156d78bae03c0145cbe47c2aad73bb",
       "bytes": 501392011
+    },
+    {
+      "service": "metabasedb",
+      "reference": "postgres:15.1@sha256:02547253a07e6edd0c070caba1d2a019b7dc7df98b948dc9a909e1808eb77024",
+      "profiles": ["metabase", "bahmni-mart"]
+    },
+    {
+      "service": "metabase",
+      "reference": "bahmni/bahmni-metabase:1.0.0@sha256:9ece3ef3fa317386357f72e67d8ca7893e497ba0b83588afd486bf55af0467e2",
+      "profiles": ["metabase", "bahmni-mart"]
+    },
+    {
+      "service": "martdb",
+      "reference": "postgres:15.1@sha256:02547253a07e6edd0c070caba1d2a019b7dc7df98b948dc9a909e1808eb77024",
+      "profiles": ["bahmni-mart"]
+    },
+    {
+      "service": "mart",
+      "reference": "bahmni/bahmni-mart:1.0.0@sha256:944cb97c11c019fd08d16fc7acea72ebdd25980eade703649777e23c1c014709",
+      "profiles": ["bahmni-mart"]
+    },
+    {
+      "service": "sms-service",
+      "reference": "bahmni/sms-service:1.0.0@sha256:080d09586bc0419e2f15e42cddbf8d7fdbad00b6658930a62c9c4c0c5bbcccda",
+      "profiles": ["sms"]
+    },
+    {
+      "service": "atomfeed-console",
+      "reference": "bahmni/atomfeed-console:latest@sha256:27950c036fc6066b44985cc81354d7dd59a4bf04d9c6335ca5af8294d71d5808",
+      "profiles": ["atomfeed-console"]
     }
   ]
 }

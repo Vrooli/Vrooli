@@ -217,12 +217,25 @@ type runReceipt struct {
 	StartedAt             time.Time                      `json:"started_at"`
 	StoppedAt             time.Time                      `json:"stopped_at"`
 	Toolchain             *modelvariant.ToolchainReceipt `json:"toolchain,omitempty"`
+	DatasetFilePins       *modelvariant.FilePin          `json:"dataset_file_pins,omitempty"`
 	Steps                 []runStepReceipt               `json:"steps"`
 	Output                *modelvariant.ArtifactPin      `json:"output,omitempty"`
 	Admission             *admission.Receipt             `json:"admission,omitempty"`
 	AdmissionError        string                         `json:"admission_error,omitempty"`
 	AdmissionCleanupError string                         `json:"admission_cleanup_error,omitempty"`
 	Error                 string                         `json:"error,omitempty"`
+}
+
+func datasetFilePinsManifestForPlan(plan modelvariant.Plan) (modelvariant.DatasetFilePinsManifest, error) {
+	if plan.Dataset == nil || len(plan.Dataset.Files) == 0 {
+		return modelvariant.DatasetFilePinsManifest{}, errors.New("audio CTC job has no pinned dataset files")
+	}
+	return modelvariant.DatasetFilePinsManifest{
+		Schema: "model-forge.dataset-file-pins/v1", PlanSHA256: plan.PlanSHA256,
+		DatasetID: plan.Dataset.ID, DatasetRevision: plan.Dataset.Revision,
+		DatasetManifestSHA256: plan.Dataset.ManifestSHA256, Split: plan.Dataset.Split,
+		Files: append([]modelvariant.FilePin(nil), plan.Dataset.Files...),
+	}, nil
 }
 
 type capacityClaimPlan struct {
@@ -466,9 +479,14 @@ func runJobsRun(deps Deps, args []string) error {
 	if err := modelvariant.VerifyPlanFiles(plan, *verifyDigests); err != nil {
 		return err
 	}
+	artifactDir := filepath.Join(root, "artifacts", plan.JobID)
+	datasetFilePinsPath := filepath.Join(artifactDir, "dataset-file-pins.json")
 	invocations := make([]modelvariant.Invocation, 0, len(plan.Steps))
 	for _, step := range plan.Steps {
-		invocation, err := deps.Registry.BuildStepWithOptions(plan, step, modelvariant.StepOptions{ResumeFrom: resumeFrom})
+		invocation, err := deps.Registry.BuildStepWithOptions(plan, step, modelvariant.StepOptions{
+			ResumeFrom: resumeFrom, DatasetFilePinsPath: datasetFilePinsPath,
+			Env: stepToolEnvironment(deps, step),
+		})
 		if err != nil {
 			return fmt.Errorf("step %s is not executable: %w", step.ID, err)
 		}
@@ -509,9 +527,27 @@ func runJobsRun(deps Deps, args []string) error {
 	runCtx, cancelRun := context.WithCancel(runCtx)
 	defer cancelRun()
 
-	artifactDir := filepath.Join(root, "artifacts", plan.JobID)
 	if err := os.MkdirAll(artifactDir, 0o700); err != nil {
 		return err
+	}
+	var datasetFilePinsReceipt *modelvariant.FilePin
+	if plan.Recipe.Kind == modelvariant.KindAudioCTCLoRA {
+		pins, err := datasetFilePinsManifestForPlan(plan)
+		if err != nil {
+			return err
+		}
+		if err := writeJSONFile(datasetFilePinsPath, pins); err != nil {
+			return fmt.Errorf("write runtime dataset file-pins manifest: %w", err)
+		}
+		sha, err := fileSHA256(datasetFilePinsPath)
+		if err != nil {
+			return err
+		}
+		info, err := os.Stat(datasetFilePinsPath)
+		if err != nil {
+			return err
+		}
+		datasetFilePinsReceipt = &modelvariant.FilePin{Path: datasetFilePinsPath, SHA256: sha, Bytes: info.Size()}
 	}
 	var lease *admission.Lease
 	if *autoAdmit && (record.State == modelvariant.StatePlanned || record.State == modelvariant.StateInterrupted) {
@@ -602,6 +638,7 @@ func runJobsRun(deps Deps, args []string) error {
 	receipt := runReceipt{
 		Schema: "model-forge.run-receipt/v1", JobID: plan.JobID, PlanSHA256: plan.PlanSHA256,
 		Attempt: record.Attempt, ResumeFrom: resumeFrom, WorkerID: claimedWorker, StartedAt: deps.Now(),
+		DatasetFilePins: datasetFilePinsReceipt,
 	}
 	if lease != nil {
 		current := lease.Receipt()

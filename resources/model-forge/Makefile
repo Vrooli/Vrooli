@@ -57,4 +57,4 @@ check: check-go ## Run Go quality gates
 check-go: lint-go type-go test-go ## Run Go quality gates
 
 demo: ## Run the fake-engine end-to-end walkthrough
-	@bash examples/walkthrough.sh
+	@bash ../../docs/resources/model-forge/examples/walkthrough.sh

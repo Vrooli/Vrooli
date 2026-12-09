@@ -222,14 +222,21 @@ func TestGrowthExtensionTracksObservedBytes(t *testing.T) {
 	}
 }
 
-func TestInstallPlanFloorIsTheSharedPolicyAndSmallWritesUseTheSmallClass(t *testing.T) {
+func TestInstallPlanUsesBoundedFloorForSmallWritesAndHostFloorForBulk(t *testing.T) {
 	managed := useManagedRoot(t)
 	request, err := PlanInstallDiskJob(context.Background(), "image-tools:model-install", "job-floor", managed, 8, Source{DownloadURL: "https://models.example/weights.bin"}, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if request.Class != "" || request.FloorBytes != diskpolicy.HostMinimumFloorBytes {
-		t.Fatalf("an 8 MiB install writes more than a small write and is held to the host floor, got class=%q floor=%d", request.Class, request.FloorBytes)
+	if request.Class != "" || request.FloorBytes != diskpolicy.SmallAcquisitionFloorBytes {
+		t.Fatalf("a bounded 8 MiB install must use the bounded acquisition floor, got class=%q floor=%d", request.Class, request.FloorBytes)
+	}
+	bulk, err := PlanInstallDiskJob(context.Background(), "image-tools:model-install", "job-floor-bulk", managed, 17<<10, Source{DownloadURL: "https://models.example/weights.bin"}, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bulk.FloorBytes != diskpolicy.HostMinimumFloorBytes {
+		t.Fatalf("a bulk install must use the host floor, got %d", bulk.FloorBytes)
 	}
 	t.Setenv(diskpolicy.EnvFloor, "200GiB")
 	request, err = PlanInstallDiskJob(context.Background(), "image-tools:model-install", "job-floor", managed, 8, Source{DownloadURL: "https://models.example/weights.bin"}, 1)

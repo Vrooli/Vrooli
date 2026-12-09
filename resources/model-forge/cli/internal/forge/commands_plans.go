@@ -4,6 +4,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"path/filepath"
 	"runtime"
 	"strings"
 
@@ -136,11 +137,19 @@ func runPlansExplain(deps Deps, args []string) error {
 	if err != nil {
 		return err
 	}
+	root, err := resolveRoot(deps, "")
+	if err != nil {
+		return err
+	}
+	datasetFilePinsPath := filepath.Join(root, "artifacts", plan.JobID, "dataset-file-pins.json")
 	result := explainResult{JobID: plan.JobID, PlanSHA256: plan.PlanSHA256, Ready: true}
 	seenEngines := map[string]bool{}
 	for _, step := range plan.Steps {
 		entry := explainStep{Step: step}
-		invocation, err := deps.Registry.BuildStep(plan, step)
+		invocation, err := deps.Registry.BuildStepWithOptions(plan, step, modelvariant.StepOptions{
+			DatasetFilePinsPath: datasetFilePinsPath,
+			Env:                 stepToolEnvironment(deps, step),
+		})
 		if err != nil {
 			entry.Error = err.Error()
 			result.Ready = false

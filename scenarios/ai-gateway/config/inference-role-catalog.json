@@ -46,7 +46,7 @@
         },
         {
           "provider": "ollama",
-          "reason": "Local fallback for a host with no hosted credential. Every authored generator is validated before storage — determinism, declared parameters, no active content, composition at both small and large sizes — so a weaker candidate costs a rejection rather than a bad artifact.",
+          "reason": "Local fallback for a host with no hosted credential. Every authored generator is validated before storage \u2014 determinism, declared parameters, no active content, composition at both small and large sizes \u2014 so a weaker candidate costs a rejection rather than a bad artifact.",
           "resource_role": "code.local"
         }
       ],
@@ -208,21 +208,6 @@
         "temperature": 0.7
       },
       "timeout_ms": 240000
-    },
-    "classify.commit-risk": {
-      "candidates": [
-        {
-          "provider": "ollama",
-          "reason": "Model Forge adapter-derived commit-risk classifier measured at 0.86 pass_rate on the pinned held-out suite.",
-          "resource_role": "review.local.commit-file-risk"
-        }
-      ],
-      "description": "Classify one changed file in its commit context as low, medium, or high review risk. Served by a model-forge adapter-derived local classifier.",
-      "sampling": {
-        "overridable": false,
-        "temperature": 0
-      },
-      "timeout_ms": 45000
     },
     "classify.fast": {
       "candidates": [
@@ -475,7 +460,7 @@
       "candidates": [
         {
           "provider": "pii-detector",
-          "reason": "The pii-detector resource owns the tiered PII model policy (pii.small default -\u003e pii.default -\u003e pii.large) and always runs the deterministic regex/checksum pass.",
+          "reason": "The pii-detector resource owns the tiered PII model policy (pii.small default -> pii.default -> pii.large) and always runs the deterministic regex/checksum pass.",
           "resource_role": "pii.small"
         }
       ],
@@ -809,7 +794,22 @@
         "overridable": false,
         "temperature": 0
       },
-      "timeout_ms": 90000
+      "timeout_ms": 300000
+    },
+    "ux.visual-critique.gemma4-probe": {
+      "candidates": [
+        {
+          "provider": "ollama",
+          "reason": "Experiment-only local vision comparison route; the production ux.visual-critique role remains bound to vision.default.",
+          "resource_role": "image.quality.judge"
+        }
+      ],
+      "description": "Local-only candidate comparison route for the EX15 visual critic experiment. This does not qualify gemma4:12b or change the production visual critic route.",
+      "sampling": {
+        "overridable": false,
+        "temperature": 0
+      },
+      "timeout_ms": 300000
     },
     "write.default": {
       "candidates": [
@@ -869,7 +869,7 @@
           "resource_role": "write.default"
         }
       ],
-      "description": "Diversity-controlled prose generation: one request returns k candidate drafts with verbalized hints. Hosted-first, inverting write.default, because diversity gains are emergent with model capability — a small local rung would underperform on the technique this role exists to serve. Candidate count is carried by instruction; the schema subset cannot enforce it.",
+      "description": "Diversity-controlled prose generation: one request returns k candidate drafts with verbalized hints. Hosted-first, inverting write.default, because diversity gains are emergent with model capability \u2014 a small local rung would underperform on the technique this role exists to serve. Candidate count is carried by instruction; the schema subset cannot enforce it.",
       "sampling": {
         "overridable": true,
         "temperature": 1
@@ -925,6 +925,21 @@
         "temperature": 1
       },
       "timeout_ms": 240000
+    },
+    "ux.visual-critique.qwen35-probe": {
+      "candidates": [
+        {
+          "provider": "ollama",
+          "reason": "Experiment-only local qwen3.5:4b visual critic comparison; production ux.visual-critique remains bound to vision.default.",
+          "resource_role": "vision.qwen35.critic-probe"
+        }
+      ],
+      "description": "Local-only candidate comparison route for the EX15 visual critic experiment. This does not qualify qwen3.5:4b or change the production visual critic route.",
+      "sampling": {
+        "overridable": false,
+        "temperature": 0
+      },
+      "timeout_ms": 300000
     }
   },
   "schema_version": 1

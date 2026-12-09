@@ -5,6 +5,11 @@ next to one exact base artifact. Model Forge now indexes promoted adapters
 separately from models and records what each serving target can actually do with
 them.
 
+For the complete OpenCode tool-use path — dataset, tool-schema-aware trainer,
+GGUF LoRA conversion, Ollama derived model, policy/evidence, and a verified
+multi-turn image-tools run — see
+[OPENCODE-TOOL-ADAPTER.md](OPENCODE-TOOL-ADAPTER.md).
+
 Without this layer, `variants serve-plan` could project a LoRA into a policy that
 points at weights the runtime cannot load. The adapter catalog makes that
 failure explicit before a server is restarted.
@@ -151,7 +156,7 @@ The image path is the same lifecycle with a different engine and grader:
 
 ```bash
 # train and evaluate through the normal plan/job surface
-bash resources/model-forge/examples/image-lora.sh
+bash docs/resources/model-forge/examples/image-lora.sh
 
 # promote and produce the image-tools handoff
 resource-model-forge variants adapter-manifest \

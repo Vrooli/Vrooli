@@ -13,6 +13,7 @@ only name an engine in that registry. If the tool is missing, the plan is
 |---|---|---|---|
 | `llama-quantize` | `MODEL_FORGE_LLAMA_QUANTIZE` | `llama-quantize` | refuses |
 | `peft-sft` | `MODEL_FORGE_PEFT_TRAINER` | none | refuses |
+| `audio-ctc-lora` | `MODEL_FORGE_AUDIO_CTC_TRAINER` | none | refuses |
 | `diffusers-lora` | `MODEL_FORGE_IMAGE_LORA_TRAINER` | none | refuses |
 | `heretic` | `MODEL_FORGE_HERETIC` | `heretic` | refuses |
 | `merge-export` | `MODEL_FORGE_MERGE_TOOL` | none | refuses |
@@ -85,6 +86,43 @@ The trainer must:
 
 [`../tools/peft_train.py`](../tools/peft_train.py) is a reference adapter. It is
 not bundled or automatically installed.
+
+## `audio-ctc-lora`
+
+```
+<trainer> \
+  --base <local Wav2Vec2 model directory> \
+  --base-model-id <model id> --base-revision <immutable revision> \
+  --dataset <single pinned JSONL/NDJSON manifest> \
+  --file-pins <job runtime dataset-file-pins.json> --plan-sha256 <plan digest> \
+  --dataset-id <id> --dataset-revision <revision> --dataset-split <split> \
+  --output <adapter directory> --work-dir <job work directory> \
+  --rank <n> --alpha <n> --dropout <f> --epochs <f> \
+  --learning-rate <f> --batch-size <n> --gradient-accumulation <n> \
+  --max-audio-seconds <1..60> --target-modules <comma-separated> --seed <n> \
+  [--max-steps <n>] [--resume-from <checkpoint-or-latest-pointer>]
+```
+
+The recipe is specific to `Wav2Vec2ForCTC`: it loads a local processor and
+checkpoint, validates every waveform against the exact file pins projected
+from `Plan.Dataset`, uses speaker-and-
+environment connected components for its internal train/dev split, and
+optimizes the CTC objective through PEFT LoRA. Audio is restricted to
+uncompressed PCM WAV at the processor's sample rate; conversion and resampling
+must be a separately versioned preprocessing step. No model or dataset is
+downloaded. Checkpoints bind the model/dataset digests and effective recipe
+parameters; at most two checkpoints are retained.
+
+The runtime file-pins sidecar is bound by path, digest and byte length in the
+job receipt. This keeps argv bounded for datasets containing thousands of
+waveforms while the immutable plan and pre-run verifier still bind every file.
+
+The output is a Hugging Face PEFT adapter with processor assets and a
+transcript-free training receipt. It has **no declared serving runtime** today:
+the current Audio Tools Whisper and Sherpa runtimes cannot consume this output.
+This recipe establishes the shared training seam, not end-to-end Audio Tools
+qualification or model promotion. Any candidate still needs a separately owned
+inference/export path and a sealed, owner-reviewed acoustic holdout.
 
 ## `diffusers-lora`
 

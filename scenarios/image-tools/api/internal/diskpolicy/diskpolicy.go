@@ -2,7 +2,7 @@
 // write must leave behind, and how much of the disk a job may ask the shared
 // host ledger to hold.
 //
-// The install-sized floor is 120 GiB: the promise a multi-gigabyte checkpoint
+// The install-sized floor is 50 GiB: the promise a multi-gigabyte checkpoint
 // download must keep for the host. A write that is genuinely small is not held
 // to that promise, because doing so refused a 300 MB safety classifier on a host
 // that merely sat inside the install floor. There are three classes:
@@ -31,11 +31,11 @@ const (
 	EnvFloor = "IMAGE_TOOLS_DISK_FLOOR"
 
 	// HostMinimumFloorBytes is the ordinary-job floor the shared capacity ledger
-	// enforces for every owner (internal/capacity, "cannot be lowered below 120
-	// GiB outside tests"). The ledger raises any lower request to this value, so
-	// requesting less changes nothing; it is mirrored here so the request, the
-	// storage planner and the diagnostics agree with the ledger.
-	HostMinimumFloorBytes int64 = 120 << 30
+	// enforces for every owner. The ledger raises any lower request to this
+	// value, so requesting less changes nothing; it is mirrored here (from
+	// packages/capacity) so the request, the storage planner and the
+	// diagnostics agree with the ledger.
+	HostMinimumFloorBytes int64 = sharedcapacity.DiskJobFloorBytes
 
 	// SmallWriteMaxBytes is the most a small-write disk job may declare in total.
 	SmallWriteMaxBytes = sharedcapacity.DiskJobMetadataMaxPeakBytes
@@ -43,7 +43,7 @@ const (
 	// SmallAcquisitionMaxPeakBytes is the largest write that may use the
 	// bounded acquisition floor instead of the install-sized host floor. A
 	// safety classifier or a LoRA is a few hundred MB; holding it to the same
-	// 120 GiB promise as a 40 GB diffusion checkpoint refused useful work on a
+	// 50 GiB promise as a 16 GB diffusion checkpoint refused useful work on a
 	// host that was merely inside the install floor.
 	SmallAcquisitionMaxPeakBytes int64 = 2 << 30
 

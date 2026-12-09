@@ -1,7 +1,7 @@
 # Pinned Python engine environment for the model-forge reference tools.
 #
 # The control plane never installs these packages at run time. Provision the
-# environment once with tools/provision_toolchain.sh, point the engine env vars
+# environment once with tools/provision_toolchain.py, point the engine env vars
 # at the generated wrappers, and pin the wrappers in the plan.
 #
 # torch is expected to be the CUDA build appropriate for the host. The version

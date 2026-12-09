@@ -40,7 +40,7 @@ A plan's output must be inside a declared disk path. For new runs:
 - remote worker uploads and result manifests: `<data>/transfer/{blobs,results}/`
 - base-model inputs: `<data>/models/<model-name>/`
 
-`examples/measured-lora.sh` follows this layout. `examples/walkthrough.sh`
+`../../../docs/resources/model-forge/examples/measured-lora.sh` follows this layout. `../../../docs/resources/model-forge/examples/walkthrough.sh`
 uses a temporary directory deliberately: it is a contract demo with fake
 engines, not durable evidence.
 

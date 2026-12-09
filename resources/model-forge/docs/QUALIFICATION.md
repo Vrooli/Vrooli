@@ -56,7 +56,7 @@ The short version:
 | HF→GGUF converter | llama.cpp b12224 `convert_hf_to_gguf.py`, SHA-256 `39fd91af35d1fb60be9a12b9e7bf63e50ac297100d7f72431b37e4f9053ad91b` |
 
 The Python engine environment is provisioned by
-`resources/model-forge/tools/provision_toolchain.sh` from
+`resources/model-forge/tools/provision_toolchain.py` from
 `resources/model-forge/tools/toolchain.lock`. It is isolated from the system
 environment and reuses the host CUDA torch build.
 
@@ -627,7 +627,7 @@ inputs fetched    base.gguf + rights.json (by digest)
 tool fetched      llama-quantize from coordinator-blob
 artifact          36 bytes, sha256 719bbb7895d9...
 collection        verified into <demo>/coord/collected/<job>/model.gguf
-script            resources/model-forge/examples/remote-worker-demo.sh
+script            docs/resources/model-forge/examples/remote-worker-demo.sh
 ```
 
 The demo uses the fake copy engine so it needs no GPU, but the transport, digest
@@ -877,7 +877,7 @@ The measured work is covered by the normal quality gates:
   `go test ./scenarios/model-studio/...`: pass.
 - `go test -race`, `go vet`, `golangci-lint`,
   `make -C resources/model-forge check`, and
-  `resources/model-forge/examples/walkthrough.sh`: pass.
+  `docs/resources/model-forge/examples/walkthrough.sh`: pass.
 - `gosec` reports no findings in the new worker transport/agent code. The
   repository still has pre-existing `G204`/`G304` findings in subprocess and
   path helpers; they are not introduced by this work and are documented here
@@ -896,17 +896,17 @@ The measured work is covered by the normal quality gates:
   test-fixture failures (stale seed checksum, missing `edit_instruct` backend in
   the fake provider registry, and the generated backends matrix). The API module's three unrelated failures and the image-tools scenario
   suite's pre-existing findings are recorded above.
-- `resources/model-forge/examples/remote-worker-demo.sh`: passes; it runs a
+- `docs/resources/model-forge/examples/remote-worker-demo.sh`: passes; it runs a
   two-root coordinator/worker transfer and verifies the collected artifact
   digest.
-- `resources/model-forge/examples/remote-runtime-demo.sh`: passes; it publishes
+- `docs/resources/model-forge/examples/remote-runtime-demo.sh`: passes; it publishes
   a runtime bundle, starts the coordinator, has a separate-root worker fetch and
   verify the archive, extracts and probes the interpreter, runs it under the
   receipt environment, and registers the runtime digest for scheduling.
-- `resources/model-forge/examples/image-lora.sh`: reproduces the image LoRA
+- `docs/resources/model-forge/examples/image-lora.sh`: reproduces the image LoRA
   arm (dataset synthesis, pinned dataset, GPU training, CLIP evaluation, gate,
   promotion, and image-tools handoff) on a local GPU.
-- `resources/model-forge/examples/remote-outbox-demo.sh`: passes; a proxy
+- `docs/resources/model-forge/examples/remote-outbox-demo.sh`: passes; a proxy
   rejects the first result POST, the worker retains the completed result in its
   outbox, `workers flush-outbox` re-uploads the artifact and posts the result
   after the partition clears, and `workers collect` verifies the artifact digest.
@@ -936,8 +936,8 @@ Provision the toolchain:
 
 ```bash
 export RESOURCE_DATA_DIR="${RESOURCE_DATA_DIR:-$HOME/.local/share/vrooli/resources/model-forge}"
-bash resources/model-forge/tools/provision_toolchain.sh
-source <(bash resources/model-forge/tools/provision_toolchain.sh | grep '^export')
+python3 resources/model-forge/tools/provision_toolchain.py
+source <(python3 resources/model-forge/tools/provision_toolchain.py | grep '^export')
 ```
 
 Build the dataset and suites:

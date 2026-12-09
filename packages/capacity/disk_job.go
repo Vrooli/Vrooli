@@ -43,6 +43,10 @@ const DiskJobClassMetadata = internalcapacity.DiskJobClassMetadata
 // DiskJobMetadataMaxPeakBytes is the most a metadata job may declare in total.
 const DiskJobMetadataMaxPeakBytes = internalcapacity.DiskJobMetadataMaxPeakBytes
 
+// DiskJobFloorBytes is the post-peak free space every ordinary disk job must
+// leave. An owner may request a higher floor but never a lower one.
+const DiskJobFloorBytes = internalcapacity.DiskJobFloorBytes
+
 // DiskJobCredential is the private capability plus producer identity serialized
 // by `vrooli capacity disk-reserve` into a 0600 lease file.
 type DiskJobCredential struct {

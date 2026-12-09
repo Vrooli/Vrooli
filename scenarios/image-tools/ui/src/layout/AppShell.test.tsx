@@ -23,18 +23,19 @@ describe("AppShell structure (cimode)", () => {
     vi.restoreAllMocks();
   });
 
-  it("renders the title, navigation, theme utility, and main outlet", async () => {
+  it("renders the title, menu-tabs navigation, theme utility, and main outlet", async () => {
     renderShell();
     expect(await screen.findByTestId(selectors.layout.shell)).toBeInTheDocument();
-    expect(screen.getByTestId(selectors.layout.shell)).toHaveAttribute("data-mobile-nav", "drawer");
+    expect(screen.getByTestId(selectors.layout.shell)).toHaveAttribute("data-mobile-nav", "menu-tabs");
     expect(screen.getByTestId(`${selectors.layout.shell}-menu`)).toBeInTheDocument();
-    expect(screen.getByTestId(`${selectors.layout.shell}-sidebar`)).toHaveAttribute("data-mode", "responsive");
+    expect(screen.getByTestId(`${selectors.layout.shell}-tabs`)).toBeInTheDocument();
+    expect(screen.getByTestId(`${selectors.layout.shell}-sidebar`)).toBeInTheDocument();
     expect(screen.getByRole("main")).toBeInTheDocument();
     expect(screen.getByTestId(selectors.theme.select)).toBeInTheDocument();
     expect(screen.getAllByTestId(selectors.app.title).length).toBeGreaterThan(0);
   });
 
-  it("keeps all eight destinations reachable from the phone drawer", async () => {
+  it("keeps four studio routes on the phone bar and all eight destinations in the menu", async () => {
     const user = userEvent.setup();
     vi.spyOn(window, "matchMedia").mockImplementation((media) => ({
       media,
@@ -47,12 +48,16 @@ describe("AppShell structure (cimode)", () => {
       dispatchEvent: () => false,
     }));
     renderShell();
-    await user.click(screen.getByTestId(`${selectors.layout.shell}-menu`));
+    const tabs = screen.getByTestId(`${selectors.layout.shell}-tabs`);
+    for (const key of ["home", "workspace", "library", "select"] as const) {
+      expect(within(tabs).getByTestId(`${selectors.layout.navLink({ key })}-tab`)).toBeInTheDocument();
+    }
+    expect(within(tabs).queryByTestId(`${selectors.layout.navLink({ key: "settings" })}-tab`)).not.toBeInTheDocument();
 
-    const drawer = await screen.findByTestId(`${selectors.layout.shell}-sidebar`);
-    expect(drawer).toHaveAttribute("data-open", "true");
+    await user.click(screen.getByTestId(`${selectors.layout.shell}-menu`));
+    const menu = await screen.findByTestId(`${selectors.layout.shell}-menu-panel`);
     for (const key of ["home", "workspace", "library", "select", "compare", "activity", "models", "settings"] as const) {
-      expect(within(drawer).getByTestId(selectors.layout.navLink({ key }))).toBeInTheDocument();
+      expect(within(menu).getByTestId(selectors.layout.navLink({ key }))).toBeInTheDocument();
     }
   });
 });

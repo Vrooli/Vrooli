@@ -186,15 +186,15 @@ resource-model-forge workers flush-outbox --coordinator http://127.0.0.1:18099 -
   --root /path/to/worker-root
 
 # Two-root transport demo (fake copy engine, real HTTP/digest transfer)
-bash resources/model-forge/examples/remote-worker-demo.sh
+bash docs/resources/model-forge/examples/remote-worker-demo.sh
 # Cross-host runtime bundle demo (digest-pinned archive, extraction, probe, scheduling label)
-bash resources/model-forge/examples/remote-runtime-demo.sh
+bash docs/resources/model-forge/examples/remote-runtime-demo.sh
 # Durable result outbox demo (fault-injected partition, retry, verified collection)
-bash resources/model-forge/examples/remote-outbox-demo.sh
+bash docs/resources/model-forge/examples/remote-outbox-demo.sh
 # Image LoRA on a real GPU (concept dataset, diffusion training, CLIP eval, handoff)
-bash resources/model-forge/examples/image-lora.sh
+bash docs/resources/model-forge/examples/image-lora.sh
 # Commit-file-risk task on a 3B QLoRA base (governed acquisition, balanced suite)
-bash resources/model-forge/examples/commit-risk.sh
+bash docs/resources/model-forge/examples/commit-risk.sh
 
 # Preflight a recipe's platform, GPU, and pinned toolchain
 resource-model-forge engines qualify --recipe lora-sft
@@ -206,13 +206,13 @@ resource-model-forge jobs report --id job-1
 ```
 
 The complete fake-engine walkthrough is
-[`examples/walkthrough.sh`](examples/walkthrough.sh). It exercises dataset
+[`walkthrough.sh`](../../docs/resources/model-forge/examples/walkthrough.sh). It exercises dataset
 building, suite generation, planning, execution, evaluation, promotion, and the
 model card without a GPU.
 
 The first **measured** GPU qualification is in
 [`docs/QUALIFICATION.md`](docs/QUALIFICATION.md) and is reproduced by
-[`examples/measured-lora.sh`](examples/measured-lora.sh). It records a real
+[`measured-lora.sh`](../../docs/resources/model-forge/examples/measured-lora.sh). It records a real
 LoRA run (5.31 GiB peak VRAM, 206 s), a QLoRA run (4.46 GiB, rejected on
 quality), an abliteration strength sweep (0.5 promoted, 1.0 rejected), the
 rejected Q4/F16 GGUF exports, and a real image LoRA whose CLIP concept fidelity
@@ -220,8 +220,8 @@ rose from 0.498 to 0.763 on held-out references. A balanced commit-file-risk
 specialist reached **0.8667** in 19.5 minutes and was promoted for
 `review.local.commit-file-risk`; the optimized training shape is recorded in
 [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md). The image run is reproduced by
-[`examples/image-lora.sh`](examples/image-lora.sh), and the commit-risk run by
-[`examples/commit-risk.sh`](examples/commit-risk.sh). The host capacity policy
+[`image-lora.sh`](../../docs/resources/model-forge/examples/image-lora.sh), and the commit-risk run by
+[`commit-risk.sh`](../../docs/resources/model-forge/examples/commit-risk.sh). The host capacity policy
 gap that blocked idle services from being reclaimed is documented there too.
 
 Abliteration strength is a first-class recipe parameter:
@@ -297,6 +297,7 @@ engine has an exact argv contract and a required executable:
 |---|---|---|---|
 | `llama-quantize` | `MODEL_FORGE_LLAMA_QUANTIZE` | `llama-quantize` | quantize |
 | `peft-sft` | `MODEL_FORGE_PEFT_TRAINER` | none (must be set) | lora, qlora, distill |
+| `audio-ctc-lora` | `MODEL_FORGE_AUDIO_CTC_TRAINER` | none (provisioned wrapper) | wav2vec2 CTC LoRA |
 | `heretic` | `MODEL_FORGE_HERETIC` | `heretic` | abliterate |
 | `merge-export` | `MODEL_FORGE_MERGE_TOOL` | none (must be set) | merge, export |
 
@@ -337,8 +338,10 @@ commands without executing anything.
 - It does not run inference, choose a serving provider, or register a role.
 - It does not download weights. Base, dataset, adapter, and teacher artifacts
   must already be pinned and admitted by their owners.
-- It does not bundle a trainer. `tools/peft_train.py` and
-  `tools/merge_adapter.py` are reference adapters an owner can pin.
+- It does not own an inference runtime. `wav2vec2-ctc-lora` is a pinned,
+  audio-specific reference training route; its output has no current Audio
+  Tools serving integration. Other external trainers and serving tools remain
+  owner-pinned.
 - It does not host a judge model or a remote eval fleet. It runs deterministic
   local graders over an OpenAI-compatible endpoint or a pinned command; a rubric
   or judge is a `command` grader the operator supplies.

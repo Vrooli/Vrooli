@@ -45,10 +45,91 @@ func defaultDeps(getenv func(string) string, stdout, stderr io.Writer) Deps {
 		Stdout:          stdout,
 		Stderr:          stderr,
 		Registry:        modelvariant.NewRegistry(),
-		Env:             modelvariant.DefaultEngineEnv(),
+		Env:             toolchainEngineEnv(getenv),
 		Now:             func() time.Time { return time.Now().UTC() },
 		OllamaInventory: cliOllamaInventory{getenv: getenv},
 	}
+}
+
+// toolchainEngineEnv makes the provisioned toolchain usable without a shell
+// export step. provision_toolchain.py writes toolchain.env; a process
+// environment value still wins, so an operator can override one engine without
+// editing the generated file.
+func toolchainEngineEnv(getenv func(string) string) modelvariant.EngineEnv {
+	env := modelvariant.DefaultEngineEnv()
+	fileEnv := loadToolchainEnv(getenv)
+	processGetenv := env.Getenv
+	env.Getenv = func(key string) string {
+		if value := strings.TrimSpace(processGetenv(key)); value != "" {
+			return value
+		}
+		return fileEnv[key]
+	}
+	return env
+}
+
+func loadToolchainEnv(getenv func(string) string) map[string]string {
+	path := strings.TrimSpace(getenv("MODEL_FORGE_TOOLCHAIN_ENV"))
+	if path == "" {
+		dataRoot := strings.TrimSpace(getenv("RESOURCE_DATA_DIR"))
+		if dataRoot == "" {
+			home, err := os.UserHomeDir()
+			if err != nil {
+				return map[string]string{}
+			}
+			dataRoot = filepath.Join(home, ".local", "share", "vrooli", "resources", "model-forge")
+		}
+		path = filepath.Join(dataRoot, "toolchain", "toolchain.env")
+	}
+	body, err := os.ReadFile(path)
+	if err != nil {
+		return map[string]string{}
+	}
+	out := map[string]string{}
+	for _, line := range strings.Split(string(body), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		key, value, ok := strings.Cut(line, "=")
+		if !ok {
+			continue
+		}
+		value = strings.TrimSpace(value)
+		value = strings.Trim(value, `"'`)
+		if key = strings.TrimSpace(key); key != "" {
+			out[key] = value
+		}
+	}
+	return out
+}
+
+// stepToolEnvironment passes the owner-provisioned executable pin into the
+// shared invocation builder, matching the toolchain used by Probe.
+func stepToolEnvironment(deps Deps, step modelvariant.Step) []string {
+	var key string
+	switch step.Engine {
+	case "audio-ctc-lora":
+		key = "MODEL_FORGE_AUDIO_CTC_TRAINER"
+	case "peft-sft":
+		key = "MODEL_FORGE_PEFT_TRAINER"
+	case "diffusers-lora":
+		key = "MODEL_FORGE_IMAGE_LORA_TRAINER"
+	case "heretic":
+		key = "MODEL_FORGE_HERETIC"
+	case "llama-quantize":
+		key = "MODEL_FORGE_LLAMA_QUANTIZE"
+	case "merge-export":
+		key = "MODEL_FORGE_MERGE_TOOL"
+	}
+	if key == "" || deps.Env.Getenv == nil {
+		return nil
+	}
+	value := strings.TrimSpace(deps.Env.Getenv(key))
+	if value == "" {
+		return nil
+	}
+	return []string{key + "=" + value}
 }
 
 // Commands returns every model-forge command group.

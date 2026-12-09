@@ -4,6 +4,11 @@ Model Forge builds an immutable dataset from a spec, not from an ad-hoc folder.
 The output is a `dataset.json` manifest with rights, scrub facts, split hashes,
 and exact byte/digest pins that a plan can bind.
 
+Rights uses are purpose-specific. Add `model_training` when the source permits
+training; `local_inference`, monetized/hosted inference, and redistribution each
+remain separate permissions. A training grant does not imply rights to serve
+or redistribute the resulting weights or source media.
+
 ## Ingestion
 
 `datasets ingest` normalizes real sources into canonical JSONL rows before a
@@ -23,7 +28,7 @@ splits.
     "sha256": "<64 hex>",
     "license": "Apache-2.0",
     "classification": "unrestricted",
-    "uses": ["local_inference"]
+    "uses": ["model_training"]
   },
   "output_dir": "/abs/path/ingest/coding-traces",
   "sources": [
@@ -212,7 +217,7 @@ redacts contaminated rows next.
     "license": "Apache-2.0",
     "classification": "unrestricted",
     "evidence_url": "https://example.invalid/license",
-    "uses": ["local_inference"]
+    "uses": ["model_training"]
   },
   "output_dir": "/abs/path/datasets/coding-traces",
   "sources": [

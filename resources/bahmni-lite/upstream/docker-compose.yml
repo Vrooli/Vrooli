@@ -17,7 +17,7 @@ x-log-config: &log-config
 services:
 
   proxy:
-    image: 'bahmni/proxy:${PROXY_IMAGE_TAG:?}'
+    image: 'bahmni/proxy:${PROXY_IMAGE_TAG:?}@sha256:d67b1949d82d8b658461eaacf2bd4f39c09c02113f31ed0f716926b6ce4dbcc9'
     #volumes:
       # - ${CERTIFICATE_PATH}:/etc/tls
     ports:
@@ -28,21 +28,21 @@ services:
       TZ: ${TZ}
 
   bahmni-config:
-    image: 'bahmni/clinic-config:${CONFIG_IMAGE_TAG:?}'
+    image: 'bahmni/clinic-config:${CONFIG_IMAGE_TAG:?}@sha256:510392ed6fd6900792fdb5684f95cc41763bcf64e1d560c0cb219a82c526af7b'
     volumes:
       - '${CONFIG_VOLUME:?}:/usr/local/bahmni_config'
     logging: *log-config
 
   bahmni-lab:
     profiles: ["lab-lite","emr","bahmni-lite"]
-    image: 'bahmni/bahmni-lab:${BAHMNI_LAB_IMAGE_TAG:?}'
+    image: 'bahmni/bahmni-lab:${BAHMNI_LAB_IMAGE_TAG:?}@sha256:779e5c1d4fbfe0bb55a5b78dfc7b9a6c26d60c5c6025b4314382e485b1751c8d'
     logging: *log-config
     environment:
       TZ: ${TZ}
 
   openmrs:
     profiles: ["emr","bahmni-lite", "bahmni-mart"]
-    image: bahmni/openmrs:${OPENMRS_IMAGE_TAG:?}
+    image: 'bahmni/openmrs:${OPENMRS_IMAGE_TAG:?}@sha256:4bdb5facb3afe67392d86da924926ebc84030329c343f2a3c28a5f38e3bb40d7'
     environment:
       TZ: ${TZ}
       OMRS_DB_NAME: ${OPENMRS_DB_NAME:?}
@@ -84,7 +84,7 @@ services:
     logging: *log-config
 
   openmrsdb:
-    image: ${OPENMRS_DB_IMAGE_NAME:?}
+    image: 'bahmni/openmrs-db:${OPENMRS_DB_IMAGE_NAME:?}@sha256:27d39ccecb3c73744181aaaada9494cb8f33443e1511f1514e77480753931b64'
     restart: always
     profiles: ["emr","bahmni-lite", "metabase", "bahmni-mart"]
     command: --character-set-server=utf8 --collation-server=utf8_general_ci
@@ -101,7 +101,7 @@ services:
     logging: *log-config
 
   crater-php:
-    image: bahmni/crater-php:${CRATER_PHP_IMAGE_TAG:?}
+    image: 'bahmni/crater-php:${CRATER_PHP_IMAGE_TAG:?}@sha256:e6593b73bc9f4978982bf520f132e86b7445c5a17cd0a26ac3a1739e37350c63'
     profiles: ["crater","bahmni-lite"]
     restart: unless-stopped
     working_dir: /var/www/
@@ -127,7 +127,7 @@ services:
       APP_DEBUG: ${CRATER_APP_DEBUG:?}
 
   crater-nginx:
-    image: bahmni/crater-nginx:${CRATER_NGINX_IMAGE_TAG:?}
+    image: 'bahmni/crater-nginx:${CRATER_NGINX_IMAGE_TAG:?}@sha256:8ca9197ea0a705ce2b45395c160eb6734e17ceeb6195d78c0390a458baa0765d'
     profiles: ["crater","bahmni-lite"]
     restart: unless-stopped
     environment:
@@ -138,7 +138,7 @@ services:
       - 444:443
 
   craterdb:
-    image: mysql:5.7
+    image: mysql:5.7@sha256:4bc6bc963e6d8443453676cae56536f4b8156d78bae03c0145cbe47c2aad73bb
     profiles: ["crater","bahmni-lite"]
     restart: always
     volumes:
@@ -155,7 +155,7 @@ services:
 
 
   metabasedb:
-    image: postgres:${METABASE_POSTGRES_IMAGE_TAG:?}
+    image: 'postgres:${METABASE_POSTGRES_IMAGE_TAG:?}@sha256:02547253a07e6edd0c070caba1d2a019b7dc7df98b948dc9a909e1808eb77024'
     restart: on-failure:[3]
     profiles: ["metabase", "bahmni-mart"]
     environment:
@@ -168,7 +168,7 @@ services:
 
 
   metabase:
-    image: bahmni/bahmni-metabase:${METABASE_IMAGE_TAG:?}
+    image: 'bahmni/bahmni-metabase:${METABASE_IMAGE_TAG:?}@sha256:9ece3ef3fa317386357f72e67d8ca7893e497ba0b83588afd486bf55af0467e2'
     restart: on-failure:[3]
     profiles: ["metabase", "bahmni-mart"]
     environment:
@@ -194,7 +194,7 @@ services:
      - metabasedb
 
   martdb:
-    image: postgres:${BAHMNI_MART_DB_IMAGE_TAG:?}
+    image: 'postgres:${BAHMNI_MART_DB_IMAGE_TAG:?}@sha256:02547253a07e6edd0c070caba1d2a019b7dc7df98b948dc9a909e1808eb77024'
     profiles: ["bahmni-mart"]
     environment:
       TZ: ${TZ}
@@ -206,7 +206,7 @@ services:
 
 
   mart:
-    image: bahmni/bahmni-mart:${BAHMNI_MART_IMAGE_TAG:?}
+    image: 'bahmni/bahmni-mart:${BAHMNI_MART_IMAGE_TAG:?}@sha256:944cb97c11c019fd08d16fc7acea72ebdd25980eade703649777e23c1c014709'
     profiles: ["bahmni-mart"]
     environment:
       TZ: ${TZ}
@@ -227,7 +227,7 @@ services:
      - 'bahmni-clinical-forms:/home/bahmni/clinical_forms'
 
   bahmni-web:
-    image: bahmni/bahmni-web:${BAHMNI_WEB_IMAGE_TAG:?}
+    image: 'bahmni/bahmni-web:${BAHMNI_WEB_IMAGE_TAG:?}@sha256:0e160dab795c872143e834afcb0eef5ca90461ca0906d5564886ca40bfb83065'
     profiles: ["emr","bahmni-lite","bahmni-mart"]
     volumes:
       - "${CONFIG_VOLUME:?}:/usr/local/apache2/htdocs/bahmni_config/:ro"
@@ -236,7 +236,7 @@ services:
     logging: *log-config
 
   implementer-interface:
-    image: bahmni/implementer-interface:${IMPLEMENTER_INTERFACE_IMAGE_TAG:?}
+    image: 'bahmni/implementer-interface:${IMPLEMENTER_INTERFACE_IMAGE_TAG:?}@sha256:4d81a1d033862c54343a3b132a744352f1aeabfcdbfdf822a287dd7bf57f0c10'
     profiles: ["implementer-interface","emr","bahmni-lite"]
     #volumes:
     #  - "${IMPLEMENTER_INTERFACE_CODE_PATH:?}/dist:/usr/local/apache2/htdocs/implementer-interface"
@@ -245,7 +245,7 @@ services:
     logging: *log-config
 
   reports:
-    image: bahmni/reports:${REPORTS_IMAGE_TAG:?}
+    image: 'bahmni/reports:${REPORTS_IMAGE_TAG:?}@sha256:64a537d617b0a68f09de36293d48dcd23d08e13a04751801e3245815d82d12a0'
     profiles: ["reports","bahmni-lite"]
     environment:
       TZ: ${TZ}
@@ -269,7 +269,7 @@ services:
 
   reportsdb:
     platform: linux/amd64
-    image: mysql:5.7
+    image: mysql:5.7@sha256:4bc6bc963e6d8443453676cae56536f4b8156d78bae03c0145cbe47c2aad73bb
     profiles: ["reports","bahmni-lite"]
     environment:
       TZ: ${TZ}
@@ -280,7 +280,7 @@ services:
     logging: *log-config
 
   patient-documents:
-    image: 'bahmni/patient-documents:${PATIENT_DOCUMENTS_TAG:?}'
+    image: 'bahmni/patient-documents:${PATIENT_DOCUMENTS_TAG:?}@sha256:b762b786e79f9a0cec43f79b00064da7b82d1478e0ca3d030032cf3ee52bb2b4'
     profiles: ["emr","bahmni-lite"]
     volumes:
       - 'bahmni-document-images:/usr/share/nginx/html/document_images'
@@ -293,13 +293,13 @@ services:
     logging: *log-config
 
   appointments:
-    image: bahmni/appointments:${APPOINTMENTS_IMAGE_TAG:?}
+    image: 'bahmni/appointments:${APPOINTMENTS_IMAGE_TAG:?}@sha256:a9c283e90049034b34a80dbd6c922cb56f103a8fe5a05e0d0bce3eb9a2da5fa4'
     profiles: ["emr","bahmni-lite"]
     # volumes:
     # - "${APPOINTMENTS_PATH:?}/dist/:/usr/local/apache2/htdocs/appointments"
 
   sms-service:
-    image: bahmni/sms-service:${SMS_SERVICE_IMAGE_TAG:?}
+    image: 'bahmni/sms-service:${SMS_SERVICE_IMAGE_TAG:?}@sha256:080d09586bc0419e2f15e42cddbf8d7fdbad00b6658930a62c9c4c0c5bbcccda'
     profiles: ["sms"]
     environment:
       TZ: ${TZ}
@@ -309,7 +309,7 @@ services:
       SMS_OPENMRS_PORT: ${OPENMRS_PORT:?}
 
   atomfeed-console:
-    image: bahmni/atomfeed-console:latest
+    image: bahmni/atomfeed-console:latest@sha256:27950c036fc6066b44985cc81354d7dd59a4bf04d9c6335ca5af8294d71d5808
     profiles: ["atomfeed-console"]
     environment:
       TZ: ${TZ}
@@ -319,7 +319,7 @@ services:
       OPENMRS_DB_PASSWORD: ${OPENMRS_DB_PASSWORD}
 
   crater-atomfeed:
-    image: bahmni/crater-atomfeed:${CRATER_ATOMFEED_IMAGE_TAG:?}
+    image: 'bahmni/crater-atomfeed:${CRATER_ATOMFEED_IMAGE_TAG:?}@sha256:214fbf26c7d8b32bd28859d4e7bfa1890f3d8b985c7d31ea05377bccf4a5967d'
     profiles: ["crater","bahmni-lite"]
     environment:
       TZ: ${TZ}
@@ -338,7 +338,7 @@ services:
 
   crater-atomfeed-db:
     platform: linux/amd64
-    image: mysql:5.7
+    image: mysql:5.7@sha256:4bc6bc963e6d8443453676cae56536f4b8156d78bae03c0145cbe47c2aad73bb
     profiles: ["crater","bahmni-lite"]
     environment:
       TZ: ${TZ}

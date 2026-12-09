@@ -29,13 +29,45 @@ func TestRecipeCatalogIsValid(t *testing.T) {
 	if err != nil {
 		t.Fatalf("loadCatalog: %v", err)
 	}
-	if len(cat.Recipes) != 10 {
-		t.Fatalf("recipe count = %d, want 10", len(cat.Recipes))
+	if len(cat.Recipes) != 11 {
+		t.Fatalf("recipe count = %d, want 11", len(cat.Recipes))
 	}
-	for _, id := range []string{"quantize-gguf", "lora-sft", "qlora-sft", "abliterate-noslop", "abliterate-terse", "abliterate-default", "merge-lora", "export-gguf", "distill-compact"} {
+	for _, id := range []string{"quantize-gguf", "lora-sft", "qlora-sft", "abliterate-noslop", "abliterate-terse", "abliterate-default", "merge-lora", "export-gguf", "distill-compact", "wav2vec2-ctc-lora"} {
 		if _, err := cat.Resolve(id); err != nil {
 			t.Fatalf("missing recipe %q: %v", id, err)
 		}
+	}
+}
+
+func TestDatasetFilePinsManifestPreservesLargePlanWithoutArgExpansion(t *testing.T) {
+	files := make([]modelvariant.FilePin, 12001)
+	files[0] = modelvariant.FilePin{Path: "/dataset/train.jsonl", SHA256: strings.Repeat("a", 64), Bytes: 4096}
+	for i := 1; i < len(files); i++ {
+		files[i] = modelvariant.FilePin{
+			Path:   fmt.Sprintf("/dataset/audio/speaker-%02d-condition-%02d-utterance-%04d.wav", i%20, i%8, i),
+			SHA256: strings.Repeat("b", 64), Bytes: 64044,
+		}
+	}
+	plan := modelvariant.Plan{
+		PlanSHA256: strings.Repeat("c", 64),
+		Dataset: &modelvariant.DatasetPin{
+			ID: "drvctk-training", Revision: "sha256-test", ManifestSHA256: strings.Repeat("d", 64),
+			Split: "train", Files: files,
+		},
+	}
+	got, err := datasetFilePinsManifestForPlan(plan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Schema != "model-forge.dataset-file-pins/v1" || got.PlanSHA256 != plan.PlanSHA256 || len(got.Files) != len(files) {
+		t.Fatalf("runtime dataset pin projection lost plan identity or file pins: %+v", got)
+	}
+	encoded, err := json.Marshal(got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(encoded) < 1_000_000 {
+		t.Fatalf("large audio dataset pins were unexpectedly dropped: %d bytes", len(encoded))
 	}
 }
 
@@ -45,14 +77,14 @@ func TestRecipesAndEnginesCommands(t *testing.T) {
 	if err := runRecipesValidate(deps, nil); err != nil {
 		t.Fatalf("recipes validate: %v", err)
 	}
-	if !strings.Contains(out.String(), "10 recipes") {
+	if !strings.Contains(out.String(), "11 recipes") {
 		t.Fatalf("unexpected validate output: %s", out.String())
 	}
 	out.Reset()
 	if err := runEnginesList(deps, []string{"--json"}); err != nil {
 		t.Fatalf("engines list: %v", err)
 	}
-	if !strings.Contains(out.String(), "peft-sft") || !strings.Contains(out.String(), "heretic") {
+	if !strings.Contains(out.String(), "peft-sft") || !strings.Contains(out.String(), "heretic") || !strings.Contains(out.String(), "audio-ctc-lora") {
 		t.Fatalf("engines list missing engines: %s", out.String())
 	}
 }

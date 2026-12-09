@@ -67,13 +67,13 @@ doctor guidance, because re-running cannot change them.
 root (staging is renamed into place on the same filesystem), ¼× for tool
 temporaries and at most 1 GiB of Hugging Face cache (repo snapshots download
 into staging via `local_dir`). Catalog-declared sizes are bounded by shared
-host admission against the 120 GiB floor; the fixed 25 GB ceiling applies
+host admission against the 50 GiB floor; the fixed 25 GB ceiling applies
 only to sizes estimated by a metadata probe. Opt out per request with
 `--no-auto-acquire` (`AIParams.auto_acquire=false`) or for the service with
 `IMAGE_TOOLS_MODEL_AUTO_ACQUIRE=off`.
 
 **Adaptive offload.** Headroom is free bytes on the models filesystem minus
-the 120 GiB shared disk floor. At or above *ample* (96 GiB) nothing idles out.
+the 50 GiB shared disk floor. At or above *ample* (96 GiB) nothing idles out.
 Between the *reserve* (24 GiB) and ample, the idle threshold shrinks
 geometrically from 30 days to 1 day (about 5.5 days half-way). Below the
 reserve, or below reserve plus a pending acquisition, the highest-priority

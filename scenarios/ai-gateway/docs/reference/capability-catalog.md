@@ -54,7 +54,6 @@ Each selectable proto request kind declares its required input modalities, outpu
 | `browser.plan` | typed_value | 90000 | 4 |
 | `chat.quality` | typed_value | 240000 | 1 |
 | `chat.uncensored` | typed_value | 240000 | 1 |
-| `classify.commit-risk` | typed_value | 45000 | 1 |
 | `classify.fast` | typed_value | 45000 | 4 |
 | `code.longcontext` | typed_value | 300000 | 1 |
 | `decide.accurate` | decision | 120000 | 6 |
@@ -124,7 +123,6 @@ Each selectable proto request kind declares its required input modalities, outpu
 | `browser.plan` | `lpbs` | `extract.structured` | LPBS metered structured planning; LPBS owns reserve and settlement. |
 | `chat.quality` | `ollama` | `chat.quality` | Use the on-demand local quality role while keeping prompts on this host. |
 | `chat.uncensored` | `ollama` | `chat.uncensored` | Local-only by design: unrestricted generation stays on the host and is reachable only through explicit role selection. |
-| `classify.commit-risk` | `ollama` | `review.local.commit-file-risk` | Model Forge adapter-derived commit-risk classifier measured at 0.86 pass_rate on the pinned held-out suite. |
 | `classify.fast` | `ollama` | `classify.routing` | Small local classification role; the enum grammar carries most of the constraint. |
 | `classify.fast` | `openrouter` | `classify.routing` | Hosted classification fallback when the local resource is unavailable. |
 | `classify.fast` | `orcarouter` | `classify.routing` | Hosted OrcaRouter classification fallback when the local resource is unavailable and OpenRouter is not preferred. |

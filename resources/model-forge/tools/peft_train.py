@@ -134,7 +134,13 @@ def render_row(row: dict[str, Any], tokenizer: Any) -> str:
     messages = row.get("messages")
     if isinstance(messages, list) and messages:
         if getattr(tokenizer, "chat_template", None):
-            return tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=False)
+            kwargs: dict[str, Any] = {}
+            tools = row.get("tools")
+            if isinstance(tools, list) and tools:
+                kwargs["tools"] = tools
+            return tokenizer.apply_chat_template(
+                messages, tokenize=False, add_generation_prompt=False, **kwargs
+            )
         parts = []
         for message in messages:
             if not isinstance(message, dict):
@@ -157,7 +163,10 @@ class TokenizedRows:
     def __init__(self, rows: list[dict[str, Any]], tokenizer: Any, max_seq_len: int, completion_only: bool = False):
         self.items: list[EncodedRow] = []
         self.token_count = 0
+        self.tool_rows = 0
         for index, row in enumerate(rows):
+            if isinstance(row.get("tools"), list) and row["tools"]:
+                self.tool_rows += 1
             text = render_row(row, tokenizer)
             encoded = tokenizer(text, truncation=True, max_length=max_seq_len, padding=False, add_special_tokens=True)
             input_ids = list(encoded["input_ids"])
@@ -166,8 +175,7 @@ class TokenizedRows:
                 raise TrainingError(f"row {index} tokenized to zero tokens")
             labels = None
             if completion_only:
-                start = completion_start(input_ids, tokenizer)
-                labels = [-100] * start + input_ids[start:]
+                labels = assistant_labels(input_ids, tokenizer)
             self.items.append(EncodedRow(input_ids=input_ids, attention_mask=attention, labels=labels))
             self.token_count += len(input_ids)
 
@@ -182,11 +190,71 @@ class TokenizedRows:
         return result
 
 
-def completion_start(input_ids: list[int], tokenizer: Any) -> int:
-    """Return the token index where the assistant completion starts.
+# Assistant role markers for the chat templates this repository trains against.
+# Keeping them as data makes the mask a property of the template, not of one
+# model family. The tuple is (start marker, end marker).
+ASSISTANT_MARKERS: tuple[tuple[str, str], ...] = (
+    ("<|start_of_role|>assistant<|end_of_role|>", "<|end_of_text|>"),  # Granite 4.x
+    ("<|im_start|>assistant\n", "<|im_end|>"),                         # ChatML
+    ("<|start_header_id|>assistant<|end_header_id|>\n\n", "<|eot_id|>"),  # Llama 3.x
+)
 
-    Masking the prompt keeps the loss on the answer and makes a short response
-    learnable without long prompt tokens dominating the gradient.
+
+def assistant_labels(input_ids: list[int], tokenizer: Any) -> list[int]:
+    """Label only assistant spans, including tool-call XML inside them.
+
+    Prompt, system and tool-response tokens are masked. Training every token
+    would let a long harness prompt dominate the gradient; training only the
+    last assistant turn would throw away earlier tool-call decisions in a
+    multi-turn trajectory. Labeling every assistant span preserves all of them.
+    """
+    labels = [-100] * len(input_ids)
+    matched = False
+    for start_text, end_text in ASSISTANT_MARKERS:
+        start_ids = tokenizer.encode(start_text, add_special_tokens=False)
+        end_ids = tokenizer.encode(end_text, add_special_tokens=False)
+        if not start_ids:
+            continue
+        cursor = 0
+        while True:
+            start = find_subsequence(input_ids, start_ids, cursor)
+            if start < 0:
+                break
+            content_start = start + len(start_ids)
+            end = find_subsequence(input_ids, end_ids, content_start) if end_ids else -1
+            if end < 0:
+                end = len(input_ids)
+            for position in range(content_start, end):
+                labels[position] = input_ids[position]
+            matched = True
+            cursor = max(end + len(end_ids), content_start)
+    if not matched:
+        # An unknown template: fall back to the historical behavior, which
+        # labels from the final assistant marker to the end. Returning an
+        # all-masked row would silently train on nothing.
+        start = completion_start(input_ids, tokenizer)
+        if start <= 0:
+            return list(input_ids)
+        return [-100] * start + input_ids[start:]
+    return labels
+
+
+def find_subsequence(haystack: list[int], needle: list[int], start: int = 0) -> int:
+    if not needle:
+        return -1
+    size = len(needle)
+    for index in range(max(0, start), len(haystack) - size + 1):
+        if haystack[index : index + size] == needle:
+            return index
+    return -1
+
+
+def completion_start(input_ids: list[int], tokenizer: Any) -> int:
+    """Return the token index where the final assistant completion starts.
+
+    This is the fallback for a template whose assistant marker is not one of
+    ASSISTANT_MARKERS. It keeps older models trainable without weakening the
+    Granite/ChatML/Llama paths.
     """
     for marker in ("<|im_start|>assistant\n", "<|im_start|>assistant"):
         marker_ids = tokenizer.encode(marker, add_special_tokens=False)
@@ -403,7 +471,7 @@ def main(argv: list[str]) -> int:
         },
         "teacher": args.teacher or None,
         "resume_from": resume_from or None,
-        "data": {"rows": len(dataset), "tokens": dataset.token_count},
+        "data": {"rows": len(dataset), "tokens": dataset.token_count, "tool_rows": dataset.tool_rows},
         "parameters_total": total_parameters,
         "parameters_trainable": trainable_parameters,
         "resources": resources,

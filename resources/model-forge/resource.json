@@ -2,7 +2,7 @@
   "$schema": "../../.vrooli/schemas/resource.schema.json",
   "name": "model-forge",
   "display_name": "Model Forge",
-  "description": "Managed transformation control plane for local models: reviewed recipes, rights-pinned datasets, deterministic plans, durable jobs, multi-arm experiments, held-out gates, text-adapter compatibility and serving recipes, owner-specific serving plans, model cards, and a read-only operator studio. It owns no inference runtime and no trainer; engines are pinned external tools.",
+  "description": "Managed transformation control plane for local models: reviewed recipes, rights-pinned datasets, deterministic plans, durable jobs, multi-arm experiments, held-out gates, text-adapter compatibility and serving recipes, owner-specific serving plans, model cards, and a read-only operator studio. It owns no inference runtime; training engines execute through pinned tools, including a Wav2Vec2 CTC reference route.",
   "storage": {
     "entries": {
       "ledger": {

@@ -68,7 +68,7 @@ func TestStorageRPCsReportPlanAndHonourDryRun(t *testing.T) {
 	if report.GetMode() != modelstorage.ModeAdaptive || report.GetIdleThresholdSeconds() <= 0 || len(report.GetCandidates()) != 1 || !report.GetCandidates()[0].GetSelected() {
 		t.Fatalf("status report=%v", report)
 	}
-	if report.GetPolicy().GetFloorBytes() != 120<<30 || !report.GetPolicy().GetAutoOffload() {
+	if report.GetPolicy().GetFloorBytes() != 50<<30 || !report.GetPolicy().GetAutoOffload() {
 		t.Fatalf("policy=%v", report.GetPolicy())
 	}
 

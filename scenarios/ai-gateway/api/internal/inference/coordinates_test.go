@@ -145,6 +145,18 @@ func TestCatalogDeclaresUXVisualCritiqueAsLocalVisionRole(t *testing.T) {
 	require.Len(t, role.Candidates, 1)
 	require.Equal(t, "ollama", role.Candidates[0].Provider)
 	require.Equal(t, "vision.default", role.Candidates[0].ResourceRole)
+	require.Equal(t, 300000, role.TimeoutMS, "qwen3-vl:4b needs room to finish within its bounded local generation budget")
+}
+
+func TestCatalogDeclaresGemmaProbeAsLocalVisionOnlyExperimentRole(t *testing.T) {
+	catalog, err := rolecatalog.LoadCatalog("../../../config/inference-role-catalog.json")
+	require.NoError(t, err)
+	role, ok := catalog.Roles["ux.visual-critique.gemma4-probe"]
+	require.True(t, ok)
+	require.Len(t, role.Candidates, 1)
+	require.Equal(t, providers.ProviderOllama, role.Candidates[0].Provider)
+	require.Equal(t, "image.quality.judge", role.Candidates[0].ResourceRole)
+	require.Equal(t, 300000, role.TimeoutMS)
 }
 
 func TestCatalogDeclaresDeviceControlPlanningRole(t *testing.T) {

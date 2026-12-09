@@ -109,7 +109,7 @@
         "class": "data",
         "regenerable": false,
         "subpath": "models",
-        "rationale": "Downloaded model weights are never candidates for blob-output cleanup or generic pruning. The image-tools owner (internal/modelstorage) acquires governed catalog weights on demand and offloads idle ones adaptively by headroom above the 120GiB shared disk floor, protecting in-use, job-held, kept, freshly installed, use-unknown, locally built and non-reacquirable (manual/custom/imported) weights; every offload writes a model_offload_receipt row (`image-tools models storage`).",
+        "rationale": "Downloaded model weights are never candidates for blob-output cleanup or generic pruning. The image-tools owner (internal/modelstorage) acquires governed catalog weights on demand and offloads idle ones adaptively by headroom above the 50GiB shared disk floor, protecting in-use, job-held, kept, freshly installed, use-unknown, locally built and non-reacquirable (manual/custom/imported) weights; every offload writes a model_offload_receipt row (`image-tools models storage`).",
         "budget": {
           "max_bytes": "160GiB",
           "rationale": "Observed model weights are approximately 45GiB (2026-11-21); the ceiling surfaces runaway downloads. It is alarm-only: reclaim is owner-driven by disk headroom, not by this ceiling."

@@ -290,7 +290,7 @@ stay refused.
 ### `POST /vrooli.image_tools.v1.models.ModelsService/GetModelStorage`
 
 Report model-weight storage (read-only): free bytes on the models filesystem,
-headroom above the 120 GiB shared disk floor, the pressure mode
+headroom above the 50 GiB shared disk floor, the pressure mode
 (`ample`/`adaptive`/`reserve_deficit`), the adaptive idle threshold
 (`-1` when ample), every installed weight-backed model in offload-priority
 order with its bytes, last-use basis, idle time, re-acquisition estimate,

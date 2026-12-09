@@ -167,7 +167,7 @@ A bad override is rejected before a plan exists.
 
 1. Add the JSON file to `cli/internal/catalog/recipes/`.
 2. Run `resource-model-forge recipes validate`.
-3. Add a plan test or extend `examples/walkthrough.sh`.
+3. Add a plan test or extend `../../../docs/resources/model-forge/examples/walkthrough.sh`.
 4. If the recipe needs a new engine, follow
    [ENGINE-CONTRACT.md](ENGINE-CONTRACT.md).
 5. Record the provenance source and observation date. A recipe is a policy

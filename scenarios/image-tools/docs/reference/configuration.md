@@ -30,10 +30,10 @@ scenario starts a separate listener process.
 | `IMAGE_TOOLS_VIDEO_DEBLUR_PROFILE` | unset | JSON model profile such as `{"model_id":"nafnet"}` enables the bounded frame-based video deblur candidate. Quality and temporal stability depend on the model; see [video](video.md). |
 | `IMAGE_TOOLS_VIDEO_REVIEW_RAM_MIB` | `2048` | Estimated reviewer RAM included in reviewed video jobs; 256–65536 MiB. This is admission accounting, not a hard limit. Operators should set it for their reviewer and host. |
 | `IMAGE_TOOLS_INSTALL_MB_PER_SECOND` | `15` | Assumed model-download throughput for install ETA calculation. Valid range: `1`-`10000` MB/s. Tune to measured host/network throughput; it affects ETA reporting only, not download behavior. |
-| `IMAGE_TOOLS_DISK_FLOOR` | the host minimum (`120GiB`) | Free space every ordinary disk job must leave, raised above the host minimum. A value at or below the minimum is ignored and reported, never applied. See [Disk floor](#disk-floor). |
+| `IMAGE_TOOLS_DISK_FLOOR` | the host minimum (`50GiB`) | Free space every ordinary disk job must leave, raised above the host minimum. A value at or below the minimum is ignored and reported, never applied. See [Disk floor](#disk-floor). |
 | `IMAGE_TOOLS_MODEL_AUTO_ACQUIRE` | `on` | Lets an AI or analysis job download the selected model's weights through the governed installer and shared disk admission when they are missing. Only enabled, rights-permitted catalog models with a non-manual source qualify; custom, imported and manual entries always need `image-tools models install`. `on/off`, `true/false`, `1/0`, `yes/no`. A caller can opt out per request (`--no-auto-acquire`, `AIParams.auto_acquire=false`). |
 | `IMAGE_TOOLS_MODEL_AUTO_OFFLOAD` | `on` | Lets the periodic and pre-acquisition passes remove idle model weights. Off keeps status and dry-runs (`image-tools models storage`, `models offload`) and operator-requested `models offload --apply`. Same boolean syntax. |
-| `IMAGE_TOOLS_MODEL_OFFLOAD_RESERVE` | `24GiB` | Headroom above the 120 GiB shared disk floor that offload restores when free space falls short (plus the bytes a pending acquisition needs). Binary unit required (`B`, `KiB`, `MiB`, `GiB`, `TiB`). |
+| `IMAGE_TOOLS_MODEL_OFFLOAD_RESERVE` | `24GiB` | Headroom above the 50 GiB shared disk floor that offload restores when free space falls short (plus the bytes a pending acquisition needs). Binary unit required (`B`, `KiB`, `MiB`, `GiB`, `TiB`). |
 | `IMAGE_TOOLS_MODEL_OFFLOAD_AMPLE` | `96GiB` | Headroom at or above which no model idles out. Must exceed the reserve. |
 | `IMAGE_TOOLS_MODEL_OFFLOAD_MIN_IDLE` | `24h` | Idle threshold at (or below) the reserve. Go duration syntax. |
 | `IMAGE_TOOLS_MODEL_OFFLOAD_MAX_IDLE` | `720h` | Idle threshold just below ample headroom; between reserve and ample the threshold shrinks geometrically from this toward the minimum. |
@@ -85,7 +85,7 @@ so no file carries its own number. `image-tools models containment` prints the
 value with its reasons.
 
 - **Floor = the host minimum.** The shared capacity ledger holds every ordinary
-  disk job to at least 120 GiB of free space afterwards and refuses to lower it
+  disk job to at least 50 GiB of free space afterwards and refuses to lower it
   outside tests, so image-tools requests exactly that and no private, larger
   figure. A job is refused only when the host's own policy refuses it. Raise it
   with `IMAGE_TOOLS_DISK_FLOOR` (for example `200GiB`); the operator value must

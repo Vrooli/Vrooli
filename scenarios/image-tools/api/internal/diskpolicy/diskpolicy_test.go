@@ -19,8 +19,8 @@ func TestFloorIsTheHostMinimumUnlessAnOperatorRaisesIt(t *testing.T) {
 	}{
 		"default":       {"", HostMinimumFloorBytes, "host minimum"},
 		"raised":        {"200GiB", 200 << 30, "operator raised"},
-		"below minimum": {"50GiB", HostMinimumFloorBytes, "ignored"},
-		"equal":         {"120GiB", HostMinimumFloorBytes, "ignored"},
+		"below minimum": {"25GiB", HostMinimumFloorBytes, "ignored"},
+		"equal":         {"50GiB", HostMinimumFloorBytes, "ignored"},
 		"not a size":    {"lots", HostMinimumFloorBytes, "not a size"},
 	}
 	for name, tc := range cases {
@@ -57,7 +57,7 @@ func TestSmallWritesUseTheLedgersSmallWriteClass(t *testing.T) {
 // A small acquisition must not be held to the install floor: the request and
 // the pre-acquisition headroom check must agree on the same bounded floor.
 func TestSmallAcquisitionsUseTheBoundedFloor(t *testing.T) {
-	// Given a 300 MB classifier beside a 120 GiB install floor
+	// Given a 300 MB classifier beside a 50 GiB install floor
 	paths := []sharedcapacity.DiskJobPath{
 		{Path: "/models", PeakBytes: 300 << 20},
 		{Path: "/cache", PeakBytes: 100 << 20},

@@ -1,91 +1,166 @@
-#!/usr/bin/env bash
-# Provision the isolated Python engine environment for model-forge.
-#
-# The environment reuses the host's CUDA torch build through
-# --system-site-packages, then installs the pinned packages in toolchain.lock.
-# It writes thin wrapper executables so the plan can pin one exact executable
-# per engine. Re-run after changing toolchain.lock or moving the repository.
-set -euo pipefail
+#!/usr/bin/env python3
+"""Provision Model Forge's isolated, digest-checked engine toolchain."""
 
-here="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
-data_root="${RESOURCE_DATA_DIR:-$HOME/.local/share/vrooli/resources/model-forge}"
-toolchain_dir="${MODEL_FORGE_TOOLCHAIN_DIR:-$data_root/toolchain/venv}"
-python="${MODEL_FORGE_SYSTEM_PYTHON:-python3}"
+from __future__ import annotations
 
-if [ ! -f "$here/toolchain.lock" ]; then
-  echo "toolchain.lock is missing next to $0" >&2
-  exit 1
-fi
+import hashlib
+import os
+import shlex
+import subprocess
+import sys
+from pathlib import Path
 
-if [ ! -x "$toolchain_dir/bin/python" ]; then
-  mkdir -p "$(dirname "$toolchain_dir")"
-  if "$python" -m virtualenv --version >/dev/null 2>&1; then
-    "$python" -m virtualenv --system-site-packages "$toolchain_dir"
-  else
-    "$python" -m venv --system-site-packages "$toolchain_dir"
-  fi
-fi
 
-"$toolchain_dir/bin/python" -m pip install --quiet --disable-pip-version-check -r "$here/toolchain.lock"
-"$toolchain_dir/bin/python" -c "import torch,transformers,peft,bitsandbytes,datasets,diffusers;print('torch',torch.__version__,'cuda',torch.cuda.is_available(),'transformers',transformers.__version__,'peft',peft.__version__,'bitsandbytes',bitsandbytes.__version__,'datasets',datasets.__version__,'diffusers',diffusers.__version__)"
+TOOLS = (
+    ("peft-trainer", "peft_train.py", "MODEL_FORGE_PEFT_TRAINER"),
+    ("audio-ctc-lora-trainer", "audio_ctc_lora_train.py", "MODEL_FORGE_AUDIO_CTC_TRAINER"),
+    ("image-lora-trainer", "image_lora_train.py", "MODEL_FORGE_IMAGE_LORA_TRAINER"),
+    ("heretic", "abliterate.py", "MODEL_FORGE_HERETIC"),
+    ("merge-tool", "merge_adapter.py", "MODEL_FORGE_MERGE_TOOL"),
+    ("eval-chat", "eval_chat_server.py", "MODEL_FORGE_EVAL_CHAT"),
+    ("verify-gguf", "verify_gguf_export.py", "MODEL_FORGE_VERIFY_GGUF"),
+)
 
-wrap() {
-  local name="$1" script="$2" expected
-  expected="$(sha256_file "$here/$script")"
-  cat > "$toolchain_dir/bin/$name" <<EOF
-#!/usr/bin/env bash
-set -euo pipefail
-script="$here/$script"
-expected="$expected"
-if command -v sha256sum >/dev/null 2>&1; then
-  actual="\$(sha256sum "\$script" | awk '{print \$1}')"
-else
-  actual="\$(shasum -a 256 "\$script" | awk '{print \$1}')"
-fi
-if [ "\$actual" != "\$expected" ]; then
-  echo "$name: tool script drift: \$script changed (expected \$expected, got \$actual); re-run tools/provision_toolchain.sh and re-pin the plan" >&2
-  exit 3
-fi
-exec "$toolchain_dir/bin/python" "\$script" "\$@"
-EOF
-  chmod 0755 "$toolchain_dir/bin/$name"
-}
 
-sha256_file() {
-  if command -v sha256sum >/dev/null 2>&1; then
-    sha256sum "$1" | awk '{print $1}'
-  else
-    shasum -a 256 "$1" | awk '{print $1}'
-  fi
-}
+def run(*args: str) -> None:
+    subprocess.run(args, check=True)
 
-wrap peft-trainer peft_train.py
-wrap image-lora-trainer image_lora_train.py
-wrap heretic abliterate.py
-wrap merge-tool merge_adapter.py
-wrap eval-chat eval_chat_server.py
-wrap verify-gguf verify_gguf_export.py
 
-converter="${MODEL_FORGE_GGUF_CONVERTER:-$data_root/toolchain/llama.cpp-b12224/convert_hf_to_gguf.py}"
-quantizer="${MODEL_FORGE_LLAMA_QUANTIZE:-$data_root/toolchain/llama.cpp-b12224/build/bin/llama-quantize}"
+def sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as source:
+        for chunk in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
-cat <<EOF
-model-forge toolchain ready: $toolchain_dir
 
-export MODEL_FORGE_PEFT_TRAINER="$toolchain_dir/bin/peft-trainer"
-export MODEL_FORGE_IMAGE_LORA_TRAINER="$toolchain_dir/bin/image-lora-trainer"
-export MODEL_FORGE_HERETIC="$toolchain_dir/bin/heretic"
-export MODEL_FORGE_MERGE_TOOL="$toolchain_dir/bin/merge-tool"
-export MODEL_FORGE_EVAL_CHAT="$toolchain_dir/bin/eval-chat"
-export MODEL_FORGE_VERIFY_GGUF="$toolchain_dir/bin/verify-gguf"
-EOF
-if [ -f "$converter" ]; then
-  echo "export MODEL_FORGE_GGUF_CONVERTER=\"$converter\""
-else
-  echo "# GGUF converter not found at $converter; export MODEL_FORGE_GGUF_CONVERTER before an export" >&2
-fi
-if [ -x "$quantizer" ]; then
-  echo "export MODEL_FORGE_LLAMA_QUANTIZE=\"$quantizer\""
-else
-  echo "# llama-quantize not built at $quantizer; quantized GGUF export is unavailable until it is built" >&2
-fi
+def write_wrapper(toolchain_dir: Path, name: str, script: Path) -> None:
+    python = toolchain_dir / "bin" / "python"
+    wrapper = toolchain_dir / "bin" / name
+    expected = sha256(script)
+    wrapper.write_text(
+        "#!/usr/bin/env python3\n"
+        "import hashlib, os, sys\n"
+        f"script = {str(script)!r}\n"
+        f"expected = {expected!r}\n"
+        "digest = hashlib.sha256()\n"
+        "with open(script, 'rb') as source:\n"
+        "    for chunk in iter(lambda: source.read(1024 * 1024), b''):\n"
+        "        digest.update(chunk)\n"
+        "actual = digest.hexdigest()\n"
+        "if actual != expected:\n"
+        "    message = (\n"
+        f"        {name!r} + ': tool script drift: ' + script +\n"
+        "        ' changed (expected ' + expected + ', got ' + actual +\n"
+        "        '); re-run tools/provision_toolchain.py and re-pin the plan'\n"
+        "    )\n"
+        "    print(message, file=sys.stderr)\n"
+        "    raise SystemExit(3)\n"
+        f"python = {str(python)!r}\n"
+        "os.execv(python, [python, script, *sys.argv[1:]])\n",
+        encoding="utf-8",
+    )
+    wrapper.chmod(0o755)
+
+
+def export(name: str, value: str) -> None:
+    print(f"export {name}={shlex.quote(value)}")
+
+
+def main() -> int:
+    here = Path(__file__).resolve().parent
+    lock = here / "toolchain.lock"
+    if not lock.is_file():
+        print(f"toolchain.lock is missing next to {__file__}", file=sys.stderr)
+        return 1
+
+    data_root = Path(
+        os.environ.get(
+            "RESOURCE_DATA_DIR",
+            str(Path.home() / ".local/share/vrooli/resources/model-forge"),
+        )
+    )
+    toolchain_dir = Path(
+        os.environ.get("MODEL_FORGE_TOOLCHAIN_DIR", str(data_root / "toolchain/venv"))
+    )
+    system_python = os.environ.get("MODEL_FORGE_SYSTEM_PYTHON", "python3")
+    venv_python = toolchain_dir / "bin" / "python"
+
+    if not venv_python.is_file():
+        toolchain_dir.parent.mkdir(parents=True, exist_ok=True)
+        virtualenv = subprocess.run(
+            [system_python, "-m", "virtualenv", "--version"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+        module = "virtualenv" if virtualenv.returncode == 0 else "venv"
+        run(system_python, "-m", module, "--system-site-packages", str(toolchain_dir))
+
+    run(
+        str(venv_python), "-m", "pip", "install", "--quiet",
+        "--disable-pip-version-check", "-r", str(lock),
+    )
+    run(
+        str(venv_python),
+        "-c",
+        "import torch,transformers,peft,bitsandbytes,datasets,diffusers;"
+        "print('torch',torch.__version__,'cuda',torch.cuda.is_available(),"
+        "'transformers',transformers.__version__,'peft',peft.__version__,"
+        "'bitsandbytes',bitsandbytes.__version__,'datasets',datasets.__version__,"
+        "'diffusers',diffusers.__version__)",
+    )
+
+    for name, script_name, _ in TOOLS:
+        write_wrapper(toolchain_dir, name, here / script_name)
+
+    converter = Path(
+        os.environ.get(
+            "MODEL_FORGE_GGUF_CONVERTER",
+            str(data_root / "toolchain/llama.cpp-b12224/convert_hf_to_gguf.py"),
+        )
+    )
+    quantizer = Path(
+        os.environ.get(
+            "MODEL_FORGE_LLAMA_QUANTIZE",
+            str(data_root / "toolchain/llama.cpp-b12224/build/bin/llama-quantize"),
+        )
+    )
+
+    print(f"model-forge toolchain ready: {toolchain_dir}\n")
+    env_lines: list[str] = []
+    for name, _, variable in TOOLS:
+        value = str(toolchain_dir / "bin" / name)
+        env_lines.append(f"{variable}={value}")
+        export(variable, value)
+    if converter.is_file():
+        env_lines.append(f"MODEL_FORGE_GGUF_CONVERTER={converter}")
+        export("MODEL_FORGE_GGUF_CONVERTER", str(converter))
+    else:
+        print(
+            f"# GGUF converter not found at {converter}; export "
+            "MODEL_FORGE_GGUF_CONVERTER before an export",
+            file=sys.stderr,
+        )
+    if quantizer.is_file() and os.access(quantizer, os.X_OK):
+        env_lines.append(f"MODEL_FORGE_LLAMA_QUANTIZE={quantizer}")
+        export("MODEL_FORGE_LLAMA_QUANTIZE", str(quantizer))
+    else:
+        print(
+            f"# llama-quantize not built at {quantizer}; quantized GGUF export "
+            "is unavailable until it is built",
+            file=sys.stderr,
+        )
+    env_file = data_root / "toolchain" / "toolchain.env"
+    env_file.parent.mkdir(parents=True, exist_ok=True)
+    env_file.write_text("\n".join(env_lines) + "\n", encoding="utf-8")
+    env_file.chmod(0o600)
+    print(f"toolchain env: {env_file}")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except subprocess.CalledProcessError as error:
+        raise SystemExit(error.returncode) from error
