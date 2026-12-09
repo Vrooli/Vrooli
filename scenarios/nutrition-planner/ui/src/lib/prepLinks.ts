@@ -16,6 +16,20 @@ export function isPlannedCookSession(sessionId: string, date: string, slot: stri
   return sessionId.startsWith(plannedCookPrefix(date, slot));
 }
 
+export function plannedCookSessionSource(sessionId: string) {
+  const match = /^planned\.(\d{4}-\d{2}-\d{2})\.([0-9a-f]+)\./i.exec(sessionId);
+  if (!match || !match[1] || !match[2] || match[2].length % 2 !== 0) return undefined;
+  const date = new Date(`${match[1]}T00:00:00Z`);
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== match[1]) return undefined;
+  try {
+    const bytes = Uint8Array.from(match[2].match(/.{2}/g) ?? [], (byte) => Number.parseInt(byte, 16));
+    const slot = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return slot ? { date: match[1], slot } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function prepRecipePath(meal: PrepMeal, source: PrepSlot, returnPath: string, _workspace?: string) {
   const params = new URLSearchParams({ return: localReturnPath(returnPath) });
   if (!meal.batchYield || meal.methodId) {
@@ -26,6 +40,15 @@ export function prepRecipePath(meal: PrepMeal, source: PrepSlot, returnPath: str
     if (yieldAmount) params.set("yield", yieldAmount);
   }
   return `/recipes/${encodeURIComponent(meal.recipeId)}/revisions/${meal.revision}?${params}`;
+}
+
+export function plannedRecipePath(recipeId: string, revision: bigint, source: PrepSlot, returnPath: string) {
+  const params = new URLSearchParams({
+    sourceDate: source.date,
+    sourceSlot: source.slotName,
+    return: localReturnPath(returnPath),
+  });
+  return `/recipes/${encodeURIComponent(recipeId)}/revisions/${revision}?${params}`;
 }
 
 export function leftoverReviewPath(meal: { date: string; slotName: string }, returnPath: string, _workspace?: string) {

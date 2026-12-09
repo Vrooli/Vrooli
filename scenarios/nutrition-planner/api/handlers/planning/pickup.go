@@ -6,6 +6,7 @@ import (
 
 	"connectrpc.com/connect"
 	v1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/planning"
+	"nutrition-planner/internal/decimalx"
 	internal "nutrition-planner/internal/planning"
 	"nutrition-planner/internal/shopping"
 )
@@ -64,6 +65,7 @@ func pickupMessage(pickup *shopping.Pickup) *v1.ShoppingPickup {
 	}
 	return &v1.ShoppingPickup{
 		Id: pickup.ID, Amount: pickup.Amount, Unit: pickup.Unit, StockCompatible: pickup.StockCompatible,
+		PlannedNeed: pickup.PlannedNeed, PlannedUnit: pickup.PlannedUnit,
 	}
 }
 
@@ -85,9 +87,14 @@ func applyPendingPickups(lines []shopping.Line, pending []shopping.Pickup) []sho
 		// in the cart. Preserve the pending row and its original identity.
 		line := shopping.Line{
 			Key: p.Key, Label: p.Label, ItemID: p.ItemID, Unit: p.Unit,
-			Need: "unknown", Stock: "unknown", Missing: "unknown",
+			Need: "unknown", Stock: "unknown", Missing: "unknown", Amount: decimalx.Unknown,
 			PackageCount: "unknown", Price: "unknown", ActualSpend: "unknown",
 			Manual: shopping.IsManualKey(p.Key),
+		}
+		if p.PlannedNeed != "" && p.PlannedUnit != "" {
+			line.Unit = p.PlannedUnit
+			line.Need, line.Missing, line.PickupAmount = "0 "+p.PlannedUnit, "0 "+p.PlannedUnit, "0"
+			line.Amount = decimalx.KnownInt(0)
 		}
 		line.ApplyPickup(p)
 		lines = append(lines, line)

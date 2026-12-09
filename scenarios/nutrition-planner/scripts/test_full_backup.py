@@ -6,6 +6,7 @@ import sqlite3
 import tempfile
 import unittest
 import zipfile
+from unittest import mock
 
 MODULE_PATH = Path(__file__).with_name("full-backup.py")
 spec = importlib.util.spec_from_file_location("full_backup", MODULE_PATH)
@@ -52,7 +53,7 @@ class FullBackupTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             db, data, config = root / "db", root / "data", root / "config"
-            db.write_bytes(b"original")
+            self.make_database(db)
             data.mkdir()
             config.mkdir()
             bundle = root / "backup.zip"
@@ -66,6 +67,31 @@ class FullBackupTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "integrity"):
                 full_backup.restore(corrupt, restored, root / "restored-data", root / "restored-config")
             self.assertFalse(restored.exists())
+
+    def test_create_captures_committed_wal_pages_in_the_database_snapshot(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            db, data, config = root / "live.sqlite", root / "data", root / "config"
+            data.mkdir()
+            config.mkdir()
+            connection = sqlite3.connect(db)
+            connection.execute("PRAGMA journal_mode=WAL")
+            connection.execute("PRAGMA wal_autocheckpoint=0")
+            connection.execute("CREATE TABLE workspaces (id TEXT PRIMARY KEY)")
+            connection.execute("INSERT INTO workspaces VALUES ('local')")
+            connection.commit()
+            wal = Path(f"{db}-wal")
+            self.assertTrue(wal.exists() and wal.stat().st_size > 0)
+
+            bundle = root / "backup.zip"
+            full_backup.create(db, data, config, bundle)
+
+            extracted = root / "snapshot.sqlite"
+            with zipfile.ZipFile(bundle) as archive:
+                extracted.write_bytes(archive.read("database/database.sqlite"))
+            with sqlite3.connect(extracted) as restored:
+                self.assertEqual("local", restored.execute("SELECT id FROM workspaces").fetchone()[0])
+            connection.close()
 
     def test_restore_rejects_hash_valid_but_unusable_database_before_replacing_live_data(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -96,6 +122,42 @@ class FullBackupTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "usable SQLite"):
                 full_backup.restore(invalid, live_db, root / "live-data", root / "live-config")
             self.assertEqual(original, live_db.read_bytes())
+
+    def test_restore_rolls_back_all_destinations_when_install_fails_midway(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source_db, source_data, source_config = root / "source.sqlite", root / "source-data", root / "source-config"
+            self.make_database(source_db)
+            source_data.mkdir()
+            source_config.mkdir()
+            (source_data / "artwork.bin").write_bytes(b"from backup")
+            (source_config / "prompts.json").write_text('{"theme":"backup"}')
+            bundle = root / "backup.zip"
+            full_backup.create(source_db, source_data, source_config, bundle)
+
+            live_db, live_data, live_config = root / "live.sqlite", root / "live-data", root / "live-config"
+            self.make_database(live_db)
+            live_db.write_bytes(b"original database bytes")
+            live_data.mkdir()
+            live_config.mkdir()
+            (live_data / "keep.txt").write_text("original data")
+            (live_config / "keep.txt").write_text("original config")
+            original_replace = full_backup.os.replace
+
+            def fail_config_install(source, destination):
+                if Path(source).name.startswith(".live-config.restore-"):
+                    raise OSError("simulated config installation failure")
+                return original_replace(source, destination)
+
+            with mock.patch.object(full_backup.os, "replace", side_effect=fail_config_install):
+                with self.assertRaisesRegex(OSError, "simulated config installation failure"):
+                    full_backup.restore(bundle, live_db, live_data, live_config)
+
+            self.assertEqual(b"original database bytes", live_db.read_bytes())
+            self.assertEqual("original data", (live_data / "keep.txt").read_text())
+            self.assertEqual("original config", (live_config / "keep.txt").read_text())
+            self.assertFalse((live_data / "artwork.bin").exists())
+            self.assertFalse((live_config / "prompts.json").exists())
 
     def test_create_does_not_replace_an_existing_backup_without_explicit_flag(self):
         with tempfile.TemporaryDirectory() as temporary:

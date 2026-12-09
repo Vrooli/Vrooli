@@ -77,9 +77,10 @@ the active acceptance record in [`PROGRESS.md`](PROGRESS.md):
 3. **The retained domain holds** (R01.2 final paragraph, R23): minimal drafts,
    immutable revisions, required-rule enforcement, unknown-is-not-zero, full-day
    targets, supplement schedules, batches and leftovers, price book, deterministic
-   planning, consumption feedback, JSON/CSV/PDF transfer, workspace isolation, and
-   recoverable persistence — each proven by the fixtures and acceptance cases that
-   cover it.
+   planning, consumption feedback, JSON/CSV/PDF transfer, integrity within the one
+   active local dataset, and recoverable persistence — each proven by the fixtures
+   and acceptance cases that cover it. Workspace-shaped identifiers retained for
+   compatibility do not create a workspace-isolation product requirement (D-046).
 4. **The code is mature and maintainable** (section 4): small typed components
    built on shared primitives and tokens, pure domain calculations in the API, no
    dead or test-only production code, no template remnants, migrations and

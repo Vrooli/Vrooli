@@ -1,7 +1,9 @@
 import type { ShoppingMealAllocation, ShoppingPreparation } from "../../api/planning";
+import { Link, useLocation } from "react-router-dom";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { formatDate } from "../../i18n/format";
+import { plannedRecipePath } from "../../lib/prepLinks";
 import { isLocalPlanningDate } from "../../lib/priorityScope";
 import { MealMediaFrame } from "../media/mealMedia";
 import { mealSlotLabel } from "../week/weekCopy";
@@ -15,6 +17,7 @@ export function ShoppingPreparations({ workspaceId, preparations, compact }: {
   compact: boolean;
 }) {
   const { t } = useTranslation();
+  const location = useLocation();
   const featured = preparations[0];
   if (!featured) return null;
 
@@ -25,11 +28,17 @@ export function ShoppingPreparations({ workspaceId, preparations, compact }: {
   }) : date;
   const mealLabel = (meal: ShoppingMealAllocation) => t(copy.occasion, { day: dateLabel(meal.date), slot: mealSlotLabel(meal.slotName) });
   const planned = (quantity: string) => quantity ? t(copy.planned, { quantity }) : t(strings.groceries.unknown);
+  const returnPath = location.pathname + location.search + location.hash;
 
-  function renderPreparation({ recipeName, recipeRevision, source, prepQuantity, leftovers }: ShoppingPreparation) {
+  function renderPreparation({ recipeId, recipeName, recipeRevision, source, prepQuantity, leftovers }: ShoppingPreparation) {
     return <div className="groceries-preparation" key={allocationKey(source)}>
-      {recipeName && <p className="groceries-preparation-recipe">{recipeRevision > 0n
-        ? t(copy.pinnedRecipe, { recipe: recipeName, revision: recipeRevision.toString() }) : recipeName}</p>}
+      {recipeName && <div className="groceries-preparation-recipe">
+        <p>{recipeRevision > 0n
+          ? t(copy.pinnedRecipe, { recipe: recipeName, revision: recipeRevision.toString() }) : recipeName}</p>
+        {recipeId && recipeRevision > 0n && <Link className="groceries-preparation-open-recipe" to={plannedRecipePath(recipeId, recipeRevision, source, returnPath)}>
+          {t(copy.openRecipe)}
+        </Link>}
+      </div>}
       <dl className="groceries-preparation-allocations">
         <div>
           <dt><strong>{mealLabel(source)}</strong>

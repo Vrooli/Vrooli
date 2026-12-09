@@ -1,4 +1,4 @@
-const availableMealSlots = ["breakfast", "lunch", "dinner"] as const;
+const availableMealSlots = ["breakfast", "lunch", "dinner", "snack"] as const;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

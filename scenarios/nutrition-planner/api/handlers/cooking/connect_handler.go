@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/vrooli/api-core/schedule"
 
 	v1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/cooking"
 
@@ -31,15 +32,20 @@ type connectHandler struct {
 	profiles   profile.Service
 	workspaces workspace.Service
 	logger     *log.Logger
+	clock      schedule.Clock
 }
 
 const expiryEventPrefix = "timer-expiry:"
 
-func NewConnectHandler(repo internal.Repository, recipes recipe.Service, workspaces workspace.Service, logger *log.Logger) *connectHandler {
+func NewConnectHandler(repo internal.Repository, recipes recipe.Service, workspaces workspace.Service, logger *log.Logger, clocks ...schedule.Clock) *connectHandler {
 	if logger == nil {
 		logger = log.Default()
 	}
-	return &connectHandler{repo: repo, recipes: recipes, workspaces: workspaces, logger: logger}
+	clock := schedule.System()
+	if len(clocks) > 0 && clocks[0] != nil {
+		clock = clocks[0]
+	}
+	return &connectHandler{repo: repo, recipes: recipes, workspaces: workspaces, logger: logger, clock: clock}
 }
 
 func (h *connectHandler) scope(ctx context.Context, w string) error {
@@ -81,15 +87,32 @@ func (h *connectHandler) StartSession(ctx context.Context, req *connect.Request[
 	found := false
 	for _, method := range r.Methods {
 		if method.ID == m.MethodId {
+			existing, lookupErr := h.repo.Get(ctx, m.WorkspaceId, m.SessionId)
+			var sessionNotFound internal.ErrNotFound
+			if lookupErr != nil && !errors.As(lookupErr, &sessionNotFound) {
+				return nil, connect.NewError(connect.CodeInternal, lookupErr)
+			}
+			if lookupErr == nil && existing.RecipeID == r.ID && existing.RecipeRevision == r.Revision && existing.MethodID == method.ID && existing.Scale == m.Scale {
+				if existing.Status == "abandoned" {
+					return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("this cooking session was abandoned; start a new session"))
+				}
+				if existing.Status == "paused" {
+					existing.Status = "active"
+					request, _ := json.Marshal(struct {
+						Action  string `json:"action"`
+						Session string `json:"session"`
+						Version int64  `json:"version"`
+					}{"resume", existing.ID, existing.Version})
+					sum := sha256.Sum256(request)
+					existing, lookupErr = h.repo.Save(ctx, m.WorkspaceId,
+						fmt.Sprintf("resume:%s:%d", existing.ID, existing.Version), hex.EncodeToString(sum[:]), existing, existing.Version)
+					if lookupErr != nil {
+						return nil, connect.NewError(connect.CodeAborted, lookupErr)
+					}
+				}
+				return connect.NewResponse(&v1.SessionResponse{Session: toProto(existing)}), nil
+			}
 			if method.MaxBatchServings != "" {
-				existing, err := h.repo.Get(ctx, m.WorkspaceId, m.SessionId)
-				var sessionNotFound internal.ErrNotFound
-				if err != nil && !errors.As(err, &sessionNotFound) {
-					return nil, connect.NewError(connect.CodeInternal, err)
-				}
-				if err == nil && existing.RecipeID == r.ID && existing.RecipeRevision == r.Revision && existing.MethodID == method.ID && existing.Scale == m.Scale {
-					return connect.NewResponse(&v1.SessionResponse{Session: toProto(existing)}), nil
-				}
 				if err := h.validateReviewedMethod(ctx, r, method, scale); err != nil {
 					return nil, err
 				}
@@ -101,7 +124,7 @@ func (h *connectHandler) StartSession(ctx context.Context, req *connect.Request[
 	if !found {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("method_id is not present in the pinned recipe revision"))
 	}
-	s, err := h.repo.Create(ctx, internal.Session{ID: m.SessionId, WorkspaceID: m.WorkspaceId, RecipeID: m.RecipeId, RecipeRevision: m.RecipeRevision, MethodID: m.MethodId, Scale: m.Scale, StartedAt: time.Now().UTC()})
+	s, err := h.repo.Create(ctx, internal.Session{ID: m.SessionId, WorkspaceID: m.WorkspaceId, RecipeID: m.RecipeId, RecipeRevision: m.RecipeRevision, MethodID: m.MethodId, Scale: m.Scale, StartedAt: h.clock.Now().UTC()})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
@@ -151,7 +174,7 @@ func (h *connectHandler) SyncTimers(ctx context.Context, req *connect.Request[v1
 		if err != nil {
 			return nil, connect.NewError(connect.CodeNotFound, err)
 		}
-		now := time.Now().UTC()
+		now := h.clock.Now().UTC()
 		changed := false
 		if s.Status == "active" {
 			for i := range s.Timers {
@@ -279,8 +302,25 @@ func (h *connectHandler) SaveSession(ctx context.Context, req *connect.Request[v
 				return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("actual yield must be positive"))
 			}
 		}
-	} else if m.ActualYield != "" || m.YieldUnit != "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("yield can only be recorded while finishing"))
+	} else {
+		if m.ActualYield != "" || m.YieldUnit != "" {
+			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("yield can only be recorded while finishing"))
+		}
+		if m.Status != "" {
+			if m.Status != "active" && m.Status != "paused" && m.Status != "abandoned" {
+				return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("session status must be active, paused, or abandoned"))
+			}
+			if m.Status == "abandoned" {
+				if s.Status != "active" && s.Status != "paused" {
+					return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("only an active or paused session can be abandoned"))
+				}
+				h.pauseSessionTimers(s.Timers)
+			}
+			s.Status = m.Status
+		}
+		if s.Status == "paused" && m.Status == "" {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("resume the session before editing its progress"))
+		}
 	}
 	canonical, _ := json.Marshal(m)
 	sum := sha256.Sum256(canonical)
@@ -289,6 +329,26 @@ func (h *connectHandler) SaveSession(ctx context.Context, req *connect.Request[v
 		return nil, connect.NewError(connect.CodeAborted, err)
 	}
 	return connect.NewResponse(&v1.SessionResponse{Session: toProto(saved)}), nil
+}
+
+func (h *connectHandler) pauseSessionTimers(timers []internal.Timer) {
+	now := h.clock.Now().UTC()
+	for i := range timers {
+		timer := &timers[i]
+		if !timer.PausedAt.IsZero() || !timer.ExpiredAt.IsZero() {
+			continue
+		}
+		if timer.PersistExpiry(now) {
+			continue
+		}
+		elapsed := timer.ElapsedSeconds + max(0, int64(now.Sub(timer.StartedAt)/time.Second))
+		if elapsed > timer.DurationSeconds {
+			elapsed = timer.DurationSeconds
+		}
+		timer.ElapsedSeconds = elapsed
+		timer.StartedAt = now
+		timer.PausedAt = now
+	}
 }
 
 func toProto(s internal.Session) *v1.CookingSession {

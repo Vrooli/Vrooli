@@ -21,6 +21,7 @@ import (
 	"nutrition-planner/internal/workspace"
 )
 
+// [REQ:ELIG-002] Starter allergen evidence is scoped to each recipe's listed ingredients.
 func TestStarterAndDemoRemainIsolatedAndRepeatSafe(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "nutrition.db")
@@ -48,8 +49,172 @@ func TestStarterAndDemoRemainIsolatedAndRepeatSafe(t *testing.T) {
 	personalID := items[0].ID
 	recipes := recipe.NewSQLiteRepository(db, clock)
 	meals, err := recipes.List(ctx, personalID)
-	if err != nil || len(meals) != 6 {
+	if err != nil || len(meals) != 20 {
 		t.Fatalf("first-run recipes: got %d, %v", len(meals), err)
+	}
+	allergens := []string{"eggs", "fish", "gluten", "milk", "peanut", "peanuts", "sesame", "shellfish", "soy", "tree_nuts", "wheat"}
+	presentByRecipe := map[string][]string{
+		"Miso mushroom noodles":    {"gluten", "soy", "wheat"},
+		"Apple walnut baked oats":  {"soy", "tree_nuts"},
+		"Sesame tofu bowl":         {"gluten", "sesame", "soy", "wheat"},
+		"Lemon salmon plate":       {"fish"},
+		"Crispy tofu bowls":        {"soy"},
+		"Cinnamon pear oats":       {"soy"},
+		"Savory tofu scramble":     {"soy"},
+		"Lentil tomato pasta":      {"gluten", "wheat"},
+		"Apple & walnut yogurt":    {"milk", "tree_nuts"},
+		"Chia pear pudding":        {"soy"},
+		"Edamame brown rice salad": {"sesame", "soy"},
+	}
+	for _, meal := range meals {
+		if len(meal.AllergenEvidence) != len(allergens) {
+			t.Fatalf("starter %q should carry scoped evidence for all supported allergens, got %v", meal.Name, meal.AllergenEvidence)
+		}
+		for _, allergen := range allergens {
+			want := "declared-absent-within-scope"
+			if containsString(presentByRecipe[meal.Name], allergen) {
+				want = "declared-present"
+			}
+			if got := meal.AllergenEvidence[allergen]; got != want {
+				t.Fatalf("starter %q allergen %q: got %q want %q", meal.Name, allergen, got, want)
+			}
+		}
+	}
+	var lentilQuinoaSalad *recipe.Recipe
+	for i := range meals {
+		if meals[i].Name == "Lemon lentil quinoa salad" {
+			lentilQuinoaSalad = &meals[i]
+		}
+	}
+	if lentilQuinoaSalad == nil || lentilQuinoaSalad.CanonicalYield != "2" || len(lentilQuinoaSalad.Ingredients) != 9 || len(lentilQuinoaSalad.Methods) != 1 || len(lentilQuinoaSalad.Methods[0].Steps) != 3 || !containsString(lentilQuinoaSalad.Groups, "plant") || lentilQuinoaSalad.AllergenEvidence["soy"] != "declared-absent-within-scope" || lentilQuinoaSalad.Methods[0].PreparationMode != "assembly" {
+		t.Fatalf("Lemon lentil quinoa salad should preserve its quick vegan assembly and scoped soy evidence: %+v", lentilQuinoaSalad)
+	}
+	var bakedOats *recipe.Recipe
+	for i := range meals {
+		if meals[i].Name == "Apple walnut baked oats" {
+			bakedOats = &meals[i]
+		}
+	}
+	if bakedOats == nil || bakedOats.CanonicalYield != "2" || len(bakedOats.Ingredients) != 7 || len(bakedOats.Methods) != 1 || len(bakedOats.Methods[0].Steps) != 4 || !containsString(bakedOats.Groups, "plant") || bakedOats.AllergenEvidence["soy"] != "declared-present" || bakedOats.AllergenEvidence["tree_nuts"] != "declared-present" {
+		t.Fatalf("Apple walnut baked oats should preserve its make-ahead vegan recipe and allergen evidence: %+v", bakedOats)
+	}
+	if bakedOats.Methods[0].PreparationMode != "cooking" || !containsString(bakedOats.Methods[0].RequiredAppliances, "oven") {
+		t.Fatalf("Apple walnut baked oats should advertise its oven method: %+v", bakedOats.Methods[0])
+	}
+	var misoNoodles *recipe.Recipe
+	for i := range meals {
+		if meals[i].Name == "Miso mushroom noodles" {
+			misoNoodles = &meals[i]
+		}
+	}
+	if misoNoodles == nil || misoNoodles.CanonicalYield != "2" || len(misoNoodles.Ingredients) != 8 || len(misoNoodles.Methods) != 1 || len(misoNoodles.Methods[0].Steps) != 4 || misoNoodles.AllergenEvidence["soy"] != "declared-present" || misoNoodles.AllergenEvidence["wheat"] != "declared-present" {
+		t.Fatalf("Miso mushroom noodles should preserve the four-step vegan method and allergen evidence: %+v", misoNoodles)
+	}
+	var tacos *recipe.Recipe
+	for i := range meals {
+		if meals[i].Name == "Black bean tacos" {
+			tacos = &meals[i]
+		}
+	}
+	if tacos == nil || tacos.CanonicalYield != "2" || len(tacos.Ingredients) != 9 || len(tacos.Methods) != 1 || len(tacos.Methods[0].Steps) != 4 || !containsString(tacos.Groups, "plant") {
+		t.Fatalf("Black bean tacos should be a fully authored vegan lunch and dinner: %+v", tacos)
+	}
+	var chiaPudding *recipe.Recipe
+	for i := range meals {
+		if meals[i].Name == "Chia pear pudding" {
+			chiaPudding = &meals[i]
+		}
+	}
+	if chiaPudding == nil || chiaPudding.CanonicalYield != "2" || len(chiaPudding.MealSlots) != 2 || chiaPudding.MealSlots[0] != "breakfast" || chiaPudding.MealSlots[1] != "snack" || len(chiaPudding.Methods) != 1 || len(chiaPudding.Methods[0].Steps) != 3 {
+		t.Fatalf("Chia pear pudding should be a make-ahead vegan breakfast and snack: %+v", chiaPudding)
+	}
+	var curry *recipe.Recipe
+	for i := range meals {
+		if meals[i].Name == "Tomato chickpea curry" {
+			curry = &meals[i]
+		}
+	}
+	if curry == nil || curry.CanonicalYield != "4" || !containsString(curry.Groups, "plant") || len(curry.Ingredients) != 8 || len(curry.Methods) != 1 || len(curry.Methods[0].Steps) != 4 || !curry.Methods[0].Batchable {
+		t.Fatalf("Tomato chickpea curry should be a batchable, fully authored vegan meal: %+v", curry)
+	}
+	var scramble *recipe.Recipe
+	for i := range meals {
+		if meals[i].Name == "Savory tofu scramble" {
+			scramble = &meals[i]
+		}
+	}
+	if scramble == nil || scramble.CanonicalYield != "2" || len(scramble.MealSlots) != 2 || scramble.MealSlots[0] != "breakfast" || scramble.MealSlots[1] != "lunch" || len(scramble.Methods) != 1 || len(scramble.Methods[0].Steps) != 4 {
+		t.Fatalf("new vegan breakfast should be a scalable, fully authored recipe: %+v", scramble)
+	}
+	var hash *recipe.Recipe
+	for i := range meals {
+		if meals[i].Name == "Black bean sweet potato hash" {
+			hash = &meals[i]
+		}
+	}
+	if hash == nil || hash.CanonicalYield != "2" || len(hash.MealSlots) != 2 || hash.MealSlots[0] != "breakfast" || hash.MealSlots[1] != "lunch" || len(hash.Ingredients) != 10 || len(hash.Methods) != 1 || len(hash.Methods[0].Steps) != 4 || !containsString(hash.Groups, "plant") || hash.AllergenEvidence["soy"] != "declared-absent-within-scope" {
+		t.Fatalf("black bean sweet potato hash should be a soy-free, four-step vegan breakfast and lunch: %+v", hash)
+	}
+	var roastedBowls *recipe.Recipe
+	for i := range meals {
+		if meals[i].Name == "Roasted chickpea and sweet potato bowls" {
+			roastedBowls = &meals[i]
+		}
+	}
+	if roastedBowls == nil || roastedBowls.CanonicalYield != "4" || len(roastedBowls.MealSlots) != 2 || roastedBowls.MealSlots[0] != "lunch" || roastedBowls.MealSlots[1] != "dinner" || len(roastedBowls.Ingredients) != 11 || len(roastedBowls.Methods) != 1 || len(roastedBowls.Methods[0].Steps) != 5 || !containsString(roastedBowls.Groups, "plant") || roastedBowls.AllergenEvidence["soy"] != "declared-absent-within-scope" || !roastedBowls.Methods[0].Batchable || roastedBowls.Methods[0].ReheatMinutes == nil || *roastedBowls.Methods[0].ReheatMinutes != 4 || !containsString(roastedBowls.Methods[0].RequiredAppliances, "oven") {
+		t.Fatalf("roasted chickpea bowls should be a batchable, soy-free oven meal for four: %+v", roastedBowls)
+	}
+	var pilaf *recipe.Recipe
+	for i := range meals {
+		if meals[i].Name == "Lentil quinoa spinach pilaf" {
+			pilaf = &meals[i]
+		}
+	}
+	if pilaf == nil || pilaf.CanonicalYield != "2" || len(pilaf.MealSlots) != 2 || pilaf.MealSlots[0] != "lunch" || pilaf.MealSlots[1] != "dinner" || len(pilaf.Methods) != 1 || len(pilaf.Methods[0].Steps) != 5 {
+		t.Fatalf("new lentil-quinoa meal should be a scalable, fully authored recipe: %+v", pilaf)
+	}
+	var chickpeaQuinoa *recipe.Recipe
+	for i := range meals {
+		if meals[i].Name == "Tomato spinach chickpeas over quinoa" {
+			chickpeaQuinoa = &meals[i]
+		}
+	}
+	if chickpeaQuinoa == nil || chickpeaQuinoa.CanonicalYield != "2" || len(chickpeaQuinoa.MealSlots) != 2 || chickpeaQuinoa.MealSlots[0] != "lunch" || chickpeaQuinoa.MealSlots[1] != "dinner" || len(chickpeaQuinoa.Ingredients) != 9 || len(chickpeaQuinoa.Methods) != 1 || len(chickpeaQuinoa.Methods[0].Steps) != 4 || chickpeaQuinoa.AllergenEvidence["soy"] != "declared-absent-within-scope" || !containsString(chickpeaQuinoa.Methods[0].RequiredAppliances, "stove") {
+		t.Fatalf("Tomato spinach chickpeas over quinoa should preserve its soy-scope evidence and four-step stove method: %+v", chickpeaQuinoa)
+	}
+	var lentilPasta *recipe.Recipe
+	for i := range meals {
+		if meals[i].Name == "Lentil tomato pasta" {
+			lentilPasta = &meals[i]
+		}
+	}
+	if lentilPasta == nil || lentilPasta.CanonicalYield != "2" || len(lentilPasta.MealSlots) != 2 || lentilPasta.MealSlots[0] != "lunch" || lentilPasta.MealSlots[1] != "dinner" || len(lentilPasta.Ingredients) != 10 || len(lentilPasta.Methods) != 1 || len(lentilPasta.Methods[0].Steps) != 4 || !containsString(lentilPasta.Groups, "plant") || lentilPasta.AllergenEvidence["soy"] != "declared-absent-within-scope" || lentilPasta.AllergenEvidence["wheat"] != "declared-present" {
+		t.Fatalf("Lentil tomato pasta should be a four-step vegan meal with explicit wheat evidence: %+v", lentilPasta)
+	}
+	var sesame *recipe.Recipe
+	for i := range meals {
+		if meals[i].Name == "Sesame tofu bowl" {
+			sesame = &meals[i]
+		}
+	}
+	if sesame == nil || sesame.CanonicalYield != "2" || len(sesame.Methods) != 1 || len(sesame.Methods[0].Steps) != 4 || sesame.Methods[0].Steps[0].ID != "cook-rice" || sesame.Methods[0].Steps[1].ID != "prep-tofu-broccoli" {
+		t.Fatalf("Sesame tofu bowl should preserve the reviewed four-step fixture: %+v", sesame)
+	}
+	if sesame.AllergenEvidence["soy"] != "declared-present" || sesame.AllergenEvidence["wheat"] != "declared-present" || sesame.AllergenEvidence["sesame"] != "declared-present" {
+		t.Fatalf("Sesame tofu bowl should disclose soy, wheat, and sesame: %+v", sesame.AllergenEvidence)
+	}
+	var edamameSalad *recipe.Recipe
+	for i := range meals {
+		if meals[i].Name == "Edamame brown rice salad" {
+			edamameSalad = &meals[i]
+		}
+	}
+	if edamameSalad == nil || edamameSalad.CanonicalYield != "2" || len(edamameSalad.Ingredients) != 9 || len(edamameSalad.Methods) != 1 || len(edamameSalad.Methods[0].Steps) != 4 || edamameSalad.Methods[0].PreparationMode != "assembly" || edamameSalad.AllergenEvidence["soy"] != "declared-present" || edamameSalad.AllergenEvidence["sesame"] != "declared-present" {
+		t.Fatalf("Edamame brown rice salad should preserve its two-serving assembly method and soy/sesame evidence: %+v", edamameSalad)
+	}
+	active, elapsed, timed := planning.RecipeMethodTiming(*sesame, sesame.Methods[0], nil)
+	if !timed || active != 15 || elapsed != 30 {
+		t.Fatalf("Sesame tofu bowl timing = %d active / %d elapsed (known=%t), want 15 / 30", active, elapsed, timed)
 	}
 	foods := catalog.NewSQLiteRepository(db, clock)
 	for _, meal := range meals {
@@ -67,6 +232,21 @@ func TestStarterAndDemoRemainIsolatedAndRepeatSafe(t *testing.T) {
 	for _, value := range chia.Nutrients {
 		if value.NutrientID == "vitamin_d" {
 			t.Fatal("missing USDA vitamin D value for chia must remain unreported")
+		}
+	}
+	edamame, err := foods.Get(ctx, "nooch-food-"+personalID+"-edamame", personalID, 1)
+	if err != nil || edamame.SourceRef != "https://fdc.nal.usda.gov/food-details/168411/nutrients" {
+		t.Fatalf("edamame should retain its exact USDA FoodData Central pin: %+v %v", edamame, err)
+	}
+	for nutrientID, want := range map[string]string{"energy_kcal": "121", "protein": "11.91", "vitamin_d": "0", "vitamin_b12": "0", "folate_equivalents": "311"} {
+		found := false
+		for _, value := range edamame.Nutrients {
+			if value.NutrientID == nutrientID {
+				found = value.Amount.String() == want
+			}
+		}
+		if !found {
+			t.Fatalf("edamame USDA nutrient %s should be reported as %s", nutrientID, want)
 		}
 	}
 
@@ -98,13 +278,28 @@ func TestStarterAndDemoRemainIsolatedAndRepeatSafe(t *testing.T) {
 	if err := json.Unmarshal([]byte(raw), &week); err != nil {
 		t.Fatal(err)
 	}
+	demoProfile, err := profile.NewSQLiteRepository(db, clock).Get(ctx, starter.DemoWorkspaceID)
+	if err != nil || demoProfile.Preset != "vegan" {
+		t.Fatalf("demo profile preset=%q, want vegan: %v", demoProfile.Preset, err)
+	}
 	yields, err := planning.BatchYields(week.Occurrences)
 	if err != nil || len(week.Occurrences) != 21 || len(yields) != 2 {
 		t.Fatalf("demo meal counts=%d, batches=%d: %v", len(week.Occurrences), len(yields), err)
 	}
 	for _, meal := range week.Occurrences {
-		if _, err := recipes.GetRevision(ctx, meal.RecipeID, starter.DemoWorkspaceID, meal.RecipeRevision); err != nil {
+		revision, err := recipes.GetRevision(ctx, meal.RecipeID, starter.DemoWorkspaceID, meal.RecipeRevision)
+		if err != nil {
 			t.Fatalf("demo plan has unavailable pinned recipe: %v", err)
+		}
+		for _, group := range revision.Groups {
+			if group == "fish" || group == "milk" || group == "meat" || group == "eggs" || group == "shellfish" {
+				t.Errorf("vegan demo plan includes restricted group %q in %q", group, revision.Name)
+			}
+		}
+		for _, ingredient := range revision.Ingredients {
+			if ingredient.ID == "salmon" || ingredient.ID == "milk" || ingredient.ID == "greek-yogurt" {
+				t.Errorf("vegan demo plan includes animal ingredient %q in %q", ingredient.ID, revision.Name)
+			}
 		}
 	}
 

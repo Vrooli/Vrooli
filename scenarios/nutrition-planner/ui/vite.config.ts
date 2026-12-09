@@ -52,7 +52,8 @@ export default defineConfig(({ mode }): UserConfig => {
   const isProfile = mode === "profile";
 
   return {
-    base: './',  // Required for tunnel/proxy contexts
+    // INTEROP-CRITICAL: Relative assets keep the app mounted under a host iframe or proxy path.
+    base: './',
     plugins: [sourceLibraryResolver({ devOnly: true }), react(), stringsCodegen(), offlineWorker()],
     resolve: {
       dedupe: ["react", "react-dom", "react-router-dom", "@tanstack/react-query", "react-i18next", "i18next", "@testing-library/react"],

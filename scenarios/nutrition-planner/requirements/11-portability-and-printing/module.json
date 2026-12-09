@@ -204,6 +204,20 @@
         },
         {
           "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "scripts/test_full_backup.py::FullBackupTest.test_restore_rolls_back_all_destinations_when_install_fails_midway",
+          "notes": "Injects a failure installing ConfigDir after database and DataDir replacement, then verifies all three original destinations are restored and no backup-only files remain. This proves one filesystem install rollback path; cross-directory snapshot coordination and broader live restore acceptance remain open."
+        },
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "scripts/test_full_backup.py::FullBackupTest.test_create_captures_committed_wal_pages_in_the_database_snapshot",
+          "notes": "Leaves SQLite open with a committed row in a nonempty WAL, creates a full backup, and confirms the archived standalone database contains the row. The SQLite backup API supplies a consistent database snapshot; stopping Nooch still coordinates that snapshot with DataDir and ConfigDir."
+        },
+        {
+          "type": "test",
           "phase": "business",
           "status": "planned",
           "notes": "Given the selected 2026-10-03 contract, when PORT-006 behavior is exercised on persisted isolated fixtures, then the selected amendment and unchanged domain invariants hold. Exact test reference must be earned; no validation claimed."

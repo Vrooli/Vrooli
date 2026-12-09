@@ -14,6 +14,18 @@ const preparation = (overrides: Partial<ShoppingPreparation> = {}): ShoppingPrep
 });
 
 describe("ShoppingPreparations", () => {
+  it("[REQ:GROC-001] links a planned shopping meal to its pinned recipe and preserves the grocery return path", async () => {
+    await setLocale("en");
+    renderWithProviders(<ShoppingPreparations workspaceId="w1" compact={false} preparations={[preparation()]} />, {
+      routerEntries: ["/groceries?fromDate=2026-12-01&toDate=2026-12-07&workspace=w1"],
+    });
+
+    const openRecipe = screen.getByRole("link", { name: i18n.t(strings.shoppingPreparations.openRecipe) });
+    expect(openRecipe).toHaveAttribute("href", expect.stringContaining("/recipes/tofu/revisions/2?sourceDate=2026-12-02&sourceSlot=dinner&return="));
+    expect(openRecipe).toHaveAttribute("href", expect.stringContaining("return=%2Fgroceries%3FfromDate%3D2026-12-01%26toDate%3D2026-12-07"));
+    expect(openRecipe.getAttribute("href")).not.toContain("workspace=w1");
+  });
+
   it("renders the pinned batch and later portions in the expanded shopping view", async () => {
     await setLocale("en");
     renderWithProviders(<ShoppingPreparations workspaceId="w1" compact={false} preparations={[preparation()]} />);

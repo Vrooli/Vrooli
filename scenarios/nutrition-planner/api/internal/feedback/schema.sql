@@ -30,3 +30,8 @@ CREATE TABLE IF NOT EXISTS meal_preference_settings (
   cooldown_days INTEGER NOT NULL CHECK (cooldown_days BETWEEN 1 AND 60),
   learned_reset_sequence INTEGER NOT NULL DEFAULT 0
 );
+
+CREATE TABLE IF NOT EXISTS meal_discovery_settings (
+  workspace_id TEXT PRIMARY KEY,
+  quick_active_minutes INTEGER NOT NULL DEFAULT 15 CHECK (quick_active_minutes BETWEEN 5 AND 90 AND quick_active_minutes % 5 = 0)
+);

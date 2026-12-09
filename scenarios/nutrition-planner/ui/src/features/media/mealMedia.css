@@ -26,6 +26,34 @@
   color: var(--color-muted-foreground);
   font-size: 11px;
   line-height: 1.2;
+  white-space: nowrap;
+  z-index: 2;
+}
+
+.meal-media-frame > .meal-media-credit {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  display: block;
+  width: calc(100% - 145px);
+  max-width: 250px;
+  overflow: hidden;
+  padding: 4px 7px;
+  border-radius: 4px;
+  background: var(--color-surface);
+  color: var(--color-muted-foreground);
+  font-size: 10px;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  z-index: 2;
+}
+
+.meal-media-credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+
+@media (max-width: 767px) {
+  .meal-card-art > .meal-media-caption { right: 4px; bottom: 4px; }
+  .meal-card-art > .meal-media-credit { left: 4px; bottom: 4px; width: calc(100% - 115px); padding: 3px 5px; font-size: 9px; }
 }
 
 .recipe-hero-media {

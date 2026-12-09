@@ -126,7 +126,7 @@ func (r *sqliteRepository) getOrDefault(ctx context.Context, id string) (Profile
 	cur, err := r.Get(ctx, id)
 	var missing ErrNotFound
 	if errors.As(err, &missing) {
-		return Profile{WorkspaceID: id, Preset: DefaultPreset, PresetVersion: CurrentPresetVersion, HouseholdServings: 1, CostWeight: .34, EffortWeight: .33, VarietyWeight: .33}, nil
+		return Profile{WorkspaceID: id, Preset: DefaultPreset, PresetVersion: CurrentPresetVersion, ActiveRules: ExpandPreset(DefaultPreset), HouseholdServings: 1, CostWeight: .34, EffortWeight: .33, VarietyWeight: .33}, nil
 	}
 	return cur, err
 }

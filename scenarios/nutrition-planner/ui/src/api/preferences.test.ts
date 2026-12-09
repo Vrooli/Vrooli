@@ -13,6 +13,7 @@ it("records a swap reason and round-trips workspace preference settings over Con
     .mockResolvedValueOnce(Response.json({}))
     .mockResolvedValueOnce(Response.json({ cooldownDays: 14, meals: [meal] }))
     .mockResolvedValueOnce(Response.json({ cooldownDays: 7 }))
+    .mockResolvedValueOnce(Response.json({ cooldownDays: 7, quickActiveMinutes: 25 }))
     .mockResolvedValueOnce(Response.json({ cooldownDays: 7 }));
   vi.stubGlobal("fetch", request);
   expect(eventKey).toMatch(/^[a-f0-9]{32}$/);
@@ -20,6 +21,7 @@ it("records a swap reason and round-trips workspace preference settings over Con
   await recordMealPreference(feedback);
   await expect(getMealPreferences(workspaceId)).resolves.toMatchObject({ cooldownDays: 14, meals: [{ ...meal, excluded: false }] });
   await expect(updateMealPreferences(workspaceId, { cooldownDays: 7 })).resolves.toMatchObject({ cooldownDays: 7 });
+  await expect(updateMealPreferences(workspaceId, { quickActiveMinutes: 25 })).resolves.toMatchObject({ quickActiveMinutes: 25 });
   await expect(updateMealPreferences(workspaceId, { resetLearned: true })).resolves.toMatchObject({ cooldownDays: 7, meals: [] });
   const calls = await Promise.all(request.mock.calls.map(async ([url, init]) => [
     url, init?.method, await new Response(init?.body).json(),
@@ -28,6 +30,7 @@ it("records a swap reason and round-trips workspace preference settings over Con
     [expect.stringMatching(/\/vrooli\.nutrition_planner\.v1\.planning\.PlanningService\/RecordMealPreference$/), "POST", feedback],
     [expect.stringContaining(".PlanningService/GetMealPreferences"), "POST", { workspaceId }],
     [expect.stringContaining(".PlanningService/UpdateMealPreferences"), "POST", { workspaceId, cooldownDays: 7 }],
+    [expect.stringContaining(".PlanningService/UpdateMealPreferences"), "POST", { workspaceId, quickActiveMinutes: 25 }],
     [expect.stringContaining(".PlanningService/UpdateMealPreferences"), "POST", { workspaceId, resetLearned: true }],
   ]);
 });

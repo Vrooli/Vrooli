@@ -2,7 +2,9 @@ import { useTranslation } from "../../i18n";
 import { strings } from "../../consts/strings";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ChevronRight, Download } from "lucide-react";
-import { confirmShoppingPurchases, exportGroceriesPDF, getShoppingPreview, setManualShoppingItemRemoved, setShoppingAisles, setShoppingHaveThis, type GroceryPaperSize, type ShoppingAddedQuantity, type ShoppingLine, type ShoppingPreparation, type ShoppingPurchaseReview } from "../../api/planning";
+import { confirmShoppingPurchases, exportGroceriesPDF, getPlan, getShoppingPreview, setManualShoppingItemRemoved, setShoppingAisles, setShoppingHaveThis, type GroceryPaperSize, type ShoppingAddedQuantity, type ShoppingDemandChange, type ShoppingLine, type ShoppingPreparation, type ShoppingPurchaseReview } from "../../api/planning";
+import { getCoverage, type DailyCoverage } from "../../api/nutrition";
+import { localDateString } from "../../lib/dates";
 import { ensureWorkspace } from "../../api/workspace";
 import { consumeInventoryBatchPortion, correctInventoryBatchYield, listInventoryBatches, prepareInventoryBatch, undoInventoryBatchPortion, type InventoryBatch } from "../../api/inventory";
 import { listRecipes } from "../../api/recipes";
@@ -71,6 +73,7 @@ function ShoppingWorkspace() {
   const weekScoped = Boolean(fromDate && toDate);
   const [lines, setLines] = useState<ShoppingLine[]>([]);
   const [addedQuantities, setAddedQuantities] = useState<ShoppingAddedQuantity[]>([]);
+  const [demandChanges, setDemandChanges] = useState<ShoppingDemandChange[]>([]);
   const [shoppingPreparations, setShoppingPreparations] = useState<ShoppingPreparation[]>([]);
   const [aisles, setAisles] = useState<string[]>([]);
   const [manualHistory, setManualHistory] = useState<ShoppingLine[]>([]);
@@ -83,6 +86,7 @@ function ShoppingWorkspace() {
   const [exporting, setExporting] = useState(false);
   const [recipes, setRecipes] = useState<Awaited<ReturnType<typeof listRecipes>>>([]);
   const [profile, setProfile] = useState<Awaited<ReturnType<typeof getProfile>>>();
+  const [nutritionCheck, setNutritionCheck] = useState<{ state: "idle" | "loading" | "ready" | "error"; days: DailyCoverage[] }>({ state: "idle", days: [] });
   const [recipeId, setRecipeId] = useState("");
   const [batchAction, setBatchAction] = useState<"idle" | "working">("idle");
   const [yieldEdits, setYieldEdits] = useState<Record<string, string>>({});
@@ -127,6 +131,7 @@ function ShoppingWorkspace() {
   const applyShoppingPreview = useCallback((preview?: Awaited<ReturnType<typeof getShoppingPreview>>) => {
     setLines(preview?.lines ?? []);
     setAddedQuantities(preview?.addedQuantities ?? []);
+    setDemandChanges(preview?.demandChanges ?? []);
     setShoppingPreparations(preview?.preparations ?? []);
     setAisles(preview?.aisleOrder ?? []);
     setManualHistory(preview?.manualHistory ?? []);
@@ -135,6 +140,29 @@ function ShoppingWorkspace() {
   }, []);
   const checks = useShoppingChecks({ workspaceId, fromDate, toDate, applyCheck, applyPreview: applyShoppingPreview });
   const needsReconnectRefresh = useRef(false);
+
+  useEffect(() => {
+    if (!weekScoped || !fromDate || !toDate || !workspaceId || state !== "ready") {
+      setNutritionCheck({ state: "idle", days: [] });
+      return;
+    }
+    let active = true;
+    setNutritionCheck({ state: "loading", days: [] });
+    void getPlan({ workspaceId, fromDate, toDate }).then(async (plan) => {
+      if (!plan.hasPlan) return [];
+      return getCoverage({ workspaceId, fromDate, toDate, localDate: localDateString(),
+        draftJson: JSON.stringify({ occurrences: plan.draft.occurrences, unresolved: plan.draft.unresolved }) });
+    }).then((days) => {
+      if (active) setNutritionCheck({ state: "ready", days });
+    }).catch(() => {
+      if (active) setNutritionCheck({ state: "error", days: [] });
+    });
+    return () => { active = false; };
+  }, [weekScoped, fromDate, toDate, workspaceId, state]);
+
+  const daysNeedingNutritionReview = nutritionCheck.days.filter((day) =>
+    (day.planned?.nutrients ?? []).some((nutrient) => !nutrient.complete || nutrient.targets.some((target) => target.status !== "pass")),
+  ).length;
 
   useEffect(() => {
     if (!checks.online) {
@@ -765,6 +793,12 @@ function ShoppingWorkspace() {
     {state === "loading" && <p role="status" className="groceries-feedback">{t(strings.groceries.loading)}</p>}
     {(state === "error" || error) && <p role="alert" className="groceries-feedback groceries-feedback-error">{error || t(strings.groceries.loadError)}</p>}
     {recoveryApplied && !purchasePreviewOpen && <p className="groceries-feedback" role="status">{t(strings.groceries.recoveryApplied)}</p>}
+    {weekScoped && state === "ready" && nutritionCheck.state === "loading" &&
+      <p className="groceries-feedback" role="status">{t(strings.groceries.nutritionChecking)}</p>}
+    {weekScoped && state === "ready" && nutritionCheck.state === "error" &&
+      <p className="groceries-feedback groceries-feedback-error" role="status">{t(strings.groceries.nutritionUnavailable)} <Link to={`/week?view=nutrition&start=${encodeURIComponent(fromDate ?? "")}`}>{t(strings.groceries.nutritionReview)}</Link></p>}
+    {weekScoped && state === "ready" && nutritionCheck.state === "ready" && daysNeedingNutritionReview > 0 &&
+      <p className="groceries-feedback groceries-feedback-error" role="status">{t(strings.groceries.nutritionNeedsReview, { count: daysNeedingNutritionReview })} <Link to={`/week?view=nutrition&start=${encodeURIComponent(fromDate ?? "")}`}>{t(strings.groceries.nutritionReview)}</Link></p>}
     {!purchasePreviewOpen && !checks.online && purchaseDraft && <p className="groceries-feedback" role="status">{t(purchaseDraftStored ? strings.actualDrafts.savedOnDevice : strings.actualDrafts.saveFailed)}</p>}
     {state === "ready" && purchasePreviewOpen && (pendingPurchase ? <PurchaseRecovery
       rows={purchaseRows} stockBefore={pendingPurchase.stockBefore} working={batchAction === "working"} online={checks.online} receiptCheck={receiptCheck}
@@ -822,7 +856,7 @@ function ShoppingWorkspace() {
         <RecordedPurchase key={latestReview.reviewId} review={latestReview} labels={new Map(lines.map((line) => [line.key, line.label]))}
           workspaceId={workspaceId} online={checks.online} onRecovered={refreshAfterRecovery} initiallyOpen={matchedReceipt?.reviewId === latestReview.reviewId}
           summaryRef={matchedReceipt?.reviewId === latestReview.reviewId ? matchedReceiptSummary : undefined} />}
-      <ShoppingPlanChange additions={addedQuantities} lines={lines} />
+      <ShoppingPlanChange additions={addedQuantities} changes={demandChanges} lines={lines} />
       <div className="groceries-columns">
         <ShoppingList workspaceId={workspaceId} mode={shoppingMode} lines={displayedLines} query={searchQuery} setQuery={setSearchQuery}
           purchaseOnlyAcquisitions={purchaseOnlyAcquisitions}

@@ -24,9 +24,17 @@
       "validation": [
         {
           "type": "test",
+          "ref": "api/handlers/planning/connect_handler_test.go::TestExploreRecipesUsesSharedEligibilityAndReturnsOnlyEligibleWorkspaceRecipes",
+          "phase": "integration",
+          "status": "implemented",
+          "notes": "With soy and a display-formatted plural Peanuts key actively restricted and a viable cooktop configured, Explore returns soy/peanut-absent vegan starters, including the no-cook Lemon lentil quinoa salad, and filters soy-present or unknown-evidence recipes plus excluded food groups through the shared eligibility engine. Common aliases normalize to canonical evidence keys; unknown custom terms remain unresolved. Starter evidence is scoped to listed ingredients."
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/features/explore/ExplorePage.test.tsx",
           "phase": "unit",
-          "status": "planned",
-          "notes": "Planned: with soy excluded, soy-containing or inadequately evidenced candidates are never recommended as compliant (AT-019)."
+          "status": "implemented",
+          "notes": "Kitchen use-soon handoff passes ingredient IDs as an active Explore filter; Explore regression confirms matching meals appear and nonmatching meals are excluded. KitchenPage.test.tsx also asserts the handoff query includes filter=ingredients."
         }
       ]
     },
@@ -46,22 +54,108 @@
       "validation": [
         {
           "type": "test",
+          "ref": "api/handlers/planning/connect_handler_test.go::TestExploreRecipesUsesSharedEligibilityAndReturnsOnlyEligibleWorkspaceRecipes; api/handlers/planning/explore_evidence_test.go::TestKitchenStockReasonRequiresKnownPositiveCompatibleEvidence; ui/src/features/explore/ExplorePage.test.tsx::[REQ:EXPL-002] shows a Use what you have section from recorded Kitchen stock",
+          "phase": "integration",
+          "status": "implemented",
+          "notes": "Explore adds a Use what you have fact when recipe ingredients have exact, known positive Kitchen stock in compatible units. Zero, estimated, unknown, or incompatible totals do not qualify. The reason names recorded ingredients and directs the user to compare recipe quantities; it does not claim stock is sufficient."
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/planning/explore_affordable_test.go::TestExploreAffordableReasonRequiresFullCurrentPricingAndACompatiblePlannedNeed",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Affordable additions require a compatible current-week ingredient need and complete current package-price evidence for every candidate ingredient; the reason states modeled household portion cost and explicitly excludes checkout total and stock sufficiency. Partial price coverage and unavailable pinned plan recipes do not qualify."
+        },
+        {
+          "type": "test",
           "ref": "ui/src/features/explore/ExplorePage.test.tsx",
           "phase": "unit",
           "status": "implemented",
-          "notes": "Tagged tests render the structured saved meal-time reason, avoid claiming fit before setup is applied, and show evaluated blockers in the no-fit state (R11.2). They do not prove dated stock assertions, empty-section collapse, or learned-dismissal behavior."
+          "notes": "The Affordable additions section renders only candidates carrying the complete-price and existing-need reason from the server."
         },
         {
           "type": "test",
-          "phase": "unit",
-          "status": "planned",
-          "notes": "Planned: a dated stock assertion yields a use-soon reason without implying sufficient quantity, and empty sections collapse into useful guidance (R11.2)."
+          "ref": "api/handlers/planning/connect_handler_test.go::TestExploreRecipesUsesSharedEligibilityAndReturnsOnlyEligibleWorkspaceRecipes",
+          "phase": "integration",
+          "status": "implemented",
+          "notes": "The mounted Explore query labels eligible recipes absent from the persisted target week only when the saved profile has a nonzero variety preference, and does not label a recipe already planned. It identifies recipe difference only; it does not claim a different cuisine or flavor family."
         },
         {
           "type": "test",
+          "ref": "ui/src/features/explore/ExplorePage.test.tsx",
           "phase": "unit",
-          "status": "planned",
-          "notes": "Planned: dismissals change ranking conservatively and the learned effect is inspectable and resettable (R11.2)."
+          "status": "implemented",
+          "notes": "The Something different section renders only candidates carrying the server reason tied to a saved variety preference and current-week plan reference; the reason is localized."
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/features/explore/ExplorePage.test.tsx",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Kitchen use-soon context matches eligible recipe alternatives by ingredient ID, uses the handed-off display name, includes a recipe-quantity-versus-stock caveat, and keeps specialized recommendations out of the generic More meals list."
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/features/explore/ExplorePage.test.tsx",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Tagged tests render the structured saved meal-time reason, avoid claiming fit before setup is applied, and show evaluated blockers in the no-fit state (R11.2). Dated use-soon handoff and match explanations are covered by the separate validations below; empty-section collapse and learned-dismissal behavior remain open."
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/features/explore/ExplorePage.test.tsx",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The tagged Explore test matches a selected recipe by Kitchen ingredient ID and shows its readable use-soon ingredient with an explicit instruction to check recipe quantities against stock; it does not claim stock is sufficient. Empty-section collapse remains unverified (R11.2)."
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/features/kitchen/KitchenPage.test.tsx",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "A date-derived use-soon stock lot is handed to Explore with the ingredient ID, display name, active ingredient filter, and food-rule context."
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/features/explore/ExplorePage.test.tsx",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Slot-scoped discovery labels nonempty recommendations For your week and names the target slot; the heading is absent when there are no eligible candidates, where existing no-fit guidance is shown. This does not implement the other R11.2 sections."
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/features/explore/ExplorePage.test.tsx",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Quick meals contains only alternatives with an eligible evaluated method and known active time at or below the user's saved threshold (5–90 minutes, default 15), with a URL override for discovery links. Cards display active and elapsed time when known, or known active time alone. Unknown, over-threshold, and ineligible methods are excluded. The tagged Explore UI regression changes 15 to 25, verifies the newly eligible 20-minute meal and dynamic Quick filter label, saves the value, and restores it from quickMinutes=25. Go coverage proves the default, SQLite persistence across reopen, dataset scoping, invalid-value rejection, API readback, and preservation through learned-preference reset. Other R11.2 sections remain open."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/feedback/preferences_test.go::TestPreferenceResetAndRetriesSurviveRepositoryReopen; api/handlers/planning/preferences_test.go::TestMealPreferencesAcrossSuggestionsAndReset",
+          "phase": "integration",
+          "status": "implemented",
+          "notes": "The saved quick active-time limit defaults to 15, persists per local dataset in SQLite across repository reopen, rejects values outside five-minute steps from 5–90, returns through the settings API, and remains unchanged when learned preferences reset."
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/planning/explore_batch_test.go::TestExploreBatchReuseReasonRequiresEligibleMethodCapacityAndReheat",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Only an eligible batchable method with capacity for two household servings and an explicit nonnegative reheat time earns the structured batch-reuse reason; ineligible, undersized, and unmeasured-reheat methods are excluded."
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/features/explore/ExplorePage.test.tsx",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Cook once, eat twice renders only for candidates carrying the server-evaluated batch-reuse fact and displays its reason. Other R11.2 sections and empty-section collapse remain open."
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/planning/preferences_test.go::TestMealPreferencesAcrossSuggestionsAndReset; api/internal/planning/objective_test.go::TestLessOftenPreferenceIsAConservativeTieBreak; ui/src/features/preferences/MealPreferences.test.tsx::[REQ:FDB-003] [REQ:EXPL-002] shows named breaks and resets learned choices while preserving an excluded meal",
+          "phase": "integration",
+          "status": "implemented",
+          "notes": "Less often moves an otherwise tied Explore candidate down without removing it; a candidate with a better objective score can still rank first. The API readback exposes the preference, Settings displays it, and Reset learned choices restores the prior Explore order. It does not weaken profile eligibility or the separate explicit Exclude choice (R11.2)."
         }
       ]
     },
@@ -88,9 +182,17 @@
         },
         {
           "type": "test",
+          "ref": "ui/src/features/explore/ExplorePage.test.tsx",
           "phase": "unit",
-          "status": "planned",
-          "notes": "Planned: dismissing the contextual banner returns to general discovery without deleting or changing the occurrence (AT-020)."
+          "status": "implemented",
+          "notes": "Leaving the slot context removes the date and slot from discovery, reloads general Explore candidates, and does not call plan apply."
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/features/explore/ExplorePage.test.tsx::[REQ:EXPL-003] [REQ:EXPL-004] saves a reviewed starter and adds it directly to the open week slot; ui/src/features/explore/ExplorePage.test.tsx::[REQ:EXPL-003] saves a reviewed starter then previews its occupied-slot replacement",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "In an explicitly scoped empty slot, confirming the reviewed starter saves its pinned private copy and applies the returned recipe ID and revision to that slot. For an occupied slot, the reviewed starter is saved and the returned private ID is sent to the existing impact-preview flow; no plan write occurs before the user confirms that preview."
         }
       ]
     },
@@ -110,22 +212,24 @@
       "validation": [
         {
           "type": "test",
+          "ref": "api/handlers/recipe/collection_starter_test.go::TestSavingStarterThroughRecipeHandlerIsIdempotent",
           "phase": "integration",
-          "status": "planned",
-          "notes": "Planned: saving the same catalog meal twice through a retry produces one saved recipe (AT-021)."
+          "status": "implemented",
+          "notes": "The recipe handler receives the same pinned starter save twice and returns the same private recipe ID and revision; SQLite contains one saved recipe with its curated source key and revision preserved (AT-021)."
         },
         {
           "type": "test",
+          "ref": "api/handlers/planning/meal_slots_test.go::TestAddingExploreMealKeepsAccessiblePinnedRecipeSnapshot",
           "phase": "integration",
-          "status": "planned",
-          "notes": "Planned: adding an Explore meal to the week preserves an accessible recipe snapshot and the occurrence together (AT-022)."
+          "status": "implemented",
+          "notes": "The selected Explore candidate is applied as one plan occurrence with a recipe ID and revision. After the recipe is edited to a newer revision, a second SQLite connection reads back the original occurrence and can still load its exact pinned recipe snapshot (AT-022)."
         },
         {
           "type": "test",
-          "ref": "ui/src/features/explore/ExplorePage.test.tsx",
+          "ref": "ui/src/features/explore/ExplorePage.test.tsx::[REQ:EXPL-003] [REQ:EXPL-004] adds a selected recipe to its slot with the household default and preserves existing snapshots",
           "phase": "unit",
           "status": "implemented",
-          "notes": "Tagged tests verify a repeated add for the same pinned recipe is treated as already complete without another plan write, and filling an open slot creates one occurrence (R11.3). They do not prove the saved collection snapshot is created."
+          "notes": "Tagged tests verify a repeated add for the same pinned recipe is treated as already complete without another plan write, and filling an open slot creates one occurrence (R11.3). The mounted handler and second-connection regression linked above proves the saved recipe revision remains accessible after a later edit."
         },
         {
           "type": "test",
@@ -136,9 +240,10 @@
         },
         {
           "type": "test",
+          "ref": "ui/src/features/explore/ExplorePage.test.tsx::[REQ:EXPL-004] keeps Favorite separate from saving and planning",
           "phase": "unit",
-          "status": "planned",
-          "notes": "Planned: Favorite remains personal metadata separate from saving a recipe (R11.3)."
+          "status": "implemented",
+          "notes": "Favorite retries keep the current state until the server succeeds; the regression confirms only the favorite API is called, with no save, adapt, or plan-apply operation (R11.3)."
         }
       ]
     },

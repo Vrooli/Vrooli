@@ -96,6 +96,8 @@ var standardNutrients = []string{
 	"energy_kcal", "protein", "carbohydrate", "fat", "fiber",
 	"calcium", "iron", "magnesium", "potassium", "sodium",
 	"vitamin_a", "vitamin_c", "vitamin_d", "vitamin_b12", "folate_equivalents",
+	"vitamin_e", "vitamin_k", "thiamin", "riboflavin", "niacin_equivalents", "vitamin_b6",
+	"choline", "iodine", "phosphorus", "zinc", "selenium", "copper", "manganese", "omega3_ala", "omega3_epa", "omega3_dha", "omega6_la",
 }
 
 type measuredNutrient struct {

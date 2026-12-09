@@ -13,6 +13,34 @@ func TestRequiredRulesCannotBeOverriddenByPreferences(t *testing.T) {
 	}
 }
 
+func TestAllergenKeyFormattingAndAliasesUseCanonicalEvidence(t *testing.T) {
+	for input, want := range map[string]string{
+		" Soy ": "soy", "SOYA": "soy", "Peanut": "peanuts", "PEANUTS": "peanuts",
+		"Tree Nuts": "tree_nuts", "tree-nut": "tree_nuts", "Shell Fish": "shellfish", "egg": "eggs",
+	} {
+		if got := CanonicalAllergenKey(input); got != want {
+			t.Errorf("CanonicalAllergenKey(%q) = %q, want %q", input, got, want)
+		}
+	}
+	decision := Evaluate(Profile{Allergies: []string{" Peanut ", "peanuts"}}, Candidate{
+		AllergenEvidence: map[string]EvidenceState{"peanut": DeclaredAbsent, "peanuts": DeclaredAbsent},
+		Methods:          []Method{{ID: "assemble", PreparationMode: PreparationAssembly}},
+	})
+	if decision.Status != Eligible || len(decision.Reasons) != 0 {
+		t.Fatalf("equivalent aliases should resolve to one supported evidence key: %+v", decision)
+	}
+}
+
+func TestConflictingAliasEvidenceRemainsUnresolved(t *testing.T) {
+	decision := Evaluate(Profile{Allergies: []string{"peanuts"}}, Candidate{
+		AllergenEvidence: map[string]EvidenceState{"peanut": DeclaredAbsent, "peanuts": DeclaredPresent},
+		Methods:          []Method{{ID: "assemble", PreparationMode: PreparationAssembly}},
+	})
+	if decision.Status != NeedsInformation || len(decision.Reasons) != 1 || decision.Reasons[0].Code != "allergen_evidence_unknown" {
+		t.Fatalf("conflicting normalized evidence must not choose a favorable claim: %+v", decision)
+	}
+}
+
 // [REQ:ELIG-002]
 func TestMissingEvidenceIsNotAbsence(t *testing.T) {
 	ready := []Method{{ID: "ready", PreparationMode: PreparationReadyToEat}}

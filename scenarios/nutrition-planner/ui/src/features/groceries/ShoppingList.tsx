@@ -106,6 +106,7 @@ export function ShoppingList(props: ShoppingListProps) {
               ? t(strings.pickup.remaining, { quantity: line.remainingToPickUp })
               : isOnHand(line) ? t(strings.groceries.stockCovers) : !line.missing || line.missing === "unknown" ? t(strings.groceries.checkPantry) : t(strings.groceries.buyQuantity, { quantity: line.missing })}</strong>
             {!reviewing && partial && line.missing !== "unknown" && line.missing && <small>{t(strings.pickup.stockShortage, { quantity: line.missing })}</small>}
+            {line.pickupMismatch && <small className="groceries-pickup-mismatch">{t(strings.pickup.planChanged)}</small>}
             {line.packageCount && line.packageCount !== "unknown" && !isOnHand(line) && <small>{t(line.packageCount === "1" ? strings.groceries.onePack : strings.groceries.packs, { countText: line.packageCount })}</small>}
             {purchaseOnly && <small>{t(strings.purchasePreview.recordedWithoutStock, { quantity: `${purchaseOnly.amount} ${purchaseOnly.unit}` })}</small>}
           </div>
@@ -122,8 +123,8 @@ export function ShoppingList(props: ShoppingListProps) {
                 disabled={!online || manualSaving} onChange={(aisle) => onAisle(line, aisle)} />}
               {line.manual && reviewing && <button className="groceries-text-button" disabled={!online || manualSaving} type="button"
                 onClick={() => onRemove(line)}>{t(strings.manualGroceries.remove, { item: line.label })}</button>}
+              {!line.manual && <label className="groceries-have"><input type="checkbox" aria-label={t(strings.groceries.haveLabel, { item: line.label })} checked={line.haveThis} disabled={!online || pantrySaving.has(line.key)} onChange={() => onPantry(line)} /> {t(strings.groceries.have)}</label>}
               {reviewing && <>
-                {!line.manual && <label className="groceries-have"><input type="checkbox" aria-label={t(strings.groceries.haveLabel, { item: line.label })} checked={line.haveThis} disabled={!online || pantrySaving.has(line.key)} onChange={() => onPantry(line)} /> {t(strings.groceries.have)}</label>}
                 <PurchaseFields label={line.label} edit={purchaseFor(line)} locked={purchaseLocked} unitLocked={line.manual}
                   quantityLocked={Boolean(line.pickup)} onEdit={(patch) => onEdit(line, patch)} />
               </>}
@@ -161,6 +162,9 @@ export function ShoppingList(props: ShoppingListProps) {
         <span className="groceries-picked-icon"><Check size={16} aria-hidden="true" /></span>
         <div><strong>{line.label}</strong>
           {line.pickup && <p><strong>{t(strings.pickup.queuedAmount, { quantity: `${line.pickup.amount} ${line.pickup.unit}` })}</strong></p>}
+          {line.pickup && stillToPickUp(line) && line.remainingToPickUp && <p>{t(strings.pickup.remaining, { quantity: line.remainingToPickUp })}</p>}
+          {line.pickup && line.missing && line.missing !== "unknown" && line.missing !== "0" && <p>{t(strings.pickup.stockShortage, { quantity: line.missing })}</p>}
+          {line.pickupMismatch && <p className="groceries-pickup-mismatch">{t(strings.pickup.planChanged)}</p>}
           <p>{line.pickup ? t(strings.pickup.stockUnchanged) : line.actualQuantity && !isOnHand(line)
             ? line.missing === "unknown" ? t(strings.groceries.checkRemaining) : t(strings.groceries.stillNeeded, { quantity: line.missing })
             : t(strings.groceries.pickupStock)}</p></div>

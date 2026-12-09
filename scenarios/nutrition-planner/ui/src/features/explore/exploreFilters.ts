@@ -7,9 +7,9 @@ function isStovetop(method: ExploreRecipe["methodAssessments"][number]) {
   return method.requiredAppliances?.some((id) => id === "stove" || id === "cooktop") ?? false;
 }
 
-export function methodMatches(method: ExploreRecipe["methodAssessments"][number], quick: boolean, stovetop: boolean) {
+export function methodMatches(method: ExploreRecipe["methodAssessments"][number], quick: boolean, stovetop: boolean, activeTimeLimit = 15) {
   return method.status === "eligible"
-    && (!quick || (method.activeMinutes !== undefined && method.activeMinutes <= 15))
+    && (!quick || (method.activeMinutes !== undefined && method.activeMinutes <= activeTimeLimit))
     && (!stovetop || isStovetop(method));
 }
 

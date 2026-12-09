@@ -162,6 +162,66 @@ func TestPickupRevisionsNormalizeSupersedeAndClaimOnce(t *testing.T) {
 	}
 }
 
+func TestPickupFlagsChangedPlannedNeedButNotChangedStockShortage(t *testing.T) {
+	ctx := context.Background()
+	_, repo := newManualPickupRepo(t)
+	pickup, err := repo.SetPickup(ctx, "home", "", Pickup{ID: "rice-pickup", Key: "ingredient:rice", Amount: "100", Unit: "g"},
+		Line{ItemID: "rice", Label: "Rice", Unit: "g", Amount: decimalx.KnownInt(150)})
+	if err != nil || pickup == nil || pickup.PlannedNeed != "150" || pickup.PlannedUnit != "g" {
+		t.Fatalf("pickup should retain the planned need when set: %+v (%v)", pickup, err)
+	}
+
+	changedPlan := Line{Key: pickup.Key, Label: "Rice", Unit: "g", Amount: decimalx.KnownInt(300), Need: "300 g", Missing: "300 g", PickupAmount: "300"}
+	changedPlan.ApplyPickup(pickup)
+	if !changedPlan.PickupMismatch || changedPlan.RemainingToPickUp != "200 g" {
+		t.Fatalf("changed plan should retain pickup and expose its current remainder: %+v", changedPlan)
+	}
+
+	changedStock := Line{Key: pickup.Key, Label: "Rice", Unit: "g", Amount: decimalx.KnownInt(150), Need: "150 g", Missing: "50 g", PickupAmount: "50"}
+	changedStock.ApplyPickup(pickup)
+	if changedStock.PickupMismatch {
+		t.Fatalf("stock changes alone should not mark the planned need as changed: %+v", changedStock)
+	}
+
+	state, err := repo.PersistedState(ctx, "home")
+	if err != nil || len(state.Pickups) != 1 || state.Pickups[0].PlannedNeed != "150" || state.Pickups[0].PlannedUnit != "g" {
+		t.Fatalf("portable state lost pickup baseline: %+v (%v)", state.Pickups, err)
+	}
+	tx, err := repo.db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := RestorePickups(ctx, tx, "home", state.Pickups); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	restored, err := repo.PendingPickups(ctx, "home")
+	if err != nil || len(restored) != 1 || restored[0].PlannedNeed != "150" || restored[0].PlannedUnit != "g" {
+		t.Fatalf("pickup baseline did not survive portable restore: %+v (%v)", restored, err)
+	}
+}
+
+func TestSchemaUpgradeKeepsLegacyPickupWithoutNeedSnapshot(t *testing.T) {
+	ctx := context.Background()
+	db, repo := newManualPickupRepo(t)
+	if _, err := db.ExecContext(ctx, "DROP TABLE shopping_pickup_need_snapshots"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO shopping_pickups(workspace_id,pickup_id,line_key,item_id,label,amount,unit,stock_compatible,status)
+		VALUES('home','legacy-pickup','ingredient:rice','rice','Rice','100','g',1,'pending')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, Schema()); err != nil {
+		t.Fatalf("reapplying the domain schema should add the baseline table: %v", err)
+	}
+	pickups, err := repo.PendingPickups(ctx, "home")
+	if err != nil || len(pickups) != 1 || pickups[0].ID != "legacy-pickup" || pickups[0].PlannedNeed != "" {
+		t.Fatalf("legacy pickup should remain readable without an invented baseline: %+v (%v)", pickups, err)
+	}
+}
+
 func TestManualRemovalRequiresClearingPendingPickup(t *testing.T) {
 	ctx := context.Background()
 	_, repo := newManualPickupRepo(t)

@@ -53,11 +53,12 @@ type RecipePreference struct {
 }
 
 func (p RecipePreference) CoolingOn(date string) bool {
-	return p.CooldownUntil != "" && date < p.CooldownUntil
+	return p.LearnedSignal == Bored && p.CooldownUntil != "" && date < p.CooldownUntil
 }
 
 type PreferenceState struct {
 	CooldownDays int
+	QuickMinutes int
 	Today        string
 	Recipes      map[string]RecipePreference
 }
@@ -68,6 +69,7 @@ type PreferenceRepository interface {
 	RecordPreference(context.Context, PreferenceSignal) error
 	Preferences(context.Context, string) (PreferenceState, error)
 	UpdatePreferences(context.Context, string, int, bool) error
+	UpdateQuickMinutes(context.Context, string, int) error
 }
 
 func (r *sqliteRepository) RecordPreference(ctx context.Context, in PreferenceSignal) error {
@@ -77,11 +79,10 @@ func (r *sqliteRepository) RecordPreference(ctx context.Context, in PreferenceSi
 		(workspace_id, event_key, recipe_id, source, meal_date, slot_name, signal, recorded_at, cooldown_until)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, CASE ?
 			WHEN 'bored' THEN date(?, '+' || ? || ' days')
-			WHEN 'less_often' THEN date(?, '+' || COALESCE((SELECT cooldown_days FROM meal_preference_settings WHERE workspace_id=?), ?) || ' days')
 			ELSE '' END)
 		ON CONFLICT(workspace_id, event_key) DO NOTHING`,
 		in.WorkspaceID, in.EventKey, in.RecipeID, in.Source, in.MealDate, in.SlotName, in.Signal,
-		now.Format(time.RFC3339Nano), in.Signal, today, boredCooldownDays, today, in.WorkspaceID, DefaultCooldownDays); err != nil {
+		now.Format(time.RFC3339Nano), in.Signal, today, boredCooldownDays); err != nil {
 		return err
 	}
 	var matches bool
@@ -97,7 +98,10 @@ func (r *sqliteRepository) RecordPreference(ctx context.Context, in PreferenceSi
 }
 
 func (r *sqliteRepository) Preferences(ctx context.Context, workspaceID string) (PreferenceState, error) {
-	state := PreferenceState{Today: r.clock.Now().UTC().Format(time.DateOnly), Recipes: make(map[string]RecipePreference)}
+	state := PreferenceState{Today: r.clock.Now().UTC().Format(time.DateOnly), QuickMinutes: 15, Recipes: make(map[string]RecipePreference)}
+	if err := r.db.QueryRowContext(ctx, `SELECT quick_active_minutes FROM meal_discovery_settings WHERE workspace_id=?`, workspaceID).Scan(&state.QuickMinutes); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return PreferenceState{}, err
+	}
 	// One statement reads the rules, reset boundary and events from the same snapshot.
 	rows, err := r.db.QueryContext(ctx, `WITH settings AS (
 		SELECT COALESCE((SELECT cooldown_days FROM meal_preference_settings WHERE workspace_id=?1), ?2) AS days,
@@ -144,6 +148,9 @@ func (r *sqliteRepository) Preferences(ctx context.Context, workspaceID string) 
 			current.Excluded = true
 		case Allow:
 			// The previous exclusion no longer applies.
+		case LessOften:
+			current.LearnedSignal = LessOften
+			current.CooldownUntil = ""
 		default:
 			if until.String == "" || state.Today < until.String {
 				current.LearnedSignal, current.CooldownUntil = signal.String, until.String
@@ -152,6 +159,15 @@ func (r *sqliteRepository) Preferences(ctx context.Context, workspaceID string) 
 		state.Recipes[recipeID.String] = current
 	}
 	return state, rows.Err()
+}
+
+func (r *sqliteRepository) UpdateQuickMinutes(ctx context.Context, workspaceID string, minutes int) error {
+	if workspaceID == "" || minutes < 5 || minutes > 90 || minutes%5 != 0 {
+		return errors.New("choose a quick meal active-time limit from 5 to 90 minutes in 5-minute steps")
+	}
+	_, err := r.db.ExecContext(ctx, `INSERT INTO meal_discovery_settings(workspace_id, quick_active_minutes) VALUES(?, ?)
+		ON CONFLICT(workspace_id) DO UPDATE SET quick_active_minutes=excluded.quick_active_minutes`, workspaceID, minutes)
+	return err
 }
 
 func (r *sqliteRepository) UpdatePreferences(ctx context.Context, workspaceID string, days int, reset bool) error {

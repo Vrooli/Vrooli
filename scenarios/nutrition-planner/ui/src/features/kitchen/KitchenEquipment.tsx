@@ -84,8 +84,7 @@ export function KitchenEquipment({ profile, onSaved }: { profile?: Profile; onSa
   useEffect(() => {
     const heading = removal ? reviewHeading.current : receipt ? receiptHeading.current : null;
     if (!heading) return;
-    heading.focus({ preventScroll: true });
-    heading.scrollIntoView({ block: "start" });
+    heading.focus();
   }, [removal, receipt]);
 
   useEffect(() => {

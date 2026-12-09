@@ -13,8 +13,10 @@ import (
 	"nutrition-planner/internal/inventory"
 	internal "nutrition-planner/internal/planning"
 	"nutrition-planner/internal/recipe"
+	"nutrition-planner/internal/shopping"
 )
 
+// [REQ:GROC-007]
 func TestShoppingPlanChangeMountedRetainsFulfillmentAndManualRows(t *testing.T) {
 	f := newPickupFixture(t)
 	const riceDay, riceKey, soapKey = "2026-10-06", "ingredient:rice", "manual:dish-soap"
@@ -43,6 +45,14 @@ func TestShoppingPlanChangeMountedRetainsFulfillmentAndManualRows(t *testing.T) 
 	applyRice("1", "first meal")
 	_, err = f.client.SetShoppingChecked(f.ctx, connect.NewRequest(&v1.SetShoppingCheckedRequest{WorkspaceId: f.workspaceID, LineKey: riceKey, Checked: true}))
 	require.NoError(t, err)
+	staleRevision := f.revision
+	pickup, err := f.client.SetShoppingPickup(f.ctx, connect.NewRequest(&v1.SetShoppingPickupRequest{
+		WorkspaceId: f.workspaceID, LineKey: riceKey, PickupId: "rice-partial-pickup", Amount: "100", Unit: "g",
+	}))
+	require.NoError(t, err)
+	require.Equal(t, "100", pickup.Msg.GetPickup().GetAmount())
+	require.Equal(t, "150", pickup.Msg.GetPickup().GetPlannedNeed())
+	require.Equal(t, "g", pickup.Msg.GetPickup().GetPlannedUnit())
 	_, err = f.client.AddManualShoppingItem(f.ctx, connect.NewRequest(&v1.AddManualShoppingItemRequest{WorkspaceId: f.workspaceID,
 		LineKey: soapKey, Label: "Dish soap", Amount: "1", Unit: "bottle", Aisle: "household"}))
 	require.NoError(t, err)
@@ -53,6 +63,15 @@ func TestShoppingPlanChangeMountedRetainsFulfillmentAndManualRows(t *testing.T) 
 	}))
 	applyRice("2", "one more serving")
 	applyRice("2", "metadata edit")
+	staleDraft, err := json.Marshal(internal.Draft{Occurrences: []internal.Occurrence{{
+		Date: riceDay, SlotName: "dinner", Mode: "fixed", Quantity: "3", Reason: "stale proposal",
+		RecipeID: rice.ID, RecipeRevision: rice.Revision, RecipeName: rice.Name,
+	}}})
+	require.NoError(t, err)
+	_, err = f.client.ApplyPlan(f.ctx, connect.NewRequest(&v1.ApplyPlanRequest{
+		WorkspaceId: f.workspaceID, ExpectedRevision: staleRevision, DraftJson: string(staleDraft),
+	}))
+	require.Equal(t, connect.CodeAborted, connect.CodeOf(err), "a stale shopping-plan proposal must be reviewed against the newer plan")
 
 	read := func(from, to string) *v1.GetShoppingPreviewResponse {
 		t.Helper()
@@ -64,6 +83,13 @@ func TestShoppingPlanChangeMountedRetainsFulfillmentAndManualRows(t *testing.T) 
 	}
 	for range 2 {
 		preview := read("2026-10-05", riceDay)
+		require.Len(t, preview.DemandChanges, 1)
+		require.Equal(t, "ingredient:rice", preview.DemandChanges[0].GetLineKey())
+		require.Equal(t, shopping.DemandIncreased, preview.DemandChanges[0].GetKind())
+		require.Equal(t, "150", preview.DemandChanges[0].GetBeforeNeed())
+		require.Equal(t, "300", preview.DemandChanges[0].GetAfterNeed())
+		require.Equal(t, "150", preview.DemandChanges[0].GetChangeAmount())
+		require.Equal(t, "g", preview.DemandChanges[0].GetUnit())
 		require.Len(t, preview.AddedQuantities, 1)
 		added := preview.AddedQuantities[0]
 		require.Equal(t, riceKey, added.LineKey)
@@ -76,6 +102,11 @@ func TestShoppingPlanChangeMountedRetainsFulfillmentAndManualRows(t *testing.T) 
 		require.True(t, lines[riceKey].GetChecked())
 		require.Equal(t, "300 g", lines[riceKey].GetNeed())
 		require.Equal(t, "150 g", lines[riceKey].GetMissing())
+		require.Equal(t, "rice-partial-pickup", lines[riceKey].GetPickup().GetId())
+		require.Equal(t, "100", lines[riceKey].GetPickup().GetAmount())
+		require.True(t, lines[riceKey].GetPickupMismatch(), "the retained pickup should be flagged after planned need changes")
+		require.Equal(t, "150", lines[riceKey].GetPickup().GetPlannedNeed())
+		require.Equal(t, "50 g", lines[riceKey].GetRemainingToPickUp(), "the increased need stays visible after the shopper's picked-up amount is retained")
 		require.Equal(t, "400", lines[tofuShoppingKey].GetActualQuantity())
 		require.Equal(t, "400", preview.GetPurchaseLookup().GetReceipt().GetLines()[0].Amount)
 		require.Equal(t, "Dish soap", lines[soapKey].GetLabel())

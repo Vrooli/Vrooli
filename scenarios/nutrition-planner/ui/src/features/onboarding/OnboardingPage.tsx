@@ -14,6 +14,9 @@ import { equipmentCatalog } from "../kitchen/equipmentCatalog";
 import { EquipmentScene } from "../kitchen/EquipmentScene";
 import { SavedPlanImpact } from "./SavedPlanImpact";
 import { activeAnswers, activeDocument, enteredAllergies, mealSlots, readSetup, type SetupAnswers, type SetupDocument } from "./setupDraft";
+import { estimateEnergyRequirement, parseEnergyProfile, parsePersonalNutritionProfile } from "../../lib/energyRequirement";
+import { buildFirstWeek } from "./firstWeek";
+import { ensureReferenceTargets } from "./referenceTargets";
 
 const copy = strings.setupWizard;
 const steps = [copy.foodStep, copy.kitchen, copy.rhythmStep, copy.readyStep];
@@ -41,6 +44,8 @@ function SetupChoices({ answers, stacked = false }: { answers: SetupAnswers; sta
   const preset = presets.find((item) => item === answers.preset);
   const slots = mealSlots.filter((slot) => answers.mealSlots.includes(slot));
   const allergies = enteredAllergies(answers.allergies);
+  const personalProfile = parsePersonalNutritionProfile(answers);
+  const energyProfile = parseEnergyProfile(answers);
   const kitchen = [
     ...appliances.filter((item) => answers.appliances.includes(item.id)).map((item) => t(item.label)),
     ...cookware.filter((item) => answers.cookware.includes(item.id)).map((item) => t(item.label)),
@@ -51,6 +56,8 @@ function SetupChoices({ answers, stacked = false }: { answers: SetupAnswers; sta
     <div><dt className="text-app-muted-foreground">{t(copy.foodStep)}</dt><dd>{preset ? t(copy.diets[preset]) : answers.preset}</dd>
       {allergies.length > 0 && <><dt className="mt-2 text-app-muted-foreground">{t(strings.kitchenPreferences.allergies)}</dt><dd>{formatList(allergies)}</dd></>}
       {answers.excludedGroups.length > 0 && <><dt className="mt-2 text-app-muted-foreground">{t(copy.excludedFoodGroups)}</dt><dd>{formatList(answers.excludedGroups.map((id) => foodGroupLabel(t, id)))}</dd></>}
+      <dt className="mt-2 text-app-muted-foreground">{t(copy.personalNutrition)}</dt>
+      <dd>{energyProfile ? `${formatNumber(estimateEnergyRequirement(energyProfile))} kcal/day` : personalProfile ? t(copy.energyEstimatePending) : t(copy.personalNutritionMissing)}</dd>
     </div>
     <div><dt className="text-app-muted-foreground">{t(copy.kitchen)}</dt><dd>{kitchen.length ? formatList(kitchen) : t(copy.noEquipmentSelected)}</dd></div>
     <div><dt className="text-app-muted-foreground">{t(copy.rhythmStep)}</dt><dd>{formatList((slots.length ? slots : ["dinner"] as const).map((slot) => t(copy.mealLabels[slot])))}
@@ -68,11 +75,13 @@ function CandidateCounts({ counts }: { counts: MealCounts }) {
   </dl>;
 }
 
-function SetupReady({ workspaceId, answers, counts, onEdit }: {
+function SetupReady({ workspaceId, answers, counts, onEdit, weekState, weekError }: {
   workspaceId: string;
   answers: SetupAnswers;
   counts?: MealCounts;
   onEdit: () => void;
+  weekState: "idle" | "building" | "incomplete" | "error";
+  weekError: string;
 }) {
   const { t } = useTranslation();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -96,6 +105,10 @@ function SetupReady({ workspaceId, answers, counts, onEdit }: {
           className="inline-flex min-h-11 items-center justify-center rounded-md border border-app-border px-4 text-center font-medium">{t(noMatches ? ready.examples : ready.explore)}</Link>
         <Link to={`/?${workspace}`} className="inline-flex min-h-11 items-center justify-center text-center font-medium text-app-primary underline sm:col-span-2">{t(ready.today)}</Link>
       </div>
+      {weekState === "building" && <p className="mt-4 rounded border border-app-border bg-app-surface-muted p-3 text-sm" role="status">{t(ready.weekBuilding)}</p>}
+      {weekState === "incomplete" && <p className="mt-4 rounded border border-app-border bg-app-surface-muted p-3 text-sm" role="alert">{t(ready.weekIncomplete)}</p>}
+      {weekState === "error" && <p className="mt-4 rounded border border-app-danger bg-app-surface-muted p-3 text-sm text-app-danger" role="alert">{weekError || t(ready.weekFailed)}</p>}
+      {(weekState === "incomplete" || weekState === "error") && <Link className="mt-2 inline-flex min-h-11 items-center font-medium text-app-primary underline" to="/week">{t(ready.openWeek)}</Link>}
     </div>
     <div className="min-w-0 space-y-4 rounded-xl border border-app-border bg-app-surface p-5 shadow-subtle sm:p-8">
       <h2 className="font-display text-2xl">{t(ready.choices)}</h2>
@@ -124,6 +137,8 @@ export function OnboardingPage() {
   const [previewAttempt, setPreviewAttempt] = useState(0);
   const [mealCounts, setMealCounts] = useState<MealCounts>();
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [weekState, setWeekState] = useState<"idle" | "building" | "incomplete" | "error">("idle");
+  const [weekError, setWeekError] = useState("");
   const revision = profile?.revision ?? 0n;
   const cooktopChoice = useRef<HTMLInputElement>(null);
   const edit = useMemo<ProfileEdit>(() => ({
@@ -136,8 +151,11 @@ export function OnboardingPage() {
   }), [answers, profile?.tools, revision, workspaceId]);
   const servings = Number(answers.householdServings);
   const validServings = /^[1-9]\d*$/.test(answers.householdServings) && servings <= 2147483647;
+  const energyProfile = parseEnergyProfile(answers);
+  const personalNutritionProfile = parsePersonalNutritionProfile(answers);
+  const validNutrition = personalNutritionProfile !== undefined;
   const requiresImpact = savedDocument.setupCompleted === true && profile !== undefined && (
-    (profile.preset || "everything") !== edit.preset ||
+    (profile.preset || "vegan") !== edit.preset ||
     !sameRestrictions(profile.allergies, edit.allergies) ||
     !sameRestrictions(profile.excludedGroups, edit.excludedGroups) ||
     !sameRestrictions(profile.appliances, edit.appliances) ||
@@ -184,7 +202,7 @@ export function OnboardingPage() {
   useEffect(() => { stepHeading.current?.focus(); }, [step]);
 
   useEffect(() => {
-    if (step !== 3 || status !== "editing" || !workspaceId || stale || !validServings) return;
+    if (step !== 3 || status !== "editing" || !workspaceId || stale || !validServings || !validNutrition) return;
     let active = true;
     setPreview(undefined);
     void previewProfile(edit).then((counts) => {
@@ -199,7 +217,7 @@ export function OnboardingPage() {
       }
     });
     return () => { active = false; };
-  }, [edit, previewAttempt, stale, status, step, validServings, workspaceId]);
+  }, [edit, previewAttempt, stale, status, step, validServings, validNutrition, workspaceId]);
 
   useEffect(() => {
     if (status !== "saved" || !workspaceId || !validServings || mealCounts) return;
@@ -241,7 +259,7 @@ export function OnboardingPage() {
   }
 
   async function next() {
-    if (!workspaceId || stale || (step >= 2 && !validServings) || (step === 3 && !canApply)) return;
+    if (!workspaceId || stale || !validNutrition || (step >= 2 && !validServings) || (step === 3 && !canApply)) return;
     if (step < 3) {
       await persistStep(step + 1);
       return;
@@ -249,7 +267,7 @@ export function OnboardingPage() {
     setStatus("saving");
     setError("");
     try {
-      const nextDocument = { ...activeDocument(savedDocument), step: 3, mealSlots: answers.mealSlots };
+      const nextDocument = { ...activeDocument(savedDocument), step: 3, mealSlots: answers.mealSlots, personalNutritionProfile };
       const result = await applyProfile({
         ...edit, completeSetup: true, setupDraftJson: JSON.stringify(nextDocument),
       });
@@ -263,6 +281,19 @@ export function OnboardingPage() {
         savedPlanEligibility: impact,
       });
       setStatus("saved");
+      setWeekState("building");
+      try {
+        await ensureReferenceTargets(workspaceId, personalNutritionProfile!);
+        const result = await buildFirstWeek(workspaceId, answers.mealSlots.length ? answers.mealSlots : ["dinner"]);
+        if (result.created || result.reason === "existing") {
+          void navigate("/week", { replace: true });
+        } else {
+          setWeekState("incomplete");
+        }
+      } catch (weekFailure) {
+        setWeekError(weekFailure instanceof Error ? weekFailure.message : "");
+        setWeekState("error");
+      }
     } catch (reason) {
       failSave(reason);
     }
@@ -311,11 +342,10 @@ export function OnboardingPage() {
   function showCooktopChoice() {
     const choice = cooktopChoice.current;
     choice?.focus();
-    choice?.scrollIntoView({ block: "center" });
   }
 
   if (status === "saved") {
-    return <SetupReady workspaceId={workspaceId} answers={answers} counts={mealCounts} onEdit={() => {
+    return <SetupReady workspaceId={workspaceId} answers={answers} counts={mealCounts} weekState={weekState} weekError={weekError} onEdit={() => {
       setStep(0);
       setStatus("editing");
     }} />;
@@ -363,6 +393,40 @@ export function OnboardingPage() {
               className="mt-2 min-h-11 w-full rounded border border-app-border bg-app-background px-3" placeholder={t(copy.allergyExample)} />
             <p className="mt-2 text-sm text-app-muted-foreground">{t(copy.allergyHelp)}</p>
           </div>
+          <fieldset className="mt-5 grid gap-3" disabled={busy}>
+            <legend className="font-semibold">{t(copy.personalNutrition)}</legend>
+            <p className="text-sm text-app-muted-foreground">{t(copy.personalNutritionHelp)}</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="grid gap-1 text-sm">{t(copy.ageYears)}
+                <input type="number" min="19" max="100" step="1" value={answers.ageYears} onChange={(event) => update("ageYears", event.target.value)} className="min-h-11 rounded border border-app-border bg-app-background px-3" />
+              </label>
+              <label className="grid gap-1 text-sm">{t(copy.energySex)}
+                <select value={answers.energySex} onChange={(event) => update("energySex", event.target.value)} className="min-h-11 rounded border border-app-border bg-app-background px-3">
+                  <option value="">{t(copy.chooseOne)}</option><option value="male">{t(copy.male)}</option><option value="female">{t(copy.female)}</option>
+                </select>
+              </label>
+              <label className="grid gap-1 text-sm">{t(copy.heightCm)}
+                <input type="number" min="120" max="240" step="0.1" value={answers.heightCm} onChange={(event) => update("heightCm", event.target.value)} className="min-h-11 rounded border border-app-border bg-app-background px-3" />
+              </label>
+              <label className="grid gap-1 text-sm">{t(copy.weightKg)}
+                <input type="number" min="35" max="300" step="0.1" value={answers.weightKg} onChange={(event) => update("weightKg", event.target.value)} className="min-h-11 rounded border border-app-border bg-app-background px-3" />
+              </label>
+              <label className="grid gap-1 text-sm sm:col-span-2">{t(copy.activityLevel)}
+                <select value={answers.activityLevel} onChange={(event) => update("activityLevel", event.target.value)} className="min-h-11 rounded border border-app-border bg-app-background px-3">
+                  <option value="">{t(copy.chooseOne)}</option>
+                  <option value="inactive">{t(copy.inactive)}</option><option value="low_active">{t(copy.lowActive)}</option>
+                  <option value="active">{t(copy.active)}</option><option value="very_active">{t(copy.veryActive)}</option>
+                </select>
+              </label>
+            </div>
+            {energyProfile
+              ? <p role="status" className="rounded border border-app-border bg-app-surface-muted p-3 text-sm">{t(copy.energyEstimate, { calories: formatNumber(estimateEnergyRequirement(energyProfile)) })}</p>
+              : personalNutritionProfile && <p role="status" className="rounded border border-app-border bg-app-surface-muted p-3 text-sm">{t(copy.energyEstimatePending)}</p>}
+            <p className="text-xs text-app-muted-foreground">
+              <a className="underline" href="https://www.nationalacademies.org/read/26818/chapter/7" target="_blank" rel="noreferrer">{t(copy.energySource)}</a>
+              {" · "}<a className="underline" href="https://cdn.realfood.gov/DGA.pdf" target="_blank" rel="noreferrer">{t(copy.proteinSource)}</a>
+            </p>
+          </fieldset>
           <fieldset className="mt-5" disabled={busy}>
             <legend className="font-semibold">{t(copy.excludedFoodGroups)}</legend>
             <p className="mt-1 text-sm text-app-muted-foreground">{t(copy.excludedFoodGroupsHelp)}</p>
@@ -446,7 +510,7 @@ export function OnboardingPage() {
           {savedDocument.setupCompleted === true && <button type="button" className="min-h-11 text-app-primary underline"
             onClick={cancelEdit} disabled={busy || stale}>{t(copy.cancelEdit)}</button>}
           <button type="button" className="ms-auto min-h-11 rounded bg-app-primary px-4 font-medium text-app-primary-foreground disabled:opacity-60"
-            disabled={busy || !workspaceId || stale || (step >= 2 && !validServings) || (step === 3 && !canApply)}
+            disabled={busy || !workspaceId || stale || (step === 0 && !validNutrition) || (step >= 2 && !validServings) || (step === 3 && !canApply)}
             onClick={() => void next()}>{t(status === "saving" ? (step === 3 ? copy.applying : copy.saving) : (actions[step] ?? copy.apply))}</button>
         </div>
         {confirmDiscard && <section className="mt-3 rounded border border-app-border bg-app-surface-muted p-3" aria-label={t(copy.discardTitle)}>

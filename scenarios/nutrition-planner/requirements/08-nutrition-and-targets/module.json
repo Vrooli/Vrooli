@@ -25,8 +25,9 @@
         {
           "type": "test",
           "phase": "unit",
-          "status": "planned",
-          "notes": "Planned: FIX-02 yields exactly 83 g protein and 1,160 kcal per two-serving recipe, 41.5 g and 580 kcal per serving, $7.80 allocated cost, and 62.25 g protein at 1.5 servings (ACT-039)."
+          "status": "implemented",
+          "ref": "api/internal/nutrition/catalog_test.go::TestFIX02CompleteRecipeArithmeticAndPortionScaling; api/internal/cost/types_test.go::TestFIX02RecipeCostAllocatesExactPackageFractions",
+          "notes": "The FIX-02 per-100 g fixture independently exercises production aggregation at 2, 1, and 1.5 servings (83/41.5/62.25 g protein; 1160/580/870 kcal) and exact package-fraction cost allocation at 2 and 1.5 servings ($7.80/$5.85)."
         },
         {
           "type": "test",

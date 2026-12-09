@@ -3,7 +3,7 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { create } from "@bufbuild/protobuf";
 import { CookingSessionSchema } from "@vrooli/proto-types/nutrition-planner/v1/cooking/cooking_pb";
-import { RecipeSchema } from "@vrooli/proto-types/nutrition-planner/v1/recipe/recipe_pb";
+import { RecipeMethodSchema, RecipeSchema, RecipeStepSchema } from "@vrooli/proto-types/nutrition-planner/v1/recipe/recipe_pb";
 import { renderWithProviders } from "../../test-utils";
 import { requireArrayItem, requireHTMLElement } from "../../test-utils/assertions";
 import { TestAppRouter } from "../../app/routes";
@@ -147,7 +147,7 @@ describe("RecipeDetailPage", () => {
     expect(startCookingSession).not.toHaveBeenCalled();
   });
 
-  it("resumes only an active session pinned to the selected revision and method", async () => {
+  it("offers resume only for a session pinned to the selected revision and method", async () => {
     const recipe = create(RecipeSchema, { id: "r1", revision: 3n, name: "Soup", canonicalYield: "4", methods: [{ id: "stove", name: "Stovetop", steps: [{ id: "cook", instruction: "Cook" }] }, { id: "oven", name: "Oven", steps: [{ id: "bake", instruction: "Bake" }] }] });
     getRecipeRevision.mockResolvedValue(recipe);
     listCookingSessions.mockResolvedValue([
@@ -156,9 +156,80 @@ describe("RecipeDetailPage", () => {
     ]);
     const user = userEvent.setup();
     renderWithProviders(<TestAppRouter initialEntries={["/recipes/r1/revisions/3"]} />, { withoutRouter: true });
-    expect(await screen.findByRole("link", { name: "Resume active cooking session" })).toHaveAttribute("href", "/cook/active-stove");
+    expect(await screen.findByRole("button", { name: "Resume cooking session" })).toBeEnabled();
     await user.selectOptions(screen.getByLabelText(i18n.t(strings.recipe.preparationMethod)), "oven");
-    expect(screen.queryByRole("link", { name: "Resume active cooking session" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Resume cooking session" })).not.toBeInTheDocument();
+  });
+
+  it("offers paused sessions for explicit resume", async () => {
+    const recipe = create(RecipeSchema, { id: "r1", revision: 3n, name: "Soup", canonicalYield: "4", methods: [{ id: "stove", name: "Stovetop", steps: [{ id: "cook", instruction: "Cook" }] }] });
+    getRecipeRevision.mockResolvedValue(recipe);
+    listCookingSessions.mockResolvedValue([
+      create(CookingSessionSchema, { id: "paused-stove", workspaceId: "w1", recipeId: "r1", recipeRevision: 3n, methodId: "stove", scale: "4", status: "paused" }),
+    ]);
+    startCookingSession.mockResolvedValue({ id: "paused-stove", version: 3n });
+    const user = userEvent.setup();
+    renderWithProviders(<TestAppRouter initialEntries={["/recipes/r1/revisions/3"]} />, { withoutRouter: true });
+    await user.click(await screen.findByRole("button", { name: "Resume cooking session" }));
+    expect(startCookingSession).toHaveBeenCalledWith({ workspaceId: "w1", sessionId: "paused-stove", recipeId: "r1", recipeRevision: 3n, methodId: "stove", scale: "4" });
+  });
+
+  it("[REQ:COOK-001] reopens a planned cooking session on its original revision after a recipe edit", async () => {
+    const original = create(RecipeSchema, { id: "r1", revision: 1n, name: "Lentil soup", canonicalYield: "2", methods: [create(RecipeMethodSchema, { id: "stove", name: "Stovetop", steps: [create(RecipeStepSchema, { id: "cook", instruction: "Simmer the lentils." })] })] });
+    const updated = create(RecipeSchema, { ...original, revision: 2n, name: "Updated lentil soup", methods: [create(RecipeMethodSchema, { id: "stove", name: "Updated stovetop", steps: [create(RecipeStepSchema, { id: "cook", instruction: "Use the updated method." })] })] });
+    const sessionId = "planned.2026-11-30.64696e6e6572.session-1";
+    getRecipeRevision.mockImplementation((_workspaceId: string, _recipeId: string, revision: bigint) => Promise.resolve(revision === 1n ? original : updated));
+    listCookingSessions.mockResolvedValue([
+      create(CookingSessionSchema, { id: sessionId, workspaceId: "w1", recipeId: "r1", recipeRevision: 1n, methodId: "stove", scale: "2", status: "paused" }),
+    ]);
+    startCookingSession.mockResolvedValue({ id: sessionId, version: 3n });
+    const user = userEvent.setup();
+    renderWithProviders(<TestAppRouter initialEntries={["/recipes/r1/revisions/2"]} />, { withoutRouter: true });
+
+    const earlier = await screen.findByRole("region", { name: i18n.t(strings.recipe.earlierCooksTitle) });
+    expect(within(earlier).getByText(i18n.t(strings.recipe.earlierCookPaused, { revision: "1" }))).toBeVisible();
+    await user.click(within(earlier).getByRole("link", { name: i18n.t(strings.recipe.openEarlierCook, { revision: "1" }) }));
+
+    expect(await screen.findByRole("heading", { name: "Lentil soup" })).toBeVisible();
+    expect(getRecipeRevision).toHaveBeenCalledWith("w1", "r1", 1n);
+    const resume = await screen.findByRole("button", { name: i18n.t(strings.recipe.resumeCook) });
+    expect(resume).toBeEnabled();
+    await user.click(resume);
+    expect(startCookingSession).toHaveBeenCalledWith({ workspaceId: "w1", sessionId, recipeId: "r1", recipeRevision: 1n, methodId: "stove", scale: "2" });
+  });
+
+  it("starts a fresh planned session after the prior session was abandoned", async () => {
+    const recipe = create(RecipeSchema, { id: "r1", revision: 3n, name: "Soup", canonicalYield: "4", methods: [{ id: "stove", name: "Stovetop", steps: [{ id: "cook", instruction: "Cook" }] }] });
+    const oldSessionId = "planned.2026-11-30.64696e6e6572.batch";
+    getRecipeRevision.mockResolvedValue(recipe);
+    listCookingSessions.mockResolvedValue([
+      create(CookingSessionSchema, { id: oldSessionId, workspaceId: "w1", recipeId: "r1", recipeRevision: 3n, methodId: "stove", scale: "4", status: "abandoned" }),
+    ]);
+    startCookingSession.mockResolvedValue({ id: "new-session", version: 1n });
+    const user = userEvent.setup();
+    renderWithProviders(<TestAppRouter initialEntries={["/recipes/r1/revisions/3?sourceDate=2026-11-30&sourceSlot=dinner&return=/week"]} />, { withoutRouter: true });
+    const history = await screen.findByRole("region", { name: "Cooking history" });
+    expect(history).toHaveTextContent("Session abandoned");
+    expect(within(history).getByRole("link", { name: "Open session record" })).toHaveAttribute("href", `/cook/${oldSessionId}?return=%2Fweek&sourceDate=2026-11-30&sourceSlot=dinner`);
+    await user.click(await screen.findByRole("button", { name: "Start cooking" }));
+    expect(startCookingSession.mock.calls[0]?.[0]?.sessionId).not.toBe(oldSessionId);
+  });
+
+  it("offers a distinct new session alongside Resume", async () => {
+    const recipe = create(RecipeSchema, { id: "r1", revision: 3n, name: "Soup", canonicalYield: "4", methods: [{ id: "stove", name: "Stovetop", steps: [{ id: "cook", instruction: "Cook" }] }] });
+    getRecipeRevision.mockResolvedValue(recipe);
+    listCookingSessions.mockResolvedValue([
+      create(CookingSessionSchema, { id: "active-stove", workspaceId: "w1", recipeId: "r1", recipeRevision: 3n, methodId: "stove", scale: "4", status: "active" }),
+    ]);
+    startCookingSession.mockResolvedValue({ id: "new-stove", version: 1n });
+    const user = userEvent.setup();
+    renderWithProviders(<TestAppRouter initialEntries={["/recipes/r1/revisions/3"]} />, { withoutRouter: true });
+    expect(await screen.findByRole("button", { name: "Resume cooking session" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "Start another session" }));
+    expect(startCookingSession).toHaveBeenCalledWith(expect.objectContaining({
+      workspaceId: "w1", sessionId: expect.any(String), recipeId: "r1", recipeRevision: 3n, methodId: "stove", scale: "4",
+    }));
+    expect(startCookingSession.mock.calls[0]?.[0]?.sessionId).not.toBe("active-stove");
   });
 
   it("keeps an archived revision available to its matching planned cooking session", async () => {
@@ -168,10 +239,10 @@ describe("RecipeDetailPage", () => {
       create(CookingSessionSchema, { id: "planned.2026-11-30.64696e6e6572.batch", recipeId: "r1", recipeRevision: 3n, methodId: "oven", scale: "6.0", status: "active" }),
     ]);
     renderWithProviders(<TestAppRouter initialEntries={["/recipes/r1/revisions/3?method=oven&yield=6&sourceDate=2026-11-30&sourceSlot=dinner&return=/week"]} />, { withoutRouter: true });
-    const resume = await screen.findByRole("link", { name: "Resume active cooking session" });
+    const resume = await screen.findByRole("button", { name: "Resume cooking session" });
     expect(getRecipeRevision).toHaveBeenCalledWith("w1", "r1", 3n);
     expect(screen.getByText(/Revision 3 · Archived/)).toBeVisible();
-    expect(resume).toHaveAttribute("href", "/cook/planned.2026-11-30.64696e6e6572.batch?return=%2Fweek&sourceDate=2026-11-30&sourceSlot=dinner");
+    expect(resume).toBeEnabled();
     expect(within(screen.getByRole("region", { name: "Soup" })).getByRole("link", { name: "Week" })).toHaveAttribute("href", "/week");
     expect(screen.getByLabelText(i18n.t(strings.recipe.displayedServings))).toHaveValue("6");
     expect(screen.getByLabelText(i18n.t(strings.recipe.preparationMethod))).toHaveValue("oven");

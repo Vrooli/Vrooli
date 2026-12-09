@@ -32,15 +32,25 @@ const workspaceId = "126d5f3c-c074-41d9-92b6-9e42ef394ec1";
 
 describe("bundled starter artwork", () => {
   it.each(starterArtwork)("binds $id to the pinned starter recipe and ships intact WebP renditions", (record) => {
-    expect(record.source.generation).toMatchObject({
-      status: "historical-incomplete",
-      tool: "OpenAI ImageGen",
-      prompt: "unknown",
-      model: "unknown",
-      modelVersion: "unknown",
-      reportedCost: "unknown",
-      referenceImageHashes: "unknown",
-    });
+    if (record.compatibility.starterRecipeKey === "roasted-chickpea-sweet-potato-bowls") {
+      expect(record.source.generation).toMatchObject({
+        status: "completed",
+        tool: "image-tools",
+        generatedAt: "2026-12-08",
+        route: "openrouter-image/byok-cloud",
+        operationId: "104b4fcb-4dfb-4104-9e41-2fa8f18c6cf0",
+      });
+    } else {
+      expect(record.source.generation).toMatchObject({
+        status: "historical-incomplete",
+        tool: "OpenAI ImageGen",
+        prompt: "unknown",
+        model: "unknown",
+        modelVersion: "unknown",
+        reportedCost: "unknown",
+        referenceImageHashes: "unknown",
+      });
+    }
     const { starterRecipeKey } = record.compatibility;
     const recipeId = `nooch-starter-${workspaceId}-${starterRecipeKey}`;
     const scene = record.kind === "scene";
@@ -52,6 +62,10 @@ describe("bundled starter artwork", () => {
       expect(selectMealMedia(starterArtwork, recipeId, 1, "evening")).toBe(record);
       expect(selectMealMedia(starterArtwork, `nooch-starter-nooch-demo-${starterRecipeKey}`, 1, "light")).toBe(record);
       expect(selectMealMedia(starterArtwork, `nooch-starter-nooch-daily-${starterRecipeKey}`, 1, "evening")).toBe(record);
+      if (record.compatibility.additionalRecipeRevisions?.includes(3)) {
+        expect(selectMealMedia(starterArtwork, recipeId, 3, "light")).toBe(record);
+        expect(selectMealMedia(starterArtwork, recipeId, 2, "light")).toBeUndefined();
+      }
     }
     expect(selectMealMedia(starterArtwork, recipeId, 2, "evening", scene)).toBeUndefined();
     expect(selectMealMedia(starterArtwork, `${workspaceId}-${starterRecipeKey}`, 1, "evening", scene)).toBeUndefined();

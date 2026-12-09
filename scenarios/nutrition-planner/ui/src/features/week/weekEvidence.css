@@ -81,6 +81,26 @@
 }
 .week-nutrition-glance .coverage-nutrient dt { color: var(--color-foreground); font-weight: 650; }
 .week-nutrition-glance .coverage-value { margin: 0; }
+.saved-week-nutrition {
+  margin-block: .75rem 1rem;
+  padding: .85rem 1rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: .85rem;
+  background: var(--color-surface);
+}
+.saved-week-nutrition > header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.saved-week-nutrition > header h2 { margin: 0; font: 500 1.35rem/1.2 var(--font-display); }
+.saved-week-nutrition > header p { margin: .2rem 0 0; color: var(--color-muted-foreground); font-size: .82rem; }
+.saved-week-nutrition > header button { flex: 0 0 auto; min-height: 2.5rem; }
+.saved-week-nutrition-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .5rem; margin-block-start: .7rem; }
+.saved-week-nutrition-days article { min-width: 0; padding: .55rem .6rem; border: 1px solid var(--color-border); border-radius: .65rem; background: var(--color-surface-muted); }
+.saved-week-nutrition-days article[data-needs-attention="true"] { border-color: color-mix(in srgb, var(--color-warning, #b7791f) 45%, var(--color-border)); }
+.saved-week-nutrition-days h3 { margin: 0 0 .35rem; font-size: .82rem; font-weight: 700; }
+.saved-week-nutrition-days dl { display: grid; gap: .25rem; margin: 0; }
+.saved-week-nutrition-days dl div { min-width: 0; }
+.saved-week-nutrition-days dt { color: var(--color-muted-foreground); font-size: .7rem; }
+.saved-week-nutrition-days dd { margin: 0; font-size: .78rem; font-weight: 650; overflow-wrap: anywhere; }
+.saved-week-nutrition-days article > p { margin: .4rem 0 0; color: var(--color-muted-foreground); font-size: .68rem; line-height: 1.25; }
 .week-nutrition-status {
   margin-block-end: 1rem;
   padding: .9rem 1rem;
@@ -145,9 +165,15 @@
 
 @media (max-width: 900px) {
   .week-nutrition-layout { grid-template-columns: minmax(0, 1fr); }
+  .saved-week-nutrition-days { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 @media (max-width: 639px) {
+  .saved-week-nutrition { padding: .7rem; }
+  .saved-week-nutrition > header { align-items: flex-start; }
+  .saved-week-nutrition > header p { display: none; }
+  .saved-week-nutrition > header h2 { font-size: 1.15rem; }
+  .saved-week-nutrition-days { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .app-page-frame:has(.is-phone-evidence) { padding-block-start: .75rem; }
   .week-page.is-phone-evidence { gap: .65rem; }
   .is-phone-evidence .week-scope-tabs button { min-height: 44px; }

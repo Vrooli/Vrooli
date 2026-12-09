@@ -189,6 +189,17 @@
   margin: 0 0 16px;
   font: 500 clamp(24px, 2.45vw, 34px)/1.12 var(--font-display);
 }
+.explore-quick-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  max-inline-size: 520px;
+  margin-block: 16px 10px;
+  color: var(--color-muted-foreground);
+  font-size: .875rem;
+}
+.explore-quick-settings input { inline-size: 100%; accent-color: var(--color-accent); }
 .explore-choices { margin: 0; padding: 0; list-style: none; }
 .explore-choices > li {
   display: flex;
@@ -219,6 +230,13 @@
   padding: 0;
   list-style: none;
 }
+.explore-week-recommendations { margin-block-start: 18px; }
+.explore-week-heading { margin-block-end: 16px; }
+.explore-week-heading h2 {
+  margin: 0;
+  font: 500 clamp(24px, 2.45vw, 34px)/1.12 var(--font-display);
+}
+.explore-week-heading p { margin: 5px 0 0; color: var(--color-muted-foreground); }
 .explore-more-card {
   display: grid;
   gap: 7px;

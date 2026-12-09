@@ -3,6 +3,7 @@ import type { DayNutritionImpact } from "../../api/planning";
 import type { TFunction } from "i18next";
 import { ListChecks } from "lucide-react";
 import { strings } from "../../consts/strings";
+import { lowerTargetLabel } from "./targetLabels";
 import { useTranslation } from "../../i18n";
 import { formatNumber } from "../../i18n/format";
 import { isNutritionMassUnit, isNutritionScope, massUnitExponents, nutrientName, scopeLabels, unitName, type NutritionMassUnit, type NutritionScope } from "./nutrients";
@@ -123,7 +124,7 @@ export function CoverageNutrientRow({ item, displayMassUnit }: { item: CoveredNu
           <div key={index} className="coverage-target">
             <span>
               {target.lower !== "unknown" &&
-                t(strings.nutritionPage.minimum, { amount: amountText(t, target.lower, item.unit, displayMassUnit) })}
+                lowerTargetLabel(t, target, amountText(t, target.lower, item.unit, displayMassUnit))}
               {target.lower !== "unknown" && target.upper !== "unknown" && " · "}
               {target.upper !== "unknown" &&
                 t(strings.nutritionPage.maximum, { amount: amountText(t, target.upper, item.unit, displayMassUnit) })}

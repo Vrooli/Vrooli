@@ -24,9 +24,52 @@
       "validation": [
         {
           "type": "test",
+          "ref": "api/internal/planning/objective_test.go::TestGenerateTreatsRepeatedMealsAsAWeightedPreference",
           "phase": "unit",
-          "status": "planned",
-          "notes": "Planned: two runs over identical inputs return the same draft, and FIX-10 Balanced weights rank the new salad first while Save more ranks the familiar bowl first (ACT-045)."
+          "status": "implemented",
+          "notes": "Repeated recipes now add a normalized variety penalty instead of being categorically rejected; a zero variety weight permits cost/effort to select a repeat, and a positive variety weight can select a less convenient alternative."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/planning/objective_test.go::TestEvaluatePlanScoreIncludesWeightedRepeatedOccurrences",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The published plan score includes the same weighted repeat penalty as generation, so evaluation reflects repeated occurrences rather than only static recipe metrics."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/nutrition/plan_targets_test.go::TestTargetSearchDoesNotAddVarietyWhenNoPenaltyIsConfigured; api/internal/nutrition/plan_targets_test.go::TestTargetSearchAppliesConfiguredVarietyPenaltyToRepeatedMeals; api/internal/nutrition/plan_targets_test.go::TestTargetSearchAccumulatesPenaltyForEveryPriorOccurrence",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The bounded nutrition search does not use an implicit distinct-recipe tie-break when variety weight is zero; a configured repeat penalty applies across prior-day occurrences and within the day. Solver provenance identifies the weighted repeat-count search version."
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/planning/target_fit_test.go::TestSevenDayVeganProteinWindowReconcilesAfterReopen",
+          "phase": "integration",
+          "status": "implemented",
+          "notes": "On a seven-day vegan plan with required 90–100 g daily protein bounds, saved default priorities produce a reproducible draft, use three distinct recipes per day, reduce repeated recipe occurrences relative to effort-only ranking, and keep every day within its independently reconciled protein bounds. The same focused test independently sums all 15 tracked nutrient fields from pinned starter-food CSV rows for every selected day and compares known subtotals and completeness; source blanks remain incomplete."
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/planning/target_fit_test.go::TestSevenDayVeganSoyAllergyProfileKeepsEligibilityAfterReopen",
+          "phase": "integration",
+          "status": "implemented",
+          "notes": "A saved vegan profile with a soy allergy generates all 21 slots for a week; each pinned recipe has explicit soy-absent ingredient-scope evidence, and apply plus second-connection readback preserves the selected revisions. Informational targets for all 15 tracked nutrients are independently reconciled from pinned starter-food CSV rows before and after reopen, including source completeness, without imposing artificial dietary bounds."
+        },
+        {
+          "type": "test",
+          "ref": "api/handlers/planning/target_fit_test.go::TestGeneratePlanSearchesStarterMealsAndRechecksRequiredBoundsOnApply",
+          "phase": "integration",
+          "status": "implemented",
+          "notes": "The mounted planner returns the explicit target solver version, normalized scoring version, target/profile input references, and fixed candidate, beam, and time bounds. Timeout, infeasibility, and limited search remain distinct outcomes."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/planning/objective_test.go::TestFIX10PrioritiesRankCandidatesInTheWholeWeekGenerator",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "FIX-10's exact normalized A/B fixture ranks new salad first with Balanced (55/70/35) and familiar bowl first with Save more (100/40/20), both in RankCandidates and the actual Generate path. TestGenerateDraftIsIdenticalForSameSnapshotDespiteCandidateOrder also verifies stable occurrences, provenance, and evaluation when candidate input order changes. These unit tests do not prove a bounded search budget or timeout behavior."
         }
       ]
     },
@@ -97,9 +140,24 @@
       "validation": [
         {
           "type": "test",
+          "ref": "api/handlers/planning/target_fit_test.go::TestGeneratePlanSearchesStarterMealsAndRechecksRequiredBoundsOnApply",
           "phase": "unit",
-          "status": "planned",
-          "notes": "Planned: a forced timeout returns structured domain data with search status rather than an empty success or a generic server error (ACT-047)."
+          "status": "implemented",
+          "notes": "A forced mounted-handler timeout retains the validated base draft, reports required_conflict plus searchLimited=true and timed_out, and records solver version beam-search-v2-weighted-repeat-count, scoring version normalized-loss-v4-weighted-repetition, the profile and target-impact input references, and the 20-choice/24-beam/2-second limits. The unit search test separately confirms that a candidate verified before timeout remains the returned best partial choice, a timed-out search is not labeled infeasible, exhaustive final combinations can prove infeasibility, and beam-pruned combinations report bounded instead. PlanNutritionReview.test.tsx verifies deadline, bounded, and infeasible outcomes are distinguished in the UI."
+        },
+        {
+          "type": "test",
+          "ref": "api/internal/nutrition/plan_targets_test.go::TestTargetSearchDistinguishesConfirmedExcessFromMissingEvidence",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Covers best-so-far retention at timeout, uncertainty from missing evidence, exhaustive proof of infeasibility, and honest bounded status when beam pruning prevents proof."
+        },
+        {
+          "type": "test",
+          "ref": "ui/src/features/nutrition/PlanNutritionReview.test.tsx",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "The user-facing draft review distinguishes timed out, exhaustive infeasible, bounded, and incomplete evidence states without labeling a deadline as infeasibility."
         }
       ]
     },

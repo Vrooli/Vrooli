@@ -25,9 +25,16 @@
         {
           "type": "test",
           "phase": "unit",
-          "status": "planned",
-          "notes": "Tests that known on-hand stock remains available as recorded evidence when competing demand is larger, incompatible, or unknown. It does not cover canonical grouping, unit conversion, or package counts.",
+          "status": "implemented",
+          "notes": "Confirms recorded 100 g on-hand stock stays visible when competing reservations exceed it, use an incompatible unit, or have unknown quantity; available stock and resulting missing amounts remain zero or unknown as appropriate. Canonical grouping, unit conversion, and package counts are outside this test.",
           "ref": "api/internal/shopping/derive_test.go::TestEnrichKeepsOnHandWhenCompetingDemandExhaustsOrObscuresAvailability"
+        },
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "A planned preparation in the grocery summary links to the exact pinned recipe revision with its source date and slot, and returns to the same grocery date range without carrying the obsolete workspace query parameter. Recipe Detail can therefore load the matching plan occurrence and start cooking from the selected planned meal.",
+          "ref": "ui/src/features/groceries/ShoppingPreparations.test.tsx::[REQ:GROC-001] links a planned shopping meal to its pinned recipe and preserves the grocery return path"
         }
       ]
     },
@@ -48,8 +55,44 @@
         {
           "type": "test",
           "phase": "unit",
-          "status": "planned",
-          "notes": "Planned: replanning cannot delete a manual item, and an override retains its mismatch badge after the derived need changes (ACT-023)."
+          "status": "implemented",
+          "ref": "api/internal/cost/types_test.go::TestCalculateSeparatesAllocatedAndCheckoutCost",
+          "notes": "A 600 g shortage against a 400 g package calculates two packages, confirming upward rounding when the required quantity is not a whole package multiple."
+        },
+        {
+          "type": "test",
+          "phase": "integration",
+          "status": "implemented",
+          "ref": "api/handlers/planning/shopping_plan_change_test.go::TestShoppingPlanChangeMountedRetainsFulfillmentAndManualRows",
+          "notes": "After rice need rises from 150 g to 300 g with 150 g stock, the existing 100 g pickup remains attached, the 150 g shortage is visible, and 50 g remains unpicked. The same repeated replan preserves the manual dish soap item and an unrelated confirmed tofu purchase."
+        },
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "ui/src/features/groceries/GroceriesPage.test.tsx::shows the new shortage beside a retained pickup after the plan grows",
+          "notes": "Shop mode displays the retained 100 g pickup, current 150 g shortage, and 50 g still to pick up after the requirement grows, in both the remaining aisle row and Picked up section."
+        },
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "api/internal/shopping/sqlite_test.go::TestSQLitePurchaseReviewIsAtomicIdempotentAndDistinctFromHaveThis; ui/src/features/groceries/GroceriesPage.test.tsx::shows unknown facts and persists checklist-only state",
+          "notes": "Already-have evidence can be set and cleared independently of the checked shopping row. Both states produce no numeric stock events; UI toggling leaves the shopping check selected. Kitchen's existing stock editor is the path for numeric or estimated quantities."
+        },
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "ui/src/features/groceries/GroceriesPage.test.tsx::[REQ:GROC-006] separates review from the store checklist and remembers the chosen mode",
+          "notes": "Shop mode exposes the editable Have this assertion in row details; toggling it persists independently while the picked-up checkbox remains unchecked."
+        },
+        {
+          "type": "test",
+          "phase": "integration",
+          "status": "implemented",
+          "ref": "api/handlers/planning/shopping_plan_change_test.go::TestShoppingPlanChangeMountedRetainsFulfillmentAndManualRows; ui/src/features/groceries/GroceriesPage.test.tsx::[REQ:GROC-002] shows the new shortage beside a retained pickup after the plan grows",
+          "notes": "Pickup records retain the planned ingredient need and unit. After need grows from 150 g to 300 g, the persisted 100 g pickup remains attached and is marked as set against the prior plan; the UI shows a localized warning while preserving the 50 g current remainder. A stock-only change does not trigger the mismatch, the baseline survives portable shopping-state restore, and reapplying the schema to a legacy database keeps old pickups readable without inventing a baseline."
         }
       ]
     },
@@ -70,9 +113,16 @@
         {
           "type": "test",
           "phase": "unit",
-          "status": "planned",
-          "notes": "The state reducer applies a repeated purchase once and rejects changed payload reuse; recomputing the projection from a persisted event ledger is not covered.",
+          "status": "implemented",
+          "notes": "The state reducer applies a repeated purchase once and rejects changed payload reuse.",
           "ref": "api/internal/inventory/types_test.go::TestInventoryRetryIsIdempotentAndPayloadReuseConflicts"
+        },
+        {
+          "type": "test",
+          "phase": "integration",
+          "status": "implemented",
+          "notes": "A file-backed SQLite ledger containing an assertion, purchase, preparation debit, and waste event is closed and reopened through a new repository; projecting the reloaded events reproduces the 550 g balance.",
+          "ref": "api/internal/inventory/sqlite_test.go::TestRawStockProjectionRebuildsFromPersistedLedgerAfterDatabaseReopen"
         }
       ]
     },
@@ -93,9 +143,23 @@
         {
           "type": "test",
           "phase": "unit",
-          "status": "planned",
-          "notes": "Preparation consumes raw ingredients once and subsequent portions reduce the prepared batch. Future reservation handling and cancellation are not covered.",
-          "ref": "api/internal/inventory/types_test.go::TestPreparationConsumesRawOnceAndPortionsConsumeBatch"
+          "status": "implemented",
+          "notes": "Preparation consumption is covered separately. Enrich sums competing demand and recalculates availability after reservation cancellation while preserving recorded stock. Planner-level replacement/replan acceptance remains open.",
+          "ref": "api/internal/shopping/derive_test.go::TestEnrichAddsMultipleReservationsAndCancellationReleasesThem"
+        },
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Selected-date projection reserves multiple upcoming meals and releases each reservation when that occurrence is removed from the effective plan. Planner-generation replan acceptance remains open.",
+          "ref": "api/internal/shopping/demand_projection_test.go::TestProjectDemandReservesOtherUpcomingMealsBeforePricingTheSelectedScope"
+        },
+        {
+          "type": "test",
+          "phase": "integration",
+          "status": "implemented",
+          "notes": "Mounted planning handler acceptance covers a prior plan outside the target window, a competing future reservation, budget-aware generation, rejection without apply, three same-window replans without apparent stock depletion, idempotent apply, unchanged stock ledger, aggregate window demand, and stale apply rejection after measured preparation. Focused test passes.",
+          "ref": "api/handlers/planning/replan_stock_test.go::TestSameWindowReplanRetainsCompetingStockReservation"
         }
       ]
     },
@@ -123,14 +187,16 @@
         {
           "type": "test",
           "phase": "unit",
-          "status": "planned",
-          "notes": "Planned: checking a row creates no payment, stock, or intake event (AT-031); Have some rice subtracts no invented grams (AT-036)."
+          "status": "implemented",
+          "notes": "Groceries UI keeps checklist and Have-this actions separate, including toggling Have this off while leaving the checklist selected. The handler route verifies repeated picked-up checks add no inventory event; the repository test verifies Have this can be set and cleared without inventing stock; the mounted route preview preserves unknown stock and unchanged need.",
+          "ref": "ui/src/features/groceries/GroceriesPage.test.tsx::shows unknown facts and persists checklist-only state; api/handlers/planning/connect_handler_test.go::TestNoochConnectRoutesWorkWithoutIdentity; api/internal/shopping/sqlite_test.go::TestSQLitePurchaseReviewIsAtomicIdempotentAndDistinctFromHaveThis"
         },
         {
           "type": "test",
           "phase": "integration",
-          "status": "planned",
-          "notes": "Planned: confirming a partial purchase twice through a retry applies the actual quantity once and leaves the remainder visible (AT-032, ACT-025)."
+          "status": "implemented",
+          "notes": "Mounted route acceptance confirms a partial purchase twice with the same review ID, records one actual-quantity purchase event, leaves remaining need visible, and records no intake.",
+          "ref": "api/handlers/planning/connect_handler_test.go::TestNoochConnectRoutesWorkWithoutIdentity"
         },
         {
           "type": "test",
@@ -141,9 +207,9 @@
         {
           "type": "test",
           "phase": "unit",
-          "status": "planned",
+          "status": "implemented",
           "ref": "api/internal/shopping/recovery_test.go::[REQ:GROC-005] TestPurchaseHistoryPaginatesReceiptsWithMatchingStockSnapshot",
-          "notes": "Tests persisted receipt history paging in 12-row pages, non-repeating continuation, and stock read from the matching workspace snapshot. It does not test shopping checkboxes, payment, or the full UI journey."
+          "notes": "Tests persisted receipt history paging in 12-row pages, non-repeating continuation, and stock read from the matching workspace snapshot. Does not establish shopping checkbox or full UI journey behavior."
         }
       ]
     },
@@ -165,15 +231,16 @@
         {
           "type": "test",
           "phase": "unit",
-          "status": "planned",
-          "notes": "The UI switches between Review and Shop, stores the selected mode, keeps checklisting separate from purchase confirmation, and moves focus to Undo. Reload persistence and phone/desktop coverage are not asserted.",
+      "status": "implemented",
+      "notes": "The desktop UI switches between Review and Shop, keeps checklisting separate from purchase confirmation, and moves focus to Undo after a pickup.",
           "ref": "ui/src/features/groceries/GroceriesPage.test.tsx::separates review from the store checklist and remembers the chosen mode"
         },
         {
           "type": "test",
-          "phase": "integration",
-          "status": "planned",
-          "notes": "Planned: the chosen mode persists across reload on both a desktop and a phone viewport (R14.1)."
+      "phase": "unit",
+      "status": "implemented",
+      "notes": "After choosing Shop on a desktop viewport, unmounting and remounting at a phone breakpoint restores Shop from local storage with the correct selected mode control. This verifies persisted mode state and responsive breakpoint wiring, not a full browser visual comparison.",
+      "ref": "ui/src/features/groceries/GroceriesPage.test.tsx::[REQ:GROC-006] restores Shop after reload at a phone viewport"
         }
       ]
     },
@@ -195,9 +262,37 @@
         {
           "type": "test",
           "phase": "unit",
-          "status": "planned",
-          "notes": "The domain diff surfaces an increased need for an existing ingredient. Preservation of manual items, completed purchases, and revision-checked application are not asserted.",
+      "status": "implemented",
+      "notes": "The existing addition calculation reports only the incremental amount when an ingredient need increases. Broader Added/Changed/No longer needed presentation and plan-change preservation are linked in the validations below.",
           "ref": "api/internal/shopping/derive_test.go::TestDiffIncludesChangedNeedForAnExistingIngredient"
+    },
+    {
+      "type": "test",
+      "phase": "unit",
+      "status": "implemented",
+      "notes": "The demand-only diff reports Added, Increased, Decreased, and Removed rows, ignores manual items, sorts deterministically, and suppresses incomplete or unknown ingredient claims.",
+      "ref": "api/internal/shopping/plan_changes_test.go::TestPlanDemandChangesReportsAddedIncreasedDecreasedAndRemovedRows; api/internal/shopping/plan_changes_test.go::TestPlanDemandChangesSuppressesIncompleteRecipeDemand"
+    },
+    {
+      "type": "test",
+      "phase": "integration",
+      "status": "implemented",
+      "notes": "After rice demand grows from 150 g to 300 g, the mounted preview reports the 150 g increase and preserves the 100 g pickup, manual dish soap, and confirmed tofu receipt. The larger need does not replace prior fulfillment.",
+      "ref": "api/handlers/planning/shopping_plan_change_test.go::TestShoppingPlanChangeMountedRetainsFulfillmentAndManualRows"
+    },
+    {
+      "type": "test",
+      "phase": "integration",
+      "status": "implemented",
+      "notes": "The mounted shopping-plan journey submits a quantity-three proposal against the earlier plan revision after quantity two was already applied; the server rejects it as an aborted stale update, and the subsequent preview still reports the current 300 g demand with prior fulfillment intact.",
+      "ref": "api/handlers/planning/shopping_plan_change_test.go::TestShoppingPlanChangeMountedRetainsFulfillmentAndManualRows"
+    },
+    {
+      "type": "test",
+      "phase": "unit",
+      "status": "implemented",
+      "notes": "Reviewable UI summary shows added, increased, decreased, and no-longer-needed demand with before/after quantities in expandable details.",
+      "ref": "ui/src/features/groceries/ShoppingPlanChange.test.tsx::[REQ:GROC-007] shows increased, reduced, added, and no-longer-needed plan demand"
         }
       ]
     },

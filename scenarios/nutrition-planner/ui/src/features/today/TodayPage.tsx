@@ -19,6 +19,7 @@ import { PlanNutritionReview } from "../nutrition/PlanNutritionReview";
 import { useCoverage } from "../nutrition/useCoverage";
 import { listCatalogRevisions, type CatalogRevision } from "../../api/catalog";
 import { getRecipe } from "../../api/recipes";
+import { getProfile } from "../../api/profile";
 import { ensureWorkspace } from "../../api/workspace";
 import { listSupplementSchedules, scheduleAppliesOnLocalDate, type SupplementSchedule } from "../../api/supplement";
 import { useDialogFocusTrap } from "../../lib/useDialogFocusTrap";
@@ -30,6 +31,7 @@ import { scheduledSupplementNutrients } from "../../lib/supplementNutrition";
 import { MealMediaFrame } from "../media/mealMedia";
 import { PrepImpact } from "../week/WeekPrep";
 import { ActualDraftReview } from "../offline/ActualDraftReview";
+import { CookingRecovery } from "./CookingRecovery";
 import { connectionFailed, isOnline, normalizeQuantity, useActualDrafts, type PortionDraft } from "../offline/actualDrafts";
 import { recordedPortion, summarizePortionDraft, validatePortionDraft } from "../offline/revalidateActualDrafts";
 import { savedPlanFindingStatusKey, savedPlanReasonText } from "../onboarding/savedPlanLabels";
@@ -280,13 +282,25 @@ export function TodayPage() {
 
   useEffect(() => {
     let mounted = true;
-    void ensureWorkspace().then((workspace) => {
+    void ensureWorkspace().then(async (workspace) => {
       if (!mounted) return;
       setWorkspaceId(workspace.id);
       const range = { workspaceId: workspace.id, fromDate: todayLocal, toDate: todayLocal };
-      return dayRetry ? getPlan(range, { fresh: true }) : getPlan(range);
-    }).then((result) => {
-      if (!mounted || !result) return;
+      const [result, profile] = await Promise.all([
+        dayRetry ? getPlan(range, { fresh: true }) : getPlan(range),
+        getProfile(workspace.id).catch((reason: unknown) => {
+          if (reason instanceof ConnectError && reason.code === Code.NotFound) return undefined;
+          throw reason;
+        }),
+      ]);
+      return { result, profile };
+    }).then((loaded) => {
+      if (!mounted || !loaded) return;
+      const { result, profile } = loaded;
+      if (!result.hasPlan && !profile) {
+        void navigate("/setup", { replace: true });
+        return;
+      }
       setDraft(result.draft);
       setSavedDraft(result.draft);
       setLatestSwapUndoId(result.latestUndo?.id);
@@ -299,7 +313,7 @@ export function TodayPage() {
       if (mounted) { setError(todayError(err, strings.today.errors.loadPlan)); setState("error"); }
     });
     return () => { mounted = false; };
-  }, [dayRetry, todayLocal]);
+  }, [dayRetry, navigate, todayLocal]);
 
   useEffect(() => {
     if (dayRetry && state === "ready" && document.activeElement === todayHeading.current) {
@@ -563,6 +577,7 @@ export function TodayPage() {
         <p>{t(strings.today.day.dateLabel, { date: formatTodayDate(todayLocal) })}</p>
         <h1 id="today-heading" ref={todayHeading} tabIndex={-1}>{t(strings.today.day.heading)}</h1>
       </header>
+      <CookingRecovery />
       {state === "loading" && <p role="status" className="rounded border border-app-border bg-app-surface p-5 text-app-muted-foreground">{t(strings.today.day.loading)}</p>}
       {state === "error" && <div className="space-y-3 rounded border border-app-danger bg-app-surface-muted p-5">
         <p role="alert" className="text-app-danger">{error}</p>

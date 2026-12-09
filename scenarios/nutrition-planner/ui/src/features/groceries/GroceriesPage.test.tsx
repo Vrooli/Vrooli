@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../test-utils";
 import { requireArrayItem } from "../../test-utils/assertions";
@@ -112,6 +112,10 @@ describe("GroceriesPage", () => {
     expect(screen.getByRole("heading", { name: "Shopping list" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "beans" })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Picked up" })).toBeInTheDocument();
+    await userEvent.click(screen.getAllByText(i18n.t(strings.groceries.details))[0]!);
+    await userEvent.click(screen.getByRole("checkbox", { name: "Have this rice" }));
+    expect(setShoppingHaveThis).toHaveBeenCalledWith({ workspaceId: "w1", lineKey: "ingredient:rice", haveThis: true });
+    expect(screen.getByRole("checkbox", { name: "Check rice" })).not.toBeChecked();
     await userEvent.click(screen.getByRole("checkbox", { name: "Check rice" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Undo pickup of rice" })).toHaveFocus());
     expect(screen.queryByRole("button", { name: "Confirm and record purchase" })).not.toBeInTheDocument();
@@ -121,6 +125,37 @@ describe("GroceriesPage", () => {
     expect(screen.getByRole("button", { name: "Confirm and record purchase" })).toBeInTheDocument();
     expect(localStorage.getItem("nutrition-planner.groceries.mode")).toBe("review");
     expect(screen.getByRole("heading", { name: "Confirm purchases" })).toHaveFocus();
+  });
+  it("[REQ:GROC-006] restores Shop after reload at a phone viewport", async () => {
+    getShoppingPreview.mockResolvedValue({ revision: 1n, lines: [
+      { key: "ingredient:rice", label: "rice", need: "300 g", stock: "unknown", missing: "300 g", packageCount: "unknown", price: "unknown", sourceRecipeIds: [], checked: false, haveThis: false },
+    ] });
+    const originalMatchMedia = window.matchMedia.bind(window);
+    const viewport = vi.spyOn(window, "matchMedia").mockImplementation((query) => {
+      const result = originalMatchMedia(query);
+      if (query === "(max-width: 767px)") Object.defineProperty(result, "matches", { configurable: true, value: false });
+      return result;
+    });
+    try {
+      renderWithProviders(<GroceriesPage />);
+      await screen.findByRole("heading", { name: "Review what you need" });
+      await userEvent.click(screen.getByRole("button", { name: "Shop" }));
+      expect(await screen.findByRole("heading", { name: "Shopping list" })).toBeVisible();
+      expect(localStorage.getItem("nutrition-planner.groceries.mode")).toBe("shop");
+
+      cleanup();
+      viewport.mockImplementation((query) => {
+        const result = originalMatchMedia(query);
+        if (query === "(max-width: 767px)") Object.defineProperty(result, "matches", { configurable: true, value: true });
+        return result;
+      });
+      renderWithProviders(<GroceriesPage />);
+      expect(await screen.findByRole("heading", { name: "Shopping list" })).toBeVisible();
+      expect(screen.getByRole("button", { name: "Review" })).toHaveAttribute("aria-pressed", "false");
+      expect(screen.getByRole("button", { name: "Shop" })).toHaveAttribute("aria-pressed", "true");
+    } finally {
+      viewport.mockRestore();
+    }
   });
   it("retains the URL week scope on reload and requests groceries for that exact range", async () => {
     getShoppingPreview.mockResolvedValue({ revision: 5n, lines: [{ key: "ingredient:rice", label: "rice", need: "100 g", stock: "120 g", availableStock: "80 g", missing: "20 g", packageCount: "unknown", price: "unknown", sourceRecipeIds: ["target-recipe"], checked: false, haveThis: false }] });
@@ -162,6 +197,10 @@ describe("GroceriesPage", () => {
     expect(setShoppingChecked).toHaveBeenCalledWith({ workspaceId: "w1", lineKey: "ingredient:rice", checked: true });
     await userEvent.click(screen.getByRole("checkbox", { name: "Have this rice" }));
     expect(setShoppingHaveThis).toHaveBeenCalledWith({ workspaceId: "w1", lineKey: "ingredient:rice", haveThis: true });
+    expect(screen.getByRole("checkbox", { name: "Check rice" })).toBeChecked();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Have this rice" }));
+    expect(setShoppingHaveThis).toHaveBeenLastCalledWith({ workspaceId: "w1", lineKey: "ingredient:rice", haveThis: false });
+    expect(screen.getByRole("checkbox", { name: "Check rice" })).toBeChecked();
   });
   it("keeps the line unchanged when checklist persistence fails", async () => {
     getShoppingPreview.mockResolvedValue({ revision: 1n, lines: [{ key: "ingredient:rice", label: "rice", need: "unknown", stock: "unknown", missing: "unknown", packageCount: "unknown", price: "unknown", sourceRecipeIds: [], checked: false }] });
@@ -694,7 +733,7 @@ describe("GroceriesPage", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Set picked-up amount for Firm tofu" }));
     await userEvent.type(screen.getByRole("textbox", { name: "Picked-up amount for Firm tofu" }), "400");
     await userEvent.click(screen.getByRole("button", { name: "Save pickup" }));
-    expect(await screen.findByText(i18n.t(strings.pickup.remaining, { quantity: "300 g" }))).toBeInTheDocument();
+    expect(await screen.findAllByText(i18n.t(strings.pickup.remaining, { quantity: "300 g" }))).toHaveLength(2);
     expect(screen.getByText(i18n.t(strings.pickup.queuedAmount, { quantity: "400 g" }))).toBeInTheDocument();
     expect(screen.getByText(/100 g on hand/)).toBeInTheDocument();
     expect(setShoppingChecked).not.toHaveBeenCalled();
@@ -709,6 +748,23 @@ describe("GroceriesPage", () => {
       lineKey: line.key, itemId: "tofu", amount: "400", unit: "g", price: "", omitted: false,
       pickupId: setShoppingPickup.mock.calls[0]?.[0].pickupId,
     }] }));
+  });
+
+  it("[REQ:GROC-002] shows the new shortage beside a retained pickup after the plan grows", async () => {
+    localStorage.setItem("nutrition-planner.groceries.mode", "shop");
+    getShoppingPreview.mockResolvedValue({ revision: 2n, lines: [{
+      key: "ingredient:rice", label: "Rice", need: "300 g", stock: "150 g", missing: "150 g",
+      pickupAmount: "150", pickupUnit: "g", remainingToPickUp: "50 g", packageCount: "unknown", price: "unknown",
+      sourceRecipeIds: ["rice-bowl"], checked: true, haveThis: false,
+      pickupMismatch: true, pickup: { id: "rice-partial-pickup", amount: "100", unit: "g", stockCompatible: true, plannedNeed: "150", plannedUnit: "g" },
+    }] });
+
+    renderWithProviders(<GroceriesPage />);
+
+    expect(await screen.findByText(i18n.t(strings.pickup.queuedAmount, { quantity: "100 g" }))).toBeVisible();
+    expect(screen.getAllByText(i18n.t(strings.pickup.remaining, { quantity: "50 g" }))).toHaveLength(2);
+    expect(screen.getAllByText(i18n.t(strings.pickup.stockShortage, { quantity: "150 g" }))).toHaveLength(2);
+    expect(screen.getAllByText(i18n.t(strings.pickup.planChanged))).toHaveLength(2);
   });
 
   it("returns a legacy draft without a current pickup to Shop instead of enabling another confirmation", async () => {

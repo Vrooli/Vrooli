@@ -17,7 +17,7 @@ import (
 )
 
 func Module(db *database.RoutedDB, clock schedule.Clock, recipes recipe.Service, workspaces workspace.Service, logger *log.Logger) module.Module {
-	service := NewConnectHandler(cooking.NewSQLiteRepository(db), recipes, workspaces, logger)
+	service := NewConnectHandler(cooking.NewSQLiteRepository(db), recipes, workspaces, logger, clock)
 	service.profiles = profile.NewService(profile.NewSQLiteRepository(db, clock))
 	path, handler := connect.NewCookingServiceHandler(service)
 	return module.Module{Name: "cooking", Mount: func(r *mux.Router) { connectx.RegisterServices(r, connectx.ServiceMount{Path: path, Handler: handler}) }, Endpoints: Endpoints}

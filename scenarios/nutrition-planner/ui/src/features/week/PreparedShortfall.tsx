@@ -72,8 +72,7 @@ export function PreparedShortfall({ workspaceId, fromDate, toDate, draft, disabl
   useEffect(() => {
     if (followsCook && groups.length && !focused.current) {
       focused.current = true;
-      panel.current?.focus({ preventScroll: true });
-      panel.current?.scrollIntoView({ block: "nearest" });
+      panel.current?.focus();
     }
     if (!followsCook) focused.current = false;
   }, [followsCook, groups.length]);

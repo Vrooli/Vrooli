@@ -343,10 +343,10 @@
 .week-board .week-meal-card,
 .week-board .week-no-occurrence {
   display: grid;
-  grid-template-columns: 42px minmax(0, 1fr);
+  grid-template-columns: 64px minmax(0, 1fr);
   align-items: center;
   gap: 0 var(--space-2xs);
-  min-block-size: 72px;
+  min-block-size: 84px;
   block-size: auto;
   padding: var(--space-2xs);
   border: 0;
@@ -362,7 +362,8 @@
 
 .week-board .week-meal-art {
   min-block-size: 0;
-  block-size: 42px;
+  block-size: 64px;
+  border-radius: 8px;
 }
 
 .week-board .week-meal-copy {

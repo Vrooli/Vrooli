@@ -3,10 +3,10 @@ package profile
 import "strings"
 
 const CurrentPresetVersion int64 = 1
-const DefaultPreset = "everything"
+const DefaultPreset = "vegan"
 
 var presetRules = map[string][]string{
-	DefaultPreset: {}, "vegan": {"animal_products", "milk", "eggs", "meat", "fish", "shellfish"},
+	"everything": {}, "vegan": {"animal_products", "milk", "eggs", "meat", "fish", "shellfish"},
 	"vegetarian": {"meat", "fish", "shellfish"}, "pescatarian": {"meat"},
 	"plant-forward": {"red_meat"}, "my-own-way": {},
 }

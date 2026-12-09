@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -12,6 +13,9 @@ import (
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/require"
 	"github.com/vrooli/api-core/boottest"
+	"github.com/vrooli/api-core/database"
+	"github.com/vrooli/vrooli/packages/proto/gen/go/dev-routing/v1/routing"
+	"github.com/vrooli/vrooli/packages/proto/gen/go/dev-routing/v1/routing/routing_v1connect"
 	catalogv1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/catalog"
 	"github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/catalog/catalog_v1connect"
 	cookv1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/cooking"
@@ -32,10 +36,11 @@ import (
 	"github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/workspace/workspace_v1connect"
 	"google.golang.org/protobuf/proto"
 
+	"nutrition-planner/internal/modules"
 	"nutrition-planner/internal/planning"
 )
 
-// [REQ:PLAN-003] [REQ:GROC-005] [REQ:COOK-006] [REQ:NUT-005] [REQ:PORT-002] [REQ:PORT-006]
+// [REQ:PLAN-003] [REQ:GROC-005] [REQ:COOK-001] [REQ:COOK-006] [REQ:NUT-005] [REQ:PORT-002] [REQ:PORT-006]
 // This journey crosses the real scenario routes against one disposable database.
 func TestMountedMealJourneyReconcilesPlanStockAndIntake(t *testing.T) {
 	boottest.Run(t, boottest.Config{
@@ -43,6 +48,29 @@ func TestMountedMealJourneyReconcilesPlanStockAndIntake(t *testing.T) {
 		Variant: "meal-journey",
 		Env:     []string{"TZ=UTC", "NUTRITION_FDC_API_KEY=", "AI_GATEWAY_URL=", "PERSONAL_PLANNER_UI_URL="},
 		AfterHealthy: func(ctx context.Context, baseURL string) error {
+			leaseID := "meal-journey"
+			leaseDBPath := filepath.Join(t.TempDir(), "meal-journey.sqlite")
+			leaseDB, err := database.Open(ctx, database.Config{Driver: database.DriverSQLite, Scenario: "nutrition-planner", DSN: leaseDBPath, MaxOpenConns: 1, MaxIdleConns: 1})
+			if err != nil {
+				return fmt.Errorf("open routed journey database: %w", err)
+			}
+			if err := modules.InitializeDatabase(ctx, leaseDB); err != nil {
+				_ = leaseDB.Close()
+				return fmt.Errorf("initialize routed journey database: %w", err)
+			}
+			if err := leaseDB.Close(); err != nil {
+				return fmt.Errorf("close routed journey database: %w", err)
+			}
+			routingClient := routing_v1connect.NewRoutingServiceClient(http.DefaultClient, baseURL)
+			if _, err := routingClient.InstallTestPool(ctx, connect.NewRequest(&routing_v1.InstallTestPoolRequest{Dsn: leaseDBPath, LeaseId: leaseID, EmptyConfig: true})); err != nil {
+				return fmt.Errorf("install routed journey lease: %w", err)
+			}
+			defer func() {
+				_, clearErr := routingClient.ClearTestPool(context.WithoutCancel(ctx), connect.NewRequest(&routing_v1.ClearTestPoolRequest{LeaseId: leaseID}))
+				if clearErr != nil {
+					t.Errorf("clear routed journey lease: %v", clearErr)
+				}
+			}()
 			verifyMealJourney(t, ctx, baseURL)
 			return nil
 		},
@@ -77,7 +105,9 @@ func verifyMealJourney(t *testing.T, ctx context.Context, baseURL string) {
 		WorkspaceId: home, Appliances: []string{"stove"}, Cookware: []string{"saucepan"}, Tools: []string{"spatula"},
 		KitchenDevices: devices, ReplaceKitchenDevices: true,
 	}).Profile
-	require.Equal(t, "everything", profile.Preset)
+	require.Equal(t, "vegan", profile.Preset)
+	require.Contains(t, profile.ActiveRules, "fish")
+	require.Contains(t, profile.ActiveRules, "milk")
 	food := journeyCall(t, ctx, catalog.CreateRevision, &catalogv1.CreateRevisionRequest{
 		WorkspaceId: home, Name: "Firm tofu", ConceptId: "firm-tofu", ServingQuantity: "100", ServingUnit: "g",
 		SourceType: "manual", SourceRef: "Synthetic package evidence for the meal journey",
@@ -149,6 +179,25 @@ func verifyMealJourney(t *testing.T, ctx context.Context, baseURL string) {
 	session := journeyCall(t, ctx, cooking.StartSession, &cookv1.StartSessionRequest{
 		WorkspaceId: home, SessionId: sessionID, RecipeId: meal.Id, RecipeRevision: meal.Revision, MethodId: method.Id, Scale: "4",
 	}).Session
+	updatedMethod := proto.Clone(meal.Methods[0]).(*recipev1.RecipeMethod)
+	updatedMethod.Name = "Updated stovetop"
+	updatedMethod.Steps[0].Instruction = "Use the newer preparation for future cooks."
+	updated := journeyCall(t, ctx, recipes.UpdateRecipe, &recipev1.UpdateRecipeRequest{
+		WorkspaceId: home, Id: meal.Id, ExpectedRevision: meal.Revision, Name: "Updated sesame tofu fixture",
+		Notes: meal.Notes, SourceUrl: meal.SourceUrl, SourceType: meal.SourceType, OriginalText: meal.OriginalText,
+		Methods: []*recipev1.RecipeMethod{updatedMethod}, Groups: meal.Groups, RequiredAppliances: meal.RequiredAppliances,
+		AllergenEvidence: meal.AllergenEvidence, CanonicalYield: meal.CanonicalYield, ServingUnit: meal.ServingUnit,
+		Ingredients: meal.Ingredients, MealSlots: &recipev1.MealSlotSelection{Values: meal.MealSlots},
+	}).Recipe
+	require.Equal(t, meal.Revision+1, updated.Revision)
+	oldRevision := journeyCall(t, ctx, recipes.GetRecipeRevision, &recipev1.GetRecipeRevisionRequest{WorkspaceId: home, Id: meal.Id, Revision: session.RecipeRevision}).Recipe
+	require.Equal(t, "Sesame tofu fixture", oldRevision.Name)
+	require.Equal(t, "Brown the measured tofu on the stove.", oldRevision.Methods[0].Steps[0].Instruction)
+	newRevision := journeyCall(t, ctx, recipes.GetRecipeRevision, &recipev1.GetRecipeRevisionRequest{WorkspaceId: home, Id: meal.Id, Revision: updated.Revision}).Recipe
+	require.Equal(t, "Updated sesame tofu fixture", newRevision.Name)
+	require.Equal(t, "Use the newer preparation for future cooks.", newRevision.Methods[0].Steps[0].Instruction)
+	reopenedSession := journeyCall(t, ctx, cooking.GetSession, &cookv1.GetSessionRequest{WorkspaceId: home, SessionId: session.Id}).Session
+	require.Equal(t, meal.Revision, reopenedSession.RecipeRevision, "the active cook stays pinned after a persisted recipe edit")
 	finished := journeyCall(t, ctx, cooking.SaveSession, &cookv1.SaveSessionRequest{
 		WorkspaceId: home, SessionId: session.Id, EventId: "finish-once", ExpectedVersion: session.Version,
 		CompletedSteps: []string{"brown"}, Finish: true, ActualYield: "3", YieldUnit: "serving",

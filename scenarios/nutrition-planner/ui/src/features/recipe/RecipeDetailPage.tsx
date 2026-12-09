@@ -7,7 +7,7 @@ import type { Recipe, RecipeMethod } from "@vrooli/proto-types/nutrition-planner
 import { strings } from "../../consts/strings";
 import { selectors } from "../../consts/selectors";
 import { useTranslation } from "../../i18n";
-import { isPlannedCookSession, plannedCookSessionID } from "../../lib/prepLinks";
+import { isPlannedCookSession, plannedCookSessionID, plannedCookSessionSource } from "../../lib/prepLinks";
 import { ensureWorkspace } from "../../api/workspace";
 import { applyPlan, getPlan, previewMealPortions } from "../../api/planning";
 import { getRecipeRevision, setRecipeFavorite } from "../../api/recipes";
@@ -75,7 +75,7 @@ export function RecipeDetailPage() {
 
 function RecipeDetail() {
   const { id = "", revision = "" } = useParams();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [query] = useSearchParams();
   const requestedMethod = query.get("method");
   const requestedYield = query.get("yield") ?? "";
@@ -210,8 +210,7 @@ function RecipeDetail() {
   useEffect(() => {
     if (view === "read" && focusStep.current !== undefined) {
       const heading = headings.current.get(focusStep.current);
-      heading?.focus({ preventScroll: true });
-      if (heading && typeof heading.scrollIntoView === "function") heading.scrollIntoView({ block: "nearest" });
+      heading?.focus();
       focusStep.current = undefined;
     }
   }, [view]);
@@ -223,13 +222,25 @@ function RecipeDetail() {
   </section>;
 
   const pinned = recipe;
-  const resumable = sessions.find((session) => session.status === "active" && session.recipeId === id && session.recipeRevision === pinned.revision && session.methodId === method?.id && (!hasYield || Number(session.scale) === Number(displayYield)) && (hasPlannedSource ? isPlannedCookSession(session.id, sourceDate, sourceSlot) : !session.id.startsWith("planned.")));
+  const resumable = sessions.find((session) => (session.status === "active" || session.status === "paused") && session.recipeId === id && session.recipeRevision === pinned.revision && session.methodId === method?.id && (!hasYield || Number(session.scale) === Number(displayYield)) && (hasPlannedSource ? isPlannedCookSession(session.id, sourceDate, sourceSlot) : !session.id.startsWith("planned.")));
+  const earlierCookingSessions = sessions.filter((session) => (session.status === "active" || session.status === "paused")
+    && session.recipeId === id && session.recipeRevision !== pinned.revision);
+  const sessionHistory = sessions.filter((session) => session.recipeId === id && (session.status === "finished" || session.status === "abandoned"));
   const cookQuery = new URLSearchParams(returnPath === "/meals" ? {} : { return: returnPath });
   if (hasPlannedSource) {
     cookQuery.set("sourceDate", sourceDate);
     cookQuery.set("sourceSlot", sourceSlot);
   }
   const cookPath = (sessionId: string) => `/cook/${encodeURIComponent(sessionId)}${cookQuery.size ? `?${cookQuery}` : ""}`;
+  function earlierSessionRecipePath(session: CookingSession) {
+    const params = new URLSearchParams({ method: session.methodId, yield: session.scale, return: returnPath });
+    const source = plannedCookSessionSource(session.id);
+    if (source) {
+      params.set("sourceDate", source.date);
+      params.set("sourceSlot", source.slot);
+    }
+    return `/recipes/${encodeURIComponent(session.recipeId)}/revisions/${session.recipeRevision}?${params}`;
+  }
   const timing = methodTiming(graph);
   const initialDisplayYield = isValidYield(requestedYield) ? requestedYield : canonicalYield;
   const readyToEat = method?.preparationMode === "ready_to_eat";
@@ -249,12 +260,25 @@ function RecipeDetail() {
     document.getElementById(`recipe-tab-${next.id}`)?.focus();
   }
 
-  async function startCooking() {
+  async function startCooking(startAnother = false) {
     if (!method || !validYield || overCapacity) return;
     setStarting(true); setError("");
     try {
-      const session = await startCookingSession({ workspaceId, sessionId: hasPlannedSource ? plannedCookSessionID(sourceDate, sourceSlot) : crypto.randomUUID(), recipeId: pinned.id, recipeRevision: pinned.revision, methodId: method.id, scale: displayYield || "1" });
+      const plannedID = hasPlannedSource ? plannedCookSessionID(sourceDate, sourceSlot) : "";
+      const sessionId = hasPlannedSource && !startAnother && !sessions.some((existing) => existing.id === plannedID) ? plannedID : crypto.randomUUID();
+      const session = await startCookingSession({ workspaceId, sessionId, recipeId: pinned.id, recipeRevision: pinned.revision, methodId: method.id, scale: displayYield || "1" });
       await navigate(cookPath(session.id), { state: session.version === 1n ? { newCookingSessionId: session.id } : undefined });
+    } catch (reason: unknown) { setError(reason instanceof Error ? reason.message : t(strings.recipe.startError)); }
+    finally { setStarting(false); }
+  }
+
+  async function resumeCooking() {
+    if (!resumable || starting) return;
+    setStarting(true); setError("");
+    try {
+      const session = await startCookingSession({ workspaceId, sessionId: resumable.id, recipeId: resumable.recipeId,
+        recipeRevision: resumable.recipeRevision, methodId: resumable.methodId, scale: resumable.scale });
+      await navigate(cookPath(session.id));
     } catch (reason: unknown) { setError(reason instanceof Error ? reason.message : t(strings.recipe.startError)); }
     finally { setStarting(false); }
   }
@@ -315,7 +339,8 @@ function RecipeDetail() {
 
   const actions = <div className="recipe-actions">
     {resumable
-      ? <Link className="recipe-control recipe-primary" to={cookPath(resumable.id)}><ChefHat size={17} aria-hidden /> {t(strings.recipe.resumeCook)}</Link>
+      ? <><button type="button" className="recipe-control recipe-primary" disabled={starting} onClick={() => void resumeCooking()}><ChefHat size={17} aria-hidden /> {t(strings.recipe.resumeCook)}</button>
+        <button type="button" className="recipe-control" disabled={!method || readyToEat || starting || !validYield || overCapacity} onClick={() => void startCooking(true)}>{starting ? t(strings.recipe.startingCook) : t(strings.recipe.startAnotherCook)}</button></>
       : <button type="button" className="recipe-control recipe-primary" disabled={!method || readyToEat || starting || !validYield || overCapacity} onClick={() => void startCooking()}><ChefHat size={17} aria-hidden /> {starting ? t(strings.recipe.startingCook) : t(strings.recipe.startCook)}</button>}
     {readingView && hasPlannedSource && <button type="button" className="recipe-control recipe-plan-action" onClick={reviewScale} disabled={planBusy}>{t(strings.recipe.applyToMeal)}</button>}
     {readingView && <button type="button" className="recipe-control recipe-favorite" aria-pressed={pinned.favorite} disabled={favorite.isPending} onClick={() => favorite.mutate(pinned)}>
@@ -372,6 +397,25 @@ function RecipeDetail() {
       {readingView && actions}
     </header>
     {!mapView && (error || favorite.isError) && <p role="alert" className="recipe-warning">{error || t(strings.recipe.favoriteError)}</p>}
+    {earlierCookingSessions.length > 0 && <section className="recipe-panel" aria-labelledby="recipe-earlier-cooks-title">
+      <h2 id="recipe-earlier-cooks-title">{t(strings.recipe.earlierCooksTitle)}</h2>
+      <ul>{earlierCookingSessions.map((item) => <li key={item.id}>
+        <span>{t(item.status === "paused" ? strings.recipe.earlierCookPaused : strings.recipe.earlierCookActive, { revision: item.recipeRevision.toString() })}</span>
+        <Link to={earlierSessionRecipePath(item)}>{t(strings.recipe.openEarlierCook, { revision: item.recipeRevision.toString() })}</Link>
+      </li>)}</ul>
+    </section>}
+    {sessionHistory.length > 0 && <section className="recipe-panel" aria-labelledby="recipe-cooking-history-title">
+      <h2 id="recipe-cooking-history-title">{t(strings.cook.sessionHistory)}</h2>
+      <ul>{sessionHistory.map((item) => {
+        const status = item.status === "finished" ? t(strings.cook.cookingFinished) : t(strings.cook.sessionAbandoned);
+        const updatedAt = new Date(item.updatedAt);
+        const date = Number.isNaN(updatedAt.getTime()) ? "" : new Intl.DateTimeFormat(i18n.resolvedLanguage || i18n.language, { dateStyle: "medium" }).format(updatedAt);
+        return <li key={item.id}>
+          <span>{status} · {t(strings.recipe.revision, { revision: item.recipeRevision.toString() })}{date && ` · ${date}`}</span>
+          <Link to={cookPath(item.id)}>{t(strings.cook.viewSessionRecord)}</Link>
+        </li>;
+      })}</ul>
+    </section>}
     <div className="recipe-view-bar">
       <div role="tablist" aria-label={t(strings.recipe.views)} className="recipe-tabs">{views.map((tab, index) => <button type="button" role="tab" id={`recipe-tab-${tab.id}`} key={tab.id} aria-selected={view === tab.id} aria-controls="recipe-tab-panel" tabIndex={view === tab.id ? 0 : -1} onClick={() => setView(tab.id)} onKeyDown={(event) => tabKey(event, index)}>{t(tab.label)}</button>)}</div>
       {(mapView || evidenceView) && settings}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Link, NavigationType, useLocation, useNavigationType, useParams, useSearchParams } from "react-router-dom";
+import { Link, NavigationType, useLocation, useNavigate, useNavigationType, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Check, History, List, Timer as TimerIcon } from "lucide-react";
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { Recipe } from "@vrooli/proto-types/nutrition-planner/v1/recipe/recipe_pb";
@@ -12,7 +12,7 @@ import { listInventoryBatches, prepareInventoryBatch, type BatchPreparationInput
 import { useDialogFocusTrap } from "../../lib/useDialogFocusTrap";
 import { connectionFailed, isOnline, normalizeQuantity, useOnline } from "../offline/actualDrafts";
 import { cookSessionIdentity, matchesCookSession, matchesYieldReceipt, readCookRawUseDraft, readCookYieldDraft, saveCookRawUseDraft, saveCookYieldDraft, type CookRawUseDraft, type CookYieldDraft } from "./cookYieldDraft";
-import { buildMethodGraph, dependencyLabel, isValidYield, servingUnitForAmount, timingLabel, type GraphStep } from "./methodGraph";
+import { buildMethodGraph, dependencyLabel, isValidYield, readableName, servingUnitForAmount, timingLabel, type GraphStep } from "./methodGraph";
 import { RecipeInputs } from "./RecipeMap";
 import { CookBatchReceipt, CookBatchReview, type RawIngredient } from "./CookBatchReview";
 import { useBatchPreparation } from "./useBatchPreparation";
@@ -65,6 +65,7 @@ function CookStepChoices({ steps, completed, currentIndex, disabled, onSelect }:
 
 export function CookSessionPage() {
   const { sessionId = "" } = useParams();
+  const navigate = useNavigate();
   const location = useLocation();
   const navigationType = useNavigationType();
   // A launch marker applies to the forward navigation from Start cooking.
@@ -98,20 +99,29 @@ export function CookSessionPage() {
   const cookHeading = useRef<HTMLHeadingElement>(null);
   const focusPane = useRef(false);
   const [pane, setPane] = useState<"steps" | "finish">();
+  const [abandonConfirm, setAbandonConfirm] = useState(false);
+  const [abandonError, setAbandonError] = useState("");
   const focusFinishStatus = useRef(false);
   const focusBatchReceipt = useRef(false);
   const focusedTimerControl = useRef<{ card: HTMLLIElement; control: HTMLElement }>();
   const [stepListOpen, setStepListOpen] = useState(false);
+  const [stepOverride, setStepOverride] = useState<string>();
   const [resetSelection, setResetSelection] = useState<Timer>();
   const resettingTimer = useRef(false);
   const closeStepList = useCallback(() => setStepListOpen(false), []);
+  const closeStepOverride = useCallback(() => setStepOverride(undefined), []);
   useDialogFocusTrap(stepListOpen && !wideCook, closeStepList, "[data-cook-step-list] [role=dialog]");
+  useDialogFocusTrap(Boolean(stepOverride), closeStepOverride, "[data-cook-step-override] [role=dialog]");
   useEffect(() => {
     if (wideCook) closeStepList();
   }, [wideCook, closeStepList]);
   const closeResetTimer = useCallback(() => {
     if (!resettingTimer.current) setResetSelection(undefined);
   }, []);
+  const closeAbandonConfirm = useCallback(() => {
+    if (!saving) setAbandonConfirm(false);
+  }, [saving]);
+  useDialogFocusTrap(abandonConfirm, closeAbandonConfirm, "[data-cook-abandon] [role=dialog]");
 
   useEffect(() => {
     let active = true;
@@ -126,6 +136,7 @@ export function CookSessionPage() {
     setRawStorageError(false);
     setYieldStorageError(undefined);
     setReviewIndex(undefined);
+    setStepOverride(undefined);
     setTimerMinutes("");
     setResetSelection(undefined);
     void ensureWorkspace().then(async (workspace) => {
@@ -167,6 +178,8 @@ export function CookSessionPage() {
     ? draftedRaw : stockIngredients.map(({ amount, itemId, unit }) => itemId && unit ? amount : ""), [draftedRaw, stockIngredients]);
   const step = action?.step;
   const finished = session?.status === "finished";
+  const abandoned = session?.status === "abandoned";
+  const closed = finished || abandoned;
   const timerSync = useCookTimers({
     session: state === "ready" && session?.id === sessionId ? session : undefined,
     online,
@@ -192,10 +205,10 @@ export function CookSessionPage() {
   const timerCards = (timers ?? []).map((timer) => {
     const remaining = Math.max(0, Number(timer.durationSeconds) - timerSecondsElapsed(timer, now));
     const paused = Boolean(timer.pausedAt);
-    const expired = Boolean(timer.expiredAt) || (paused || finished) && remaining === 0;
+    const expired = Boolean(timer.expiredAt) || (paused || closed) && remaining === 0;
     return { timer, remaining, expired, paused, unverified: !expired && remaining === 0 };
   }).sort((a, b) => Number(a.expired) - Number(b.expired));
-  const finishOnly = pane === "finish" || (finished && pane !== "steps");
+  const finishOnly = pane === "finish" || (closed && pane !== "steps");
   const yieldIncompatible = Boolean(yieldDraft && session && !matchesCookSession(yieldDraft, session));
   const yieldVersionChanged = Boolean(yieldDraft && yieldDraft.baseVersion !== session?.version.toString());
   const yieldNeedsReview = yieldVersionChanged || Boolean(yieldDraft?.awaitingReceipt);
@@ -215,7 +228,7 @@ export function CookSessionPage() {
       recipeRevision, yieldAmount: proposedYield, unit: proposedUnit, requirements, unmeasuredRawCount: stockIngredients.length - requirements.length };
   }, [workspaceId, sessionKey, recipeId, recipeRevision, proposedYield, proposedUnit, stockIngredients, rawAmounts]);
   const { review, refresh, markStale } = useBatchPreparation(
-    online && !kitchenBatch && (finished || !yieldIncompatible && !yieldNeedsReview) ? batchInput : undefined,
+    online && !abandoned && !kitchenBatch && (finished || !yieldIncompatible && !yieldNeedsReview) ? batchInput : undefined,
   );
   useLayoutEffect(() => {
     if (!focusPane.current) return;
@@ -268,7 +281,7 @@ export function CookSessionPage() {
       const next = await saveCookingSession({
         workspaceId, sessionId: session.id, eventId: crypto.randomUUID(), expectedVersion: session.version,
         currentStepIndex: patch.currentStepIndex ?? session.currentStepIndex, completedSteps: patch.completedSteps ?? session.completedSteps,
-        timers: patch.timers ?? session.timers, finish: false, actualYield: "", yieldUnit: "",
+        timers: patch.timers ?? session.timers, finish: false, actualYield: "", yieldUnit: "", status: patch.status,
       });
       setSession(next); setError("");
       publishCookSession(next);
@@ -280,6 +293,24 @@ export function CookSessionPage() {
       setError(reason instanceof Error ? reason.message : t(strings.cook.saveError));
       return false;
     } finally { setSaving(false); }
+  }
+
+  async function pauseCooking() {
+    if (!online || !session || session.status !== "active") return;
+    if (await persist(() => ({ status: "paused" }))) void navigate(exitPath);
+  }
+
+  async function confirmAbandonCooking() {
+    if (!online || !session || saving || (session.status !== "active" && session.status !== "paused")) return;
+    setAbandonError("");
+    if (await persist(() => ({ status: "abandoned" }))) {
+      updateDraft();
+      updateRawUseDraft();
+      setAbandonConfirm(false);
+      void navigate(exitPath);
+    } else {
+      setAbandonError(t(strings.cook.saveError));
+    }
   }
 
   async function getCurrentSession() {
@@ -411,6 +442,14 @@ export function CookSessionPage() {
     </section>;
   }
   const stepComplete = step ? session.completedSteps.includes(step.id) : false;
+  const overrideAction = graph.steps.find((item) => item.step.id === stepOverride);
+  const overridePrerequisiteNames = overrideAction ? [
+    ...overrideAction.dependencies.flatMap((number) => {
+      const prerequisite = graph.steps[number - 1];
+      return prerequisite && !session.completedSteps.includes(prerequisite.step.id) ? [prerequisite.title] : [];
+    }),
+    ...overrideAction.missingDependencies.map(readableName),
+  ] : [];
   const stepCount = graph.steps.length;
   const recipeQuery = new URLSearchParams(query);
   recipeQuery.set("method", method.id);
@@ -432,6 +471,22 @@ export function CookSessionPage() {
     } else {
       void persist(() => ({ currentStepIndex: index }));
     }
+  }
+
+  async function completeCurrentStep(allowUnfinishedPrerequisites = false) {
+    const currentSession = session;
+    const currentStep = step;
+    const currentGraph = graph;
+    const currentAction = action;
+    if (!currentSession || !currentStep || !currentGraph || !currentAction || stepComplete || saving || timerSync.busy) return;
+    const prerequisites = currentAction.dependencies
+      .map((number) => currentGraph.steps[number - 1])
+      .filter((item): item is GraphStep => item !== undefined && !currentSession.completedSteps.includes(item.step.id));
+    if ((prerequisites.length || currentAction.missingDependencies.length) && !allowUnfinishedPrerequisites) {
+      setStepOverride(currentStep.id);
+      return;
+    }
+    if (await persist(() => ({ completedSteps: [...currentSession.completedSteps, currentStep.id] }))) setStepOverride(undefined);
   }
 
   function startTimer() {
@@ -489,16 +544,19 @@ export function CookSessionPage() {
           focusPane.current = true;
           setPane("steps");
         }}>{t(strings.cook.backToSteps)}</button> : <button type="button" className="recipe-control" onClick={() => {
-          const target = timersHeading.current;
-          target?.focus({ preventScroll: true });
-          if (target && typeof target.scrollIntoView === "function") target.scrollIntoView({ block: "start" });
+          // The heading owns this focus transition; default focus scrolling stays
+          // inside the app frame instead of scrolling the host document.
+          timersHeading.current?.focus();
         }}><TimerIcon size={16} aria-hidden /> {t(strings.cook.timers)}</button>}
+        {!finishOnly && <button type="button" className="recipe-control" disabled={!online || saving || timerSync.busy || session.status !== "active"} onClick={() => void pauseCooking()}>{t(strings.cook.pauseSession)}</button>}
+        {!finishOnly && <button type="button" className="recipe-control" disabled={!online || saving || timerSync.busy || closed} onClick={() => { setAbandonError(""); setAbandonConfirm(true); }}>{t(strings.cook.abandonSession)}</button>}
         {!finishOnly && <button type="button" className="recipe-control" onClick={() => {
           focusPane.current = true;
           setPane("finish");
         }}>{t(strings.cook.finish)}</button>}
       </div>
     </div>
+    {!finishOnly && <p className="recipe-step-dependency" role="note">{t(strings.cook.pauseTimersNote)}</p>}
     {!finishOnly && <>
     <header className="recipe-hero-copy">
       <p className="recipe-revision">{t(strings.cook.cooking)} · {t(strings.recipe.revision, { revision: session.recipeRevision.toString() })} · {method.name || method.id}</p>
@@ -535,10 +593,8 @@ export function CookSessionPage() {
           {step.settings.length > 0 && <div><dt>{t(strings.recipe.settings)}</dt><dd>{step.settings.join(", ")}</dd></div>}
         </dl>}
         <div className="cook-step-actions">
-          {!finished && <button type="button" className={stepComplete ? "recipe-control cook-mark-done cook-step-complete" : "recipe-control recipe-primary cook-mark-done"}
-            aria-disabled={stepComplete || saving} onClick={() => {
-              if (!stepComplete) void persist(() => ({ completedSteps: [...session.completedSteps, step.id] }));
-            }}><Check size={16} aria-hidden="true" /> {t(stepComplete ? strings.cook.stepDone : strings.cook.markDone)}</button>}
+          {!closed && <button type="button" className={stepComplete ? "recipe-control cook-mark-done cook-step-complete" : "recipe-control recipe-primary cook-mark-done"}
+            aria-disabled={stepComplete || saving} onClick={() => void completeCurrentStep()}><Check size={16} aria-hidden="true" /> {t(stepComplete ? strings.cook.stepDone : strings.cook.markDone)}</button>}
           {stepComplete && <p className={finished ? "cook-step-complete" : "sr-only"} role="status">{t(strings.cook.stepDone)}</p>}
           <button type="button" className="recipe-control" aria-disabled={currentStepIndex <= 0 || saving} onClick={() => moveToStep(currentStepIndex - 1)}>{t(strings.cook.previous)}</button>
           <button type="button" className="recipe-control" aria-disabled={currentStepIndex >= stepCount - 1 || saving} onClick={() => moveToStep(currentStepIndex + 1)}>{t(strings.cook.next)}</button>
@@ -546,8 +602,8 @@ export function CookSessionPage() {
       </article> : <article className="recipe-panel cook-active-step"><h2>{t(strings.cook.noSteps)}</h2><p>{t(strings.cook.finishStill)}</p></article>}
       <article className="cook-timers-panel">
         <h2 id="cook-timers" ref={timersHeading} tabIndex={-1}>{t(strings.cook.timers)}</h2>
-        {!finished && <p className="recipe-step-dependency">{t(strings.cook.timerAvailability)}</p>}
-        {!online && timerSync.clockUncertain && <p className="recipe-step-dependency">{t(strings.cook.timerClockUncertain)}</p>}
+          {!closed && <p className="recipe-step-dependency">{t(strings.cook.timerAvailability)}</p>}
+        {timerSync.clockUncertain && <p className="recipe-step-dependency">{t(online ? strings.cook.timerClockChecking : strings.cook.timerClockUncertain)}</p>}
         <p role="status" aria-live="polite" aria-atomic="false" aria-relevant="additions" className="sr-only">
           {timerSync.announcements.map(({ key, stepId }) => <span key={key}>{t(strings.cook.timerEnded, { step: titles.get(stepId) ?? stepId })} </span>)}
         </p>
@@ -559,7 +615,7 @@ export function CookSessionPage() {
           <ul>{timerSync.draft.intents.map((intent, index) =>
             <li key={index}>{t(timerActionLabels[intent.kind])} · {titles.get(intent.stepId) ?? intent.stepId}{intent.kind === "start" && ` · ${formatTimerDuration(intent.seconds)}`}</li>)}</ul>
           <div className="recipe-actions">
-            {online && timerSync.conflict && !finished && <button type="button" className="recipe-control" disabled={timerSync.busy || saving || timerSync.clockUncertain}
+            {online && timerSync.conflict && !closed && <button type="button" className="recipe-control" disabled={timerSync.busy || saving || timerSync.clockUncertain}
               onClick={() => void timerSync.retryDraft()}>{t(strings.cook.applyTimerChanges)}</button>}
             <button type="button" className="recipe-control" disabled={timerSync.busy || saving}
               onClick={() => void timerSync.discardDraft()}>{t(strings.cook.discardTimerChanges)}</button>
@@ -589,11 +645,11 @@ export function CookSessionPage() {
               </div>
               : <p className="cook-timer-clock">{formatTimerDuration(remaining)}</p>}
             {unverified && <p className="recipe-step-dependency">{t(online ? strings.cook.timerOnlinePending : strings.cook.timerOfflinePending)}</p>}
-            {!expired && !unverified && !finished && <div className="cook-timer-actions">
+            {!expired && !unverified && !closed && <div className="cook-timer-actions">
               <button type="button" className={paused ? "recipe-control recipe-primary" : "recipe-control"} aria-label={name(toggle)} aria-disabled={timerBlocked} onClick={() => editTimer(timer, paused ? "resume" : "pause")}>{toggle}</button>
               <button type="button" className="recipe-control" aria-label={name(addMinute)} aria-disabled={timerBlocked} onClick={() => editTimer(timer, "extend")}>{addMinute}</button>
             </div>}
-            {!finished && <div className={expired ? "cook-timer-actions" : "cook-timer-actions cook-timer-secondary"}>
+            {!closed && <div className={expired ? "cook-timer-actions" : "cook-timer-actions cook-timer-secondary"}>
               <button type="button" data-cook-dismiss className={expired ? "recipe-control recipe-primary" : "recipe-control"} aria-label={name(dismiss)} aria-disabled={timerBlocked} onClick={() => editTimer(timer, "dismiss")}>{dismiss}</button>
               <button type="button" className="recipe-control" aria-disabled={timerBlocked} aria-label={t(strings.cook.resetTimerFor, { step: title })} onClick={() => {
                 if (timerBlocked) return;
@@ -603,8 +659,8 @@ export function CookSessionPage() {
             </div>}
           </li>;
         })}</ul>}
-        {!finished && timerCards.some(({ paused, expired }) => paused && !expired) && <p className="recipe-step-dependency">{t(strings.cook.reviewPaused)}</p>}
-        {!finished && <form className="recipe-panel cook-timer-start" onSubmit={(event) => { event.preventDefault(); startTimer(); }}>
+        {!closed && timerCards.some(({ paused, expired }) => paused && !expired) && <p className="recipe-step-dependency">{t(strings.cook.reviewPaused)}</p>}
+        {!closed && <form className="recipe-panel cook-timer-start" onSubmit={(event) => { event.preventDefault(); startTimer(); }}>
           <label>{t(strings.cook.timerMinutes)}<input className="recipe-control recipe-yield" inputMode="decimal" value={timerMinutes} onChange={(event) => setTimerMinutes(event.target.value)} /></label>
           <button className="recipe-control" disabled={!step || !validTimer || timerBlocked}>{t(strings.cook.startTimer)}</button>
         </form>}
@@ -613,16 +669,17 @@ export function CookSessionPage() {
     </>}
     <section className="cook-finish-panel" aria-labelledby="cook-finish-heading">
       <header className="cook-finish-heading">
-        <FinishHeading id="cook-finish-heading" ref={finishHeading} tabIndex={-1}>{t(finished ? strings.cook.cookingFinished : strings.cook.finishReview)}</FinishHeading>
+        <FinishHeading id="cook-finish-heading" ref={finishHeading} tabIndex={-1}>{t(finished ? strings.cook.cookingFinished : abandoned ? strings.cook.sessionAbandoned : strings.cook.finishReview)}</FinishHeading>
         {finishOnly && <p>{recipe.name} · {t(strings.cook.plannedOutput, { amount: session.scale, unit: plannedYieldUnit })}</p>}
+        {abandoned && <p role="status">{t(strings.cook.sessionAbandonedDescription)}</p>}
         {finished && !kitchenBatch && <p role="status">{session.actualYield ? t(strings.cook.finishedWithYield, { amount: session.actualYield, unit: recordedYieldUnit }) : t(strings.cook.finishedWithoutYield)}</p>}
-        {!finished && <div className="recipe-actions">
+        {!closed && <div className="recipe-actions">
           <button type="button" className="recipe-control" disabled={saving || !online || Boolean(yieldDraft?.awaitingReceipt)}
             onClick={() => void verifyOrFinish(false, undefined, true)}>{t(strings.cook.finishWithoutInventory)}</button>
           {yieldDraft && <button type="button" className="recipe-control" disabled={saving || !validMeasuredYield || !online || yieldNeedsReview || yieldIncompatible}
             onClick={() => void verifyOrFinish(false)}>{t(strings.cook.saveYieldOnly)}</button>}
         </div>}
-        {!finished && <p>{t(strings.cook.finishWithoutInventoryDescription)}</p>}
+        {!closed && <p>{t(strings.cook.finishWithoutInventoryDescription)}</p>}
         {yieldStatus}
         {rawStorageError && <p role="alert" className="recipe-warning">{t(strings.actualDrafts.saveFailed)}</p>}
         {rawUseDraft && !rawUseDraft.awaitingReceipt && !rawStorageError && !yieldDraft && <p role="status">{t(strings.actualDrafts.savedOnDevice)}</p>}
@@ -630,7 +687,7 @@ export function CookSessionPage() {
         {yieldDraft && (finished || yieldIncompatible
           ? <p className="recipe-warning">{t(strings.cook.yieldDraftConflict, { amount: yieldDraft.amount, unit: yieldDraft.unit })}</p>
           : yieldVersionChanged && <p className="recipe-warning">{t(strings.cook.yieldSessionChanged)}</p>)}
-        {(yieldDraft || rawUseDraft && !rawUseDraft.awaitingReceipt) && <div className="recipe-actions">
+        {!abandoned && (yieldDraft || rawUseDraft && !rawUseDraft.awaitingReceipt) && <div className="recipe-actions">
           {yieldDraft && !finished && yieldNeedsReview && !yieldIncompatible && <button type="button" className="recipe-control" onClick={() => void verifyOrFinish(true)} disabled={saving || !online}>{t(strings.cook.reviewCurrentSession)}</button>}
           <button type="button" className="recipe-control" onClick={() => {
             updateDraft();
@@ -640,7 +697,7 @@ export function CookSessionPage() {
         {finishError && <p role="alert" className="recipe-warning">{finishError}</p>}
       </header>
       {kitchenBatch ? <CookBatchReceipt batch={kitchenBatch} focus={focusBatchReceipt.current} workspaceId={workspaceId} sourceDate={sourceDate} online={online} recordedYield={session.actualYield} />
-        : (!finished || session.actualYield) && <CookBatchReview ingredients={stockIngredients} amounts={rawAmounts} saving={saving}
+        : (!abandoned && (!finished || session.actualYield)) && <CookBatchReview ingredients={stockIngredients} amounts={rawAmounts} saving={saving}
           canRecord={online && Boolean(batchInput) && previewAllowsConfirmation}
           isPlanned={Boolean(sourceDate)} online={online} review={review} onRefresh={refresh}
           pendingReceipt={Boolean(rawUseDraft?.awaitingReceipt)} onAmount={editRawUse}
@@ -665,6 +722,17 @@ export function CookSessionPage() {
         <CookStepChoices {...stepChoices} onSelect={(index) => { closeStepList(); moveToStep(index); }} />
       </section>
     </div>}
+    {stepOverride && overrideAction && overridePrerequisiteNames.length > 0 && <div className="cook-dialog-backdrop" data-cook-step-override>
+      <section role="dialog" aria-modal="true" aria-labelledby="cook-step-override-title" aria-describedby="cook-step-override-description" className="recipe-panel cook-dialog">
+        <h2 id="cook-step-override-title">{t(strings.cook.stepPrerequisiteTitle)}</h2>
+        <p id="cook-step-override-description">{t(strings.cook.stepPrerequisiteDescription, { steps: overridePrerequisiteNames.join(", ") })}</p>
+        <div className="recipe-actions">
+          <button type="button" className="recipe-control" data-dialog-initial-focus onClick={closeStepOverride}>{t(strings.cook.stepPrerequisiteCancel)}</button>
+          <button type="button" className="recipe-control recipe-primary" disabled={saving || timerSync.busy}
+            onClick={() => void completeCurrentStep(true)}>{t(strings.cook.stepPrerequisiteOverride)}</button>
+        </div>
+      </section>
+    </div>}
     {resetTimer && <div className="cook-dialog-backdrop" data-cook-timer-reset>
       <section role="dialog" aria-modal="true" aria-labelledby="cook-timer-reset-title" aria-describedby="cook-timer-reset-description" aria-busy={saving || timerSync.busy} className="recipe-panel cook-dialog">
         <h2 id="cook-timer-reset-title">{t(strings.cook.resetTimerTitle, { duration: formatTimerDuration(Number(timerOriginalDuration(resetTimer))) })}</h2>
@@ -675,6 +743,17 @@ export function CookSessionPage() {
         <div className="recipe-actions">
           <button type="button" className="recipe-control" data-dialog-initial-focus disabled={saving || timerSync.busy} onClick={closeResetTimer}>{t(strings.cook.keepTimer)}</button>
           <button type="button" className="recipe-control recipe-primary" disabled={timerBlocked} onClick={() => void confirmTimerReset()}>{t(saving || timerSync.busy ? strings.cook.saving : strings.cook.confirmTimerReset)}</button>
+        </div>
+      </section>
+    </div>}
+    {abandonConfirm && <div className="cook-dialog-backdrop" data-cook-abandon>
+      <section role="dialog" aria-modal="true" aria-labelledby="cook-abandon-title" aria-describedby="cook-abandon-description" aria-busy={saving} className="recipe-panel cook-dialog">
+        <h2 id="cook-abandon-title">{t(strings.cook.abandonTitle)}</h2>
+        <p id="cook-abandon-description">{t(strings.cook.abandonDescription)}</p>
+        {abandonError && <p role="alert" className="recipe-warning">{abandonError}</p>}
+        <div className="recipe-actions">
+          <button type="button" className="recipe-control" data-dialog-initial-focus disabled={saving} onClick={closeAbandonConfirm}>{t(strings.actions.cancel)}</button>
+          <button type="button" className="recipe-control recipe-primary" disabled={saving || timerSync.busy || !online} onClick={() => void confirmAbandonCooking()}>{t(strings.cook.confirmAbandon)}</button>
         </div>
       </section>
     </div>}

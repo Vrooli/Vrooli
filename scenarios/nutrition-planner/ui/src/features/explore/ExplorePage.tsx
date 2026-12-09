@@ -5,7 +5,7 @@ import { getCurrentLocale, useTranslation } from "../../i18n";
 import { mealSlotLabel } from "../meals/mealSlot";
 import { Link, useSearchParams } from "react-router-dom";
 import { applyPlan, exploreRecipes, getPlan, previewSwap, type ExploreRecipe, type PlanDraft, type PlanOccurrence } from "../../api/planning";
-import { mealFromSwapChanges, type PreferenceMeal } from "../../api/preferences";
+import { getMealPreferences, mealFromSwapChanges, updateMealPreferences, type PreferenceMeal } from "../../api/preferences";
 import { SwapFeedback } from "../preferences/MealFeedback";
 import { ensureWorkspace } from "../../api/workspace";
 import { MealMediaFrame } from "../media/mealMedia";
@@ -69,11 +69,15 @@ function weekContaining(date: string) {
   return { fromDate: localDay(monday), toDate: localDay(sunday) };
 }
 
-function FitEvidence({ recipe }: { recipe: ExploreRecipe }) {
+function FitEvidence({ recipe, useSoonIngredients = [] }: { recipe: ExploreRecipe; useSoonIngredients?: string[] }) {
   const { t } = useTranslation();
   return <>
+    {useSoonIngredients.length > 0 && <p className="explore-use-soon-match">{t(strings.explore.ingredientMatchReason, { ingredients: useSoonIngredients.join(", ") })}</p>}
     <ul aria-label={t(strings.explore.whyFits, { recipe: recipe.name })}>
-      {recipe.fitReasons.map((reason) => <li key={`${reason.code}:${reason.rule}:${reason.reference}:${reason.methodId}`}>{reason.message}</li>)}
+    {recipe.fitReasons.map((reason) => <li key={`${reason.code}:${reason.rule}:${reason.reference}:${reason.methodId}`}>
+      {reason.code === "different_from_current_week" ? t(strings.explore.differentFromPlan)
+        : reason.code === "uses_kitchen_stock" ? t(strings.explore.recordedKitchenIngredients, { ingredients: reason.rule }) : reason.message}
+    </li>)}
     </ul>
     <section aria-label={t(strings.explore.recipeMethods, { recipe: recipe.name })}>
       <h3>{t(strings.explore.methods)}</h3>
@@ -91,9 +95,76 @@ function FitEvidence({ recipe }: { recipe: ExploreRecipe }) {
   </>;
 }
 
+function ingredientNamesFromSearch(value: string | null, ids: string[]) {
+  try {
+    const parsed: unknown = JSON.parse(value ?? "{}");
+    if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) return new Map<string, string>();
+    return new Map(Object.entries(parsed).filter((entry): entry is [string, string] =>
+      ids.includes(entry[0]) && typeof entry[1] === "string" && entry[1].trim().length > 0));
+  } catch {
+    return new Map<string, string>();
+  }
+}
+
+function recipeIngredientName(recipe: ExploreRecipe, id: string) {
+  const index = recipe.ingredientIds?.indexOf(id) ?? -1;
+  return index < 0 ? "" : recipe.ingredientNames?.[index] ?? "";
+}
+
+function matchingUseSoonIngredients(recipe: ExploreRecipe, ids: string[], names: Map<string, string>) {
+  return ids.flatMap((id) => recipe.ingredientIds?.includes(id)
+    ? [names.get(id) || recipeIngredientName(recipe, id) || id]
+    : []);
+}
+
+function ExploreCandidateSection({ id, title, recipes, workspaceId, showTiming, reasonCode, reasonFor, onSelect }: {
+  id: string;
+  title: string;
+  recipes: ExploreRecipe[];
+  workspaceId: string;
+  showTiming: boolean;
+  reasonCode?: string;
+  reasonFor?: (recipe: ExploreRecipe) => string | undefined;
+  onSelect: (recipeId: string) => void;
+}) {
+  const { t } = useTranslation();
+  if (recipes.length === 0) return null;
+  const headingId = `explore-candidates-${id}`;
+  return <section className="explore-more" aria-labelledby={headingId}>
+    <h2 id={headingId}>{title}</h2>
+    <ul>{recipes.map((recipe) => {
+      const method = showTiming ? recipe.methodAssessments.find((item) => methodMatches(item, true, false)) : undefined;
+      const timing = method?.activeMinutes === undefined ? "" : method.elapsedMinutes === undefined
+        ? t(strings.recipe.knownActiveMinutes, { minutes: method.activeMinutes })
+        : t(strings.explore.methodTiming, { active: method.activeMinutes, elapsed: method.elapsedMinutes });
+      const hasReason = Boolean(reasonCode && recipe.fitReasons.some((item) => item.code === reasonCode));
+      const stockReason = recipe.fitReasons.find((item) => item.code === "uses_kitchen_stock");
+      const reason = reasonFor?.(recipe) ?? (hasReason
+        ? reasonCode === "uses_kitchen_stock"
+          ? t(strings.explore.recordedKitchenIngredients, { ingredients: stockReason?.rule ?? "" })
+          : t(reasonCode === "batch_reuse_supported" ? strings.explore.batchReuseReason
+            : reasonCode === "different_from_current_week" ? strings.explore.differentFromPlan : strings.explore.affordableAdditionReason)
+        : undefined);
+      return <li key={recipe.recipeId}>
+        <button type="button" className="explore-more-card" aria-label={recipe.name} onClick={() => onSelect(recipe.recipeId)}>
+          <MealMediaFrame workspaceId={workspaceId} className="explore-card-art" recipeId={recipe.recipeId} recipeRevision={Number(recipe.recipeRevision)} label={recipe.name} fallbackText={t(strings.explore.noPhoto)} thumbnailOnly />
+          <span>{recipe.name}{recipe.curatedSource && <small>{t(strings.explore.starter.label)}</small>}{timing && <small>{timing}</small>}{reason && <small>{reason}</small>}</span>
+        </button>
+      </li>;
+    })}</ul>
+  </section>;
+}
+
 export function ExplorePage() {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [savedQuickMinutes, setSavedQuickMinutes] = useState(15);
+  const [savingQuickMinutes, setSavingQuickMinutes] = useState(false);
+  const [quickMinutesMessage, setQuickMinutesMessage] = useState("");
+  const [quickMinutesError, setQuickMinutesError] = useState("");
+  const requestedQuickMinutes = Number(searchParams.get("quickMinutes"));
+  const hasQuickMinutesOverride = searchParams.has("quickMinutes") && Number.isInteger(requestedQuickMinutes) && requestedQuickMinutes >= 5 && requestedQuickMinutes <= 90;
+  const quickMinutes = hasQuickMinutesOverride ? requestedQuickMinutes : savedQuickMinutes;
   const compact = useMediaQuery("(max-width: 767px)");
   const [state, setState] = useState<LoadState>("loading");
   const [error, setError] = useState("");
@@ -142,6 +213,11 @@ export function ExplorePage() {
   const expectedRecipeRevision = searchParams.get("expectedRecipeRevision");
   const requestedPlanRevision = searchParams.get("basePlanRevision");
   const ingredientContext = (searchParams.get("ingredients") ?? "").split(",").map((value) => value.trim()).filter(Boolean);
+  const ingredientNameContext = ingredientNamesFromSearch(searchParams.get("ingredientNames"), ingredientContext);
+  const ingredientContextLabels = ingredientContext.map((id) => ingredientNameContext.get(id) ?? candidates.flatMap((recipe) => {
+    const index = recipe.ingredientIds?.indexOf(id) ?? -1;
+    return index >= 0 ? [recipe.ingredientNames?.[index]].filter((name): name is string => Boolean(name)) : [];
+  })[0] ?? id);
   const activeRuleContext = (searchParams.get("rules") ?? "").split(",").map((value) => value.trim()).filter(Boolean);
   const requestedSamples = searchParams.get("samples") === "1";
   const activeFilters = new Set(exploreFilterNames.filter((filter) => searchParams.getAll("filter").includes(filter) && (filter !== "ingredients" || ingredientContext.length > 0)));
@@ -165,14 +241,20 @@ export function ExplorePage() {
     let mounted = true;
     setState("loading");
     void ensureWorkspace().then(async (workspace) => {
-      const [result, current] = await Promise.all([
+      const [result, current, preferences] = await Promise.all([
         exploreRecipes(workspace.id, date || undefined, slot || undefined),
         date && slot ? getPlan({ workspaceId: workspace.id, fromDate: date, toDate: date }, { fresh: true }) : undefined,
+        getMealPreferences(workspace.id).catch(() => undefined),
       ]);
-      return { workspace, result, current };
-    }).then(({ workspace, result, current }) => {
+      return { workspace, result, current, preferences };
+    }).then(({ workspace, result, current, preferences }) => {
       if (mounted) {
         setWorkspaceId(workspace.id);
+        if (preferences && preferences.quickActiveMinutes >= 5 && preferences.quickActiveMinutes <= 90 && preferences.quickActiveMinutes % 5 === 0) {
+          setSavedQuickMinutes(preferences.quickActiveMinutes);
+        } else {
+          setQuickMinutesError(t(strings.explore.quickLimitLoadFailed));
+        }
         setCandidates([...result.candidates, ...result.starterCandidates]);
         setBlockingReasons(result.blockingReasons);
         setSavedRecipeCount(result.savedRecipeCount);
@@ -213,17 +295,25 @@ export function ExplorePage() {
   const filtered = alternatives.filter((recipe) => {
     const ingredientNames = recipe.ingredientNames ?? [];
     return (!needle || [recipe.name, recipe.summary, ...ingredientNames].some((value) => value.toLocaleLowerCase().includes(needle)))
-      && (!(quick || stovetop) || recipe.methodAssessments.some((method) => methodMatches(method, quick, stovetop)))
+      && (!(quick || stovetop) || recipe.methodAssessments.some((method) => methodMatches(method, quick, stovetop, quickMinutes)))
       && (!activeFilters.has("favorites") || recipe.favorite)
       && (!activeFilters.has("ingredients") || [...ingredientNames, ...recipe.ingredientIds ?? []].some((name) => requestedIngredients.has(name.trim().toLocaleLowerCase())));
   });
   const selected = filtered.find((recipe) => recipe.recipeId === selectedId) ?? filtered[0];
+  const selectedUseSoonIngredients = selected ? matchingUseSoonIngredients(selected, ingredientContext, ingredientNameContext) : [];
   useEffect(() => {
     if (!focusSelection.current) return;
     focusSelection.current = false;
     document.querySelector<HTMLElement>(".explore-featured h2")?.focus();
   }, [selected?.recipeId]);
   const more = filtered.filter((recipe) => recipe !== selected);
+  const quickMeals = more.filter((recipe) => recipe.methodAssessments.some((method) => methodMatches(method, true, false, quickMinutes)));
+  const batchMeals = more.filter((recipe) => recipe.fitReasons.some((reason) => reason.code === "batch_reuse_supported"));
+  const useWhatYouHaveMeals = more.filter((recipe) => matchingUseSoonIngredients(recipe, ingredientContext, ingredientNameContext).length > 0
+    || recipe.fitReasons.some((reason) => reason.code === "uses_kitchen_stock"));
+  const differentMeals = more.filter((recipe) => recipe.fitReasons.some((reason) => reason.code === "different_from_current_week"));
+  const affordableMeals = more.filter((recipe) => recipe.fitReasons.some((reason) => reason.code === "affordable_addition"));
+  const otherMeals = more.filter((recipe) => !quickMeals.includes(recipe) && !batchMeals.includes(recipe) && !useWhatYouHaveMeals.includes(recipe) && !differentMeals.includes(recipe) && !affordableMeals.includes(recipe));
   const contextLabel = scopedSlot ? t(strings.explore.contextTitle, { slot: slotLabel }) : t(strings.explore.discover);
   const selectionParams = new URLSearchParams(searchParams);
   if (selected && (selectedId || filtered.length > 1)) selectionParams.set("selected", selected.recipeId);
@@ -232,7 +322,7 @@ export function ExplorePage() {
   const exitContext = new URLSearchParams(selectionParams);
   for (const key of (scopedSlot
     ? ["date", "slot", "basePlanRevision", "expectedRecipeId", "expectedRecipeRevision", "occurrenceId", "replace"]
-    : ["ingredients", "rules"])) exitContext.delete(key);
+    : ["ingredients", "ingredientNames", "rules"])) exitContext.delete(key);
   if (!scopedSlot) exitContext.delete("filter", "ingredients");
   const discoveryHref = `/meals/explore${exitContext.size ? `?${exitContext}` : ""}`;
 
@@ -258,9 +348,20 @@ export function ExplorePage() {
     try {
       const saved = await saveStarterRecipe({ workspaceId, sourceKey: source.key, sourceRevision: source.revision });
       setStarterOpen(false);
-      setStarterSaved(t(strings.explore.starter.saved, { name: saved.name }));
+      if (!scopedSlot || replacing) setStarterSaved(t(strings.explore.starter.saved, { name: saved.name }));
       updateGallery((params) => params.set("selected", saved.id), true);
       setRefreshDiscovery((value) => value + 1);
+      if (scopedSlot) {
+        const savedCandidate: ExploreRecipe = {
+          ...starterReview.candidate,
+          recipeId: saved.id,
+          recipeRevision: saved.revision,
+          name: saved.name,
+          curatedSource: undefined,
+        };
+        if (replacing) await prepareReplacement(savedCandidate);
+        else await addToOpenSlot(savedCandidate);
+      }
     } catch {
       setStarterReview({ ...starterReview, busy: false, error: t(strings.explore.starter.saveFailed) });
     }
@@ -433,11 +534,11 @@ export function ExplorePage() {
       {scopedSlot ? <details className="explore-context-details">
         <summary>{t(strings.explore.selectionDetails)}</summary>
         <p>{t(strings.explore.selectionCriteria)}</p>
-        {ingredientContext.length > 0 && <p><strong>{t(strings.explore.useSoon)}</strong> {ingredientContext.join(", ")}</p>}
+        {ingredientContext.length > 0 && <p><strong>{t(strings.explore.useSoon)}</strong> {ingredientContextLabels.join(", ")}</p>}
         {activeRuleContext.length > 0 && <p><strong>{t(strings.explore.activeFoodRules)}</strong> {activeRuleContext.join(", ")}</p>}
         <Link to={discoveryHref}>{t(strings.explore.leaveSlot)}</Link>
       </details> : <>
-        {ingredientContext.length > 0 && <p><strong>{t(strings.explore.useSoon)}</strong> {ingredientContext.join(", ")}</p>}
+        {ingredientContext.length > 0 && <p><strong>{t(strings.explore.useSoon)}</strong> {ingredientContextLabels.join(", ")}</p>}
         {activeRuleContext.length > 0 && <p><strong>{t(strings.explore.activeFoodRules)}</strong> {activeRuleContext.join(", ")}</p>}
         {ingredientContext.length > 0 && <><span>{t(strings.explore.ingredientReminder)}</span><Link to={discoveryHref}>{t(strings.explore.leaveIngredients)}</Link></>}
       </>}
@@ -456,7 +557,7 @@ export function ExplorePage() {
       {showSamples && <SampleRecipe key={String(requestedSamples)} initiallyOpen={requestedSamples} />}
       {starterSaved && <p role="status" ref={starterReceipt} tabIndex={-1} className="explore-state is-success">{starterSaved}</p>}
       {collectionError && <p role="alert" className="explore-state is-error">{collectionError}</p>}
-      <ExploreFilters query={query} active={activeFilters} hasIngredients={ingredientContext.length > 0}
+      <ExploreFilters query={query} active={activeFilters} hasIngredients={ingredientContext.length > 0} quickMinutes={quickMinutes}
         onSearch={(value) => updateGallery((params) => { if (value) params.set("q", value); else params.delete("q"); }, true)}
         onToggle={(filter: ExploreFilter) => updateGallery((params) => {
           params.delete("filter");
@@ -467,7 +568,11 @@ export function ExplorePage() {
         : !selected ? <div role="status" className="explore-state">
           <p>{t(query && activeFilters.size === 0 ? strings.explore.noSearchMatches : strings.explore.noFilterMatches, { query })}</p>
           {activeFilters.size > 0 && <button type="button" onClick={() => updateGallery((params) => params.delete("filter"))}>{t(strings.explore.clearFilters)}</button>}
-        </div> : <>
+        </div> : <div className={scopedSlot ? "explore-week-recommendations" : undefined}>
+          {scopedSlot && <header className="explore-week-heading">
+            <h2>{t(strings.explore.forYourWeek)}</h2>
+            <p>{t(strings.explore.ideasForSlot, { slot: slotLabel })}</p>
+          </header>}
           <ExploreSelection key={selected.recipeId} recipe={selected} workspaceId={workspaceId} returnTo={returnTo}
             quick={quick} stovetop={stovetop} busy={collectionBusy}
             forkHref={forks[`${selected.recipeId}:${selected.recipeRevision}`]}
@@ -477,22 +582,67 @@ export function ExplorePage() {
             contextAction={scopedSlot && <li><div><strong>{t(strings.explore.planningTarget)}</strong>
               <p>{slotLabel} · {currentTarget?.recipeName || t(strings.explore.openTarget)}{currentTarget?.locked && ` · ${t(strings.explore.locked)}`}</p></div></li>}
             evidence={scopedSlot
-              ? <details className="explore-card-evidence"><summary>{t(strings.explore.fitAndPreparation)}</summary><div className="explore-card-copy"><FitEvidence recipe={selected} /></div></details>
-              : <FitEvidence recipe={selected} />} />
+              ? <details className="explore-card-evidence"><summary>{t(strings.explore.fitAndPreparation)}</summary><div className="explore-card-copy"><FitEvidence recipe={selected} useSoonIngredients={selectedUseSoonIngredients} /></div></details>
+              : <FitEvidence recipe={selected} useSoonIngredients={selectedUseSoonIngredients} />} />
           <span className="sr-only" id="explore-plan-name">{selected.name}</span>
-          {more.length > 0 && <section className="explore-more" aria-labelledby="explore-more-heading">
-            <h2 id="explore-more-heading">{t(strings.explore.moreMeals)}</h2>
-            <ul>{more.map((recipe) => <li key={recipe.recipeId}>
-              <button type="button" className="explore-more-card" aria-label={recipe.name} onClick={() => {
-                focusSelection.current = true;
-                updateGallery((params) => params.set("selected", recipe.recipeId));
+          <div className="explore-quick-settings">
+            <label htmlFor="explore-quick-minutes">{t(strings.explore.quickLimit, { minutes: quickMinutes })}</label>
+            <input id="explore-quick-minutes" type="range" min="5" max="90" step="5" value={quickMinutes}
+              onChange={(event) => {
+                const value = Number(event.currentTarget.value);
+                setQuickMinutesMessage("");
+                setQuickMinutesError("");
+                updateGallery((params) => {
+                  if (value === savedQuickMinutes) params.delete("quickMinutes"); else params.set("quickMinutes", String(value));
+                }, true);
+              }} />
+            <button type="button" disabled={savingQuickMinutes || quickMinutes === savedQuickMinutes}
+              onClick={() => {
+                setSavingQuickMinutes(true);
+                setQuickMinutesError("");
+                setQuickMinutesMessage("");
+                void updateMealPreferences(workspaceId, { quickActiveMinutes: quickMinutes }).then((latest) => {
+                  setSavedQuickMinutes(latest.quickActiveMinutes);
+                  setQuickMinutesMessage(t(strings.explore.quickLimitSaved));
+                }).catch((failure: unknown) => {
+                  setQuickMinutesError(failure instanceof Error ? failure.message : t(strings.explore.quickLimitFailed));
+                }).finally(() => setSavingQuickMinutes(false));
               }}>
-                <MealMediaFrame workspaceId={workspaceId} className="explore-card-art" recipeId={recipe.recipeId} recipeRevision={Number(recipe.recipeRevision)} label={recipe.name} fallbackText={t(strings.explore.noPhoto)} thumbnailOnly />
-                <span>{recipe.name}{recipe.curatedSource && <small>{t(strings.explore.starter.label)}</small>}</span>
-              </button>
-            </li>)}</ul>
-          </section>}
-        </>}
+              {savingQuickMinutes ? t(strings.explore.quickLimitSaving) : t(strings.explore.quickLimitSave)}
+            </button>
+            {quickMinutesMessage && <p role="status">{quickMinutesMessage}</p>}
+            {quickMinutesError && <p role="alert">{quickMinutesError}</p>}
+          </div>
+          <ExploreCandidateSection id="quick" title={t(strings.explore.quickMeals, { minutes: quickMinutes })} recipes={quickMeals} workspaceId={workspaceId} showTiming onSelect={(recipeId) => {
+            focusSelection.current = true;
+            updateGallery((params) => params.set("selected", recipeId));
+          }} />
+          {(ingredientContext.length > 0 || useWhatYouHaveMeals.length > 0) && <ExploreCandidateSection id="use-what-you-have" title={t(strings.explore.useWhatYouHave)} recipes={useWhatYouHaveMeals} workspaceId={workspaceId} showTiming={false} reasonFor={(recipe) => {
+            const stockReason = recipe.fitReasons.find((reason) => reason.code === "uses_kitchen_stock");
+            if (stockReason) return t(strings.explore.recordedKitchenIngredients, { ingredients: stockReason.rule });
+            const ingredients = matchingUseSoonIngredients(recipe, ingredientContext, ingredientNameContext);
+            return ingredients.length ? t(strings.explore.ingredientMatchReason, { ingredients: ingredients.join(", ") }) : undefined;
+          }} onSelect={(recipeId) => {
+            focusSelection.current = true;
+            updateGallery((params) => params.set("selected", recipeId));
+          }} />}
+          <ExploreCandidateSection id="different" title={t(strings.explore.somethingDifferent)} recipes={differentMeals} workspaceId={workspaceId} showTiming={false} reasonCode="different_from_current_week" onSelect={(recipeId) => {
+            focusSelection.current = true;
+            updateGallery((params) => params.set("selected", recipeId));
+          }} />
+          <ExploreCandidateSection id="affordable" title={t(strings.explore.affordableAdditions)} recipes={affordableMeals} workspaceId={workspaceId} showTiming={false} reasonCode="affordable_addition" onSelect={(recipeId) => {
+            focusSelection.current = true;
+            updateGallery((params) => params.set("selected", recipeId));
+          }} />
+          <ExploreCandidateSection id="more" title={t(strings.explore.moreMeals)} recipes={otherMeals} workspaceId={workspaceId} showTiming={false} onSelect={(recipeId) => {
+            focusSelection.current = true;
+            updateGallery((params) => params.set("selected", recipeId));
+          }} />
+          <ExploreCandidateSection id="batch-reuse" title={t(strings.explore.cookOnceEatTwice)} recipes={batchMeals} workspaceId={workspaceId} showTiming={false} reasonCode="batch_reuse_supported" onSelect={(recipeId) => {
+            focusSelection.current = true;
+            updateGallery((params) => params.set("selected", recipeId));
+          }} />
+      </div>}
       {compact && planAction && <div className="explore-phone-plan">{planAction}</div>}
       <ResponsiveDialog open={targetsOpen} onClose={() => setTargetsOpen(false)} title={t(strings.explore.chooseSlot)} closeLabel={t(strings.actions.cancel)}>
         <p>{t(strings.explore.chooseSlotHelp)}</p>
@@ -509,6 +659,7 @@ export function ExplorePage() {
       </ResponsiveDialog>
     </>}
       {starterReview && <StarterRecipeReview open={starterOpen} title={starterReview.candidate.name} state={starterReview} trigger={starterTrigger}
+        saveLabel={scopedSlot ? t(replacing ? strings.explore.starter.saveAndReviewReplacement : strings.explore.starter.saveAndAddToSlot) : undefined}
         onClose={() => setStarterOpen(false)} onSave={() => void confirmStarter()} onRetry={() => void openStarter(starterReview.candidate)} />}
   </section>;
 }

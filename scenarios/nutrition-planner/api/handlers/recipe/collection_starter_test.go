@@ -11,7 +11,9 @@ import (
 	v1 "github.com/vrooli/vrooli/packages/proto/gen/go/nutrition-planner/v1/recipe"
 	_ "modernc.org/sqlite"
 
+	"nutrition-planner/internal/catalog"
 	internal "nutrition-planner/internal/recipe"
+	"nutrition-planner/internal/starter"
 	"nutrition-planner/internal/workspace"
 )
 
@@ -59,6 +61,51 @@ func TestRecipeCollectionActionsAndStarterErrors(t *testing.T) {
 	_, err = h.SaveStarterRecipe(ctx, connect.NewRequest(&v1.SaveStarterRecipeRequest{WorkspaceId: ws.ID, SourceKey: "missing", SourceRevision: 1}))
 	if connect.CodeOf(err) != connect.CodeUnavailable {
 		t.Fatalf("missing save operation error=%v, want unavailable", err)
+	}
+}
+
+// [REQ:EXPL-004]
+func TestSavingStarterThroughRecipeHandlerIsIdempotent(t *testing.T) {
+	ctx := identity.WithPrincipal(context.Background(), identity.Principal{Subject: "owner", Verified: true})
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	for _, schema := range []string{workspace.Schema(), catalog.Schema(), internal.Schema()} {
+		if _, err := db.Exec(schema); err != nil {
+			t.Fatal(err)
+		}
+	}
+	clock := schedule.System()
+	workspaces := workspace.NewService(workspace.NewSQLiteRepository(db, clock))
+	ws, err := workspaces.Create(context.Background(), workspace.CreateInput{Name: "Personal", OwnerSubject: workspace.LocalOwnerSubject})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := NewConnectHandler(internal.NewService(internal.NewSQLiteRepository(db, clock)), workspaces, nil)
+	h.saveStarter = func(ctx context.Context, workspaceID, key string, revision int64) (internal.Recipe, error) {
+		return starter.SaveRecipe(ctx, db, clock, workspaceID, key, revision)
+	}
+	request := &v1.SaveStarterRecipeRequest{WorkspaceId: ws.ID, SourceKey: "lemon-lentil-quinoa-salad", SourceRevision: 1}
+	first, err := h.SaveStarterRecipe(ctx, connect.NewRequest(request))
+	if err != nil {
+		t.Fatal(err)
+	}
+	retry, err := h.SaveStarterRecipe(ctx, connect.NewRequest(request))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.Msg.Recipe.Id != retry.Msg.Recipe.Id || first.Msg.Recipe.Revision != retry.Msg.Recipe.Revision || first.Msg.Recipe.Revision != 1 {
+		t.Fatalf("retry changed the saved recipe identity or revision: first=%+v retry=%+v", first.Msg.Recipe, retry.Msg.Recipe)
+	}
+	items, err := internal.NewSQLiteRepository(db, clock).List(ctx, ws.ID)
+	if err != nil || len(items) != 1 {
+		t.Fatalf("repeat save did not produce exactly one private record: recipes=%+v err=%v", items, err)
+	}
+	if items[0].CuratedSource == nil || items[0].CuratedSource.Key != request.SourceKey || items[0].CuratedSource.Revision != request.SourceRevision {
+		t.Fatalf("private recipe lost its pinned curated source: %+v", items[0].CuratedSource)
 	}
 }
 

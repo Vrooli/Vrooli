@@ -64,8 +64,7 @@ export function SwapReview({ review, source, saved, workspaceId, fullReview, onB
   const relatedWithoutLeftovers = related.filter((meal) => !leftovers.some((change) => slotKey(change.meal) === slotKey(meal)));
   const comparison = (meal: Occurrence) => slotTitle({ date: meal.date, slotName: meal.slotName ?? "meal" });
   const focusRepairs = () => {
-    repairHeading.current?.focus({ preventScroll: true });
-    repairHeading.current?.scrollIntoView({ block: "start" });
+    repairHeading.current?.focus();
   };
 
   return <>

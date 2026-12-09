@@ -32,6 +32,9 @@ export function ExploreSelection({
   const { t } = useTranslation();
   const headingId = useId();
   const method = recipe.methodAssessments.find((option) => methodMatches(option, quick, stovetop));
+  const timing = method?.activeMinutes === undefined ? "" : method.elapsedMinutes === undefined
+    ? t(strings.recipe.knownActiveMinutes, { minutes: method.activeMinutes })
+    : t(strings.explore.methodTiming, { active: method.activeMinutes, elapsed: method.elapsedMinutes });
   const revision = recipe.recipeRevision.toString();
   const recipeHref = `/recipes/${encodeURIComponent(recipe.recipeId)}/revisions/${revision}?return=${encodeURIComponent(returnTo)}`;
   const favoriteAction = <button type="button" className="explore-text-button" aria-pressed={Boolean(recipe.favorite)} onClick={onFavorite} disabled={busy}>
@@ -69,9 +72,7 @@ export function ExploreSelection({
       <MealMediaFrame workspaceId={workspaceId} className="explore-card-art" recipeId={recipe.recipeId} recipeRevision={Number(recipe.recipeRevision)} label={recipe.name} fallbackText={t(strings.explore.noPhoto)} thumbnailOnly />
       <div className="explore-card-copy">
         <h2 id={headingId} tabIndex={-1}>{recipe.name}</h2>
-        {method?.activeMinutes !== undefined && method.elapsedMinutes !== undefined && <p className="explore-timing">
-          {t(strings.explore.methodTiming, { active: method.activeMinutes, elapsed: method.elapsedMinutes })}
-        </p>}
+        {timing && <p className="explore-timing">{timing}</p>}
         <p className="explore-revision">{t(strings.recipe.revision, { revision })}{method?.methodName && ` · ${method.methodName}`}</p>
         {recipe.summary && <p className="explore-card-summary" dir="auto">{recipe.summary}</p>}
         {!planAction && evidence}

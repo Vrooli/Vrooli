@@ -1508,7 +1508,7 @@ it.each(["fresh", "replacement", "unresolved"] as const)("reports the reviewed t
       expect(apply).toBeDisabled();
       await user.click(within(repairs).getByRole("button", { name: i18n.t(strings.week.repairRetryPreview) }));
       expect(repairHeading).toHaveFocus();
-      expect(scrollRepairs).toHaveBeenCalledWith({ block: "start" });
+      expect(scrollRepairs).not.toHaveBeenCalled();
     }
     expect(previewSwap).toHaveBeenLastCalledWith(expect.objectContaining({
       expectedRevision: 1n,

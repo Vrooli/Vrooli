@@ -37,9 +37,28 @@ func TestSQLitePurchaseReviewIsAtomicIdempotentAndDistinctFromHaveThis(t *testin
 	if err != nil || !have["ingredient:rice"] {
 		t.Fatalf("qualitative assertion=%#v err=%v", have, err)
 	}
+	checked, err = repo.Checked(ctx, "w")
+	if err != nil || !checked["ingredient:rice"] {
+		t.Fatalf("Have this changed the independent shopping check: %#v err=%v", checked, err)
+	}
 	events, err := inventory.NewSQLiteRepository(db).List(ctx, "w")
 	if err != nil || len(events) != 0 {
 		t.Fatalf("Have this must not invent stock: events=%#v err=%v", events, err)
+	}
+	if err = repo.SetHaveThis(ctx, "w", "ingredient:rice", false); err != nil {
+		t.Fatal(err)
+	}
+	have, err = repo.HaveThis(ctx, "w")
+	if err != nil || have["ingredient:rice"] {
+		t.Fatalf("qualitative assertion did not clear: %#v err=%v", have, err)
+	}
+	checked, err = repo.Checked(ctx, "w")
+	if err != nil || !checked["ingredient:rice"] {
+		t.Fatalf("clearing Have this changed the independent shopping check: %#v err=%v", checked, err)
+	}
+	events, err = inventory.NewSQLiteRepository(db).List(ctx, "w")
+	if err != nil || len(events) != 0 {
+		t.Fatalf("clearing Have this must not alter numeric stock: events=%#v err=%v", events, err)
 	}
 
 	amount, _ := decimalx.Parse("40")

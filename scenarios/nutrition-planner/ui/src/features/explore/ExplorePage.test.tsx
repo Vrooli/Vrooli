@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { renderWithProviders, requireHTMLElement } from "../../test-utils";
@@ -16,7 +16,14 @@ const setRecipeFavorite = vi.hoisted(() => vi.fn());
 const forkRecipeDraft = vi.hoisted(() => vi.fn());
 const getStarterRecipe = vi.hoisted(() => vi.fn());
 const saveStarterRecipe = vi.hoisted(() => vi.fn());
+const getMealPreferences = vi.hoisted(() => vi.fn());
+const updateMealPreferences = vi.hoisted(() => vi.fn());
 vi.mock("../../api/recipes", () => ({ setRecipeFavorite, forkRecipeDraft, getStarterRecipe, saveStarterRecipe }));
+vi.mock("../../api/preferences", async (load) => ({
+  ...await load<typeof import("../../api/preferences")>(),
+  getMealPreferences,
+  updateMealPreferences,
+}));
 vi.mock("../../api/planning", () => ({ exploreRecipes, getPlan, applyPlan, previewSwap }));
 vi.mock("../../api/workspace", () => ({ ensureWorkspace }));
 
@@ -32,12 +39,16 @@ describe("ExplorePage", () => {
     exploreRecipes.mockResolvedValue(discovery);
     getPlan.mockResolvedValue({ hasPlan: false, draft: { occurrences: [], unresolved: [], inputReferences: ["workspace:w1", "profile:2"], runId: "existing", seed: 0, currentRevision: 4n } });
     applyPlan.mockResolvedValue({ revision: 5n });
+    getMealPreferences.mockResolvedValue({ quickActiveMinutes: 15 });
+    updateMealPreferences.mockImplementation((_workspaceId: string, input: { quickActiveMinutes?: number }) => Promise.resolve({ quickActiveMinutes: input.quickActiveMinutes ?? 15 }));
   });
 
   it("[REQ:EXPL-003] shows only server-evaluated candidates and retains slot context in recipe links", async () => {
     const user = userEvent.setup();
     renderWithProviders(<ExplorePage />, { routerEntries: ["/meals/explore?date=2026-10-08&slot=dinner"] });
     expect(await screen.findByRole("heading", { name: "Lentil soup" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: i18n.t(strings.explore.forYourWeek) })).toBeVisible();
+    expect(screen.getByText(i18n.t(strings.explore.ideasForSlot, { slot: "Thursday dinner" }))).toBeVisible();
     expect(screen.getByRole("img", { name: i18n.t(strings.explore.noPhoto) })).toBeInTheDocument();
     expect(screen.getByText(i18n.t(strings.explore.contextTitle, { slot: "Thursday dinner" }))).toBeInTheDocument();
     expect(screen.getByRole("button", { name: i18n.t(strings.explore.addToSlot, { slot: "Thursday dinner" }), description: "Lentil soup" })).toBeEnabled();
@@ -48,6 +59,18 @@ describe("ExplorePage", () => {
     expect(screen.getByText(/Meets your saved food rules and kitchen requirements/)).toBeVisible();
     expect(screen.getByRole("region", { name: i18n.t(strings.explore.recipeMethods, { recipe: "Lentil soup" }) })).toHaveTextContent("Assemble: Viable");
     expect(screen.getByRole("link", { name: i18n.t(strings.meals.openRecipe) })).toHaveAttribute("href", expect.stringContaining("return=%2Fmeals%2Fexplore%3Fdate%3D2026-10-08%26slot%3Ddinner"));
+    expect(applyPlan).not.toHaveBeenCalled();
+  });
+
+  it("[REQ:EXPL-003] leaves slot context without changing the planned occurrence", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<ExplorePage />, { routerEntries: ["/meals/explore?date=2026-10-08&slot=dinner"] });
+    expect(await screen.findByText(i18n.t(strings.explore.contextTitle, { slot: "Thursday dinner" }))).toBeVisible();
+
+    await user.click(screen.getByRole("link", { name: i18n.t(strings.explore.leaveSlot) }));
+
+    await waitFor(() => expect(exploreRecipes).toHaveBeenLastCalledWith("w1", undefined, undefined));
+    expect(screen.queryByText(i18n.t(strings.explore.contextTitle, { slot: "Thursday dinner" }))).not.toBeInTheDocument();
     expect(applyPlan).not.toHaveBeenCalled();
   });
 
@@ -92,6 +115,19 @@ describe("ExplorePage", () => {
     expect(exploreRecipes).toHaveBeenCalledWith("w1", "2026-10-09", "dinner");
   });
 
+  it("[REQ:EXPL-002] shows a Use what you have section from recorded Kitchen stock", async () => {
+    const apiReasonMessage = "Stock reason from API";
+    exploreRecipes.mockResolvedValue({ ...discovery, candidates: [
+      ...discovery.candidates,
+      { recipeId: "stocked", name: "Bean and rice bowl", recipeRevision: 1n, summary: "", methodAssessments: [],
+        fitReasons: [{ code: "uses_kitchen_stock", rule: "Beans, Rice", reference: "kitchen.exact_positive_stock", message: apiReasonMessage }] },
+    ] });
+    renderWithProviders(<ExplorePage />, { routerEntries: ["/meals/explore"] });
+    expect(await screen.findByRole("heading", { name: i18n.t(strings.explore.useWhatYouHave) })).toBeVisible();
+    expect(screen.getByText(i18n.t(strings.explore.recordedKitchenIngredients, { ingredients: "Beans, Rice" }))).toBeVisible();
+    expect(screen.queryByText(apiReasonMessage)).not.toBeInTheDocument();
+  });
+
   it.each(["ja", "ar"] as const)("[REQ:EXPL-003] describes a contextual action in %s", async (locale) => {
     await setLocale(locale);
     renderWithProviders(<ExplorePage />, { routerEntries: ["/meals/explore?date=2026-10-08&slot=dinner"] });
@@ -102,11 +138,27 @@ describe("ExplorePage", () => {
   });
 
   it("retains use-soon ingredient and active food-rule context from Kitchen", async () => {
-    renderWithProviders(<ExplorePage />, { routerEntries: ["/meals/explore?ingredients=spinach%2Crice&rules=vegan%2Cpeanut-free"] });
+    const names = encodeURIComponent(JSON.stringify({ spinach: "Baby spinach", rice: "Brown rice" }));
+    renderWithProviders(<ExplorePage />, { routerEntries: [`/meals/explore?ingredients=spinach%2Crice&ingredientNames=${names}&rules=vegan%2Cpeanut-free`] });
     expect(await screen.findByRole("heading", { name: "Lentil soup" })).toBeInTheDocument();
-    expect(screen.getByText((_, element) => element?.tagName === "P" && element.textContent === "Use soon ingredients: spinach, rice")).toBeInTheDocument();
+    expect(screen.getByText((_, element) => element?.tagName === "P" && element.textContent === "Use soon ingredients: Baby spinach, Brown rice")).toBeInTheDocument();
     expect(screen.getByText((_, element) => element?.tagName === "P" && element.textContent === "Active food rules: vegan, peanut-free")).toBeInTheDocument();
-    expect(screen.getByText(/Ingredient context is a reminder; stock amounts and meal matches are not inferred/)).toBeInTheDocument();
+    expect(screen.getByText(/Ingredient IDs filter meals; available stock and recipe quantities are not inferred/)).toBeInTheDocument();
+  });
+
+  it("[REQ:EXPL-002] filters Kitchen use-soon recommendations by ingredient ID and explains the match without claiming enough stock", async () => {
+    exploreRecipes.mockResolvedValue({ ...discovery, candidates: [
+      { ...discovery.candidates[0], ingredientIds: ["spinach"], ingredientNames: ["Baby spinach"] },
+      { ...discovery.candidates[0], recipeId: "rice-meal", name: "Rice meal", ingredientIds: ["rice"], ingredientNames: ["Brown rice"] },
+      { ...discovery.candidates[0], recipeId: "bean-meal", name: "Bean meal", ingredientIds: ["beans"] },
+    ] });
+    const names = encodeURIComponent(JSON.stringify({ spinach: "Baby spinach", rice: "Brown rice" }));
+    renderWithProviders(<ExplorePage />, { routerEntries: [`/meals/explore?ingredients=spinach%2Crice&ingredientNames=${names}&filter=ingredients&rules=vegan`] });
+    expect(await screen.findByRole("heading", { name: "Lentil soup" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Rice meal" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Bean meal" })).not.toBeInTheDocument();
+    expect(screen.getByText(i18n.t(strings.explore.ingredientMatchReason, { ingredients: "Baby spinach" }))).toBeVisible();
+    expect(screen.getByText(/Ingredient IDs filter meals/)).toBeInTheDocument();
   });
 
   it("[REQ:EXPL-002] does not claim fit when setup has not been applied", async () => {
@@ -146,12 +198,14 @@ describe("ExplorePage", () => {
     renderWithProviders(<ExplorePage />, { routerEntries: ["/meals/explore?date=2026-10-08&slot=dinner&samples=1"] });
     expect(await screen.findByRole("heading", { name: i18n.t(strings.explore.noSavedMeals) })).toBeVisible();
     expect(screen.queryByText(i18n.t(strings.explore.viewSamples))).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: i18n.t(strings.explore.forYourWeek) })).not.toBeInTheDocument();
   });
 
   it("[REQ:EXPL-002] names the evaluated blockers when saved recipes do not pass eligibility", async () => {
     exploreRecipes.mockResolvedValue({ ...discovery, planRevision: 0n, profileRevision: 2n, profileConfigured: true, savedRecipeCount: 2, candidates: [], blockingReasons: [{ code: "allergen_evidence_unknown", rule: "peanut", reference: "recipe.allergens.peanut", message: "Active allergen restriction lacks decisive evidence." }] });
     renderWithProviders(<ExplorePage />);
     expect(await screen.findByRole("heading", { name: i18n.t(strings.explore.noFit) })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: i18n.t(strings.explore.forYourWeek) })).not.toBeInTheDocument();
     expect(screen.getByRole("list", { name: i18n.t(strings.explore.excludedReasons) })).toHaveTextContent("Active allergen restriction lacks decisive evidence. · peanut");
   });
 
@@ -182,6 +236,124 @@ describe("ExplorePage", () => {
     expect(screen.queryByRole("button", { name: "Other fast soup" })).not.toBeInTheDocument();
   });
 
+  it("shows quick alternatives only with known eligible active time and preserves active-only timing", async () => {
+    const eligible = { methodId: "cook", methodName: "Stovetop", status: "eligible", reasons: [] };
+    exploreRecipes.mockResolvedValue({ ...discovery, candidates: [
+      discovery.candidates[0],
+      { ...discovery.candidates[0], recipeId: "quick-known", name: "Quick known", methodAssessments: [{ ...eligible, activeMinutes: 10, elapsedMinutes: 24 }] },
+      { ...discovery.candidates[0], recipeId: "quick-active", name: "Quick active", methodAssessments: [{ ...eligible, activeMinutes: 12 }] },
+      { ...discovery.candidates[0], recipeId: "unknown", name: "Unknown time", methodAssessments: [{ ...eligible }] },
+      { ...discovery.candidates[0], recipeId: "slow", name: "Slow meal", methodAssessments: [{ ...eligible, activeMinutes: 16 }] },
+      { ...discovery.candidates[0], recipeId: "ineligible", name: "Ineligible fast", methodAssessments: [{ ...eligible, status: "ineligible", activeMinutes: 5 }] },
+    ] });
+    renderWithProviders(<ExplorePage />);
+    const quick = await screen.findByRole("region", { name: i18n.t(strings.explore.quickMeals, { minutes: 15 }) });
+    expect(within(quick).getByRole("button", { name: "Quick known" })).toHaveTextContent(i18n.t(strings.explore.methodTiming, { active: 10, elapsed: 24 }));
+    expect(within(quick).getByRole("button", { name: "Quick active" })).toHaveTextContent(i18n.t(strings.recipe.knownActiveMinutes, { minutes: 12 }));
+    expect(within(quick).queryByRole("button", { name: "Unknown time" })).not.toBeInTheDocument();
+    expect(within(quick).queryByRole("button", { name: "Slow meal" })).not.toBeInTheDocument();
+    expect(within(quick).queryByRole("button", { name: "Ineligible fast" })).not.toBeInTheDocument();
+  });
+
+  it("[REQ:EXPL-002] lets me change and save the Quick meals limit and restores it from the URL", async () => {
+    const user = userEvent.setup();
+    const eligible = { methodId: "cook", methodName: "Cook", status: "eligible", reasons: [] };
+    exploreRecipes.mockResolvedValue({ ...discovery, candidates: [
+      discovery.candidates[0],
+      { ...discovery.candidates[0], recipeId: "twenty-minute", name: "Twenty minute meal", methodAssessments: [{ ...eligible, activeMinutes: 20 }] },
+    ] });
+    renderWithProviders(<ExplorePage />);
+
+    const slider = await screen.findByRole("slider", { name: i18n.t(strings.explore.quickLimit, { minutes: 15 }) });
+    expect(slider).toHaveValue("15");
+    expect(screen.queryByRole("region", { name: i18n.t(strings.explore.quickMeals, { minutes: 15 }) })).not.toBeInTheDocument();
+
+    fireEvent.change(slider, { target: { value: "25" } });
+    const quick25 = await screen.findByRole("region", { name: i18n.t(strings.explore.quickMeals, { minutes: 25 }) });
+    expect(screen.getByRole("slider", { name: i18n.t(strings.explore.quickLimit, { minutes: 25 }) })).toHaveValue("25");
+    expect(within(quick25).getByRole("button", { name: "Twenty minute meal" })).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.explore.filters) }));
+    expect(screen.getByRole("button", { name: i18n.t(strings.explore.filter.quick, { minutes: 25 }) })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.explore.quickLimitSave) }));
+    await waitFor(() => expect(updateMealPreferences).toHaveBeenCalledWith("w1", { quickActiveMinutes: 25 }));
+    expect(await screen.findByRole("status")).toHaveTextContent(i18n.t(strings.explore.quickLimitSaved));
+    fireEvent.change(screen.getByRole("slider", { name: i18n.t(strings.explore.quickLimit, { minutes: 25 }) }), { target: { value: "15" } });
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.explore.quickLimitSave) }));
+    await waitFor(() => expect(updateMealPreferences).toHaveBeenLastCalledWith("w1", { quickActiveMinutes: 15 }));
+
+    cleanup();
+    renderWithProviders(<ExplorePage />, { routerEntries: ["/meals/explore?quickMinutes=25"] });
+    expect(await screen.findByRole("slider", { name: i18n.t(strings.explore.quickLimit, { minutes: 25 }) })).toHaveValue("25");
+    expect(screen.getByRole("region", { name: i18n.t(strings.explore.quickMeals, { minutes: 25 }) })).toBeVisible();
+  });
+
+  it("[REQ:EXPL-002] shows Cook once, eat twice only for server-supported batch reuse", async () => {
+    const base = discovery.candidates[0];
+    if (!base) throw new Error("Expected the base Explore candidate fixture.");
+    exploreRecipes.mockResolvedValue({ ...discovery, candidates: [
+      base,
+      { ...base, recipeId: "batch-soup", name: "Batch soup", fitReasons: [
+        ...base.fitReasons,
+        { code: "batch_reuse_supported", rule: "Batch and leftovers", reference: "recipe.methods.stove", methodId: "stove", message: "One pot can make 2 servings in one batch and has a 4-minute reheat method, enough for two household meals." },
+      ] },
+      { ...base, recipeId: "unverified-batch", name: "Unverified batch" },
+    ] });
+    renderWithProviders(<ExplorePage />);
+    const section = await screen.findByRole("region", { name: i18n.t(strings.explore.cookOnceEatTwice) });
+    expect(within(section).getByRole("button", { name: "Batch soup" })).toHaveTextContent(i18n.t(strings.explore.batchReuseReason));
+    expect(within(section).queryByRole("button", { name: "Unverified batch" })).not.toBeInTheDocument();
+  });
+
+  it("[REQ:EXPL-002] matches Kitchen use-soon ingredients by ID without implying enough stock", async () => {
+    const base = discovery.candidates[0];
+    if (!base) throw new Error("Expected the base Explore candidate fixture.");
+    exploreRecipes.mockResolvedValue({ ...discovery, candidates: [
+      { ...base, ingredientIds: ["lentils"], ingredientNames: ["Lentils"] },
+      { ...base, recipeId: "use-lentils", name: "Use lentils", ingredientIds: ["lentils"], ingredientNames: ["Lentils"] },
+      { ...base, recipeId: "use-beans", name: "Use beans", ingredientIds: ["beans"], ingredientNames: ["Beans"] },
+    ] });
+    renderWithProviders(<ExplorePage />, { routerEntries: ["/meals/explore?ingredients=lentils&ingredientNames=%7B%22lentils%22%3A%22Brown%20lentils%22%7D"] });
+    const section = await screen.findByRole("region", { name: i18n.t(strings.explore.useWhatYouHave) });
+    expect(within(section).getByRole("button", { name: "Use lentils" })).toHaveTextContent("Brown lentils");
+    expect(within(section).getByRole("button", { name: "Use lentils" })).toHaveTextContent("Check recipe quantities against your stock.");
+    expect(within(section).queryByRole("button", { name: "Use beans" })).not.toBeInTheDocument();
+  });
+
+  it("[REQ:EXPL-002] shows different recipes only with a saved variety reason and current-plan evidence", async () => {
+    const base = discovery.candidates[0];
+    if (!base) throw new Error("Expected the base Explore candidate fixture.");
+    exploreRecipes.mockResolvedValue({ ...discovery, candidates: [
+      base,
+      { ...base, recipeId: "different", name: "Different recipe", fitReasons: [
+        ...base.fitReasons,
+        { code: "different_from_current_week", rule: "Saved variety preference", reference: "plan.current_week.recipe_ids", methodId: "", message: "Server reason." },
+      ] },
+      { ...base, recipeId: "not-different", name: "No variety evidence" },
+    ] });
+    renderWithProviders(<ExplorePage />);
+    const section = await screen.findByRole("region", { name: i18n.t(strings.explore.somethingDifferent) });
+    expect(within(section).getByRole("button", { name: "Different recipe" })).toHaveTextContent(i18n.t(strings.explore.differentFromPlan));
+    expect(within(section).queryByRole("button", { name: "No variety evidence" })).not.toBeInTheDocument();
+  });
+
+  it("[REQ:EXPL-002] shows affordable additions only with complete price and reuse evidence", async () => {
+    const base = discovery.candidates[0];
+    if (!base) throw new Error("Expected the base Explore candidate fixture.");
+    exploreRecipes.mockResolvedValue({ ...discovery, candidates: [
+      base,
+      { ...base, recipeId: "priced-addition", name: "Priced addition", fitReasons: [
+        ...base.fitReasons,
+        { code: "affordable_addition", rule: "Current price observations", reference: "price-evidence:receipt", methodId: "", message: "Modeled ingredient portion cost is fully covered; reuses planned Beans." },
+      ] },
+      { ...base, recipeId: "unpriced-addition", name: "Unpriced addition" },
+    ] });
+    renderWithProviders(<ExplorePage />);
+    const section = await screen.findByRole("region", { name: i18n.t(strings.explore.affordableAdditions) });
+    expect(within(section).getByRole("button", { name: "Priced addition" })).toHaveTextContent(i18n.t(strings.explore.affordableAdditionReason));
+    expect(within(section).queryByRole("button", { name: "Unpriced addition" })).not.toBeInTheDocument();
+  });
+
   it("distinguishes an offline read from a request failure", async () => {
     const original = navigator.onLine;
     Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
@@ -197,7 +369,7 @@ describe("ExplorePage", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("service unavailable");
   });
 
-  it("[REQ:EXPL-003] adds a selected recipe to its slot with the household default and preserves existing snapshots", async () => {
+  it("[REQ:EXPL-003] [REQ:EXPL-004] adds a selected recipe to its slot with the household default and preserves existing snapshots", async () => {
     const user = userEvent.setup();
     exploreRecipes.mockResolvedValueOnce({ ...discovery, householdServings: 2 });
     getPlan.mockResolvedValue({ hasPlan: true, draft: { occurrences: [{ date: "2026-10-09", slotName: "lunch", mode: "fixed", recipeId: "locked-r", recipeRevision: 7, recipeName: "Locked rice", quantity: "1", householdQuantity: "3", reason: "Owner selected", locked: true }], unresolved: [], inputReferences: ["workspace:w1", "profile:2", "recipe:locked-r:7"], runId: "existing", seed: 0, currentRevision: 4n } });
@@ -313,7 +485,7 @@ describe("ExplorePage", () => {
     expect(applyPlan).not.toHaveBeenCalled();
   });
 
-  it("retains a failed favorite and removes the card from Favorites only after a successful retry", async () => {
+  it("[REQ:EXPL-004] keeps Favorite separate from saving and planning", async () => {
     const user = userEvent.setup();
     exploreRecipes.mockResolvedValue({ ...discovery, candidates: [{ ...discovery.candidates[0], favorite: true }] });
     setRecipeFavorite.mockRejectedValueOnce(new Error("connection interrupted")).mockResolvedValueOnce(false);
@@ -330,6 +502,8 @@ describe("ExplorePage", () => {
     expect(setRecipeFavorite.mock.calls).toEqual([["w1", "r1", false], ["w1", "r1", false]]);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(applyPlan).not.toHaveBeenCalled();
+    expect(saveStarterRecipe).not.toHaveBeenCalled();
+    expect(forkRecipeDraft).not.toHaveBeenCalled();
   });
 
   it("[REQ:EXPL-004] retries an ambiguous adaptation with the same key and links to the distinct draft", async () => {
@@ -454,6 +628,77 @@ describe("ExplorePage", () => {
     expect(receipt).toHaveFocus();
     expect(screen.getByRole("link", { name: i18n.t(strings.meals.openRecipe) })).toHaveAttribute("href", expect.stringContaining("/recipes/saved-salad/revisions/1"));
     expect(saveStarterRecipe.mock.calls).toEqual(Array.from({ length: 2 }, () => [{ workspaceId: "w1", sourceKey: source.key, sourceRevision: source.revision }]));
+    expect(applyPlan).not.toHaveBeenCalled();
+  });
+
+  it("[REQ:EXPL-003] [REQ:EXPL-004] saves a reviewed starter and adds it directly to the open week slot", async () => {
+    const user = userEvent.setup();
+    const recipeName = "Lentil tomato pasta";
+    const source = { key: "lentil-tomato-pasta", revision: 1n };
+    const starterCandidate = { ...discovery.candidates[0], recipeId: "starter-pasta", name: recipeName, curatedSource: source };
+    exploreRecipes.mockResolvedValue({ ...discovery, starterCandidates: [starterCandidate], candidates: [] });
+    getStarterRecipe.mockResolvedValue({
+      id: "starter-pasta", revision: 1n, curatedSource: source, name: recipeName,
+      canonicalYield: "2", servingUnit: "servings", ingredients: [], methods: [],
+    });
+    saveStarterRecipe.mockResolvedValue({ id: "saved-pasta", revision: 1n, name: recipeName });
+    renderWithProviders(<ExplorePage />, { routerEntries: ["/meals/explore?date=2026-10-08&slot=dinner"] });
+
+    await user.click(await screen.findByRole("button", { name: i18n.t(strings.explore.starter.reviewAction) }));
+    const dialog = await screen.findByRole("dialog", { name: recipeName });
+    await user.click(await within(dialog).findByRole("button", {
+      name: i18n.t(strings.explore.starter.saveAndAddToSlot),
+    }));
+
+    await waitFor(() => expect(applyPlan).toHaveBeenCalledTimes(1));
+    expect(saveStarterRecipe).toHaveBeenCalledWith({ workspaceId: "w1", sourceKey: source.key, sourceRevision: source.revision });
+    expect(applyPlan).toHaveBeenCalledWith(expect.objectContaining({
+      workspaceId: "w1",
+      expectedRevision: 4n,
+      draft: expect.objectContaining({
+        occurrences: [expect.objectContaining({
+          date: "2026-10-08", slotName: "dinner", recipeId: "saved-pasta", recipeRevision: 1,
+        })],
+      }),
+    }));
+    const addedReceipt = i18n.t(strings.explore.added, {
+      recipe: recipeName, slot: "dinner", date: "2026-10-08",
+    });
+    await waitFor(() => expect(screen.getAllByRole("status")
+      .map((status) => status.textContent).join(" ")).toContain(addedReceipt));
+  });
+
+  it("[REQ:EXPL-003] saves a reviewed starter then previews its occupied-slot replacement", async () => {
+    const user = userEvent.setup();
+    const recipeName = "Lentil tomato pasta";
+    const source = { key: "lentil-tomato-pasta", revision: 1n };
+    const starterCandidate = { ...discovery.candidates[0], recipeId: "starter-pasta", name: recipeName, curatedSource: source };
+    exploreRecipes.mockResolvedValue({ ...discovery, starterCandidates: [starterCandidate], candidates: [] });
+    getPlan.mockResolvedValue({ hasPlan: true, draft: {
+      occurrences: [{ date: "2026-10-08", slotName: "dinner", recipeId: "old-meal", recipeRevision: 2, recipeName: "Old dinner" }],
+      unresolved: [], inputReferences: [], currentRevision: 4n,
+    } });
+    getStarterRecipe.mockResolvedValue({
+      id: "starter-pasta", revision: 1n, curatedSource: source, name: recipeName,
+      canonicalYield: "2", servingUnit: "servings", ingredients: [], methods: [],
+    });
+    saveStarterRecipe.mockResolvedValue({ id: "saved-pasta", revision: 1n, name: recipeName });
+    previewSwap.mockResolvedValue({ revision: 4n, preview: {
+      draft: { occurrences: [{ date: "2026-10-08", slotName: "dinner", recipeId: "saved-pasta", recipeRevision: 1, recipeName }], unresolved: [], inputReferences: [] },
+      changes: [{ date: "2026-10-08", slotName: "dinner", beforeName: "Old dinner", afterName: recipeName }],
+      relatedOccurrences: [], preparedBatchImpacts: [], shoppingChanges: [], nutritionChanges: [],
+    }, affectedDates: ["2026-10-08"] });
+    renderWithProviders(<ExplorePage />, { routerEntries: ["/meals/explore?date=2026-10-08&slot=dinner&basePlanRevision=4&expectedRecipeId=old-meal&expectedRecipeRevision=2&replace=occurrence"] });
+
+    await user.click(await screen.findByRole("button", { name: i18n.t(strings.explore.starter.reviewAction) }));
+    const starterDialog = await screen.findByRole("dialog", { name: recipeName });
+    await user.click(await within(starterDialog).findByRole("button", {
+      name: i18n.t(strings.explore.starter.saveAndReviewReplacement),
+    }));
+
+    const replacementDialog = await screen.findByRole("dialog", { name: i18n.t(strings.explore.reviewReplacement) });
+    expect(replacementDialog).toHaveTextContent("Old dinner → Lentil tomato pasta");
+    expect(previewSwap).toHaveBeenCalledWith({ workspaceId: "w1", expectedRevision: 4n, date: "2026-10-08", slotName: "dinner", replacementRecipeId: "saved-pasta" });
     expect(applyPlan).not.toHaveBeenCalled();
   });
 

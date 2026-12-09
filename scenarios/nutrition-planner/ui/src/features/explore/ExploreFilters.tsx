@@ -5,10 +5,11 @@ import { useTranslation } from "../../i18n";
 
 import { exploreFilterNames, type ExploreFilter } from "./exploreFilters";
 
-export function ExploreFilters({ query, active, hasIngredients, onSearch, onToggle }: {
+export function ExploreFilters({ query, active, hasIngredients, quickMinutes, onSearch, onToggle }: {
   query: string;
   active: ReadonlySet<ExploreFilter>;
   hasIngredients: boolean;
+  quickMinutes: number;
   onSearch: (query: string) => void;
   onToggle: (filter: ExploreFilter) => void;
 }) {
@@ -28,12 +29,12 @@ export function ExploreFilters({ query, active, hasIngredients, onSearch, onTogg
     </div>
     <div id="explore-filters" className="explore-filter-chips" role="group" aria-label={t(strings.explore.filters)} hidden={!expanded}>
       {filters.map((filter) => <button key={filter} type="button" className="explore-filter-chip" aria-pressed={active.has(filter)} onClick={() => onToggle(filter)}>
-        {t(strings.explore.filter[filter])}
+        {t(strings.explore.filter[filter], filter === "quick" ? { minutes: quickMinutes } : undefined)}
       </button>)}
     </div>
     {!expanded && active.size > 0 && <div className="explore-filter-chips" role="group" aria-label={t(strings.explore.activeFilters)}>
       {filters.filter((filter) => active.has(filter)).map((filter) => <button key={filter} type="button" className="explore-filter-chip" aria-pressed onClick={() => onToggle(filter)}>
-        {t(strings.explore.filter[filter])}<X size={14} aria-hidden="true" />
+        {t(strings.explore.filter[filter], filter === "quick" ? { minutes: quickMinutes } : undefined)}<X size={14} aria-hidden="true" />
       </button>)}
     </div>}
   </div>;

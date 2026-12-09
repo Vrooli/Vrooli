@@ -89,7 +89,7 @@ func (r *sqliteRepository) Save(ctx context.Context, workspaceID, eventID, reque
 	if workspaceID == "" || eventID == "" || requestHash == "" || s.ID == "" || s.WorkspaceID != workspaceID || expectedVersion < 1 {
 		return Session{}, ErrInvalid
 	}
-	if s.Status != "active" && s.Status != "finished" {
+	if s.Status != "active" && s.Status != "paused" && s.Status != "finished" && s.Status != "abandoned" {
 		return Session{}, ErrInvalid
 	}
 	completed, _ := json.Marshal(s.CompletedSteps)
@@ -121,7 +121,7 @@ func (r *sqliteRepository) Save(ctx context.Context, workspaceID, eventID, reque
 	if !errors.Is(lookupErr, sql.ErrNoRows) {
 		return Session{}, lookupErr
 	}
-	result, err := tx.ExecContext(ctx, `UPDATE cooking_sessions SET current_step_index=?,completed_steps_json=?,timers_json=?,status=?,actual_yield=?,yield_unit=?,version=version+1,updated_at=?,finished_at=? WHERE workspace_id=? AND session_id=? AND version=? AND status='active'`, s.CurrentStepIndex, string(completed), string(timers), s.Status, s.ActualYield, s.YieldUnit, stamp(now), finished, workspaceID, s.ID, expectedVersion)
+	result, err := tx.ExecContext(ctx, `UPDATE cooking_sessions SET current_step_index=?,completed_steps_json=?,timers_json=?,status=?,actual_yield=?,yield_unit=?,version=version+1,updated_at=?,finished_at=? WHERE workspace_id=? AND session_id=? AND version=? AND status IN ('active','paused')`, s.CurrentStepIndex, string(completed), string(timers), s.Status, s.ActualYield, s.YieldUnit, stamp(now), finished, workspaceID, s.ID, expectedVersion)
 	if err != nil {
 		return Session{}, err
 	}

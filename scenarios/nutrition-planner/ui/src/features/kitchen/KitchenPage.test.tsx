@@ -162,14 +162,19 @@ describe("KitchenPage", () => {
     expect(screen.getByRole("button", { name: t(kitchen.selectEquipment, { equipment: t(kitchen.oven) }) })).toHaveAttribute("aria-pressed", "false");
   });
 
-  it("derives Use soon from a recorded date and shows Last checked from an assertion", async () => {
+  it("[REQ:EXPL-002] derives Use soon from a recorded date and passes readable ingredient labels to Explore", async () => {
     const date = new Date();
     date.setDate(date.getDate() + 2);
     const bestBeforeDate = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
     listInventoryEvents.mockResolvedValue([{ id: "a1", kind: "assertion", itemId: "greens", amount: "unknown", amountMode: "unknown", storage: "fridge", bestBeforeDate, useSoon: false, unit: "", createdAt: "2026-10-08T14:00:00Z" }]);
+    listRecipes.mockResolvedValue([{ ingredients: [{ id: "greens", name: "Leafy greens" }] }]);
     renderWithProviders(<KitchenPage />);
-    expect(await screen.findByRole("link", { name: t(kitchen.findMeals) })).toHaveAttribute("href", expect.stringContaining("ingredients=greens"));
-    expect(screen.getByRole("link", { name: t(kitchen.findMeals) })).toHaveAttribute("href", expect.stringContaining("rules=vegan"));
+    const findMeals = await screen.findByRole("link", { name: t(kitchen.findMeals) });
+    const explore = new URL(findMeals.getAttribute("href") ?? "", "http://localhost");
+    expect(explore.searchParams.get("ingredients")).toBe("greens");
+    expect(explore.searchParams.get("ingredientNames")).toBe(JSON.stringify({ greens: "Leafy greens" }));
+    expect(explore.searchParams.get("filter")).toBe("ingredients");
+    expect(explore.searchParams.get("rules")).toBe("vegan");
     expect(screen.getByText(t(kitchen.lastChecked, { date: new Date("2026-10-08T14:00:00Z").toLocaleString("en") }))).toHaveTextContent(/10\/8\/2026/);
     expect(screen.getByText(t(kitchen.useSoonStatus, { source: t(kitchen.dateFlag) }))).toBeInTheDocument();
     expect(listInventoryEvents).toHaveBeenCalledTimes(1);
@@ -300,6 +305,7 @@ describe("KitchenPage", () => {
     await waitFor(() => expect(recordInventoryEvent).toHaveBeenCalledWith(expect.objectContaining({ workspaceId: "w1", kind: "assertion", itemId: "rice", amount: "unknown", amountMode: "qualitative", expression: "Some left", storage: "freezer", bestBeforeDate: "2099-01-01", useSoon: true, lotId: expect.stringContaining("lot-"), unit: "" })));
     expect(screen.getByRole("heading", { name: t(kitchen.freezer) })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: t(kitchen.findMeals) })).toHaveAttribute("href", expect.stringContaining("ingredients=rice"));
+    expect(screen.getByRole("link", { name: t(kitchen.findMeals) })).toHaveAttribute("href", expect.stringContaining("filter=ingredients"));
     expect(screen.getByRole("link", { name: t(kitchen.findMeals) })).toHaveAttribute("href", expect.stringContaining("rules=vegan"));
     expect(screen.getByText(t(kitchen.useSoonStatus, { source: t(kitchen.manualFlag) }))).toBeVisible();
     expect(screen.queryByText(/Some left g/)).not.toBeInTheDocument();

@@ -29,8 +29,8 @@ export async function listCookingSessions(workspaceId: string): Promise<CookingS
   return response.sessions;
 }
 
-export async function saveCookingSession(input: { workspaceId: string; sessionId: string; eventId: string; expectedVersion: bigint; currentStepIndex: number; completedSteps: string[]; timers: Timer[]; finish?: boolean; actualYield?: string; yieldUnit?: string }): Promise<CookingSession> {
-  const response = await client.saveSession({ ...input, finish: input.finish ?? false, actualYield: input.actualYield ?? "", yieldUnit: input.yieldUnit ?? "" });
+export async function saveCookingSession(input: { workspaceId: string; sessionId: string; eventId: string; expectedVersion: bigint; currentStepIndex: number; completedSteps: string[]; timers: Timer[]; finish?: boolean; actualYield?: string; yieldUnit?: string; status?: string }): Promise<CookingSession> {
+  const response = await client.saveSession({ ...input, finish: input.finish ?? false, actualYield: input.actualYield ?? "", yieldUnit: input.yieldUnit ?? "", status: input.status ?? "" });
   if (!response.session) throw new Error("The API returned no updated cooking session.");
   return response.session;
 }

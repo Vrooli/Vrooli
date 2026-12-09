@@ -19,7 +19,6 @@ import (
 
 	"github.com/vrooli/api-core/schedule"
 
-	"github.com/vrooli/api-core/apihttp"
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/devrouting"
 	"github.com/vrooli/api-core/discovery"
@@ -185,18 +184,16 @@ func main() {
 		planningHandler.ModuleWithCoverage(coverageService),
 	)
 
-	// Top-level mux that mounts the API handler plus, when in development
-	// mode, the dev-only RoutingService used by test-genie to install a
-	// runtime test DB pool without restarting this scenario.
+	// Top-level mux mounts the API and the development-only routing service.
+	// The same owner pins marked requests to the paired SQL/file lease before
+	// any handler or asynchronous work can capture their context.
 	rootMux := http.NewServeMux()
-	devrouting.RegisterWithFileRoots(rootMux, db, fileRoots)
+	testRouting := devrouting.NewService(db, fileRoots)
+	devrouting.RegisterWithFileRootsService(rootMux, db, fileRoots, testRouting)
 
 	rootMux.Handle("/", srv.Handler())
 
-	// apihttp.TestModeMiddleware reads X-Vrooli-Test-Mode: 1 and marks the
-	// request context so *database.RoutedDB routes the call to the
-	// installed test pool. Self-disables in production mode.
-	handler := apihttp.TestModeMiddleware(rootMux)
+	handler := testRouting.PinnedTestModeMiddleware(rootMux)
 
 	ctx, stopWeekly := context.WithCancel(context.Background())
 	defer stopWeekly()

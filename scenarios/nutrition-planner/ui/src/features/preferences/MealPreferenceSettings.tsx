@@ -30,7 +30,7 @@ export function MealPreferenceSettings({ workspaceId }: { workspaceId: string })
   useEffect(() => {
     let mounted = true;
     if (window.location.hash === "#meal-preferences") {
-      document.getElementById("meal-preferences")?.scrollIntoView();
+      document.getElementById("meal-preferences-heading")?.focus();
     }
     void getMealPreferences(workspaceId).then((latest) => {
       if (mounted) {
@@ -76,7 +76,7 @@ export function MealPreferenceSettings({ workspaceId }: { workspaceId: string })
   return (
     <section id="meal-preferences" className="meal-feedback-card" aria-labelledby="meal-preferences-heading">
       <header>
-        <h2 id="meal-preferences-heading">{t(strings.mealPreferences.settingsTitle)}</h2>
+        <h2 id="meal-preferences-heading" tabIndex={-1}>{t(strings.mealPreferences.settingsTitle)}</h2>
         <p>{t(strings.mealPreferences.settingsDescription)}</p>
       </header>
       {!preferences && !error && <p role="status">{t(strings.mealPreferences.loading)}</p>}

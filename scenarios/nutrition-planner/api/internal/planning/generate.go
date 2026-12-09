@@ -30,7 +30,7 @@ func Generate(in GenerateInput) Draft {
 	// An odd seed reverses the leading pair only when all ranking signals tie.
 	reverseTie := in.Seed%2 != 0
 	rankings := make(map[ObjectiveWeights][]ScoredCandidate)
-	used := map[string]bool{}
+	used := map[string]int{}
 	for _, slot := range in.Slots {
 		if slot.Mode == "open" || slot.Mode == "social" {
 			result.Occurrences = append(result.Occurrences, Occurrence{Date: slot.Date, SlotName: slot.SlotName, Mode: slot.Mode, Quantity: slot.Quantity, Reason: "Open slot remains user-controlled; no recipe was inferred"})
@@ -61,7 +61,7 @@ func Generate(in GenerateInput) Draft {
 				continue
 			}
 			result.Occurrences = append(result.Occurrences, Occurrence{Date: slot.Date, SlotName: slot.SlotName, Mode: slot.Mode, Quantity: slot.Quantity, RecipeID: candidate.ID, RecipeName: candidate.Name, Reason: label, Locked: slot.Locked, UserSelected: slot.RetainSelection})
-			used[candidate.ID] = true
+			used[candidate.ID]++
 			continue
 		}
 		key := (Occurrence{Date: slot.Date, SlotName: slot.SlotName}).Key()
@@ -93,22 +93,9 @@ func Generate(in GenerateInput) Draft {
 			if candidate.CooldownUntil != "" && slot.Date < candidate.CooldownUntil {
 				continue
 			}
-			if temporary {
-				score := ranked[i].Score
-				if used[candidate.ID] {
-					score += weights.repeatPenalty()
-				}
-				if chosen == nil || score < chosenScore || (score == chosenScore && candidate.PreferenceRank < chosen.PreferenceRank) {
-					chosen, slotFit, chosenScore = candidate, fit, score
-				}
-			} else {
-				if chosen == nil {
-					chosen, slotFit = candidate, fit
-				}
-				if !used[candidate.ID] {
-					chosen, slotFit = candidate, fit
-					break
-				}
+			score := ranked[i].Score + float64(used[candidate.ID])*weights.RepeatPenalty()
+			if chosen == nil || score < chosenScore || (score == chosenScore && candidate.PreferenceRank < chosen.PreferenceRank) {
+				chosen, slotFit, chosenScore = candidate, fit, score
 			}
 		}
 		if chosen == nil {
@@ -134,7 +121,7 @@ func Generate(in GenerateInput) Draft {
 			reason += " · Saved in your rotation"
 		}
 		result.Occurrences = append(result.Occurrences, Occurrence{Date: slot.Date, SlotName: slot.SlotName, Mode: slot.Mode, Quantity: slot.Quantity, RecipeID: chosen.ID, RecipeName: chosen.Name, Reason: reason, Locked: false})
-		used[chosen.ID] = true
+		used[chosen.ID]++
 	}
 	result.Evaluation = EvaluateGeneratedPlan(result, in.Candidates, priorities)
 	return result

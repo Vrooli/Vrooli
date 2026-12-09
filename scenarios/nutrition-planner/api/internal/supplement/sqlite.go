@@ -72,20 +72,24 @@ const revisionColumns = `v.schedule_id,v.revision,v.workspace_id,v.product_revis
 
 func (r *sqliteRepository) List(ctx context.Context, workspaceID string) ([]Schedule, error) {
 	rows, err := r.db.QueryContext(ctx, `SELECT `+revisionColumns+` FROM supplement_schedules s JOIN supplement_schedule_revisions v ON v.schedule_id=s.id AND v.revision=s.current_revision WHERE s.workspace_id=? ORDER BY s.updated_at DESC,s.id`, workspaceID)
-	return scanSchedules(rows, err)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	return scanSchedules(rows)
 }
 
 // ListRevisionHistory reads all revisions from the same snapshot as their references.
 func ListRevisionHistory(ctx context.Context, tx *sql.Tx, workspaceID string) ([]Schedule, error) {
 	rows, err := tx.QueryContext(ctx, `SELECT `+revisionColumns+` FROM supplement_schedule_revisions v JOIN supplement_schedules s ON s.id=v.schedule_id WHERE s.workspace_id=? ORDER BY v.schedule_id,v.revision`, workspaceID)
-	return scanSchedules(rows, err)
-}
-
-func scanSchedules(rows *sql.Rows, err error) ([]Schedule, error) {
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
+	return scanSchedules(rows)
+}
+
+func scanSchedules(rows *sql.Rows) ([]Schedule, error) {
 	var out []Schedule
 	for rows.Next() {
 		v, e := scan(rows)

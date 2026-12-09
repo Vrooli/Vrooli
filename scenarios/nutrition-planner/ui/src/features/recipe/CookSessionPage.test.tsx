@@ -41,6 +41,13 @@ const timerActionName = (action: string, step = firstStepTitle) => i18n.t(string
 const session = create(CookingSessionSchema, { id: "cook-1", workspaceId: "w1", recipeId: "r1", recipeRevision: 3n, methodId: "stove", scale: "4", currentStepIndex: 0, status: "active", version: 1n });
 
 describe("CookSessionPage", () => {
+  it("explains that timer controls wait for server clock confirmation", async () => {
+    syncCookingTimers.mockImplementation(() => new Promise(() => {}));
+    renderWithProviders(<TestAppRouter initialEntries={["/cook/cook-1"]} />, { withoutRouter: true });
+    expect(await screen.findByText(i18n.t(strings.cook.timerClockChecking))).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Start timer for this step" })).toBeDisabled();
+  });
+
   async function confirmReviewedBatch(user: ReturnType<typeof userEvent.setup>) {
     const button = screen.getByRole("button", { name: /Record batch/ });
     await waitFor(() => expect(button).toBeEnabled());
@@ -50,7 +57,7 @@ describe("CookSessionPage", () => {
   beforeEach(() => {
     previewBatchPreparation.mockReset().mockResolvedValue({ reviewToken: "reviewed-stock", stockChanges: [], alreadyRecorded: false });
   });
-  beforeEach(async () => { await i18n.changeLanguage("en"); localStorage.clear(); vi.clearAllMocks(); getCookingSession.mockResolvedValue(session); getRecipeRevision.mockResolvedValue(recipe); listInventoryBatches.mockResolvedValue([]); getPreparedCoverage.mockResolvedValue({ revision: 1n, groups: [] }); prepareInventoryBatch.mockResolvedValue({ id: "cook-session:cook-1", recipeId: "r1", recipeRevision: 3n, yieldAmount: "5", availableAmount: "5", unit: "bowls" }); saveCookingSession.mockImplementation((input: SaveCookingInput) => Promise.resolve(create(CookingSessionSchema, { ...session, currentStepIndex: input.currentStepIndex, completedSteps: input.completedSteps, timers: input.timers, status: input.finish ? "finished" : session.status, actualYield: input.actualYield ?? "", yieldUnit: input.yieldUnit ?? "", version: input.expectedVersion + 1n }))); });
+  beforeEach(async () => { await i18n.changeLanguage("en"); localStorage.clear(); vi.clearAllMocks(); getCookingSession.mockResolvedValue(session); getRecipeRevision.mockResolvedValue(recipe); listInventoryBatches.mockResolvedValue([]); getPreparedCoverage.mockResolvedValue({ revision: 1n, groups: [] }); prepareInventoryBatch.mockResolvedValue({ id: "cook-session:cook-1", recipeId: "r1", recipeRevision: 3n, yieldAmount: "5", availableAmount: "5", unit: "bowls" }); saveCookingSession.mockImplementation((input: SaveCookingInput) => Promise.resolve(create(CookingSessionSchema, { ...session, currentStepIndex: input.currentStepIndex, completedSteps: input.completedSteps, timers: input.timers, status: input.finish ? "finished" : input.status ?? session.status, actualYield: input.actualYield ?? "", yieldUnit: input.yieldUnit ?? "", version: input.expectedVersion + 1n }))); });
 
 
   beforeEach(() => {
@@ -93,7 +100,59 @@ describe("CookSessionPage", () => {
     expect(saveCookingSession).not.toHaveBeenCalled();
   });
 
-  it("shows a persistent wide step rail that navigates without marking steps done", async () => {
+  it("[REQ:COOK-001] keeps an active session on its pinned recipe revision after a recipe edit", async () => {
+    const edited = create(RecipeSchema, {
+      ...recipe, revision: 4n, name: "Bean soup updated",
+      methods: [create(RecipeMethodSchema, { id: "stove", name: "Updated stovetop", steps: [create(RecipeStepSchema, { id: "new-step", instruction: "Use the new method" })] })],
+    });
+    getRecipeRevision.mockImplementation((_workspaceId, _recipeId, revision) => Promise.resolve(revision === 3n ? recipe : edited));
+    renderWithProviders(<TestAppRouter initialEntries={["/cook/cook-1"]} />, { withoutRouter: true });
+
+    expect(await screen.findByRole("heading", { name: "Chop vegetables" })).toBeInTheDocument();
+    expect(getRecipeRevision).toHaveBeenCalledWith("w1", "r1", 3n);
+    expect(getRecipeRevision).not.toHaveBeenCalledWith("w1", "r1", 4n);
+    expect(screen.getByText(/Revision 3 · Stovetop/)).toBeInTheDocument();
+    expect(screen.queryByText(/Use the new method/)).not.toBeInTheDocument();
+  });
+
+  it("[REQ:COOK-001] pauses cooking durably without changing progress or timers", async () => {
+    const runningTimer = create(TimerSchema, { id: "timer-1", stepId: "chop", durationSeconds: 600n, startedAt: new Date(Date.now() + 60 * 60 * 1000).toISOString() });
+    const cooking = create(CookingSessionSchema, { ...session, currentStepIndex: 1, completedSteps: ["chop"], timers: [runningTimer] });
+    getCookingSession.mockResolvedValue(cooking);
+    saveCookingSession.mockImplementation((input: SaveCookingInput) => Promise.resolve(create(CookingSessionSchema, {
+      ...cooking, status: input.status ?? "active", currentStepIndex: input.currentStepIndex, completedSteps: input.completedSteps,
+      timers: input.timers, version: input.expectedVersion + 1n,
+    })));
+    const user = userEvent.setup();
+    renderWithProviders(<TestAppRouter initialEntries={["/cook/cook-1"]} />, { withoutRouter: true });
+    expect(await screen.findByRole("note")).toHaveTextContent(i18n.t(strings.cook.pauseTimersNote));
+    await user.click(await screen.findByRole("button", { name: "Pause cooking" }));
+    await waitFor(() => expect(saveCookingSession).toHaveBeenCalledWith(expect.objectContaining({
+      status: "paused", currentStepIndex: 1, completedSteps: ["chop"],
+      timers: [expect.objectContaining({ id: "timer-1", startedAt: runningTimer.startedAt, pausedAt: "" })],
+    })));
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Chop vegetables" })).not.toBeInTheDocument());
+  });
+
+  it("[REQ:COOK-001] confirms abandonment, preserves history, and records no food or stock", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<TestAppRouter initialEntries={["/cook/cook-1"]} />, { withoutRouter: true });
+    await user.click(await screen.findByRole("button", { name: "Abandon session" }));
+    const dialog = screen.getByRole("dialog", { name: "Abandon this cooking session?" });
+    expect(dialog).toHaveTextContent("Completed steps will stay in history");
+    expect(dialog).toHaveTextContent("Running timers will pause");
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(saveCookingSession).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Abandon session" }));
+    const confirmation = screen.getByRole("dialog", { name: "Abandon this cooking session?" });
+    await user.click(within(confirmation).getByRole("button", { name: "Abandon session" }));
+    await waitFor(() => expect(saveCookingSession).toHaveBeenCalledWith(expect.objectContaining({ status: "abandoned" })));
+    expect(prepareInventoryBatch).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Chop vegetables" })).not.toBeInTheDocument());
+  });
+
+  it("[REQ:COOK-002] shows persisted step completion in the wide step rail", async () => {
     const fallback = window.matchMedia.bind(window);
     const viewport = vi.spyOn(window, "matchMedia").mockImplementation((query) => {
       const result = fallback(query);
@@ -126,6 +185,50 @@ describe("CookSessionPage", () => {
     await waitFor(() => expect(saveCookingSession).toHaveBeenLastCalledWith(expect.objectContaining({ currentStepIndex: 1, completedSteps: ["simmer"] })));
   });
 
+  it("[REQ:COOK-002] warns before completing a step with unfinished prerequisites and allows explicit override", async () => {
+    const dependentRecipe = create(RecipeSchema, { ...recipe, methods: [create(RecipeMethodSchema, { id: "stove", name: "Stovetop", steps: [
+      create(RecipeStepSchema, { id: "chop", instruction: "Chop vegetables" }),
+      create(RecipeStepSchema, { id: "simmer", instruction: "Simmer for ten minutes", dependsOn: ["chop", "missing-step"] }),
+    ] })] });
+    getRecipeRevision.mockResolvedValue(dependentRecipe);
+    getCookingSession.mockResolvedValue(create(CookingSessionSchema, { ...session, currentStepIndex: 1 }));
+    const user = userEvent.setup();
+    renderWithProviders(<TestAppRouter initialEntries={["/cook/cook-1"]} />, { withoutRouter: true });
+    await screen.findByRole("heading", { name: "Simmer for ten minutes" });
+    const markDone = screen.getByRole("button", { name: "Mark step done" });
+    await user.click(markDone);
+    const dialog = screen.getByRole("dialog", { name: i18n.t(strings.cook.stepPrerequisiteTitle) });
+    expect(dialog).toHaveAttribute("aria-describedby", "cook-step-override-description");
+    expect(within(dialog).getByText(i18n.t(strings.cook.stepPrerequisiteDescription, { steps: "Chop vegetables, missing step" }))).toBeInTheDocument();
+    expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: i18n.t(strings.cook.stepPrerequisiteCancel) }));
+    expect(saveCookingSession).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole("button", { name: i18n.t(strings.cook.stepPrerequisiteCancel) }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(markDone);
+    expect(saveCookingSession).not.toHaveBeenCalled();
+
+    await user.click(markDone);
+    await user.click(screen.getByRole("button", { name: i18n.t(strings.cook.stepPrerequisiteOverride) }));
+    await waitFor(() => expect(saveCookingSession).toHaveBeenLastCalledWith(expect.objectContaining({ completedSteps: ["simmer"] })));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: i18n.t(strings.cook.stepDone) })).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("[REQ:COOK-002] completes a dependent step without warning when its prerequisite is already done", async () => {
+    const dependentRecipe = create(RecipeSchema, { ...recipe, methods: [create(RecipeMethodSchema, { id: "stove", name: "Stovetop", steps: [
+      create(RecipeStepSchema, { id: "chop", instruction: "Chop vegetables" }),
+      create(RecipeStepSchema, { id: "simmer", instruction: "Simmer for ten minutes", dependsOn: ["chop"] }),
+    ] })] });
+    getRecipeRevision.mockResolvedValue(dependentRecipe);
+    getCookingSession.mockResolvedValue(create(CookingSessionSchema, { ...session, currentStepIndex: 1, completedSteps: ["chop"] }));
+    const user = userEvent.setup();
+    renderWithProviders(<TestAppRouter initialEntries={["/cook/cook-1"]} />, { withoutRouter: true });
+    await screen.findByRole("heading", { name: "Simmer for ten minutes" });
+    await user.click(screen.getByRole("button", { name: "Mark step done" }));
+    await waitFor(() => expect(saveCookingSession).toHaveBeenLastCalledWith(expect.objectContaining({ completedSteps: ["chop", "simmer"] })));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
   it("shows only current-step linked ingredients scaled to the pinned session yield", async () => {
     const scopedRecipe = create(RecipeSchema, { ...recipe, canonicalYield: "4", ingredients: [
       create(RecipeIngredientSchema, { id: "beans", name: "Beans", amount: "2", unit: "cup", preparation: "rinsed" }),
@@ -155,7 +258,7 @@ describe("CookSessionPage", () => {
     expect(within(linked.getByRole("list")).getByRole("listitem")).toHaveTextContent(/Beans\s*Amount unknown cup/);
   });
 
-  it("opens an accessible step list with completion from the persisted session", async () => {
+  it("[REQ:COOK-002] opens an accessible phone step list with persisted completion", async () => {
     const user = userEvent.setup();
     getCookingSession.mockResolvedValue(create(CookingSessionSchema, { ...session, completedSteps: ["chop"] }));
     renderWithProviders(<TestAppRouter initialEntries={["/cook/cook-1"]} />, { withoutRouter: true });
@@ -217,7 +320,7 @@ describe("CookSessionPage", () => {
     expect((await screen.findByText("10:00")).parentElement).toHaveTextContent("Chop vegetables");
   });
 
-  it("keeps finishing without actual yield separate from Kitchen stock", async () => {
+  it("[REQ:COOK-006] keeps finishing without actual yield separate from Kitchen stock", async () => {
     const user = userEvent.setup();
     renderWithProviders(<TestAppRouter initialEntries={["/cook/cook-1"]} />, { withoutRouter: true });
     await user.click(await screen.findByRole("button", { name: "Finish without inventory" }));
@@ -609,6 +712,7 @@ describe("CookSessionPage", () => {
     expect(saveCookingSession).not.toHaveBeenCalled();
     expect(prepareInventoryBatch).not.toHaveBeenCalled();
     expect(screen.getByText(/Step 1 of 2/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Mark step done" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Finish cooking" })).toBeInTheDocument();
     view.unmount();
     const reopened = renderWithProviders(<TestAppRouter initialEntries={["/cook/cook-1"]} />, { withoutRouter: true });

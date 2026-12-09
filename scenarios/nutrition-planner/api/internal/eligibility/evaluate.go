@@ -1,8 +1,11 @@
 package eligibility
 
-import "slices"
+import (
+	"slices"
+	"strings"
+)
 
-const EvaluatorVersion = "eligibility-v3-canonical-equipment"
+const EvaluatorVersion = "eligibility-v4-canonical-equipment-allergens"
 
 const (
 	PreparationCooking    = "cooking"
@@ -20,8 +23,14 @@ func Evaluate(profile Profile, candidate Candidate) Decision {
 			globalReasons = append(globalReasons, Reason{Code: "excluded_group", Rule: excluded, Reference: "recipe.groups", Message: "recipe contains an excluded food group"})
 		}
 	}
-	for _, allergen := range profile.Allergies {
-		switch candidate.AllergenEvidence[allergen] {
+	seenAllergens := make(map[string]bool, len(profile.Allergies))
+	for _, entered := range profile.Allergies {
+		allergen := CanonicalAllergenKey(entered)
+		if allergen == "" || seenAllergens[allergen] {
+			continue
+		}
+		seenAllergens[allergen] = true
+		switch allergenEvidence(candidate.AllergenEvidence, allergen) {
 		case DeclaredAbsent:
 		case DeclaredPresent:
 			globalStatus = Ineligible
@@ -71,6 +80,44 @@ func Evaluate(profile Profile, candidate Candidate) Decision {
 		out.Reasons[i].ViableMethodIDs = append([]string(nil), out.ViableMethodIDs...)
 	}
 	return out
+}
+
+// CanonicalAllergenKey maps display formatting and retained legacy labels to
+// stable evidence keys. Unknown user-entered terms remain normalized but
+// otherwise distinct, so missing evidence still fails closed.
+func CanonicalAllergenKey(value string) string {
+	key := strings.ToLower(strings.TrimSpace(value))
+	key = strings.Join(strings.Fields(key), "_")
+	key = strings.ReplaceAll(key, "-", "_")
+	switch key {
+	case "peanut", "peanuts":
+		return "peanuts"
+	case "tree_nut", "tree_nuts":
+		return "tree_nuts"
+	case "egg", "eggs":
+		return "eggs"
+	case "shell_fish", "shellfish":
+		return "shellfish"
+	case "soya", "soy":
+		return "soy"
+	default:
+		return key
+	}
+}
+
+func allergenEvidence(evidence map[string]EvidenceState, key string) EvidenceState {
+	var found bool
+	var result EvidenceState
+	for raw, state := range evidence {
+		if CanonicalAllergenKey(raw) != key {
+			continue
+		}
+		if found && result != state {
+			return Conflicting
+		}
+		found, result = true, state
+	}
+	return result
 }
 
 func assessMethod(profile Profile, method Method) MethodDecision {

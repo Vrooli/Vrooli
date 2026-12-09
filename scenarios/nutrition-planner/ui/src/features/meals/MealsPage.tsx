@@ -534,8 +534,8 @@ export function MealsPage() {
       {state !== "loading" && recipes.length > 0 && filteredRecipes.length === 0 && <p role="status" className="meals-empty">{query ? t(strings.meals.noQueryResults, { query }) : t(strings.meals.noFilterResults)}</p>}
       <ul className="meals-grid">{filteredRecipes.map((recipe) => <li key={recipe.id} className="meal-card" data-recently-saved={savedRecipe?.id === recipe.id || undefined} data-pending-draft={recipe.revision === 0n || undefined}>
         {recipe.revision > 0n && <MealMediaFrame workspaceId={workspaceId} className="meal-card-art" recipeId={recipe.id} recipeRevision={Number(recipe.revision)}
-          label={recipe.name} fallbackText={t(strings.artwork.missingPhoto)} thumbnailOnly decorative
-          fallbackContent={<><span>{recipe.name.trim().charAt(0).toLocaleUpperCase()}</span><i /></>} />}
+          label={recipe.name} fallbackText={t(strings.artwork.missingPhoto)} thumbnailOnly decorative showThumbnailAttribution
+          fallbackContent={<><span>{recipe.name.trim().charAt(0).toLocaleUpperCase()}</span><i /><small>{t(strings.artwork.missingPhoto)}</small></>} />}
         <div className="meal-card-body">
           <h3 ref={savedRecipe?.id === recipe.id ? savedCardHeading : undefined} tabIndex={savedRecipe?.id === recipe.id ? -1 : undefined}>{recipe.name}</h3>
           <div className="meal-card-meta"><span>{recipeStatus(t, recipe)}</span>{recipe.revision > 0n && <span>{t(strings.recipe.revision, { revision: recipe.revision.toString() })}</span>}{recipe.sourceType === "starter" && <span>{t(strings.meals.starterRecipe)}</span>}</div>

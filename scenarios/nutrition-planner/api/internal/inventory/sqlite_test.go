@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -89,6 +90,57 @@ func TestSQLiteInventoryEventsAreWorkspaceScopedAndIdempotent(t *testing.T) {
 	changed.Amount, _ = decimalx.Parse("600")
 	if err := repo.Append(context.Background(), "w1", changed); err == nil {
 		t.Fatal("expected idempotency conflict")
+	}
+}
+
+func TestRawStockProjectionRebuildsFromPersistedLedgerAfterDatabaseReopen(t *testing.T) {
+	ctx := context.Background()
+	dbPath := filepath.Join(t.TempDir(), "stock.db")
+	open := func() *sql.DB {
+		t.Helper()
+		db, err := sql.Open("sqlite", "file:"+dbPath+"?_pragma=busy_timeout(3000)")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return db
+	}
+	db := open()
+	if _, err := db.Exec(Schema()); err != nil {
+		t.Fatal(err)
+	}
+	repo := NewSQLiteRepository(db)
+	base := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	events := []Event{
+		{ID: "rice-count", LotID: "pantry-rice", Kind: Assertion, ItemID: "rice", Amount: decimalx.KnownInt(500), Unit: "g", CreatedAt: base},
+		{ID: "rice-purchase", LotID: "rice-purchase-lot", Kind: Purchase, ItemID: "rice", Amount: decimalx.KnownInt(200), Unit: "g", CreatedAt: base.Add(time.Second)},
+		{ID: "rice-cook", Kind: Preparation, ItemID: "rice", Amount: decimalx.KnownInt(100), Unit: "g", CreatedAt: base.Add(2 * time.Second)},
+		{ID: "rice-waste", Kind: Waste, ItemID: "rice", Amount: decimalx.KnownInt(50), Unit: "g", CreatedAt: base.Add(3 * time.Second)},
+	}
+	for _, event := range events {
+		if err := repo.Append(ctx, "home", event); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before, err := repo.List(ctx, "home")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := ProjectRawStock(before, map[string]bool{"rice": true}, false).Amount("rice", "g")
+	if want.String() != "550" {
+		t.Fatalf("pre-reopen stock=%s, want 550 g", want.String())
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	db = open()
+	defer db.Close()
+	after, err := NewSQLiteRepository(db).List(ctx, "home")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := ProjectRawStock(after, map[string]bool{"rice": true}, false).Amount("rice", "g")
+	if got.String() != want.String() || len(after) != len(events) {
+		t.Fatalf("reopened projection=%s from %d events; want %s from %d events", got.String(), len(after), want.String(), len(events))
 	}
 }
 

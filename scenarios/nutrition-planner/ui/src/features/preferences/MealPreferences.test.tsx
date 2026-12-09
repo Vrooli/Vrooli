@@ -40,17 +40,19 @@ describe("Meal preferences", () => {
     expect(onDismiss).toHaveBeenCalledOnce();
   });
 
-  it("[REQ:FDB-003] shows named breaks and resets learned choices while preserving an excluded meal", async () => {
+  it("[REQ:FDB-003] [REQ:EXPL-002] shows named breaks and resets learned choices while preserving an excluded meal", async () => {
     const user = userEvent.setup();
     const exclusion = { recipeId: "r2", recipeName: "Pasta", excluded: true, learnedSignal: "", cooldownUntil: "" };
     getMealPreferences.mockResolvedValue({ cooldownDays: 14, meals: [
       { recipeId: "r1", recipeName: "Bowl", excluded: false, learnedSignal: "bored", cooldownUntil: "2026-12-03" },
+      { recipeId: "r3", recipeName: "Curry", excluded: false, learnedSignal: "less_often", cooldownUntil: "" },
       exclusion,
     ] });
     updateMealPreferences.mockResolvedValue({ cooldownDays: 14, meals: [exclusion] });
     renderWithProviders(<MealPreferenceSettings workspaceId="w1" />);
     const panel = screen.getByRole("region", { name: i18n.t(copy.settingsTitle) });
     expect(await within(panel).findByText(i18n.t(copy.activeBored))).toBeVisible();
+    expect(within(panel).getByText(i18n.t(copy.lessOften))).toBeVisible();
     expect(within(panel).getByText(i18n.t(copy.backOn))).toBeVisible();
     expect(within(panel).getByText(i18n.t(copy.activeExcluded))).toBeVisible();
     await user.click(within(panel).getByRole("button", { name: i18n.t(copy.reset) }));
@@ -72,6 +74,14 @@ describe("Meal preferences", () => {
     await user.click(screen.getByRole("button", { name: i18n.t(copy.saveDays) }));
     expect(await screen.findByRole("status")).toHaveTextContent(i18n.t(copy.daysSaved));
     expect(updateMealPreferences).toHaveBeenCalledWith("w1", { cooldownDays: 7 });
+  });
+
+  it("moves focus to meal preferences when opened from a feedback deep link", async () => {
+    window.history.replaceState(null, "", "/settings#meal-preferences");
+    getMealPreferences.mockResolvedValue({ cooldownDays: 14, meals: [] });
+    renderWithProviders(<MealPreferenceSettings workspaceId="w1" />);
+    expect(await screen.findByRole("heading", { name: i18n.t(copy.settingsTitle) })).toHaveFocus();
+    window.history.replaceState(null, "", "/");
   });
 
   it("shows effort evidence and lets the user reset it without a rotation choice", async () => {

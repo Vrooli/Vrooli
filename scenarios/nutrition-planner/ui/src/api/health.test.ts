@@ -39,4 +39,25 @@ describe("api/health.fetchHealth", () => {
       cache: "no-store",
     });
   });
+
+  it("preserves degraded readiness and dependency failures from the server", async () => {
+    fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify({
+      status: "degraded",
+      service: "nutrition-planner",
+      timestamp: "2026-12-08T04:00:00Z",
+      readiness: false,
+      dependencies: { database: { connected: false, latencyMs: 0, error: "database unavailable", database: "sqlite" } },
+    }), { status: 200 }));
+
+    const report = await fetchHealth();
+    expect(report.status).toBe("degraded");
+    expect(report.readiness).toBe(false);
+    expect(report.dependencies.database).toMatchObject({ connected: false, error: "database unavailable", database: "sqlite" });
+  });
+
+  it("decodes health endpoint failures for the recovery UI", async () => {
+    fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify({ code: "unavailable", message: "health probe failed" }), { status: 503 }));
+
+    await expect(fetchHealth()).rejects.toThrow("unavailable: health probe failed");
+  });
 });

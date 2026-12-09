@@ -219,6 +219,8 @@ func TestPortablePickupValidationAndRestorePreserveOnlyConsistentState(t *testin
 		{Pickups: []Pickup{{ID: "same", Key: "k", ItemID: "i", Unit: "g", Amount: "1", Status: pickupPending}, {ID: "same", Key: "other", ItemID: "i", Unit: "g", Amount: "1", Status: pickupPending}}},
 		{Pickups: []Pickup{{ID: "one", Key: "k", ItemID: "i", Unit: "g", Amount: "1", Status: pickupPending}, {ID: "two", Key: "k", ItemID: "i", Unit: "g", Amount: "1", Status: pickupPending}}},
 		{Pickups: []Pickup{{ID: "claimed", Key: "k", ItemID: "i", Unit: "g", Amount: "1", Status: pickupClaimed}}},
+		{Pickups: []Pickup{{ID: "negative-need", Key: "k", ItemID: "i", Unit: "g", Amount: "1", PlannedNeed: "-1", PlannedUnit: "g", Status: pickupPending}}},
+		{Pickups: []Pickup{{ID: "unitless-need", Key: "k", ItemID: "i", Unit: "g", Amount: "1", PlannedNeed: "100", Status: pickupPending}}},
 	}
 	for _, state := range invalid {
 		if err := ValidatePortablePickups(state); err == nil {

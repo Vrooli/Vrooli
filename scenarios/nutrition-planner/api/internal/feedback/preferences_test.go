@@ -34,6 +34,7 @@ func TestPreferenceResetAndRetriesSurviveRepositoryReopen(t *testing.T) {
 		return got
 	}
 	require.Equal(t, DefaultCooldownDays, read("home").CooldownDays)
+	require.Equal(t, 15, read("home").QuickMinutes)
 	record := func(in PreferenceSignal) {
 		t.Helper()
 		require.NoError(t, repository.RecordPreference(ctx, in))
@@ -41,7 +42,8 @@ func TestPreferenceResetAndRetriesSurviveRepositoryReopen(t *testing.T) {
 	firstBreak := PreferenceSignal{WorkspaceID: "home", EventKey: "older-break", RecipeID: "pasta", Source: "meal_choice", Signal: LessOften}
 	record(firstBreak)
 	require.NoError(t, repository.UpdatePreferences(ctx, "home", 5, false))
-	require.Equal(t, "2026-12-14", read("home").Recipes["pasta"].CooldownUntil)
+	require.NoError(t, repository.UpdateQuickMinutes(ctx, "home", 25))
+	require.Empty(t, read("home").Recipes["pasta"].CooldownUntil, "less-often is a ranking preference, not a temporary exclusion")
 
 	newBreak := PreferenceSignal{WorkspaceID: "home", EventKey: "new-break", RecipeID: "soup", Source: "meal_choice", Signal: LessOften}
 	record(newBreak)
@@ -53,8 +55,8 @@ func TestPreferenceResetAndRetriesSurviveRepositoryReopen(t *testing.T) {
 
 	clock.Advance(24 * time.Hour)
 	record(newBreak)
-	require.Equal(t, RecipePreference{Excluded: true, LearnedSignal: LessOften, CooldownUntil: "2026-12-05"}, read("home").Recipes["soup"])
-	require.Equal(t, RecipePreference{LearnedSignal: LessOften, CooldownUntil: "2026-12-14"}, read("demo").Recipes["soup"])
+	require.Equal(t, RecipePreference{Excluded: true, LearnedSignal: LessOften}, read("home").Recipes["soup"])
+	require.Equal(t, RecipePreference{LearnedSignal: LessOften}, read("demo").Recipes["soup"])
 	collision := newBreak
 	collision.RecipeID = "pasta"
 	require.ErrorIs(t, repository.RecordPreference(ctx, collision), ErrPreferenceEventConflict)
@@ -67,6 +69,9 @@ func TestPreferenceResetAndRetriesSurviveRepositoryReopen(t *testing.T) {
 	require.Equal(t, 5, afterReset.CooldownDays)
 	require.Equal(t, map[string]RecipePreference{"soup": {Excluded: true}}, afterReset.Recipes)
 	require.Equal(t, LessOften, read("demo").Recipes["soup"].LearnedSignal)
+	require.Equal(t, 25, read("home").QuickMinutes)
+	require.Equal(t, 15, read("demo").QuickMinutes)
+	require.Error(t, repository.UpdateQuickMinutes(ctx, "home", 22))
 
 	// A new event after reset takes effect even at the same instant as reset.
 	record(PreferenceSignal{

@@ -62,7 +62,7 @@ describe("OnboardingPage", () => {
 
   it("keeps food and kitchen draft choices separate from active settings while navigating", async () => {
     const user = await begin();
-    await user.click(screen.getByLabelText(copy.diets.vegan));
+    expect(screen.getByLabelText(copy.diets.vegan)).toBeChecked();
     await user.type(screen.getByLabelText(copy.allergyQuestion), "soy");
     const exclusions = screen.getByRole("group", { name: copy.excludedFoodGroups });
     await user.click(within(exclusions).getByRole("checkbox", { name: strings.kitchenFood.fish }));

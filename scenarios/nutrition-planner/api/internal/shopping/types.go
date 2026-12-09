@@ -15,6 +15,7 @@ import (
 
 type Line struct {
 	Pickup            *Pickup          `json:"-"`
+	PickupMismatch    bool             `json:"pickupMismatch,omitempty"`
 	RemainingToPickUp string           `json:"-"`
 	PickupAmount      string           `json:"-"`
 	StockConsidered   decimalx.Decimal `json:"-"`
@@ -100,7 +101,7 @@ func Diff(before, after []Line) []Change {
 }
 
 func sameImpact(a, b Line) bool {
-	return a.Need == b.Need && a.Stock == b.Stock && a.AvailableStock == b.AvailableStock && a.Missing == b.Missing && a.PackageCount == b.PackageCount && a.Price == b.Price && a.PortionCost == b.PortionCost && a.CheckoutTotal == b.CheckoutTotal && a.ActualSpend == b.ActualSpend
+	return a.Need == b.Need && a.Stock == b.Stock && a.AvailableStock == b.AvailableStock && a.Missing == b.Missing && a.PickupMismatch == b.PickupMismatch && a.PackageCount == b.PackageCount && a.Price == b.Price && a.PortionCost == b.PortionCost && a.CheckoutTotal == b.CheckoutTotal && a.ActualSpend == b.ActualSpend
 }
 
 type Repository interface {
@@ -361,7 +362,17 @@ func Enrich(ctx context.Context, workspaceID string, lines, competing []Line, in
 	reservations := make(map[string]Line, len(competing))
 	for _, line := range competing {
 		if line.ItemID != "" {
-			reservations[line.ItemID] = line
+			prior, exists := reservations[line.ItemID]
+			if !exists {
+				reservations[line.ItemID] = line
+				continue
+			}
+			if prior.Unit != line.Unit || prior.Amount.IsUnknown() || line.Amount.IsUnknown() {
+				prior.Amount = decimalx.Unknown
+			} else {
+				prior.Amount, _ = decimalx.Add(prior.Amount, line.Amount)
+			}
+			reservations[line.ItemID] = prior
 		}
 	}
 	for i := range lines {

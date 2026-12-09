@@ -1062,6 +1062,7 @@ func TestNoochConnectRoutesWorkWithoutIdentity(t *testing.T) {
 	}
 }
 
+// [REQ:EXPL-002]
 func TestExploreRecipesUsesSharedEligibilityAndReturnsOnlyEligibleWorkspaceRecipes(t *testing.T) {
 	db, err := sql.Open("sqlite", ":memory:")
 	if err != nil {
@@ -1069,7 +1070,7 @@ func TestExploreRecipesUsesSharedEligibilityAndReturnsOnlyEligibleWorkspaceRecip
 	}
 	defer db.Close()
 	db.SetMaxOpenConns(1)
-	for _, schema := range []string{workspace.Schema(), recipe.Schema(), profile.Schema(), internal.Schema()} {
+	for _, schema := range []string{workspace.Schema(), recipe.Schema(), profile.Schema(), internal.Schema(), cost.Schema(), inventory.Schema()} {
 		if _, err := db.Exec(schema); err != nil {
 			t.Fatal(err)
 		}
@@ -1082,7 +1083,12 @@ func TestExploreRecipesUsesSharedEligibilityAndReturnsOnlyEligibleWorkspaceRecip
 		t.Fatal(err)
 	}
 	recipes := recipe.NewService(recipe.NewSQLiteRepository(db, clock))
-	allowed, err := recipes.Create(ctx, recipe.CreateInput{WorkspaceID: ownerWorkspace.ID, Name: "Bean soup", Notes: "A saved recipe", Groups: []string{"beans"}, AllergenEvidence: map[string]string{"peanut": "declared-absent-within-scope"}, Methods: []recipe.Method{{ID: "assemble", Name: "Assemble", PreparationMode: "assembly"}}})
+	reheatMinutes := int32(3)
+	allowed, err := recipes.Create(ctx, recipe.CreateInput{WorkspaceID: ownerWorkspace.ID, Name: "Bean soup", Notes: "A saved recipe", CanonicalYield: "2", ServingUnit: "bowls", Groups: []string{"beans"}, AllergenEvidence: map[string]string{"peanut": "declared-absent-within-scope", "soy": "declared-absent-within-scope"}, Ingredients: []recipe.Ingredient{{ID: "beans", Name: "Beans", Amount: "100", Unit: "g"}}, Methods: []recipe.Method{{ID: "assemble", Name: "Assemble", PreparationMode: "assembly", Batchable: true, ReheatMinutes: &reheatMinutes, MaxBatchServings: "4", Steps: []recipe.MethodStep{{ID: "serve", Inputs: []string{"beans"}}}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	addition, err := recipes.Create(ctx, recipe.CreateInput{WorkspaceID: ownerWorkspace.ID, Name: "Bean rice bowl", CanonicalYield: "2", ServingUnit: "bowls", Groups: []string{"beans"}, AllergenEvidence: map[string]string{"peanut": "declared-absent-within-scope", "soy": "declared-absent-within-scope"}, Ingredients: []recipe.Ingredient{{ID: "beans", Name: "Beans", Amount: "100", Unit: "g"}, {ID: "rice", Name: "Rice", Amount: "100", Unit: "g"}}, Methods: []recipe.Method{{ID: "assemble", Name: "Assemble", PreparationMode: "assembly", Steps: []recipe.MethodStep{{ID: "serve", Inputs: []string{"beans", "rice"}}}}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1094,35 +1100,130 @@ func TestExploreRecipesUsesSharedEligibilityAndReturnsOnlyEligibleWorkspaceRecip
 	if err != nil {
 		t.Fatal(err)
 	}
-	profiles := profile.NewService(profile.NewSQLiteRepository(db, clock))
-	if _, err := profiles.Apply(ctx, profile.ApplyInput{WorkspaceID: ownerWorkspace.ID, ExcludedGroups: []string{"meat"}, Allergies: []string{"peanut"}}); err != nil {
+	_, err = recipes.Create(ctx, recipe.CreateInput{WorkspaceID: ownerWorkspace.ID, Name: "Soy meal", Groups: []string{"soy"}, AllergenEvidence: map[string]string{"soy": "declared-present"}, Methods: []recipe.Method{{ID: "assemble", Name: "Assemble", PreparationMode: "assembly"}}})
+	if err != nil {
 		t.Fatal(err)
 	}
+	profiles := profile.NewService(profile.NewSQLiteRepository(db, clock))
+	if _, err := profiles.Apply(ctx, profile.ApplyInput{WorkspaceID: ownerWorkspace.ID, ExcludedGroups: []string{"meat"}, Allergies: []string{"soy", "Peanuts"}, Appliances: []string{"stove"}, CostWeight: 1, VarietyWeight: 1, KitchenDevices: []profile.KitchenDevice{{ID: "range", Type: "range", Count: 1, Capacity: "4 burners", Capabilities: []string{"cooktop"}}}}); err != nil {
+		t.Fatal(err)
+	}
+	savedProfile, err := profiles.Get(ctx, ownerWorkspace.ID)
+	if err != nil || savedProfile.CostWeight <= 0 {
+		t.Fatalf("cost preference was not retained: profile=%+v err=%v", savedProfile, err)
+	}
 	plans := internal.NewSQLiteRepository(db, clock)
-	handler := NewConnectHandler(workspaces, recipes, profiles, plans, nil, nil, nil)
-	request := connect.NewRequest(&planningv1.ExploreRecipesRequest{WorkspaceId: ownerWorkspace.ID})
+	today := clock.Now().Format(time.DateOnly)
+	planned := internal.Draft{Occurrences: []internal.Occurrence{{Date: today, SlotName: "dinner", Quantity: "1", RecipeID: allowed.ID, RecipeRevision: allowed.Revision, RecipeName: allowed.Name, Reason: "Pinned test plan"}}}
+	plannedJSON, err := json.Marshal(planned)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := plans.Apply(ctx, ownerWorkspace.ID, 0, string(plannedJSON)); err != nil {
+		t.Fatal(err)
+	}
+	now := clock.Now()
+	priceRepo := cost.NewSQLiteRepository(db)
+	packageAmount := decimalx.KnownInt(100)
+	packagePrice, err := money.New(250, "USD", 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, itemID := range []string{"beans", "rice"} {
+		if _, err := priceRepo.Create(ctx, cost.Observation{ID: itemID + "-offer", WorkspaceID: ownerWorkspace.ID, ItemID: itemID, PackageAmount: packageAmount, PackageUnit: "g", Price: packagePrice, ObservedAt: now.Add(-time.Hour), ValidThrough: now.Add(24 * time.Hour), Available: true, Source: "current test offer"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stockRepo := inventory.NewSQLiteRepository(db)
+	if err := stockRepo.Append(ctx, ownerWorkspace.ID, inventory.Event{ID: "beans-stock", Kind: inventory.Assertion, ItemID: "beans", Amount: decimalx.KnownInt(50), Unit: "g", AmountMode: inventory.AmountExact, CreatedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	handler := NewConnectHandler(workspaces, recipes, profiles, plans, nil, nil, nil, shopping.Evidence{Inventory: stockRepo, Costs: priceRepo, Now: clock.Now})
+	request := connect.NewRequest(&planningv1.ExploreRecipesRequest{WorkspaceId: ownerWorkspace.ID, RecommendationDate: today})
 	response, err := handler.ExploreRecipes(ctx, request)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !response.Msg.ProfileConfigured || response.Msg.ProfileRevision == 0 || response.Msg.PlanRevision != 0 || response.Msg.SavedRecipeCount != 3 || len(response.Msg.Candidates) != 1 || len(response.Msg.BlockingReasons) != 3 {
+	if !response.Msg.ProfileConfigured || response.Msg.ProfileRevision == 0 || response.Msg.PlanRevision != 1 || response.Msg.SavedRecipeCount != 5 || len(response.Msg.Candidates) != 2 || len(response.Msg.StarterCandidates) < 3 || len(response.Msg.BlockingReasons) < 4 {
 		t.Fatalf("response=%+v", response.Msg)
 	}
-	got := response.Msg.Candidates[0]
-	if got.RecipeId != allowed.ID || got.RecipeRevision != allowed.Revision || got.Summary != "A saved recipe" || len(got.FitReasons) != 3 || len(got.MethodAssessments) != 1 || got.MethodAssessments[0].MethodId != "assemble" || got.MethodAssessments[0].Status != "eligible" {
+	starterKeys := make(map[string]string, len(response.Msg.StarterCandidates))
+	for _, candidate := range response.Msg.StarterCandidates {
+		if candidate.CuratedSource != nil {
+			starterKeys[candidate.Name] = candidate.CuratedSource.Key
+		}
+	}
+	for name, key := range map[string]string{"Black bean sweet potato hash": "black-bean-sweet-potato-hash", "Tomato spinach chickpeas over quinoa": "tomato-spinach-chickpeas-over-quinoa", "Lemon lentil quinoa salad": "lemon-lentil-quinoa-salad"} {
+		if starterKeys[name] != key {
+			t.Fatalf("soy-absent vegan starter %q should remain discoverable under the active soy restriction: key=%q candidates=%+v", name, starterKeys[name], response.Msg.StarterCandidates)
+		}
+	}
+	var got, affordableCandidate *planningv1.ExploreRecipeCandidate
+	for _, candidate := range response.Msg.Candidates {
+		if candidate.RecipeId == allowed.ID {
+			got = candidate
+		}
+		if candidate.RecipeId == addition.ID {
+			affordableCandidate = candidate
+		}
+	}
+	if got == nil || affordableCandidate == nil {
+		t.Fatalf("expected both saved eligible recipes: %+v", response.Msg.Candidates)
+	}
+	if got.RecipeId != allowed.ID || got.RecipeRevision != allowed.Revision || got.Summary != "A saved recipe" || len(got.MethodAssessments) != 1 || got.MethodAssessments[0].MethodId != "assemble" || got.MethodAssessments[0].Status != "eligible" {
 		t.Fatalf("candidate=%+v", got)
 	}
-	if got.FitReasons[0].Code != "excluded_groups_clear" || got.FitReasons[1].Code != "allergen_declared_absent" || got.FitReasons[1].Reference != "recipe.allergens.peanut" || got.FitReasons[2].Code != "method_viable" || got.FitReasons[2].MethodId != "assemble" {
-		t.Fatalf("fit reasons are not grounded in the evaluated profile and recipe facts: %+v", got.FitReasons)
+	fitByCode := make(map[string]*planningv1.ExploreFitReason, len(got.FitReasons))
+	for _, reason := range got.FitReasons {
+		fitByCode[reason.Code] = reason
+	}
+	if fitByCode["excluded_groups_clear"] == nil || fitByCode["allergen_declared_absent"] == nil || fitByCode["method_viable"] == nil {
+		t.Fatalf("fit reasons are not grounded in evaluated profile and recipe facts: %+v", got.FitReasons)
+	}
+	if stockReason := fitByCode["uses_kitchen_stock"]; stockReason == nil || stockReason.Rule != "Beans" || stockReason.Reference != "kitchen.exact_positive_stock" || !strings.Contains(stockReason.Message, "compare recipe quantities") {
+		t.Fatalf("stock-based discovery must cite known positive Kitchen evidence without claiming sufficiency: %+v", got.FitReasons)
+	}
+	if batchReason := fitByCode["batch_reuse_supported"]; batchReason == nil || batchReason.MethodId != "assemble" || !strings.Contains(batchReason.Message, "2 servings") {
+		t.Fatalf("batch reuse suggestion must be grounded in an eligible method, servings, and reheat evidence: %+v", got.FitReasons)
+	}
+	for _, reason := range got.FitReasons {
+		if reason.Code == "different_from_current_week" {
+			t.Fatalf("a recipe already on this week's plan must not be called different: %+v", got.FitReasons)
+		}
+	}
+	differentSuggestionFound := false
+	for _, candidate := range response.Msg.StarterCandidates {
+		for _, reason := range candidate.FitReasons {
+			if reason.Code == "different_from_current_week" {
+				differentSuggestionFound = true
+				if reason.Reference != "plan.current_week.recipe_ids" {
+					t.Fatalf("variety recommendation needs a current-week plan reference: %+v", reason)
+				}
+			}
+		}
+	}
+	if !differentSuggestionFound {
+		t.Fatalf("eligible starter meals absent from the current plan should be surfaced for variety: %+v", response.Msg.StarterCandidates)
+	}
+	var affordableReason *planningv1.ExploreFitReason
+	for _, reason := range affordableCandidate.FitReasons {
+		if reason.Code == "affordable_addition" {
+			affordableReason = reason
+		}
+	}
+	if affordableReason == nil || !strings.Contains(affordableReason.Message, "Beans") || !strings.Contains(affordableReason.Message, "cover every recipe ingredient") {
+		t.Fatalf("Explore must include modeled cost and reused current-week needs only with complete price evidence: %+v", affordableCandidate.FitReasons)
 	}
 	blocking := map[string]bool{}
 	for _, reason := range response.Msg.BlockingReasons {
 		blocking[reason.Code] = true
 	}
-	if !blocking["excluded_group"] || !blocking["allergen_evidence_unknown"] || !blocking["method_missing"] {
+	if !blocking["excluded_group"] || !blocking["allergen_evidence_unknown"] || !blocking["allergen_present"] || !blocking["method_missing"] {
 		t.Fatalf("blocking reasons=%+v", response.Msg.BlockingReasons)
 	}
-	if got.Name == "Excluded meal" {
-		t.Fatal("ineligible saved recipe appeared in Explore")
+	for _, candidate := range response.Msg.Candidates {
+		if candidate.Name == "Excluded meal" || candidate.Name == "Soy meal" || candidate.Name == "Unknown allergen meal" {
+			t.Fatalf("ineligible or unresolved saved recipe appeared in Explore: %+v", candidate)
+		}
 	}
 }

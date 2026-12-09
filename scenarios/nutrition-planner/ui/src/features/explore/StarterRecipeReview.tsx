@@ -10,7 +10,7 @@ const copy = strings.explore.starter;
 
 type ReviewState = { recipe?: Recipe; loading?: boolean; busy?: boolean; error?: string };
 
-export function StarterRecipeReview({ open, title, state, trigger, onClose, onSave, onRetry }: {
+export function StarterRecipeReview({ open, title, state, trigger, onClose, onSave, onRetry, saveLabel }: {
   open: boolean;
   title: string;
   state: ReviewState;
@@ -18,6 +18,7 @@ export function StarterRecipeReview({ open, title, state, trigger, onClose, onSa
   onClose: () => void;
   onSave: () => void;
   onRetry: () => void;
+  saveLabel?: string;
 }) {
   const { t } = useTranslation();
   const heading = useRef<HTMLSpanElement>(null);
@@ -27,7 +28,7 @@ export function StarterRecipeReview({ open, title, state, trigger, onClose, onSa
     ariaLabel={title} initialFocusRef={heading} returnFocusRef={trigger} onClose={() => { if (!state.busy) onClose(); }}
     closeLabel={t(strings.actions.cancel)} size="lg" contentPadding="comfortable"
     footer={recipe && <OverlayActionBar className="explore-starter-actions" actions={[
-      { id: "save-recipe", label: t(state.busy ? copy.saving : copy.save), onSelect: onSave, disabled: state.busy, primary: true },
+      { id: "save-recipe", label: state.busy ? t(copy.saving) : saveLabel ?? t(copy.save), onSelect: onSave, disabled: state.busy, primary: true },
     ]} />}>
     {state.loading && <p role="status">{t(copy.loading)}</p>}
     {state.error && <p className="explore-starter-error" role="alert">{state.error} {!recipe && <button type="button" onClick={onRetry}>{t(strings.explore.retry)}</button>}</p>}

@@ -33,7 +33,11 @@ function boundText(t: TFunction, target: PlanNutritionTargetFit) {
   const unit = unitName(target.unit);
   if (target.lower === "unknown" && target.upper === "unknown") return t(copy.noBounds);
   if (target.lower === "unknown") return t(copy.atMost, { amount: target.upper, unit });
-  if (target.upper === "unknown") return t(copy.atLeast, { amount: target.lower, unit });
+  if (target.upper === "unknown") {
+    return target.provenance.toLowerCase().includes("adequate intake")
+      ? t(copy.adequateIntake, { amount: target.lower, unit })
+      : t(copy.atLeast, { amount: target.lower, unit });
+  }
   return t(copy.range, { lower: target.lower, upper: target.upper, unit });
 }
 

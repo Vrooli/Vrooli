@@ -6,7 +6,7 @@ import (
 	"sort"
 )
 
-const ObjectiveVersion = "normalized-loss-v3"
+const ObjectiveVersion = "normalized-loss-v4-weighted-repetition"
 
 type (
 	ObjectiveWeights struct{ Cost, Effort, Variety float64 }
@@ -25,7 +25,10 @@ func (p ObjectivePriorities) For(slot MealSlotKey) ObjectiveWeights {
 	return p.Default
 }
 
-func (w ObjectiveWeights) repeatPenalty() float64 {
+// RepeatPenalty returns the normalized share assigned to variety in the
+// configured objective. Target fitting applies it when a recipe is selected
+// again within the planned week or more than once in the same planned day.
+func (w ObjectiveWeights) RepeatPenalty() float64 {
 	total := w.Cost + w.Effort + w.Variety
 	if total <= 0 {
 		return 0
@@ -98,6 +101,7 @@ func evaluatePlan(draft Draft, metrics map[string]Losses, priorities ObjectivePr
 	result := PlanEvaluation{Complete: len(draft.Unresolved) == 0, ObjectiveVersion: ObjectiveVersion}
 	var total float64
 	count := 0
+	seenRecipes := make(map[string]int, len(draft.Occurrences))
 	for _, occurrence := range draft.Occurrences {
 		loss, ok := metrics[occurrence.RecipeID]
 		if !ok {
@@ -110,8 +114,10 @@ func evaluatePlan(draft Draft, metrics map[string]Losses, priorities ObjectivePr
 		if err != nil {
 			return PlanEvaluation{}, err
 		}
+		score += float64(seenRecipes[occurrence.RecipeID]) * weights.RepeatPenalty()
 		total += score
 		count++
+		seenRecipes[occurrence.RecipeID]++
 	}
 	for _, unresolved := range draft.Unresolved {
 		result.UnresolvedSlots = append(result.UnresolvedSlots, unresolved.Date)

@@ -17,9 +17,11 @@ import (
 )
 
 const (
-	planTargetBeam            = 24
+	PlanTargetSolverVersion   = "beam-search-v6-focused-portion"
+	planTargetBeam            = 256
 	planTargetSearchBudget    = 2 * time.Second
-	PlanChoicesPerSlot        = 20
+	PlanChoicesPerSlot        = 64
+	PlanTargetVariantsPerSlot = PlanChoicesPerSlot
 	PlanTargetReferencePrefix = "nutrition-targets-impact:"
 	searchTimedOut            = "timed_out"
 	searchBounded             = "bounded"
@@ -27,8 +29,9 @@ const (
 )
 
 type PlanMealChoice struct {
-	Meal planning.Occurrence
-	Rank float64
+	Meal          planning.Occurrence
+	Rank          float64
+	RepeatPenalty float64
 }
 
 type PlanDayFit struct {
@@ -40,10 +43,11 @@ type PlanDayFit struct {
 }
 
 type PlanTargetSearch struct {
-	Outcome     string `json:"outcome"`
-	ChoiceLimit int    `json:"choiceLimit"`
-	BeamWidth   int    `json:"beamWidth"`
-	Seconds     int    `json:"seconds"`
+	SolverVersion string `json:"solverVersion"`
+	Outcome       string `json:"outcome"`
+	ChoiceLimit   int    `json:"choiceLimit"`
+	BeamWidth     int    `json:"beamWidth"`
+	Seconds       int    `json:"seconds"`
 }
 
 type PlanTargetFit struct {
@@ -93,6 +97,7 @@ func (s CoverageService) FitPlan(ctx context.Context, workspace string, draft *p
 		dates = append(dates, date)
 	}
 	sort.Strings(dates)
+	usedRecipes := make(map[string]int)
 
 	inputs := sha256.New()
 	_, _ = fmt.Fprintln(inputs, "planned-day-v1")
@@ -138,6 +143,16 @@ func (s CoverageService) FitPlan(ctx context.Context, workspace string, draft *p
 		var optionIndices []int
 		var searchOutcome string
 		optimize := !historical && hasScoredTarget(selected)
+		fixedRecipeCounts := make(map[string]int)
+		for key, item := range slots {
+			index, exists := indices[date][key]
+			if exists && len(choices[index]) > 1 && optimize {
+				continue
+			}
+			if item.RecipeID != "" && item.LeftoverSource() == (planning.MealSlotKey{}) {
+				fixedRecipeCounts[item.RecipeID]++
+			}
+		}
 		for _, key := range keys {
 			index, exists := indices[date][key]
 			items := choices[index]
@@ -153,9 +168,9 @@ func (s CoverageService) FitPlan(ctx context.Context, workspace string, draft *p
 				}
 				continue
 			}
-			if len(items) > PlanChoicesPerSlot {
+			if len(items) > PlanTargetVariantsPerSlot {
 				searchOutcome = searchBounded
-				items = items[:PlanChoicesPerSlot]
+				items = items[:PlanTargetVariantsPerSlot]
 			}
 			menu := make([]targetChoice, 0, len(items))
 			for choiceIndex, item := range items {
@@ -169,7 +184,12 @@ func (s CoverageService) FitPlan(ctx context.Context, workspace string, draft *p
 				if err != nil {
 					return nil, "", err
 				}
-				menu = append(menu, targetChoice{item, facts, targetVector(facts, selected)})
+				choice := item
+				priorOccurrences := usedRecipes[choice.Meal.RecipeID] + fixedRecipeCounts[choice.Meal.RecipeID]
+				if choice.Meal.RecipeID != "" && priorOccurrences > 0 {
+					choice.Rank += float64(priorOccurrences) * choice.RepeatPenalty
+				}
+				menu = append(menu, targetChoice{choice, facts, targetVector(facts, selected)})
 			}
 			options, optionIndices = append(options, menu), append(optionIndices, index)
 		}
@@ -180,14 +200,32 @@ func (s CoverageService) FitPlan(ctx context.Context, workspace string, draft *p
 			}
 			for i, choice := range best {
 				current := &draft.Occurrences[optionIndices[i]]
-				if current.RecipeID != choice.Meal.RecipeID {
+				if *current != choice.Meal {
 					*current = choice.Meal
+				}
+				slots[slotKey(current.SlotName)] = *current
+				if choice.RepeatPenalty > 0 {
+					repeated := usedRecipes[choice.Meal.RecipeID] > 0
+					for prior := 0; prior < i; prior++ {
+						if best[prior].Meal.RecipeID == choice.Meal.RecipeID {
+							repeated = true
+							break
+						}
+					}
+					if repeated {
+						current.Reason += " · Repetition was penalized by your variety priority"
+					}
 				}
 				fixed = append(fixed, choice.facts...)
 			}
 		}
 		if err := ctx.Err(); err != nil {
 			return nil, "", err
+		}
+		for _, item := range slots {
+			if item.RecipeID != "" && item.LeftoverSource() == (planning.MealSlotKey{}) {
+				usedRecipes[item.RecipeID]++
+			}
 		}
 		fit := planDayFit(date, fixed, selected)
 		if historical {
@@ -199,7 +237,7 @@ func (s CoverageService) FitPlan(ctx context.Context, workspace string, draft *p
 			}
 			fit.SearchLimited = searchOutcome == searchBounded || searchOutcome == searchTimedOut
 			if searchOutcome != "" {
-				fit.Search = &PlanTargetSearch{searchOutcome, PlanChoicesPerSlot, planTargetBeam, int(planTargetSearchBudget / time.Second)}
+				fit.Search = &PlanTargetSearch{PlanTargetSolverVersion, searchOutcome, PlanTargetVariantsPerSlot, planTargetBeam, int(planTargetSearchBudget / time.Second)}
 			}
 		}
 		result = append(result, fit)
@@ -405,10 +443,19 @@ func extendTargetState(state targetSearchState, choice targetChoice, targets []T
 		known, _ := decimalx.Add(part.known, added.known)
 		vector[i] = targetPart{known, part.measured + added.measured, part.gaps + added.gaps}
 	}
+	objective := state.rank.objective + choice.Rank
+	if choice.Meal.RecipeID != "" {
+		for _, prior := range state.choices {
+			if prior.Meal.RecipeID == choice.Meal.RecipeID {
+				objective += choice.RepeatPenalty
+			}
+		}
+	}
+	rank := rankTargetState(vector, targets, objective, finished)
 	return targetSearchState{
 		choices: append(append([]targetChoice(nil), state.choices...), choice),
 		vector:  vector,
-		rank:    rankTargetState(vector, targets, state.rank.objective+choice.Rank, finished),
+		rank:    rank,
 	}
 }
 

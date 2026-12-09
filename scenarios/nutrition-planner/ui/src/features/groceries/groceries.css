@@ -218,6 +218,13 @@
   color: var(--color-danger-foreground);
 }
 
+.groceries-feedback-error a {
+  color: var(--color-danger-foreground);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: .15em;
+}
+
 .groceries-item-group,
 .groceries-picked {
   padding-top: 15px;
@@ -540,6 +547,11 @@
 
 .groceries-purchase-entry > small {
   display: block;
+}
+
+.groceries-pickup-mismatch {
+  color: var(--color-warning-foreground);
+  font-weight: 600;
 }
 
 .groceries-recovery-notice {

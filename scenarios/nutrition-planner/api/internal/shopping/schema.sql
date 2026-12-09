@@ -84,6 +84,15 @@ CREATE TABLE IF NOT EXISTS shopping_pickups (
   PRIMARY KEY (workspace_id,pickup_id)
 );
 
+CREATE TABLE IF NOT EXISTS shopping_pickup_need_snapshots (
+  workspace_id TEXT NOT NULL,
+  pickup_id TEXT NOT NULL,
+  planned_need TEXT NOT NULL,
+  unit TEXT NOT NULL,
+  PRIMARY KEY (workspace_id,pickup_id),
+  FOREIGN KEY (workspace_id,pickup_id) REFERENCES shopping_pickups(workspace_id,pickup_id) ON DELETE CASCADE
+);
+
 CREATE UNIQUE INDEX IF NOT EXISTS shopping_pickups_current
   ON shopping_pickups(workspace_id,line_key) WHERE status='pending';
 

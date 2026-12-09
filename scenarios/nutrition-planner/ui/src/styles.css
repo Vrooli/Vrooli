@@ -224,7 +224,7 @@ h1, h2, h3 { font-family:var(--font-display); font-weight:500; letter-spacing:-.
 .week-swap-meal-card p { margin:0; }
 .week-swap-meal-card.is-proposed { border-color:color-mix(in srgb,var(--color-focus) 42%,var(--color-border)); background:color-mix(in srgb,var(--color-focus) 4%,var(--color-surface)); }
 .week-swap-dialog.today-swap-sheet { padding:0; overflow:hidden; }
-.week-swap-dialog.is-impact-review { width:min(1192px,calc(100vw - 40px)); max-height:min(90dvh,900px); background:var(--color-background); }
+.week-swap-dialog.is-impact-review { width:min(1192px,calc(100% - 40px)); max-height:min(90dvh,900px); background:var(--color-background); }
 .week-swap-dialog-content { min-height:0; padding:24px; overflow:auto; overscroll-behavior:contain; }
 .week-swap-dialog-content > h2 { margin:0; font:500 clamp(26px,4vw,40px)/1.1 var(--font-display); }
 .week-swap-dependency { display:flex; align-items:flex-start; gap:12px; margin-block:16px; padding:14px; border:1px solid var(--color-border); border-radius:10px; background:color-mix(in srgb,var(--color-warning) 13%,var(--color-surface)); }
@@ -348,7 +348,7 @@ h1, h2, h3 { font-family:var(--font-display); font-weight:500; letter-spacing:-.
 .today-primary-action:disabled { opacity:.58; }
 .today-secondary-action { border:1px solid var(--color-border); background:var(--color-surface); color:var(--color-foreground); }
 .today-swap-backdrop { position:fixed; z-index:59; inset:0; background:rgb(22 29 24 / .48); }
-.today-swap-sheet { position:fixed; z-index:60; top:50%; left:50%; display:flex; width:min(680px,calc(100vw - 40px)); max-height:min(84dvh,760px); flex-direction:column; overflow:auto; padding:24px; transform:translate(-50%,-50%); border:1px solid var(--color-border); border-radius:14px; background:var(--color-surface); color:var(--color-foreground); box-shadow:0 20px 70px rgb(30 42 32 / .22); }
+.today-swap-sheet { position:fixed; z-index:60; top:50%; left:50%; display:flex; width:min(680px,calc(100% - 40px)); max-height:min(84dvh,760px); flex-direction:column; overflow:auto; padding:24px; transform:translate(-50%,-50%); border:1px solid var(--color-border); border-radius:14px; background:var(--color-surface); color:var(--color-foreground); box-shadow:0 20px 70px rgb(30 42 32 / .22); }
 .today-swap-header { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
 .today-swap-header h2 { margin:0; font:500 28px/1.15 var(--font-display); }
 .today-swap-context { margin:8px 0 0; color:var(--color-muted-foreground); font-size:14px; line-height:1.45; }
@@ -560,8 +560,14 @@ html[data-resolved-theme="dark"] .today-hero-scene.has-eligible-media::after { p
 .meal-card-art { position:relative; display:grid; place-items:center; height:150px; overflow:hidden; background:radial-gradient(ellipse at 50% 116%,color-mix(in srgb,var(--color-primary) 25%,var(--color-surface-muted)) 0 25%,transparent 26%),linear-gradient(135deg,var(--color-surface-muted),var(--color-surface-raised)); }
 .meal-card-art::before,.meal-card-art::after { position:absolute; width:170px; height:170px; border:1px solid color-mix(in srgb,var(--color-foreground) 12%,transparent); border-radius:50%; content:""; }
 .meal-card-art::after { width:132px; height:132px; }
-.meal-card-art span { z-index:1; display:grid; place-items:center; width:58px; height:58px; border:1px solid color-mix(in srgb,var(--color-foreground) 18%,transparent); border-radius:50%; color:var(--color-foreground); font:500 27px var(--font-display); }
+.meal-card-art:not(.has-eligible-media) span { z-index:1; display:grid; place-items:center; width:58px; height:58px; border:1px solid color-mix(in srgb,var(--color-foreground) 18%,transparent); border-radius:50%; color:var(--color-foreground); font:500 27px var(--font-display); }
 .meal-card-art i { position:absolute; inset:auto auto 17px; width:220px; height:60px; border-top:1px solid color-mix(in srgb,var(--color-foreground) 16%,transparent); border-radius:50%; }
+.meal-card-art:not(.has-eligible-media) { height:72px; background:linear-gradient(120deg,var(--color-surface-muted),var(--color-surface-raised)); }
+.meal-card-art:not(.has-eligible-media)::before { width:66px; height:66px; }
+.meal-card-art:not(.has-eligible-media)::after { width:44px; height:44px; }
+.meal-card-art:not(.has-eligible-media) span { width:34px; height:34px; font-size:17px; }
+.meal-card-art:not(.has-eligible-media) i { display:none; }
+.meal-card-art:not(.has-eligible-media) small { position:absolute; inset:auto 5px 5px; overflow:hidden; color:var(--color-muted-foreground); font:500 9px/1.1 var(--font-sans); text-align:center; text-overflow:ellipsis; white-space:nowrap; }
 .meal-card-body { padding:17px 18px 15px; }
 .meal-card-meta { display:flex; justify-content:space-between; gap:8px; color:var(--color-muted-foreground); font-size:11px; text-transform:capitalize; }
 .meal-card h3 { overflow:hidden; margin:10px 0 0; color:var(--color-foreground); font:500 23px/1.16 var(--font-display); text-overflow:ellipsis; }
@@ -600,8 +606,8 @@ html[data-resolved-theme="dark"] .today-hero-scene.has-eligible-media::after { p
  .meals-heading > a { min-height:42px; gap:6px; padding-inline:11px; font-size:13px; white-space:nowrap; }.meals-heading > div > span { max-width:250px; font-size:13px; }
  .meals-collection-heading { align-items:center; }.meals-collection-heading h2 { font-size:27px; }.meals-tools { align-items:stretch; flex-direction:column; }
  .meals-search { width:100%; }.meals-filters { flex-wrap:nowrap; overflow-x:auto; padding:2px 1px 5px; }.meals-filters button { flex:none; }
- .meals-grid { grid-template-columns:minmax(0,1fr); gap:13px; }.meal-card { display:grid; grid-template-columns:102px minmax(0,1fr); }
- .meal-card-art { height:100%; min-height:214px; }.meal-card-art span { width:43px; height:43px; font-size:21px; }.meal-card-art::before { width:128px; height:128px; }.meal-card-art::after { width:98px; height:98px; }
+ .meals-grid { grid-template-columns:minmax(0,1fr); gap:13px; }.meal-card { display:flex; flex-direction:column; }
+ .meal-card-art { align-self:stretch; height:180px; min-height:0; }.meal-card-art:not(.has-eligible-media) { height:72px; min-height:72px; }.meal-card-art:not(.has-eligible-media) span { width:34px; height:34px; font-size:17px; }.meal-card-art::before { width:128px; height:128px; }.meal-card-art::after { width:98px; height:98px; }
  .meal-card-body { padding:14px 13px; }.meal-card h3 { font-size:20px; }.meal-card-summary { min-height:auto; }.meal-card-actions { gap:6px; }
  .meal-card-actions a,.meal-card-actions button { min-height:44px; padding-inline:8px; }.meals-capture { padding-inline:14px; }.meals-capture summary { font-size:19px; }
  .meals-capture summary span { display:block; margin:4px 0 0; }.meals-capture form { grid-template-columns:minmax(0,1fr); }

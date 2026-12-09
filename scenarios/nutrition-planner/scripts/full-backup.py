@@ -33,6 +33,22 @@ def digest(path: Path) -> str:
     return value.hexdigest()
 
 
+def snapshot_database(database: Path) -> Path:
+    """Use SQLite's backup API so committed WAL pages are part of the bundle."""
+    fd, name = tempfile.mkstemp(prefix="nooch-db-snapshot-", suffix=".sqlite")
+    os.close(fd)
+    snapshot = Path(name)
+    try:
+        source_uri = f"{database.resolve().as_uri()}?mode=ro"
+        with sqlite3.connect(source_uri, uri=True) as source, sqlite3.connect(snapshot) as destination:
+            source.backup(destination)
+        validate_database(snapshot)
+        return snapshot
+    except Exception:
+        snapshot.unlink(missing_ok=True)
+        raise
+
+
 def create(database: Path, data: Path, config: Path, output: Path, overwrite=False):
     for label, path in (("database", database), ("data directory", data), ("config directory", config)):
         if not path.exists():
@@ -44,27 +60,31 @@ def create(database: Path, data: Path, config: Path, output: Path, overwrite=Fal
     output_resolved = output.resolve()
     if any(root.resolve() == output_resolved or root.resolve() in output_resolved.parents for root in (database, data, config)):
         raise ValueError("backup output must be outside the database, DataDir, and ConfigDir")
-    entries = {"database/database.sqlite": database}
-    entries.update({f"data/{path.relative_to(data).as_posix()}": path for path in files_under(data)})
-    entries.update({f"config/{path.relative_to(config).as_posix()}": path for path in files_under(config)})
-    manifest = {
-        "format": "nooch.full-backup",
-        "schemaVersion": 1,
-        "files": {name: {"sha256": digest(path), "bytes": path.stat().st_size} for name, path in entries.items()},
-    }
-    output.parent.mkdir(parents=True, exist_ok=True)
-    fd, temporary_name = tempfile.mkstemp(prefix=f".{output.name}.", suffix=".tmp", dir=output.parent)
-    os.close(fd)
-    temporary = Path(temporary_name)
+    snapshot = snapshot_database(database)
     try:
-        with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_DEFLATED, allowZip64=True) as bundle:
-            for name, path in entries.items():
-                bundle.write(path, name)
-            bundle.writestr("manifest.json", json.dumps(manifest, indent=2) + "\n")
-        temporary.chmod(0o600)
-        os.replace(temporary, output)
+        entries = {"database/database.sqlite": snapshot}
+        entries.update({f"data/{path.relative_to(data).as_posix()}": path for path in files_under(data)})
+        entries.update({f"config/{path.relative_to(config).as_posix()}": path for path in files_under(config)})
+        manifest = {
+            "format": "nooch.full-backup",
+            "schemaVersion": 1,
+            "files": {name: {"sha256": digest(path), "bytes": path.stat().st_size} for name, path in entries.items()},
+        }
+        output.parent.mkdir(parents=True, exist_ok=True)
+        fd, temporary_name = tempfile.mkstemp(prefix=f".{output.name}.", suffix=".tmp", dir=output.parent)
+        os.close(fd)
+        temporary = Path(temporary_name)
+        try:
+            with zipfile.ZipFile(temporary, "w", compression=zipfile.ZIP_DEFLATED, allowZip64=True) as bundle:
+                for name, path in entries.items():
+                    bundle.write(path, name)
+                bundle.writestr("manifest.json", json.dumps(manifest, indent=2) + "\n")
+            temporary.chmod(0o600)
+            os.replace(temporary, output)
+        finally:
+            temporary.unlink(missing_ok=True)
     finally:
-        temporary.unlink(missing_ok=True)
+        snapshot.unlink(missing_ok=True)
 
 
 def validate(bundle: zipfile.ZipFile):

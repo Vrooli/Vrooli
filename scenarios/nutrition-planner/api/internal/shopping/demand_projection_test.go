@@ -123,6 +123,7 @@ func TestProjectDemandReservesOtherUpcomingMealsBeforePricingTheSelectedScope(t 
 	draft := planning.Draft{Occurrences: []planning.Occurrence{
 		{Date: "2026-12-02", SlotName: "lunch", RecipeID: item.ID, RecipeRevision: item.Revision, RecipeName: item.Name, Quantity: "1"},
 		{Date: "2026-12-03", SlotName: "dinner", RecipeID: item.ID, RecipeRevision: item.Revision, RecipeName: item.Name, Quantity: "1"},
+		{Date: "2026-12-04", SlotName: "dinner", RecipeID: item.ID, RecipeRevision: item.Revision, RecipeName: item.Name, Quantity: "1"},
 		{Date: "2026-12-01", SlotName: "dinner", RecipeID: item.ID, RecipeRevision: item.Revision, RecipeName: item.Name, Quantity: "1"},
 	}}
 	price, err := money.New(250, "USD", 2)
@@ -141,10 +142,30 @@ func TestProjectDemandReservesOtherUpcomingMealsBeforePricingTheSelectedScope(t 
 		t.Fatalf("selected projection scope=%+v recipes=%+v lines=%+v", scoped, loaded, lines)
 	}
 	line := lines[0]
-	if line.Stock != "150 g" || line.AvailableStock != "50 g" || line.Missing != "50 g" || line.PackageCount != "1" || line.Price != "2.50 USD / 100 g" {
+	if line.Stock != "150 g" || line.AvailableStock != "0 g" || line.Missing != "100 g" || line.PackageCount != "1" || line.Price != "2.50 USD / 100 g" {
 		t.Fatalf("projection did not reserve the other upcoming meal before pricing: %+v", line)
 	}
-	if len(draft.Occurrences) != 3 {
+	for _, tc := range []struct {
+		name      string
+		plan      planning.Draft
+		available string
+		missing   string
+	}{
+		{name: "one canceled", plan: planning.Draft{Occurrences: []planning.Occurrence{draft.Occurrences[0], draft.Occurrences[1], draft.Occurrences[3]}}, available: "50 g", missing: "50 g"},
+		{name: "both canceled", plan: planning.Draft{Occurrences: []planning.Occurrence{draft.Occurrences[0], draft.Occurrences[3]}}, available: "", missing: "0 g"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			lines, _, _, err := ProjectDemand(ctx, recipes, "home", tc.plan, nil, "2026-12-02", "2026-12-02", Evidence{
+				Inventory: testInventory{{ID: "rice-stock", Kind: inventory.Purchase, ItemID: "rice", Amount: decimalx.KnownInt(150), Unit: "g"}},
+				Costs:     testCosts{{ID: "rice-offer", ItemID: "rice", PackageAmount: decimalx.KnownInt(100), PackageUnit: "g", Price: price, ObservedAt: now.Add(-time.Hour), Available: true}},
+				Now:       func() time.Time { return now },
+			})
+			if err != nil || len(lines) != 1 || lines[0].Stock != "150 g" || lines[0].AvailableStock != tc.available || lines[0].Missing != tc.missing {
+				t.Fatalf("canceled-plan projection=%+v err=%v", lines, err)
+			}
+		})
+	}
+	if len(draft.Occurrences) != 4 {
 		t.Fatalf("projection mutated the source plan: %+v", draft)
 	}
 }

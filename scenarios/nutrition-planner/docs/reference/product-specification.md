@@ -1515,6 +1515,8 @@ Persist a resumable setup draft separately from active rules if the user leaves.
 
 Use radio cards for Vegan, Vegetarian, Pescatarian, Everything, Plant-forward, and My own way. A short description explains each. Show the actual excluded groups in an editable details area; a diet name alone is not an exhaustive policy.
 
+On first run, select Vegan as the starting preset so an untouched setup cannot generate an animal-food plan. The user can choose another preset or customize exclusions before applying setup; existing saved profiles retain their selected diet.
+
 Recommended presets:
 
 | Preset | Initial rules |

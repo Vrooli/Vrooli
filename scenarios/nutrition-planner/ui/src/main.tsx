@@ -1,9 +1,11 @@
 import { SpatialNavProvider } from "@vrooli/iframe-bridge/react";
+import { LibraryStringsProvider } from "@vrooli/react-component-library/useLocale/1";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { initIframeBridgeChild } from "@vrooli/iframe-bridge";
 import { initSpatialNav } from "@vrooli/iframe-bridge/spatial";
+import { i18n } from "./i18n";
 import "./styles.css";
 
 // INTEROP-CRITICAL: Embedded mounts identify themselves before React renders so
@@ -43,6 +45,7 @@ async function bootstrap() {
   await localeReady;
 
   ReactDOM.createRoot(appRoot).render(
+    <LibraryStringsProvider translate={(key, fallback) => i18n.t(key, { defaultValue: fallback })}>
     <React.StrictMode>
       <SpatialNavProvider controller={spatialNav}>
         <QueryClientProvider client={queryClient}>
@@ -64,6 +67,7 @@ async function bootstrap() {
         </QueryClientProvider>
       </SpatialNavProvider>
     </React.StrictMode>
+    </LibraryStringsProvider>
   );
 }
 

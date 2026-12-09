@@ -105,7 +105,7 @@ func (h *connectHandler) GeneratePlan(ctx context.Context, req *connect.Request[
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	active := eligibility.Profile{}
+	active := defaultEligibilityProfile()
 	profileRevision := int64(0)
 	householdServings := int32(1)
 	var devices []profile.KitchenDevice
@@ -261,7 +261,7 @@ func (h *connectHandler) GeneratePlan(ctx context.Context, req *connect.Request[
 	retainBatchDependencies(saved, &draft)
 	var targetFit []nutrition.PlanDayFit
 	if h.coverage != nil {
-		choices, err := generationTargetChoices(draft, candidates, recipeRevisions, historical, priorities)
+		choices, err := generationTargetChoices(draft, candidates, recipeRevisions, prepRecipes, devices, historical, priorities)
 		if err != nil {
 			return nil, connect.NewError(connect.CodeInternal, err)
 		}
@@ -318,10 +318,12 @@ func (h *connectHandler) ExploreRecipes(ctx context.Context, req *connect.Reques
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	profileState := eligibility.Profile{}
+	profileState := defaultEligibilityProfile()
 	profileConfigured := false
 	profileRevision := int64(0)
 	householdServings := int32(1)
+	varietyPreference := false
+	costPreference := false
 	var temporary *profile.TemporaryPriorities
 	var kitchenDevices []profile.KitchenDevice
 	if h.profiles != nil {
@@ -330,6 +332,8 @@ func (h *connectHandler) ExploreRecipes(ctx context.Context, req *connect.Reques
 			profileRevision = saved.Revision
 			profileState = eligibilityProfile(saved)
 			householdServings = max(1, saved.HouseholdServings)
+			varietyPreference = saved.VarietyWeight > 0
+			costPreference = saved.CostWeight > 0
 			temporary = saved.TemporaryPriorities
 			kitchenDevices = saved.KitchenDevices
 		} else {
@@ -356,8 +360,32 @@ func (h *connectHandler) ExploreRecipes(ctx context.Context, req *connect.Reques
 	if len(items) > math.MaxInt32 {
 		return nil, connect.NewError(connect.CodeInternal, errors.New("saved recipe count is out of range"))
 	}
+	var kitchenStock inventory.RawStock
+	if h.shoppingEvidence.Inventory != nil {
+		events, stockErr := h.shoppingEvidence.Inventory.List(ctx, req.Msg.WorkspaceId)
+		if stockErr != nil {
+			return nil, connect.NewError(connect.CodeInternal, stockErr)
+		}
+		ingredientIDs := make(map[string]bool)
+		for _, item := range items {
+			for _, ingredient := range item.Ingredients {
+				ingredientIDs[ingredient.ID] = true
+			}
+		}
+		for _, item := range starter.Available(req.Msg.WorkspaceId, items) {
+			for _, ingredient := range item.Ingredients {
+				ingredientIDs[ingredient.ID] = true
+			}
+		}
+		kitchenStock = inventory.ProjectRawStock(events, ingredientIDs, true)
+	}
 	response := &v1.ExploreRecipesResponse{PlanRevision: planRevision, ProfileRevision: profileRevision, ProfileConfigured: profileConfigured, Candidates: make([]*v1.ExploreRecipeCandidate, 0, len(items)), BlockingReasons: make([]*v1.ExploreFitReason, 0), SavedRecipeCount: int32(len(items)), // #nosec G115 -- recipe count is range checked above.
 		HouseholdServings: &householdServings}
+	plannedThisWeek := map[string]bool{}
+	if varietyPreference {
+		plannedThisWeek = plannedRecipeIDsForWeek(savedRaw, date)
+	}
+	recipeByIDRevision := make(map[string]recipe.Recipe, len(items))
 	blockingReasonSet := make(map[string]bool)
 	applyTemporary := req.Msg.RecommendationDate != "" && date >= temporary.LocalDate(h.planningNow()) && temporary.Matches(date, req.Msg.RecommendationSlotName)
 	unsaved := starter.Available(req.Msg.WorkspaceId, items)
@@ -407,6 +435,19 @@ func (h *connectHandler) ExploreRecipes(ctx context.Context, req *connect.Reques
 			summary = strings.TrimSpace(item.OriginalText)
 		}
 		fitReasons := exploreFitReasons(profileState, candidate, profileConfigured, decision)
+		if reason := kitchenStockReason(item, kitchenStock); reason != nil {
+			fitReasons = append(fitReasons, reason)
+		}
+		if varietyPreference && len(plannedThisWeek) > 0 && !plannedThisWeek[item.ID] {
+			fitReasons = append(fitReasons, &v1.ExploreFitReason{
+				Code: "different_from_current_week", Rule: "Saved variety preference",
+				Reference: "plan.current_week.recipe_ids",
+				Message:   "This recipe is not on your current week's plan, and your saved variety preference is active.",
+			})
+		}
+		if batchReason := exploreBatchReuseReason(item, decision, householdServings); batchReason != nil {
+			fitReasons = append(fitReasons, batchReason)
+		}
 		if fit.Message != "" {
 			fitReasons = append([]*v1.ExploreFitReason{slotReason}, fitReasons...)
 		}
@@ -415,6 +456,8 @@ func (h *connectHandler) ExploreRecipes(ctx context.Context, req *connect.Reques
 			fitReasons = append(fitReasons, &v1.ExploreFitReason{Code: "meal_in_rotation", Rule: "Meal preferences", Reference: item.ID, Message: "You kept this meal in rotation."})
 		} else if preferenceRank == internal.ReportedEffortRank {
 			fitReasons = append(fitReasons, &v1.ExploreFitReason{Code: "meal_effort_feedback", Rule: "Meal preferences", Reference: item.ID, Message: "Recent effort feedback moves this meal down when suggestions are otherwise tied."})
+		} else if preferenceRank == internal.LessOftenRank {
+			fitReasons = append(fitReasons, &v1.ExploreFitReason{Code: "meal_less_often", Rule: "Meal preferences", Reference: item.ID, Message: "You asked to see this meal less often. It remains available when you choose it."})
 		}
 		if applyTemporary {
 			ranked := planningCandidate(prepRecipe(profileState, item))
@@ -423,10 +466,16 @@ func (h *connectHandler) ExploreRecipes(ctx context.Context, req *connect.Reques
 		}
 		ingredientNames, ingredientIDs := exploreIngredients(item)
 		view := &v1.ExploreRecipeCandidate{RecipeId: item.ID, Name: item.Name, RecipeRevision: item.Revision, FitReasons: fitReasons, Summary: summary, MethodAssessments: exploreMethodAssessments(decision, item, kitchenDevices), Favorite: item.Favorite, IngredientNames: ingredientNames, IngredientIds: ingredientIDs}
+		recipeByIDRevision[recipeRevisionKey(item.ID, item.Revision)] = item
 		if isStarter {
 			view.CuratedSource = recipeH.CuratedSourceMessage(item.CuratedSource)
 		}
 		visible = append(visible, view)
+	}
+	if costPreference {
+		if err := h.addAffordableExploreReasons(ctx, req.Msg.WorkspaceId, date, savedRaw, householdServings, visible, recipeByIDRevision, h.shoppingEvidence.Costs, h.planningNow()); err != nil {
+			return nil, connect.NewError(connect.CodeInternal, err)
+		}
 	}
 	if applyTemporary {
 		err := h.rankTemporarySuggestions(ctx, req.Msg.WorkspaceId, date, savedRaw, temporaryWeights(temporary), append(items, unsaved...), ranking, visible)
@@ -450,9 +499,55 @@ func (h *connectHandler) ExploreRecipes(ctx context.Context, req *connect.Reques
 	return connect.NewResponse(response), nil
 }
 
+func plannedRecipeIDsForWeek(raw, date string) map[string]bool {
+	planned := make(map[string]bool)
+	start, end, ok := targetWeekBounds(date)
+	if !ok {
+		return planned
+	}
+	var draft internal.Draft
+	if err := json.Unmarshal([]byte(raw), &draft); err != nil {
+		return planned
+	}
+	for _, occurrence := range draft.Occurrences {
+		if occurrence.RecipeID != "" && occurrence.Date >= start && occurrence.Date <= end {
+			planned[occurrence.RecipeID] = true
+		}
+	}
+	return planned
+}
+
+// exploreBatchReuseReason only promotes recipes whose eligible, reviewed method
+// can make two meals in one run and has an explicit reheat duration.
+func exploreBatchReuseReason(item recipe.Recipe, decision eligibility.Decision, householdServings int32) *v1.ExploreFitReason {
+	if householdServings < 1 {
+		householdServings = 1
+	}
+	wanted := decimalx.KnownInt(int64(householdServings) * 2)
+	viable := make(map[string]bool, len(decision.ViableMethodIDs))
+	for _, id := range decision.ViableMethodIDs {
+		viable[id] = true
+	}
+	for _, method := range item.Methods {
+		if !viable[method.ID] || !method.Batchable || method.ReheatMinutes == nil || *method.ReheatMinutes < 0 || !method.FitsOneRun(wanted, item.CanonicalYield) {
+			continue
+		}
+		name := method.Name
+		if name == "" {
+			name = method.ID
+		}
+		return &v1.ExploreFitReason{
+			Code: "batch_reuse_supported", Rule: "Batch and leftovers",
+			Reference: "recipe.methods." + method.ID, MethodId: method.ID,
+			Message: fmt.Sprintf("%s can make %s servings in one batch and has a %d-minute reheat method, enough for two meals.", name, wanted.String(), *method.ReheatMinutes),
+		}
+	}
+	return nil
+}
+
 func exploreFitReasons(profileState eligibility.Profile, candidate eligibility.Candidate, configured bool, decision eligibility.Decision) []*v1.ExploreFitReason {
 	if !configured {
-		return []*v1.ExploreFitReason{{Code: "setup_unconfigured", Rule: "setup", Reference: "workspace.profile", Message: "No setup rules are saved yet; this result is checked only against declared recipe evidence."}}
+		return []*v1.ExploreFitReason{{Code: "setup_unconfigured", Rule: "setup", Reference: "workspace.profile", Message: "No setup rules are saved yet; suggestions use the vegan default until you choose another diet, and recipe evidence is still checked."}}
 	}
 	var reasons []*v1.ExploreFitReason
 	if len(profileState.ExcludedGroups) > 0 {
@@ -518,6 +613,10 @@ func eligibilityProfile(saved profile.Profile) eligibility.Profile {
 	return eligibility.Profile{Revision: saved.Revision, ExcludedGroups: append(append([]string(nil), saved.ActiveRules...), saved.ExcludedGroups...), Allergies: saved.Allergies, Appliances: saved.Appliances, Cookware: saved.Cookware, Tools: saved.Tools, DeviceFunctions: functions}
 }
 
+func defaultEligibilityProfile() eligibility.Profile {
+	return eligibility.Profile{ExcludedGroups: profile.ExpandPreset(profile.DefaultPreset)}
+}
+
 func eligibilityMethods(methods []recipe.Method) []eligibility.Method {
 	out := make([]eligibility.Method, 0, len(methods))
 	for _, method := range methods {
@@ -573,7 +672,14 @@ func (h *connectHandler) GetPlan(ctx context.Context, req *connect.Request[v1.Ge
 	}
 	draft.Occurrences = filterOccurrences(draft.Occurrences, req.Msg.FromDate, req.Msg.ToDate)
 	draft.Unresolved = filterUnresolved(draft.Unresolved, req.Msg.FromDate, req.Msg.ToDate)
-	encoded, err := json.Marshal(draftWithPrep{Draft: draft, Prep: prep, PrepHandoff: handoff})
+	var nutritionFit []nutrition.PlanDayFit
+	if h.coverage != nil && (len(draft.Occurrences) > 0 || len(draft.Unresolved) > 0) {
+		nutritionFit, _, err = h.coverage.FitPlan(ctx, req.Msg.WorkspaceId, &draft, nil, h.planningLocalDate())
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInternal, fmt.Errorf("assess saved-plan nutrition: %w", err))
+		}
+	}
+	encoded, err := json.Marshal(draftWithPrep{Draft: draft, Prep: prep, PrepHandoff: handoff, NutritionFit: nutritionFit})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
@@ -1207,7 +1313,16 @@ func (h *connectHandler) GetShoppingPreview(ctx context.Context, req *connect.Re
 		if err != nil {
 			return nil, connect.NewError(connect.CodeInternal, err)
 		}
-		for _, addition := range shopping.AddedQuantities(shopping.Derive(priorDemand, priorRecipes, nil), lines) {
+		priorLines := shopping.Derive(priorDemand, priorRecipes, nil)
+		currentLines := shopping.Derive(demand, recipes, nil)
+		for _, change := range shopping.PlanDemandChanges(priorLines, currentLines) {
+			out.DemandChanges = append(out.DemandChanges, &v1.ShoppingDemandChange{
+				LineKey: change.Key, Label: change.Label, Kind: change.Kind,
+				BeforeNeed: change.Before.String(), AfterNeed: change.After.String(),
+				ChangeAmount: change.Amount.String(), Unit: change.Unit,
+			})
+		}
+		for _, addition := range shopping.AddedQuantities(priorLines, currentLines) {
 			out.AddedQuantities = append(out.AddedQuantities, &v1.ShoppingAddedQuantity{
 				LineKey: addition.Key, Label: addition.Label, Amount: addition.Amount.String(), Unit: addition.Unit,
 			})

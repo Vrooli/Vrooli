@@ -1,4 +1,5 @@
-// The recipe IDs resolve only to revision 1 of the bundled starter catalog.
+// These reviewed images remain applicable to revision 3 private copies: those
+// revisions advanced pinned nutrient evidence without changing the depicted dish.
 const starterArtwork = [
   {
     id: "apple-walnut-yogurt-editorial-v1",
@@ -42,6 +43,7 @@ const starterArtwork = [
     compatibility: {
       starterRecipeKey: "apple-walnut-yogurt",
       recipeRevision: 1,
+      additionalRecipeRevisions: [3, 4],
       appearance: "any",
     },
     crop: {
@@ -92,6 +94,7 @@ const starterArtwork = [
     compatibility: {
       starterRecipeKey: "cinnamon-pear-oats",
       recipeRevision: 1,
+      additionalRecipeRevisions: [3, 4],
       appearance: "any",
     },
     crop: {
@@ -142,6 +145,7 @@ const starterArtwork = [
     compatibility: {
       starterRecipeKey: "crispy-tofu-bowls",
       recipeRevision: 1,
+      additionalRecipeRevisions: [3, 4],
       appearance: "any",
     },
     crop: {
@@ -192,6 +196,7 @@ const starterArtwork = [
     compatibility: {
       starterRecipeKey: "lemon-chickpea-salad",
       recipeRevision: 1,
+      additionalRecipeRevisions: [3, 4],
       appearance: "any",
     },
     crop: {
@@ -242,6 +247,7 @@ const starterArtwork = [
     compatibility: {
       starterRecipeKey: "lemon-salmon-plate",
       recipeRevision: 1,
+      additionalRecipeRevisions: [3, 4],
       appearance: "any",
     },
     crop: {
@@ -292,11 +298,66 @@ const starterArtwork = [
     compatibility: {
       starterRecipeKey: "smoky-bean-chili",
       recipeRevision: 1,
+      additionalRecipeRevisions: [3, 4],
       appearance: "any",
     },
     crop: {
       focalPoint: { x: 0.5, y: 0.56 },
       bounds: { x: 0, y: 0, width: 1, height: 1 },
+      safeTextAreas: [],
+    },
+  },
+  {
+    id: "roasted-chickpea-sweet-potato-bowls-editorial-v1",
+    kind: "editorial",
+    scope: "starter-catalog",
+    src: "/assets/meal-media/roasted-chickpea-sweet-potato-bowls-large.9e408402c2c9.webp",
+    contentHash: "sha256:9e408402c2c9b7299a26fd211f7b85edd0fdc7dd0e0af221a8ef9ad51a8a7238",
+    width: 1200,
+    height: 800,
+    format: "image/webp",
+    bytes: 151076,
+    thumbnail: {
+      src: "/assets/meal-media/roasted-chickpea-sweet-potato-bowls-small.a95012a1912b.webp",
+      contentHash: "sha256:a95012a1912be9a1eea0ce4e37ef9cb3664ee5b625aa03933f86beb4cd00a2ce",
+      width: 480,
+      height: 320,
+      format: "image/webp",
+      bytes: 32244,
+    },
+    source: {
+      kind: "owned",
+      reference: "image-tools job 2058533a-89ce-4ba3-974a-2ed1cff4ba77, OpenRouter BYOK route, 2026-12-08",
+      rights: "Generated for Vrooli Nooch starter catalog distribution; generated on the authorized BYOK route.",
+      generated: true,
+      generation: {
+        status: "completed",
+        tool: "image-tools",
+        generatedAt: "2026-12-08",
+        prompt: "Editorial food photograph of a roasted chickpea and sweet potato bowl with quinoa, spinach, roasted onion, and lemon, styled in soft natural daylight with a potted plant in the background.",
+        model: "unknown (provider job receipt unavailable)",
+        modelVersion: "unknown",
+        reportedCost: "$0.05 route estimate; job receipt unavailable",
+        referenceImageHashes: "none",
+        route: "openrouter-image/byok-cloud",
+        operationId: "104b4fcb-4dfb-4104-9e41-2fa8f18c6cf0",
+        sourceDimensions: "2048x2048; centered 2048x1365 landscape crop",
+      },
+    },
+    approval: {
+      status: "approved",
+      reviewer: "Nooch offline artwork review",
+      reviewedAt: "2026-12-08",
+    },
+    compatibility: {
+      starterRecipeKey: "roasted-chickpea-sweet-potato-bowls",
+      recipeRevision: 1,
+      additionalRecipeRevisions: [3, 4],
+      appearance: "any",
+    },
+    crop: {
+      focalPoint: { x: 0.5, y: 0.5 },
+      bounds: { x: 0, y: 0.1667, width: 1, height: 0.6665 },
       safeTextAreas: [],
     },
   },
@@ -342,6 +403,7 @@ const starterArtwork = [
     compatibility: {
       starterRecipeKey: "smoky-bean-chili",
       recipeRevision: 1,
+      additionalRecipeRevisions: [3, 4],
       appearance: "evening",
     },
     crop: {

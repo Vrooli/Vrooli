@@ -1,4 +1,5 @@
 import starterArtwork from "./starterArtwork";
+import thirdPartyArtwork from "./thirdPartyArtwork";
 
 type Rendition = { src: string; contentHash: string; width?: number; height?: number };
 type RecipeCompatibility = { recipeId: string } | { starterRecipeKey: string };
@@ -8,13 +9,20 @@ export type MealMediaRecord = Rendition & {
   id: string;
   kind?: "editorial" | "scene";
   thumbnail?: Rendition;
-  source: { kind: "licensed" | "owned"; reference: string; rights: string; generated?: boolean };
+  source: {
+    kind: "licensed" | "owned";
+    reference: string;
+    rights: string;
+    generated?: boolean;
+    inspiration?: boolean;
+    attribution?: { creator: string; licenseLabel: string; licenseUrl: string; sourceUrl: string };
+  };
   approval: { status: "approved" | "pending" | "rejected"; reviewer: string; reviewedAt: string };
-  compatibility: RecipeCompatibility & { recipeRevision: number; appearance: Appearance | "any" };
+  compatibility: RecipeCompatibility & { recipeRevision: number; additionalRecipeRevisions?: readonly number[]; appearance: Appearance | "any" };
   crop: { focalPoint: { x: number; y: number }; bounds: { x: number; y: number; width: number; height: number } };
 };
 
-export const mealMediaInventory: readonly MealMediaRecord[] = starterArtwork;
+export const mealMediaInventory: readonly MealMediaRecord[] = [...starterArtwork, ...thirdPartyArtwork];
 
 function matchesRecipe(compatibility: RecipeCompatibility, recipeId: string) {
   if ("recipeId" in compatibility) return compatibility.recipeId === recipeId;
@@ -47,7 +55,8 @@ function complete(record: Partial<MealMediaRecord>, recipeId: string, recipeRevi
     hasText(record.id) && validRendition(record) && (!record.thumbnail || validRendition(record.thumbnail)) &&
     source && ["licensed", "owned"].includes(source.kind) && hasText(source.reference) && hasText(source.rights) &&
     approval?.status === "approved" && hasText(approval.reviewer) && Number.isFinite(Date.parse(approval.reviewedAt)) &&
-    compatibility && matchesRecipe(compatibility, recipeId) && compatibility.recipeRevision === recipeRevision &&
+    compatibility && matchesRecipe(compatibility, recipeId) &&
+    (compatibility.recipeRevision === recipeRevision || compatibility.additionalRecipeRevisions?.includes(recipeRevision)) &&
     (compatibility.appearance === appearance || compatibility.appearance === "any") && validCrop(crop),
   );
 }

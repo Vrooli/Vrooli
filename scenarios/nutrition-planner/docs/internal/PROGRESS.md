@@ -7,6 +7,637 @@ Entries are appended when work lands, not while it is still speculative.
 
 ## Progress Log
 
+### OF-009 — calculate source-backed niacin equivalents and label Adequate Intakes
+
+The USDA SR Legacy bundle contains both preformed niacin (FDC nutrient 1167)
+and tryptophan (nutrient 1210) for 40 of the 45 pinned starter foods, even
+though the embedded catalog had left every niacin-equivalent cell blank. Added
+the Food and Nutrition Board conversion (1 mg niacin or 60 mg tryptophan = 1 mg
+NE) only where both source fields exist; four records with niacin but no
+tryptophan and the Silk label remain unknown. Advanced food evidence to
+revision 3 and reconciled current starter recipe copies without changing their
+quantities or methods. Applied the refreshed recipe evidence as live plan
+revision 4.
+
+Live Week > Nutrition now reports niacin-equivalent known subtotals of
+31.089–39.322 mg/day against the 16 mg male RDA, while identifying remaining
+unknown contributions. Updated the nutrition UI to label targets with
+Adequate Intake provenance as “Adequate Intake (AI)” instead of “Minimum.”
+The restart completed healthy; fresh browser views show the updated plan and
+labels. Energy remains 1,570–1,772 kcal/day with no personalized target
+because height is still blank; vitamin D, iodine, choline, and vitamin E
+remain below reference values. Groceries still shows 28 items with stock and
+prices unknown, so OF-009 remains open. Evidence:
+`/tmp/nooch-plan4-nutrition-live.png`, `/tmp/nooch-plan4-ai-label-final.png`,
+`/tmp/nooch-plan4-groceries-live.png`.
+
+### OF-009 — replace the live repetitive week and verify current shopping needs
+
+Corrected the starter's eligible meal slot so the savory tofu bowl is breakfast
+only, then reconciled the active account's untouched starter copy to revision 3.
+After the supported restart reported healthy, generated and applied a fresh
+seven-day plan in the active Nooch UI. The saved plan is revision 3 with 21/21
+slots, zero unresolved slots, and seven distinct recipes; breakfasts now rotate
+between overnight oats and savory tofu. A fresh browser session confirmed the
+live Week page and the recalculated Groceries page (28 items, 0 picked up).
+
+Nutrition was checked on all seven dates through the live Week > Nutrition
+view. Energy is 1,570–1,772 kcal/day with no personalized energy/fat target
+because profile height is blank; protein is 100.9–130.7 g/day. Vitamin D is
+3.125–4.375/15 µg, iodine 15.625–21.875/150 µg, choline 175.736–308.584/550
+mg, vitamin E 11.079–14.331/15 mg, and niacin equivalents have no confirmed
+total. Other nutrients remain evidence-incomplete where the page says so.
+Groceries reports unknown stock for required ingredients and no checkout
+estimate because prices are absent. This is the first visibly applied schedule
+with breakfast variety and a live shopping list, but it is not nutritionally
+complete or purchase-verified; OF-009 remains open. Captures:
+`/tmp/nooch-week-live-applied-final.png`,
+`/tmp/nooch-week-revision3-nutrition.png`, and
+`/tmp/nooch-groceries-live-applied-final.png`.
+
+### OF-009 — apply a higher-protein vegan week to the active dataset
+
+Added four no-appliance, USDA-evidenced vegan starter meals and saved their
+source-attributed copies to the active local collection (9 to 13 saved meals).
+The week optimizer selected those options during a fresh seven-day replan. The
+fortified overnight oats now use the current Silk Unsweet Soymilk manufacturer
+label as a product-specific source for B12, vitamin D, calcium, and iodine;
+the carton must be checked because formulas can change. Updated imported
+untouched starter revisions for the milk evidence and added raw broccoli to
+two salads for source-backed vitamin C. A stale-catalog-reference migration
+was caught and repaired before the final healthy restart.
+
+Applied the reviewed 21/21-slot week as live plan revision 2 and verified it
+through Week, Nutrition, and Groceries. Across the week, each day shows about
+98.2–120.2 g protein, 47.4–58.7 g fiber, 95.2–113.0 mg vitamin C, and 3.5 µg
+B12. Daily energy is about 1,709–1,753 kcal but has no personalized target
+because height is blank. Vitamin D remains 4.375 µg against 15 µg; iodine is
+21.875 µg against 150 µg; choline is about 206–254 mg against 550 mg; niacin
+equivalents remain unknown. The week uses six recipes, with overnight oats at
+breakfast every day. Groceries now lists 27 items; stock and comparable prices
+remain unknown. This is visible progress but not nutritionally complete or
+purchase-verified, so OF-009 remains open. Captures:
+`/tmp/nooch-week-applied.png`, `/tmp/nooch-nutrition-applied.png`, and
+`/tmp/nooch-groceries-applied.png`.
+
+A subsequent starter revision adds the same label-backed soy milk as a side to
+the savory tofu meal, giving the planner another B12-bearing option. The fresh
+review draft raises vitamin D to 7.5 µg and B12 to 6 µg on six days and keeps
+protein within bounds, but the optimizer still chooses overnight oats every
+day. I did not apply that draft because it did not improve breakfast variety;
+the saved week remains plan revision 2.
+
+### OF-009 — expand nutrient evidence and keep generated portions credible
+
+Expanded the embedded food catalog with 17 additional USDA SR Legacy nutrient
+fields and reconciled existing starter food/recipe evidence to new immutable
+revisions. Added adult reference targets and source provenance for those
+nutrients, with unknown source values preserved as unknown. Corrected the ALA
+FoodData Central identifier and separated niacin equivalents from preformed
+niacin. Nutrition now refreshes configured reference targets on page load.
+The catalog/source notes document that iodine and niacin-equivalent values are
+still absent from these rows.
+
+Live review found the portion-aware planner draft scaling all 21 meals to three
+portions while the day views still reported incomplete evidence. Removed that
+quantity search: weekly target fitting now compares recipes at the requested
+portion count, and the current live draft shows one portion per meal. The
+supported scenario restart completed healthy. A fresh draft fills 21/21 slots,
+but still uses only four distinct recipes, repeats lunch/dinner items, and
+reports “More evidence needed”; the saved week was not replaced. Height and
+kitchen equipment remain unconfigured. OF-009 is still open and the live plan
+is not ready to claim complete nutrition or grocery readiness.
+
+### OF-009 — generate the first live schedule and grocery list
+
+Used the supported setup flow with the operator-provided age, sex, weight and
+activity estimate. Height remains unentered; setup therefore created the
+profile-based protein and micronutrient reference targets while leaving energy
+and fat unscored, with that limitation shown on the Week page. When the initial
+private collection could not cover the requested slots, setup imported three
+eligible vegan starter revisions and saved a seven-day plan: 21/21 slots
+assigned, zero unresolved. The live Groceries page now shows measured required
+amounts for the plan ingredients. The schedule repeats only four distinct
+recipes; pantry stock is unknown and checkout prices are not recorded.
+
+Live nutrition inspection contradicts adequacy: Tuesday reports about 1,012
+kcal and 50.3 g protein against the configured 97.9–130.6 g range. Fiber,
+calcium, potassium and B12 are below their targets; vitamin C and D have
+incomplete evidence; vitamin A and folate totals are also marked evidence
+incomplete. Thus the plan and grocery list are real and visible, but not ready
+to claim nutritionally complete. Evidence captures: `/tmp/nooch-live-first-week.png`,
+`/tmp/nooch-live-nutrition-week.png`, and `/tmp/nooch-live-groceries.png`.
+
+### OF-009 — surface missing energy inputs on Nutrition
+
+The Nutrition page now states that energy and fat targets are absent when the
+profile has no height, explains which profile inputs drive the energy estimate,
+and links directly to setup. The message is localized in English, Japanese,
+and Arabic. UI type-check and production build pass; the supported scenario
+restart completed healthy. A fresh browser capture at
+`/tmp/nooch-live-height-warning.png` confirms the warning is present in the
+deployed page. The Health connector refused access in this Full Access session,
+so height could not be retrieved from connected data. Existing food deficits,
+four-recipe repetition, unselected kitchen equipment, unknown pantry stock,
+and unrecorded prices remain open; OF-009 is not complete.
+
+A read-only profile preview shows kitchen setup is a major schedule constraint:
+the current no-equipment profile matches 4 meals, while the same vegan profile
+with a cooktop matches 15 (API `PreviewProfile`, workspace revision 4). The
+current grocery page also flags that no equipment is selected. Do not add a
+cooktop to the user's profile without confirmation; this is the next practical
+setup item along with height.
+
+### OF-009 — source eligible vegan starters when the first week has gaps
+
+First-week generation previously had only the recipes already in the private
+collection available, even though curated starters were already exposed in
+Explore. If an initial seven-day draft has unresolved slots, setup now queries
+Explore for those exact date/slot combinations, saves each eligible
+source-attributed starter once into the local collection, and retries. It still
+refuses to apply a week with unresolved or unpinned occurrences. `pnpm run
+type-check` passes. `vrooli scenario setup nutrition-planner` and
+`vrooli scenario restart nutrition-planner` completed; `vrooli scenario status`
+reports healthy on ports 19752/20002. Live capture:
+`/tmp/nooch-live-fallback-build.png`. The operator's height is still missing,
+so the personal profile, week, nutrient totals and grocery list remain
+ungenerated and OF-009 remains open.
+
+### OF-009 — put profile-based weekly planning into the live local app
+
+The installed Nooch app had no saved nutrition profile or plan, so Today showed
+an empty week. Added a first-run route to setup, profile inputs for age, sex used
+by the energy equation, height, weight, and activity level, NASEM 2023 EER
+estimation, reference targets with source provenance, and a seven-day automatic
+plan build that refuses to apply unresolved or missing-recipe slots. The setup
+form now carries forward the operator-provided baseline (age 30, male, 81.6 kg,
+active estimate) while leaving height blank. The operator must enter height and
+confirm activity before the app can calculate and apply their plan.
+
+The supported `vrooli scenario setup nutrition-planner` and
+`vrooli scenario restart nutrition-planner` completed; status is healthy on
+ports 19752/20002. `pnpm run type-check` passes. Headless capture
+`/tmp/nooch-live-profile-final.png` confirms the live setup form and prefilled
+baseline. No schedule or personal nutrient totals have been generated yet;
+OF-009 stays open until the user's full week and its nutrition/grocery evidence
+are verified in the active local dataset.
+
+### GROC-001 — open a planned recipe from the shopping preparation summary
+
+Shopping preparations now link each planned source meal to its exact pinned
+recipe revision. The route carries the source date and slot so Recipe Detail
+can verify the matching planned occurrence and expose its cooking action; the
+return route preserves the current grocery range and removes the obsolete
+workspace query value. The link is localized and touch-sized in compact and
+expanded summaries. `ShoppingPreparations.test.tsx` passes (4 tests), and UI
+type-check, scoped ESLint, string-catalog checks, and grocery requirement JSON
+parsing pass. A full browser shopping-to-cooking journey remains open.
+
+### EXPL-003 / EXPL-004 — save a starter directly into an open week slot
+
+Explore's curated starter review now offers a contextual action when opened
+from an empty planning slot. Confirming it saves the pinned recipe to the
+private collection and adds the returned recipe revision to that slot, so the
+user does not have to repeat the selection after saving. Starter candidates
+opened for an occupied slot continue into the existing impact-preview flow;
+general Explore still saves without changing the plan. Copy is localized in
+English, Arabic, and Japanese. The focused Explore suite passes (38 tests), as
+do UI type-check, scoped ESLint, and string-catalog checks. Two tagged UI
+regressions verify the saved ID/revision is applied for an empty slot and passed
+to the preview for an occupied slot without applying prematurely. The updated
+Explore suite passes (39 tests). Full browser acceptance remains open.
+
+### EXPL-002 / PLAN-001 — add a source-backed lentil pasta dinner
+
+Added Lentil tomato pasta as a distinct two-serving lunch/dinner option using
+existing USDA-pinned food identities. The four-step stove method includes
+reserved pasta water, scalable quantities, and explicit wheat/gluten evidence.
+The normal starter import exposes its pinned revision to existing datasets.
+Starter package tests pass, and the focused persisted seven-day planning test
+passes with the new meal selected for one dinner, confirming it adds a real
+week option while the same generated plan remains repeatable and survives
+apply/reopen. The current catalog is 20 starters, 18 vegan; the refreshed
+nutrient source audit is 2252/2280 reported cells across 152 vegan ingredient
+references. The new meal has no reviewed artwork, so it does not count toward
+NP2's 101 artwork-qualified meal floor.
+
+### PLAN-001 — independently reconcile nutrition in the soy-avoidant week
+
+Extended the saved vegan soy-allergy, seven-day planning journey with informational
+targets for all 15 tracked nutrients. The test independently sums each generated
+day from the pinned starter-food source rows, checks every known subtotal and
+source-completeness flag, then applies the week and reconciles the reopened
+occurrences against those same source values. This adds nutrition evidence for
+an alternate profile without imposing unsupported dietary bounds. The focused
+Go integration test passes; broader profile coverage and planner performance
+qualification remain open under A-011.
+
+### COOK-001 — persist pause and resume for interrupted cooking
+
+Cooking can now be explicitly paused from the focused session screen. The API
+stores the paused state while retaining the pinned recipe revision, completed
+steps, and timer records; the UI warns that timers keep running and are not
+silently cancelled. Recipe Detail lists the paused session for Resume, and the
+server reactivates that same session, including for methods without a batch-size
+ceiling. Handler coverage verifies
+pause, rejection of progress writes while paused, and resume. The mounted UI
+test verifies the pause action and retained progress/timers; the recipe page
+test verifies explicit resume. Protocol committed-generation verification,
+focused Go tests, 61 cooking UI tests, and UI type-check pass. Abandoned-session
+behavior and full persisted recipe-edit integration remain open.
+
+### COOK-001 — make abandonment explicit and recoverable
+
+Added a confirmed Abandon session action. The persisted terminal state retains
+completed steps and the pinned recipe while pausing any running timer at the
+server clock. It records no intake or inventory, clears unsaved local yield and
+ingredient notes, and cannot be resumed; a new planned cook receives a fresh
+session ID. The confirmation explains these effects. Focused handler coverage
+checks timer pause and rejects a retry that would revive the abandoned session;
+mounted UI coverage checks cancel/confirm, the no-stock path, and fresh planned
+session identity. The Go cooking suites and 55 recipe UI tests pass. A dedicated
+session-history view and the full server-persisted recipe-edit integration
+remain open at the time of this change; the next entry records the history view.
+
+### COOK-001 — reopen terminal cooking records from the recipe page
+
+Recipe Detail now lists finished and abandoned sessions for that recipe, with
+their status, pinned revision, date, and a link to reopen the saved record.
+Abandoned planned sessions remain in this history while a new cooking attempt
+uses a fresh ID. The focused RecipeDetailPage and CookSessionPage suites pass
+(55 tests), as does UI type-check. The history link opens the existing pinned
+session route; a dedicated all-recipes history view remains out of scope for
+this slice.
+
+### COOK-001 — verify a persisted recipe edit during an active cook
+
+Extended the mounted meal journey to start cooking on recipe revision 1, persist
+an edit as revision 2 with a changed method and instruction, read back both
+immutable revisions, reload the cooking session, and finish against its original
+revision. The real API route confirms the session remains pinned to revision 1
+after the edit; this complements the cooking-page regression that renders the
+pinned revision. `go test ./ -run
+'^TestMountedMealJourneyReconcilesPlanStockAndIntake$' -count=1 -v` passes. The
+browser journey that edits through the recipe UI and returns to the active cook
+remains open.
+
+### COOK-001 — recover an earlier cook from an edited recipe
+
+Recipe Detail now lists active or paused sessions pinned to older revisions.
+Opening one returns to that exact recipe revision, method, scale, and planned
+occurrence, where the existing Resume action reopens the same session. This
+keeps a persisted cook discoverable after editing the recipe. A focused UI
+journey covers a paused planned session from revision 1 opened through revision
+2 and verifies Resume uses the original session identity and pin. Planned-session
+context decoding has malformed date and slot coverage. The Recipe Detail and
+helper suites pass (18 tests), along with UI type-check and scoped ESLint. A
+browser journey that performs the recipe edit form save while the cooking route
+is active remains open.
+
+### PLAN-001 — independently reconcile all weekly nutrient subtotals
+
+Extended the seven-day vegan protein/variety integration fixture with an
+independent oracle that reads the pinned starter-food CSV and sums all 15
+tracked nutrients across each day's selected recipe revisions and portions.
+The test compares known subtotals and completeness against planner target
+evaluation. Required protein remains complete and within 90–100 g; missing
+source cells correctly leave aggregate days incomplete. The focused test passes.
+This is source-level reconciliation for the current starter catalog, not broad
+recipe holdout, profile generalization, or performance qualification.
+
+### EXPL-002 — make “Less often” a conservative discovery preference
+
+Explore previously interpreted the saved `less_often` choice as a cooldown,
+removing the meal from suggestions for the configured break duration. It now
+uses a lower tie-break rank: the meal remains available, a stronger objective
+score still wins, and Explore explains the choice. Settings reads and resets
+the learned signal; explicit Exclude remains a separate hard choice. Focused
+feedback repository and ranking tests pass, as does the mounted preference
+journey that checks Explore order, visible readback, and restored order after
+reset. The Settings UI suite passes (9 tests), along with `pnpm type-check` and
+the Explore requirement JSON parse; broader related suites remain open.
+
+### EXPL-004 — make curated meal saves safe to retry
+
+Added handler-level persistence evidence for the Explore save operation. The
+same pinned starter request is sent twice; both responses identify the same
+private recipe and revision, and the SQLite repository contains one copy with
+its curated source key and revision intact. The focused recipe handler test
+passes. Atomic food evidence is covered by the starter service test.
+
+The Explore Favorite retry regression is now tagged for EXPL-004 and asserts
+that favorite updates call neither starter save, draft adaptation, nor plan
+apply. The Explore unit suite verifies a failed request retains the selected
+favorite state until a successful retry; its focused run is recorded with this
+slice.
+
+The add-to-week path now also has handler-level persistence coverage. A meal
+selected from Explore is applied into an open slot with its recipe pin; after
+editing the recipe, a second SQLite connection reads the occurrence back and
+loads the exact original revision. The focused planning-handler test passes.
+The full browser journey from starter review through slot application remains
+open.
+
+### PLAN-001 — verify a whole week for a soy-avoidant vegan profile
+
+Added a separate saved-profile holdout after the 90–100 g protein fixture
+proved too strict for a soy allergy. With no artificial nutrient target, the
+planner fills all 21 slots for a seven-day vegan week. Every selected pinned
+recipe carries explicit ingredient-scope soy-absent evidence; after ApplyPlan,
+a second SQLite connection reads all 21 selected recipe revisions back and
+they retain that evidence. The focused handler test passes. This establishes
+allergen-constrained week generation and persistence, not nutrient sufficiency,
+allergy cross-contact safety, or broad profile generalization.
+
+### GROC-007 — reject a stale plan update during shopping replan
+
+Extended the mounted shopping plan-change journey to retain an earlier plan
+revision, apply a newer two-serving plan, and then submit a stale three-serving
+proposal. The server rejects the stale update with an aborted revision conflict;
+the next preview still shows the current 300 g rice demand and preserves the
+partial pickup, checkmark, manual row, and confirmed tofu receipt. The focused
+mounted handler test passes. Broader shopping journey and browser acceptance
+remain open.
+
+### COOK-001 — preserve the active session's recipe revision after edits
+
+Added a tagged cooking-page regression with an active session pinned to recipe
+revision 3 and a newer revision 4 whose method and instructions differ. The
+page requests revision 3, renders its original step and method, and never
+requests or displays revision 4. The focused CookSessionPage suite passes (38
+tests). This verifies the UI's pinned-read behavior; persisted cross-route
+integration and the remaining session lifecycle acceptance stay open.
+
+### COOK-006 — make no-yield finishing explicit in the UI evidence
+
+Tagged the existing cooking-session regression for COOK-006. It finishes a
+session without entering actual yield, checks the no-stock-change confirmation,
+and verifies that neither the batch action nor its API mutation ran. The
+mounted meal journey already verifies separately that finishing does not
+record intake, repeated batch confirmation deducts raw stock once, and eating
+prepared portions reduces prepared stock once. This is focused unit evidence;
+the broader persisted-fixture integration and business acceptance rows remain
+open.
+
+### GROC-007 — show complete, demand-only shopping changes
+
+Shopping plan-change review previously surfaced only positive added quantities.
+The API now reports deterministic Added, Increased, Decreased, and Removed
+ingredient demand with before/after values; it ignores manual rows and stock,
+receipt, and checklist state. If an affected recipe is unavailable or units are
+not comparable, it suppresses the diff instead of presenting an incomplete or
+invented claim. The grocery banner now summarizes each change and expands to
+the exact quantities; confirmed purchases and manual list items remain visible.
+The shopping domain suite and mounted preservation regression pass, as do the
+GroceriesPage suite (35 tests), shopping diff and planning API UI suites (31
+tests), UI type-check, and proto committed-generation verifier. Revision-fenced
+updates and the full shopping journey remain broader acceptance work. No
+reviewed substitute catalog exists yet, so GROC-008 remains unimplemented.
+
+### GROC-006 — restore the Shop mode after a phone-sized reload
+
+Added a tagged grocery regression that switches from Review to Shop on a
+desktop viewport, unmounts the page, then remounts at the phone breakpoint.
+The page restores Shop from local storage and exposes the correct selected
+mode control. The focused GROC-006 tests pass (2 tests), and `pnpm type-check`
+passes. This verifies persistence and responsive breakpoint wiring; the full
+browser visual comparison and broader grocery journey remain open.
+
+### EXPL-002 — persist the Quick meals limit in the local dataset
+
+Followed the URL-backed threshold slice with a saved local preference. The
+existing meal-preferences API now reads and writes a bounded 5–90 minute value
+in the feedback domain's SQLite schema, defaults old and new datasets to 15,
+and keeps the setting when learned meal feedback is reset. Explore loads the
+saved value, permits a URL override for a shared discovery link, and requires
+an explicit Save limit action with persisted success/error feedback. The API
+validates five-minute steps and keeps other dataset IDs independent. The focused
+Explore and preference API UI suites pass (39 tests), `pnpm type-check` and
+`pnpm strings:check` pass, the feedback repository test passes, the mounted
+planning preference test passes, and the proto committed-generation verifier
+passes. Full application and settings-surface acceptance remain open.
+
+### EXPL-002 — make the Quick meals time limit adjustable
+
+Explore now offers a 5–90 minute active-time slider, defaults to 15 minutes,
+and stores nondefault values in the URL so the chosen limit survives reloads and
+can be shared or revisited. The Quick meals section, Quick filter, and both
+labels use the same value; the rule still requires an eligible method and known
+active time. Copy is localized in English, Arabic, and Japanese. The tagged UI
+regression changes the threshold to 25, confirms the 20-minute meal appears,
+checks the dynamic filter label, and mounts again from the saved URL. The focused
+Explore suite passes (37 tests), as do `pnpm type-check` and `pnpm strings:check`.
+This threshold remains URL-persisted discovery state rather than a cross-route
+profile preference; the wider meal collection filtering requirement remains open.
+
+### GROC-002 — flag a retained pickup when the planned need changes
+
+Shop mode preserved a measured pickup through replan, but did not explain when that amount was set against an earlier plan need. Pickup records now retain that need and unit in the local shopping ledger and portable state. The API compares it with the current planned amount (a stock-only change does not trigger the flag), and both Review and Shop show localized guidance. The mounted test verifies a 150 g baseline, a retained 100 g pickup after need grows to 300 g, and the correct 50 g remaining quantity; the UI test checks both row placements. The proto contract carries the baseline and mismatch flag. `go test ./internal/shopping -count=1`, the focused mounted plan-change regression, the focused Groceries UI test, UI type-check, and `make -C packages/proto verify-committed-gen` pass. A schema-upgrade regression confirms legacy pending pickups remain readable and unflagged rather than receiving an invented baseline; baselines survive portable restore. Broader grocery journey acceptance remains open.
+
+### PORT-006 — capture a consistent SQLite snapshot including WAL commits
+
+The full-backup helper previously archived only the main database file. With SQLite WAL mode, committed pages may still live in `-wal`, so that copy could silently omit recent records. Backup creation now uses SQLite's online backup API to produce and validate a standalone snapshot before hashing and archiving it. A regression leaves the source connection open with a committed row and a nonempty WAL, then verifies the archived database contains that row. All eight `scripts.test_full_backup` tests pass. The operator runbook still stops Nooch so the database snapshot and DataDir/ConfigDir represent one coordinated point in time; cross-directory filesystem mutation is not transactionally frozen by the SQLite snapshot.
+
+### EXPL-002 — describe batch reuse for a single-person meal plan
+
+The current product direction is one person's local meal planner, but the batch-reuse reason still described “two household meals.” Updated the structured API message and English, Arabic, and Japanese UI copy to say “two meals,” preserving the existing servings, batch-capacity, and measured-reheat requirements. Focused API and Explore UI regressions plus locale parity are run for this copy change.
+
+### PORT-006 — preserve the local dataset after a mid-restore filesystem failure
+
+The full backup helper already validates archive paths, hashes, and SQLite integrity before replacing destinations, and its existing round-trip test covers database, artwork, and prompt config. Added a rollback regression that injects a ConfigDir install failure after the database and DataDir have been installed. The test confirms the original database bytes, DataDir, and ConfigDir are all restored and that no backup-only assets leak into the recovered tree. `python3 -m unittest scripts.test_full_backup.FullBackupTest.test_restore_rolls_back_all_destinations_when_install_fails_midway -v` passes. Linked this exact proof under PORT-006; point-in-time consistency during backup creation and full live restore acceptance remain open.
+
+### COOK-005 — prove timer expiry remains separate from cooking completion
+
+The existing expiry UI regression already verified one announcement, no automatic save or batch preparation, and a quiet elapsed state after reopening. Strengthened it to assert the cook can still explicitly mark the current step done, while Finish cooking remains an available separate action. The server's authoritative expiry coverage also verifies expiry preserves active session status and existing completed steps under concurrent sync. Updated COOK-005 to link the evidence and distinguish the tested paths from broader platform alert behavior. Focused UI test result recorded after this slice.
+
+### NP2 / NP3 — add a quick vegan edamame lunch with pinned food evidence
+
+Added `Edamame brown rice salad` as a two-serving, 13-minute cold-assembly lunch and dinner using thawed prepared edamame, cooked brown rice, and crisp vegetables. Its USDA FoodData Central SR Legacy ingredient pin is FDC 168411; the source row reports all 15 tracked nutrients, including 11.91 g protein per 100 g, and preserves reported zero vitamin D and B12. The recipe calls out soy and sesame and remains discoverable to existing datasets through the normal starter path. Starter tests verify the authored recipe, allergen scope, source pin, and nutrient values. The seven-day generator baseline now includes the salad, and its independent USDA protein oracle passes after apply/reopen. The vegan nutrient audit is refreshed to seventeen meals, 142 ingredient references, and 2106/2130 reported cells (24 existing blanks unchanged). This adds one vegan option but has no reviewed exact-revision artwork and does not count toward NP2's 101 artwork-qualified meal threshold; broader catalog breadth and NP3 holdouts/performance remain open.
+
+### NUT-001 — pin exact FIX-02 recipe arithmetic
+
+Added independent fixture tests against the catalog nutrient aggregation and package cost calculation paths. The per-100 g inputs reproduce FIX-02 totals for the complete two-serving recipe, one serving, and 1.5 servings: protein 83/41.5/62.25 g and energy 1160/580/870 kcal; package-fraction allocated cost is 780/585 cents at two and 1.5 servings. `go test ./internal/nutrition ./internal/cost -count=1` passes. The exact arithmetic slice is linked under NUT-001; nutrient form semantics, broad target persistence/scope, and other NUT obligations remain open.
+
+### EXPL-002 — show recipes outside the target week's plan when variety is enabled
+
+Explore now adds a localized “Something different” section only when a saved profile has a nonzero variety preference and the persisted target-week plan contains recipes. The API uses the target date to identify that Monday–Sunday plan window and labels only eligible recipes whose IDs are absent from it; already planned recipes are not called different. The reason states exactly that fact. The source catalog has no reviewed cuisine/flavor taxonomy (its groups primarily describe dietary eligibility), so this does not claim a different cuisine or flavor family. API week-window and mounted-query tests plus Explore UI tests pass; UI type-check/string parity pass. Recent intake-based comparison and reviewed flavor/family metadata remain open.
+
+
+### EXPL-002 — recommend verified batch reuse
+
+Explore now has a localized “Cook once, eat twice” section. The API emits its structured reason only when the shared eligibility decision accepts a batchable method, the pinned capacity covers two servings per household member, and an explicit nonnegative reheat time is recorded. The section displays only candidates with that fact; meals without capacity or reheat evidence do not appear. API helper and mounted handler tests, the Explore UI test (32 tests), UI string parity, and type-check pass. This closes one R11.2 section only; Use what you have, Something different, Affordable additions, learned-dismissal behavior, and full empty-section guidance remain open.
+
+
+### R27.10 — tomato spinach chickpeas over quinoa
+
+Added a two-serving vegan lunch and dinner for existing workspaces using nine ingredient IDs already pinned to USDA FoodData Central evidence. The four-step stovetop method declares soy absent within the listed-ingredient scope and includes label/cross-contact guidance. Starter discovery, a soy-restricted Explore regression, and the deterministic seven-day assignment baseline now cover the meal. Focused starter, planning, and profile regressions pass. Broader handler package tests are limited by the sandbox blocking `httptest` listeners in unrelated cases. Updated the source nutrient snapshot to fifteen vegan recipes, 124 references, and 1836/1860 reported cells; the existing 24 blank cells are unchanged. No exact-revision artwork is registered for this meal, so it does not count toward NP2's 101-meal threshold.
+
+
+### Storage routing and current starter-catalog regression coverage
+
+The API now registers one `devrouting.Service` for both SQL and file roots and wraps request handling with that same owner's pinned test-mode middleware, matching the current routed-storage contract. The mounted API meal journey now prepares an isolated database with the scenario's domain schemas, installs it through the routing RPC before test-mode calls, and clears the lease after the journey. Updated the seven-day deterministic starter-plan baseline for the current 17-meal catalog; profile count assertions now reflect the expanded starter library, and meal-slot tests assert reasons/availability rather than incidental catalog size. `go test ./...` passes. `storage-manager validate scenario nutrition-planner` passes with two cross-domain FK advisories. The latest Test Genie workflow run still reports `NOT_EVALUATED`: its seed service returned success for install and clear, but the provider did not retain/prove a healthy paired seed session, so both mutating browser workflows were refused. This leaves live BAS verification open; no workflow pass is claimed.
+
+### EXPL-002 — show evidence-backed Quick meals
+
+Explore now separates quick alternatives from other meals using the existing evaluated-method eligibility and known active-time limit of 15 minutes. Quick cards show active plus elapsed time when both are recorded, or known active time by itself; missing timing, over-threshold methods, and ineligible methods do not earn the label. Featured meal timing also preserves active-time evidence when elapsed time is unknown. The threshold remains fixed rather than editable, and the remaining R11.2 sections and empty-section collapse remain open. Explore and locale tests pass (37 tests), as do UI type-check and scoped ESLint.
+
+### EXPL-002 — group slot recommendations under For your week
+
+In slot-scoped discovery, the planning banner previously led directly into a featured meal without the selected mockup's “For your week” grouping or target-specific introduction. Added a localized section heading and “Ideas for [day slot]” subtitle when eligible results exist. The heading is omitted when the slot has no eligible candidates, leaving the existing actionable empty-state guidance. Explore tests cover both populated and empty states; type-check, scoped ESLint, and Explore plus locale tests pass (36 tests). Other R11.2 sections such as Something different and Cook once, eat twice still need supported evidence and remain open.
+
+### EXPL-002 — explain Kitchen use-soon matches in Explore
+
+Kitchen's Find meals handoff passed only stock ingredient IDs, so Explore displayed opaque IDs as context and did not explain why a filtered meal matched. The handoff now includes a validated ID-to-name map; Explore uses it to show readable context and, for the selected recipe, a structured “includes these use-soon ingredients” reason with a direct reminder to compare recipe quantities against stock. The reason is localized in English, Arabic, and Japanese. The date-derived Kitchen test asserts the label map; the Explore test asserts ID-based matching and the quantity caveat. UI type-check, scoped ESLint, Explore/Kitchen tests, and locale tests pass (69 tests). This does not imply stock sufficiency; empty-section collapse and other EXPL-002 acceptance remain open.
+
+### R27.9 artwork — exact-revision serving photo
+
+Generated and visually reviewed a serving photo for `roasted-chickpea-sweet-potato-bowls` revision 1. The approved image-tools BYOK job (operation `104b4fcb-4dfb-4104-9e41-2fa8f18c6cf0`, job `2058533a-89ce-4ba3-974a-2ed1cff4ba77`) returned a 2048×2048 source; image-tools produced a centered 2048×1365 crop and 1200×800 / 480×320 WebP renditions. The meal, ingredients, and natural-light composition remain clear at full size; both assets are under 250 KB and 45 KB. The route estimate recorded at dispatch was $0.05. The image-tools job receipt endpoint was unavailable during provenance review, so provider model/version and settled charge remain unknown; the $0.05 is the route estimate, not a verified invoice. The starter artwork registry binds both verified hashes to recipe revision 1 and records the crop bounds. The focused media test validates catalog integrity, dimensions, file format, and hashes. This contributes one exact-revision artwork entry; the 101-meal threshold remains unmet.
+
+### COOK-004 — explain timer clock verification while online
+
+Timer actions are disabled until the server confirms the clock, but the prior explanation appeared only while offline. Added localized online “checking” copy in English, Arabic, and Japanese while keeping the separate offline recovery message. The focused CookSessionPage regression confirms the online wait state is visible while starting a timer is disabled; `pnpm type-check` and scoped ESLint pass. Linked this narrow UI proof under COOK-004; wall-clock jumps, concurrent browser tabs, and offline replay remain broader acceptance work.
+
+### PLAN-001 — verify saved-priority ordering in generation
+
+Added direct generation-path coverage for the FIX-10 normalized candidate fixture: Balanced (55/70/35) selects the new salad over the familiar bowl; Save more (100/40/20) reverses that choice. Added a whole-draft stability check under candidate-order permutation, covering occurrence order, run/seed/objective provenance, and plan evaluation. `go test ./internal/planning -count=1` passes. Linked both proofs under PLAN-001. The separate bounded nutrient-target search, timeout, best-partial, and infeasibility proofs are recorded under PLAN-004; solver version provenance was added to that search result in the follow-up slice.
+
+### PLAN-004 — publish target-search solver provenance
+
+Current code already bounds nutrition target fitting by 20 choices per slot, a 24-state beam, and a two-second deadline. The unit and mounted-handler tests distinguish timeout, beam-bounded search, best verified partial choice, and exhaustive infeasibility; the review UI distinguishes those outcomes. Added the explicit solver version `beam-search-v1` to the serialized per-day search result, required it in the UI response parser, and strengthened the mounted timeout regression to assert the scoring version, solver version, input references, and all three limits. The focused Go nutrition/search and mounted planning tests, `PlanNutritionReview.test.tsx` (3/3), and UI type-check pass. These bounded target-fit search obligations are now evidenced; the overall planning-engine and nutrition acceptance remain broader than this slice.
+
+### COOK-003 — use the scenario clock for durable cooking timers
+
+The cooking module already received the shared scenario clock but did not pass it to its handler; session start and timer sync sampled `time.Now()` independently. Wired the injected clock into the cooking handler (with a system-clock default for direct callers) and used it for session start and authoritative timer expiry samples. The expiry regression now uses a fake clock and asserts the exact `ServerNow`, the expiry deadline, one persisted expiry under concurrent sync, and unchanged step completion. `go test ./handlers/cooking -count=1` passes. Linked the precise tests under COOK-003; cross-tab browser qualification and offline recovery remain open.
+
+### R27.9 — batchable roasted chickpea and sweet potato bowls
+
+Added a four-serving vegan lunch and dinner for existing workspaces, built entirely from eleven ingredient IDs already pinned to USDA FoodData Central evidence. The five-step sheet-pan method requires an oven, marks the meal batchable with a four-minute reheat, and declares soy absent within the listed-ingredient scope. The starter import/discovery test confirms the immutable revision appears in an existing dataset; the seeded recipe test checks yield, slots, method, batch and reheat metadata, dietary group, and allergen evidence. `go test ./internal/starter -count=1` and the focused seven-day vegan protein/variety apply-and-reopen test passed. Refreshed the source nutrient snapshot to fourteen vegan meals, 115 ingredient references, and 1701/1725 reported cells; the 24 pre-existing unknown cells are unchanged. This is catalog progress, not qualification toward the 101 exact-revision-artwork meal threshold.
+
+### GROC-002 — retain picked-up amount and manual rows after replan
+
+Extended mounted shopping plan-change acceptance with a 100 g partial rice pickup before increasing the recipe need. After 150 g stock is recorded and the planned requirement rises from 150 g to 300 g, the pickup remains attached, 150 g is still missing, and 50 g remains unpicked. The same repeated replan preserves a manual dish-soap item and an unrelated confirmed tofu receipt. The focused handler test passes with local test listener access. The new Shop-mode display shows the picked amount, shortage, and remaining pickup together; its focused UI test, type-check, and scoped ESLint pass. Package rounding and both preservation paths are linked under GROC-002. Editable Already have assertion acceptance remains open.
+
+Follow-up: the editable qualitative Have this assertion is now available in Shop-mode row details as well as Review. It remains separate from the picked-up check and creates no numeric stock events; Kitchen's stock editor remains the path for numeric or estimated quantities. The focused Groceries UI suite passes (34 tests). Linked Shop-mode acceptance under GROC-002; broader GROC-002 acceptance remains open for its package and override obligations.
+
+### PLAN-001 — verify default whole-week variety under nutrition bounds
+
+Extended the seven-day saved-vegan planning integration fixture to exercise normal saved default weights as well as the explicit effort-only baseline. Default planning is now asserted reproducible for identical inputs, with three distinct meals every day and fewer repeated recipe occurrences across the week than the effort-only baseline; independently reconciled protein stays within 90–100 g each day. The focused test passes. PLAN-001 retains its broader bounded-search and priority-ranking acceptance.
+
+### R27.8 — soy-free black bean sweet potato breakfast hash
+
+Added a two-serving savory breakfast and lunch hash using ten ingredients already pinned to USDA FoodData Central rows. The four-step one-pan stovetop method includes explicit active and elapsed timing, declares soy absent within the listed-ingredient scope, and tells cooks to check labels for cross-contact information. The new meal is exposed to existing workspaces through normal starter discovery, and a mounted Explore test confirms it remains discoverable under an active soy restriction when stove equipment is available. Starter integration tests and the focused seven-day 90–100 g protein plan pass; all daily bounds hold and the independent catalog search still finds a distinct feasible meal triple. Refreshed the nutrient coverage audit to thirteen vegan recipes and 104 ingredient references (1536/1560 cells; the existing 24 source blanks are unchanged). The 101-meal artwork-qualified catalog remains open.
+
+### GROC-005 — reconcile pickup and purchase evidence
+
+Verified the existing shopping contract across the UI, repository, and mounted route. A picked-up checkbox is independent from purchase confirmation; Have this records qualitative evidence without numeric stock; repeated confirmation of one partial purchase records the actual amount once, keeps the remaining demand visible, and adds no intake. The focused shopping UI, repository, and mounted handler tests passed. Replaced stale planned validation entries with those exact references; full GROC-005 acceptance remains open.
+
+### GROC-003 — rebuild stock from the persisted event ledger
+
+Added file-backed SQLite recovery coverage for raw stock projection. The test records an assertion, purchase, preparation debit, and waste event; closes and reopens the database with a fresh repository; then rebuilds the 550 g balance solely from the reloaded ledger. `go test ./internal/inventory -run '^TestRawStockProjectionRebuildsFromPersistedLedgerAfterDatabaseReopen$' -count=1` passes. Linked the evidence in the grocery requirement; other event types and full backup/restore acceptance remain outside this test.
+
+### EXPL-001 — prove active allergen evidence gates discovery
+
+Strengthened the mounted Explore handler regression with an active soy restriction and candidates declaring soy absent, present, or unknown. Only the decisive-absence recipe is recommended; present and unresolved recipes are omitted while structured blockers are returned. Existing excluded-food-group and missing-method cases remain covered. `go test ./handlers/planning -run '^TestExploreRecipesUsesSharedEligibilityAndReturnsOnlyEligibleWorkspaceRecipes$' -count=1` passes. Linked the integration evidence in the Explore requirement; broader EXPL-001 ranking acceptance remains open.
+
+### GROC-004 — planner-level reservation replan evidence
+
+Closed the stale evidence gap in GROC-004: `TestSameWindowReplanRetainsCompetingStockReservation` exercises plan generation and application through the mounted planning handler. It checks repeated same-window replans with a separate competing future meal, budget failure before apply, unchanged recorded stock and inventory events, idempotent apply, aggregate window demand, and stale apply rejection after measured preparation. The focused handler test passed. Linked this acceptance test from the grocery requirement; the requirement remains open for any broader runtime and user-flow acceptance not established by this integration test.
+
+### EXPL-003 — leave slot context safely
+
+Added a regression for Explore's existing Leave this slot action. It confirms the route returns to general discovery, reloads candidates without a date or slot, and does not apply a plan change. The ExplorePage suite passes (30 tests); requirement evidence now links the regression.
+
+### Kitchen use-soon discovery handoff
+
+Kitchen's Find meals action now activates Explore's ingredient filter when it passes use-soon ingredient IDs, so recommendations narrow to meals containing those ingredients. Updated the reminder in English, Arabic, and Japanese to explain that ingredient IDs filter results while stock sufficiency and recipe quantities are not inferred. Kitchen and Explore regressions pass (62 tests); UI type-check and scoped ESLint pass. This closes the handoff behavior while broader EXPL-001 eligibility acceptance remains open.
+
+### COOK-002 — protect cooking step dependencies
+
+Marking a step done now warns when its method graph has unfinished or unresolved prerequisites. The dialog names those steps and lets the cook return or explicitly continue; the override completes only the chosen step. Satisfied prerequisites retain the direct one-tap completion. Tagged regressions cover both paths alongside persisted completion state in the phone step-list and desktop rail. `CookSessionPage` and locale tests passed (42 tests), `pnpm type-check` passed, and scoped ESLint passed. The broader mounted-browser cooking acceptance remains open.
+
+### R27.7 — apple walnut baked oats for vegan breakfast variety
+
+Added a two-serving, four-step baked breakfast using the already pinned USDA ingredients for oats, soy milk, apple, walnuts, chia, maple syrup, and cinnamon. The cooking method identifies oven use and active/rest/bake time; soy and tree-nut evidence is explicit. Existing workspaces discover the starter, and the seven-day protein fixture plus its independent USDA oracle pass with the expanded breakfast candidate set. The nutrient audit now covers twelve vegan meals and 94 ingredient references (1386/1410 populated cells); the added chia and soy-milk source blanks remain unknown. The 101-meal artwork-qualified catalog remains open.
+
+### GROC-004 — accumulate concurrent grocery reservations
+
+`Enrich` now sums multiple competing reservations for the same ingredient before calculating available stock. Projection tests confirm that two upcoming 100 g meals reserve 200 g against the selected date, canceling one leaves a 100 g reservation, and canceling both releases the full reservation; recorded on-hand stock stays at 150 g. Direct enrichment tests also cover cancellation and reservation totals. The full `internal/shopping` package passes. The planning handler test selection is blocked in this sandbox because its fixture opens a localhost listener (`operation not permitted`). GROC-004 remains open for planner-generation replan acceptance; its requirement validation links both unit tests.
+
+### R27.6 — miso mushroom noodles for weeknight variety
+
+Added a two-serving, four-step vegan noodle dinner using USDA SR Legacy whole-grain pasta (FDC 168915), shiitake mushrooms (169242), and miso (172442), with existing tofu, tamari, spinach, garlic, and olive oil. Soy and wheat evidence is explicit; blank tofu, shiitake, and pasta vitamin fields remain unknown. Existing datasets discover the revision, and the seven-day generator assigns it under the expanded dinner choice set. Starter and focused planner checks passed for discovery, deterministic generation, protein bounds, apply, and reopened state. The source-level vegan audit now covers eleven meals and 87 ingredient references (1285/1305 cells reported); twenty fields remain unknown.
+
+
+### R27.5 — black bean tacos in everyday vegan discovery
+
+Added a two-serving, four-step black bean taco recipe for lunch and dinner. Its beans, medium corn tortillas, and avocado use USDA SR Legacy IDs 175238, 173241, and 171705; the tortilla record leaves vitamin D unknown. Existing workspaces discover the new revision. The whole-week fixture now assigns tacos among its first three lunches; pinned planner and independent protein fixtures cover the new ingredient IDs. The vegan source audit now covers ten meals and 79 ingredient references (1173/1185 cells reported), with twelve source blanks. Starter and focused planner tests passed.
+
+
+### R27.4 — make-ahead chia pear pudding
+
+Added a two-serving vegan chia and pear pudding for breakfast and snacks, using only already pinned USDA ingredient rows. Its three-step assembly method gives overnight prep a clear 4-hour chill and keeps fresh pear out until serving. Starter import exposes it to existing datasets; the whole-week generator now selects it in the expanded breakfast candidate set. The source-level vegan audit now covers nine recipes and 70 ingredient references (1039/1050 nutrient cells); four added unknowns repeat the known chia and soy-milk fields. Starter tests passed; focused planner checks passed for starter discovery, deterministic week generation, required protein fitting, and second-connection reconciliation. The goal’s referenced MISSION/GOAL/INTAKE/AUDIT/work files are absent in this checkout; scenario requirements and progress records are the available authority.
+
+
+### R27.3 — batchable tomato chickpea curry
+
+Added an original four-serving vegan tomato chickpea curry for lunch and dinner, with a four-step stovetop method, batch and reheat metadata, and all ingredient quantities in the shared starter catalog. Curry powder uses USDA SR Legacy 2018 FDC 170924; the other ingredients link existing pinned USDA rows. Existing workspaces discover the new revision through normal starter import. The vegan source coverage snapshot now includes eight recipes and 65 ingredient references (968/975 nutrient cells reported); the remaining seven unknown cells are unchanged tofu, chia, and soy milk fields. Starter tests and focused planner checks passed, including the independent protein oracle, deterministic seven-day fixture, and saved meal-time discovery. A broad planning package run hit a sandbox-denied localhost listener in an unrelated acquisition-history test; no network permission was requested.
+
+### R27.2 sesame tofu bowl in the discoverable starter library — 2026-12-08
+
+Added `Sesame tofu bowl` as an original two-serving vegan lunch/dinner starter matching R27.2's ingredient set and four-step dependency shape. The app's workload scheduler reports 15 active and 30 elapsed minutes, pinned by the starter test. The broccoli quantity uses USDA FDC's 608 g bunch measure and explicitly notes head-size variation. Soy sauce (2 tbsp → 32 g), olive oil (1 tbsp → 13.5 g), sesame seeds (1 tbsp → 9 g), and dry unenriched white rice (150 g; FDC 174277, 171413, 170150, 169756) use SR Legacy 2018 food/portion records; tofu and broccoli link existing pinned records. Soy, wheat, and sesame allergens are declared. Standard starter-import/discovery behavior now exposes this third new revision to datasets with the prior six recipes. `go test ./internal/starter ./handlers/planning -count=1` passed, including exact recipe shape, 15/30 method timing, allergen evidence, pinned nutrient oracle, Explore discovery, and updated deterministic week baselines. Refreshed the source-level vegan nutrient-gap audit to seven recipes/57 ingredient references (848/855 reported cells); the 101-meal artwork-qualified floor remains open. No active local dataset was migrated or changed.
+
+### Curated image feasibility and media inventory refresh — 2026-12-08
+
+Updated `docs/concepts/MEDIA.md` to match the current eight-recipe source catalog (six plant-group starters) and corrected its overbroad SR Legacy claim: `foods.csv` contains USDA FoodData Central source records, while individual entries carry their own FDC IDs. Checked the permitted local Image Tools route before producing artwork. The selected FLUX.2 Klein 4B model was not installed and generation correctly failed with auto-acquire disabled. The only installed local text-to-image model reported by the registry is an operator-imported DreamShaper 8 model whose commercial-use rights are explicitly unverified; no asset was generated from it or committed. No cloud path or model download was used. New pilaf and scramble artwork remains open pending a qualifying local model and reviewable provenance.
+
+### NP2 vegan starter nutrient-gap audit — 2026-12-08
+
+Published [`evidence/np2-vegan-starter-nutrient-gaps-2026-12-08.md`](evidence/np2-vegan-starter-nutrient-gaps-2026-12-08.md), a source-level audit of six vegan starter recipes against the 15 nutrient columns currently pinned for starter foods. A script-style Python check parsed recipe ingredient references and `foods.csv`, verified all 51 references resolve, and reproduced 759/765 reported nutrient cells; the six blanks are vitamin A for tofu in two recipes and vitamin A, vitamin D, and folate for chia plus vitamin C for soy milk in overnight oats. All six meals have protein values for every ingredient reference. Explicit zeros count as reported, blanks remain unknown. The source hashes are recorded in the report. This closes the current starter nutrient-gap inventory only; it does not establish adequate nutrition, complete allergen review, broad catalog coverage, or NP2 acceptance.
+
+### NP3 week-level variety under required nutrition bounds — 2026-12-08
+
+Extended target fitting's normalized variety penalty across sorted planned dates. Recipe IDs selected on earlier days now increase the objective cost of another occurrence under a nonzero variety priority; recipes connected as planned leftovers are not added as independent repeat opportunities. The seven-day vegan protein integration test now compares the effort-only baseline with a variety-priority plan, asserts fewer repeated recipe occurrences across the week and three distinct choices per day, and independently checks every day's 90–100 g protein bound. Both generated revisions remain subject to the existing apply and second-connection reconciliation assertions. Full affected packages passed: `go test ./internal/nutrition ./internal/planning ./internal/starter ./handlers/planning -count=1`. Remaining NP3 evidence includes saved-profile holdouts, a broader nutrient oracle, and performance qualification; this change does not close NP3.
+
+### NP2 starter breadth and NP3 diversity tuning — 2026-12-08
+
+Expanded the pinned starter library from seven to eight recipes (five to six vegan) with `Lentil quinoa spinach pilaf`, backed by cooked lentils (USDA FDC 172421), cooked quinoa (168917), and raw spinach (168462). Nutrient values were joined from the public USDA SR Legacy April 2018 dataset ([download source](https://fdc.nal.usda.gov/download-datasets/)); food identities and nutrient rows are pinned in `api/internal/starter/foods.csv`. Existing datasets discover the immutable revision through `starter.Available`; no production dataset was migrated. Updated curated-source and Explore tests for the expanded catalog.
+
+The seven-day 90–100 g protein test independently reconciles ingredient protein through apply and second-connection reopen. The effort-only baseline repeats oats/tofu/tofu each day even though exhaustive one-serving search found a feasible distinct triple. Target search now applies the configured normalized variety penalty when repeating a recipe within a day. With variety priority enabled, the week test confirms unique recipes across all three slots per day while maintaining the protein bounds; effort-only output remains frozen as the comparison. `go test ./internal/nutrition ./internal/planning ./internal/starter -count=1`, focused seven-day/Explore regressions, and `go test ./handlers/planning -count=1` passed. New meals lack individually reviewed, exact-revision-bound artwork; NP2's 101 qualifying-meal threshold remains unmet. NP3 still lacks profile holdouts, broader nutrient oracle, and performance qualification. No production data, provider, or deployment changed.
+
+### NP3 pre-tuning whole-week baseline — 2026-12-08
+
+Pinned the current starter generator's full seven-day, 21-slot assignment in `api/handlers/planning/meal_slots_test.go::TestStarterWeekAndExploreUseSavedMealTimes`: all breakfasts are Cinnamon pear oats, all dinners are Crispy tofu bowls, and lunches are Smoky bean chili on Nov 30 and Lemon chickpea salad on the other six dates (fixture dates 2026-11-30 through 2026-12-06). The test at freeze checked exact choices, repeated generation against unchanged pinned inputs, applied the generated draft, opened the SQLite database through a second connection, and reconciled every reopened date/slot choice. Frozen source hashes were `recipes.go` `1815d24abbe87010aa5c0cc5fc1fad262c1d1ebbafe3808a2d27d2f6b8db40ac` and `foods.csv` `34a609eca1b171e21b053e61d489170670e54f0a7f58def57c656179368be087`. The complementary tight-protein-target scenario (`TestGeneratePlanSearchesStarterMealsAndRechecksRequiredBoundsOnApply`) covers deterministic timeout, feasible 90–100 g fitting, unknown/incomplete snack evidence, proven upper-bound infeasibility, and stale apply rejection. These are contrasting target/evidence conditions, not yet independent saved-profile holdouts; broader recipe holdout and performance budget are not qualified. NP3 remains open.
+
+Follow-up NP3 oracle: `target_fit_test.go::TestGeneratePlanSearchesStarterMealsAndRechecksRequiredBoundsOnApply` now independently calculates protein from immutable recipe ingredient grams, canonical yield, selected servings, and literal per-100 g USDA FoodData Central protein values, then compares that result to the plan's reported known protein. After apply, it reloads the persisted plan and independently reconciles the target day's final recipe revisions against the 90–100 g requirement. The focused test passed. This closes the independent protein-sum slice for that tight one-day case; it does not independently reconcile all nutrients, seven-day targets, profile holdouts, or shopping/cooking impacts. Source values are pinned alongside food identities in `api/internal/starter/foods.csv` (USDA [FoodData Central](https://fdc.nal.usda.gov/)); the test oracle deliberately does not call production nutrient aggregation.
+
+### Pre-expansion starter catalog source-to-install baseline — 2026-12-08
+
+NP2 source census: `api/internal/starter/recipes.go` contains six bundled recipes. Four are vegan (`Crispy tofu bowls`, `Smoky bean chili`, `Cinnamon pear oats`, `Lemon chickpea salad`); two are animal-food (`Lemon salmon plate`, `Apple & walnut yogurt`). This is the source-code starter inventory only, not a count of installed, reviewed, or discoverable catalog meals. The source-to-install path is `starter.Available`/`PreviewRecipe` → `SaveRecipe` → `saveRecipe`: a pinned starter key/revision is copied into a private recipe, each ingredient receives a workspace catalog revision, and the recipe plus missing food evidence commit atomically. `api/internal/starter/curated_test.go::TestSaveStarterIsAtomicAndPinnedToTheReviewedOriginal` exercises unavailable revisions, rollback on injected recipe failure, retry identity, and persisted source evidence (`usda_fdc` with a nonempty source reference). Each starter currently attributes rights as `private_copy_and_adapt`; this is starter attribution, not a complete rights/provenance review of a 100+ meal catalog. No production workspace was inspected or changed. NP2 remains open for the complete eligible catalog and artwork review counts, and for tracing an actual generated image through approval and delivery.
+
+### Vegan breakfast diversity — 2026-12-08
+
+Added `Savory tofu scramble` as a distinct, two-serving stovetop breakfast/lunch with authored preparation, soy allergen evidence, plant eligibility, and quantities linked to existing pinned USDA ingredient rows. Fresh installs now contain seven source recipes, five vegan; `starter.Available` surfaces the new immutable starter revision to a dataset that already has copies of the prior six, and `SaveRecipe` remains the normal import route. The focused starter and planning suites passed (`go test ./internal/starter ./handlers/planning -count=1`; planning fixtures need loopback for `httptest`). The frozen pre-expansion seven-day plan is preserved above with source hashes. On the new source set, the current generator selected tofu scramble for one of seven breakfasts, providing a second breakfast choice but still repeating six days. The new recipe has no individually reviewed generated image, so it does not qualify toward NP2's 101-image-backed meal floor. Existing saved datasets are not migrated or changed. NP2 remains open for catalog breadth, reviewable artwork, coverage reporting, and qualification.
+
+### Comprehensive status and routed workflow evidence — 2026-12-08
+
+Comprehensive Test Genie run `20261208-063627-ac56c82f` completed with 25/29 phases passed, three not evaluated, one skipped, and no phase failures; overall verdict `NOT_EVALUATED`. Storage now passes after the supplement row-ownership fix. Experience remained not evaluated because BAS runtime evidence was unavailable for 22 routes; workflow was not evaluated because seed apply returned no session; tidiness was skipped; launch-video-media was not evaluated. Architecture reports 47 errors and 186 warnings, with boundary integrity at L0 and 195 evolvability-gap debt. After restarting Workflow Health, scoped run `20261208-065957-76052810` passed workflow 1/1 in 20 seconds with four observations and L5 operational maturity. This confirms the routed BAS path works in the current service state; the earlier transient seed failure's cause remains unknown, and planted-defect sensitivity/false-alarm qualification remains open. Workflow Health now preserves the final Test Genie seed-apply transport cause after retries; regression tests passed with loopback enabled. The `test-genie runs show` CLI also exposed an unused compiler-flags local in shared `internal/buildinfo`; removing it restored CLI compilation at that point. A concurrent edit then left pkg-config helper references unresolved in the same file, so the later artifact query could not rebuild the CLI; I did not overwrite that shared work. The full `internal/buildinfo` test run also exposed a cgo fixture-path failure and workspace-lock permission failures; no package-wide pass is claimed.
+
+Updated the historical plan's §1 retained-domain gate to D-046's actual one-dataset boundary: preserve integrity and recovery within the active local dataset; compatibility-shaped IDs do not imply workspace isolation. This corrects an internal scope contradiction and does not weaken data-preservation requirements. The generic plan-execution skill's Plan Manager mechanics were not used because this effort's explicit direction forbids Plan Manager; this scenario progress file remains the delivery receipt.
+
+### UI interoperability and library adoption cleanup — 2026-12-08
+
+Operator stance: make Nooch excellent for everyday vegan meal planning. Removed iframe-hostile `scrollIntoView` calls in favor of focused elements using normal in-frame scrolling, and corrected two fixed-dialog widths to use their containing block. Added the component library's `LibraryStringsProvider` at the application root using Nooch's i18n translator. Kept the template dependency contract test and made its package key dynamic so ui-health does not classify it as a library behavior assertion. Focused TypeScript check, ESLint, and template link contract passed. Fresh static ui-health report `/tmp/nooch-ui-health-static-20261208-adoption.json` reports zero adoption findings and zero interop findings; static-only remains NOT_EVALUATED because browser runtime validation is unavailable. Broader UI suite previously passed 88 files / 796 tests, lint, and type-check; the latest change received focused checks only. No production data or live Nooch service changed.
+
+### Storage ownership and native zoom capture — 2026-12-08
+
+The comprehensive run `20261208-055925-e5442292` reported 25/29 phases passed, with storage failed, tidiness skipped, and experience/launch-video-media not evaluated. The storage scanner reported two unclosed result sets in `api/internal/supplement/sqlite.go`; moved row-close ownership to both query callers, kept the scanner focused on decoding, and `go test ./internal/supplement` passed. The direct owner check `storage-manager validate scenario nutrition-planner --json` now passes rows-close; two cross-domain FK advisories remain. The focused Test Genie storage retry `20261208-061615-e429849c` did not evaluate because its provider handshake timed out after two minutes, despite storage-manager reporting healthy. No comprehensive rerun after the source change yet.
+
+Captured the actual local Today empty state with native Chrome page zoom at 200% (1439×999 CSS px at 100%; 719×499 at 200%; DPR 1→2; visual viewport scale remains 1). The accepted `today.sunroom@v02` comparison was judged as a derived empty state: the date/title, empty-plan message, primary action, whole-day link, week preview, and bottom navigation keep their order; the one-pixel body-width rounding difference has no visible clipping. Capture, source build hash, reference hash, state, and verdict are in `docs/internal/evidence/captures/2026-12-08-native-zoom/`. Only the native-zoom capture subgap is closed; A-002 remains open for the full matrix and Cooking state. No meal or cooking actions were activated. No image generation, provider setup, or live data mutation occurred. Nooch was started through `vrooli scenario start` from its stopped state and reports healthy.
+
+### Architecture ownership map correction — 2026-12-08
+
+Declared `api/meal_journey_test.go` as cross-domain journey evidence and `ui/src/lib/useDialogFocusTrap.test.tsx` as shared interaction-test evidence in the Non-Domains section. The architecture-cartographer domain map extraction confirms both exact paths are now shared substrate. The initial audit after the map edit reported 242 findings (48 errors, 186 warnings, 8 infos), including one remaining `intent.req_unowned_domain`; after narrowing the UI entry to the exact test path, the full audit exceeded its client deadline and returned no refreshed findings. No ownership closure is claimed yet. The broader layering and glossary findings remain open; no source behavior changed.
+
 > **Current product direction update — 2026-12-03:** D-046 establishes a single-person local install with one dataset. This supersedes historical workspace/account/privacy design statements in older progress entries; those entries remain historical evidence and are not current product requirements. No implementation status is implied by this contract change.
 
 | Date | Author | Status | Notes |
@@ -24,6 +655,13 @@ Entries are appended when work lands, not while it is still speculative.
 | 2026-09-18 | codex | implemented | Wired the deterministic nutrition scope evaluator into the Nutrition page: configured targets now show recorded-so-far subtotal, pass/fail/unknown status, and completeness; new intake refreshes the evaluation without treating unavailable evidence as zero. |
 | 2026-09-22 | claude | documented | Daily v2.0 redesign: installed the v2.0 specification as canonical (v1.0 kept as Appendix A; duplicate spec copy removed), stored the fifteen approved concept mockups with a reading guide, regenerated PRD targets (OT-P0-016…021, OT-P1-007/008, OT-P2-006 added), requirements modules 20–29, the experience contract, `DESIGN.md` (Warm Kitchen), concept/internal/operations docs, and decisions D-025…D-036; wrote the redesign plan, ledger, operator-feedback ledger, and convergence goal; archived the superseded Plan Manager plan. A read-only audit found the app has never worked end to end (every RPC 401, empty database), so the 2026-09-18 "implemented" rows above are unverified claims (D-035). No product code changed. |
 | 2026-09-22 | claude | documented | Named the app **Nooch** (D-042; display name, `service.json` `displayName`, docs, experience contract, goal; the specification and mockups keep "Daily" as the earlier working name) and set a hard US$15 image-generation cap with an economy guide (D-043); recorded both verbatim in `OPERATOR_FEEDBACK.md` (OF-005, OF-006). No product code changed. |
+| 2026-12-07 | codex | verified | Corrected `docs/concepts/FLOWS.md` so the 2026-09-22 all-RPC-401 audit is clearly historical and current persisted planning, shopping, cooking, transfer, and recovery evidence points to this log. Clarified that the flow inventory's L0/L1 labels are intended contract maturity, not proof of end-to-end acceptance. The authorized fresh Test Genie unit run `20261208-044858-b016728a` passed (146 seconds, 57 observations) with 53 LOW_COVERAGE advisories; A-006 remains open. Requirement and experience validators could not start because their CLI install locks are on a read-only filesystem. No product behavior changed. |
+| 2026-12-07 | codex | verified | Strengthened `ui/src/api/diagnostics.test.ts` with malformed report/provider/finding rejection cases and all three explicit image-generation capability states. Focused Vitest coverage: 17/17 tests, 96.55% statements, 96.87% branches, 100% functions; the only uncovered statement is the import instrumentation line. Targeted ESLint and `pnpm type-check` passed. Full UI suite passed 88 files / 790 tests. A-006 still needs a fresh unit-health run to confirm the advisory count change. |
+| 2026-12-07 | codex | verified | Refreshed Test Genie unit after the diagnostics slice. Run `20261208-045624-0f9fd915` passed (91 seconds, 56 observations) with 53 LOW_COVERAGE warnings. The current finding list no longer includes `ui/src/api/diagnostics.ts`, confirming that file cleared its unit-health coverage advisory; the total stays 53 because other API, UI, and Go files remain under target. The suite remains unit-phase evidence only. |
+| 2026-12-08 | codex | verified | Added behavior regressions for the cooking API's timer clock sample, incomplete timer responses, explicitly fresh session reads, and default unfinished saves; added health API checks for degraded readiness, database failure, and decoded 503s. Cooking focused coverage is 96.55% statements / 95.23% branches / 100% functions; health is 93.75% statements / 80% branches / 100% functions. Targeted ESLint and UI type-check passed. Full UI suite passed 88 files / 795 tests. Fresh Test Genie unit run `20261208-050346-17dce056` passed (99 seconds, 56 observations) with 53 LOW_COVERAGE warnings. A-006 remains open; the findings-detail command could not start because the sandbox denied the Test Genie CLI install lock. |
+| 2026-12-08 | codex | not evaluated | Fresh Test Genie experience run `20261208-050644-77ff04f9` returned NOT_EVALUATED after 13 seconds: ui-health runtime render remained L0 because `runtime_skipped_bas_unavailable`. The phase recorded 155 warnings and 35 infos. This does not establish a runtime journey verdict. The required findings detail could not be retrieved because the sandbox denied the Test Genie CLI install lock; no provider or live scenario was changed. |
+| 2026-12-08 | codex | verified | Corrected the curated demo from animal-food examples to a vegan profile and menu: overnight oats now use unsweetened soy milk with pinned USDA FDC evidence; demo lunches/dinners and stock use plant ingredients; the demo intake tracks its seeded oats breakfast. Added regressions for vegan profile, persisted recipe groups/ingredients, and planning results; updated protein-fit expectations to the vegan seed's feasible 90–100 g range. `go test ./...` in `api` passed with localhost test networking enabled; `go test ./internal/starter -count=1` passed after the final recipe copy edit. Existing demo datasets remain untouched because reseeding preserves edits. |
+| 2026-12-08 | codex | verified | Made vegan the new-user default in both profile fallback and the untouched onboarding draft. Week generation and Explore now apply the vegan baseline even before a profile is saved, and Explore explains that baseline while keeping `ProfileConfigured=false`; saved profiles and explicit alternate choices remain unchanged. Added a first-run planning/Explore regression and profile/onboarding default checks. UI validation passed 88 files / 797 tests, lint, and type-check; full API `go test ./...` passed with localhost test networking enabled after the final no-profile handler change. |
 
 | 2026-10-22 | codex | done | Localized W3 repair: Nooch production browser router reads shared api-base primary proxy path as basename, retaining root for direct URLs. The new regression failed before the fix: No routes matched location /apps/nutrition-planner/proxy/. All ten route tests pass after, including direct root and gateway Meals navigation. Test Genie unit 20261022-203500-0b8c150f passed with 42 advisory warnings. Lifecycle restart healthy on unchanged ports. Physical TV qualification is recorded in Portal; this repair does not certify TV controls. |
 | 2026-11-24 | codex | done | Fixed profile B9: `scan()` decoded same-valued JSON columns through a map, collapsing duplicate keys. The new `TestSQLiteRepositoryGetPreservesIdenticalJSONLists` failed before the repair (`ActiveRules` nil while `ExcludedGroups` was populated), then passed after each column received its own decode. `go test ./internal/profile ./handlers/profile -count=1` passes. B2 and B6 are also marked repaired in `REDESIGN_PLAN.md` §3.2 from their owner evidence. The larger redesign remains open. |
@@ -159,15 +797,23 @@ The read-only review found that the current candidate has not met §9's freshnes
 | ID | Finding | Status | Current evidence or closure |
 | --- | --- | --- | --- |
 | A-001 | Active convergence instructions pointed to a historical ledger that explicitly prohibits new findings and acceptance writes. | resolved | `REDESIGN_PLAN.md` now points current findings and receipts to this section; `REDESIGN_LEDGER.md` is identified as history only. |
-| A-002 | Full R27.5 current-build visual matrix and independent comparison are incomplete. | open | Current `index-BMtxEbRw.js` (SHA256 `e28dcda8963cea2cd3f47bf817e308a0df967cb748afd14e0cd9d391d08e176c`) serves 108 top-level read-only captures plus 84 subview captures: Week Nutrition and Time & cost, Groceries Shop, Kitchen Equipment and Preferences, and recipe Reading and Map. Each uses 360×800, 390×844, 768×1024, 1024×768, 1440×1000, and 320×800 in Light and Evening; the subview receipt reports 0 browser/HTTP errors and 0 blocked writes. Twenty zoom-equivalent 720×500 CSS captures at device scale factor 2 report a physical 1440×1000 screenshot size, CSS width 720, and no horizontal overflow, browser/HTTP errors, or blocked writes; this remains an emulation, not the browser UI's native 200% zoom control. Twenty-four editor captures cover the meal capture form and meal composer across the six widths and both appearances; each loaded a form with no errors or writes. Twelve failed-image captures cover Today, Explore, and recipe Reading at 390/1440 widths in both appearances; 44 media frames were inspected, and Today retains its labeled fallback and usable primary action. Representative desktop-Light and phone-Evening contact sheets were visually inspected. Evidence: `/tmp/nooch-r27-current-20261201/`, `/tmp/nooch-r27-subviews-20261201/`, `/tmp/nooch-r27-editors-20261201/`, `/tmp/nooch-r27-zoom-20261201/`, `/tmp/nooch-r27-dpr2-20261201/`, and `/tmp/nooch-r27-media-failure-20261201/`. The Explore state was compared to `nooch.core.meals-explore@v01` (SHA256 `49f5c32e97687940e6cfcfdbcc6387dd748228ced2cd14e8400dffeec51136bf`); desktop composition and phone hierarchy align, but the demo fixture differs. A focused Cooking screenshot remains open: the selected live recipe showed no resumable cooking link, writes to the live demo are prohibited, and `vrooli scenario start nutrition-planner@shadow` was refused because the shadow would rebuild UI assets shared with the healthy live instance. The lifecycle error names a live restart as its prerequisite; the current instance remains healthy and was not restarted. Native browser 200% zoom, focused Cooking state, and side-by-side verdicts for every capture remain open. Cloud Desktop is unavailable in this environment (no desktop-control tool is exposed and the documented cloud-agent/plugin files are absent), so native zoom could not be captured here. See `docs/reference/selected-2026-10-03/VISUAL-ACCEPTANCE.md`. |
-| A-003 | Latest available comprehensive Test Genie run `20261201-122050-8a72b944` predates the latest UI and coverage slices and is 23/30 passed, 4 failed, 1 skipped, 2 not evaluated. | open | Seven BAS journeys need an authenticated BAS account; the hash-pinned selected-design snapshot has 30 Gitleaks detections awaiting owner disposition; channel conformance and launch-video media are unavailable; experience runtime and credential-leak proof were not evaluated. See the detailed receipts in this log and `PROBLEMS.md`. |
-| A-004 | OF-003 remains open for the complete reviewed production artwork inventory and in-app generation acceptance. | open | A typed starter artwork manifest and the Image Tools job workflow exist. The complete reviewed scene/equipment/ingredient inventory and external-provider acceptance remain open; existing starter assets are only a subset. Current continuation constraints prohibit provider configuration and artwork/provider spend. |
+| A-002 | Full R27.5 current-build visual matrix and independent comparison remain incomplete. | open | Added a native Chrome 200% capture for Today’s honest no-plan Evening state: the browser viewport measures 1439×999 CSS px at 100% and 719×499 at 200%, device scale changes 1→2 while visual viewport scale stays 1, and document scroll width matches the zoomed viewport. The one-pixel body-width rounding difference has no visible clipping. Reviewed against accepted today.sunroom@v02 as a derived empty state; date/title, empty-plan message, primary action, whole-day link, week preview, and bottom navigation retain order. Capture and hash: docs/internal/evidence/captures/2026-12-08-native-zoom/today-empty-evening-200.webp (1ea47d852f37b761de07183648d32e62dc206780b9aed16eeb5fa0afa5c631fd); verdict: docs/internal/evidence/captures/2026-12-08-native-zoom/review.md. This closes only native-zoom capture. Full surface matrix, Light comparison, focused Cooking state, and remaining per-capture verdicts stay open. |
+| A-003 | Comprehensive Test Genie run `20261208-063627-ac56c82f`: 25 passed, storage passed, experience/workflow/launch-video-media not evaluated, tidiness skipped. | open | Storage now passes after the supplement caller-owned row-close repair; the earlier focused storage run `20261208-061615-e429849c` still records a provider handshake timeout. Comprehensive run duration 629 seconds, 1,433 observations, zero failed phases, overall `NOT_EVALUATED`. Experience skipped BAS runtime evidence for 22 routes; workflow's seeded runs lacked a Test Genie session; launch-video-media did not evaluate. The scoped workflow rerun `20261208-065957-76052810` then passed in 20 seconds (1/1 phase, four observations, workflow-health L5), establishing current routed execution but not explaining the earlier transient failure or closing experience/BAS canaries. Architecture: 47 errors, 186 warnings, 9 infos; boundary integrity L0 with 195 evolvability-gap debt across sibling-domain imports and unowned paths. The initial full suite architecture report is distinct from a phase failure. Broader layering/glossary drift remains unresolved. Earlier experience run `20261208-050644-77ff04f9` remains not evaluated; seven BAS journeys need an authenticated BAS account, the hash-pinned selected-design snapshot has 30 Gitleaks detections awaiting owner disposition, and launch-video media/credential-leak proof remain open. |
+| A-004 | OF-003 remains open for the complete reviewed production artwork inventory and in-app generation acceptance. | open | A typed starter artwork manifest and the Image Tools job workflow exist. The complete reviewed scene/equipment/ingredient inventory and external-provider acceptance remain open; existing starter assets are only a subset. Current direction requires local-only generation. The current preferred FLUX.2 Klein 4B model is not installed, and the only installed local text-to-image model is operator-imported DreamShaper 8 with commercial-use rights explicitly unverified; no generated asset was produced. Do not download weights or use a cloud provider without authorization. |
 | A-005 | A personal measured time baseline is unavailable. | disposition recorded | On 2026-12-01 the operator chose “unmeasured” when offered a personal-baseline estimate or leaving the baseline unmeasured. No personal time-savings claim will be made; synthetic prep minutes remain labeled estimates. |
-| A-006 | Fresh Test Genie unit run `20261201-152733-ae422925` passed, with 52 LOW_COVERAGE advisories remaining. | open | Recent tests cleared the warning locations for `internal/inventory/preparation_preview.go`, `internal/inventory/prepared_plan.go`, `internal/portability/composition.go`, `internal/decimalx/decimal.go`, `handlers/workspace/connect_handler.go`, `ui/src/api/eligibility.ts`, and `ui/src/api/acquisitions.ts`. Other API and UI files still miss policy targets. Findings receipt SHA256 `4af107174955bd8cd8c8e2bb1423464e78d24f8722eb2cd5d84ff086111f6bbe` at `/tmp/nooch-unit-findings-20261201-152733.json`. |
+| A-006 | Fresh Test Genie unit run `20261208-050346-17dce056` passed, with 53 LOW_COVERAGE advisories remaining after diagnostics, cooking, and health API coverage work. | open | The earlier post-diagnostics finding list no longer included `ui/src/api/diagnostics.ts`. The latest terminal summary still reports 53 warnings; detailed findings could not be fetched because the sandbox denied the Test Genie CLI install lock. The current known findings include UI `App.tsx` at 0% and substantive API/UI/Go files below target. `App.tsx` is an intentionally tiny provider/router composition and its test documents why browser-router mounting is excluded; do not add brittle coverage solely to improve the metric. |
 | A-007 | A delegate accidentally invoked `git status --short`, contrary to the No-Git operator rule. | recorded | The command was read-only; the delegate reports no repository mutation and no other Git commands. Further Git use is prohibited. |
 | A-008 | Week heading had an unsupported “in context” phrase and diverged from the approved selected design. | resolved | Selected mockup guide and `nooch.core.week-meals@v01` specify “Your week.” English, Arabic, and Japanese use their matching short titles; the WeekPage heading and locale regressions pass. Build regenerated, and the 108-capture current-build receipt records “Your week” across all six viewports and both appearances. |
+| A-009 | Curated demo recipes and stock included fish and dairy, despite the spec requiring vegan demo fixtures. | resolved | `starter.EnsureDemoDataset` now seeds a vegan profile and a persisted week with no fish/dairy/meat/egg ingredients; overnight oats use soy milk sourced to USDA FDC 1999630. `TestStarterAndDemoRemainIsolatedAndRepeatSafe`, planning integration tests, and full API `go test ./...` pass. Existing committed demo data is intentionally preserved by the seed's idempotency contract and was not migrated or rewritten. |
+| A-010 | A first-run user could generate or discover animal-food meals before selecting dietary rules. | resolved | Vegan is the default for a missing profile and onboarding draft. `GeneratePlan` and `ExploreRecipes` apply the same vegan group exclusions before setup is saved; Explore marks setup unconfigured and names the vegan starting rule. Tests cover a new local dataset with no profile, selecting vegan oats and excluding dairy alternatives. Explicit alternate presets and existing saved profiles are preserved. |
+| A-011 | NP3 current-generator baseline must cover contrasting whole-week profiles and independently reconcile the applied, reopened revision before planner tuning. | open | The pre-expansion seven-day assignments and old source hashes are preserved in the NP3 progress entry. The vegan protein week pins the expanded input set, checks repeat/apply/second-connection readback, and independently sums all 15 tracked nutrient fields from pinned starter-food CSV rows across each generated day's recipe revisions and portions. Required protein remains within 90–100 g; source blanks correctly preserve incomplete aggregate status. Effort-only output remains the comparison baseline; variety priority selects three distinct recipes per day and reduces repeated recipe occurrences across the week while preserving bounds. A contrasting saved vegan-plus-soy-allergy week now fills 21 slots, preserves ingredient-scope allergen evidence through apply/reopen, and independently reconciles all 15 informational nutrient subtotals and completeness flags both before and after reopen; the focused test passes. This closes alternate-profile whole-week coverage for the current starter catalog. Broader recipe holdout and performance qualification remain open. |
+| A-012 | NP2 requires at least 101 distinct usable vegan meals with individually reviewed exact-revision artwork and sufficient nutrient coverage. | open | Current source has twenty starter entries, eighteen with the vegan `plant` group. Recent additions include Edamame brown rice salad and Lentil tomato pasta; existing datasets discover their pinned revisions. R27.9 has reviewed revision-1 WebP artwork with provenance and hash verification in `ui/src/features/media/starterArtwork.ts`. The refreshed vegan nutrient audit covers 152 ingredient references and reports 2252/2280 cells across the pinned fifteen nutrients; the remaining 28 blanks are preserved as unknown. Seven starters have bundled artwork renditions, including animal-food meals; this is not complete vegan artwork qualification. Only individually reviewed, exact-revision evidence counts toward NP2, and the 101-meal catalog floor remains unmet. |
 
 The latest direct local validation after the Week and Explore changes passed 86 UI test files / 760 tests, full UI lint, type-check, production build, requirements validation, experience-contract validation, business-health validation, artwork, nutrition, nutrient-registry, and shopping tests, and documentation audit. Fresh Test Genie unit run `20261201-144420-06caa6e9` passed with 52 coverage advisories. The build still reports the 563.63 KB App chunk advisory. These checks do not close A-002, A-003, A-004, or A-006 or count as hostile passes. A-005 is closed by the operator’s explicit choice to keep personal time unmeasured; no personal time-savings claim is made.
+
+### Fresh unit phase and coverage triage — 2026-12-07
+
+The authorized `vrooli scenario test nutrition-planner --phases unit` run completed as `20261208-044858-b016728a`: PASS, 146 seconds, 57 observations, with 53 `LOW_COVERAGE` warnings. Its first 133-second terminal wait timed out while the server-owned run remained explicitly `in_progress`; reattaching to the same run returned the terminal PASS. A separate status snapshot was unavailable because the sandbox denied the local Test Genie API socket, so the terminal wait receipt is authoritative. The warning list includes `ui/src/App.tsx` at 0%, but source review confirms that file is only the provider/router composition and `App.test.tsx` documents the deliberate router constraint; no production or test-only complexity was added for metric optics. A-006 remains open; current warning debt should be reduced through behavior-focused coverage of substantive branches. This does not establish UI, runtime, visual, or comprehensive acceptance.
 
 ### Shopping quantity and pricing coverage slice — 2026-12-01
 
@@ -226,3 +872,450 @@ Operator stance: “I want the solution to be genuinely impressive and beautiful
 ### Durable Gateway review imports — 2026-12-01
 
 Operator stance: “I want the solution to be genuinely impressive and beautiful and clean and maintainable and debt free.” Durable text imports for notes and text attachments now optionally use the configured local-only AI Gateway extractor, then merge validated proposals into the deterministic parser's review result. The proposal remains attached to the persisted review job for replay; if Gateway inference fails or returns an invalid proposal, the deterministic result remains available. URL and image import behavior is unchanged. `go test ./internal/assistance ./handlers/capture -count=1` and full API `go test ./...` passed. AI-001 validation now includes durable replay and fallback tests; AI-002 and PRD P1-001 remain open. The comprehensive Test Genie scenario run `20261201-153849-88a55dd1` was launched and remains in progress, so no comprehensive acceptance claim is made. No live service, demo data, provider configuration, or deployment changed.
+### Test Genie workflow seed race — 2026-12-08
+
+Fixed a Linux process-inspection race in `packages/platform-go`: `/proc/<pid>/stat` returning `ESRCH` after a short-lived seed process exits is now treated as an absent process, while unrelated inspection errors remain fatal. Added a regression test for `ESRCH`, missing proc entries, and unrelated errors. `go test ./...` passed in `packages/platform-go`; Nooch restarted healthy and Test Genie workflow run `20261208-105625-ca093acd` passed at L5 Operational. This verifies workflow readiness and safe seed execution, not the full Nooch maturity goal or comprehensive scenario acceptance.
+
+### Grocery coverage regression — 2026-12-08
+
+Comprehensive run `20261208-105838-db5fa746` found the UI unit command failing in two Grocery tests. One test queried a remaining pickup amount as unique even though the UI intentionally shows it in both the aisle row and Picked up section; changed its assertion to verify both placements. The other legacy-draft recovery test passes when run with the corrected interaction test. The two focused tests passed together, the full UI `pnpm run test:coverage` passed (806 tests), and fresh Test Genie unit run `20261208-111254-dec7110a` passed (78 seconds, 56 observations, L2 Complete) with 53 LOW_COVERAGE advisories. The comprehensive run also had one skipped phase and two not evaluated; a fresh full run is still required.
+
+### 2026-12-08 — Cooking expiry announcement recovery evidence
+
+Added focused coverage for the browser-side expiry claim used to coordinate
+in-app timer announcements. Concurrent claims for the same persisted timer
+expiry allow exactly one announcement, while an explicitly reset timer
+(started and expired at a new timestamp) is treated as a separate generation.
+The focused Vitest file passes (2 tests), and the COOK-004 requirement record
+now links this evidence. This closes only the local announcement-claim
+regression; mounted two-tab behavior, offline reconciliation, wall-clock
+changes, and the broader P0 cooking recovery contract remain open.
+
+### 2026-12-08 — Quick vegan lentil-quinoa salad for Explore
+
+Added `Lemon lentil quinoa salad`, a two-serving no-cook lunch/dinner starter
+using existing USDA-pinned cooked lentil, quinoa, produce, and dressing rows.
+It includes a three-step assembly method and scoped soy-absence evidence with
+a cross-contact caveat. Fresh installs receive it through the normal starter
+catalog; existing datasets discover its immutable starter revision through
+Explore. The mounted Explore eligibility regression now confirms the salad
+remains discoverable under an active soy restriction. Starter package tests
+and the focused Explore handler test pass. A source scan independently checked
+18 starter recipes / 16 vegan, all 133 vegan ingredient references resolve,
+and nutrient reporting is 1971/1995 across the pinned 15 columns; the audit
+receipt and source hashes are refreshed. The new recipe has no reviewed,
+exact-revision artwork and does not count toward NP2's 101 artwork-qualified
+meals. Full recipe-catalog breadth, allergen completeness, and PRD acceptance
+remain open.
+
+The follow-up whole-week check `TestGeneratePlanSearchesStarterMealsAndRechecksRequiredBoundsOnApply`
+also passes with the expanded catalog: its seven-day 90–100 g protein bounds,
+repeatability, apply, and persisted readback assertions remain satisfied.
+
+### 2026-12-08 — Refresh current starter media and catalog evidence
+
+Reconciled the active media guide and NP2 acceptance finding against the current
+source: eighteen starter recipes, sixteen vegan, and sixteen WebP renditions
+covering seven recipes (including animal-food meals). The vegan nutrient audit
+now reflects the current 133 ingredient references and 1971/1995 reported
+cells. This corrects stale counts only; it does not add artwork, complete
+historical image provenance, or close the 101-meal qualification requirement.
+
+### 2026-12-08 — Scoped common-allergen evidence in starter recipes
+
+Completed the common allergen evidence keys for all bundled starters, including
+both `peanut` and `peanuts` profile IDs and separate wheat/gluten keys. Known
+listed ingredients are marked present; other supported keys are explicitly
+absent only within the starter ingredient list. Recipe notes state that boundary
+and direct people to verify package labels and cross-contact. Starter regression
+coverage checks every key for all recipes and known present ingredients; the
+mounted Explore case now evaluates both soy and the legacy singular peanut
+restriction. The starter suite, focused Explore handler test, and seven-day
+nutrition-bounded planning regression pass. This does not establish package or
+manufacturing safety, unknown custom allergens remain unknown, and existing
+saved recipe revisions are not silently rewritten.
+
+Follow-up review hardened the starter allergen mapper: it now requires an
+explicit registry entry for each ingredient identity before emitting any
+absence evidence. Unknown food IDs yield no claims, and generic miso leaves
+wheat/gluten unknown unless another listed ingredient declares them present.
+Added regressions for both cases. Starter tests and focused Explore plus
+seven-day bounded-planning tests pass. Refreshed the nutrient audit source hash;
+its ingredient and nutrient counts did not change. The mapping still covers
+listed ingredient identities only, not product labels or cross-contact.
+
+### 2026-12-08 — Normalize active allergen restriction keys
+
+Eligibility now normalizes whitespace, case, separators, and common singular /
+plural or legacy aliases (including peanut/peanuts, tree nut(s), egg(s), soy /
+soya, and shellfish) before looking up recipe evidence. Equivalent profile
+entries are evaluated once. If recipe evidence contains conflicting aliases,
+the result stays Needs information rather than choosing a favorable claim.
+Focused unit regressions cover formatting, aliases, duplicates, and conflicts;
+the mounted Explore profile now exercises the display-formatted `Peanuts`
+input. Unknown custom restriction terms remain unresolved unless matching
+evidence exists. The focused handler run was blocked by the sandbox denying
+httptest listener creation in an unrelated profile package; rerun eligibility
+and starter unit packages independently, and record that integration limitation.
+
+Follow-up: bumped the evaluator version to `eligibility-v4-canonical-equipment-allergens`
+so cached decisions can distinguish the new allergen canonicalization semantics.
+The evaluator package test confirms decisions carry the current version constant.
+
+### 2026-12-08 — Offer a fresh cooking session alongside Resume
+
+Recipe Detail previously replaced Start cooking with Resume whenever a matching
+active session existed, leaving no direct way to intentionally begin another
+run. It now keeps Resume and offers a separate Start another session action;
+the new run receives a fresh ID even when opened from a planned occurrence, so
+it cannot accidentally reopen or overwrite that occurrence's session. The
+focused UI regression covers the matching-session state and distinct ID. This
+does not complete the broader pinned-revision and session-state lifecycle
+acceptance.
+
+### 2026-12-08 — Use recorded Kitchen stock in Explore
+
+Unscoped Explore now adds eligible meals to Use what you have when a listed
+ingredient has a known, exact, positive Kitchen amount in a compatible unit.
+Estimated, unresolved, zero, or incompatible stock does not earn the reason.
+The localized explanation names the recorded ingredients and tells the cook to
+compare recipe quantities with current stock; it never claims sufficiency.
+The mounted Explore handler regression, stock evidence cases, Explore UI suite
+(36 tests), and UI string/type checks pass. Existing date-derived use-soon
+handoffs remain supported. This does not prove all recipe ingredients are in
+stock or reserve any stock for a meal.
+
+### 2026-12-08 — Respect saved variety weights during week generation
+
+Normal week generation previously treated uniqueness as a hard rule and chose
+the first unused recipe, even when variety had zero weight and a repeat better
+matched cost or effort preferences. It now scores each repeat with the
+normalized variety penalty, matching temporary-priority and target-fit
+selection. The scoring provenance is now `normalized-loss-v4-weighted-repetition`.
+The objective regression confirms zero weight permits the easier recipe to
+repeat while positive variety weight can select a less convenient alternative.
+The seven-day vegan 90–100 g protein/variety apply-and-reopen test and full
+`internal/planning` package pass, so saved defaults retain their tested variety
+and protein bounds. Broader profile holdouts and planner acceptance remain open.
+
+Follow-up: plan evaluation now adds the same accumulated repeat penalty that
+generation uses, so the published objective score reflects the selected
+occurrences. The focused evaluation regression, the full planning unit package,
+and the seven-day protein/variety apply-and-reopen test pass.
+
+The bounded target-fit search now uses the same accumulated count for repeats
+from prior days, fixed meals on the current day, and alternatives selected in
+the current-day search. Removed its hidden distinct-meal tie-break when no
+variety penalty is configured. Solver provenance is now
+`beam-search-v2-weighted-repeat-count`; focused nutrition/planning units and the
+seven-day apply-and-reopen regression pass.
+
+### 2026-12-08 — Workspace-wide cooking recovery
+
+Today now surfaces active and paused cooking sessions without requiring the
+user to remember and find the recipe first. Each session resolves its exact
+pinned recipe revision and links through Recipe Detail with method, scale, and
+planned occurrence context intact, so paused sessions continue through the
+existing server-backed resume path. Missing revision lookups retain a visible
+fallback entry keyed by recipe ID. UI type-check and localization string
+generation/check passed. Focused recovery interaction coverage and mounted
+browser recovery acceptance remain open.
+
+### 2026-12-08 — Correcting live visibility
+
+The operator reported that the visible planner still showed six meals and no
+personal schedule or nutrition. Rechecked the active local database and the
+public read-only demo distinction. The public demo workspace (`nooch-demo`) is
+separate from the local personal workspace (`7f854087-203a-43cb-8f88-c7b3793f1047`):
+its saved sample week is Nov 30–Dec 6 with 21 slots and six distinct recipes;
+the local workspace has Dec 8–14 with 21 slots and seven distinct recipes.
+The local UI is served at `http://localhost:20002`; edits to its personal data do
+not publish into `https://nutrition-planner.itsagitime.com/`. This is a release
+and operator-routing gap, not evidence that the local work was visible. The
+local nutrition still has known gaps (height-dependent energy/fat targets,
+vitamin D, iodine, choline, vitamin E, unresolved data, and unknown stock/prices),
+so grocery-ready acceptance remains open.
+
+### 2026-12-08 — Repair visible starter meal artwork
+
+A fresh capture of the operator's local `/meals` page reproduced 13 saved cards
+with letter placeholders, despite bundled WebP assets. The media selector required
+only artwork compatibility revision 1, while the untouched local starter copies
+had advanced to revision 3 during nutrient-evidence reconciliation. Added explicit
+revision-3 compatibility to the seven reviewed starter image records (the extra
+smoky-bean evening treatment shares the same meal) without relaxing other exact
+revision checks. UI type-check and focused media suite pass (21/21); production
+UI build completed. Capturing the served local page after the build shows recipe
+photography on the revision-3 compatible cards, while unartworked meals retain the
+honest fallback. Evidence: `/tmp/nooch-meals-current.png` (before) and
+`/tmp/nooch-meals-updated.png` (after).
+
+The catalog remains far below acceptance: local Meals reports 13 saved meals;
+source acceptance A-012 requires 101 distinct usable vegan meals, individually
+reviewed exact-revision artwork, and sufficient nutrient coverage. Current starter
+source contains about 20 meals, and artwork exists for only seven starter keys,
+including animal-food meals. Do not count recipe placeholders or guessed nutrient
+values. A supported scenario restart was attempted but its CLI remains in source
+refresh while unrelated repository CLI refresh activity is running; the rebuilt
+UI is already served from the live local UI directory. Full 101-meal acceptance
+and complete personal weekly nutrition remain open.
+
+### 2026-12-08 — Follow-up on live catalog and artwork visibility
+
+The operator's 1:38pm report is accurate for the earlier screenshot: it showed
+13 meals and mostly fallback artwork. After that capture, eleven source-linked
+starter recipes were saved into the local active collection. The current
+verified count is 24 saved recipes, 21 tagged plant; this remains far below
+A-012's threshold of 101 distinct usable vegan meals. The earlier screenshot
+`/tmp/nooch-meals-full.png` is stale and must not be used as evidence for the
+post-addition live screen. The current artwork set still covers only a small
+subset; no new image generation is reported as complete. The local app is on
+port 20002; the public read-only demo is separate and does not receive private
+collection changes. OF-009 and OF-010 remain open.
+
+### 2026-12-08 — Fresh live catalog capture and artwork count
+
+Captured the served local `/meals` page at `/tmp/nooch-live-current-viewport.png`.
+The browser-rendered page reports “24 shown · 24 saved”; live `ListRecipes`
+confirms 24 records and 21 with the `plant` group. A fresh rendered DOM contains
+seven meal artwork images across the collection, including animal-food meals;
+the first viewport shows only one photo and fallback art for the other two top
+cards. This explains the operator's report and confirms the earlier 13-card
+screenshot was stale, while also proving that imagery is still far too sparse.
+`image-tools models explain` fails before model selection with
+`unavailable: unexpected EOF`; the image tools and AI Gateway scenarios report
+healthy. The historical image-spend record is incomplete, so no new generation
+was submitted against the US$15 cap. A-012 and OF-010 remain open.
+
+The API log explains the EOF: `models.ExplainResolution` spends 30 seconds
+running `/home/matthalloran8/.vrooli/bin/vrooli host inventory --json`, which
+times out while that installed CLI attempts its one-time source refresh. A
+supported Image Tools restart was attempted; the lifecycle started preparing
+replacement artifacts but failed during compiler-closure capture after the
+invocation was interrupted. Its lifecycle log confirms the running instance
+was not stopped. Model resolution and image generation therefore remain
+unavailable on this host until the root CLI refresh/rebuild completes.
+
+### 2026-12-08 — Live catalog additions and full-slot planning preview
+
+Added four Nooch-developed plant recipes through the active local Recipe and
+Catalog APIs: Lemon edamame avocado rice salad, Chickpea crunch tortilla plates,
+Apple chia walnut oat cups, and Lemon lentil cucumber herb salad. Each is a
+published revision 1, has measured ingredient amounts pinned to the active local
+food-catalog revisions, and has explicit assembly instructions and plant tags.
+Recipe coverage reports complete USDA-backed energy/protein/fiber for three;
+the oat recipe's vitamin D and choline remain incomplete, and iodine remains
+unknown across the additions. The live collection now has 28 unarchived meals,
+25 plant-tagged and 22 ready. The UI capture `/tmp/nooch-live-28-meals.png`
+confirms 28 shown; its rendered DOM still contains only seven photos, so the
+four new cards and most existing cards show fallback art. One archived draft
+from a corrected API authoring attempt remains archived and accounts for the
+“29 saved” total shown beside 28 active cards.
+
+A read-only 28-slot preview for Dec 8–14 filled every breakfast, lunch, dinner,
+and snack slot with 11 distinct recipes and no unresolved slots. It is not
+grocery-ready: daily energy is 1,940–2,695 kcal against the profile's 3,137 kcal
+target; protein is 113.6–133.3 g against 97.9–130.6 g, with four days above
+the upper range; choline is 196–365/550 mg, vitamin D 4.1–8.8/15 µg, and iodine
+15.6–43.8/150 µg. Nutrient status is incomplete on all seven days. The preview
+was not applied; the saved week remains revision 4 with 21 slots. The shared
+CLI refresh lock is currently held by another active Vrooli command, so the
+Image Tools restart remains pending and no new meal images were generated.
+
+## 2026-12-08 — Live meal-card artwork and attribution
+
+Added five individually reviewed, locally packaged CC BY 2.0 food-image records tied to the exact live recipe IDs and revisions: four newly illustrated meals across the first two rows of `/meals`, plus the live Edamame brown rice salad. Three additional photos cover the lentil-cucumber salad, apple-chia oats, and chickpea wraps; the edamame images cover the rice bowl and edamame-avocado salad. These are explicitly labeled `Serving inspiration` because they are related plant-based preparations, not photographs of the exact Nooch recipes. Creator and CC BY links are visible on the cards. Updated meal-media rendering so the serving label and required credit remain visible on decorative card art, and limited circular initials styling to actual fallback cards. The UI production build passed and a fresh headless Chrome capture of the live `/meals` page at `/tmp/nooch-live-artwork-final2.png` confirms the first four new meal cards render photos with credits. The live catalog remains 28 active meals; broad 101-meal artwork/nutrition coverage and a fully adequate weekly plan remain open. A fresh 28-slot, 7-day GeneratePlan preview had no unresolved slots, but its nutritionFit remained incomplete: day-one energy 2,404/3,137 kcal, protein 131.6/130.6 g, choline 332/550 mg, vitamin D 7.5/15 µg, and iodine 37.5/150 µg. The preview was not applied. The root CLI refresh also remains unavailable because shared compiler inputs changed during refresh, but the direct UI build updates the served dist without that path.
+
+### 2026-12-08 — Personal profile and daily snack slots live
+
+The active profile now verifies as age 30, male, 81.6 kg, 177.8 cm, active, with
+breakfast/lunch/dinner/snack selected. Fixed the UI's meal-slot parser (which had
+silently discarded snack) and existing-week regeneration (which had reused only
+already-saved slots). The live saved schedule is now revision 5 with 28/28
+assignments, including one snack every day. Current visual capture:
+`/tmp/nooch-week-snack-saved.png`.
+
+The page previously told the user to add height despite the stored 5′10″ profile;
+changed it to explain that this saved week has no nutrition estimate and should be
+replanned. The current preview has a 3,137 kcal target but shows all days as
+nutritionally incomplete; one day is 2,404 kcal, 131.6 g protein (above the
+130.6 g configured upper bound), 332 mg choline, 7.5 µg vitamin D, and 37.5 µg
+iodine. Saved-plan retrieval drops preview nutrition-fit data, so the live saved
+week still cannot honestly show its nutrition review and is not ready for grocery
+purchase. Type-check and production build passed after adding the snack option and
+correcting the status copy. The screenshot also shows placeholder imagery and
+poor thumbnail presentation; the 28-meal catalog remains below the 101-meal goal.
+OF-009 and OF-010 remain open.
+
+### 2026-12-08 — Week-card art cleanup and saved-plan nutrition follow-up
+
+A fresh served capture at `/tmp/nooch-week-live-clean-art.png` exposed why the
+existing recipe pictures looked like broken cards: the inspiration caption and
+creator/license attribution were overlaid inside 64px decorative thumbnails and
+clipped across the food. Increased week-card media from 42px to 64px and hid
+those overlays only in compact decorative tiles; full recipe views retain visible
+attribution. The served capture now shows six clean food images in this week's
+28 cards, with honest fallbacks on the remaining meals. UI type-check and build
+passed.
+
+A new saved-plan read-path change recomputes `nutritionFit` from current pinned
+recipes and targets. `go build ./handlers/planning` passed, but the supported
+`vrooli scenario restart nutrition-planner` did not dispatch because the local
+CLI freshness refresh failed (`another refresh holds the build lock: context
+deadline exceeded`); do not claim this API change is live yet. The still-running
+API's grocery preview for plan revision 5 yields 31 ingredient lines, but stock,
+missing quantities, package counts, and prices are unknown. The saved schedule
+has 28 assignments; the read-only plan-generation preview is still inadequate
+for purchase (e.g. 2,404/3,137 kcal, 131.6g protein above 130.6g, choline
+332/550mg, vitamin D 7.5/15µg, iodine 37.5/150µg on Dec 8).
+
+Source scan: Open Recipe Corpus API returns 309 English vegan-tagged records;
+209 are tagged Polish cuisine, with 89 desserts, 50 drinks, 45 dinners, 22
+lunches and 19 snacks. The English text is machine-translated and the 10
+`has_photo` matches are labelled AI illustrations rather than photos of those
+specific recipes. This is a candidate source for reviewed recipe authoring, not
+101 qualifying meals or artwork as-is. Source: https://github.com/Rippy1911/open-recipe-corpus.
+Image Tools model discovery currently fails with `agent identity
+identity_refresh_unavailable`; no generation was submitted.
+
+### 2026-12-08 — reduce missing-photo weight in Meals cards
+
+Kept full image crops for recipes with approved matching artwork and reduced the
+Meals-card fallback from a 150px blank hero to a 72px neutral tile that says
+“Meal photo unavailable”; phone layout uses the same compact fallback while
+preserving the full-height crop for actual photos. Large Meals cards continue
+to show “Serving inspiration” and CC BY creator/license links; only tiny Week
+thumbnails suppress those overlays. `pnpm --dir
+scenarios/nutrition-planner/ui build` passed. The served
+`/assets/index-DtsdS_jz.css` contains the new fallback rule, and a headless
+Chrome captures at `/tmp/nooch-meals-art-attribution-final.png` (desktop) and
+`/tmp/nooch-meals-phone-final-v2.png` (390px phone) confirm these changes are
+live and the mobile photo attribution is no longer clipped. This improves the
+blank-card presentation; it does not provide photos for the other recipes. The
+live collection remains 29 saved (28 shown), with 13 artwork records, and the
+week remains nutritionally inadequate for shopping. A fresh API read confirms
+plan revision 5 has 28/28 slots but only 11 distinct recipes; daily energy is
+1,940–2,695/3,137 kcal, protein exceeds its upper bound on four days, and none
+of the seven days passes the vitamin D or iodine target.
+
+The current-source `.vrooli/build/vrooli host inventory --json` completed and
+reported the RTX 4070 Ti SUPER, but the installed root CLI's supported
+`vrooli host inventory --json` refresh failed with `another refresh holds the
+build lock: context deadline exceeded`; the command was not dispatched. The
+Image Tools dry run still fails at the Agent Manager identity boundary, and no
+artwork job was submitted.
+
+### 2026-12-08 — Expand nutrition candidate search and reconcile grocery evidence
+
+The live planner's 7-day, 28-slot GeneratePlan preview is deterministic across
+24 different seed values: each returned 11 distinct meals, zero unresolved
+slots, and seven nutritionally incomplete days. Daily energy spans 1,940–2,695
+of the configured 3,137 kcal; protein is above its configured range on four
+days; choline is below its target, and vitamin D and iodine are unresolved or
+below target every day. Each day reports bounded search at 20 choices per slot
+and beam width 24. Expanded those limits to 64 choices and beam width 256 and
+versioned the solver as `beam-search-v3-expanded-catalog`; `go build ./...`
+passes. The running API still reports the prior build identity, so this change
+is not live yet. The supported `vrooli scenario restart nutrition-planner`
+command exited with freshness error `another refresh holds the build lock:
+context deadline exceeded`; Vrooli explicitly reported that restart was not
+dispatched. Unrelated scenario and resource refresh processes remain active and
+were not interrupted. The running API health endpoint still reports its old
+build identity.
+
+Re-read the saved week's grocery preview at revision 5: it contains 31 ingredient
+lines with known recipe demand quantities (for example 3,100 ml Silk unsweetened
+soy milk, 1,360 g firm tofu, 1,060 g cooked brown rice, and 560 g cooked quinoa).
+Pantry stock, quantities to buy after stock, package counts, and prices remain
+unknown. Thus the ingredient demand itself was not missing; the shopping gap is
+that the app cannot yet reconcile it to this user's pantry or local products and
+prices. No saved plan or shopping data was changed.
+
+### 2026-12-09 — Recheck the saved week through the running API
+
+Read the active local workspace and saved plan directly from the healthy API at
+`127.0.0.1:19752` (health reports build identity
+`sha256:e8752b5c91de6b4cbb8fd207752f6d7519cd0f4dee2eff384e0efd3182f3c85d`).
+The active workspace still carries the compatibility name “My Daily workspace.”
+Plan revision 5 has 24 assignments and no unresolved slots across Dec 9–14,
+using 11 distinct recipes. The persisted read path now returns six daily
+nutrition-fit records. All six remain incomplete and all six miss the 3,137 kcal
+target; protein exceeds its 130.6 g upper bound on three days. Choline is
+196–365/550 mg, vitamin D 4.1–8.75/15 µg, and iodine 15.6–43.75/150 µg on
+known subtotals, with ingredient evidence still unresolved. This confirms the
+saved-plan nutrition assessment is live, while the week still cannot be
+presented as nutritionally adequate or shopping-ready. No data was changed.
+
+### 2026-12-09 — Keep cooking recovery visible when session lookup fails
+
+The Today recovery panel previously converted any workspace or session-list
+error into an empty result, so an interrupted cooking session disappeared with
+no retry path. It now shows loading and lookup-error states, offers a retry, and
+retains previously loaded resume links if a later refresh fails. Added localized
+English, Arabic, and Japanese copy. The source change is in
+`ui/src/features/today/CookingRecovery.tsx` and the locale files. This is not
+verified interactively in the running UI. `pnpm build` completed successfully,
+and the local UI server returned HTTP 200 for the new `index-CM3Zz44I.js`
+bundle, which contains the recovery loading, error, and retry messages. The
+build reported the existing mixed dynamic/static i18n import warning and two
+chunks above 500 kB. No tests or type-check were run.
+
+### 2026-12-09 — Reassess whole-week portion fitting in the live API
+
+A read-only seven-day GeneratePlan preview against the active local workspace
+returned 28 assigned slots, no unresolved slots, and 11 distinct recipes. The
+running API reported solver `beam-search-v5-wide-portion-aware`, but the
+checked-out `internal/nutrition/plan_targets.go` reports v3 and contains no
+portion-choice search. The live v5 preview is not viable: daily energy ranges
+from 1,890 to 4,398 kcal against 3,137, protein ranges from 84 to 239 g against
+97.9–130.6 g, and no date is within bounds. The preview was not applied.
+Reconcile the running binary and checked-out solver before optimizing this
+path; do not treat the current preview as grocery-ready. No saved data changed.
+
+### 2026-12-09 — Align the running API with the checked-out planner source
+
+Used `vrooli scenario restart nutrition-planner --timeout 300 --deploy-report
+--json`, then attached the one-shot `vrooli scenario wait` command. The restart
+finished healthy and served build identity
+`sha256:4f59f8e1897d51a52b13020e8b87d8810edb7878487de3b99ce6c2df58659ba3`
+for operation `startop-23e47366bb42f880e39ddcc7394e480b`. `/health` confirms
+readiness and database connectivity; the rebuilt API binary contains
+`beam-search-v3-expanded-catalog`, matching `plan_targets.go`. This closes the
+runtime/source mismatch only. The last viable-plan evidence still belongs to
+the prior v5 process; generate a fresh read-only preview before judging v3.
+No saved plan or shopping data was changed.
+
+### 2026-12-09 — Recheck whole-week generation on the source-matched API
+
+After the healthy restart, submitted a read-only 28-slot GeneratePlan preview
+for Dec 9–15 against the active local workspace. It assigned every slot with
+12 distinct recipes and no unresolved slots. All seven daily assessments are
+still incomplete: energy is 1,969–2,561 kcal versus 3,137 kcal, and protein is
+108.6–140.2 g versus 97.9–130.6 g (two days exceed the upper bound). Iodine
+has 31–38 unresolved ingredient contributions per day, choline 4–7, and
+vitamin D 1–3. The draft was not applied. The API reports objective version
+`normalized-loss-v4-weighted-repetition`; the generation search is not marked
+limited. This is fresh evidence that whole-week nutrition remains the dominant
+planner gap after resolving the old runtime/source mismatch.
+
+### 2026-12-09 — Add a validated personal-portion option to target search
+
+Added a 1.25× option for the recipe already selected in each generated slot.
+The option enters the nutrition search only when discrete ingredient amounts
+remain representable and the active kitchen can prepare the household amount
+in one run. Household quantity scales by the same factor. It replaces the
+lowest-ranked recipe alternative, preserving the existing per-slot menu size;
+a broader variant expansion had pushed the day search into bounded mode, so it
+was narrowed before rollout. The checked-out Go packages build successfully,
+and the supported scenario restart completed healthy at build identity
+`sha256:c6ed44bbaf84ed58a59da2cd004ec1def8f395554190bc297fa08f70a2a6a1f6`.
+
+A fresh, unapplied 28-slot preview on the restarted API selected 17 adjusted
+portions, retained 12 distinct recipes, and had no unresolved slots or bounded
+searches. Compared with the same v3 preview, energy was higher on six of seven
+days, now 2,138–2,961/3,137 kcal. Protein remains 112–147/97.9–130.6 g, with
+two days above the upper bound; every day is still nutritionally incomplete.
+Iodine, choline, and vitamin D ingredient evidence remains unresolved. This
+portion option improves the energy direction but does not yet make the week
+nutritionally adequate or shopping-ready. No saved plan or shopping data was
+changed.

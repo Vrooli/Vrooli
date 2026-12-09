@@ -72,6 +72,33 @@ func TestEnrichKeepsOnHandWhenCompetingDemandExhaustsOrObscuresAvailability(t *t
 	}
 }
 
+func TestEnrichAddsMultipleReservationsAndCancellationReleasesThem(t *testing.T) {
+	events := testInventory{{ID: "p1", Kind: inventory.Purchase, ItemID: "rice", Amount: decimalx.KnownInt(150), Unit: "g"}}
+	selected := []Line{{ItemID: "rice", Unit: "g", Amount: decimalx.KnownInt(100), Missing: "unknown"}}
+	reservations := []Line{{ItemID: "rice", Unit: "g", Amount: decimalx.KnownInt(100)}, {ItemID: "rice", Unit: "g", Amount: decimalx.KnownInt(100)}}
+	got, err := Enrich(t.Context(), "w1", selected, reservations, events, testCosts{}, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got[0].Stock != "150 g" || got[0].AvailableStock != "0 g" || got[0].Missing != "100 g" {
+		t.Fatalf("multiple future reservations changed incorrectly: %+v", got[0])
+	}
+	got, err = Enrich(t.Context(), "w1", selected, reservations[:1], events, testCosts{}, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got[0].Stock != "150 g" || got[0].AvailableStock != "50 g" || got[0].Missing != "50 g" {
+		t.Fatalf("canceled future reservation was not released: %+v", got[0])
+	}
+	got, err = Enrich(t.Context(), "w1", selected, nil, events, testCosts{}, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got[0].Stock != "150 g" || got[0].Missing != "0 g" {
+		t.Fatalf("all canceled reservations still consumed stock: %+v", got[0])
+	}
+}
+
 func TestEnrichUsesTheLatestInventoryEvidenceForCheckout(t *testing.T) {
 	now := time.Date(2026, 10, 3, 12, 0, 0, 0, time.UTC)
 	price, _ := money.New(400, "USD", 2)

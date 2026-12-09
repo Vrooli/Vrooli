@@ -179,3 +179,38 @@ nonideal media states; (5) assets created, provenance, optimization, remaining a
 gaps; (6) adapters tested against real services versus simulated fixtures; (7) how
 to run, seed an isolated demo, configure optional providers, and verify; (8) known
 limitations and exact unresolved blockers.
+
+### 2026-12-08 — Active profile snack-slot recovery and live save
+
+- Changed: fixed meal-slot parsing to preserve the already-saved snack preference; existing-plan regeneration now adds configured slots absent from the saved week while retaining its current assignments. Added the Snack label. Corrected the stale-week banner so it no longer asks for height when the problem is missing saved nutrition assessment. Applied the 28-slot week to the live local account at revision 5.
+- Verified: profile Connect read returned age 30, male, 81.6 kg, 177.8 cm, active, and all four slots; live `GetPlan` returned 28 assignments (7 breakfast, 7 lunch, 7 dinner, 7 snack); `pnpm type-check` passed; `pnpm build` passed and updated `http://localhost:20002`; `/tmp/nooch-week-snack-saved.png` captures the served week.
+- Remaining: preview fitness reports incomplete nutrition on every day, with substantial energy, choline, vitamin D and iodine gaps. Saved `GetPlan` drops `nutritionFit`, so the UI cannot yet show an accountable assessment on the saved schedule. The live grid still has many placeholder cards and some poor thumbnails; catalog is 28 active meals, not 101 qualifying meals.
+- Unverified: phone layout, grocery derivation for the newly saved 28-slot schedule, saved-plan nutrition reassessment, exact-dish reviewed image coverage, and 101-meal qualification.
+
+### 2026-12-08 — Saved-plan profile nutrition and visible week media
+
+- Changed: saved plan revision 5 contains 28 assignments (seven per slot, including snack). Enlarged desktop week thumbnails from 42px to 64px and removed clipped caption/credit overlays from compact decorative tiles; full-size recipe pages retain attribution. Added a read-time saved-plan nutrition fit calculation in the API so assessments can be recomputed against current recipe and target evidence.
+- Verified: served `/week` capture `/tmp/nooch-week-live-clean-art.png` shows the full 28-slot week and clean food tiles on six meals; `GetPlan` returned revision 5 and 28 assignments; grocery preview returned 31 ingredient lines with unknown pantry stock and prices. UI type-check and build passed; `go build ./handlers/planning` passed.
+- Remaining: nutrition fit on the 28-slot preview is incomplete across all seven days; no purchased-grocery readiness claim. 28 active meals remain below the 101-meal floor, and most cards still have placeholders. Image Tools model discovery failed on identity refresh, so no generated artwork was produced. The direct API restart was attempted through `vrooli scenario restart nutrition-planner` but the CLI freshness refresh failed before dispatch (`another refresh holds the build lock: context deadline exceeded`); the new GetPlan assessment code is not yet live.
+- Unverified: phone screenshot, API behavior after supported restart, saved plan nutrition assessment and groceries after that restart, exact-recipe artwork count, 101-meal qualification, and spend ledger total.
+
+### 2026-12-08 — Default week nutrition visibility
+
+- Changed: the default Meals view now loads the existing `GetCoverage` assessment for the saved plan and presents seven compact daily cards with actual energy, protein, and nutrient attention counts. The link opens the full Nutrition review. Added responsive card styling after a live screenshot revealed the initial unstyled layout.
+- Verified: direct saved-plan coverage returned seven dates using the configured 3,137 kcal target; the daily results visibly report gaps (for example, Dec 8: 2,403.8 kcal, protein 131.6 g against 97.9–130.6 g, 22 nutrient targets needing attention). `pnpm type-check` and production `pnpm build` passed. Live capture: `/tmp/nooch-week-live-nutrition.png`.
+- Remaining: assessment itself correctly shows the current saved week is nutritionally incomplete. Catalog remains 28 active meals and only six week-card meals show images; grocery amounts still lack pantry/package/price reconciliation.
+- Unverified: generated exact-dish artwork, 101 qualifying meals, phone layout, complete grocery readiness, and the API read-time nutrition fit change (restart still needs the supported root CLI refresh path).
+
+### 2026-12-08 — Saved-week grocery demand extraction
+
+- Changed: exported a reviewable CSV from the live plan's `GetShoppingPreview` so the current 7-day demand can be inspected outside the app while grocery readiness work continues.
+- Verified: live workspace `7f854087-203a-43cb-8f88-c7b3793f1047`, plan revision 5, Dec 8–14 returned 31 ingredient lines; `/tmp/nooch-grocery-list-2026-12-08.csv` contains those planned quantities. All 31 rows report pantry stock, package count, and price as unknown.
+- Remaining: nutrition coverage is still incomplete; ingredient amounts need conversion and reconciliation against configured kitchen inventory and actual package sizes before this can be called a final buy list.
+- Unverified: image generation remains unavailable through the owner CLI because the Image Tools model-resolution handler's host-inventory subprocess hit the stale root CLI refresh timeout (confirmed in `~/.vrooli/logs/scenarios/image-tools/vrooli.develop.image-tools.start-api.log`). No image generation job was submitted.
+
+### 2026-12-08 — Grocery review nutrition warning
+
+- Changed: week-scoped Groceries now recomputes saved-plan coverage and shows a warning before the shopping list when targets need attention, with a direct link to the full Nutrition review. If coverage cannot load, it says to review the plan before shopping.
+- Verified: `pnpm type-check` and production `pnpm build` passed. Live screenshot `/tmp/nooch-groceries-nutrition-warning.png` shows the warning for 7/7 days and the current 31-item list. Live `RecipeService/ListRecipes` returned 29 recipes: 26 plant tagged and 22 ready.
+- Remaining: this week's nutrition remains incomplete and every shopping row still has unknown pantry/package/price values. The catalog is below the 101 vegan-meal floor.
+- Unverified: after rebuilding Image Tools CLI, installed local model inventory can be read; a pinned `imported-sd15`, local-only, zero-cost generation attempt was rejected at `/health` with `identity_refresh_unavailable` before submission. No generation job or image was created.

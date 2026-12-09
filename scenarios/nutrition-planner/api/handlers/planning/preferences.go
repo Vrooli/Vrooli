@@ -81,11 +81,21 @@ func (h *connectHandler) UpdateMealPreferences(ctx context.Context, req *connect
 	if err != nil {
 		return nil, err
 	}
-	if in.CooldownDays < 0 || in.CooldownDays > feedback.MaxCooldownDays || (in.CooldownDays == 0 && !in.ResetLearned) {
+	if in.CooldownDays < 0 || in.CooldownDays > feedback.MaxCooldownDays || (in.CooldownDays == 0 && !in.ResetLearned && in.QuickActiveMinutes == 0) {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("choose a cooldown between 1 and 60 days or reset learned preferences"))
 	}
-	if err := repository.UpdatePreferences(ctx, in.WorkspaceId, int(in.CooldownDays), in.ResetLearned); err != nil {
-		return nil, connect.NewError(connect.CodeInternal, err)
+	if in.QuickActiveMinutes < 0 || in.QuickActiveMinutes > 0 && (in.QuickActiveMinutes < 5 || in.QuickActiveMinutes > 90 || in.QuickActiveMinutes%5 != 0) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("choose a quick meal active-time limit from 5 to 90 minutes in 5-minute steps"))
+	}
+	if in.CooldownDays > 0 || in.ResetLearned {
+		if err := repository.UpdatePreferences(ctx, in.WorkspaceId, int(in.CooldownDays), in.ResetLearned); err != nil {
+			return nil, connect.NewError(connect.CodeInternal, err)
+		}
+	}
+	if in.QuickActiveMinutes > 0 {
+		if err := repository.UpdateQuickMinutes(ctx, in.WorkspaceId, int(in.QuickActiveMinutes)); err != nil {
+			return nil, connect.NewError(connect.CodeInternal, err)
+		}
 	}
 	return h.loadMealPreferences(ctx, repository, in.WorkspaceId)
 }
@@ -95,14 +105,14 @@ func (h *connectHandler) loadMealPreferences(ctx context.Context, repository fee
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	if preferences.CooldownDays < 0 || preferences.CooldownDays > feedback.MaxCooldownDays {
-		return nil, connect.NewError(connect.CodeInternal, errors.New("stored meal preference has an invalid cooldown"))
+	if preferences.CooldownDays < 0 || preferences.CooldownDays > feedback.MaxCooldownDays || preferences.QuickMinutes < 5 || preferences.QuickMinutes > 90 || preferences.QuickMinutes%5 != 0 {
+		return nil, connect.NewError(connect.CodeInternal, errors.New("stored meal preferences contain an invalid setting"))
 	}
 	recipes, err := h.recipes.List(ctx, workspaceID)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	result := &v1.GetMealPreferencesResponse{CooldownDays: int32(preferences.CooldownDays)} // #nosec G115 -- settings are bounded to 0..MaxCooldownDays.
+	result := &v1.GetMealPreferencesResponse{CooldownDays: int32(preferences.CooldownDays), QuickActiveMinutes: int32(preferences.QuickMinutes)} // #nosec G115 -- settings are bounded to 0..MaxCooldownDays and 5..90 minutes.
 	for _, item := range recipes {
 		value := preferences.Recipes[item.ID]
 		if value.Excluded || value.LearnedSignal != "" || value.EffortReports != 0 {
@@ -167,6 +177,8 @@ func recipePreferenceRank(preference feedback.RecipePreference) int {
 	switch {
 	case preference.LearnedSignal == feedback.KeepInRotation:
 		return internal.RotationPreferenceRank
+	case preference.LearnedSignal == feedback.LessOften:
+		return internal.LessOftenRank
 	case preference.EffortReports != 0:
 		return internal.ReportedEffortRank
 	default:

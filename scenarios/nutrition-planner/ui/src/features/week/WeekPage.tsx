@@ -9,6 +9,7 @@ import { strings } from "../../consts/strings";
 import { useQueryClient } from "@tanstack/react-query";
 import { dismissWeeklyDraft, weeklyDraftQueryKey, type WeeklyDraftProposal } from "../../api/weeklyDrafts";
 import { WeekPlanTools } from "./WeekPlanTools";
+import { SavedWeekNutrition } from "./SavedWeekNutrition";
 import { WeeklyDraftControls } from "./WeeklyDraftControls";
 import { SwapUndo } from "./SwapUndo";
 import { getCurrentLocale, getLocaleConfig, i18n, useTranslation } from "../../i18n";
@@ -229,8 +230,7 @@ export function WeekPage() {
   useEffect(() => {
     if (!staleSwapError) return;
     const alert = staleSwapAlertRef.current;
-    alert?.focus({ preventScroll: true });
-    if (alert && "scrollIntoView" in alert) alert.scrollIntoView({ block: "center" });
+    alert?.focus();
   }, [staleSwapError]);
   const [remoteDraft, setRemoteDraft] = useState<PlanDraft>();
   const [remoteHasPlan, setRemoteHasPlan] = useState(false);
@@ -289,7 +289,7 @@ export function WeekPage() {
   const state = load?.dates === dates && load.reload === reload ? load.status : "loading";
   const activeDate = dates.includes(selectedDate) ? selectedDate : (dates[0] ?? "");
   const visibleDates = agenda === "all" ? dates : dates.filter((date) => date === activeDate);
-  const coverage = useCoverage(workspaceId, dates[0] ?? "", dates[6] ?? "", draft, 0, state === "ready" && view === "nutrition");
+  const coverage = useCoverage(workspaceId, dates[0] ?? "", dates[6] ?? "", draft, 0, state === "ready");
   const selectedCoverage = coverage.state === "ready" ? coverage.days.find((day) => day.date === activeDate) : undefined;
   const selectedScope = selectedCoverage?.[nutritionScope];
   const nutritionGlance = phone && selectedScope ? leadingKnownNutrient(selectedScope) : undefined;
@@ -429,10 +429,18 @@ export function WeekPage() {
         }
         initialSlots = firstWeekSlots(dates, mealSlotsFromOnboardingDraft(draftJson));
       } else {
+        let configuredSlots: string[] = [];
+        try {
+          configuredSlots = mealSlotsFromOnboardingDraft((await getProfile(workspaceId))?.draftJson);
+        } catch (err) {
+          if (!(err instanceof ConnectError) || err.code !== Code.NotFound) throw err;
+        }
         initialSlots = dates.flatMap((date) => {
           const savedSlots = (baseDraft?.occurrences ?? []).filter((occurrence) => occurrence.date === date);
-          if (savedSlots.length === 0) return [{ date, slotName: "dinner", mode: "flexible", quantity: "1" }];
-          return savedSlots.map((occurrence) => ({ date, slotName: occurrence.slotName ?? "dinner", mode: occurrence.mode ?? "flexible", quantity: occurrence.quantity ?? "1", lockedRecipeId: occurrence.locked ? occurrence.recipeId : "" }));
+          const existing = savedSlots.map((occurrence) => ({ date, slotName: occurrence.slotName ?? "dinner", mode: occurrence.mode ?? "flexible", quantity: occurrence.quantity ?? "1", lockedRecipeId: occurrence.locked ? occurrence.recipeId : "" }));
+          const existingNames = new Set(existing.map((slot) => slot.slotName));
+          const configured = configuredSlots.filter((slotName) => !existingNames.has(slotName)).map((slotName) => ({ date, slotName, mode: "flexible", quantity: "1" }));
+          return existing.length || configured.length ? [...existing, ...configured] : [{ date, slotName: "dinner", mode: "flexible", quantity: "1" }];
         });
       }
       const requiredCheckoutBudget = requiredBudget ? { amount: requiredBudget.amount, currency: requiredBudget.currency } : undefined;
@@ -919,6 +927,10 @@ export function WeekPage() {
               onDraft={(budget) => { dismiss(); void makeWeekDraft(savedDraft, budget); }} />} />}
         />
       </div>
+      {state === "ready" && hasPlan && coverage.state === "loading" &&
+        <p role="status" className="rounded-md border border-app-border bg-app-surface-muted p-3 text-sm">{t(copy.checkingEvidence)}</p>}
+      {state === "ready" && hasPlan && coverage.state === "error" &&
+        <p role="status" className="rounded-md border border-app-border bg-app-surface-muted p-3 text-sm">{t(copy.coverageUnavailable)}</p>}
       <Tabs variant="underline" ariaLabel={t(copy.planView)} active={view}
         items={[{ id: "meals", label: t(copy.mealsView) }, { id: "nutrition", label: t(copy.nutritionView) }, { id: "time-cost", label: t(copy.timeCost) }]}
         onChange={(item) => { if (item === "meals" || item === "nutrition" || item === "time-cost") updateView(item); }}
@@ -966,6 +978,7 @@ export function WeekPage() {
               {view === "nutrition" && <NutritionScopeTabs scope={nutritionScope} onChange={updateNutritionScope} />}
               {view === "meals" && (
                 <>
+                  {hasPlan && coverage.state === "ready" && <SavedWeekNutrition days={coverage.days} onReview={() => updateView("nutrition")} />}
                   {displayedEligibility?.unavailable && <p role="status">{t(strings.setupPlanImpact.evidenceNeeded)}</p>}
                   {!compact && agenda === "all" && <WeekBoard
                     workspaceId={workspaceId}

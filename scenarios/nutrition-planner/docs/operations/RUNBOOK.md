@@ -77,7 +77,10 @@ edits are omitted. Use the full-backup helper for a complete bundle of the
 database, DataDir, and ConfigDir.
 
 **Full backup:** first capture the live `SCENARIO_DATA_DIR` while the API
-process is running, then stop Nooch before creating a point-in-time bundle.
+process is running, then stop Nooch before creating a point-in-time bundle. The
+helper uses SQLite's backup API so committed WAL pages are included in a
+standalone database snapshot; stopping the service also keeps that database
+snapshot coordinated with DataDir and ConfigDir.
 The storage placement inventory resolves ConfigDir and reports the declared
 class-root DB path. A local development lifecycle may override the data root;
 use the live process environment for the database and artwork DataDir. These

@@ -20,6 +20,7 @@ type MealMediaFrameProps = {
   fallbackText: string;
   fallbackContent?: ReactNode;
   decorative?: boolean;
+  showThumbnailAttribution?: boolean;
   showOnlyWhenAvailable?: boolean;
   thumbnailOnly?: boolean;
   priority?: boolean;
@@ -27,7 +28,7 @@ type MealMediaFrameProps = {
   records?: readonly MealMediaRecord[];
 };
 
-export function MealMediaFrame({ workspaceId = "", recipeId, recipeRevision, label, appearance, className, fallbackText, fallbackContent, decorative, showOnlyWhenAvailable, thumbnailOnly, priority, preferScene, records = mealMediaInventory }: MealMediaFrameProps) {
+export function MealMediaFrame({ workspaceId = "", recipeId, recipeRevision, label, appearance, className, fallbackText, fallbackContent, decorative, showThumbnailAttribution, showOnlyWhenAvailable, thumbnailOnly, priority, preferScene, records = mealMediaInventory }: MealMediaFrameProps) {
   const { resolved } = useTheme();
   const { t } = useTranslation();
   const activeAppearance = appearance ?? (resolved === "dark" ? "evening" : "light");
@@ -59,10 +60,16 @@ export function MealMediaFrame({ workspaceId = "", recipeId, recipeRevision, lab
   const showImage = rendition && source && !failedSources.has(source);
   if (showOnlyWhenAvailable && !compatible?.length && !approvedLocal) return null;
 
-  const caption = selected || record?.source.generated ? t(strings.media.servingInspiration) : undefined;
+  const caption = selected || record?.source.generated || record?.source.inspiration ? t(strings.media.servingInspiration) : undefined;
+  // Week cards use small decorative thumbnails. Overlaying a long credit and
+  // caption inside a 64px tile clips both text and food; the full-size recipe
+  // view keeps the visible attribution links.
+  const compactDecorativeThumbnail = thumbnailOnly && decorative && !showThumbnailAttribution;
   const small = selected || thumbnailOnly ? undefined : record?.thumbnail;
   const srcSet = small?.width && rendition?.width ? `${basePath}${small.src} ${small.width}w, ${source} ${rendition.width}w` : undefined;
-  return <div className={`meal-media-frame ${className}${showImage ? " has-eligible-media" : ""}`} role={decorative ? undefined : "img"} aria-hidden={decorative || undefined} aria-label={decorative ? undefined : showImage ? [label, caption].filter(Boolean).join(" · ") : fallbackText}>
+  const attribution = record?.source.attribution;
+  const accessibleLabel = [label, caption, attribution && `${attribution.creator} · ${attribution.licenseLabel}`].filter(Boolean).join(" · ");
+  return <div className={`meal-media-frame ${className}${showImage ? " has-eligible-media" : ""}`} role={decorative ? undefined : attribution ? "group" : "img"} aria-hidden={decorative && !attribution || undefined} aria-label={decorative ? undefined : showImage ? accessibleLabel : fallbackText}>
     {showImage ? <img
       src={source}
       srcSet={srcSet}
@@ -75,6 +82,11 @@ export function MealMediaFrame({ workspaceId = "", recipeId, recipeRevision, lab
       style={selected || !record ? undefined : { objectPosition: `${record.crop.focalPoint.x * 100}% ${record.crop.focalPoint.y * 100}%` }}
       onError={() => setFailedSources((previous) => new Set([...previous, source]))}
     /> : fallbackContent ?? <><Leaf aria-hidden="true" />{!decorative && <span>{fallbackText}</span>}</>}
-    {showImage && caption && !decorative && <span className="meal-media-caption">{caption}</span>}
+    {showImage && caption && !compactDecorativeThumbnail && <span className="meal-media-caption">{caption}</span>}
+    {showImage && attribution && !compactDecorativeThumbnail && <span className="meal-media-credit">
+      <a href={attribution.sourceUrl} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()}>{attribution.creator}</a>
+      {" · "}
+      <a href={attribution.licenseUrl} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()}>{attribution.licenseLabel}</a>
+    </span>}
   </div>;
 }

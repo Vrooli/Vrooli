@@ -20,7 +20,7 @@ import (
 	"nutrition-planner/internal/workspace"
 )
 
-// [REQ:FDB-002]
+// [REQ:FDB-002] [REQ:EXPL-002]
 func TestMealPreferencesAcrossSuggestionsAndReset(t *testing.T) {
 	db, err := sql.Open("sqlite", ":memory:")
 	require.NoError(t, err)
@@ -80,7 +80,43 @@ func TestMealPreferencesAcrossSuggestionsAndReset(t *testing.T) {
 	initial, err := client.GetMealPreferences(ctx, connect.NewRequest(&v1.GetMealPreferencesRequest{WorkspaceId: ws.ID}))
 	require.NoError(t, err)
 	require.Empty(t, initial.Msg.Meals)
-	require.Len(t, explore("2026-11-30"), 2)
+	require.EqualValues(t, 15, initial.Msg.QuickActiveMinutes)
+	quickUpdated, err := client.UpdateMealPreferences(ctx, connect.NewRequest(&v1.UpdateMealPreferencesRequest{WorkspaceId: ws.ID, QuickActiveMinutes: 25}))
+	require.NoError(t, err)
+	require.EqualValues(t, 25, quickUpdated.Msg.QuickActiveMinutes)
+	quickReloaded, err := client.GetMealPreferences(ctx, connect.NewRequest(&v1.GetMealPreferencesRequest{WorkspaceId: ws.ID}))
+	require.NoError(t, err)
+	require.EqualValues(t, 25, quickReloaded.Msg.QuickActiveMinutes)
+	_, err = client.UpdateMealPreferences(ctx, connect.NewRequest(&v1.UpdateMealPreferencesRequest{WorkspaceId: ws.ID, QuickActiveMinutes: 22}))
+	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
+	quickPreserved, err := client.UpdateMealPreferences(ctx, connect.NewRequest(&v1.UpdateMealPreferencesRequest{WorkspaceId: ws.ID, ResetLearned: true}))
+	require.NoError(t, err)
+	require.EqualValues(t, 25, quickPreserved.Msg.QuickActiveMinutes)
+	initialExplore := explore("2026-11-30")
+	require.Len(t, initialExplore, 2)
+	lessOftenID := initialExplore[0].RecipeId
+	otherID := initialExplore[1].RecipeId
+	require.NoError(t, record("less-often-first", lessOftenID, "meal_choice", feedback.LessOften))
+	lessOftenExplore := explore("2026-11-30")
+	require.Len(t, lessOftenExplore, 2, "less often must keep the meal available")
+	require.Equal(t, otherID, lessOftenExplore[0].RecipeId)
+	require.Equal(t, lessOftenID, lessOftenExplore[1].RecipeId)
+	require.Contains(t, lessOftenExplore[1].FitReasons, &v1.ExploreFitReason{
+		Code: "meal_less_often", Rule: "Meal preferences", Reference: lessOftenID,
+		Message: "You asked to see this meal less often. It remains available when you choose it.",
+	})
+	preferencesAfterLessOften, err := client.GetMealPreferences(ctx, connect.NewRequest(&v1.GetMealPreferencesRequest{WorkspaceId: ws.ID}))
+	require.NoError(t, err)
+	var lessOftenVisible bool
+	for _, meal := range preferencesAfterLessOften.Msg.Meals {
+		if meal.RecipeId == lessOftenID {
+			lessOftenVisible = meal.LearnedSignal == feedback.LessOften && meal.CooldownUntil == ""
+		}
+	}
+	require.True(t, lessOftenVisible, "Settings readback must expose the saved less-often choice")
+	_, err = client.UpdateMealPreferences(ctx, connect.NewRequest(&v1.UpdateMealPreferencesRequest{WorkspaceId: ws.ID, ResetLearned: true}))
+	require.NoError(t, err)
+	require.Equal(t, lessOftenID, explore("2026-11-30")[0].RecipeId, "reset should restore the original Explore ranking")
 	require.Error(t, record("unknown", bowl, "swap", ""))
 	require.NoError(t, record("missing", bowl, "swap", feedback.MissingItems))
 	require.NoError(t, record("social", bowl, "deviation", feedback.SocialMeal))
@@ -133,7 +169,8 @@ func TestMealPreferencesAcrossSuggestionsAndReset(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, current.Msg.Meals, 3)
 	require.True(t, current.Msg.Meals[0].Excluded)
-	require.Equal(t, "2026-12-07", current.Msg.Meals[2].CooldownUntil)
+	require.Equal(t, feedback.LessOften, current.Msg.Meals[2].LearnedSignal)
+	require.Empty(t, current.Msg.Meals[2].CooldownUntil)
 
 	_, err = history.Record(ctx, feedback.Feedback{WorkspaceID: ws.ID, RecipeID: soup, Date: "2026-11-30"})
 	require.NoError(t, err)

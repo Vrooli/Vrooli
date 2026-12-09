@@ -1,6 +1,7 @@
 package cost
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -41,6 +42,40 @@ func TestCalculateSeparatesAllocatedAndCheckoutCost(t *testing.T) {
 	}
 	if result.Missing.String() != "600" || result.PackagesToBuy.String() != "2" || result.CheckoutMinorCost.String() != "800" || result.AllocatedMinorCost.String() != "800" {
 		t.Fatalf("result=%#v", result)
+	}
+}
+
+// [REQ:NUT-001] Mirrors the FIX-02 recipe cost allocation at two serving sizes.
+func TestFIX02RecipeCostAllocatesExactPackageFractions(t *testing.T) {
+	type ingredient struct {
+		grams, packageGrams string
+		cents               int64
+	}
+	fixture := []ingredient{{"400", "400", 400}, {"300", "500", 200}, {"200", "500", 300}, {"40", "200", 200}, {"200", "300", 150}}
+	for _, portion := range []struct{ servings, want string }{{"2", "780"}, {"1.5", "585"}} {
+		scale := map[string]string{"2": "1", "1.5": "0.75"}[portion.servings]
+		total := decimalx.KnownInt(0)
+		for i, item := range fixture {
+			amount, err := decimalx.Mul(mustDecimal(t, item.grams), mustDecimal(t, scale))
+			if err != nil {
+				t.Fatal(err)
+			}
+			price, err := money.New(item.cents, "USD", 2)
+			if err != nil {
+				t.Fatal(err)
+			}
+			result, err := Calculate(Requirement{ItemID: fmt.Sprintf("fix02-%d", i), Amount: amount, Unit: "g"}, Stock{}, []Package{{ItemID: fmt.Sprintf("fix02-%d", i), Amount: mustDecimal(t, item.packageGrams), Unit: "g", Price: price}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			total, err = decimalx.Add(total, result.AllocatedMinorCost)
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		if total.String() != portion.want {
+			t.Fatalf("FIX-02 at %s servings: allocated cost=%s cents, want %s", portion.servings, total, portion.want)
+		}
 	}
 }
 

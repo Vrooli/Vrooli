@@ -31,7 +31,7 @@ export type PlanDayNutritionFit = {
   date: string;
   status: "within_bounds" | "outside_bounds" | "incomplete" | "required_conflict" | "historical";
   searchLimited: boolean;
-  search?: { outcome: "timed_out" | "bounded" | "infeasible"; choiceLimit: number; beamWidth: number; seconds: number };
+  search?: { solverVersion?: string; outcome: "timed_out" | "bounded" | "infeasible"; choiceLimit: number; beamWidth: number; seconds: number };
   targets: PlanNutritionTargetFit[];
 };
 export type CheckoutBudget = { amount: string; currency: string };
@@ -75,7 +75,8 @@ function isNutritionFit(value: unknown): value is PlanDayNutritionFit[] {
       isString(target.lower) && isString(target.upper) && isString(target.status) && isString(target.reason) && isString(target.provenance) && isString(target.enforcement)) &&
     isOptionalFields(day, { search: (search) => isRecord(search) &&
       (search.outcome === "timed_out" || search.outcome === "bounded" || search.outcome === "infeasible") &&
-      isNumber(search.choiceLimit) && isNumber(search.beamWidth) && isNumber(search.seconds) }));
+      isNumber(search.choiceLimit) && isNumber(search.beamWidth) && isNumber(search.seconds) &&
+      isOptionalFields(search, { solverVersion: isString }) }));
 }
 
 function isPrepWorkload(value: unknown): value is PrepWorkload {
@@ -344,11 +345,12 @@ export async function undoPlanSwap(input: { workspaceId: string; undoId: string;
   return { revision: response.revision };
 }
 
-export type ShoppingPickup = { id: string; amount: string; unit: string; stockCompatible: boolean };
+export type ShoppingPickup = { id: string; amount: string; unit: string; stockCompatible: boolean; plannedNeed?: string; plannedUnit?: string };
 export type ShoppingAddedQuantity = { lineKey: string; label: string; amount: string; unit: string };
+export type ShoppingDemandChange = { lineKey: string; label: string; kind: "added" | "increased" | "decreased" | "removed"; beforeNeed: string; afterNeed: string; changeAmount: string; unit: string };
 export type ShoppingMealAllocation = PrepSlot & { quantity: string };
 export type ShoppingPreparation = { recipeId: string; recipeRevision: bigint; recipeName: string; prepQuantity: string; source: ShoppingMealAllocation; leftovers: ShoppingMealAllocation[] };
-export type ShoppingLine = { key: string; label: string; need: string; stock: string; availableStock?: string; missing: string; packageCount: string; price: string; portionCost?: string; checkoutTotal?: string; actualSpend?: string; sourceRecipeIds: string[]; checked: boolean; haveThis: boolean; actualQuantity: string; actualUnit: string; actualPrice: string; purchaseOmitted: boolean; manual?: boolean; aisle?: string; manualFulfilled?: string; manualRemoved?: boolean; pickup?: ShoppingPickup; pickupAmount?: string; pickupUnit?: string; remainingToPickUp?: string };
+export type ShoppingLine = { key: string; label: string; need: string; stock: string; availableStock?: string; missing: string; packageCount: string; price: string; portionCost?: string; checkoutTotal?: string; actualSpend?: string; sourceRecipeIds: string[]; checked: boolean; haveThis: boolean; actualQuantity: string; actualUnit: string; actualPrice: string; purchaseOmitted: boolean; pickupMismatch?: boolean; manual?: boolean; aisle?: string; manualFulfilled?: string; manualRemoved?: boolean; pickup?: ShoppingPickup; pickupAmount?: string; pickupUnit?: string; remainingToPickUp?: string };
 
 export type ShoppingPurchaseActual = { lineKey: string; itemId: string; amount: string; unit: string; price: string; omitted: boolean; label?: string; pickupId?: string; purchaseOnly?: boolean };
 export type ShoppingPurchaseReview = { reviewId: string; createdAt: string; lines: ShoppingPurchaseActual[]; recoveryAvailable: boolean; recoveredAt?: string; replacementReviewId?: string };
@@ -360,12 +362,16 @@ export type ShoppingPurchaseCorrectionPreview = {
 };
 
 export type ShoppingActualSpend = Pick<NonNullable<GetShoppingPreviewResponse["actualSpend"]>, "knownAmount" | "pricedLines" | "totalLines">;
-type ShoppingPreview = { revision: bigint; lines: ShoppingLine[]; actualSpend?: ShoppingActualSpend; latestPurchaseReview?: ShoppingPurchaseReview; purchaseLookup?: { receipt?: ShoppingPurchaseReview }; aisleOrder: string[]; manualHistory: ShoppingLine[]; addedQuantities?: ShoppingAddedQuantity[]; preparations?: ShoppingPreparation[] };
+type ShoppingPreview = { revision: bigint; lines: ShoppingLine[]; actualSpend?: ShoppingActualSpend; latestPurchaseReview?: ShoppingPurchaseReview; purchaseLookup?: { receipt?: ShoppingPurchaseReview }; aisleOrder: string[]; manualHistory: ShoppingLine[]; addedQuantities?: ShoppingAddedQuantity[]; demandChanges?: ShoppingDemandChange[]; preparations?: ShoppingPreparation[] };
 
 // Previously generated or retained response objects may lack the newer arrays.
-function decodeShoppingProjection({ addedQuantities, preparations }: Partial<Pick<GetShoppingPreviewResponse, "addedQuantities" | "preparations">>) {
+function decodeShoppingProjection({ addedQuantities, demandChanges, preparations }: Partial<Pick<GetShoppingPreviewResponse, "addedQuantities" | "demandChanges" | "preparations">>) {
   return {
     addedQuantities: (addedQuantities ?? []).map(({ lineKey, label, amount, unit }) => ({ lineKey, label, amount, unit })),
+    demandChanges: (demandChanges ?? []).flatMap(({ lineKey, label, kind, beforeNeed, afterNeed, changeAmount, unit }) =>
+      ["added", "increased", "decreased", "removed"].includes(kind)
+        ? [{ lineKey, label, kind: kind as ShoppingDemandChange["kind"], beforeNeed, afterNeed, changeAmount, unit }]
+        : []),
     preparations: (preparations ?? []).flatMap(({ recipeId, recipeRevision, recipeName, prepQuantity, source, leftovers }) =>
       source ? [{ recipeId, recipeRevision, recipeName, prepQuantity, source, leftovers }] : []),
   };
@@ -382,10 +388,10 @@ export async function getShoppingPreview(input: { workspaceId: string; expectedR
     ...input, fromDate: input.fromDate ?? "", toDate: input.toDate ?? "",
     ...(input.fromDate && { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
   });
-  const mapLine = ({ key, label, need, stock, availableStock, missing, packageCount, price, portionCost, checkoutTotal, actualSpend, sourceRecipeIds, checked, haveThis,
+  const mapLine = ({ key, label, need, stock, availableStock, missing, packageCount, price, portionCost, checkoutTotal, actualSpend, sourceRecipeIds, checked, haveThis, pickupMismatch,
     actualQuantity, actualUnit, actualPrice, purchaseOmitted, manual, aisle, manualFulfilled, manualRemoved, pickup, pickupAmount, pickupUnit, remainingToPickUp }: ShoppingLine): ShoppingLine =>
     ({ key, label, need, stock, availableStock, missing, packageCount, price, portionCost: portionCost || "unknown", checkoutTotal: checkoutTotal || "unknown",
-      actualSpend: actualSpend || "unknown", sourceRecipeIds, checked, haveThis, actualQuantity, actualUnit, actualPrice, purchaseOmitted,
+      actualSpend: actualSpend || "unknown", sourceRecipeIds, checked, haveThis, pickupMismatch, actualQuantity, actualUnit, actualPrice, purchaseOmitted,
       manual, aisle, manualFulfilled, manualRemoved, pickup, pickupAmount, pickupUnit, remainingToPickUp });
   const mapReceipt = (receipt: WirePurchaseReview): ShoppingPurchaseReview => ({
     reviewId: receipt.reviewId, createdAt: receipt.createdAt, recoveryAvailable: receipt.recoveryAvailable,
@@ -528,8 +534,9 @@ function isShoppingLine(value: unknown): value is Partial<ShoppingLine> {
     packageCount: isString, price: isString, sourceRecipeIds: isStringArray, checked: isBoolean, haveThis: isBoolean, actualQuantity: isString,
     actualUnit: isString, actualPrice: isString, purchaseOmitted: isBoolean,
       availableStock: isString, portionCost: isString, checkoutTotal: isString, actualSpend: isString, manual: isBoolean,
-      aisle: isString, manualFulfilled: isString, manualRemoved: isBoolean, pickup: (pickup) => isRecord(pickup) &&
-        isString(pickup.id) && isString(pickup.amount) && isString(pickup.unit) && isBoolean(pickup.stockCompatible),
+      aisle: isString, manualFulfilled: isString, manualRemoved: isBoolean, pickupMismatch: isBoolean, pickup: (pickup) => isRecord(pickup) &&
+        isString(pickup.id) && isString(pickup.amount) && isString(pickup.unit) && isBoolean(pickup.stockCompatible) &&
+        isOptionalFields(pickup, { plannedNeed: isString, plannedUnit: isString }),
       pickupAmount: isString, pickupUnit: isString, remainingToPickUp: isString,
     });
 }

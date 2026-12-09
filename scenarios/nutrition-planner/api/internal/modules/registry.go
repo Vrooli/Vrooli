@@ -96,6 +96,9 @@ func InitializeDatabase(ctx context.Context, db apidb.SQLTxExecutor) error {
 	if err := starter.ReconcileMealSlots(ctx, db); err != nil {
 		return fmt.Errorf("reconcile starter recipe slots: %w", err)
 	}
+	if err := starter.ReconcileNutrientEvidence(ctx, db); err != nil {
+		return fmt.Errorf("reconcile starter nutrient evidence: %w", err)
+	}
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("begin native schema version update: %w", err)

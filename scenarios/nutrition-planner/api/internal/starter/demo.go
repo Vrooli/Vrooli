@@ -53,7 +53,7 @@ func EnsureDemoDataset(ctx context.Context, db database.SQLTxExecutor, clock sch
 		return false, err
 	}
 	if _, err := profile.NewSQLiteRepository(tx, clock).Apply(ctx, profile.ApplyInput{
-		WorkspaceID: workspaceID, Preset: "everything", Appliances: []string{"stove", "oven"},
+		WorkspaceID: workspaceID, Preset: "vegan", Appliances: []string{"stove", "oven"},
 	}); err != nil {
 		return false, err
 	}
@@ -81,12 +81,12 @@ func installDemoPlan(ctx context.Context, tx *sql.Tx, workspaceID string, today,
 	}
 	weeklyDinners := []menuItem{
 		{chili, "Cook once tonight. Two later lunches use this batch.", -1},
-		{salmon, "Oven salmon and broccoli with warm brown rice.", -1},
+		{chickpeas, "A bright lemon chickpea salad for an easy dinner.", -1},
 		{tofu, "Use the rest of the cooked rice in a crisp tofu bowl.", -1},
-		{salmon, "Revisit the sheet-pan method with fresh salmon.", -1},
+		{chickpeas, "Lemon chickpea salad with a make-ahead dressing.", -1},
 		{chili, "A freezer-friendly choice for the last weekday.", -1},
 		{tofu, "An easy stovetop dinner with vegetables.", -1},
-		{salmon, "Finish the week with a sheet-pan meal.", -1},
+		{chickpeas, "Finish the week with a bright chickpea salad.", -1},
 	}
 	weeklyLunches := []menuItem{
 		{chickpeas, "Cold assembly keeps lunch simple.", -1},
@@ -107,10 +107,7 @@ func installDemoPlan(ctx context.Context, tx *sql.Tx, workspaceID string, today,
 	}
 	for day := range weeklyDinners {
 		date := today.AddDate(0, 0, day).Format(time.DateOnly)
-		breakfast := menuItem{yogurt, "A quick breakfast with apple, walnuts, and Greek yogurt.", -1}
-		if day%2 != 0 {
-			breakfast = menuItem{oats, "Make breakfast the previous evening.", -1}
-		}
+		breakfast := menuItem{oats, "Make breakfast the previous evening with oats and soy milk.", -1}
 		for _, entry := range []struct {
 			slot string
 			menuItem
@@ -139,7 +136,7 @@ func installDemoStock(ctx context.Context, tx *sql.Tx, workspaceID string, now t
 	for _, item := range []struct {
 		id, storage string
 		grams       int64
-	}{{"oats", "pantry", 440}, {"olive-oil", "pantry", 160}, {"kidney-beans", "pantry", 480}, {"brown-rice", "fridge", 310}, {"greek-yogurt", "fridge", 450}, {"walnuts", "pantry", 140}, {"salmon", "freezer", 170}} {
+	}{{"oats", "pantry", 440}, {"olive-oil", "pantry", 160}, {"kidney-beans", "pantry", 480}, {"brown-rice", "fridge", 310}, {"soy-milk", "fridge", 450}, {"walnuts", "pantry", 140}, {"tofu", "fridge", 170}} {
 		event := inventory.Event{
 			ID: "demo-stock-" + item.id, Kind: inventory.Purchase, ItemID: item.id,
 			Amount: decimalx.KnownInt(item.grams), Unit: "g", Storage: item.storage,
@@ -181,7 +178,7 @@ func installDemoNutrition(ctx context.Context, tx *sql.Tx, clock schedule.Clock,
 	}
 	return nutrition.NewMealIntakeRepository(tx).Set(ctx, workspaceID, 1, nutrition.MealIntake{
 		Date: today.Format(time.DateOnly), SlotName: "breakfast",
-		RecipeID: starterRecipeID(workspaceID, yogurt), RecipeRevision: 1,
+		RecipeID: starterRecipeID(workspaceID, oats), RecipeRevision: 1,
 		Quantity: decimalx.KnownInt(1), RemainingQuantity: decimalx.KnownInt(0),
 	})
 }

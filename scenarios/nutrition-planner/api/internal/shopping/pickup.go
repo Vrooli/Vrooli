@@ -32,25 +32,30 @@ type Pickup struct {
 	Amount          string `json:"amount"`
 	Unit            string `json:"unit"`
 	StockCompatible bool   `json:"stockCompatible,omitempty"`
+	PlannedNeed     string `json:"plannedNeed,omitempty"`
+	PlannedUnit     string `json:"plannedUnit,omitempty"`
 	Status          string `json:"status"`
 }
 
 const pickupColumns = "pickup_id,line_key,item_id,label,amount,unit,stock_compatible,status"
+const pickupSelect = `SELECT p.pickup_id,p.line_key,p.item_id,p.label,p.amount,p.unit,p.stock_compatible,p.status,
+	COALESCE(n.planned_need,''),COALESCE(n.unit,'') FROM shopping_pickups p
+	LEFT JOIN shopping_pickup_need_snapshots n USING(workspace_id,pickup_id)`
 
 type pickupScanner interface{ Scan(...any) error }
 
 func scanPickup(row pickupScanner) (Pickup, error) {
 	var p Pickup
-	err := row.Scan(&p.ID, &p.Key, &p.ItemID, &p.Label, &p.Amount, &p.Unit, &p.StockCompatible, &p.Status)
+	err := row.Scan(&p.ID, &p.Key, &p.ItemID, &p.Label, &p.Amount, &p.Unit, &p.StockCompatible, &p.Status, &p.PlannedNeed, &p.PlannedUnit)
 	return p, err
 }
 
 func readPickups(ctx context.Context, db shoppingQuery, workspaceID string, pendingOnly bool) ([]Pickup, error) {
-	query := "SELECT " + pickupColumns + " FROM shopping_pickups WHERE workspace_id=?"
+	query := pickupSelect + " WHERE p.workspace_id=?"
 	if pendingOnly {
-		query += " AND status='pending'"
+		query += " AND p.status='pending'"
 	}
-	rows, err := db.QueryContext(ctx, query+" ORDER BY pickup_id", workspaceID)
+	rows, err := db.QueryContext(ctx, query+" ORDER BY p.pickup_id", workspaceID)
 	if err != nil {
 		return nil, err
 	}
@@ -102,7 +107,7 @@ func (r *sqliteRepository) setPickup(ctx context.Context, workspaceID, expected 
 	}
 	defer tx.Rollback()
 
-	prior, err := scanPickup(tx.QueryRowContext(ctx, "SELECT "+pickupColumns+" FROM shopping_pickups WHERE workspace_id=? AND pickup_id=?", workspaceID, input.ID))
+	prior, err := scanPickup(tx.QueryRowContext(ctx, pickupSelect+" WHERE p.workspace_id=? AND p.pickup_id=?", workspaceID, input.ID))
 	if err == nil {
 		if prior.Key != input.Key || (prior.Status != pickupPending && prior.Status != pickupCleared) ||
 			(!amount.IsZero() && convertPickupAmount(amount, input.Unit, prior.Unit).String() != prior.Amount) ||
@@ -130,7 +135,7 @@ func (r *sqliteRepository) setPickup(ctx context.Context, workspaceID, expected 
 			return nil, err
 		}
 	}
-	current, err := scanPickup(tx.QueryRowContext(ctx, "SELECT "+pickupColumns+" FROM shopping_pickups WHERE workspace_id=? AND line_key=? AND status='pending'", workspaceID, input.Key))
+	current, err := scanPickup(tx.QueryRowContext(ctx, pickupSelect+" WHERE p.workspace_id=? AND p.line_key=? AND p.status='pending'", workspaceID, input.Key))
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
 	}
@@ -159,6 +164,10 @@ func (r *sqliteRepository) setPickup(ctx context.Context, workspaceID, expected 
 	}
 	input.Amount = amount.String()
 	input.Status = pickupPending
+	input.PlannedNeed, input.PlannedUnit = "", ""
+	if !evidence.Amount.IsUnknown() && evidence.Unit != "" && !amount.IsZero() {
+		input.PlannedNeed, input.PlannedUnit = evidence.Amount.String(), evidence.Unit
+	}
 	if amount.IsZero() {
 		input.Status = pickupCleared
 		input.Unit = current.Unit
@@ -214,6 +223,14 @@ func pickupInput(input Pickup) (decimalx.Decimal, error) {
 func insertPickup(ctx context.Context, tx *sql.Tx, workspaceID string, p Pickup) error {
 	_, err := tx.ExecContext(ctx, "INSERT INTO shopping_pickups(workspace_id,"+pickupColumns+") VALUES(?,?,?,?,?,?,?,?,?)",
 		workspaceID, p.ID, p.Key, p.ItemID, p.Label, p.Amount, p.Unit, p.StockCompatible, p.Status)
+	if err != nil {
+		return err
+	}
+	if p.PlannedNeed == "" || p.PlannedUnit == "" {
+		return nil
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO shopping_pickup_need_snapshots(workspace_id,pickup_id,planned_need,unit) VALUES(?,?,?,?)`,
+		workspaceID, p.ID, p.PlannedNeed, p.PlannedUnit)
 	return err
 }
 
@@ -228,9 +245,18 @@ func convertPickupAmount(amount decimalx.Decimal, from, to string) decimalx.Deci
 // still unpicked. The absence of compatible quantity evidence remains explicit.
 func (line *Line) ApplyPickup(p *Pickup) {
 	line.Pickup = p
+	line.PickupMismatch = false
 	line.RemainingToPickUp = line.Missing
 	if p == nil {
 		return
+	}
+	if p.PlannedNeed != "" && p.PlannedUnit != "" && !line.Amount.IsUnknown() && line.Unit != "" {
+		parsedNeed, parseErr := decimalx.Parse(p.PlannedNeed)
+		plannedNeed := convertPickupAmount(parsedNeed, p.PlannedUnit, line.Unit)
+		if parseErr == nil && !plannedNeed.IsUnknown() {
+			equal, err := decimalx.Compare(plannedNeed, line.Amount)
+			line.PickupMismatch = err == nil && equal != 0
+		}
 	}
 	line.Checked = true
 	amount, _ := decimalx.Parse(p.Amount)
@@ -265,7 +291,7 @@ func claimPickups(ctx context.Context, tx *sql.Tx, workspaceID string, lines []P
 			}
 			continue
 		}
-		pickup, err := scanPickup(tx.QueryRowContext(ctx, "SELECT "+pickupColumns+" FROM shopping_pickups WHERE workspace_id=? AND pickup_id=?", workspaceID, line.PickupID))
+		pickup, err := scanPickup(tx.QueryRowContext(ctx, pickupSelect+" WHERE p.workspace_id=? AND p.pickup_id=?", workspaceID, line.PickupID))
 		if errors.Is(err, sql.ErrNoRows) || (err == nil && (pickup.Status != pickupPending || pickup.Key != line.Key || pickup.ItemID != line.ItemID || pickup.Amount != line.Amount.String() || pickup.Unit != line.Unit)) {
 			return ErrPickupChanged
 		}
@@ -296,6 +322,9 @@ func claimPickups(ctx context.Context, tx *sql.Tx, workspaceID string, lines []P
 }
 
 func RestorePickups(ctx context.Context, tx *sql.Tx, workspaceID string, pickups []Pickup) error {
+	if _, err := tx.ExecContext(ctx, "DELETE FROM shopping_pickup_need_snapshots WHERE workspace_id=?", workspaceID); err != nil {
+		return err
+	}
 	if _, err := tx.ExecContext(ctx, "DELETE FROM shopping_pickups WHERE workspace_id=?", workspaceID); err != nil {
 		return err
 	}
@@ -312,6 +341,19 @@ func ValidatePortablePickups(state PersistedState) error {
 	pending := make(map[string]bool)
 	for _, p := range state.Pickups {
 		amount, err := pickupInput(p)
+		if p.PlannedNeed == "" && p.PlannedUnit != "" {
+			err = errors.New("planned need snapshot has no amount")
+		}
+		if p.PlannedNeed != "" {
+			snapshotAmount, snapshotErr := decimalx.Parse(p.PlannedNeed)
+			compare, compareErr := decimalx.Compare(snapshotAmount, decimalx.KnownInt(0))
+			if snapshotErr == nil && (compareErr != nil || compare < 0 || !validItemText(p.PlannedUnit, 24)) {
+				snapshotErr = errors.New("planned need snapshot has no unit")
+			}
+			if snapshotErr != nil {
+				err = snapshotErr
+			}
+		}
 		if err != nil || p.ItemID == "" || p.Unit == "" || seen[p.ID].ID != "" ||
 			(p.Status != pickupPending && p.Status != pickupSuperseded && p.Status != pickupCleared && p.Status != pickupClaimed) ||
 			(p.Status == pickupCleared) != amount.IsZero() || (p.Status == pickupPending && pending[p.Key]) {

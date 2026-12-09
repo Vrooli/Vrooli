@@ -6,11 +6,16 @@ import (
 	"strings"
 	"time"
 
+	"nutrition-planner/internal/decimalx"
 	"nutrition-planner/internal/nutrition"
 	internal "nutrition-planner/internal/planning"
+	"nutrition-planner/internal/profile"
+	"nutrition-planner/internal/recipe"
 )
 
-func generationTargetChoices(draft internal.Draft, candidates []internal.Candidate, revisions map[string]int64, history map[internal.MealSlotKey]bool, priorities internal.ObjectivePriorities) (map[int][]nutrition.PlanMealChoice, error) {
+const nutritionPortionScale = "1.25"
+
+func generationTargetChoices(draft internal.Draft, candidates []internal.Candidate, revisions map[string]int64, prepared map[internal.RecipeVersion]internal.PrepRecipe, devices []profile.KitchenDevice, history map[internal.MealSlotKey]bool, priorities internal.ObjectivePriorities) (map[int][]nutrition.PlanMealChoice, error) {
 	eligible := make([]internal.Candidate, 0, len(candidates))
 	for _, candidate := range candidates {
 		if !candidate.NotSuggested {
@@ -31,6 +36,7 @@ func generationTargetChoices(draft internal.Draft, candidates []internal.Candida
 			continue
 		}
 		weights := priorities.For(meal.Key())
+		repeatPenalty := weights.RepeatPenalty()
 		ranked, ok := rankings[weights]
 		if !ok {
 			var err error
@@ -41,14 +47,24 @@ func generationTargetChoices(draft internal.Draft, candidates []internal.Candida
 			rankings[weights] = ranked
 		}
 		var original nutrition.PlanMealChoice
+		var originalPortion *nutrition.PlanMealChoice
 		alternatives := make([]nutrition.PlanMealChoice, 0, nutrition.PlanChoicesPerSlot)
+		recipeChoices := 1 // Reserve one recipe slot for the generated selection.
 		for _, item := range ranked {
 			candidate := item.Candidate
+			preparedRecipe, hasPreparedRecipe := prepared[internal.RecipeVersion{ID: candidate.ID, Revision: revisions[candidate.ID]}]
 			if candidate.ID == meal.RecipeID {
-				original = nutrition.PlanMealChoice{Meal: meal, Rank: item.Score}
+				original = nutrition.PlanMealChoice{Meal: meal, Rank: item.Score, RepeatPenalty: repeatPenalty}
+				if hasPreparedRecipe {
+					if scaled, ok := scaleNutritionPortion(meal, preparedRecipe, devices); ok {
+						scaled.Reason += " · Portion adjusted to fit nutrition targets"
+						choice := nutrition.PlanMealChoice{Meal: scaled, Rank: item.Score, RepeatPenalty: repeatPenalty}
+						originalPortion = &choice
+					}
+				}
 				continue
 			}
-			if len(alternatives) == nutrition.PlanChoicesPerSlot {
+			if recipeChoices >= nutrition.PlanChoicesPerSlot {
 				continue
 			}
 			fit := internal.AssessMealSlot(candidate.MealSlots, meal.SlotName)
@@ -64,16 +80,88 @@ func generationTargetChoices(draft internal.Draft, candidates []internal.Candida
 			if fit.Message != "" {
 				next.Reason = fit.Message + " " + next.Reason
 			}
+			recipeChoices++
 			if candidate.PreferenceRank == internal.RotationPreferenceRank {
 				next.Reason += " · Saved in your rotation"
 			}
-			alternatives = append(alternatives, nutrition.PlanMealChoice{Meal: next, Rank: item.Score})
+			alternatives = append(alternatives, nutrition.PlanMealChoice{Meal: next, Rank: item.Score, RepeatPenalty: repeatPenalty})
 		}
 		if original.Meal.RecipeID != "" && len(alternatives) != 0 {
+			// Keep the search menu the same size: the portion option replaces the
+			// lowest ranked recipe alternative instead of expanding the beam.
+			if originalPortion != nil {
+				alternatives[len(alternatives)-1] = *originalPortion
+			}
 			choices[index] = append([]nutrition.PlanMealChoice{original}, alternatives...)
 		}
 	}
 	return choices, nil
+}
+
+func scaleNutritionPortion(meal internal.Occurrence, prepared internal.PrepRecipe, devices []profile.KitchenDevice) (internal.Occurrence, bool) {
+	base, err := decimalx.Parse(meal.Quantity)
+	if meal.Quantity == "" {
+		base, err = decimalx.Parse("1")
+	}
+	if err != nil || base.IsUnknown() {
+		return internal.Occurrence{}, false
+	}
+	factor, err := decimalx.Parse(nutritionPortionScale)
+	if err != nil {
+		return internal.Occurrence{}, false
+	}
+	personal, err := decimalx.Mul(base, factor)
+	if err != nil || personal.IsUnknown() {
+		return internal.Occurrence{}, false
+	}
+	variant := meal
+	variant.Quantity = personal.String()
+	if meal.HouseholdQuantity != "" {
+		household, parseErr := decimalx.Parse(meal.HouseholdQuantity)
+		if parseErr != nil || household.IsUnknown() {
+			return internal.Occurrence{}, false
+		}
+		household, err = decimalx.Mul(household, factor)
+		if err != nil || household.IsUnknown() {
+			return internal.Occurrence{}, false
+		}
+		variant.HouseholdQuantity = household.String()
+	}
+
+	// Keep display scaling aligned with the portion editor's discrete-ingredient
+	// rules so generated choices remain cookable at the selected personal size.
+	yield, err := decimalx.Parse(prepared.Recipe.CanonicalYield)
+	if err != nil || yield.IsUnknown() {
+		return internal.Occurrence{}, false
+	}
+	var discrete []recipe.ScalableQuantity
+	for _, ingredient := range prepared.Recipe.Ingredients {
+		if !ingredient.Discrete {
+			continue
+		}
+		amount, amountErr := decimalx.Parse(ingredient.Amount)
+		if amountErr != nil || amount.IsUnknown() {
+			return internal.Occurrence{}, false
+		}
+		discrete = append(discrete, recipe.ScalableQuantity{ComponentID: ingredient.ID, Amount: amount, Unit: ingredient.Unit, Discrete: true})
+	}
+	if _, err := recipe.ScaleQuantities(discrete, yield, personal); err != nil {
+		return internal.Occurrence{}, false
+	}
+	if variant.HouseholdQuantity != "" {
+		household, _ := decimalx.Parse(variant.HouseholdQuantity)
+		if _, err := recipe.ScaleQuantities(discrete, yield, household); err != nil {
+			return internal.Occurrence{}, false
+		}
+	}
+
+	// The selected kitchen and an eligible method must be able to prepare the
+	// household amount in one run before the portion variant enters the search.
+	workload := internal.BuildPrepWorkload([]internal.Occurrence{variant}, map[internal.RecipeVersion]internal.PrepRecipe{variant.RecipeVersion(): prepared}, devices, variant.Date, variant.Date)
+	if len(workload.Days) != 1 || len(workload.Days[0].Meals) != 1 || workload.Days[0].Meals[0].Unknown != "" || workload.Days[0].Meals[0].MethodID == "" {
+		return internal.Occurrence{}, false
+	}
+	return variant, true
 }
 
 type staleNutritionTargets struct{}

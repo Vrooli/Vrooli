@@ -19,11 +19,12 @@ import (
 )
 
 const (
-	DemoWorkspaceID     = "nooch-demo"
-	DemoWorkspaceName   = "Nooch demo"
-	defaultWorkspaceID  = "nooch-daily"
-	DefaultWorkspaceID  = defaultWorkspaceID
-	starterRecipePrefix = "nooch-starter-"
+	DemoWorkspaceID            = "nooch-demo"
+	DemoWorkspaceName          = "Nooch demo"
+	defaultWorkspaceID         = "nooch-daily"
+	DefaultWorkspaceID         = defaultWorkspaceID
+	starterRecipePrefix        = "nooch-starter-"
+	foodEvidenceRevision int64 = 4
 )
 
 // Data is USDA FoodData Central SR Legacy values per 100 g. Blank cells
@@ -144,9 +145,16 @@ func foodRevisions(workspaceID string) (map[string]catalog.Revision, error) {
 		source := "https://fdc.nal.usda.gov/food-details/" + fdcID + "/nutrients"
 		id := "nooch-food-" + workspaceID + "-" + slug
 		item := catalog.Revision{
-			ID: id, Revision: 1, WorkspaceID: workspaceID, ConceptID: id,
+			ID: id, Revision: foodEvidenceRevision, WorkspaceID: workspaceID, ConceptID: id,
 			Name: fdcDescription, Preparation: fdcDescription, ServingQuantity: basis, ServingUnit: "g",
 			SourceType: "usda_fdc", SourceRef: source,
+		}
+		basisUnit, evidenceKind := "g", catalog.EvidenceSource
+		if slug == "silk-unsweet-soymilk" {
+			basisUnit, evidenceKind = "ml", catalog.EvidenceLabel
+			item.ServingUnit = basisUnit
+			item.SourceType = "manufacturer_label"
+			item.SourceRef = "https://www.silk.com/plant-based-products/soymilk/unsweet-soymilk"
 		}
 		for i, cell := range row[3:] {
 			if cell == "" {
@@ -161,8 +169,8 @@ func foodRevisions(workspaceID string) (map[string]catalog.Revision, error) {
 			}
 			column := columns[i]
 			item.Nutrients = append(item.Nutrients, catalog.NutrientValue{
-				NutrientID: column.id, Unit: column.unit, Amount: amount, Basis: basis, BasisUnit: "g",
-				Evidence: catalog.EvidenceSource, SourceRef: source,
+				NutrientID: column.id, Unit: column.unit, Amount: amount, Basis: basis, BasisUnit: basisUnit,
+				Evidence: evidenceKind, SourceRef: item.SourceRef,
 			})
 		}
 		out[slug] = item

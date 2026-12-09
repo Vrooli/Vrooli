@@ -31,7 +31,7 @@ var Endpoints = []module.EndpointDescriptor{
 	{ID: "planning_feedback_undo", Path: connect.PlanningServiceUndoFeedbackProcedure, Method: "POST", Summary: "Undo explicit meal feedback", Category: "feedback"},
 	{ID: "planning_meal_preference_record", Path: connect.PlanningServiceRecordMealPreferenceProcedure, Method: "POST", Summary: "Record an optional meal reason or an explicit preference", Category: "feedback"},
 	{ID: "planning_meal_preferences_get", Path: connect.PlanningServiceGetMealPreferencesProcedure, Method: "POST", Summary: "Inspect active meal preferences and rotation breaks", Category: "feedback"},
-	{ID: "planning_meal_preferences_update", Path: connect.PlanningServiceUpdateMealPreferencesProcedure, Method: "POST", Summary: "Configure the rotation break or reset learned preferences", Category: "feedback"},
+	{ID: "planning_meal_preferences_update", Path: connect.PlanningServiceUpdateMealPreferencesProcedure, Method: "POST", Summary: "Configure meal rotation and Quick meals preferences", Category: "feedback"},
 	{ID: "planning_swap_undo_preview", Path: connect.PlanningServicePreviewPlanUndoProcedure, Method: "POST", Summary: "Review the scoped effects of reversing a saved swap", Category: "planning"},
 	{ID: "planning_swap_undo", Path: connect.PlanningServiceUndoPlanSwapProcedure, Method: "POST", Summary: "Reverse a reviewed saved swap when affected evidence is unchanged", Category: "planning"},
 }

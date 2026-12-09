@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import {
   createTarget,
   listIntakes,
@@ -16,8 +16,13 @@ import {
   type RoutineTemplate,
 } from "../../api/routine";
 import { ensureWorkspace } from "../../api/workspace";
+import { getProfile } from "../../api/profile";
+import { ensureReferenceTargets } from "../onboarding/referenceTargets";
+import { parsePersonalNutritionProfile } from "../../lib/energyRequirement";
+import { readSetup } from "../onboarding/setupDraft";
 import { localDateString } from "../../lib/dates";
 import { strings } from "../../consts/strings";
+import { lowerTargetLabel } from "./targetLabels";
 import { useTranslation } from "../../i18n";
 import { CoverageTable, NutritionScopeTabs } from "./CoverageTable";
 import {
@@ -55,6 +60,7 @@ export function NutritionPage() {
   const [targets, setTargets] = useState<NutritionTarget[]>([]);
   const [workspaceId, setWorkspaceId] = useState("");
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  const [heightMissing, setHeightMissing] = useState(false);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [targetNutrient, setTargetNutrient] = useState<string>("protein");
@@ -86,13 +92,28 @@ export function NutritionPage() {
     let mounted = true;
     async function load() {
       const workspace = await ensureWorkspace();
-      const [loadedTargets, loadedIntakes, loadedRoutines] = await Promise.all([
+      let [loadedTargets, loadedIntakes, loadedRoutines, profile] = await Promise.all([
         listTargets(workspace.id),
         listIntakes(workspace.id),
         listRoutineTemplates(workspace.id),
+        getProfile(workspace.id),
       ]);
       if (!mounted) return;
       setWorkspaceId(workspace.id);
+      try {
+        const setup = profile?.draftJson ? JSON.parse(profile.draftJson) as { personalNutritionProfile?: { heightCm?: number | string } } : undefined;
+        const height = setup?.personalNutritionProfile?.heightCm;
+        setHeightMissing(!(typeof height === "number" && height > 0) && !(typeof height === "string" && Number(height) > 0));
+        if (profile) {
+          const personal = parsePersonalNutritionProfile(readSetup(profile).answers);
+          if (personal) {
+            await ensureReferenceTargets(workspace.id, personal);
+            loadedTargets = await listTargets(workspace.id);
+          }
+        }
+      } catch {
+        if (!profile?.draftJson) setHeightMissing(true);
+      }
       setTargets(loadedTargets);
       setIntakes(loadedIntakes);
       setRoutines(loadedRoutines);
@@ -229,6 +250,11 @@ export function NutritionPage() {
         </h1>
         <p className="mt-2 text-app-muted-foreground">{t(strings.nutritionPage.goalsDescription)}</p>
       </header>
+      {state === "ready" && heightMissing && <div role="status" className="rounded-lg border border-app-border bg-app-surface p-4">
+        <p className="font-medium">{t(strings.nutritionPage.heightMissing)}</p>
+        <p className="mt-1 text-sm text-app-muted-foreground">{t(strings.nutritionPage.heightMissingDescription)}</p>
+        <Link className="mt-2 inline-block text-sm font-medium underline" to="/setup">{t(strings.nutritionPage.completeProfile)}</Link>
+      </div>}
       {state === "loading" && (
         <p role="status" className="rounded border bg-app-surface p-5 text-app-muted-foreground">
           {t(strings.nutritionPage.loadingGoals)}
@@ -567,7 +593,7 @@ export function NutritionPage() {
                 <li key={`${target.id}:${target.revision}`} className="p-4">
                   <p className="font-medium text-app-foreground">{nutrientName(t, target.nutrientId)}</p>
                   <p className="mt-1 text-sm text-app-muted-foreground">
-                    {target.lower !== "unknown" && t(strings.nutritionPage.minimum, { amount: target.lower }) + " · "}
+                    {target.lower !== "unknown" && lowerTargetLabel(t, target) + " · "}
                     {target.upper !== "unknown" && t(strings.nutritionPage.maximum, { amount: target.upper }) + " · "}
                     {target.scope.replace(/_/g, " ")} · {target.enforcement}
                   </p>

@@ -184,3 +184,58 @@ func TestTargetSearchDistinguishesConfirmedExcessFromMissingEvidence(t *testing.
 		t.Fatalf("pruning early combinations must prevent a proof, got %q", outcome)
 	}
 }
+
+// [REQ:PLAN-001]
+func TestTargetSearchDoesNotAddVarietyWhenNoPenaltyIsConfigured(t *testing.T) {
+	target := Target{NutrientID: "protein", Lower: decimalx.KnownInt(30), Upper: decimalx.KnownInt(40), Enforcement: "required"}
+	makeChoice := func(id string, grams int64) targetChoice {
+		facts := []contributor{{label: id, values: map[string]measuredNutrient{
+			"protein": {unit: "g", amount: decimalx.KnownInt(grams), source: CoverageSource{Kind: string(catalog.EvidenceSource)}},
+		}}}
+		return targetChoice{
+			PlanMealChoice: PlanMealChoice{Meal: planning.Occurrence{RecipeID: id}, Rank: 0},
+			facts:          facts, vector: targetVector(facts, []Target{target}),
+		}
+	}
+	shared, alternate := makeChoice("tofu-main", 20), makeChoice("lentil-main", 15)
+	best, outcome := searchTargetDay(nil, [][]targetChoice{{shared, alternate}, {shared, alternate}}, []Target{target}, func() bool { return false })
+	if outcome != "" || len(best) != 2 || best[0].Meal.RecipeID != best[1].Meal.RecipeID {
+		t.Fatalf("zero variety weight should leave equal-quality recipe repetition unpenalized: choices=%+v outcome=%q", best, outcome)
+	}
+}
+
+func TestTargetSearchAppliesConfiguredVarietyPenaltyToRepeatedMeals(t *testing.T) {
+	target := Target{NutrientID: "protein", Lower: decimalx.KnownInt(30), Upper: decimalx.KnownInt(40), Enforcement: "required"}
+	makeChoice := func(id string, grams int64, rank float64) targetChoice {
+		facts := []contributor{{label: id, values: map[string]measuredNutrient{
+			"protein": {unit: "g", amount: decimalx.KnownInt(grams), source: CoverageSource{Kind: string(catalog.EvidenceSource)}},
+		}}}
+		return targetChoice{
+			PlanMealChoice: PlanMealChoice{Meal: planning.Occurrence{RecipeID: id}, Rank: rank, RepeatPenalty: 0.5},
+			facts:          facts, vector: targetVector(facts, []Target{target}),
+		}
+	}
+	quick, alternate := makeChoice("quick-main", 20, 0), makeChoice("alternate-main", 15, 0.2)
+	best, outcome := searchTargetDay(nil, [][]targetChoice{{quick, alternate}, {quick, alternate}}, []Target{target}, func() bool { return false })
+	if outcome != "" || len(best) != 2 || best[0].Meal.RecipeID == best[1].Meal.RecipeID {
+		t.Fatalf("configured variety penalty should outweigh this small objective gap while keeping the target: choices=%+v outcome=%q", best, outcome)
+	}
+}
+
+// [REQ:PLAN-001]
+func TestTargetSearchAccumulatesPenaltyForEveryPriorOccurrence(t *testing.T) {
+	state := targetSearchState{
+		choices: []targetChoice{
+			{PlanMealChoice: PlanMealChoice{Meal: planning.Occurrence{RecipeID: "same"}}},
+			{PlanMealChoice: PlanMealChoice{Meal: planning.Occurrence{RecipeID: "same"}}},
+		},
+		rank: targetSearchRank{},
+	}
+	choice := targetChoice{PlanMealChoice: PlanMealChoice{
+		Meal: planning.Occurrence{RecipeID: "same"}, Rank: 0.1, RepeatPenalty: 0.5,
+	}}
+	got := extendTargetState(state, choice, nil, false)
+	if got.rank.objective < 1.099999 || got.rank.objective > 1.100001 {
+		t.Fatalf("third use should include the penalty for both previous occurrences: rank=%+v", got.rank)
+	}
+}

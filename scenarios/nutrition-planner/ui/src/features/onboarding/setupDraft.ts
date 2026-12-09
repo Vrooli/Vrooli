@@ -12,12 +12,20 @@ export type SetupAnswers = {
   cost: number;
   effort: number;
   variety: number;
+  ageYears: string;
+  energySex: string;
+  heightCm: string;
+  weightKg: string;
+  activityLevel: string;
 };
 
-export const mealSlots = ["breakfast", "lunch", "dinner"] as const;
+export const mealSlots = ["breakfast", "lunch", "dinner", "snack"] as const;
 const defaults: SetupAnswers = {
-  preset: "everything", allergies: "", excludedGroups: [], appliances: [], cookware: [], mealSlots: [],
+  preset: "vegan", allergies: "", excludedGroups: [], appliances: [], cookware: [], mealSlots: ["breakfast", "lunch", "dinner"],
   householdServings: "1", cost: .34, effort: .33, variety: .33,
+  // Start with the operator-provided baseline. Height remains required because
+  // the NASEM energy estimate uses it and it has not been provided yet.
+  ageYears: "30", energySex: "male", heightCm: "", weightKg: "81.6", activityLevel: "active",
 };
 
 export type SetupDocument = Record<string, unknown>;
@@ -33,9 +41,10 @@ export function readSetup(profile?: Profile) {
   const legacy = !saved.setupCompleted && !saved.setupDraft && typeof saved.step === "number" ? saved : undefined;
   const storedDraft = isRecord(saved.setupDraft) ? saved.setupDraft : undefined;
   const candidate = storedDraft ?? legacy;
+  const personal = isRecord(saved.personalNutritionProfile) ? saved.personalNutritionProfile : undefined;
   const storedStep = candidate?.step;
   const step = typeof storedStep === "number" && Number.isInteger(storedStep) ? storedStep : 0;
-  const answers = activeAnswers(profile, saved.mealSlots);
+  const answers = activeAnswers(profile, saved.mealSlots, candidate ?? personal);
   // Older final-step drafts can be stale relative to the applied restrictions.
   // Preserve the active settings and recover the last slot selection there.
   const editable = legacy && step === 3 ? undefined : candidate;
@@ -56,12 +65,24 @@ export function readSetup(profile?: Profile) {
       cost: weight(editable?.cost, answers.cost),
       effort: weight(editable?.effort, answers.effort),
       variety: weight(editable?.variety, answers.variety),
+      ageYears: stringValue(editable?.ageYears) || answers.ageYears,
+      energySex: stringValue(editable?.energySex) || answers.energySex,
+      heightCm: stringValue(editable?.heightCm) || answers.heightCm,
+      weightKg: stringValue(editable?.weightKg) || answers.weightKg,
+      activityLevel: stringValue(editable?.activityLevel) || answers.activityLevel,
     },
   };
 }
 
-export function activeAnswers(profile?: Profile, storedSlots?: unknown): SetupAnswers {
-  if (!profile) return defaults;
+export function activeAnswers(profile?: Profile, storedSlots?: unknown, personal?: Record<string, unknown>): SetupAnswers {
+  if (!profile) return {
+    ...defaults,
+    ageYears: stringValue(personal?.ageYears) || defaults.ageYears,
+    energySex: stringValue(personal?.energySex ?? personal?.sex) || defaults.energySex,
+    heightCm: stringValue(personal?.heightCm) || defaults.heightCm,
+    weightKg: stringValue(personal?.weightKg) || defaults.weightKg,
+    activityLevel: stringValue(personal?.activityLevel) || defaults.activityLevel,
+  };
   return {
     preset: profile.preset || defaults.preset,
     allergies: profile.allergies.join(", "),
@@ -73,7 +94,16 @@ export function activeAnswers(profile?: Profile, storedSlots?: unknown): SetupAn
     cost: profile.costWeight,
     effort: profile.effortWeight,
     variety: profile.varietyWeight,
+    ageYears: stringValue(personal?.ageYears),
+    energySex: stringValue(personal?.sex),
+    heightCm: stringValue(personal?.heightCm),
+    weightKg: stringValue(personal?.weightKg),
+    activityLevel: stringValue(personal?.activityLevel),
   };
+}
+
+function stringValue(value: unknown) {
+  return typeof value === "string" || typeof value === "number" ? String(value) : "";
 }
 
 function selectedSlots(value: unknown): string[] {

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/vrooli/api-core/schedule"
@@ -24,8 +25,8 @@ func TestPresetExpansionKeepsRestrictionsSeparate(t *testing.T) {
 			t.Fatalf("missing rule %q in %#v", want, rules)
 		}
 	}
-	if got := ExpandPreset("unknown"); len(got) != 0 {
-		t.Fatalf("unknown preset should fall back to everything, got %#v", got)
+	if got, want := ExpandPreset("unknown"), ExpandPreset("vegan"); !slices.Equal(got, want) {
+		t.Fatalf("unknown preset should fall back to the vegan default: got %#v, want %#v", got, want)
 	}
 }
 
@@ -47,7 +48,7 @@ func TestDraftIsSeparateUntilApply(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.DraftJSON == "" || p.Preset != "everything" {
+	if p.DraftJSON == "" || p.Preset != DefaultPreset {
 		t.Fatalf("draft mutated active profile: %#v", p)
 	}
 	expected := p.Revision
@@ -104,12 +105,12 @@ func TestGetMissingProfileReturnsDomainErrorAndApplyCreatesFirstProfile(t *testi
 		}
 	}
 
-	created, err := repo.Apply(ctx, ApplyInput{WorkspaceID: "empty-workspace", Preset: "everything", CostWeight: .34, EffortWeight: .33, VarietyWeight: .33})
+	created, err := repo.Apply(ctx, ApplyInput{WorkspaceID: "empty-workspace", CostWeight: .34, EffortWeight: .33, VarietyWeight: .33})
 	if err != nil {
 		t.Fatalf("Apply should initialize the first profile after domain not-found: %v", err)
 	}
 	loaded, err := repo.Get(ctx, "empty-workspace")
-	if err != nil || loaded.Revision != created.Revision || loaded.Preset != "everything" {
+	if err != nil || loaded.Revision != created.Revision || loaded.Preset != DefaultPreset || !slices.Equal(loaded.ActiveRules, ExpandPreset("vegan")) {
 		t.Fatalf("first profile did not round-trip: created=%#v loaded=%#v err=%v", created, loaded, err)
 	}
 }

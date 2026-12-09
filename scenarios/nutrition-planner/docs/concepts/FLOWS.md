@@ -4,11 +4,16 @@ This document is the canonical workflow and state-transition map for the scenari
 when behavior depends on ordered states, retries, cancellation, stale completion,
 background jobs, offline replay, or mutually exclusive UI modes.
 
-**Current status.** No journey below runs end to end today: every workspace RPC returns
-`401 unauthenticated` in the local runtime (B1 in
-[`../internal/REDESIGN_PLAN.md` §3.2](../internal/REDESIGN_PLAN.md#32-blocking-defects-fix-first-in-d0)).
-The journeys and state machines are **documented intent** at maturity level 1: no
-`*.flow.json` contract, generated model, or replay test exists yet.
+**Status and evidence.** The paragraph below was true only for the 2026-09-22
+baseline audit. It is retained in the [redesign plan](../internal/REDESIGN_PLAN.md)
+as historical evidence and must not be used to describe the current runtime. Since
+then, the scenario has implemented and exercised persisted planning, shopping,
+cooking, transfer, and recovery paths; the dated run receipts and their exact scope
+are recorded in the [progress log](../internal/PROGRESS.md). For current acceptance,
+use that log and the active release-acceptance table there. The `Validation` column
+below records the intended flow-contract maturity from the original model; it is
+not a claim that a flow contract or the full user journey has passed. A phase or
+focused case only proves the behavior in its receipt.
 
 
 Use this document to answer:

@@ -37,7 +37,7 @@ it("distinguishes deadline, exhausted search, and missing day evidence in draft 
     unresolved: [], lower: "30", upper: "unknown", status: "fail",
     reason: "complete total is below the lower bound", provenance: "User-entered target", enforcement: "required",
   };
-  const limits = { choiceLimit: 20, beamWidth: 24, seconds: 2 };
+  const limits = { solverVersion: "beam-search-v1", choiceLimit: 20, beamWidth: 24, seconds: 2 };
   const days: PlanDayNutritionFit[] = [
     { date: "2026-12-01", status: "required_conflict", searchLimited: true, search: { ...limits, outcome: "timed_out" }, targets: [target] },
     { date: "2026-12-02", status: "required_conflict", searchLimited: false, search: { ...limits, outcome: "infeasible" }, targets: [target] },
@@ -71,7 +71,7 @@ it("keeps absent totals, unrestricted bounds, advisory targets, and limited sear
   rerender(<PlanNutritionReview days={[
     {
       date: "2026-12-01", status: "historical", searchLimited: false,
-      search: { choiceLimit: 10, beamWidth: 8, seconds: 1, outcome: "bounded" },
+      search: { solverVersion: "beam-search-v1", choiceLimit: 10, beamWidth: 8, seconds: 1, outcome: "bounded" },
       targets: [{ nutrientId: "selenium", unit: "ug", known: "unknown", complete: true,
         unresolved: [], lower: "unknown", upper: "unknown", status: "unknown", reason: "No target is configured",
         provenance: "User-entered target", enforcement: "advisory" }],

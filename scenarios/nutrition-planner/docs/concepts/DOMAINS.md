@@ -459,9 +459,14 @@ These are important but must not become product domains:
 - `api/internal/decimalx/`, `api/internal/money/`, `api/internal/units/` — arithmetic
   substrate.
 - `api/internal/testutil/` — cross-domain test harnesses.
+- `api/meal_journey_test.go` — mounted end-to-end journey across planning, shopping,
+  cooking, nutrition, and portability; it is validation evidence for several domains,
+  not a product domain.
 - `api/internal/capabilities/` — template remnant advertising `audio-tools`; remove.
 - `packages/proto/` — generated wire contracts.
 - `ui/src/components/`, `ui/src/test-utils/` — shared UI primitives and test support.
+- `ui/src/lib/useDialogFocusTrap.test.tsx` — cross-surface keyboard interaction test for
+  the shared dialog-focus hook.
 
 If one of these starts using product vocabulary, split the product piece into an owning
 domain.

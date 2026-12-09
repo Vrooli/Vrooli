@@ -4,9 +4,43 @@ Nooch is a single-person local app. Meal data and user-generated artwork belong 
 
 ## Meal data and nutrition evidence
 
-Six curated starter meals are authored in `api/internal/starter/recipes.go`. Ingredient quantities and methods are human-authored recipe content. Ingredient nutrient profiles are checked-in USDA FoodData Central SR Legacy records in `api/internal/starter/foods.csv`, expressed per 100 g and loaded as catalog revisions with their FDC IDs and source URLs. Blank source fields remain unknown. Recipe totals are estimates derived from the selected ingredient records and recipe quantities; they are not laboratory analysis or a claim that cooked yield and brand variation are exact.
+Twenty-four curated starter meals are authored in `api/internal/starter/recipes.go`, twenty-two with the `plant` group. Ingredient quantities and methods are human-authored recipe content. Ingredient nutrient profiles are checked-in USDA FoodData Central records in `api/internal/starter/foods.csv`, expressed per 100 g and loaded as catalog revisions with their FDC IDs and source URLs. Niacin equivalents are derived only when both USDA preformed niacin and tryptophan are reported, using 1 mg niacin equivalent per 1 mg niacin or 60 mg tryptophan per NIH ODS/Food and Nutrition Board convention. One product-specific Silk Unsweet Soymilk record is expressed per 100 ml and sourced from the manufacturer's current nutrition label. Blank source fields remain unknown. Recipe totals are estimates derived from the selected ingredient records and recipe quantities; they are not laboratory analysis or a claim that cooked yield and brand variation are exact.
+
+The source table retains USDA SR Legacy values for phosphorus, zinc, selenium,
+copper, manganese, vitamins E and K, thiamin, riboflavin, niacin,
+tryptophan-derived niacin equivalents, vitamin B6, choline, and the
+ALA/EPA/DHA/linoleic fatty acids when reported. USDA SR Legacy does not report
+iodine for the 46 pinned USDA foods; those cells stay blank. The Silk product
+row includes iodine from the current manufacturer label, but niacin-equivalent
+values remain unknown for that product. That product row is specific to Silk Unsweet Soymilk;
+its nutrient totals must not be reused for other brands or older cartons.
+The ALA identity is FDC nutrient 1404; FDC
+1278 is EPA and must not be used for ALA. Data source: [USDA FoodData Central
+download datasets](https://fdc.nal.usda.gov/download-datasets/).
+
+USDA SR Legacy FDC 170562 (`Seeds, sunflower seed kernels, dried`) supplies
+the measured sunflower-seed topping in the no-cook starter rotation. The
+record reports 584 kcal, 20.78 g protein, 35.17 mg alpha-tocopherol, and
+55.1 mg choline per 100 g. Each two-serving starter uses 30 g total (15 g per
+serving); nutrient amounts are calculated from that record, with unreported
+iodine remaining unknown. The recipe specifies plain, unsalted kernels; the
+USDA record reports 9 mg sodium per 100 g.
+
+Silk label values are normalized from the manufacturer's stated 240 ml serving
+to a 100 ml basis and retain the product page as source evidence. The page
+reports 8 g protein, 470 mg calcium, 3 µg vitamin D, 2.4 µg vitamin B12, and
+15 µg iodine per cup. Check the package before shopping because product
+formulations can change: [Silk Unsweet Soymilk nutrition label](https://www.silk.com/plant-based-products/soymilk/unsweet-soymilk).
+
+Adult reference targets use the National Academies' Dietary Reference Intake
+tables and NIH Office of Dietary Supplements fact sheets. Adequate Intakes are
+labelled as such in provenance; they are not presented as Estimated Average
+Requirements. The daily targets are planning references for generally healthy
+adults, not individualized medical prescriptions.
 
 Starter meals and their nutritional source records are separate: a recipe revision points to catalog revisions, so a later food correction does not silently rewrite an older recipe. User-authored meal revisions and their ingredient evidence are durable SQLite data.
+
+Bundled starter allergen evidence covers the product's common restriction keys against the listed recipe ingredients, including the legacy singular `peanut` key and the current `peanuts` key. Absence is emitted only for food IDs in the explicit mapping registry; an unmapped food yields unknown evidence, and ambiguous generic miso leaves wheat/gluten unresolved. `declared-absent-within-scope` does not establish a packaged product's label, manufacturing conditions, or cross-contact status; the recipe notes direct users to check those details. An unknown allergen key remains unknown and blocks automatic recommendation under that restriction. These assertions apply to starter copies imported from the current catalog; existing saved recipe revisions are not silently rewritten.
 
 ### Meal source provenance
 
@@ -14,7 +48,7 @@ For a captured or adapted meal, preserve source evidence with the recipe revisio
 
 ## Bundled meal images
 
-The checked-in `ui/public/assets/meal-media/` directory contains fourteen WebP renditions: large and small files for six editorial starter meals, plus large and small evening artwork for Smoky bean chili. `ui/src/features/media/starterArtwork.ts` records dimensions, byte lengths, SHA-256 values, rights notes, review metadata, recipe compatibility, crop focus, and source references.
+The checked-in `ui/public/assets/meal-media/` directory contains sixteen WebP renditions: large and small files for seven starter meals, plus large and small evening artwork for Smoky bean chili. These assets cover seven of twenty starters, including animal-food starters; they do not imply that the vegan catalog has complete artwork coverage. `ui/src/features/media/starterArtwork.ts` records dimensions, byte lengths, SHA-256 values, rights notes, review metadata, recipe compatibility, crop focus, and source references.
 
 The manifest attributes these images to OpenAI ImageGen and says they were generated for the Nooch starter catalog. The original full generation prompts, exact model/version, reference-image hashes, and per-image cost were not retained for most files. Each starter record now labels those fields `unknown` and marks provenance `historical-incomplete`; a correction identifier is retained for one tofu image. Do not infer missing provenance or represent these public bundled assets as private user photos. New curated assets should retain the exact prompt/config, model/version, date, reported cost, source/reference hashes, review, and rights basis alongside the manifest entry. Historical records can be upgraded only when verifiable source evidence is recovered.
 

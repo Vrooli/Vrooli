@@ -223,6 +223,14 @@ export function KitchenPage() {
     if (event.useSoon) return true;
     return dateDerivedUseSoon(event);
   });
+  const useSoonIngredientIds = [...new Set(useSoonItems.map((event) => event.itemId))];
+  const useSoonIngredientNames = Object.fromEntries(useSoonIngredientIds.map((id) => [id, ingredientNames.get(id) || ""]));
+  const useSoonExploreParams = new URLSearchParams({
+    ingredients: useSoonIngredientIds.join(","),
+    ingredientNames: JSON.stringify(useSoonIngredientNames),
+    filter: "ingredients",
+    rules: profile?.activeRules.join(",") ?? "",
+  });
   function dateDerivedUseSoon(event: InventoryEvent) {
     if (!event.bestBeforeDate) return false;
     const days = Math.floor((Date.parse(event.bestBeforeDate) - Date.parse(today)) / 86400000);
@@ -350,7 +358,7 @@ export function KitchenPage() {
             </div>
             {stockReview}
             {useSoonItems.length > 0 && <section className="kitchen-use-soon" aria-label={t(strings.kitchen.useSoon)}>
-              <div><h3>{t(strings.kitchen.useSoon)}</h3><Link to={`/meals/explore?ingredients=${encodeURIComponent([...new Set(useSoonItems.map((event) => event.itemId))].join(","))}&rules=${encodeURIComponent(profile?.activeRules.join(",") ?? "")}`}>{t(strings.kitchen.findMeals)}</Link></div>
+              <div><h3>{t(strings.kitchen.useSoon)}</h3><Link to={`/meals/explore?${useSoonExploreParams.toString()}`}>{t(strings.kitchen.findMeals)}</Link></div>
               <p>{t(strings.kitchen.useSoonHelp)}</p>
               <ul>{[...new Set(useSoonItems.map((event) => event.itemId))].map((item) => <li key={item}>{t(strings.kitchen.useSoonOrigin, { item: ingredientNames.get(item) || item, source: stockFlagSource(useSoonItems.some((event) => event.itemId === item && event.useSoon)) })}</li>)}</ul>
             </section>}

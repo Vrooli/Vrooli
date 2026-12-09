@@ -7,6 +7,7 @@ import (
 const (
 	RotationPreferenceRank = -1
 	ReportedEffortRank     = 1
+	LessOftenRank          = 2
 )
 
 type Candidate struct {

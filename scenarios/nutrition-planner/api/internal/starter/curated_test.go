@@ -16,6 +16,45 @@ import (
 	"nutrition-planner/internal/workspace"
 )
 
+func TestAvailableSurfacesNewStarterToExistingWorkspace(t *testing.T) {
+	const workspaceID = "existing-local-dataset"
+	keys := []string{
+		"lemon-salmon-plate", "crispy-tofu-bowls", "smoky-bean-chili",
+		"cinnamon-pear-oats", "apple-walnut-yogurt", "lemon-chickpea-salad",
+	}
+	saved := make([]recipe.Recipe, 0, len(keys))
+	for _, key := range keys {
+		item, err := starter.PreviewRecipe(workspaceID, key, 1)
+		if err != nil {
+			t.Fatalf("preview existing starter %s: %v", key, err)
+		}
+		saved = append(saved, item)
+	}
+	available := starter.Available(workspaceID, saved)
+	if len(available) != 14 {
+		t.Fatalf("existing workspace should discover new pinned starters: %+v", available)
+	}
+	want := map[string]string{"Apple walnut baked oats": "apple-walnut-baked-oats", "Black bean sweet potato hash": "black-bean-sweet-potato-hash", "Black bean tacos": "black-bean-tacos", "Chia pear pudding": "chia-pear-pudding", "Edamame brown rice salad": "edamame-brown-rice-salad", "Lemon lentil quinoa salad": "lemon-lentil-quinoa-salad", "Lentil quinoa spinach pilaf": "lentil-quinoa-spinach-pilaf", "Lentil tomato pasta": "lentil-tomato-pasta", "Miso mushroom noodles": "miso-mushroom-noodles", "Roasted chickpea and sweet potato bowls": "roasted-chickpea-sweet-potato-bowls", "Sesame tofu bowl": "sesame-tofu-bowl", "Tomato chickpea curry": "tomato-chickpea-curry", "Tomato spinach chickpeas over quinoa": "tomato-spinach-chickpeas-over-quinoa", "Savory tofu scramble": "savory-tofu-scramble"}
+	for _, item := range available {
+		if item.CuratedSource == nil || item.CuratedSource.Key != want[item.Name] || item.CuratedSource.Revision != 1 || !containsString(item.Groups, "plant") {
+			t.Fatalf("existing workspace discovered an unpinned or non-vegan starter: %+v", item)
+		}
+		delete(want, item.Name)
+	}
+	if len(want) != 0 {
+		t.Fatalf("existing workspace did not discover each new starter: %+v", want)
+	}
+}
+
+func containsString(items []string, target string) bool {
+	for _, item := range items {
+		if item == target {
+			return true
+		}
+	}
+	return false
+}
+
 func TestSaveStarterIsAtomicAndPinnedToTheReviewedOriginal(t *testing.T) {
 	ctx := context.Background()
 	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "workspace.db"))

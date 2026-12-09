@@ -127,6 +127,19 @@ describe("plan generation and persistence", () => {
     expect(await sent(request)).toEqual([post("GetPlan", week)]);
   });
 
+  it("reads older saved search receipts without solverVersion and keeps versioned receipts", async () => {
+    const fit = { date: monday, status: "required_conflict", searchLimited: true, targets: [] };
+    const oldSearch = { ...fit, search: { outcome: "timed_out", choiceLimit: 20, beamWidth: 24, seconds: 2 } };
+    const newSearch = { ...fit, search: { ...oldSearch.search, solverVersion: "beam-search-v1" } };
+    const request = replies(
+      { hasPlan: true, draftJson: JSON.stringify({ ...wireDraft, nutritionFit: [oldSearch] }) },
+      { hasPlan: true, draftJson: JSON.stringify({ ...wireDraft, nutritionFit: [newSearch] }) },
+    );
+    await expect(getPlan(week)).resolves.toMatchObject({ draft: { nutritionFit: [oldSearch] } });
+    await expect(getPlan(week)).resolves.toMatchObject({ draft: { nutritionFit: [newSearch] } });
+    expect(await sent(request)).toHaveLength(2);
+  });
+
   it("applies only durable plan fields and uses the accepted references and undo receipt", async () => {
     const inputReferences = ["profile:3", "recipe:tofu:4"];
     const request = replies({ revision: (revision + 1n).toString(), planJson: JSON.stringify({ inputReferences }), undoId: "saved-swap" });
@@ -314,6 +327,7 @@ describe("shopping reads and receipt commands", () => {
       latestPurchaseReview: { ...receipt, reviewId: "trip-b" }, purchaseLookup: { receipt },
       actualSpend,
       addedQuantities: [added],
+      demandChanges: [{ lineKey, label: "Tofu", kind: "increased", beforeNeed: "100", afterNeed: "500", changeAmount: "400", unit: "g" }],
       preparations: [{ recipeId: "tofu", recipeRevision: "4", recipeName: meal.recipeName, prepQuantity: "4", source: allocation, leftovers: [leftover] }, { recipeId: "no-source" }],
     });
     await expect(getShoppingPreview({ ...scope, purchaseReviewId: reviewId })).resolves.toMatchObject({
@@ -323,6 +337,7 @@ describe("shopping reads and receipt commands", () => {
       latestPurchaseReview: { reviewId: "trip-b" }, purchaseLookup: { receipt },
       actualSpend,
       addedQuantities: [added],
+      demandChanges: [{ lineKey, label: "Tofu", kind: "increased", beforeNeed: "100", afterNeed: "500", changeAmount: "400", unit: "g" }],
       preparations: [{ recipeId: "tofu", recipeRevision: 4n, source: allocation, leftovers: [leftover] }],
     });
     expect(fetchWithFreshReads).toHaveBeenCalledTimes(1);

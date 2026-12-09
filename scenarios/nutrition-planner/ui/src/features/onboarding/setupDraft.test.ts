@@ -5,6 +5,11 @@ import { ProfileSchema } from "@vrooli/proto-types/nutrition-planner/v1/profile/
 import { activeAnswers, readSetup } from "./setupDraft";
 
 describe("setupDraft equipment IDs", () => {
+  it("starts first-run setup with vegan restrictions active", () => {
+    expect(activeAnswers().preset).toBe("vegan");
+    expect(readSetup().answers.preset).toBe("vegan");
+  });
+
   it("normalizes saved aliases before setup displays or reapplies equipment", () => {
     const profile = create(ProfileSchema, {
       appliances: ["stove"],

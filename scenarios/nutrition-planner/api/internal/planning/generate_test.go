@@ -33,7 +33,7 @@ func TestSeedVariesOnlyEquivalentTopCandidates(t *testing.T) {
 		if first.Occurrences[0].RecipeID != test.want || second.Occurrences[0] != first.Occurrences[0] {
 			t.Errorf("seed %d picked %q and %q, want %q", test.seed, first.Occurrences[0].RecipeID, second.Occurrences[0].RecipeID, test.want)
 		}
-		if first.ObjectiveVersion != "normalized-loss-v3" || first.Evaluation.ObjectiveVersion != first.ObjectiveVersion {
+		if first.ObjectiveVersion != ObjectiveVersion || first.Evaluation.ObjectiveVersion != first.ObjectiveVersion {
 			t.Errorf("seed %d missing updated objective provenance: %+v", test.seed, first)
 		}
 	}

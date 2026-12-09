@@ -51,6 +51,27 @@
           "status": "planned",
           "notes": "Checks missing and unrecognized allergen evidence remains NeedsInformation, while declared absence is decisive; it does not exercise the named FIX-06 candidate fixture.",
           "ref": "api/internal/eligibility/evaluate_test.go::TestMissingEvidenceIsNotAbsence"
+        },
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Canonicalizes common singular/plural and display-format aliases before evidence lookup, de-duplicates equivalent profile restrictions, and keeps conflicting alias evidence unresolved.",
+          "ref": "api/internal/eligibility/evaluate_test.go::TestAllergenKeyFormattingAndAliasesUseCanonicalEvidence"
+        },
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "notes": "Conflicting legacy and canonical evidence keys cannot select the favorable claim.",
+          "ref": "api/internal/eligibility/evaluate_test.go::TestConflictingAliasEvidenceRemainsUnresolved"
+        },
+        {
+          "type": "test",
+          "phase": "integration",
+          "status": "implemented",
+          "ref": "api/internal/starter/library_test.go::TestStarterAndDemoRemainIsolatedAndRepeatSafe",
+          "notes": "Starter catalog coverage checks scoped evidence for common allergy keys and known present ingredients. Dedicated regressions prove unmapped ingredient IDs produce no absence claims and generic miso leaves ambiguous wheat/gluten evidence unknown. Absence remains limited to listed ingredients and makes no label or cross-contact safety claim."
         }
       ]
     },
