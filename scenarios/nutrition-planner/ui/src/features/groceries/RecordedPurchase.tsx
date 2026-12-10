@@ -9,6 +9,7 @@ import {
   type ShoppingPurchaseReview,
 } from "../../api/planning";
 import { strings } from "../../consts/strings";
+import { selectors } from "../../consts/selectors";
 import { useTranslation } from "../../i18n";
 import { PurchaseFields, type PurchaseEdit } from "./ShoppingList";
 import "./recorded-purchase.css";
@@ -204,7 +205,7 @@ export function RecordedPurchase({ review, labels, workspaceId, online, onRecove
     <summary ref={summaryRef}>{title} {timestamp && <time dateTime={review.createdAt}>{timestamp}</time>}</summary>
     <div className="groceries-recorded-body">
       {historical && review.recoveredAt && <p>{t(review.replacementReviewId ? copy.earlierCorrected : copy.earlierUndone)}</p>}
-      <ul className="groceries-recorded-lines" aria-label={title}>
+      <ul data-testid={selectors.groceriesActions.purchaseReceipt} className="groceries-recorded-lines" aria-label={title}>
         {review.lines.map((line) => <li key={line.lineKey}>
           <strong>{label(line)}</strong>
           <span>{line.omitted ? t(strings.groceries.omitted) : `${line.amount} ${line.unit}`}</span>

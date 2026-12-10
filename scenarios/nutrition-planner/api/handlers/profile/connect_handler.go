@@ -221,11 +221,7 @@ func (h *connectHandler) countFits(ctx context.Context, p internal.Profile) (*v1
 }
 
 func eligibilityProfile(p internal.Profile) eligibility.Profile {
-	functions := make([]string, 0)
-	for _, device := range p.KitchenDevices {
-		functions = append(functions, device.Capabilities...)
-	}
-	return eligibility.Profile{Revision: p.Revision, ExcludedGroups: append(append([]string(nil), p.ActiveRules...), p.ExcludedGroups...), Allergies: p.Allergies, Appliances: p.Appliances, Cookware: p.Cookware, Tools: p.Tools, DeviceFunctions: functions}
+	return internal.EligibilityProfile(p)
 }
 
 func eligibilityMethods(methods []recipe.Method) []eligibility.Method {

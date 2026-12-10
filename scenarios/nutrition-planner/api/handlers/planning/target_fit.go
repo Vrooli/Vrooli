@@ -13,7 +13,7 @@ import (
 	"nutrition-planner/internal/recipe"
 )
 
-const nutritionPortionScale = "1.25"
+var nutritionPortionScales = []string{"1.25", "1.5"}
 
 func generationTargetChoices(draft internal.Draft, candidates []internal.Candidate, revisions map[string]int64, prepared map[internal.RecipeVersion]internal.PrepRecipe, devices []profile.KitchenDevice, history map[internal.MealSlotKey]bool, priorities internal.ObjectivePriorities) (map[int][]nutrition.PlanMealChoice, error) {
 	eligible := make([]internal.Candidate, 0, len(candidates))
@@ -47,7 +47,7 @@ func generationTargetChoices(draft internal.Draft, candidates []internal.Candida
 			rankings[weights] = ranked
 		}
 		var original nutrition.PlanMealChoice
-		var originalPortion *nutrition.PlanMealChoice
+		var originalPortions []nutrition.PlanMealChoice
 		alternatives := make([]nutrition.PlanMealChoice, 0, nutrition.PlanChoicesPerSlot)
 		recipeChoices := 1 // Reserve one recipe slot for the generated selection.
 		for _, item := range ranked {
@@ -56,10 +56,11 @@ func generationTargetChoices(draft internal.Draft, candidates []internal.Candida
 			if candidate.ID == meal.RecipeID {
 				original = nutrition.PlanMealChoice{Meal: meal, Rank: item.Score, RepeatPenalty: repeatPenalty}
 				if hasPreparedRecipe {
-					if scaled, ok := scaleNutritionPortion(meal, preparedRecipe, devices); ok {
-						scaled.Reason += " · Portion adjusted to fit nutrition targets"
-						choice := nutrition.PlanMealChoice{Meal: scaled, Rank: item.Score, RepeatPenalty: repeatPenalty}
-						originalPortion = &choice
+					for _, scale := range nutritionPortionScales {
+						if scaled, ok := scaleNutritionPortion(meal, preparedRecipe, devices, scale); ok {
+							scaled.Reason += " · Portion adjusted to fit nutrition targets"
+							originalPortions = append(originalPortions, nutrition.PlanMealChoice{Meal: scaled, Rank: item.Score, RepeatPenalty: repeatPenalty})
+						}
 					}
 				}
 				continue
@@ -87,10 +88,16 @@ func generationTargetChoices(draft internal.Draft, candidates []internal.Candida
 			alternatives = append(alternatives, nutrition.PlanMealChoice{Meal: next, Rank: item.Score, RepeatPenalty: repeatPenalty})
 		}
 		if original.Meal.RecipeID != "" && len(alternatives) != 0 {
-			// Keep the search menu the same size: the portion option replaces the
-			// lowest ranked recipe alternative instead of expanding the beam.
-			if originalPortion != nil {
-				alternatives[len(alternatives)-1] = *originalPortion
+			// Keep the search menu the same size: each portion option replaces
+			// one of the lowest-ranked recipe alternatives instead of expanding
+			// the beam. If the slot has few alternatives, retain the smaller
+			// portion choices first.
+			if len(originalPortions) > len(alternatives) {
+				originalPortions = originalPortions[:len(alternatives)]
+			}
+			start := len(alternatives) - len(originalPortions)
+			for i, portion := range originalPortions {
+				alternatives[start+i] = portion
 			}
 			choices[index] = append([]nutrition.PlanMealChoice{original}, alternatives...)
 		}
@@ -98,7 +105,7 @@ func generationTargetChoices(draft internal.Draft, candidates []internal.Candida
 	return choices, nil
 }
 
-func scaleNutritionPortion(meal internal.Occurrence, prepared internal.PrepRecipe, devices []profile.KitchenDevice) (internal.Occurrence, bool) {
+func scaleNutritionPortion(meal internal.Occurrence, prepared internal.PrepRecipe, devices []profile.KitchenDevice, scale string) (internal.Occurrence, bool) {
 	base, err := decimalx.Parse(meal.Quantity)
 	if meal.Quantity == "" {
 		base, err = decimalx.Parse("1")
@@ -106,7 +113,7 @@ func scaleNutritionPortion(meal internal.Occurrence, prepared internal.PrepRecip
 	if err != nil || base.IsUnknown() {
 		return internal.Occurrence{}, false
 	}
-	factor, err := decimalx.Parse(nutritionPortionScale)
+	factor, err := decimalx.Parse(scale)
 	if err != nil {
 		return internal.Occurrence{}, false
 	}

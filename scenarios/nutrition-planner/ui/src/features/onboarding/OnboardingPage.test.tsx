@@ -9,6 +9,7 @@ import { strings } from "../../consts/strings";
 import { renderWithProviders, requireInstanceOf } from "../../test-utils";
 import { i18n, setLocale } from "../../i18n";
 import { OnboardingPage } from "./OnboardingPage";
+import { equipmentCatalog } from "../kitchen/equipmentCatalog";
 
 const getProfile = vi.hoisted(() => vi.fn());
 const saveProfileDraft = vi.hoisted(() => vi.fn());
@@ -70,7 +71,7 @@ describe("OnboardingPage", () => {
     expect(await screen.findByRole("heading", { name: copy.kitchen })).toBeInTheDocument();
     expect(saveProfileDraft).toHaveBeenLastCalledWith("w1", JSON.stringify({
       setupDraft: {
-        preset: "vegan", allergies: "soy", excludedGroups: ["fish"], appliances: [], cookware: [], mealSlots: [],
+        preset: "vegan", allergies: "soy", excludedGroups: ["fish"], appliances: equipmentCatalog.appliances.map(({ id }) => id), cookware: [], mealSlots: [],
         householdServings: "1", cost: .34, effort: .33, variety: .33, step: 1,
       },
     }), 0n);
@@ -82,13 +83,12 @@ describe("OnboardingPage", () => {
     expect(applyProfile).not.toHaveBeenCalled();
   });
 
-  it("opens the authoritative cooktop choice from the scene without toggling it", async () => {
+  it("toggles the cooktop from the equipment choices", async () => {
     const user = await begin();
     await user.click(screen.getByRole("button", { name: copy.nextKitchen }));
     const cooktop = await screen.findByRole("checkbox", { name: strings.kitchen.cooktop });
-    expect(cooktop).not.toBeChecked();
-    await user.click(screen.getByRole("button", { name: strings.kitchenScene.viewTile }));
-    expect(cooktop).toHaveFocus();
+    expect(cooktop).toBeChecked();
+    await user.click(cooktop);
     expect(cooktop).not.toBeChecked();
     await user.click(cooktop);
     expect(cooktop).toBeChecked();
@@ -115,7 +115,7 @@ describe("OnboardingPage", () => {
     await user.click(screen.getByRole("button", { name: copy.reviewChoices }));
     await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(`${strings.setupReady.fits}:2`));
     expect(previewProfile).toHaveBeenCalledWith(expect.objectContaining({
-      expectedRevision: 3n, appliances: [], householdServings: 2, allergies: ["soy"], excludedGroups: ["fish"],
+      expectedRevision: 3n, appliances: equipmentCatalog.appliances.map(({ id }) => id), householdServings: 2, allergies: ["soy"], excludedGroups: ["fish"],
     }));
     const draftJSON = requireInstanceOf(saveProfileDraft.mock.lastCall?.[1], (value): value is string => typeof value === "string", "saved profile draft JSON");
     expect(draftJSON).toContain('"setupDraft"');

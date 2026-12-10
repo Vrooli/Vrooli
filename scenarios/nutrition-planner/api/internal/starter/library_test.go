@@ -17,6 +17,7 @@ import (
 	"nutrition-planner/internal/planning"
 	"nutrition-planner/internal/profile"
 	"nutrition-planner/internal/recipe"
+	"nutrition-planner/internal/routine"
 	"nutrition-planner/internal/starter"
 	"nutrition-planner/internal/workspace"
 )
@@ -33,7 +34,7 @@ func TestStarterAndDemoRemainIsolatedAndRepeatSafe(t *testing.T) {
 	clock := schedule.NewFake(time.Date(2026, time.November, 30, 12, 0, 0, 0, time.Local))
 	for _, schema := range []string{
 		workspace.Schema(), catalog.Schema(), recipe.Schema(), planning.Schema(),
-		profile.Schema(), nutrition.Schema(), inventory.Schema(),
+		profile.Schema(), nutrition.Schema(), inventory.Schema(), routine.Schema(),
 	} {
 		if _, err := db.ExecContext(ctx, schema); err != nil {
 			t.Fatal(err)
@@ -49,22 +50,27 @@ func TestStarterAndDemoRemainIsolatedAndRepeatSafe(t *testing.T) {
 	personalID := items[0].ID
 	recipes := recipe.NewSQLiteRepository(db, clock)
 	meals, err := recipes.List(ctx, personalID)
-	if err != nil || len(meals) != 20 {
+	if err != nil || len(meals) != 27 {
 		t.Fatalf("first-run recipes: got %d, %v", len(meals), err)
 	}
 	allergens := []string{"eggs", "fish", "gluten", "milk", "peanut", "peanuts", "sesame", "shellfish", "soy", "tree_nuts", "wheat"}
 	presentByRecipe := map[string][]string{
-		"Miso mushroom noodles":    {"gluten", "soy", "wheat"},
-		"Apple walnut baked oats":  {"soy", "tree_nuts"},
-		"Sesame tofu bowl":         {"gluten", "sesame", "soy", "wheat"},
-		"Lemon salmon plate":       {"fish"},
-		"Crispy tofu bowls":        {"soy"},
-		"Cinnamon pear oats":       {"soy"},
-		"Savory tofu scramble":     {"soy"},
-		"Lentil tomato pasta":      {"gluten", "wheat"},
-		"Apple & walnut yogurt":    {"milk", "tree_nuts"},
-		"Chia pear pudding":        {"soy"},
-		"Edamame brown rice salad": {"sesame", "soy"},
+		"Miso mushroom noodles":              {"gluten", "soy", "wheat"},
+		"Apple walnut baked oats":            {"soy", "tree_nuts"},
+		"Sesame tofu bowl":                   {"gluten", "sesame", "soy", "wheat"},
+		"Lemon salmon plate":                 {"fish"},
+		"Crispy tofu bowls":                  {"soy"},
+		"Cinnamon pear oats":                 {"soy"},
+		"Savory tofu scramble":               {"soy"},
+		"Lentil tomato pasta":                {"gluten", "wheat"},
+		"Apple & walnut yogurt":              {"milk", "tree_nuts"},
+		"Banana walnut oatmeal":              {"tree_nuts"},
+		"Chia pear pudding":                  {"soy"},
+		"Edamame brown rice salad":           {"sesame", "soy"},
+		"Tofu edamame crunch bowl":           {"sesame", "soy"},
+		"Black bean edamame quinoa bowl":     {"soy"},
+		"Savory tofu edamame breakfast bowl": {"sesame", "soy"},
+		"Soy oat protein overnight jars":     {"soy", "tree_nuts"},
 	}
 	for _, meal := range meals {
 		if len(meal.AllergenEvidence) != len(allergens) {
@@ -86,7 +92,7 @@ func TestStarterAndDemoRemainIsolatedAndRepeatSafe(t *testing.T) {
 			lentilQuinoaSalad = &meals[i]
 		}
 	}
-	if lentilQuinoaSalad == nil || lentilQuinoaSalad.CanonicalYield != "2" || len(lentilQuinoaSalad.Ingredients) != 9 || len(lentilQuinoaSalad.Methods) != 1 || len(lentilQuinoaSalad.Methods[0].Steps) != 3 || !containsString(lentilQuinoaSalad.Groups, "plant") || lentilQuinoaSalad.AllergenEvidence["soy"] != "declared-absent-within-scope" || lentilQuinoaSalad.Methods[0].PreparationMode != "assembly" {
+	if lentilQuinoaSalad == nil || lentilQuinoaSalad.CanonicalYield != "2" || len(lentilQuinoaSalad.Ingredients) != 10 || len(lentilQuinoaSalad.Methods) != 1 || len(lentilQuinoaSalad.Methods[0].Steps) != 3 || !containsString(lentilQuinoaSalad.Groups, "plant") || lentilQuinoaSalad.AllergenEvidence["soy"] != "declared-absent-within-scope" || lentilQuinoaSalad.Methods[0].PreparationMode != "assembly" {
 		t.Fatalf("Lemon lentil quinoa salad should preserve its quick vegan assembly and scoped soy evidence: %+v", lentilQuinoaSalad)
 	}
 	var bakedOats *recipe.Recipe
@@ -209,7 +215,7 @@ func TestStarterAndDemoRemainIsolatedAndRepeatSafe(t *testing.T) {
 			edamameSalad = &meals[i]
 		}
 	}
-	if edamameSalad == nil || edamameSalad.CanonicalYield != "2" || len(edamameSalad.Ingredients) != 9 || len(edamameSalad.Methods) != 1 || len(edamameSalad.Methods[0].Steps) != 4 || edamameSalad.Methods[0].PreparationMode != "assembly" || edamameSalad.AllergenEvidence["soy"] != "declared-present" || edamameSalad.AllergenEvidence["sesame"] != "declared-present" {
+	if edamameSalad == nil || edamameSalad.CanonicalYield != "2" || len(edamameSalad.Ingredients) != 10 || len(edamameSalad.Methods) != 1 || len(edamameSalad.Methods[0].Steps) != 4 || edamameSalad.Methods[0].PreparationMode != "assembly" || edamameSalad.AllergenEvidence["soy"] != "declared-present" || edamameSalad.AllergenEvidence["sesame"] != "declared-present" {
 		t.Fatalf("Edamame brown rice salad should preserve its two-serving assembly method and soy/sesame evidence: %+v", edamameSalad)
 	}
 	active, elapsed, timed := planning.RecipeMethodTiming(*sesame, sesame.Methods[0], nil)
@@ -220,12 +226,19 @@ func TestStarterAndDemoRemainIsolatedAndRepeatSafe(t *testing.T) {
 	for _, meal := range meals {
 		for _, ingredient := range meal.Ingredients {
 			food, err := foods.Get(ctx, ingredient.CatalogRevisionID, personalID, ingredient.CatalogRevision)
-			if err != nil || food.SourceType != "usda_fdc" || food.SourceRef == "" {
+			wantSource := "usda_fdc"
+			if ingredient.ID == "silk-unsweet-soymilk" {
+				wantSource = "manufacturer_label"
+			}
+			if err != nil || food.SourceType != wantSource || food.SourceRef == "" {
 				t.Fatalf("recipe %q ingredient %q needs pinned source evidence: %v", meal.Name, ingredient.ID, err)
+			}
+			if ingredient.ID == "silk-unsweet-soymilk" && food.SourceRef != "https://www.silk.com/plant-based-products/soymilk/unsweet-soymilk" {
+				t.Fatalf("recipe %q ingredient %q lost its manufacturer label source: %+v", meal.Name, ingredient.ID, food)
 			}
 		}
 	}
-	chia, err := foods.Get(ctx, "nooch-food-"+personalID+"-chia", personalID, 1)
+	chia, err := foods.Get(ctx, "nooch-food-"+personalID+"-chia", personalID, 11)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -234,7 +247,7 @@ func TestStarterAndDemoRemainIsolatedAndRepeatSafe(t *testing.T) {
 			t.Fatal("missing USDA vitamin D value for chia must remain unreported")
 		}
 	}
-	edamame, err := foods.Get(ctx, "nooch-food-"+personalID+"-edamame", personalID, 1)
+	edamame, err := foods.Get(ctx, "nooch-food-"+personalID+"-edamame", personalID, 11)
 	if err != nil || edamame.SourceRef != "https://fdc.nal.usda.gov/food-details/168411/nutrients" {
 		t.Fatalf("edamame should retain its exact USDA FoodData Central pin: %+v %v", edamame, err)
 	}
@@ -248,6 +261,22 @@ func TestStarterAndDemoRemainIsolatedAndRepeatSafe(t *testing.T) {
 		if !found {
 			t.Fatalf("edamame USDA nutrient %s should be reported as %s", nutrientID, want)
 		}
+	}
+	// Iodine evidence on this nutrient must retain the Release 4 source rather
+	// than inheriting the FDC food identity's source URL.
+	iodizedSalt, err := foods.Get(ctx, "nooch-food-"+personalID+"-iodized-salt", personalID, 11)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saltIodine *catalog.NutrientValue
+	for i := range iodizedSalt.Nutrients {
+		if iodizedSalt.Nutrients[i].NutrientID == "iodine" {
+			saltIodine = &iodizedSalt.Nutrients[i]
+			break
+		}
+	}
+	if iodizedSalt.Revision != 11 || saltIodine == nil || saltIodine.Amount.String() != "5213" || saltIodine.Unit != "ug" || saltIodine.Basis.String() != "100" || saltIodine.BasisUnit != "g" || saltIodine.Evidence != catalog.EvidenceEstimate || saltIodine.SourceRef != "https://www.ars.usda.gov/ARSUserFiles/80400535/Data/Iodine/IODINE_DATABASE_RELEASE_4_PER_100G.pdf" {
+		t.Fatalf("iodized table salt should retain its labeled Release 4 population mean as an estimate: %+v", saltIodine)
 	}
 
 	// An interrupted install rolls back starter recipes, targets, and the plan together.
@@ -283,8 +312,29 @@ func TestStarterAndDemoRemainIsolatedAndRepeatSafe(t *testing.T) {
 		t.Fatalf("demo profile preset=%q, want vegan: %v", demoProfile.Preset, err)
 	}
 	yields, err := planning.BatchYields(week.Occurrences)
-	if err != nil || len(week.Occurrences) != 21 || len(yields) != 2 {
+	if err != nil || len(week.Occurrences) != 26 || len(yields) != 2 {
 		t.Fatalf("demo meal counts=%d, batches=%d: %v", len(week.Occurrences), len(yields), err)
+	}
+	coverage := nutrition.NewSQLiteCoverageService(db, clock, recipe.NewService(recipes))
+	fits, _, err := coverage.FitPlan(ctx, starter.DemoWorkspaceID, &week, nil, clock.Now().Format(time.DateOnly))
+	if err != nil || len(fits) != 7 {
+		t.Fatalf("evaluate seven-day demo nutrition: fits=%d, err=%v", len(fits), err)
+	}
+	for _, fit := range fits {
+		if fit.Status != "incomplete" {
+			t.Errorf("demo day %s should preserve unresolved nutrition evidence, got %s", fit.Date, fit.Status)
+		}
+		for _, target := range fit.Targets {
+			if target.NutrientID != "energy_kcal" && target.NutrientID != "protein" {
+				continue
+			}
+			if target.Enforcement != "required" {
+				t.Errorf("demo day %s target %s enforcement=%s, want required", fit.Date, target.NutrientID, target.Enforcement)
+			}
+			if !target.Complete || target.Status != nutrition.Pass {
+				t.Errorf("demo day %s target %s=%s complete=%t status=%s, want complete and passing", fit.Date, target.NutrientID, target.Known, target.Complete, target.Status)
+			}
+		}
 	}
 	for _, meal := range week.Occurrences {
 		revision, err := recipes.GetRevision(ctx, meal.RecipeID, starter.DemoWorkspaceID, meal.RecipeRevision)

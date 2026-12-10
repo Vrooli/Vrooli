@@ -26,7 +26,7 @@ import { ensureWorkspace } from "../../api/workspace";
 import { exportWeeklyPDF } from "../../api/portability";
 import { useDialogFocusTrap } from "../../lib/useDialogFocusTrap";
 import { localDateString } from "../../lib/dates";
-import { prepRecipePath } from "../../lib/prepLinks";
+import { plannedRecipePath } from "../../lib/prepLinks";
 import { isFlexibleMeal, mealPrioritiesPath } from "../../lib/priorityScope";
 import { savedPlanFindingStatusKey, savedPlanReasonText } from "../onboarding/savedPlanLabels";
 import { firstWeekSlots, mealSlotsFromOnboardingDraft } from "../onboarding/mealSlotDraft";
@@ -810,7 +810,7 @@ export function WeekPage() {
     <span><Trans t={t} i18nKey={copy.intentionallyOpen} count={openCount} values={{ countText: formatNumber(openCount) }} components={{ count: <strong /> }} /></span>
     {socialCount > 0 && <span>{t(copy.daySocial, { count: socialCount, countText: formatNumber(socialCount) })}</span>}
     <span><Trans t={t} i18nKey={copy.lockedCount} values={{ countText: formatNumber(lockedCount) }} components={{ count: <strong /> }} /></span>
-    <Link to={groceriesPath(workspaceId, dates[0] ?? "", dates[6] ?? "")}>{t(copy.reviewGroceries)} <Next aria-hidden="true" /></Link>
+    <Link data-testid={selectors.weekActions.reviewGroceries} to={groceriesPath(workspaceId, dates[0] ?? "", dates[6] ?? "")}>{t(copy.reviewGroceries)} <Next aria-hidden="true" /></Link>
   </div>;
   const selectCalendarDate = (date: string) => {
     setSelectedDate(date);
@@ -927,9 +927,9 @@ export function WeekPage() {
               onDraft={(budget) => { dismiss(); void makeWeekDraft(savedDraft, budget); }} />} />}
         />
       </div>
-      {state === "ready" && hasPlan && coverage.state === "loading" &&
+      {state === "ready" && hasPlan && view !== "nutrition" && coverage.state === "loading" &&
         <p role="status" className="rounded-md border border-app-border bg-app-surface-muted p-3 text-sm">{t(copy.checkingEvidence)}</p>}
-      {state === "ready" && hasPlan && coverage.state === "error" &&
+      {state === "ready" && hasPlan && view !== "nutrition" && coverage.state === "error" &&
         <p role="status" className="rounded-md border border-app-border bg-app-surface-muted p-3 text-sm">{t(copy.coverageUnavailable)}</p>}
       <Tabs variant="underline" ariaLabel={t(copy.planView)} active={view}
         items={[{ id: "meals", label: t(copy.mealsView) }, { id: "nutrition", label: t(copy.nutritionView) }, { id: "time-cost", label: t(copy.timeCost) }]}
@@ -1151,20 +1151,15 @@ function MealOccurrence({ item, unresolved, planRevision, phone = false, board =
     && Number(entry.recipeRevision) === (item.recipeRevision ?? 0));
 
   const repairLock = Boolean(finding && item.locked);
-  const { firstDate, lastDate, batches, prepMeals } = actions.mealContext;
+  const { firstDate, lastDate, batches } = actions.mealContext;
   const batch = batches?.get(id);
   const source = item.leftoverSourceDate && item.leftoverSourceSlot
     ? { date: item.leftoverSourceDate, slotName: item.leftoverSourceSlot } : undefined;
   const mealDayPath = (target: PrepSlot, view: "meals" | "time-cost") =>
     weekDayPath(target, firstDate, lastDate, actions.workspaceId, view);
-  const prep = prepMeals.get(id);
   const recipeReturn = mealDayPath(mealSlot, "meals");
   const recipePath = !item.recipeId || !item.recipeRevision ? undefined
-    : !source && prep?.recipeId === item.recipeId && prep.revision === item.recipeRevision
-      ? prepRecipePath(prep, mealSlot, recipeReturn, actions.workspaceId)
-      : `/recipes/${encodeURIComponent(item.recipeId)}/revisions/${item.recipeRevision}?${new URLSearchParams({
-        workspace: actions.workspaceId, return: recipeReturn,
-      })}`;
+    : plannedRecipePath(item.recipeId, BigInt(item.recipeRevision), mealSlot, recipeReturn);
   const namedSlot = (target: PrepSlot) => t(copy.namedAllocationSlot, {
     day: formatWeekday(target.date), slot: mealSlotLabel(target.slotName),
   });
@@ -1187,7 +1182,7 @@ function MealOccurrence({ item, unresolved, planRevision, phone = false, board =
           {finding.reasons.map((reason, index) => <span key={`${reason.code}:${index}`}>{savedPlanReasonText(t, reason)}</span>)}
         </span> : unresolved && <span className="week-meal-review" role="status"><strong>{t(copy.eligibilityReview)}</strong><span>{unresolvedMessage(unresolved)}</span></span>;
   const mealActions = <div className="week-meal-actions">
-        {recipePath && <Link to={recipePath}>{t(strings.weekPrep.openRecipe)}</Link>}
+        {recipePath && <Link data-testid={selectors.weekMeal.openRecipe({ recipe: item.recipeId })} to={recipePath}>{t(strings.weekPrep.openRecipe)}</Link>}
         <Link to={exploreSlotPath(date, slotName, planRevision, item.recipeId)}>{t(unresolved || finding ? copy.reviewOptions : copy.exploreOptions)}</Link>
         {item.recipeId && <button type="button" onClick={() => actions.onSwap(date, slotName, repairLock)}>{t(repairLock ? copy.unlockAndReview : copy.swapMeal)}</button>}
         {canMove && <button type="button" onClick={() => actions.onMove?.(mealSlot)}>{t(strings.mealMove.title)}</button>}
@@ -1225,7 +1220,7 @@ function MealOccurrence({ item, unresolved, planRevision, phone = false, board =
       className={`week-meal-card${item.locked ? " is-locked" : ""}${batch ? " has-batch-allocation" : ""}`} data-week-occurrence="">
       {(!board || item.recipeId) && <WeekMealArt workspaceId={actions.workspaceId} item={item} className="week-meal-art" />}
       {phone || board ? <details className="week-meal-disclosure">
-        <summary><span className="week-meal-copy">{description}</span><ChevronDown aria-hidden="true" /></summary>
+        <summary data-testid={selectors.weekMeal.disclosure({ recipe: item.recipeId ?? id })}><span className="week-meal-copy">{description}</span><ChevronDown aria-hidden="true" /></summary>
         {mealActions}
       </details> : <div className="week-meal-copy">{description}</div>}
       {allocations}

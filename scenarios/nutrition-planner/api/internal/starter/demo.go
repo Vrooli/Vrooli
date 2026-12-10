@@ -113,15 +113,26 @@ func installDemoPlan(ctx context.Context, tx *sql.Tx, workspaceID string, today,
 			menuItem
 		}{{"breakfast", breakfast}, {"lunch", weeklyLunches[day]}, {"dinner", weeklyDinners[day]}} {
 			occurrence := planning.Occurrence{
-				Date: date, SlotName: entry.slot, Mode: "flexible", Quantity: "1",
+				Date: date, SlotName: entry.slot, Mode: "flexible", Quantity: "1.5",
 				RecipeID: starterRecipeID(workspaceID, entry.mealKey), RecipeRevision: 1,
-				RecipeName: mealNames[entry.mealKey], Reason: entry.reason,
+				RecipeName: mealNames[entry.mealKey], Reason: entry.reason + " Use a 1.5-portion serving to match the illustrative daily energy and protein targets.",
 			}
 			if entry.leftoverFromDay >= 0 {
 				occurrence.LeftoverSourceDate = today.AddDate(0, 0, entry.leftoverFromDay).Format(time.DateOnly)
 				occurrence.LeftoverSourceSlot = "dinner"
 			}
 			draft.Occurrences = append(draft.Occurrences, occurrence)
+		}
+		// Lower-energy days get a small portion of the pinned protein overnight
+		// jars. The other two menu patterns already meet the demo energy and
+		// protein targets without an extra snack.
+		if day != 2 && day != 5 {
+			draft.Occurrences = append(draft.Occurrences, planning.Occurrence{
+				Date: date, SlotName: "snack", Mode: "flexible", Quantity: "0.5",
+				RecipeID: starterRecipeID(workspaceID, proteinOvernight), RecipeRevision: 1,
+				RecipeName: mealNames[proteinOvernight],
+				Reason:     "A small make-ahead soy-oat jar rounds out the illustrative energy and protein targets.",
+			})
 		}
 	}
 	payload, err := json.Marshal(draft)
@@ -162,7 +173,7 @@ func installDemoNutrition(ctx context.Context, tx *sql.Tx, clock schedule.Clock,
 	} {
 		target := nutrition.Target{
 			ID: "demo-target-" + goal.id, WorkspaceID: workspaceID, NutrientID: goal.id,
-			Period: "local_day", Scope: "planned_day", Enforcement: "informational",
+			Period: "local_day", Scope: "planned_day", Enforcement: demoTargetEnforcement(goal.id),
 			Provenance: "Illustrative demo target", EffectiveFrom: today,
 			Lower: decimalx.Unknown, Upper: decimalx.Unknown,
 		}
@@ -181,4 +192,11 @@ func installDemoNutrition(ctx context.Context, tx *sql.Tx, clock schedule.Clock,
 		RecipeID: starterRecipeID(workspaceID, oats), RecipeRevision: 1,
 		Quantity: decimalx.KnownInt(1), RemainingQuantity: decimalx.KnownInt(0),
 	})
+}
+
+func demoTargetEnforcement(nutrientID string) string {
+	if nutrientID == "energy_kcal" || nutrientID == "protein" {
+		return "required"
+	}
+	return "informational"
 }

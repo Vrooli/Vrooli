@@ -7,36 +7,52 @@ import (
 )
 
 const (
-	salmon            = "lemon-salmon-plate"
-	sesameTofu        = "sesame-tofu-bowl"
-	tofu              = "crispy-tofu-bowls"
-	scramble          = "savory-tofu-scramble"
-	lentilPilaf       = "lentil-quinoa-spinach-pilaf"
-	chili             = "smoky-bean-chili"
-	oats              = "cinnamon-pear-oats"
-	yogurt            = "apple-walnut-yogurt"
-	chickpeas         = "lemon-chickpea-salad"
-	curry             = "tomato-chickpea-curry"
-	chiaPudding       = "chia-pear-pudding"
-	bakedOats         = "apple-walnut-baked-oats"
-	blackTacos        = "black-bean-tacos"
-	misoNoodles       = "miso-mushroom-noodles"
-	lentilPasta       = "lentil-tomato-pasta"
-	beanHash          = "black-bean-sweet-potato-hash"
-	roastedBowl       = "roasted-chickpea-sweet-potato-bowls"
-	quinoaChickpeas   = "tomato-spinach-chickpeas-over-quinoa"
-	lentilQuinoaSalad = "lemon-lentil-quinoa-salad"
-	edamameRiceSalad  = "edamame-brown-rice-salad"
-	tofuEdamameBowl   = "tofu-edamame-crunch-bowl"
-	blackBeanQuinoa   = "black-bean-edamame-quinoa-bowl"
-	savoryTofuBowl    = "savory-tofu-edamame-breakfast"
-	proteinOvernight  = "soy-oat-protein-overnight"
-	sunflowerSeeds    = "sunflower-seeds"
+	salmon              = "lemon-salmon-plate"
+	sesameTofu          = "sesame-tofu-bowl"
+	tofu                = "crispy-tofu-bowls"
+	scramble            = "savory-tofu-scramble"
+	lentilPilaf         = "lentil-quinoa-spinach-pilaf"
+	lentilRicePilaf     = "lemon-lentil-rice-pilaf"
+	lentilStew          = "tomato-carrot-lentil-stew"
+	chili               = "smoky-bean-chili"
+	oats                = "cinnamon-pear-oats"
+	yogurt              = "apple-walnut-yogurt"
+	chickpeas           = "lemon-chickpea-salad"
+	curry               = "tomato-chickpea-curry"
+	chiaPudding         = "chia-pear-pudding"
+	bakedOats           = "apple-walnut-baked-oats"
+	blackTacos          = "black-bean-tacos"
+	misoNoodles         = "miso-mushroom-noodles"
+	lentilPasta         = "lentil-tomato-pasta"
+	beanHash            = "black-bean-sweet-potato-hash"
+	roastedBowl         = "roasted-chickpea-sweet-potato-bowls"
+	quinoaChickpeas     = "tomato-spinach-chickpeas-over-quinoa"
+	lentilQuinoaSalad   = "lemon-lentil-quinoa-salad"
+	edamameRiceSalad    = "edamame-brown-rice-salad"
+	tofuEdamameBowl     = "tofu-edamame-crunch-bowl"
+	blackBeanQuinoa     = "black-bean-edamame-quinoa-bowl"
+	savoryTofuBowl      = "savory-tofu-edamame-breakfast"
+	proteinOvernight    = "soy-oat-protein-overnight"
+	bananaOatmeal       = "banana-walnut-oatmeal"
+	sunflowerSeeds      = "sunflower-seeds"
+	potatoPepperSkillet = "potato-red-pepper-kidney-bean-skillet"
+	eggplantRiceBowl    = "eggplant-red-pepper-rice-bowl"
+	cabbageLentilSlaw   = "red-cabbage-apple-lentil-slaw"
 )
 
 type meal struct {
 	key   string
 	input recipe.CreateInput
+}
+
+func withOwnerReview(items []meal) []meal {
+	for i := range items {
+		items[i].input.CuratedSource = &recipe.CuratedSource{
+			Attribution: "Nooch original draft; AI-assisted, owner review required",
+			Rights:      "original_recipe_owner_review_required",
+		}
+	}
+	return items
 }
 
 func ingredient(id, name, grams, preparation string) recipe.Ingredient {
@@ -54,17 +70,28 @@ func step(id, title, instruction string, active, passive int32, equipment, input
 func ids(ids ...string) []string { return ids }
 
 var starterFoodAllergens = map[string][]string{
-	"apple": nil, "avocado": nil, "black-pepper": nil, "black-beans": nil,
+	"apple": nil, "avocado": nil, "banana": nil, "black-pepper": nil, "black-beans": nil,
+	"potato-raw": nil, "red-bell-pepper": nil, "celery": nil, "red-cabbage": nil, "eggplant": nil,
+	"green-peas": nil, "navy-beans-cooked": nil, "pinto-beans-cooked": nil, "black-eyed-peas": nil,
+	"corn-canned-drained": nil, "corn-frozen-cooked": nil, "orange": nil, "romaine": nil,
+	"beets-cooked": nil, "beets-canned-drained": nil, "celery-raw": nil, "cilantro": nil,
+	"scallion": nil, "basil-dried": nil, "nutmeg-ground": nil, "oregano-dried": nil,
+	"mustard-yellow": {"mustard"}, "red-wine-vinegar": nil, "balsamic-vinegar": nil,
+	"french-bread": {"gluten", "wheat"}, "whole-wheat-bread": {"gluten", "wheat"}, "cumin-seed": nil,
+	"split-peas-cooked": nil, "mung-beans-cooked": nil, "cauliflower-raw": nil, "zucchini-raw": nil,
+	"butternut-squash-raw": nil, "green-bell-pepper-raw": nil, "bok-choy-raw": nil,
+	"millet-cooked": nil, "barley-pearled-cooked": {"gluten"}, "whole-wheat-flour": {"gluten", "wheat"},
 	"corn-tortilla": nil, "curry-powder": nil, "broccoli": nil, "brown-rice": nil,
 	"rice-dry": nil, "canned-tomatoes": nil, "carrot": nil, "chia": nil,
 	"chickpeas": nil, "chili-powder": nil, "cinnamon": nil, "cucumber": nil, "edamame": {"soy"},
 	"fresh-tomato": nil, "garlic": nil, "greek-yogurt": {"milk"}, "kidney-beans": nil,
-	"lemon-juice": nil, "lentils-cooked": nil, "maple-syrup": nil, "miso": {"soy"},
+	"lemon-juice": nil, "lentils-cooked": nil, "lentils-dry": nil, "maple-syrup": nil, "miso": {"soy"},
 	"milk": {"milk"}, "oats": nil, "olive-oil": nil, "onion": nil,
 	"paprika": nil, "parsley": nil, "pasta-whole-grain-dry": {"gluten", "wheat"},
 	"pear": nil, "quinoa-cooked": nil, "salmon": {"fish"}, "soy-milk": {"soy"},
-	"spinach": nil, "salt": nil, "sesame-seeds": {"sesame"}, "sunflower-seeds": nil, "shiitake-mushrooms": nil,
-	"sweet-potato": nil, "tamari": {"soy"}, "tofu": {"soy"}, "walnuts": {"tree_nuts"},
+	"silk-unsweet-soymilk": {"soy"},
+	"spinach":              nil, "salt": nil, "iodized-salt": nil, "sesame-seeds": {"sesame"}, "sunflower-seeds": nil, "shiitake-mushrooms": nil,
+	"sweet-potato": nil, "tamari": {"soy"}, "tofu": {"soy"}, "walnuts": {"tree_nuts"}, "water": nil,
 	"soy-sauce": {"gluten", "soy", "wheat"},
 }
 
@@ -147,14 +174,63 @@ func recipes() []meal {
 				ingredient("garlic", "Garlic", "6", "minced"),
 				ingredient("olive-oil", "Olive oil", "10", ""),
 				ingredient("parsley", "Flat-leaf parsley", "8", "chopped"),
-				ingredient("salt", "Fine salt", "1", ""),
+				ingredient("iodized-salt", "Iodized table salt", "1", "check package label; iodine varies by product"),
 				ingredient("black-pepper", "Black pepper", "0.5", "ground"),
 			},
 			Methods: []recipe.Method{{ID: "stovetop", Name: "Stovetop", PreparationMode: "cooking", RequiredAppliances: stove, Steps: []recipe.MethodStep{
 				step("cook-pasta", "Cook the pasta", "Boil the pasta in water until just tender, following the package time. Reserve about 100 g of pasta water, then drain.", 2, 10, stove, ids("pasta-whole-grain-dry"), nil, ids("cooked-pasta", "reserved-pasta-water")),
 				step("prepare-aromatics", "Prepare the vegetables", "Finely dice the onion and carrot, mince the garlic, and chop the parsley.", 6, 0, nil, ids("onion", "carrot", "garlic", "parsley"), nil, ids("pasta-aromatics")),
-				step("simmer-lentils", "Simmer the lentil sauce", "Warm the oil in a skillet over medium heat. Soften the onion and carrot, add garlic, then stir in tomatoes, lentils, salt, and pepper. Simmer until thickened and hot throughout.", 6, 12, stove, ids("olive-oil", "pasta-aromatics", "canned-tomatoes", "lentils-cooked", "salt", "black-pepper"), ids("prepare-aromatics"), ids("lentil-tomato-sauce")),
+				step("simmer-lentils", "Simmer the lentil sauce", "Warm the oil in a skillet over medium heat. Soften the onion and carrot, add garlic, then stir in tomatoes, lentils, salt, and pepper. Simmer until thickened and hot throughout.", 6, 12, stove, ids("olive-oil", "pasta-aromatics", "canned-tomatoes", "lentils-cooked", "iodized-salt", "black-pepper"), ids("prepare-aromatics"), ids("lentil-tomato-sauce")),
 				step("finish-pasta", "Toss and serve", "Add the pasta to the sauce with a splash of reserved pasta water. Toss until coated, loosen as needed, and finish with parsley. Divide into two servings.", 3, 1, stove, ids("cooked-pasta", "reserved-pasta-water", "lentil-tomato-sauce", "parsley"), ids("cook-pasta", "simmer-lentils"), ids("lentil-tomato-pasta")),
+			}}},
+		}},
+		{lentilRicePilaf, recipe.CreateInput{
+			MealSlots: ids("lunch", "dinner"),
+			Name:      "Lemon lentil rice pilaf", CanonicalYield: "2",
+			Notes:  "Uses fully cooked, drained lentils and rice weighed dry. If cooking lentils for this meal, prepare them separately and weigh 300 g after cooking and draining; no dry-to-cooked conversion is assumed. The listed recipe makes two servings. For a larger batch, divide the final cooked yield into the number of servings actually prepared.",
+			Groups: []string{"plant"},
+			Ingredients: []recipe.Ingredient{
+				ingredient("lentils-cooked", "Cooked lentils", "300", "boiled without salt, fully cooked and drained; weigh after cooking"),
+				ingredient("rice-dry", "Long-grain white rice", "120", "dry weight; rinse before cooking"),
+				ingredient("onion", "Onion", "80", "finely diced"),
+				ingredient("carrot", "Carrot", "80", "finely diced"),
+				ingredient("olive-oil", "Olive oil", "12", ""),
+				ingredient("garlic", "Garlic", "5", "minced"),
+				ingredient("lemon-juice", "Lemon juice", "25", "freshly squeezed"),
+				ingredient("parsley", "Flat-leaf parsley", "8", "chopped"),
+				ingredient("paprika", "Paprika", "2", ""),
+				ingredient("black-pepper", "Black pepper", "0.5", "ground"),
+				ingredient("iodized-salt", "Iodized table salt", "1.5", "check package label; iodine varies by product"),
+			},
+			Methods: []recipe.Method{{ID: "stovetop", Name: "Covered pot and skillet", PreparationMode: "cooking", RequiredAppliances: stove, Batchable: true, ReheatMinutes: &reheat, MaxBatchServings: "4", Steps: []recipe.MethodStep{
+				step("rinse-rice", "Rinse the rice", "Rinse the rice under cool water until the water runs mostly clear, then drain well.", 2, 0, nil, ids("rice-dry"), nil, ids("rinsed-rice")),
+				step("cook-rice", "Cook the rice", "Combine the rinsed rice with the amount of water listed on the package. Bring to a boil, cover, reduce to low, and cook until tender and the water is absorbed, following the package time. Remove from the heat and rest covered for 5 minutes.", 3, 20, stove, ids("rinsed-rice"), ids("rinse-rice"), ids("cooked-rice")),
+				step("prepare-lentil-vegetables", "Prepare the vegetables", "Finely dice the onion and carrot, mince the garlic, chop the parsley, and measure 300 g fully cooked, drained lentils.", 7, 0, nil, ids("onion", "carrot", "garlic", "parsley", "lentils-cooked"), nil, ids("prepared-lentil-vegetables")),
+				step("soften-lentil-vegetables", "Soften the vegetables", "Warm the oil in a wide skillet over medium heat. Add the onion and carrot and cook, stirring, until softened, about 6 minutes. Add the garlic and paprika and stir for 30 seconds.", 7, 0, stove, ids("olive-oil", "prepared-lentil-vegetables", "paprika"), ids("prepare-lentil-vegetables"), ids("softened-lentil-vegetables")),
+				step("warm-lentil-rice", "Warm the lentils and rice", "Add the cooked lentils and cooked rice. Fold gently and cook until steaming hot throughout, about 5 minutes; add a splash of water if the pan is dry.", 5, 5, stove, ids("softened-lentil-vegetables", "lentils-cooked", "cooked-rice"), ids("soften-lentil-vegetables", "cook-rice"), ids("warm-lentil-rice")),
+				step("finish-lentil-rice", "Finish and serve", "Remove from the heat. Fold in the lemon juice, parsley, salt, and black pepper. Divide evenly between two plates.", 3, 0, nil, ids("warm-lentil-rice", "lemon-juice", "parsley", "iodized-salt", "black-pepper"), ids("warm-lentil-rice"), ids("lemon-lentil-rice-pilaf")),
+			}}},
+		}},
+		{lentilStew, recipe.CreateInput{
+			MealSlots: ids("lunch", "dinner"),
+			Name:      "Tomato carrot lentil stew", CanonicalYield: "4",
+			Notes:     "Adapted from USDA's Lentil Stew in Healthy Eating on a Budget (Maryland Food Supplement Nutrition Education Program, 2009). The original uses one 16-ounce bag of dry lentils, one 16-ounce bag of frozen sliced carrots, three 14.5-ounce cans of diced tomatoes, water, oil, onion, garlic powder, and chili powder for ten servings. This four-serving version uses weighed amounts, fresh garlic (an allowed source substitution), and no-salt-added tomatoes. Simmer until the lentils are tender; older lentils may need more water and time.",
+			SourceURL: "https://myplate-prod.azureedge.us/sites/default/files/cookbooks/HealthyEatingonaBudgetCookbook_0.pdf#page=19",
+			Groups:    []string{"plant"},
+			Ingredients: []recipe.Ingredient{
+				ingredient("lentils-dry", "Dry lentils", "181.4", "rinsed, drained, and checked for stones; USDA 16-ounce package scaled from 10 to 4 servings"),
+				ingredient("carrot", "Carrots", "181.4", "frozen sliced carrots, thawed or added frozen; USDA 16-ounce package scaled from 10 to 4 servings"),
+				ingredient("canned-tomatoes", "No-salt-added canned tomatoes", "493.2", "diced tomatoes with juice; equivalent to 1.2 USDA 14.5-ounce cans, scaled by weight"),
+				ingredient("onion", "Onion", "90", "chopped; a medium-large onion"),
+				ingredient("garlic", "Garlic", "3", "minced; replaces garlic powder as permitted by USDA source note"),
+				ingredient("olive-oil", "Olive oil", "5", ""),
+				ingredient("chili-powder", "Chili powder", "1.2", ""),
+			},
+			Methods: []recipe.Method{{ID: "stovetop", Name: "One-pot stovetop", PreparationMode: "cooking", RequiredAppliances: stove, Batchable: true, ReheatMinutes: &reheat, MaxBatchServings: "8", Steps: []recipe.MethodStep{
+				step("prepare-stew", "Rinse and prepare", "Rinse the dry lentils and pick out any stones. Chop the onion and mince the garlic. Keep the carrots frozen if preferred; measure the tomatoes with their juice.", 7, 0, nil, ids("lentils-dry", "onion", "garlic", "carrot", "canned-tomatoes"), nil, ids("prepared-stew-ingredients")),
+				step("soften-stew-onion", "Soften the onion", "Heat the oil in a large pot over medium heat. Add the onion and cook, stirring, until tender, about 3 to 5 minutes.", 4, 0, stove, ids("olive-oil", "prepared-stew-ingredients"), ids("prepare-stew"), ids("softened-stew-onion")),
+				step("simmer-lentil-stew", "Simmer until lentils are tender", "Stir in the garlic, carrots, rinsed lentils, tomatoes with their juice, 710 g water, and chili powder. Bring to a boil, then reduce to a steady simmer uncovered. Simmer for about 20 minutes, stirring occasionally, then check the lentils every 5 minutes until tender. Add hot water if the pot becomes too thick before the lentils soften.", 5, 30, stove, ids("softened-stew-onion", "prepared-stew-ingredients", "chili-powder"), ids("soften-stew-onion"), ids("tomato-carrot-lentil-stew")),
+				step("portion-lentil-stew", "Portion and cool leftovers", "Taste and adjust seasoning if needed. Divide into four equal portions. Serve hot, or cool leftovers promptly in shallow containers and refrigerate.", 4, 0, nil, ids("tomato-carrot-lentil-stew"), ids("simmer-lentil-stew"), ids("lentil-stew-portions")),
 			}}},
 		}},
 		{blackTacos, recipe.CreateInput{
@@ -196,6 +272,26 @@ func recipes() []meal {
 				step("mix-pudding", "Mix the pudding", "Whisk soy milk, chia seeds, maple syrup, and cinnamon in a bowl. Stir again after 5 minutes, then divide between two covered jars.", 5, 0, nil, ids("soy-milk", "chia", "maple-syrup", "cinnamon"), nil, ids("chia-jars")),
 				step("chill-pudding", "Chill until thick", "Cover and refrigerate for at least 4 hours or overnight, until the chia has thickened the mixture.", 0, 240, nil, ids("chia-jars"), ids("mix-pudding"), ids("thickened-chia-pudding")),
 				step("top-pudding", "Add pear and serve", "Dice the pear and divide it over the chilled puddings just before eating.", 3, 0, nil, ids("thickened-chia-pudding", "pear"), ids("chill-pudding"), ids("chia-pear-puddings")),
+			}}},
+		}},
+		{bananaOatmeal, recipe.CreateInput{
+			MealSlots: ids("breakfast"),
+			Name:      "Banana walnut oatmeal", CanonicalYield: "4",
+			Notes:     "Adapted from USDA's Banana Walnut Oatmeal in the Healthy Eating on a Budget cookbook (p. 7). The USDA ingredient list uses nonfat dry milk, but its note explicitly allows replacing the reconstituted milk with 2 cups of water. This recipe uses that plant-based option plus the listed 2¾ cups of water. Quantities are converted to grams for the pinned food records: 2 cups of oats at 81 g per cup and two medium bananas at 118 g edible weight each; maple syrup and chopped walnuts are approximate tablespoon weights.",
+			SourceURL: "https://myplate-prod.azureedge.us/sites/default/files/cookbooks/HealthyEatingonaBudgetCookbook_0.pdf#page=7",
+			Groups:    []string{"plant"},
+			Ingredients: []recipe.Ingredient{
+				ingredient("oats", "Quick-cooking oats", "162", "dry; 2 USDA cups at 81 g each"),
+				ingredient("banana", "Banana", "236", "two medium bananas, peeled; USDA edible portion 118 g each, mashed very ripe"),
+				ingredient("maple-syrup", "Maple syrup", "40", "about 2 tablespoons"),
+				ingredient("walnuts", "Walnuts", "14", "chopped; about 2 tablespoons"),
+				ingredient("iodized-salt", "Iodized table salt", "0.3", "a pinch; check package label because iodine varies"),
+			},
+			Methods: []recipe.Method{{ID: "stovetop", Name: "Stovetop oatmeal", PreparationMode: "cooking", RequiredAppliances: stove, Steps: []recipe.MethodStep{
+				step("prepare-oatmeal-toppings", "Mash the banana and chop the walnuts", "Peel and mash the very ripe bananas. Chop the walnuts and measure the maple syrup and oats.", 5, 0, nil, ids("banana", "walnuts", "maple-syrup", "oats"), nil, ids("prepared-oatmeal-toppings")),
+				step("heat-oatmeal-water", "Heat the water", "Combine 1,124 g water (4¾ cups total) and the pinch of iodized salt in a small saucepan. Heat over medium until steaming hot but not boiling.", 1, 4, stove, ids("iodized-salt"), nil, ids("steaming-water")),
+				step("cook-banana-oatmeal", "Cook until creamy", "Stir in the oats. Cook, stirring, until creamy, about 1 to 2 minutes.", 3, 2, stove, ids("steaming-water", "oats"), ids("heat-oatmeal-water"), ids("cooked-oatmeal")),
+				step("finish-banana-oatmeal", "Finish and serve", "Remove from the heat and stir in the mashed banana and maple syrup. Divide into four bowls and top with the chopped walnuts.", 3, 0, nil, ids("cooked-oatmeal", "prepared-oatmeal-toppings"), ids("prepare-oatmeal-toppings", "cook-banana-oatmeal"), ids("banana-walnut-oatmeal")),
 			}}},
 		}},
 		{bakedOats, recipe.CreateInput{
@@ -274,13 +370,13 @@ func recipes() []meal {
 				ingredient("olive-oil", "Olive oil", "18", ""),
 				ingredient("lemon-juice", "Lemon juice", "25", "freshly squeezed"),
 				ingredient("garlic", "Garlic", "6", "minced"),
-				ingredient("salt", "Fine salt", "2", ""),
+				ingredient("iodized-salt", "Iodized table salt", "2", "check package label; iodine varies by product"),
 				ingredient("black-pepper", "Black pepper", "1", "ground"),
 			},
 			Methods: []recipe.Method{{ID: "oven", Name: "Sheet pan", PreparationMode: "cooking", RequiredAppliances: oven, Steps: []recipe.MethodStep{
 				step("heat-oven", "Heat the oven", "Set the oven to 425°F (220°C) and line a sheet pan.", 2, 10, oven, nil, nil, nil),
 				step("season-broccoli", "Season the broccoli", "Toss the florets with the oil and spread them on half the pan.", 4, 0, nil, ids("broccoli", "olive-oil"), nil, ids("seasoned-broccoli")),
-				step("season-salmon", "Season the salmon", "Stir together lemon, garlic, salt, and pepper. Rub the mixture over the fillets.", 4, 0, nil, ids("salmon", "lemon-juice", "garlic", "salt", "black-pepper"), nil, ids("seasoned-salmon")),
+				step("season-salmon", "Season the salmon", "Stir together lemon, garlic, salt, and pepper. Rub the mixture over the fillets.", 4, 0, nil, ids("salmon", "lemon-juice", "garlic", "iodized-salt", "black-pepper"), nil, ids("seasoned-salmon")),
 				step("roast-broccoli", "Start the broccoli", "Roast the broccoli on its own for 8 minutes.", 1, 8, oven, ids("seasoned-broccoli"), ids("heat-oven", "season-broccoli"), ids("part-roasted-broccoli")),
 				step("roast-salmon", "Finish roasting", "Add salmon to the open half of the pan. Roast until the thickest point reaches 145°F (63°C), about 10–14 minutes.", 2, 12, oven, ids("part-roasted-broccoli", "seasoned-salmon"), ids("roast-broccoli", "season-salmon"), ids("roasted-salmon-and-broccoli")),
 				step("warm-rice", "Warm the rice", "Heat the cooked rice with a splash of water in a covered oven-safe dish until steaming.", 1, 10, oven, ids("brown-rice"), ids("heat-oven"), ids("warm-rice")),
@@ -326,12 +422,12 @@ func recipes() []meal {
 				ingredient("olive-oil", "Olive oil", "18", ""),
 				ingredient("paprika", "Smoked paprika", "7", ""),
 				ingredient("chili-powder", "Chili powder", "6", ""),
-				ingredient("salt", "Fine salt", "3", ""),
+				ingredient("iodized-salt", "Iodized table salt", "3", "check package label; iodine varies by product"),
 			},
 			Methods: []recipe.Method{{ID: "stovetop", Name: "One-pot stovetop", PreparationMode: "cooking", RequiredAppliances: stove, Batchable: true, ReheatMinutes: &reheat, Steps: []recipe.MethodStep{
 				step("slice-veg", "Cut the vegetables", "Dice the onion, mince the garlic, and cut the sweet potato into roughly ½-inch cubes.", 9, 0, nil, ids("onion", "garlic", "sweet-potato"), nil, ids("diced-onion", "minced-garlic", "sweet-potato-cubes")),
 				step("aromatic-base", "Build the smoky base", "Soften the onion in oil over medium heat. Add garlic, smoked paprika, and chili powder and stir for 30 seconds.", 5, 2, stove, ids("diced-onion", "minced-garlic", "olive-oil", "paprika", "chili-powder"), ids("slice-veg"), ids("smoky-base")),
-				step("simmer", "Simmer the chili", "Stir in the sweet potato, tomatoes, beans, and salt. Bring to a simmer, then cook covered until the sweet potato is tender. Stir occasionally and loosen with a splash of water if needed.", 4, 22, stove, ids("smoky-base", "sweet-potato-cubes", "kidney-beans", "canned-tomatoes", "salt"), ids("aromatic-base"), ids("cooked-chili")),
+				step("simmer", "Simmer the chili", "Stir in the sweet potato, tomatoes, beans, and salt. Bring to a simmer, then cook covered until the sweet potato is tender. Stir occasionally and loosen with a splash of water if needed.", 4, 22, stove, ids("smoky-base", "sweet-potato-cubes", "kidney-beans", "canned-tomatoes", "iodized-salt"), ids("aromatic-base"), ids("cooked-chili")),
 				step("portion", "Portion the batch", "Divide into four servings. Serve immediately or cool promptly in shallow containers.", 4, 0, nil, ids("cooked-chili"), ids("simmer"), ids("chili-servings")),
 			}}},
 		}},
@@ -367,14 +463,14 @@ func recipes() []meal {
 				ingredient("olive-oil", "Olive oil", "10", ""),
 				ingredient("tamari", "Tamari", "10", ""),
 				ingredient("garlic", "Garlic", "4", "minced"),
-				ingredient("salt", "Fine salt", "1", ""),
+				ingredient("iodized-salt", "Iodized table salt", "1", "check package label; iodine varies by product"),
 				ingredient("black-pepper", "Black pepper", "0.5", "ground"),
 			},
 			Methods: []recipe.Method{{ID: "stovetop", Name: "Stovetop", PreparationMode: "cooking", RequiredAppliances: stove, Steps: []recipe.MethodStep{
 				step("prep", "Prepare the tofu and vegetables", "Crumble the tofu into small curds. Finely chop the broccoli, dice the tomato and onion, and mince the garlic.", 8, 0, nil, ids("tofu", "broccoli", "fresh-tomato", "onion", "garlic"), nil, ids("prepped-scramble")),
 				step("cook-vegetables", "Cook the broccoli and onion", "Warm the oil in a skillet over medium heat. Add the broccoli and onion and cook, stirring, until the broccoli is bright green and just tender, about 5 minutes.", 5, 0, stove, ids("broccoli", "onion", "olive-oil"), ids("prep"), ids("tender-vegetables")),
 				step("warm-tofu", "Season and warm the tofu", "Add the crumbled tofu, garlic, and tamari. Stir gently until hot throughout and lightly golden in spots, 5–7 minutes.", 6, 6, stove, ids("prepped-scramble", "garlic", "tamari"), ids("cook-vegetables"), ids("seasoned-tofu")),
-				step("finish", "Finish and serve", "Fold in the diced tomato. Season with salt and black pepper, then divide into two servings.", 2, 0, nil, ids("seasoned-tofu", "fresh-tomato", "salt", "black-pepper"), ids("warm-tofu"), ids("tofu-scramble")),
+				step("finish", "Finish and serve", "Fold in the diced tomato. Season with salt and black pepper, then divide into two servings.", 2, 0, nil, ids("seasoned-tofu", "fresh-tomato", "iodized-salt", "black-pepper"), ids("warm-tofu"), ids("tofu-scramble")),
 			}}},
 		}},
 		{lentilPilaf, recipe.CreateInput{
@@ -392,14 +488,14 @@ func recipes() []meal {
 				ingredient("lemon-juice", "Lemon juice", "20", "freshly squeezed"),
 				ingredient("paprika", "Paprika", "2", ""),
 				ingredient("black-pepper", "Black pepper", "0.5", "ground"),
-				ingredient("salt", "Fine salt", "1.5", ""),
+				ingredient("iodized-salt", "Iodized table salt", "1.5", "check package label; iodine varies by product"),
 			},
 			Methods: []recipe.Method{{ID: "stovetop", Name: "Stovetop", PreparationMode: "cooking", RequiredAppliances: stove, Steps: []recipe.MethodStep{
 				step("prepare-aromatics", "Prepare the aromatics", "Finely dice the onion and mince the garlic. Rinse and drain the cooked lentils if they were stored in cooking liquid.", 5, 0, nil, ids("onion", "garlic", "lentils-cooked"), nil, ids("prepared-aromatics", "drained-lentils")),
 				step("soften-onion", "Soften the onion", "Warm the oil in a wide skillet over medium heat. Add the onion and cook, stirring, until translucent, about 4 minutes.", 4, 0, stove, ids("onion", "olive-oil"), ids("prepare-aromatics"), ids("softened-onion")),
 				step("bloom-spices", "Bloom the garlic and paprika", "Stir in the garlic, paprika, and black pepper. Cook for 30 seconds, just until fragrant.", 1, 0, stove, ids("garlic", "paprika", "black-pepper"), ids("soften-onion"), ids("spiced-onion")),
 				step("warm-grains", "Warm the lentils and quinoa", "Add the drained lentils and cooked quinoa. Stir gently until evenly coated and hot throughout, about 5 minutes.", 5, 0, stove, ids("drained-lentils", "quinoa-cooked"), ids("bloom-spices"), ids("warm-pilaf")),
-				step("finish-pilaf", "Wilt the spinach and finish", "Fold in the spinach, lemon juice, and salt. Stir until the spinach is just wilted, then divide into two servings.", 3, 0, stove, ids("warm-pilaf", "spinach", "lemon-juice", "salt"), ids("warm-grains"), ids("lentil-quinoa-pilaf")),
+				step("finish-pilaf", "Wilt the spinach and finish", "Fold in the spinach, lemon juice, and salt. Stir until the spinach is just wilted, then divide into two servings.", 3, 0, stove, ids("warm-pilaf", "spinach", "lemon-juice", "iodized-salt"), ids("warm-grains"), ids("lentil-quinoa-pilaf")),
 			}}},
 		}},
 		{beanHash, recipe.CreateInput{
@@ -441,14 +537,14 @@ func recipes() []meal {
 				ingredient("lemon-juice", "Lemon juice", "32", "freshly squeezed"),
 				ingredient("garlic", "Garlic", "8", "minced"),
 				ingredient("paprika", "Paprika", "3", "ground"),
-				ingredient("salt", "Fine salt", "3", "divided"),
+				ingredient("iodized-salt", "Iodized table salt", "3", "divided"),
 				ingredient("black-pepper", "Black pepper", "1", "ground"),
 			},
 			Methods: []recipe.Method{{ID: "sheet-pan", Name: "Sheet pan", PreparationMode: "cooking", RequiredAppliances: oven, Batchable: true, ReheatMinutes: &reheat, Steps: []recipe.MethodStep{
 				step("heat-oven", "Heat the oven", "Heat the oven to 220°C (425°F) and line a rimmed baking sheet.", 2, 8, oven, nil, nil, ids("hot-lined-sheet")),
-				step("season-tray", "Season the chickpeas and vegetables", "Pat the chickpeas dry. Toss them with the sweet potato, onion, half the oil, paprika, garlic, half the salt, and black pepper.", 8, 0, nil, ids("chickpeas", "sweet-potato", "onion", "olive-oil", "paprika", "garlic", "salt", "black-pepper"), nil, ids("seasoned-tray")),
+				step("season-tray", "Season the chickpeas and vegetables", "Pat the chickpeas dry. Toss them with the sweet potato, onion, half the oil, paprika, garlic, half the salt, and black pepper.", 8, 0, nil, ids("chickpeas", "sweet-potato", "onion", "olive-oil", "paprika", "garlic", "iodized-salt", "black-pepper"), nil, ids("seasoned-tray")),
 				step("roast-tray", "Roast until browned and tender", "Spread the mixture in one layer on the hot sheet. Roast, stirring once, until the sweet potato is tender and chickpeas are browned at the edges, 25–30 minutes.", 2, 27, oven, ids("seasoned-tray", "hot-lined-sheet"), ids("heat-oven", "season-tray"), ids("roasted-chickpeas-and-vegetables")),
-				step("dress-quinoa", "Dress the quinoa", "Warm the cooked quinoa. Stir in the remaining oil, lemon juice, and salt.", 3, 2, nil, ids("quinoa-cooked", "olive-oil", "lemon-juice", "salt"), nil, ids("lemon-quinoa")),
+				step("dress-quinoa", "Dress the quinoa", "Warm the cooked quinoa. Stir in the remaining oil, lemon juice, and salt.", 3, 2, nil, ids("quinoa-cooked", "olive-oil", "lemon-juice", "iodized-salt"), nil, ids("lemon-quinoa")),
 				step("serve-bowls", "Build the bowls", "Divide the quinoa and spinach among four bowls. Top with the hot roasted chickpeas and vegetables; the heat will soften the spinach. Serve now or pack portions for later.", 4, 0, nil, ids("lemon-quinoa", "spinach", "roasted-chickpeas-and-vegetables"), ids("roast-tray", "dress-quinoa"), ids("roasted-chickpea-sweet-potato-bowls")),
 			}}},
 		}},
@@ -481,12 +577,12 @@ func recipes() []meal {
 				ingredient("parsley", "Flat-leaf parsley", "24", "chopped"),
 				ingredient("lemon-juice", "Lemon juice", "36", "freshly squeezed"),
 				ingredient("olive-oil", "Olive oil", "24", ""),
-				ingredient("salt", "Fine salt", "2", ""),
+				ingredient("iodized-salt", "Iodized table salt", "2", "check package label; iodine varies by product"),
 				ingredient("black-pepper", "Black pepper", "1", "ground"),
 			},
 			Methods: []recipe.Method{{ID: "assembly", Name: "Cold assembly", PreparationMode: "assembly", Steps: []recipe.MethodStep{
 				step("chop", "Chop the vegetables", "Dice the cucumber and tomato and finely chop the parsley.", 7, 0, nil, ids("cucumber", "fresh-tomato", "parsley"), nil, ids("chopped-vegetables")),
-				step("dressing", "Whisk the dressing", "Whisk lemon juice, olive oil, salt, and black pepper.", 2, 0, nil, ids("lemon-juice", "olive-oil", "salt", "black-pepper"), nil, ids("lemon-dressing")),
+				step("dressing", "Whisk the dressing", "Whisk lemon juice, olive oil, salt, and black pepper.", 2, 0, nil, ids("lemon-juice", "olive-oil", "iodized-salt", "black-pepper"), nil, ids("lemon-dressing")),
 				step("toss", "Toss and serve", "Toss the chickpeas with chopped vegetables and dressing. Divide between two bowls or sealable containers.", 2, 0, nil, ids("chickpeas", "chopped-vegetables", "lemon-dressing"), ids("chop", "dressing"), ids("chickpea-salad")),
 			}}},
 		}},
@@ -504,13 +600,13 @@ func recipes() []meal {
 				ingredient("garlic", "Garlic", "5", "minced"),
 				ingredient("olive-oil", "Olive oil", "10", ""),
 				ingredient("lemon-juice", "Lemon juice", "20", "freshly squeezed"),
-				ingredient("salt", "Fine salt", "1", ""),
+				ingredient("iodized-salt", "Iodized table salt", "1", "check package label; iodine varies by product"),
 			},
 			Methods: []recipe.Method{{ID: "stovetop", Name: "Stovetop", PreparationMode: "cooking", RequiredAppliances: stove, Steps: []recipe.MethodStep{
 				step("prep-skillet", "Prepare the vegetables", "Dice the tomato and onion, mince the garlic, and roughly chop the spinach.", 6, 0, nil, ids("fresh-tomato", "onion", "garlic", "spinach"), nil, ids("prepared-skillet-vegetables")),
 				step("soften-tomato", "Soften the onion and tomato", "Warm the olive oil in a skillet over medium heat. Add the onion and tomato and cook, stirring, until the onion softens and the tomato releases its juices.", 5, 5, stove, ids("onion", "fresh-tomato", "olive-oil"), ids("prep-skillet"), ids("tomato-base")),
 				step("simmer-chickpeas", "Warm the chickpeas", "Stir in the garlic, drained chickpeas, and a splash of water. Simmer until the chickpeas are hot and the tomato forms a light sauce.", 3, 8, stove, ids("garlic", "chickpeas", "tomato-base"), ids("soften-tomato"), ids("warm-chickpeas")),
-				step("finish-bowls", "Wilt the spinach and serve", "Fold in the spinach, lemon juice, and salt until the greens just wilt. Warm the cooked quinoa, divide it between two bowls, and spoon the chickpea skillet over the top.", 4, 2, stove, ids("warm-chickpeas", "spinach", "lemon-juice", "salt", "quinoa-cooked"), ids("simmer-chickpeas"), ids("chickpea-quinoa-bowls")),
+				step("finish-bowls", "Wilt the spinach and serve", "Fold in the spinach, lemon juice, and salt until the greens just wilt. Warm the cooked quinoa, divide it between two bowls, and spoon the chickpea skillet over the top.", 4, 2, stove, ids("warm-chickpeas", "spinach", "lemon-juice", "iodized-salt", "quinoa-cooked"), ids("simmer-chickpeas"), ids("chickpea-quinoa-bowls")),
 			}}},
 		}},
 		{lentilQuinoaSalad, recipe.CreateInput{
@@ -528,11 +624,11 @@ func recipes() []meal {
 				ingredient("lemon-juice", "Lemon juice", "30", "freshly squeezed"),
 				ingredient("olive-oil", "Olive oil", "16", ""),
 				ingredient(sunflowerSeeds, "Sunflower seed kernels", "30", "plain, unsalted; divide between two servings"),
-				ingredient("salt", "Fine salt", "1", ""),
+				ingredient("iodized-salt", "Iodized table salt", "1", "check package label; iodine varies by product"),
 			},
 			Methods: []recipe.Method{{ID: "assembly", Name: "Cold assembly", PreparationMode: "assembly", Steps: []recipe.MethodStep{
 				step("prep-salad-vegetables", "Prepare the vegetables", "Dice the cucumber and tomato, thinly slice the spinach, and chop the parsley.", 6, 0, nil, ids("cucumber", "fresh-tomato", "spinach", "parsley"), nil, ids("salad-vegetables")),
-				step("whisk-salad-dressing", "Whisk the lemon dressing", "Whisk the lemon juice, olive oil, and salt until combined.", 2, 0, nil, ids("lemon-juice", "olive-oil", "salt"), nil, ids("lemon-dressing")),
+				step("whisk-salad-dressing", "Whisk the lemon dressing", "Whisk the lemon juice, olive oil, and salt until combined.", 2, 0, nil, ids("lemon-juice", "olive-oil", "iodized-salt"), nil, ids("lemon-dressing")),
 				step("toss-lentil-quinoa-salad", "Toss and serve", "Fold the cooked lentils and quinoa together with the vegetables and dressing. Divide between two bowls and top with sunflower seed kernels; taste and adjust the lemon before serving.", 3, 0, nil, ids("lentils-cooked", "quinoa-cooked", "salad-vegetables", "lemon-dressing", sunflowerSeeds), ids("prep-salad-vegetables", "whisk-salad-dressing"), ids("lentil-quinoa-salad")),
 			}}},
 		}},
@@ -598,12 +694,12 @@ func recipes() []meal {
 				ingredient("lemon-juice", "Lemon juice", "30", "freshly squeezed"),
 				ingredient("olive-oil", "Olive oil", "10", ""),
 				ingredient("chili-powder", "Chili powder", "2", ""),
-				ingredient("salt", "Fine salt", "1", ""),
+				ingredient("iodized-salt", "Iodized table salt", "1", "check package label; iodine varies by product"),
 				ingredient(sunflowerSeeds, "Sunflower seed kernels", "30", "plain, unsalted; divide between two servings"),
 			},
 			Methods: []recipe.Method{{ID: "cold-assembly", Name: "Cold assembly", PreparationMode: "assembly", Steps: []recipe.MethodStep{
 				step("prepare-bean-bowl-vegetables", "Prepare the vegetables", "Dice the tomato and cucumber, finely chop the broccoli, and dice the avocado just before serving.", 6, 0, nil, ids("fresh-tomato", "cucumber", "broccoli", "avocado"), nil, ids("bean-bowl-vegetables")),
-				step("mix-bean-bowl-dressing", "Mix the dressing", "Stir the lemon juice, olive oil, chili powder, and salt together.", 1, 0, nil, ids("lemon-juice", "olive-oil", "chili-powder", "salt"), nil, ids("bean-bowl-dressing")),
+				step("mix-bean-bowl-dressing", "Mix the dressing", "Stir the lemon juice, olive oil, chili powder, and salt together.", 1, 0, nil, ids("lemon-juice", "olive-oil", "chili-powder", "iodized-salt"), nil, ids("bean-bowl-dressing")),
 				step("assemble-black-bean-quinoa", "Assemble and serve", "Divide the cooled quinoa, drained beans, and edamame between two bowls. Add the vegetables and dressing, fold gently, and finish with sunflower seed kernels.", 3, 0, nil, ids("quinoa-cooked", "black-beans", "edamame", "bean-bowl-vegetables", "bean-bowl-dressing", sunflowerSeeds), ids("prepare-bean-bowl-vegetables", "mix-bean-bowl-dressing"), ids("black-bean-edamame-quinoa-bowls")),
 			}}},
 		}},
@@ -648,7 +744,92 @@ func recipes() []meal {
 				step("top-protein-oats", "Top and serve", "Top each jar with walnuts, sunflower seed kernels, and diced pear just before serving.", 2, 0, nil, ids("chilled-protein-oat-jars", "walnuts", sunflowerSeeds, "pear"), ids("chill-protein-oats"), ids("soy-oat-protein-jars")),
 			}}},
 		}},
+		{potatoPepperSkillet, recipe.CreateInput{
+			MealSlots: ids("breakfast", "lunch"), Name: "Potato and red pepper kidney bean skillet", CanonicalYield: "3",
+			Notes:         "A crisp-edged, filling skillet with tender potatoes, red pepper, kidney beans, and spinach. Cut the potatoes small and cover the pan briefly so they cook through before browning.",
+			CuratedSource: &recipe.CuratedSource{Attribution: "Nooch original draft; AI-assisted, owner review required", Rights: "original_recipe_owner_review_required"},
+			Groups:        []string{"plant"},
+			Ingredients: []recipe.Ingredient{
+				ingredient("potato-raw", "Potato", "450", "scrubbed and cut into 1.5 cm cubes; skin on"),
+				ingredient("red-bell-pepper", "Red bell pepper", "180", "seeded and diced"),
+				ingredient("kidney-beans", "Kidney beans", "240", "canned, drained and rinsed"),
+				ingredient("celery", "Celery", "80", "finely diced"),
+				ingredient("onion", "Onion", "90", "diced"),
+				ingredient("spinach", "Spinach", "60", "washed and roughly chopped"),
+				ingredient("garlic", "Garlic", "6", "minced"),
+				ingredient("olive-oil", "Olive oil", "15", "divided"),
+				ingredient("paprika", "Paprika", "2", "smoked paprika if available"),
+				ingredient("lemon-juice", "Lemon juice", "15", "freshly squeezed"),
+				ingredient("iodized-salt", "Iodized table salt", "1.2", "check package label; iodine varies by product"),
+				ingredient("black-pepper", "Black pepper", "0.5", "ground"),
+			},
+			Methods: []recipe.Method{{ID: "skillet", Name: "Covered skillet", PreparationMode: "cooking", RequiredAppliances: stove, Steps: []recipe.MethodStep{
+				step("cook-skillet-potatoes", "Soften and brown the potatoes", "Heat 10 g olive oil in a wide lidded skillet over medium heat. Add the potatoes, salt, and 30 g water. Cover and cook, stirring every few minutes, until nearly tender, about 12 minutes. Uncover and cook until the cut sides begin to brown.", 5, 12, stove, ids("potato-raw", "olive-oil", "iodized-salt"), nil, ids("tender-browned-potatoes")),
+				step("soften-skillet-vegetables", "Soften the vegetables", "Push the potatoes to the edges. Add the remaining oil, onion, celery, and red pepper to the center. Cook until softened, about 5 minutes. Stir in the garlic and paprika for 30 seconds.", 5, 5, stove, ids("onion", "celery", "red-bell-pepper", "garlic", "paprika", "olive-oil", "tender-browned-potatoes"), ids("cook-skillet-potatoes"), ids("softened-skillet-vegetables")),
+				step("finish-skillet", "Warm the beans and wilt the spinach", "Fold in the drained kidney beans and cook until hot. Add spinach and stir until just wilted. Remove from the heat, add lemon juice and black pepper, and divide into three portions.", 4, 4, stove, ids("kidney-beans", "spinach", "lemon-juice", "black-pepper", "softened-skillet-vegetables"), ids("soften-skillet-vegetables"), ids("potato-pepper-skillet-portions")),
+			}}},
+		}},
+		{eggplantRiceBowl, recipe.CreateInput{
+			MealSlots: ids("lunch", "dinner"), Name: "Eggplant and walnut tomato rice bowls", CanonicalYield: "3",
+			Notes:  "Roasted eggplant and red pepper are folded into a tomato and celery skillet, then served over brown rice with walnuts and parsley. Use fully cooked brown rice; the food evidence is for cooked rice.",
+			Groups: []string{"plant"},
+			Ingredients: []recipe.Ingredient{
+				ingredient("eggplant", "Eggplant", "400", "cut into 2 cm cubes"),
+				ingredient("red-bell-pepper", "Red bell pepper", "160", "seeded and cut into strips"),
+				ingredient("celery", "Celery", "70", "thinly sliced"),
+				ingredient("canned-tomatoes", "No-salt-added canned tomatoes", "300", "with juice"),
+				ingredient("brown-rice", "Cooked brown rice", "450", "fully cooked and hot"),
+				ingredient("walnuts", "Walnuts", "30", "roughly chopped"),
+				ingredient("onion", "Onion", "70", "thinly sliced"),
+				ingredient("garlic", "Garlic", "6", "minced"),
+				ingredient("olive-oil", "Olive oil", "18", "divided"),
+				ingredient("parsley", "Flat-leaf parsley", "10", "chopped"),
+				ingredient("paprika", "Paprika", "2", "sweet or smoked"),
+				ingredient("iodized-salt", "Iodized table salt", "1.2", "check package label; iodine varies by product"),
+				ingredient("black-pepper", "Black pepper", "0.5", "ground"),
+			},
+			Methods: []recipe.Method{{ID: "roast-and-simmer", Name: "Roast eggplant and simmer tomato vegetables", PreparationMode: "cooking", RequiredAppliances: ids("oven", "stove"), Steps: []recipe.MethodStep{
+				step("roast-eggplant", "Roast the eggplant and pepper", "Heat the oven to 220°C (425°F). Toss the eggplant and red pepper with 10 g olive oil, half the salt, and black pepper. Spread in one layer on a sheet pan and roast, turning once, until the eggplant is browned and tender, about 25 minutes.", 7, 25, ids("oven"), ids("eggplant", "red-bell-pepper", "olive-oil", "iodized-salt", "black-pepper"), nil, ids("roasted-eggplant-pepper")),
+				step("simmer-rice-bowl-sauce", "Simmer the tomato and celery", "While the vegetables roast, warm the remaining oil in a saucepan. Add onion and celery and cook until softened, about 5 minutes. Stir in garlic and paprika for 30 seconds, then add tomatoes and a splash of water. Simmer until slightly thickened, about 10 minutes.", 6, 10, stove, ids("onion", "celery", "garlic", "paprika", "olive-oil", "canned-tomatoes"), nil, ids("tomato-celery-sauce")),
+				step("assemble-rice-bowls", "Finish and serve", "Fold the roasted vegetables into the tomato sauce and heat through. Warm the cooked brown rice. Divide rice among three bowls, spoon the eggplant mixture over it, and finish with walnuts and parsley.", 4, 3, stove, ids("roasted-eggplant-pepper", "tomato-celery-sauce", "brown-rice", "walnuts", "parsley"), ids("roast-eggplant", "simmer-rice-bowl-sauce"), ids("eggplant-walnut-rice-bowls")),
+			}}},
+		}},
+		{cabbageLentilSlaw, recipe.CreateInput{
+			MealSlots: ids("lunch", "dinner"), Name: "Red cabbage apple and lentil crunch salad", CanonicalYield: "3",
+			Notes:  "A crisp meal-prep salad with cabbage, apple, lentils, celery, and walnuts. Keep the dressing separate if packing ahead; add the seeds just before eating.",
+			Groups: []string{"plant"},
+			Ingredients: []recipe.Ingredient{
+				ingredient("red-cabbage", "Red cabbage", "240", "cored and thinly shredded"),
+				ingredient("lentils-cooked", "Cooked lentils", "300", "boiled without salt, drained and chilled"),
+				ingredient("apple", "Apple", "140", "cored and thinly sliced with skin"),
+				ingredient("celery", "Celery", "100", "thinly sliced"),
+				ingredient("carrot", "Carrot", "100", "coarsely grated"),
+				ingredient("walnuts", "Walnuts", "25", "roughly chopped"),
+				ingredient("sunflower-seeds", "Sunflower seed kernels", "20", "plain and unsalted"),
+				ingredient("lemon-juice", "Lemon juice", "30", "freshly squeezed"),
+				ingredient("olive-oil", "Olive oil", "15", "for the dressing"),
+				ingredient("parsley", "Flat-leaf parsley", "10", "chopped"),
+				ingredient("iodized-salt", "Iodized table salt", "1", "check package label; iodine varies by product"),
+				ingredient("black-pepper", "Black pepper", "0.5", "ground"),
+			},
+			Methods: []recipe.Method{{ID: "cold-assembly", Name: "Cold meal-prep salad", PreparationMode: "assembly", Steps: []recipe.MethodStep{
+				step("prepare-cabbage-salad", "Prepare the produce", "Shred the cabbage thinly, slice the celery and apple, grate the carrot, and chop the parsley. Rinse the sliced apple with a little of the lemon juice to slow browning.", 8, 0, nil, ids("red-cabbage", "celery", "apple", "carrot", "parsley", "lemon-juice"), nil, ids("prepared-slaw-vegetables")),
+				step("mix-lentil-dressing", "Season the lentils and dressing", "Whisk the remaining lemon juice with olive oil, salt, and black pepper. Toss the chilled lentils with half the dressing so they are seasoned throughout.", 3, 0, nil, ids("lentils-cooked", "lemon-juice", "olive-oil", "iodized-salt", "black-pepper"), nil, ids("dressed-lentils")),
+				step("assemble-lentil-slaw", "Assemble and portion", "Toss the cabbage, celery, carrot, apple, and parsley with the remaining dressing. Fold in the lentils. Divide into three portions and top with walnuts and sunflower seeds; for meal prep, pack the nuts and seeds separately until serving.", 4, 0, nil, ids("prepared-slaw-vegetables", "dressed-lentils", "walnuts", "sunflower-seeds"), ids("prepare-cabbage-salad", "mix-lentil-dressing"), ids("red-cabbage-lentil-salad-portions")),
+			}}},
+		}},
 	}
+	items = append(items, withOwnerReview(originalReviewDrafts())...)
+	items = append(items, withOwnerReview(np2BatchDrafts())...)
+	items = append(items, withOwnerReview(np2Batch2Drafts())...)
+	items = append(items, withOwnerReview(np2BreakfastDrafts())...)
+	items = append(items, withOwnerReview(np2DinnerDrafts())...)
+	items = append(items, withOwnerReview(np2PortableLunchDrafts())...)
+	items = append(items, withOwnerReview(np2VarietyDrafts())...)
+	items = append(items, np2USDARecipeDrafts()...)
+	items = append(items, withOwnerReview(np2BreakfastBatch3Drafts())...)
+	items = append(items, withOwnerReview(np2PortableLunchBatch2Drafts())...)
+	items = append(items, withOwnerReview(np2DinnerBatch2Drafts())...)
 	for i := range items {
 		items[i].input.AllergenEvidence = starterAllergenEvidence(items[i].input.Ingredients)
 		if len(items[i].input.AllergenEvidence) > 0 && !strings.Contains(items[i].input.Notes, "cross-contact") {

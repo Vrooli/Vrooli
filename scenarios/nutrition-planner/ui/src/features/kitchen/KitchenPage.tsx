@@ -17,7 +17,7 @@ import { priorityMealFromSearch } from "../../lib/priorityScope";
 import { ActualDraftReview } from "../offline/ActualDraftReview";
 import { connectionFailed, isOnline, useActualDrafts, type StockDraft } from "../offline/actualDrafts";
 import { itemStockEventIds, latestStockLots, summarizeStockAmount, summarizeStockDraft, validateStockDraft } from "../offline/revalidateActualDrafts";
-import { EquipmentApplianceSummary, KitchenEquipment } from "./KitchenEquipment";
+import { KitchenEquipment } from "./KitchenEquipment";
 import { moveTabFocus } from "./moveTabFocus";
 import { KitchenAcquisitions } from "./KitchenAcquisitions";
 import { KitchenPreferences } from "./KitchenPreferences";
@@ -300,8 +300,7 @@ export function KitchenPage() {
     <header className={tab === "preferences" ? "kitchen-heading kitchen-preferences-heading" : "kitchen-heading"}>
       <div>
         <h1 id="kitchen-heading">{t(tab === "on-hand" ? strings.kitchen.title : tab === "equipment" ? strings.kitchen.methodsTitle : strings.kitchenPreferences.heading)}</h1>
-        {tab === "equipment" ? state === "ready" && <EquipmentApplianceSummary profile={profile} />
-          : <span>{t(tab === "on-hand" ? strings.kitchen.stockLead : strings.kitchenPreferences.lead)}</span>}
+        {tab !== "equipment" && <span>{t(tab === "on-hand" ? strings.kitchen.stockLead : strings.kitchenPreferences.lead)}</span>}
       </div>
       {tab === "on-hand" && state === "ready" && <button
         type="button" className={`kitchen-stock-trigger ${stockFormOpen ? "kitchen-stock-secondary" : "kitchen-stock-primary"}`} ref={addStockButton}

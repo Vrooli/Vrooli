@@ -85,17 +85,109 @@
       "testId": "page-week",
       "selector": "[data-testid=\"page-week\"]"
     },
+    "pages.groceries": {
+      "testId": "page-groceries",
+      "selector": "[data-testid=\"page-groceries\"]"
+    },
     "pages.recipe": {
       "testId": "page-recipe",
       "selector": "[data-testid=\"page-recipe\"]"
+    },
+    "pages.cook": {
+      "testId": "page-cook",
+      "selector": "[data-testid=\"page-cook\"]"
     },
     "pages.transfer": {
       "testId": "page-transfer",
       "selector": "[data-testid=\"page-transfer\"]"
     },
+    "recipeActions.startCooking": {
+      "testId": "recipe-start-cooking",
+      "selector": "[data-testid=\"recipe-start-cooking\"]"
+    },
+    "cookActions.exit": {
+      "testId": "cook-exit-session",
+      "selector": "[data-testid=\"cook-exit-session\"]"
+    },
+    "cookActions.finish": {
+      "testId": "cook-finish-session",
+      "selector": "[data-testid=\"cook-finish-session\"]"
+    },
+    "cookActions.actualYield": {
+      "testId": "cook-actual-yield",
+      "selector": "[data-testid=\"cook-actual-yield\"]"
+    },
+    "cookActions.saveYield": {
+      "testId": "cook-save-yield",
+      "selector": "[data-testid=\"cook-save-yield\"]"
+    },
+    "cookActions.recordBatch": {
+      "testId": "cook-record-batch",
+      "selector": "[data-testid=\"cook-record-batch\"]"
+    },
+    "cookActions.batchReceipt": {
+      "testId": "cook-batch-receipt",
+      "selector": "[data-testid=\"cook-batch-receipt\"]"
+    },
+    "cookActions.resume": {
+      "testId": "cook-resume-session",
+      "selector": "[data-testid=\"cook-resume-session\"]"
+    },
+    "routineCapture.source": {
+      "testId": "routine-source",
+      "selector": "[data-testid=\"routine-source\"]"
+    },
+    "routineCapture.review": {
+      "testId": "routine-review",
+      "selector": "[data-testid=\"routine-review\"]"
+    },
+    "routineCapture.reviewRegion": {
+      "testId": "routine-review-region",
+      "selector": "[data-testid=\"routine-review-region\"]"
+    },
+    "routineCapture.sourcePreserved": {
+      "testId": "routine-source-preserved",
+      "selector": "[data-testid=\"routine-source-preserved\"]"
+    },
+    "routineCapture.save": {
+      "testId": "routine-save",
+      "selector": "[data-testid=\"routine-save\"]"
+    },
+    "routineCapture.quantityQuestion": {
+      "testId": "routine-question-quantity",
+      "selector": "[data-testid=\"routine-question-quantity\"]"
+    },
+    "routineCapture.supplementQuestion": {
+      "testId": "routine-question-supplement",
+      "selector": "[data-testid=\"routine-question-supplement\"]"
+    },
+    "routineCapture.supplementDoseUnknown": {
+      "testId": "routine-supplement-dose-unknown",
+      "selector": "[data-testid=\"routine-supplement-dose-unknown\"]"
+    },
+    "routineCapture.saved": {
+      "testId": "routine-saved",
+      "selector": "[data-testid=\"routine-saved\"]"
+    },
+    "routineCapture.savedDraft": {
+      "testId": "routine-saved-draft",
+      "selector": "[data-testid=\"routine-saved-draft\"]"
+    },
+    "recipeEvidence.notesTab": {
+      "testId": "recipe-notes-tab",
+      "selector": "[data-testid=\"recipe-notes-tab\"]"
+    },
+    "recipeEvidence.originalText": {
+      "testId": "recipe-original-text",
+      "selector": "[data-testid=\"recipe-original-text\"]"
+    },
     "weekActions.tools": {
       "testId": "week-plan-tools",
       "selector": "[data-testid=\"week-plan-tools\"]"
+    },
+    "weekActions.reviewGroceries": {
+      "testId": "week-review-groceries",
+      "selector": "[data-testid=\"week-review-groceries\"]"
     },
     "weekActions.replan": {
       "testId": "week-replan",
@@ -112,6 +204,46 @@
     "weekActions.applied": {
       "testId": "week-applied",
       "selector": "[data-testid=\"week-applied\"]"
+    },
+    "groceriesActions.reviewMode": {
+      "testId": "groceries-mode-review",
+      "selector": "[data-testid=\"groceries-mode-review\"]"
+    },
+    "groceriesActions.shopMode": {
+      "testId": "groceries-mode-shop",
+      "selector": "[data-testid=\"groceries-mode-shop\"]"
+    },
+    "groceriesActions.startShopping": {
+      "testId": "groceries-start-shopping",
+      "selector": "[data-testid=\"groceries-start-shopping\"]"
+    },
+    "groceriesActions.previewPurchase": {
+      "testId": "groceries-preview-purchase",
+      "selector": "[data-testid=\"groceries-preview-purchase\"]"
+    },
+    "groceriesActions.confirmPurchase": {
+      "testId": "groceries-confirm-purchase",
+      "selector": "[data-testid=\"groceries-confirm-purchase\"]"
+    },
+    "groceriesActions.tripConfirmed": {
+      "testId": "groceries-trip-confirmed",
+      "selector": "[data-testid=\"groceries-trip-confirmed\"]"
+    },
+    "groceriesActions.purchaseReceipt": {
+      "testId": "groceries-purchase-receipt",
+      "selector": "[data-testid=\"groceries-purchase-receipt\"]"
+    },
+    "groceriesActions.pickupQuantity": {
+      "testId": "groceries-pickup-quantity",
+      "selector": "[data-testid=\"groceries-pickup-quantity\"]"
+    },
+    "groceriesActions.savePickup": {
+      "testId": "groceries-save-pickup",
+      "selector": "[data-testid=\"groceries-save-pickup\"]"
+    },
+    "weekNutrition.summary": {
+      "testId": "week-nutrition-summary",
+      "selector": "[data-testid=\"week-nutrition-summary\"]"
     },
     "transfer.importInput": {
       "testId": "data-transfer-import-input",
@@ -164,10 +296,65 @@
           ]
         }
       ]
+    },
+    "weekMeal.disclosure": {
+      "description": "Expand a planned meal card by recipe id",
+      "selectorPattern": "[data-testid=\"week-meal-disclosure-${recipe}\"]",
+      "testIdPattern": "week-meal-disclosure-${recipe}",
+      "params": [
+        {
+          "name": "recipe",
+          "type": "string"
+        }
+      ]
+    },
+    "weekMeal.openRecipe": {
+      "description": "Open a planned recipe by recipe id",
+      "selectorPattern": "[data-testid=\"week-meal-recipe-${recipe}\"]",
+      "testIdPattern": "week-meal-recipe-${recipe}",
+      "params": [
+        {
+          "name": "recipe",
+          "type": "string"
+        }
+      ]
+    },
+    "groceriesActions.pickupAmountFor": {
+      "description": "Open the measured pickup editor for a specific shopping ingredient line",
+      "selectorPattern": "[data-testid=\"groceries-pickup-amount-${key}\"]",
+      "testIdPattern": "groceries-pickup-amount-${key}",
+      "params": [
+        {
+          "name": "key",
+          "type": "string"
+        }
+      ]
+    },
+    "groceriesActions.pickupQuantityFor": {
+      "description": "Enter the measured pickup amount for a specific shopping ingredient line",
+      "selectorPattern": "[data-testid=\"groceries-pickup-quantity-${key}\"]",
+      "testIdPattern": "groceries-pickup-quantity-${key}",
+      "params": [
+        {
+          "name": "key",
+          "type": "string"
+        }
+      ]
+    },
+    "groceriesActions.savePickupFor": {
+      "description": "Save the measured pickup amount for a specific shopping ingredient line",
+      "selectorPattern": "[data-testid=\"groceries-save-pickup-${key}\"]",
+      "testIdPattern": "groceries-save-pickup-${key}",
+      "params": [
+        {
+          "name": "key",
+          "type": "string"
+        }
+      ]
     }
   },
   "sources": {
-    "ui/src/consts/selectors.library.ts": "b59c9936b32366ad576ac2f7b9f9690194df4834f034ef71efa4836e71883eda",
-    "ui/src/consts/selectors.ts": "4dd8d3a32751071e25369986c6a569f80a7f13ae470cf7ec88cf04e87f9df00f"
+    "ui/src/consts/selectors.library.ts": "97c46e3c7ad5ac83de413e1efdf26d26c26308f398e82e8dc4d360a05f4b3238",
+    "ui/src/consts/selectors.ts": "dacbffdb1c4e08a049cf73b9f8d0ad88d3cb2e5b1328396f923d7dfc2e5152a5"
   }
 }

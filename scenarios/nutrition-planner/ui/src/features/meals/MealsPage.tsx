@@ -3,7 +3,7 @@ import { create } from "@bufbuild/protobuf";
 import { RecipeIngredientSchema, RecipeMethodSchema, type Recipe } from "@vrooli/proto-types/nutrition-planner/v1/recipe/recipe_pb";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { CollectionPage } from "@vrooli/react-component-library/CollectionPage/1";
-import { SearchInput } from "@vrooli/react-component-library/SearchInput/1";
+import { SearchInput } from "@vrooli/react-component-library/SearchInput/1.2.4";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@vrooli/react-component-library/Menu/2";
 import { Ellipsis } from "lucide-react";
 import { strings } from "../../consts/strings";
@@ -635,9 +635,9 @@ export function MealsPage() {
       {(routineError || error) && <p role="alert" className="capture-notice capture-notice-error">{routineError || error}</p>}
       {!workspaceId && state === "loading" && <p role="status">{t(strings.meals.workspaceLoading)}</p>}
       <label htmlFor="routine-source">{t(strings.meals.routineInput)}</label>
-      <textarea id="routine-source" value={routineText} disabled={routineSaving} onChange={(event) => { setRoutineText(event.target.value); setRoutineReview(undefined); setRoutineSaved([]); setRoutineError(""); }} placeholder={t(strings.meals.routineExample)} />
-      <button type="button" onClick={() => { setRoutineError(""); setRoutineSaved([]); setRoutineReview(reviewRoutine(routineText)); }} disabled={routineSaving || !routineText.trim()}>{t(strings.meals.routineReviewAction)}</button>
-      {routineReview && <div className="mt-4 space-y-3" aria-label={t(strings.meals.routineReviewRegion)}>
+      <textarea id="routine-source" data-testid="routine-source" value={routineText} disabled={routineSaving} onChange={(event) => { setRoutineText(event.target.value); setRoutineReview(undefined); setRoutineSaved([]); setRoutineError(""); }} placeholder={t(strings.meals.routineExample)} />
+      <button type="button" data-testid="routine-review" onClick={() => { setRoutineError(""); setRoutineSaved([]); setRoutineReview(reviewRoutine(routineText)); }} disabled={routineSaving || !routineText.trim()}>{t(strings.meals.routineReviewAction)}</button>
+      {routineReview && <div className="mt-4 space-y-3" data-testid="routine-review-region" aria-label={t(strings.meals.routineReviewRegion)}>
         <h3>{t(strings.meals.routineReviewTitle)}</h3>
         <p><strong>{t(strings.meals.routineOriginal)}</strong></p><pre className="whitespace-pre-wrap" data-testid="routine-source-preserved">{routineReview.sourceText}</pre>
         <ul aria-label={t(strings.meals.routineSlots)}>
@@ -650,15 +650,15 @@ export function MealsPage() {
             <p>{t(strings.meals.routineFoods, { foods: meal.foods.length ? meal.foods.join(", ") : t(strings.meals.routineNoFoods) })}</p>
           </li>)}
         </ul>
-        {routineReview.supplements.length > 0 && <div><h4>{t(strings.meals.routineSupplements)}</h4><ul>{routineReview.supplements.map((item, index) => <li key={`${item}-${index}`}>{item} <span>{t(strings.meals.routineSupplementUnknown)}</span></li>)}</ul></div>}
-        {routineReview.questions.length > 0 && <div><h4>{t(strings.meals.routineQuestions)}</h4><ul>{routineReview.questions.map((question, index) => <li key={index}>{routineQuestion(t, question)}</li>)}</ul></div>}
+        {routineReview.supplements.length > 0 && <div><h4>{t(strings.meals.routineSupplements)}</h4><ul>{routineReview.supplements.map((item, index) => <li key={`${item}-${index}`}>{item} <span data-testid="routine-supplement-dose-unknown">{t(strings.meals.routineSupplementUnknown)}</span></li>)}</ul></div>}
+        {routineReview.questions.length > 0 && <div><h4>{t(strings.meals.routineQuestions)}</h4><ul>{routineReview.questions.map((question, index) => <li key={index} data-testid={question.kind === "quantity" ? "routine-question-quantity" : question.kind === "supplement" ? "routine-question-supplement" : "routine-review-question"} data-question-kind={question.kind} data-question-slot={question.kind === "quantity" ? question.slot.toLowerCase() : undefined}>{routineQuestion(t, question)}</li>)}</ul></div>}
         <p>{t(strings.meals.routineSaveHelp)}</p>
-        <button type="button" onClick={() => void saveRoutineDrafts()} disabled={!workspaceId || routineSaving || routineSaved.length > 0 || routineReview.meals.length === 0}>{routineSaving ? t(strings.meals.routineSaving) : t(strings.meals.routineSave)}</button>
+        <button type="button" data-testid="routine-save" onClick={() => void saveRoutineDrafts()} disabled={!workspaceId || routineSaving || routineSaved.length > 0 || routineReview.meals.length === 0}>{routineSaving ? t(strings.meals.routineSaving) : t(strings.meals.routineSave)}</button>
       </div>}
-      {routineSaved.length > 0 && <div role="status" aria-label={t(strings.meals.routineSaved)}>
+      {routineSaved.length > 0 && <div role="status" data-testid="routine-saved" aria-label={t(strings.meals.routineSaved)}>
         <h3>{t(strings.meals.routineSavedTitle)}</h3>
         <ul>{routineSaved.map((recipe) => <li key={recipe.id}>
-          <Link to={`/recipes/${encodeURIComponent(recipe.id)}/revisions/${recipe.revision.toString()}`}>{t(strings.meals.routineDraftRevision, { name: recipe.name, revision: recipe.revision.toString() })}</Link>
+          <Link data-testid="routine-saved-draft" to={`/recipes/${encodeURIComponent(recipe.id)}/revisions/${recipe.revision.toString()}`}>{t(strings.meals.routineDraftRevision, { name: recipe.name, revision: recipe.revision.toString() })}</Link>
         </li>)}</ul>
       </div>}
     </section>}

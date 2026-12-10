@@ -42,31 +42,11 @@ globalThis.Request = class extends NodeRequest {
   }
 };
 
-// jsdom ships no matchMedia. The library shell, its overlays and the
-// ThemeProvider query it at render, so give tests a stable "desktop, light,
-// no reduced motion" answer instead of a TypeError.
-if (typeof window !== "undefined") {
-  // jsdom's own scrollTo only logs "not implemented"; make it a silent no-op.
-  Object.defineProperty(window, "scrollTo", { writable: true, value: () => undefined });
-}
-if (typeof window !== "undefined" && typeof window.matchMedia !== "function") {
-  Object.defineProperty(window, "matchMedia", {
-    writable: true,
-    value: (query: string) => ({
-      matches: false,
-      media: query,
-      onchange: null,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-      addListener: () => undefined,
-      removeListener: () => undefined,
-      dispatchEvent: () => false,
-    }),
-  });
-}
 import { afterEach, beforeEach, vi } from "vitest";
 import { i18n, localeReady } from "./i18n";
-import { installConsoleGuard } from "./test-utils/console";
+import { installConsoleGuard, installJsdomTestEnvironment } from "@vrooli/api-base/testing";
+
+installJsdomTestEnvironment();
 
 let finishConsoleGuard: () => void;
 

@@ -251,6 +251,16 @@ describe("meal and batch reviews", () => {
     })]);
   });
 
+  it("accepts nutrition impact slices without optional supplement overlaps", async () => {
+    const slice = { nutrients: [], unresolved: [], contributions: [] };
+    replies({ revision: revision.toString(), previewJson: JSON.stringify({
+      draft: wireDraft, before: group, shoppingChanges: [],
+      nutritionChanges: [{ date: lunch.date, before: slice, after: slice, expectedBefore: slice, expectedAfter: slice }],
+    }) });
+    await expect(previewPreparedRepair({ workspaceId, expectedRevision: revision, source: dinner, meal: lunch, action: "unresolved" }))
+      .resolves.toMatchObject({ preview: { nutritionChanges: [{ date: lunch.date, before: slice, after: slice }] } });
+  });
+
   it("rejects a prepared repair that omits the required source", async () => {
     replies({ revision: "7", previewJson: JSON.stringify({ draft: wireDraft, before: { ...group, source: undefined } }) });
     await expect(previewPreparedRepair({ workspaceId, expectedRevision: 7n, source: dinner, meal: lunch, action: "reduce" })).rejects.toThrow(

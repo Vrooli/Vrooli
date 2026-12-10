@@ -3,12 +3,10 @@ import { AirVent, Blend, Check, Coffee, Container, CookingPot, Flame, Gauge, Gri
 import { Link } from "react-router-dom";
 import type { Profile } from "@vrooli/proto-types/nutrition-planner/v1/profile/profile_pb";
 
-import { applyProfile, previewProfile, type ProfileEdit, type SavedPlanAssessment } from "../../api/profile";
-import { Button } from "@vrooli/react-component-library/Button/2";
+import { applyProfile, previewProfile, type ProfileEdit } from "../../api/profile";
 import { strings } from "../../consts/strings";
-import { getCurrentLocale, useTranslation } from "../../i18n";
-import { SavedPlanImpact } from "../onboarding/SavedPlanImpact";
-import { EquipmentScene } from "./EquipmentScene";
+import { useTranslation } from "../../i18n";
+import { formatNumber } from "../../i18n/format";
 import { KitchenDevices } from "./KitchenDevices";
 import { canonicalEquipmentIds, equipmentCatalog, type EquipmentCategory, type EquipmentChoice } from "./equipmentCatalog";
 import { moveTabFocus } from "./moveTabFocus";
@@ -29,11 +27,6 @@ const categoryFallbackIcons: Record<EquipmentCategory, LucideIcon> = {
 
 type Category = EquipmentCategory;
 type Choice = EquipmentChoice;
-type Removal = {
-  choice: Choice;
-  edit: ProfileEdit;
-  impact?: SavedPlanAssessment;
-};
 const categories: Category[] = ["appliances", "cookware", "tools"];
 const equipmentIcons: Partial<Record<Choice["id"], LucideIcon>> = {
   stove: Flame, oven: Heater, microwave: Microwave, air_fryer: AirVent, rice_cooker: Container,
@@ -44,168 +37,161 @@ const equipmentIcons: Partial<Record<Choice["id"], LucideIcon>> = {
   steamer_basket: Waves, chef_knife: Utensils, cutting_board: Grid2X2, mixing_bowl: Soup,
   spatula: CookingPot, kitchen_scale: Scale, basic_utensils: Utensils,
 };
-const standardAppliances = equipmentCatalog.appliances.slice(0, 4);
-const otherAppliances = equipmentCatalog.appliances.slice(4);
+type MealCounts = Pick<Awaited<ReturnType<typeof previewProfile>>, "matchingMeals" | "needsReviewMeals" | "excludedMeals">;
+type MealCountState = "loading" | "ready" | "unavailable";
+function equipmentSelection(profile: Profile | undefined, edit: ProfileEdit | undefined, category: Category) {
+  return canonicalEquipmentIds(edit?.[category] ?? profile?.[category] ?? []);
+}
 
-export function EquipmentApplianceSummary({ profile }: { profile?: Profile }) {
-  const { t } = useTranslation();
-  const labels = canonicalEquipmentIds(profile?.appliances ?? []).map((id) => {
-    const choice = equipmentCatalog.appliances.find((item) => item.id === id);
-    return choice ? t(choice.label) : id.replace(/_/g, " ");
-  });
-  const formatList = new Intl.ListFormat(getCurrentLocale(), { type: "unit" });
-  return <span>{labels.length
-    ? t(copy.selectedAppliances, { items: formatList.format(labels) })
-    : t(copy.noAppliances)}</span>;
+function profileEdit(profile: Profile): ProfileEdit {
+  return {
+    workspaceId: profile.workspaceId, expectedRevision: profile.revision, preset: profile.preset,
+    excludedGroups: profile.excludedGroups, allergies: profile.allergies,
+    appliances: profile.appliances, cookware: profile.cookware, tools: profile.tools,
+    costWeight: profile.costWeight, effortWeight: profile.effortWeight, varietyWeight: profile.varietyWeight,
+  };
 }
 
 export function KitchenEquipment({ profile, onSaved }: { profile?: Profile; onSaved: (profile: Profile) => void }) {
   const { t } = useTranslation();
   const [category, setCategory] = useState<Category>("appliances");
-  const [pending, setPending] = useState<{ id: string; edit?: ProfileEdit }>();
+  const [pendingEdit, setPendingEdit] = useState<ProfileEdit>();
   const [failedEdit, setFailedEdit] = useState<{ choice: Choice; edit: ProfileEdit }>();
   const [devicePending, setDevicePending] = useState(false);
-  const [removal, setRemoval] = useState<Removal>();
-  const [receipt, setReceipt] = useState<Removal>();
+  const [mealCounts, setMealCounts] = useState<MealCounts>();
+  const [mealCountState, setMealCountState] = useState<MealCountState>("loading");
   const [error, setError] = useState("");
-  const cooktop = useRef<HTMLButtonElement>(null);
-  const returnTo = useRef<HTMLButtonElement>();
-  const reviewHeading = useRef<HTMLHeadingElement>(null);
-  const receiptHeading = useRef<HTMLHeadingElement>(null);
-  const focusCooktop = useRef(false);
+  const countedRevision = useRef<bigint>();
+  const previewRequest = useRef(0);
 
-  const selected = canonicalEquipmentIds(pending?.edit?.[category] ?? failedEdit?.edit[category] ?? profile?.[category] ?? []);
-  const selectedCount = categories.reduce((count, group) => count + canonicalEquipmentIds(
-    pending?.edit?.[group] ?? failedEdit?.edit[group] ?? profile?.[group] ?? [],
-  ).length, 0);
-  const busy = Boolean(pending || devicePending);
-  const locked = !profile || busy || Boolean(removal);
+  const activeEdit = pendingEdit ?? failedEdit?.edit;
+  const applianceSelection = equipmentSelection(profile, activeEdit, "appliances");
+  const applianceConfig = canonicalEquipmentIds(activeEdit?.appliances ?? profile?.appliances ?? []);
+  const fullKitchenAssumed = applianceConfig.length === 0;
+  const busy = Boolean(pendingEdit || devicePending);
+  const locked = !profile || busy;
 
   useEffect(() => {
-    const heading = removal ? reviewHeading.current : receipt ? receiptHeading.current : null;
-    if (!heading) return;
-    heading.focus();
-  }, [removal, receipt]);
-
-  useEffect(() => {
-    if (category === "appliances" && focusCooktop.current) {
-      cooktop.current?.focus();
-      focusCooktop.current = false;
+    const request = ++previewRequest.current;
+    if (!profile) {
+      setMealCounts(undefined);
+      setMealCountState("unavailable");
+      return;
     }
-  }, [category]);
+    if (countedRevision.current === profile.revision) return;
+    let active = true;
+    setMealCountState("loading");
+    void previewProfile(profileEdit(profile)).then((counts) => {
+      if (active && request === previewRequest.current) {
+        setMealCounts(counts);
+        setMealCountState("ready");
+        countedRevision.current = profile.revision;
+      }
+    }).catch(() => {
+      if (active && request === previewRequest.current) {
+        setMealCounts(undefined);
+        setMealCountState("unavailable");
+      }
+    });
+    return () => {
+      active = false;
+      if (request === previewRequest.current) previewRequest.current += 1;
+    };
+  }, [profile]);
 
-  function showCooktop() {
-    if (category === "appliances") {
-      cooktop.current?.focus();
-    } else {
-      focusCooktop.current = true;
-      setCategory("appliances");
-    }
-  }
-
-  async function save(choice: Choice, edit: ProfileEdit, review?: Removal) {
-    setPending({ id: choice.id, edit });
+  async function save(choice: Choice, edit: ProfileEdit) {
+    setPendingEdit(edit);
+    setMealCountState("loading");
     setError("");
+    const request = ++previewRequest.current;
+    void previewProfile(edit).then((counts) => {
+      if (request === previewRequest.current) {
+        setMealCounts(counts);
+        setMealCountState("ready");
+      }
+    }).catch(() => {
+      if (request === previewRequest.current) setMealCountState("unavailable");
+    });
     try {
       const result = await applyProfile(edit);
+      previewRequest.current += 1;
+      countedRevision.current = result.profile.revision;
       onSaved(result.profile);
+      setMealCounts({ matchingMeals: result.matchingMeals, needsReviewMeals: result.needsReviewMeals, excludedMeals: result.excludedMeals });
+      setMealCountState("ready");
       setFailedEdit(undefined);
-      setRemoval(undefined);
-      setReceipt(review);
     } catch (reason: unknown) {
-      if (!review) setFailedEdit({ choice, edit });
+      setFailedEdit({ choice, edit });
+      setMealCountState(mealCounts ? "ready" : "unavailable");
       setError(reason instanceof Error ? reason.message : t(copy.equipmentSaveError));
     } finally {
-      setPending(undefined);
+      setPendingEdit(undefined);
     }
   }
 
-  async function toggle(choice: Choice, trigger: HTMLButtonElement) {
+  async function toggle(group: Category, choice: Choice) {
     if (!profile || locked) return;
-    const removing = selected.includes(choice.id);
-    const next = removing ? selected.filter((id) => id !== choice.id) : [...selected, choice.id];
     const source = failedEdit?.edit;
+    const current = equipmentSelection(profile, source, group);
+    const removing = current.includes(choice.id);
+    const next = removing ? current.filter((id) => id !== choice.id) : [...current, choice.id];
     const edit: ProfileEdit = {
       workspaceId: profile.workspaceId, expectedRevision: profile.revision, preset: source?.preset ?? profile.preset,
       excludedGroups: source?.excludedGroups ?? profile.excludedGroups, allergies: source?.allergies ?? profile.allergies,
       appliances: source?.appliances ?? profile.appliances, cookware: source?.cookware ?? profile.cookware, tools: source?.tools ?? profile.tools,
       costWeight: source?.costWeight ?? profile.costWeight, effortWeight: source?.effortWeight ?? profile.effortWeight, varietyWeight: source?.varietyWeight ?? profile.varietyWeight,
-      [category]: next,
+      [group]: next,
     };
-    setReceipt(undefined);
-    if (!removing) {
-      await save(choice, edit);
-      return;
-    }
-
-    returnTo.current = trigger;
-    setPending({ id: choice.id });
-    setError("");
-    try {
-      const result = await previewProfile(edit);
-      const impact = result.savedPlanEligibility;
-      setRemoval({
-        choice, edit,
-        impact: impact && {
-          ...impact,
-          findings: impact.findings.filter((finding) => finding.previousStatus !== finding.status),
-        },
-      });
-    } catch {
-      setError(t(copy.removalReviewError));
-    } finally {
-      setPending(undefined);
-    }
+    await save(choice, edit);
   }
 
-  function cancelRemoval() {
-    setRemoval(undefined);
-    setError("");
-    const trigger = returnTo.current;
-    (trigger?.isConnected ? trigger : document.getElementById(`equipment-tab-${category}`))?.focus();
-  }
-
-  function renderTiles(choices: readonly Choice[]) {
-    return <div className="kitchen-equipment-tiles">{choices.map((choice) => {
-      const picked = selected.includes(choice.id);
+  function renderTiles(group: Category, choices: readonly Choice[]) {
+    const groupSelected = equipmentSelection(profile, activeEdit, group);
+    return <div className="kitchen-equipment-tiles" data-testid="kitchen-equipment-tiles">{choices.map((choice) => {
+      const picked = groupSelected.includes(choice.id);
       const Icon = equipmentIcons[choice.id] ?? categoryFallbackIcons[category];
       const Indicator = picked ? Check : Plus;
-      return <button key={choice.id} ref={choice.id === "stove" ? cooktop : undefined} type="button"
-        aria-pressed={picked} aria-disabled={locked || undefined}
+      return <button key={choice.id} data-testid="kitchen-equipment-tile" type="button"
+        aria-pressed={picked}
         aria-label={t(picked ? copy.removeEquipment : copy.selectEquipment, { equipment: t(choice.label) })}
-        disabled={!profile}
-        onClick={(event) => void toggle(choice, event.currentTarget)}>
+        disabled={locked}
+        onClick={() => void toggle(group, choice)}>
         <Icon size={20} aria-hidden="true" />
-        <span><strong>{t(choice.label)}</strong><small>{t(pending?.id === choice.id ? pending.edit ? copy.saving : copy.reviewingRemoval : picked ? copy.selected : copy.notSelected)}</small></span>
+        <span><strong>{t(choice.label)}</strong></span>
         <Indicator className="kitchen-equipment-indicator" size={16} aria-hidden="true" />
       </button>;
     })}</div>;
   }
 
-  const reviewed = removal ?? receipt;
-  const affected = reviewed?.impact?.findings.length;
-  const missingEvidence = !reviewed?.impact || reviewed.impact.unavailable;
   return <>
     <section className="kitchen-equipment-intro" aria-labelledby="kitchen-equipment-question">
       <h2 id="kitchen-equipment-question">{t(copy.equipmentQuestion)}</h2>
       <p>{t(copy.equipmentHelp)}</p>
     </section>
     <div className="kitchen-equipment-layout">
-    <div className="kitchen-equipment-context">
-      <EquipmentScene selected={(pending?.edit?.appliances ?? failedEdit?.edit.appliances ?? profile?.appliances)?.includes("stove") ?? false}
-        disabled={locked} showCooktop={showCooktop} />
-      <p className="kitchen-equipment-selected-count" data-testid="kitchen-selected-count" role="status">
-        {t(copy.selectedEquipmentCount, { count: selectedCount })}
+    <div className="kitchen-equipment-context" aria-label={t(copy.appliances)}>
+      <div className="kitchen-equipment-summary" aria-label={t(copy.appliances)}>
+        <div><strong>{t(copy.appliances)}</strong><p data-testid="kitchen-appliance-count">{fullKitchenAssumed
+          ? t(copy.fullKitchenShort)
+          : t(copy.selectedEquipmentCount, { displayCount: formatNumber(applianceSelection.length) })}</p></div>
+      </div>
+      <p className="kitchen-equipment-meal-fit" data-testid="kitchen-equipment-meal-fit-count" role="status" aria-live="polite">
+        {mealCounts && mealCountState === "ready" ? t(copy.mealFitCounts, {
+          matching: formatNumber(mealCounts.matchingMeals),
+          review: formatNumber(mealCounts.needsReviewMeals),
+          excluded: formatNumber(mealCounts.excludedMeals),
+        }) : t(mealCountState === "loading" ? copy.mealFitLoading : copy.mealFitUnavailable)}
       </p>
+      {mealCounts && mealCountState === "ready" && <Link className="kitchen-equipment-fit-link" data-testid="kitchen-equipment-fit-link" to="/meals/explore">{t(copy.exploreMealFit)}</Link>}
     </div>
     <div className="kitchen-equipment-panel">
-      <div className="kitchen-category-tabs" aria-label={t(copy.equipmentCategories)} role="tablist">
+      <div className="kitchen-category-tabs" data-testid="kitchen-equipment-categories" aria-label={t(copy.equipmentCategories)} role="tablist">
         {categories.map((item) => <button key={item} id={`equipment-tab-${item}`} type="button" role="tab"
           tabIndex={category === item ? 0 : -1} aria-selected={category === item} aria-controls="equipment-category-panel"
           onKeyDown={(event) => moveTabFocus(event, categories, category, setCategory, "equipment-tab-")}
           onClick={() => setCategory(item)}>{t(categoryLabels[item])}</button>)}
       </div>
-      {pending && <p className="sr-only" role="status">{t(pending.edit ? copy.saving : copy.reviewingRemoval)}</p>}
+      {pendingEdit && <p className="sr-only" role="status">{t(copy.saving)}</p>}
       {error && <p role="alert" className="kitchen-inline-error">{error}</p>}
       {failedEdit && <section className="kitchen-equipment-recovery" aria-label={t(copy.unsavedEquipmentChoice)}>
         <p role="status">{t(copy.unsavedEquipmentChoice, { equipment: t(failedEdit.choice.label) })}</p>
@@ -215,29 +201,12 @@ export function KitchenEquipment({ profile, onSaved }: { profile?: Profile; onSa
         </div>
       </section>}
       <div id="equipment-category-panel" role="tabpanel" aria-labelledby={`equipment-tab-${category}`}>
-        {renderTiles(category === "appliances" ? standardAppliances : equipmentCatalog[category])}
-        {category === "appliances" && <details className="kitchen-equipment-more">
-          <summary>{t(copy.moreEquipment)}</summary>
-          {renderTiles(otherAppliances)}
-        </details>}
+        {renderTiles(category, equipmentCatalog[category])}
       </div>
-      {reviewed && <section className="kitchen-equipment-review" aria-labelledby="equipment-removal-heading">
-        <h2 id="equipment-removal-heading" tabIndex={-1} ref={removal ? reviewHeading : receiptHeading}>
-          {t(removal ? copy.reviewRemoval : copy.equipmentRemoved, { equipment: t(reviewed.choice.label) })}
-        </h2>
-        {affected && reviewed.impact && !missingEvidence
-          ? <SavedPlanImpact impact={reviewed.impact} workspaceId={profile?.workspaceId} />
-          : <p>{t(missingEvidence ? copy.removalEvidenceUnavailable : copy.noAffectedMeals)}</p>}
-        {removal && <div className="kitchen-equipment-actions">
-          <Button type="button" disabled={busy} onClick={() => void save(removal.choice, removal.edit, removal)}>{t(copy.confirmRemoval)}</Button>
-          <Button type="button" variant="outline" disabled={busy} onClick={cancelRemoval}>{t(strings.actions.cancel)}</Button>
-        </div>}
-      </section>}
       {profile ? <div className="kitchen-equipment-next">
-        <Link to="/meals/explore">{t(copy.exploreMealFit)}</Link>
         <Link to="/setup">{t(copy.setup)}</Link>
       </div> : <p className="kitchen-section-note">{t(copy.needProfile)} <Link to="/setup">{t(copy.setup)}</Link></p>}
-      <KitchenDevices profile={profile} disabled={Boolean(pending || removal)} pending={devicePending}
+      <KitchenDevices profile={profile} disabled={Boolean(pendingEdit)} pending={devicePending}
         setPending={setDevicePending} onSaved={onSaved} setError={setError} />
     </div>
     </div>

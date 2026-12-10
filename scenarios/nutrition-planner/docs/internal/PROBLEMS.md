@@ -198,6 +198,10 @@ Use this shape so entries are scannable. Append newest at the bottom.
 ### 2026-10-22 - Applied public icons are still template placeholders
 
 Operator observed a gray Nooch card on TV. Applied icon-192.png is 591 bytes, SHA256 8a251d975c3484cfc7d6eebb35b2e28360f6f4cdcf18502d2f642b73aad7b602; logo.svg explicitly says Placeholder logo. Running UI serves the same PNG. No approved Nooch mark found in Brand Manager; AppShell uses text wordmark. Portal suppresses explicit template artwork and uses a wordmark card. Owner: nutrition-planner branding through Brand Manager. Apply an approved mark through that owner. The operator chose the existing Nooch wordmark for now in the active conversation. This is a known-owner branding gap, not a native decoding fault.
+
+### 2026-12-09 - E2E observation gaps after repaired Today phone case
+
+The Today phone case previously passed with its assertion disconnected; the missing edge is repaired and a final 100 percent run records both navigation and assertion success. The current case still asserts only that the Today heading is visible. Its browser artifact retains navigation duration, screenshot dimensions and network responses, but no console-error observations. Workflow Health also reports current target build identity as unknown when freshness is unavailable. Extend ordinary journeys to check user-visible next actions and retain console/runtime state alongside network and timing evidence before treating the observer suite as adequate for cross-page regressions.
 ## Architecture Drift
 
 Use this section for deferred findings from `architecture-lenses`.

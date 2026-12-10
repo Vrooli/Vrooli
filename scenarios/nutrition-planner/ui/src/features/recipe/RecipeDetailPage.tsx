@@ -339,9 +339,9 @@ function RecipeDetail() {
 
   const actions = <div className="recipe-actions">
     {resumable
-      ? <><button type="button" className="recipe-control recipe-primary" disabled={starting} onClick={() => void resumeCooking()}><ChefHat size={17} aria-hidden /> {t(strings.recipe.resumeCook)}</button>
+      ? <><button type="button" data-testid={selectors.cookActions.resume} className="recipe-control recipe-primary" disabled={starting} onClick={() => void resumeCooking()}><ChefHat size={17} aria-hidden /> {t(strings.recipe.resumeCook)}</button>
         <button type="button" className="recipe-control" disabled={!method || readyToEat || starting || !validYield || overCapacity} onClick={() => void startCooking(true)}>{starting ? t(strings.recipe.startingCook) : t(strings.recipe.startAnotherCook)}</button></>
-      : <button type="button" className="recipe-control recipe-primary" disabled={!method || readyToEat || starting || !validYield || overCapacity} onClick={() => void startCooking()}><ChefHat size={17} aria-hidden /> {starting ? t(strings.recipe.startingCook) : t(strings.recipe.startCook)}</button>}
+      : <button type="button" data-testid={selectors.recipeActions.startCooking} className="recipe-control recipe-primary" disabled={!method || readyToEat || starting || !validYield || overCapacity} onClick={() => void startCooking()}><ChefHat size={17} aria-hidden /> {starting ? t(strings.recipe.startingCook) : t(strings.recipe.startCook)}</button>}
     {readingView && hasPlannedSource && <button type="button" className="recipe-control recipe-plan-action" onClick={reviewScale} disabled={planBusy}>{t(strings.recipe.applyToMeal)}</button>}
     {readingView && <button type="button" className="recipe-control recipe-favorite" aria-pressed={pinned.favorite} disabled={favorite.isPending} onClick={() => favorite.mutate(pinned)}>
       <Heart size={17} fill={pinned.favorite ? "currentColor" : "none"} aria-hidden /> {t(strings.recipe.favorite)}
@@ -377,7 +377,7 @@ function RecipeDetail() {
     {overCapacity && <p className="recipe-warning" role="status">{t(strings.recipe.methodCapacityExceeded, { amount: method?.maxBatchServings, unit: servingUnitForAmount(unit, method?.maxBatchServings ?? "") })}</p>}
   </div>;
 
-  return <section aria-labelledby="recipe-detail-heading" className="recipe-page recipe-detail" data-view={view} data-testid={selectors.pages.recipe}>
+  return <section aria-labelledby="recipe-detail-heading" className="recipe-page recipe-detail" data-view={view} data-yield-known={Boolean(pinned.canonicalYield)} data-testid={selectors.pages.recipe}>
     {!mapView && back}
     <header className="recipe-hero">
       {mapView && <div className="recipe-map-context">{back}{revisionLabel}</div>}
@@ -417,7 +417,7 @@ function RecipeDetail() {
       })}</ul>
     </section>}
     <div className="recipe-view-bar">
-      <div role="tablist" aria-label={t(strings.recipe.views)} className="recipe-tabs">{views.map((tab, index) => <button type="button" role="tab" id={`recipe-tab-${tab.id}`} key={tab.id} aria-selected={view === tab.id} aria-controls="recipe-tab-panel" tabIndex={view === tab.id ? 0 : -1} onClick={() => setView(tab.id)} onKeyDown={(event) => tabKey(event, index)}>{t(tab.label)}</button>)}</div>
+      <div role="tablist" aria-label={t(strings.recipe.views)} className="recipe-tabs">{views.map((tab, index) => <button type="button" role="tab" id={`recipe-tab-${tab.id}`} key={tab.id} data-testid={tab.id === "notes" ? "recipe-notes-tab" : undefined} aria-selected={view === tab.id} aria-controls="recipe-tab-panel" tabIndex={view === tab.id ? 0 : -1} onClick={() => setView(tab.id)} onKeyDown={(event) => tabKey(event, index)}>{t(tab.label)}</button>)}</div>
       {(mapView || evidenceView) && settings}
     </div>
     <div className="recipe-tab-panel" id="recipe-tab-panel" role="tabpanel" aria-labelledby={`recipe-tab-${view}`}>

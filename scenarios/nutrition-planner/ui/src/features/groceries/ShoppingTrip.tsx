@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "../../i18n";
 import { strings } from "../../consts/strings";
+import { selectors } from "../../consts/selectors";
 import { ArrowRight, Check, Info } from "lucide-react";
 import type { ShoppingLine, ShoppingPreparation } from "../../api/planning";
 import { normalizeQuantity } from "../offline/actualDrafts";
@@ -26,14 +27,14 @@ export function TripActions({ confirmed, onNewTrip, onPreview, onShop, canPrevie
   const { t } = useTranslation();
   if (!enabled) return null;
   if (confirmed) return <div className="groceries-trip-actions">
-    <p role="status"><Check size={16} aria-hidden="true" /> {t(strings.groceries.tripConfirmed)}</p>
+    <p data-testid={selectors.groceriesActions.tripConfirmed} role="status"><Check size={16} aria-hidden="true" /> {t(strings.groceries.tripConfirmed)}</p>
     <button className="groceries-quiet-button" type="button" onClick={onNewTrip}>{t(strings.groceries.newTrip)}</button>
   </div>;
   return <div className="groceries-trip-actions">
     {reviewing && !canPreview && !pending ? <>
-      <button className="groceries-primary-button" type="button" onClick={onShop}><ArrowRight size={16} aria-hidden="true" /> {t(strings.groceries.startShopping)}</button>
-      <button className="groceries-text-button" type="button" onClick={onPreview}>{t(strings.groceries.previewPurchase)}</button>
-    </> : <button className="groceries-primary-button" type="button" onClick={onPreview}>
+      <button data-testid={selectors.groceriesActions.startShopping} className="groceries-primary-button" type="button" onClick={onShop}><ArrowRight size={16} aria-hidden="true" /> {t(strings.groceries.startShopping)}</button>
+      <button data-testid={selectors.groceriesActions.previewPurchase} className="groceries-text-button" type="button" onClick={onPreview}>{t(strings.groceries.previewPurchase)}</button>
+    </> : <button data-testid={selectors.groceriesActions.previewPurchase} className="groceries-primary-button" type="button" onClick={onPreview}>
       <ArrowRight size={16} aria-hidden="true" /> {t(pending ? strings.groceries.resumePending : reviewing ? strings.groceries.previewPurchase : strings.groceries.reviewPurchases)}
     </button>}
   </div>;
@@ -363,7 +364,7 @@ export function PurchaseReview({ rows, draftText, requiresLiveReview, draftConfl
         ? <button className="groceries-primary-button" type="button" disabled={working} onClick={onRestagePickup}>{t(preview.returnToShop)}</button>
         : requiresLiveReview && online
         ? <button className="groceries-primary-button" type="button" disabled={working || !reviewed.length} onClick={onReview}>{t(working ? strings.actualDrafts.checking : copy.reviewLivePurchaseList)}</button>
-        : <button className="groceries-primary-button" type="button" disabled={!ready || working || !online || draftConflict || changedPickups.size > 0} onClick={onConfirm}>
+        : <button data-testid={selectors.groceriesActions.confirmPurchase} className="groceries-primary-button" type="button" disabled={!ready || working || !online || draftConflict || changedPickups.size > 0} onClick={onConfirm}>
           <Check size={16} aria-hidden="true" /> {working ? t(copy.saving) : confirmLabel}
         </button>}
       <button className="groceries-quiet-button" type="button" disabled={working} onClick={onBack}>{t(typedReview ? preview.keepDraft : copy.backToReview)}</button>

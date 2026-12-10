@@ -123,6 +123,26 @@ func ReconcileNutrientEvidence(ctx context.Context, db database.SQLTxExecutor) e
 				}
 			}
 			for i := range nextIngredients {
+				if nextIngredients[i].ID != "salt" {
+					continue
+				}
+				nextIngredients[i].ID = "iodized-salt"
+				nextIngredients[i].Name = "Iodized table salt"
+				nextIngredients[i].Preparation = "check package label; iodine varies by product"
+				changed = true
+			}
+			for methodIndex := range nextMethods {
+				for stepIndex := range nextMethods[methodIndex].Steps {
+					step := &nextMethods[methodIndex].Steps[stepIndex]
+					for inputIndex, input := range step.Inputs {
+						if input == "salt" {
+							step.Inputs[inputIndex] = "iodized-salt"
+							changed = true
+						}
+					}
+				}
+			}
+			for i := range nextIngredients {
 				food, ok := foods[nextIngredients[i].ID]
 				if !ok || (nextIngredients[i].CatalogRevisionID == food.ID && nextIngredients[i].CatalogRevision == food.Revision) {
 					continue

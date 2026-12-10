@@ -1,10 +1,17 @@
 {
   "metadata": {
     "name": "nutrition-planner-today-mobile-surface",
-    "description": "Open Today at a narrow viewport and verify the honest full-day surface renders.",
+    "description": "Given Today is opened at a 390 CSS pixel viewport, when the page finishes loading, then the Today heading is visible.",
     "requirement": "ACT-022",
     "version": "1",
-    "labels": { "reset": "none", "surface": "today", "viewport": "mobile" },
+    "labels": {
+      "reset": "none",
+      "surface": "today",
+      "viewport": "mobile",
+      "purpose": "isolated-mobile-surface-observation",
+      "routed_isolation": "true",
+      "seed": "bas/seeds/seed.sh"
+    },
     "execution_mode": "observer"
   },
   "settings": { "viewport_width": 390, "viewport_height": 844 },
@@ -35,6 +42,14 @@
         },
         "metadata": { "label": "Today surface is visible" }
       }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-open-today-assert-today",
+      "source": "open-today",
+      "target": "assert-today",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     }
   ]
 }

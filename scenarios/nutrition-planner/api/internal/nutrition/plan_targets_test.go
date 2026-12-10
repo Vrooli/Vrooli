@@ -179,9 +179,13 @@ func TestTargetSearchDistinguishesConfirmedExcessFromMissingEvidence(t *testing.
 	if outcome != searchInfeasible {
 		t.Fatalf("expected proof after evaluating every final combination, got %q", outcome)
 	}
-	_, outcome = searchTargetDay(fixed, [][]targetChoice{menu, menu, menu}, targets, func() bool { return false })
+	wideMenu := make([]targetChoice, 17)
+	for i := range wideMenu {
+		wideMenu[i] = low
+	}
+	_, outcome = searchTargetDay(fixed, [][]targetChoice{wideMenu, wideMenu, wideMenu}, targets, func() bool { return false })
 	if outcome != searchBounded {
-		t.Fatalf("pruning early combinations must prevent a proof, got %q", outcome)
+		t.Fatalf("beam pruning early combinations must prevent an infeasibility proof, got %q", outcome)
 	}
 }
 
@@ -219,6 +223,33 @@ func TestTargetSearchAppliesConfiguredVarietyPenaltyToRepeatedMeals(t *testing.T
 	best, outcome := searchTargetDay(nil, [][]targetChoice{{quick, alternate}, {quick, alternate}}, []Target{target}, func() bool { return false })
 	if outcome != "" || len(best) != 2 || best[0].Meal.RecipeID == best[1].Meal.RecipeID {
 		t.Fatalf("configured variety penalty should outweigh this small objective gap while keeping the target: choices=%+v outcome=%q", best, outcome)
+	}
+}
+
+// [REQ:PLAN-001] Energy and protein bounds are simultaneous hard targets.
+// A candidate that repairs only one must not outrank a feasible pair.
+func TestTargetSearchFitsCaloriesAndProteinTogether(t *testing.T) {
+	targets := []Target{
+		{NutrientID: "energy_kcal", Lower: decimalx.KnownInt(500), Upper: decimalx.KnownInt(700), Enforcement: "required"},
+		{NutrientID: "protein", Lower: decimalx.KnownInt(30), Upper: decimalx.KnownInt(45), Enforcement: "required"},
+	}
+	choice := func(id string, kcal, protein int64) targetChoice {
+		facts := []contributor{{label: id, values: map[string]measuredNutrient{
+			"energy_kcal": {unit: "kcal", amount: decimalx.KnownInt(kcal), source: CoverageSource{Kind: string(catalog.EvidenceSource)}},
+			"protein": {unit: "g", amount: decimalx.KnownInt(protein), source: CoverageSource{Kind: string(catalog.EvidenceSource)}},
+		}}}
+		return targetChoice{PlanMealChoice: PlanMealChoice{Meal: planning.Occurrence{RecipeID: id}}, facts: facts, vector: targetVector(facts, targets)}
+	}
+	// The first slot's tempting option reaches the calorie lower bound, while
+	// the second reaches protein. The balanced pair is the only feasible one.
+	menus := [][]targetChoice{{choice("calorie-heavy", 450, 5), choice("balanced-a", 250, 18)}, {choice("protein-only", 50, 35), choice("balanced-b", 250, 18)}}
+	best, outcome := searchTargetDay(nil, menus, targets, func() bool { return false })
+	if outcome != "" || len(best) != 2 || best[0].Meal.RecipeID != "balanced-a" || best[1].Meal.RecipeID != "balanced-b" {
+		t.Fatalf("joint fit = %#v, outcome %q", best, outcome)
+	}
+	fit := planDayFit("2026-12-01", append(best[0].facts, best[1].facts...), targets)
+	if fit.Status != "within_bounds" || fit.Targets[0].Known != "500" || fit.Targets[1].Known != "36" {
+		t.Fatalf("independent totals should satisfy both goals: %#v", fit)
 	}
 }
 

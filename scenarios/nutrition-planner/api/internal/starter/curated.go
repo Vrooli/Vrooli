@@ -101,10 +101,24 @@ func findPrivateCopy(items []recipe.Recipe, workspaceID, key string) (recipe.Rec
 }
 
 func (m meal) source() *recipe.CuratedSource {
+	attribution := "Nooch starter library; authorship evidence required"
+	rights := "authorship_evidence_required"
+	if m.input.SourceURL != "" {
+		attribution = "Source adaptation; source and rights review required"
+		rights = "source_rights_review_required"
+	}
+	if source := m.input.CuratedSource; source != nil {
+		if source.Attribution != "" {
+			attribution = source.Attribution
+		}
+		if source.Rights != "" {
+			rights = source.Rights
+		}
+	}
 	return &recipe.CuratedSource{
 		Key: m.key, Revision: sourceRevision,
-		Attribution: "Nooch starter library",
-		Rights:      "private_copy_and_adapt",
+		Attribution: attribution,
+		Rights:      rights,
 	}
 }
 

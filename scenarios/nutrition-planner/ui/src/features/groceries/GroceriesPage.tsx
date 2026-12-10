@@ -1,5 +1,6 @@
 import { useTranslation } from "../../i18n";
 import { strings } from "../../consts/strings";
+import { selectors } from "../../consts/selectors";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ChevronRight, Download } from "lucide-react";
 import { confirmShoppingPurchases, exportGroceriesPDF, getPlan, getShoppingPreview, setManualShoppingItemRemoved, setShoppingAisles, setShoppingHaveThis, type GroceryPaperSize, type ShoppingAddedQuantity, type ShoppingDemandChange, type ShoppingLine, type ShoppingPreparation, type ShoppingPurchaseReview } from "../../api/planning";
@@ -774,7 +775,7 @@ function ShoppingWorkspace() {
     </article>
   </div>;
 
-  return <section aria-labelledby="groceries-heading" className="groceries-page flex flex-col">
+  return <section data-testid={selectors.pages.groceries} aria-labelledby="groceries-heading" className="groceries-page flex flex-col">
     <header className="groceries-heading">
       <div><h1 id="groceries-heading" ref={heading} tabIndex={-1}>{t(headingKey)}</h1>
         <p>{weekScoped ? t(strings.groceries.weekScope, { from: fromDate, to: toDate }) : t(strings.groceries.selectionScope)}</p></div>
@@ -826,8 +827,8 @@ function ShoppingWorkspace() {
     {state === "ready" && !purchasePreviewOpen && <div className="groceries-workspace" ref={workspace}>
       <div className="groceries-toolbar">
         <div className="groceries-modebar" role="group" aria-label={t(strings.groceries.mode)}>
-          <button type="button" aria-pressed={shoppingMode === "review"} onClick={() => changeShoppingMode("review")}>{t(strings.groceries.review)}</button>
-          <button type="button" aria-pressed={shoppingMode === "shop"} onClick={() => changeShoppingMode("shop")}>{t(strings.groceries.shop)}</button>
+          <button data-testid={selectors.groceriesActions.reviewMode} type="button" aria-pressed={shoppingMode === "review"} onClick={() => changeShoppingMode("review")}>{t(strings.groceries.review)}</button>
+          <button data-testid={selectors.groceriesActions.shopMode} type="button" aria-pressed={shoppingMode === "shop"} onClick={() => changeShoppingMode("shop")}>{t(strings.groceries.shop)}</button>
         </div>
         <p className="groceries-progress" aria-live="polite">{t(strings.groceries.progress, { remaining, picked })}</p>
       </div>

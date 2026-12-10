@@ -5,6 +5,7 @@ import type { BatchStockChange, InventoryBatch } from "../../api/inventory";
 import { PreparationCostText } from "../cost/PreparationCostText";
 import { getPreparedCoverage, type PreparedCoverageGroup } from "../../api/planning";
 import { strings } from "../../consts/strings";
+import { selectors } from "../../consts/selectors";
 import { useTranslation } from "../../i18n";
 import { formatDate } from "../../i18n/format";
 import { localDateString } from "../../lib/dates";
@@ -100,6 +101,7 @@ export function CookBatchReview({ ingredients, amounts, yieldField, canRecord, i
       <p>{t(copy.batchConfirmationDescription)}</p>
       {pendingReceipt && <p role="status">{t(copy.batchReceiptPending)}</p>}
       <button type="button" className="recipe-control recipe-primary" disabled={saving || !canRecord || invalidAmounts}
+        data-testid="cook-record-batch"
         onClick={onConfirm}>{saving ? t(copy.updatingStock) : recordLabel}</button>
     </section>
   </div>;
@@ -162,7 +164,7 @@ export function CookBatchReceipt({ batch, focus, workspaceId, sourceDate, online
     if (focus) heading.current?.focus();
   }, [focus]);
   return <div className="cook-batch-layout">
-    <section className="recipe-panel cook-batch-record cook-batch-receipt" aria-labelledby="cook-batch-receipt">
+    <section className="recipe-panel cook-batch-record cook-batch-receipt" data-testid={selectors.cookActions.batchReceipt} aria-labelledby="cook-batch-receipt">
       <Check size={22} aria-hidden="true" />
       <h2 id="cook-batch-receipt" ref={heading} tabIndex={-1}>{t(strings.cook.batchRecorded)}</h2>
       <dl className="cook-batch-totals">

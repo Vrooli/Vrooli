@@ -32,7 +32,7 @@
       "statement": "Equipment category selections stay separate from physical devices; a device records its stable identity, type, count, capacity, and only its enabled functions."
     },
     {
-      "statement": "Selecting equipment is immediate and free, and removing it previews affected future meals."
+      "statement": "Equipment selections save immediately, and meal-fit counts track the saved appliance scope."
     },
     {
       "statement": "Preferences keep required rules separate from dislikes and soft priorities, and a required-rule change previews its conflicts."
@@ -157,7 +157,7 @@
     },
     {
       "id": "equipment-tab",
-      "description": "The Equipment tab: the kitchen scene beside the tiles on desktop, a short scene above the category selector and two-column tiles on phones.",
+      "description": "The Equipment tab: a compact selected-count and meal-fit summary above the complete appliance, cookware, and tool catalog. Every appliance is visible as a direct toggle.",
       "setup": {
         "route": "/kitchen",
         "query": {
@@ -166,19 +166,19 @@
       }
     },
     {
-      "id": "equipment-none",
-      "description": "No equipment is selected; this is valid and assembly or ready-to-eat meals are suggested.",
+      "id": "equipment-unconfigured",
+      "description": "No appliance limits are configured; the full-kitchen default keeps every appliance available.",
       "setup": {
         "route": "/kitchen",
         "query": {
           "tab": "equipment",
-          "fixture": "equipment-none"
+          "fixture": "equipment-unconfigured"
         }
       }
     },
     {
       "id": "equipment-all",
-      "description": "Every item is selected; tiles stay accurate and the scene shows a bounded subset or a More selected label.",
+      "description": "Every appliance is selected, showing the full-kitchen default or an explicit full selection.",
       "setup": {
         "route": "/kitchen",
         "query": {
@@ -199,24 +199,23 @@
       }
     },
     {
-      "id": "equipment-removal-preview",
-      "description": "Removing an appliance previews affected future meal methods and alternatives.",
+      "id": "equipment-removal",
+      "description": "Removing an appliance saves immediately; meal-fit counts update to the saved profile.",
       "setup": {
         "route": "/kitchen",
         "query": {
-          "tab": "equipment",
-          "fixture": "equipment-removal-preview"
+          "tab": "equipment"
         }
       }
     },
     {
-      "id": "scene-unavailable",
-      "description": "A scene layer is missing; the tiles remain the accurate, complete interface.",
+      "id": "equipment-save-error",
+      "description": "A failed equipment save keeps the attempted selection visible with retry and discard actions.",
       "setup": {
         "route": "/kitchen",
         "query": {
           "tab": "equipment",
-          "fixture": "scene-unavailable"
+          "fixture": "equipment-save-error"
         }
       }
     },
@@ -253,7 +252,7 @@
       "id": "page-title",
       "role": "heading",
       "name": "Your kitchen",
-      "description": "Your kitchen with a short functional subtitle."
+      "description": "Shared Kitchen title; On hand and Preferences add a subtitle, while Equipment opens directly on its selector."
     },
     {
       "id": "kitchen-tabs",
@@ -354,38 +353,21 @@
       "description": "Appliances, Cookware, and Tools; visible on every device."
     },
     {
-      "id": "equipment-scene",
-      "role": "figure",
-      "name": "Your kitchen scene",
-      "description": "The kitchen scene reflecting the selected equipment."
-    },
-    {
-      "id": "scene-marker",
-      "role": "button",
-      "name": "Appliance details",
-      "description": "Opens an appliance's details from the scene; never toggles it."
-    },
-    {
       "id": "equipment-tiles",
       "role": "group",
       "name": "Equipment",
-      "description": "Every catalog item for the category as a labelled toggle."
+      "description": "Every appliance, cookware, and tool choice in the current category as directly selectable controls."
     },
     {
       "id": "equipment-tile",
-      "role": "checkbox",
-      "description": "One device or tool with its icon, label, and selected state; cooktop and oven are distinct."
-    },
-    {
-      "id": "selected-count",
-      "role": "status",
-      "description": "How many items are selected."
-    },
-    {
-      "id": "more-equipment-action",
       "role": "button",
-      "name": "More equipment",
-      "description": "Searches less common equipment."
+      "description": "One equipment item with icon, label and selected state; adds or removes immediately."
+    },
+    {
+      "id": "appliance-count",
+      "role": "status",
+      "description": "Shows the number of selected appliances or that the full kitchen is assumed.",
+      "name": "Appliance selection"
     },
     {
       "id": "device-details",
@@ -394,10 +376,10 @@
       "description": "Count, functions, capacity, and notes for a device."
     },
     {
-      "id": "removal-preview",
-      "role": "dialog",
-      "name": "Affected meals",
-      "description": "Future meals affected by removing equipment, with alternatives."
+      "id": "meal-fit-count",
+      "role": "status",
+      "name": "Meal fit",
+      "description": "Counts of meals that match current equipment, need review, or are excluded."
     },
     {
       "id": "preference-groups",
@@ -410,6 +392,12 @@
       "role": "dialog",
       "name": "Rule change preview",
       "description": "Future plan conflicts caused by a required-rule change."
+    },
+    {
+      "id": "meal-fit-explore-link",
+      "role": "link",
+      "name": "Explore meals that fit",
+      "description": "Opens Explore using the saved equipment and food rules."
     }
   ],
   "claims": [
@@ -484,34 +472,6 @@
       ]
     },
     {
-      "id": "tiles-are-complete",
-      "type": "affordance-present",
-      "statement": "Every scene marker's information and action is also reachable from the tiles and their details.",
-      "tier": "aspirational",
-      "elements": [
-        "equipment-tiles",
-        "equipment-tile",
-        "scene-marker",
-        "device-details"
-      ],
-      "states": [
-        "equipment-tab",
-        "equipment-details"
-      ]
-    },
-    {
-      "id": "markers-open-details",
-      "type": "custom",
-      "statement": "A scene marker opens details and never silently removes equipment; markers have 44 px hit areas and hide on phones when they would overlap.",
-      "tier": "aspirational",
-      "elements": [
-        "scene-marker"
-      ],
-      "states": [
-        "equipment-tab"
-      ]
-    },
-    {
       "id": "categories-on-phone",
       "type": "element-present",
       "statement": "Appliances, Cookware, and Tools stay visible and reachable on phones.",
@@ -527,39 +487,15 @@
       ]
     },
     {
-      "id": "zero-equipment-valid",
+      "id": "unconfigured-equipment-default",
       "type": "element-present",
-      "statement": "Selecting nothing is valid and says assembly or ready-to-eat meals will be suggested.",
+      "statement": "With no saved appliance limits, the full-kitchen default is shown and applies to meal eligibility.",
       "tier": "aspirational",
       "elements": [
-        "selected-count"
+        "appliance-count"
       ],
       "states": [
-        "equipment-none"
-      ]
-    },
-    {
-      "id": "scene-missing-tiles-accurate",
-      "type": "element-present",
-      "statement": "With a missing scene layer, the tiles still show the accurate selection.",
-      "tier": "aspirational",
-      "elements": [
-        "equipment-tiles"
-      ],
-      "states": [
-        "scene-unavailable"
-      ]
-    },
-    {
-      "id": "removal-previews-effects",
-      "type": "element-present",
-      "statement": "Removing equipment previews affected future methods before applying.",
-      "tier": "aspirational",
-      "elements": [
-        "removal-preview"
-      ],
-      "states": [
-        "equipment-removal-preview"
+        "equipment-unconfigured"
       ]
     },
     {
@@ -592,28 +528,14 @@
     {
       "id": "kitchen-keyboard-reachable",
       "type": "keyboard-reachable",
-      "statement": "Tabs, storage filters, rows and their menus, tiles, markers, and categories are keyboard reachable.",
+      "statement": "Tabs, storage filters, rows and menus, equipment tiles, and categories are keyboard reachable.",
       "tier": "aspirational",
       "elements": [
         "kitchen-tabs",
         "storage-filters",
         "row-menu",
         "equipment-tile",
-        "scene-marker",
         "equipment-categories"
-      ]
-    },
-    {
-      "id": "reduced-motion-respected",
-      "type": "custom",
-      "statement": "Selecting a tile fades the matching scene layer without moving controls or resetting scroll; with reduced motion the change is instant.",
-      "tier": "aspirational",
-      "elements": [
-        "equipment-scene",
-        "equipment-tile"
-      ],
-      "states": [
-        "equipment-tab"
       ]
     },
     {
@@ -634,6 +556,19 @@
       "elements": [
         "inventory-table",
         "equipment-tiles"
+      ]
+    },
+    {
+      "id": "equipment-fit-count-leads-to-explore",
+      "type": "affordance-present",
+      "statement": "The saved equipment fit count links directly to Explore.",
+      "tier": "aspirational",
+      "elements": [
+        "meal-fit-count",
+        "meal-fit-explore-link"
+      ],
+      "states": [
+        "equipment-tab"
       ]
     }
   ],
@@ -696,35 +631,29 @@
       "equipment-categories": {
         "testid": "kitchen-equipment-categories"
       },
-      "equipment-scene": {
-        "testid": "kitchen-equipment-scene"
-      },
-      "scene-marker": {
-        "testid": "kitchen-scene-marker"
-      },
       "equipment-tiles": {
         "testid": "kitchen-equipment-tiles"
       },
       "equipment-tile": {
         "testid": "kitchen-equipment-tile"
       },
-      "selected-count": {
-        "testid": "kitchen-selected-count"
-      },
-      "more-equipment-action": {
-        "testid": "kitchen-more-equipment-action"
-      },
       "device-details": {
         "testid": "kitchen-device-details"
-      },
-      "removal-preview": {
-        "testid": "kitchen-removal-preview"
       },
       "preference-groups": {
         "testid": "kitchen-preference-groups"
       },
       "rule-change-preview": {
         "testid": "kitchen-rule-change-preview"
+      },
+      "meal-fit-count": {
+        "testid": "kitchen-equipment-meal-fit-count"
+      },
+      "appliance-count": {
+        "testid": "kitchen-appliance-count"
+      },
+      "meal-fit-explore-link": {
+        "testid": "kitchen-equipment-fit-link"
       }
     }
   }

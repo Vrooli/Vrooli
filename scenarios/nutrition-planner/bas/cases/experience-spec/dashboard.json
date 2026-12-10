@@ -42,5 +42,13 @@
         "metadata": { "label": "Today app shell visible" }
       }
     }
+  ],
+  "edges": [
+    {
+      "id": "edge-navigate-dashboard-wait-dashboard",
+      "source": "navigate-dashboard",
+      "target": "wait-dashboard-page",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    }
   ]
 }

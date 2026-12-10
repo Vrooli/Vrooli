@@ -359,7 +359,9 @@
   --tracking-tight: -.02em;
   /* @tier Expression */
   --weight-medium: 500;
-}
+/* rcl:tokens:begin */
+  --color-primary-text: color-mix(in srgb, var(--color-primary) 76%, var(--color-foreground));
+/* rcl:tokens:end */}
 
 :root {
   --text-heading-sm: 600 16px / 22px var(--font-sans);

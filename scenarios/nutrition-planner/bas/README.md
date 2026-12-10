@@ -45,4 +45,8 @@ performance-health analysis analyze "<scenario>" --trace "<key>"
 performance-health budget set "<scenario>" --flow "<slug>" --lcp-max-ms 2500 --ratchet
 ```
 
-The Today scroll flow traces the production scroll container.
+The Today scroll flow traces the production scroll container. Routine-capture
+checks that only review outcomes known from the source survive into a saved
+draft; its mutating case uses the routed Test Genie database lease. Case labels
+`capture_console: "true"` and `capture_network: "true"` opt that journey into
+console and network artifacts; ordinary validation keeps its lean profile.

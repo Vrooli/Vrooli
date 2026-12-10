@@ -10,6 +10,8 @@ import { strings } from "../../consts/strings";
 const addManualShoppingItem = vi.hoisted(() => vi.fn());
 const setShoppingAisles = vi.hoisted(() => vi.fn());
 const getShoppingPreview = vi.hoisted(() => vi.fn());
+const getPlan = vi.hoisted(() => vi.fn());
+const getCoverage = vi.hoisted(() => vi.fn());
 const setShoppingChecked = vi.hoisted(() => vi.fn());
 const setShoppingPickup = vi.hoisted(() => vi.fn());
 const setShoppingHaveThis = vi.hoisted(() => vi.fn());
@@ -24,7 +26,8 @@ const listRecipes = vi.hoisted(() => vi.fn());
 const getProfile = vi.hoisted(() => vi.fn());
 const exportGroceriesCSV = vi.hoisted(() => vi.fn());
 const exportGroceriesPDF = vi.hoisted(() => vi.fn());
-vi.mock("../../api/planning", () => ({ addManualShoppingItem, setShoppingAisles, getShoppingPreview, setShoppingChecked, setShoppingPickup, setShoppingHaveThis, confirmShoppingPurchases, exportGroceriesPDF }));
+vi.mock("../../api/planning", () => ({ addManualShoppingItem, setShoppingAisles, getShoppingPreview, getPlan, setShoppingChecked, setShoppingPickup, setShoppingHaveThis, confirmShoppingPurchases, exportGroceriesPDF }));
+vi.mock("../../api/nutrition", () => ({ getCoverage }));
 vi.mock("../../api/inventory", () => ({ listInventoryEvents, listInventoryBatches, correctInventoryBatchYield, prepareInventoryBatch, consumeInventoryBatchPortion, undoInventoryBatchPortion }));
 vi.mock("../../api/recipes", () => ({ listRecipes }));
 vi.mock("../../api/profile", () => ({ getProfile }));
@@ -56,7 +59,7 @@ function purchaseRequestAt(index: number): PurchaseRequest {
 }
 
 describe("GroceriesPage", () => {
-  beforeEach(async () => { await i18n.changeLanguage("en"); localStorage.clear(); sessionStorage.clear(); vi.clearAllMocks(); getShoppingPreview.mockReset(); setShoppingChecked.mockResolvedValue(true); setShoppingHaveThis.mockResolvedValue(true); confirmShoppingPurchases.mockResolvedValue(undefined); listInventoryEvents.mockResolvedValue([]); listInventoryBatches.mockResolvedValue([]); listRecipes.mockResolvedValue([]); getProfile.mockResolvedValue(undefined); exportGroceriesCSV.mockResolvedValue({ filename: "daily-groceries.csv", content: "key,label\n", revision: 1n }); });
+  beforeEach(async () => { await i18n.changeLanguage("en"); localStorage.clear(); sessionStorage.clear(); vi.clearAllMocks(); getShoppingPreview.mockReset(); getPlan.mockResolvedValue({ hasPlan: false }); getCoverage.mockResolvedValue([]); setShoppingChecked.mockResolvedValue(true); setShoppingHaveThis.mockResolvedValue(true); confirmShoppingPurchases.mockResolvedValue(undefined); listInventoryEvents.mockResolvedValue([]); listInventoryBatches.mockResolvedValue([]); listRecipes.mockResolvedValue([]); getProfile.mockResolvedValue(undefined); exportGroceriesCSV.mockResolvedValue({ filename: "daily-groceries.csv", content: "key,label\n", revision: 1n }); });
   it("adds a household item, shops in the saved aisle order, and records it on the receipt", async () => {
     const pantry = { key: "ingredient:rice", aisle: "pantry", label: "Rice", need: "300 g", stock: "unknown", missing: "300 g", packageCount: "unknown", price: "unknown", sourceRecipeIds: [], checked: false, haveThis: false };
     const initial = { revision: 1n, lines: [pantry], aisleOrder: ["pantry", "household", "other"], manualHistory: [] };
@@ -159,6 +162,7 @@ describe("GroceriesPage", () => {
   });
   it("retains the URL week scope on reload and requests groceries for that exact range", async () => {
     getShoppingPreview.mockResolvedValue({ revision: 5n, lines: [{ key: "ingredient:rice", label: "rice", need: "100 g", stock: "120 g", availableStock: "80 g", missing: "20 g", packageCount: "unknown", price: "unknown", sourceRecipeIds: ["target-recipe"], checked: false, haveThis: false }] });
+    getPlan.mockResolvedValue({ hasPlan: true, draft: { occurrences: [], unresolved: [] } });
     renderWithProviders(<GroceriesPage />, { routerEntries: ["/groceries?fromDate=2026-10-27&toDate=2026-11-02"] });
     expect(await screen.findByText(i18n.t(strings.groceries.weekScope, { from: "2026-10-27", to: "2026-11-02" }))).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "rice" })).toBeInTheDocument();
@@ -166,6 +170,7 @@ describe("GroceriesPage", () => {
     expect(screen.getByText(i18n.t(strings.groceries.availableStock, { quantity: "80 g" }))).toBeVisible();
     expect(screen.getByText(i18n.t(strings.groceries.buyQuantity, { quantity: "20 g" }))).toBeVisible();
     expect(getShoppingPreview).toHaveBeenCalledWith({ workspaceId: "w1", expectedRevision: -1n, fromDate: "2026-10-27", toDate: "2026-11-02" });
+    await waitFor(() => expect(getCoverage).toHaveBeenCalledWith(expect.objectContaining({ workspaceId: "w1", fromDate: "2026-10-27", toDate: "2026-11-02" })));
   });
   it("does not treat the first known line amount as a basket estimate", async () => {
     getShoppingPreview.mockResolvedValue({ revision: 1n, lines: [

@@ -11,7 +11,6 @@ import { strings } from "../../consts/strings";
 import { i18n, useTranslation } from "../../i18n";
 import { formatList, formatNumber } from "../../i18n/format";
 import { equipmentCatalog } from "../kitchen/equipmentCatalog";
-import { EquipmentScene } from "../kitchen/EquipmentScene";
 import { SavedPlanImpact } from "./SavedPlanImpact";
 import { activeAnswers, activeDocument, enteredAllergies, mealSlots, readSetup, type SetupAnswers, type SetupDocument } from "./setupDraft";
 import { estimateEnergyRequirement, parseEnergyProfile, parsePersonalNutritionProfile } from "../../lib/energyRequirement";
@@ -46,8 +45,9 @@ function SetupChoices({ answers, stacked = false }: { answers: SetupAnswers; sta
   const allergies = enteredAllergies(answers.allergies);
   const personalProfile = parsePersonalNutritionProfile(answers);
   const energyProfile = parseEnergyProfile(answers);
+  const fullKitchenSelected = answers.appliances.length === appliances.length && appliances.every(({ id }) => answers.appliances.includes(id));
   const kitchen = [
-    ...appliances.filter((item) => answers.appliances.includes(item.id)).map((item) => t(item.label)),
+    ...(fullKitchenSelected ? [t(copy.fullKitchenAssumed)] : appliances.filter((item) => answers.appliances.includes(item.id)).map((item) => t(item.label))),
     ...cookware.filter((item) => answers.cookware.includes(item.id)).map((item) => t(item.label)),
   ];
   return <dl className={stacked
@@ -135,12 +135,13 @@ export function OnboardingPage() {
   const [stale, setStale] = useState(false);
   const [preview, setPreview] = useState<PreviewState>();
   const [previewAttempt, setPreviewAttempt] = useState(0);
+  const [equipmentPreview, setEquipmentPreview] = useState<PreviewState>();
+  const [equipmentPreviewPending, setEquipmentPreviewPending] = useState(false);
   const [mealCounts, setMealCounts] = useState<MealCounts>();
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [weekState, setWeekState] = useState<"idle" | "building" | "incomplete" | "error">("idle");
   const [weekError, setWeekError] = useState("");
   const revision = profile?.revision ?? 0n;
-  const cooktopChoice = useRef<HTMLInputElement>(null);
   const edit = useMemo<ProfileEdit>(() => ({
     workspaceId, expectedRevision: revision, preset: answers.preset,
     excludedGroups: answers.excludedGroups,
@@ -200,6 +201,20 @@ export function OnboardingPage() {
   }, []);
 
   useEffect(() => { stepHeading.current?.focus(); }, [step]);
+
+  useEffect(() => {
+    if (step !== 1 || !workspaceId || stale || !validServings) return;
+    let active = true;
+    setEquipmentPreviewPending(true);
+    void previewProfile(edit).then((counts) => {
+      if (active) setEquipmentPreview({ state: "loaded", counts, edit });
+    }).catch(() => {
+      if (active) setEquipmentPreview({ state: "unavailable", edit });
+    }).finally(() => {
+      if (active) setEquipmentPreviewPending(false);
+    });
+    return () => { active = false; };
+  }, [edit, step, stale, validServings, workspaceId]);
 
   useEffect(() => {
     if (step !== 3 || status !== "editing" || !workspaceId || stale || !validServings || !validNutrition) return;
@@ -334,14 +349,12 @@ export function OnboardingPage() {
   }
 
   function toggle(key: "excludedGroups" | "appliances" | "cookware" | "mealSlots", option: string) {
-    setAnswers((current) => ({
-      ...current, [key]: current[key].includes(option) ? current[key].filter((value) => value !== option) : [...current[key], option],
-    }));
-  }
-
-  function showCooktopChoice() {
-    const choice = cooktopChoice.current;
-    choice?.focus();
+    setAnswers((current) => {
+      const selected = current[key];
+      const removing = selected.includes(option);
+      if (key === "appliances" && removing && selected.length === 1) return current;
+      return { ...current, [key]: removing ? selected.filter((value) => value !== option) : [...selected, option] };
+    });
   }
 
   if (status === "saved") {
@@ -437,14 +450,24 @@ export function OnboardingPage() {
           </fieldset>
         </>}
         {step === 1 && <>
-          <EquipmentScene selected={answers.appliances.includes("stove")} disabled={busy} showCooktop={showCooktopChoice} />
           <fieldset disabled={busy}>
             <legend className="font-semibold">{t(copy.kitchenQuestion)}</legend>
             <div className="mt-2 grid gap-2 sm:grid-cols-2">{appliances.map(({ id, label }) => <label key={id} className={setupOption}>
-              <input ref={id === "stove" ? cooktopChoice : undefined} type="checkbox" className="accent-app-primary" checked={answers.appliances.includes(id)} onChange={() => toggle("appliances", id)} />
+              <input type="checkbox" className="accent-app-primary" checked={answers.appliances.includes(id)}
+                disabled={busy || (answers.appliances.length === 1 && answers.appliances.includes(id))}
+                onChange={() => toggle("appliances", id)} />
               {t(label)}
             </label>)}</div>
             <p className="mt-2 text-sm text-app-muted-foreground">{t(copy.noAppliances)}</p>
+            <div className="mt-3 min-h-16" role="status" aria-live="polite" aria-busy={equipmentPreviewPending}>
+              {equipmentPreview?.state === "loaded"
+                ? <CandidateCounts counts={equipmentPreview.counts} />
+                : equipmentPreview?.state === "unavailable" && !equipmentPreviewPending
+                  ? <p className="text-sm text-app-muted-foreground">{t(copy.previewUnavailable)}</p>
+                  : <p className="text-sm text-app-muted-foreground">{t(copy.previewLoading)}</p>}
+              {equipmentPreview?.state === "loaded" && equipmentPreviewPending &&
+                <p className="mt-1 text-xs text-app-muted-foreground">{t(copy.previewLoading)}</p>}
+            </div>
           </fieldset>
           <fieldset className="mt-4" disabled={busy}>
             <legend className="font-semibold">{t(copy.cookwareLabel)}</legend>

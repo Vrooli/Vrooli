@@ -1,7 +1,7 @@
 {
   "metadata": {
     "name": "nutrition-planner-week-desktop-surface",
-    "description": "Open the weekly plan at desktop width and verify its dated surface renders.",
+    "description": "Given Week is opened at a 1280 CSS pixel viewport, when the page finishes loading, then the Week heading is visible.",
     "requirement": "ACT-019",
     "version": "1",
     "labels": { "reset": "none", "surface": "week", "viewport": "desktop" },
@@ -35,6 +35,14 @@
         },
         "metadata": { "label": "Week surface is visible" }
       }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-open-week-assert-week",
+      "source": "open-week",
+      "target": "assert-week",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     }
   ]
 }

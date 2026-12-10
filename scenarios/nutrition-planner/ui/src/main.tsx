@@ -45,6 +45,8 @@ async function bootstrap() {
   await localeReady;
 
   ReactDOM.createRoot(appRoot).render(
+    // vrooli:library-strings-provider start
+    <LibraryStringsProvider translate={(key, fallback) => i18n.t(key, { defaultValue: fallback })}>
     <LibraryStringsProvider translate={(key, fallback) => i18n.t(key, { defaultValue: fallback })}>
     <React.StrictMode>
       <SpatialNavProvider controller={spatialNav}>
@@ -68,7 +70,10 @@ async function bootstrap() {
       </SpatialNavProvider>
     </React.StrictMode>
     </LibraryStringsProvider>
-  );
+  
+    </LibraryStringsProvider>
+    // vrooli:library-strings-provider end
+);
 }
 
 void bootstrap();

@@ -13,8 +13,6 @@
 .explore-context > span { padding-left:24px; color:var(--color-muted-foreground); font-size:13px; line-height:1.45; }
 .explore-context > a { display:inline-flex; min-block-size:44px; align-items:center; margin-left:auto; color:var(--color-primary); font-size:12px; font-weight:650; }
 .explore-tools { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; }
-.explore-tools input { width:100%; min-width:0; border:0; outline:0; background:transparent; color:var(--color-foreground); font:14px var(--font-sans); }
-.explore-tools input::placeholder { color:var(--color-muted-foreground); }
 .explore-card { display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto 1fr auto auto; overflow:hidden; padding:12px; border:1px solid var(--color-border); border-radius:10px; background:var(--color-surface); box-shadow:var(--elev-subtle); }
 .explore-card-art { display:grid; min-height:134px; aspect-ratio:2.15; place-items:center; border-radius:7px; background:linear-gradient(145deg,var(--color-surface-muted),color-mix(in srgb,var(--color-focus) 10%,var(--color-surface))); color:var(--color-muted-foreground); text-align:center; }
 .explore-card-art:not(.has-eligible-media) { align-content:center; gap:8px; font-size:12px; }
@@ -303,23 +301,12 @@
 }
 
 .explore-search {
-  display: flex;
-  align-items: center;
   flex: 1 1 180px;
   min-inline-size: 0;
   max-inline-size: 540px;
-  min-block-size: 44px;
-  padding-inline-start: 12px;
-  gap: 9px;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  background: var(--color-surface);
+  --rcl-search-input-form-max: 540px;
 }
-.explore-search::before { content: "⌕"; color: var(--color-muted-foreground); font-size: 1.15rem; }
-.explore-search:focus-within { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-.explore-search input { min-block-size:44px; padding-inline-end: 9px; font-size:16px; }
-.explore-search input::-webkit-search-cancel-button { display: none; }
-.explore-search .explore-text-button { flex: 0 0 44px; padding: 0; }
+.explore-search-field { font-size: 16px; }
 
 @media (max-width: 767px) {
   .explore-context-details > summary { padding-block: 4px; }

@@ -31,6 +31,33 @@ const surfaces = [
 const workspaceId = "126d5f3c-c074-41d9-92b6-9e42ef394ec1";
 
 describe("bundled starter artwork", () => {
+  it("does not reuse another lentil meal's artwork for the new rice pilaf", () => {
+    const pilafId = `nooch-starter-${workspaceId}-lemon-lentil-rice-pilaf`;
+    expect(selectMealMedia(starterArtwork, pilafId, 1, "light")).toBeUndefined();
+    const { container } = renderWithProviders(<MealMediaFrame className="recipe-hero-media" recipeId={pilafId}
+      recipeRevision={1} label="Lemon lentil rice pilaf" fallbackText="Recipe photo unavailable" />);
+    expect(screen.getByText("Recipe photo unavailable")).toBeVisible();
+    expect(container.querySelector("img")).toBeNull();
+  });
+
+  it("does not reuse another lentil meal's artwork for the dry-lentil stew", () => {
+    const stewId = `nooch-starter-${workspaceId}-tomato-carrot-lentil-stew`;
+    expect(selectMealMedia(starterArtwork, stewId, 1, "light")).toBeUndefined();
+    const { container } = renderWithProviders(<MealMediaFrame className="recipe-hero-media" recipeId={stewId}
+      recipeRevision={1} label="Tomato carrot lentil stew" fallbackText="Recipe photo unavailable" />);
+    expect(screen.getByText("Recipe photo unavailable")).toBeVisible();
+    expect(container.querySelector("img")).toBeNull();
+  });
+
+  it("does not reuse another breakfast's artwork for the new banana oatmeal", () => {
+    const oatmealId = `nooch-starter-${workspaceId}-banana-walnut-oatmeal`;
+    expect(selectMealMedia(starterArtwork, oatmealId, 1, "light")).toBeUndefined();
+    const { container } = renderWithProviders(<MealMediaFrame className="recipe-hero-media" recipeId={oatmealId}
+      recipeRevision={1} label="Banana walnut oatmeal" fallbackText="Recipe photo unavailable" />);
+    expect(screen.getByText("Recipe photo unavailable")).toBeVisible();
+    expect(container.querySelector("img")).toBeNull();
+  });
+
   it.each(starterArtwork)("binds $id to the pinned starter recipe and ships intact WebP renditions", (record) => {
     if (record.compatibility.starterRecipeKey === "roasted-chickpea-sweet-potato-bowls") {
       expect(record.source.generation).toMatchObject({

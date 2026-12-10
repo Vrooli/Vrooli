@@ -120,6 +120,24 @@
       }
     },
     {
+      "id": "nutrition-targets-after-save",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/weekNutrition.summary",
+          "mode": "ASSERTION_MODE_ATTRIBUTE_EQUALS",
+          "attribute_name": "data-priority-targets-fit",
+          "expected": { "stringValue": "true" },
+          "case_sensitive": true,
+          "timeout_ms": 10000,
+          "failure_message": "Every displayed day must meet the demo energy and protein targets after saving."
+        },
+        "metadata": {
+          "label": "Verify daily energy and protein targets after save"
+        }
+      }
+    },
+    {
       "id": "reopen",
       "action": {
         "type": "ACTION_TYPE_NAVIGATE",
@@ -151,6 +169,24 @@
         },
         "metadata": {
           "label": "The new plan must still be saved after navigation."
+        }
+      }
+    },
+    {
+      "id": "nutrition-targets-after-reopen",
+      "action": {
+        "type": "ACTION_TYPE_ASSERT",
+        "assert": {
+          "selector": "@selector/weekNutrition.summary",
+          "mode": "ASSERTION_MODE_ATTRIBUTE_EQUALS",
+          "attribute_name": "data-priority-targets-fit",
+          "expected": { "stringValue": "true" },
+          "case_sensitive": true,
+          "timeout_ms": 10000,
+          "failure_message": "Every displayed day must keep meeting energy and protein targets after reopening."
+        },
+        "metadata": {
+          "label": "Verify daily energy and protein targets after reopen"
         }
       }
     }
@@ -195,6 +231,12 @@
     {
       "id": "edge-saved-result-reopen",
       "source": "saved-result",
+      "target": "nutrition-targets-after-save",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-nutrition-targets-after-save-reopen",
+      "source": "nutrition-targets-after-save",
       "target": "reopen",
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     },
@@ -202,6 +244,12 @@
       "id": "edge-reopen-saved-after",
       "source": "reopen",
       "target": "saved-after",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    },
+    {
+      "id": "edge-saved-after-nutrition-targets",
+      "source": "saved-after",
+      "target": "nutrition-targets-after-reopen",
       "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
     }
   ]

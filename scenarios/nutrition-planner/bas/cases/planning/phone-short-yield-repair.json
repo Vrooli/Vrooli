@@ -1,0 +1,154 @@
+{
+  "metadata": {
+    "name": "nooch-phone-short-yield-repair",
+    "description": "Record a short actual yield against a planned dinner, confirm the linked leftover deficit, and review an explicit repair preview on a phone.",
+    "requirement": "PLAN-004",
+    "version": "1",
+    "labels": {
+      "reset": "none",
+      "purpose": "phone-short-yield-repair-preview",
+      "capture_console": "true",
+      "capture_network": "true",
+      "capture_dom": "true",
+      "routed_isolation": "true",
+      "seed": "bas/seeds/seed.sh",
+      "requires_confirmation": "true"
+    },
+    "execution_mode": "mutating"
+  },
+  "settings": { "viewport_width": 390, "viewport_height": 844 },
+  "nodes": [
+    {
+      "id": "open-planned-week",
+      "action": { "type": "ACTION_TYPE_NAVIGATE", "navigate": {
+        "destination_type": "NAVIGATE_DESTINATION_TYPE_SCENARIO", "scenario": "nutrition-planner",
+        "scenario_path": "/week?range=day", "wait_until": "NAVIGATE_WAIT_EVENT_NETWORKIDLE", "timeout_ms": 30000
+      }, "metadata": { "label": "Open the isolated week with linked leftovers" } }
+    },
+    {
+      "id": "planned-dinner-visible",
+      "action": { "type": "ACTION_TYPE_ASSERT", "assert": {
+        "selector": "@selector/pages.week", "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+        "expected": { "stringValue": "Crispy tofu bowls (routed test fixture)" }, "case_sensitive": false,
+        "timeout_ms": 15000, "failure_message": "Today must contain the seeded planned dinner."
+      }, "metadata": { "label": "Confirm today's planned dinner before opening it" } }
+    },
+    {
+      "id": "expand-planned-dinner",
+      "action": { "type": "ACTION_TYPE_CLICK", "click": {
+        "selector": "@selector/weekMeal.disclosure(recipe=nooch-starter-nooch-daily-crispy-tofu-bowls)"
+      }, "metadata": { "label": "Expand today's planned dinner card" } }
+    },
+    {
+      "id": "open-planned-dinner",
+      "action": { "type": "ACTION_TYPE_CLICK", "click": {
+        "selector": "@selector/weekMeal.openRecipe(recipe=nooch-starter-nooch-daily-crispy-tofu-bowls)"
+      }, "metadata": { "label": "Open the seeded planned dinner" } }
+    },
+    {
+      "id": "resume-planned-session",
+      "action": { "type": "ACTION_TYPE_CLICK", "click": { "selector": "@selector/cookActions.resume" },
+        "metadata": { "label": "Resume the deterministic two-serving cooking session" } }
+    },
+    {
+      "id": "confirm-cook-page",
+      "action": { "type": "ACTION_TYPE_ASSERT", "assert": {
+        "selector": "@selector/pages.cook", "mode": "ASSERTION_MODE_VISIBLE", "timeout_ms": 15000,
+        "failure_message": "The seeded planned cook session should resume."
+      }, "metadata": { "label": "Confirm the planned session is open" } }
+    },
+    {
+      "id": "finish-short-batch",
+      "action": { "type": "ACTION_TYPE_CLICK", "click": { "selector": "@selector/cookActions.finish" },
+        "metadata": { "label": "Review the measured output before recording it" } }
+    },
+    {
+      "id": "enter-short-yield",
+      "action": { "type": "ACTION_TYPE_INPUT", "input": {
+        "selector": "@selector/cookActions.actualYield", "value": "1"
+      }, "metadata": { "label": "Record one actual serving from the planned two-serving meal" } }
+    },
+    {
+      "id": "record-short-batch",
+      "action": { "type": "ACTION_TYPE_CLICK", "click": { "selector": "@selector/cookActions.recordBatch" },
+        "metadata": { "label": "Confirm the measured yield into prepared Kitchen stock" } }
+    },
+    {
+      "id": "confirm-yield-receipt",
+      "action": { "type": "ACTION_TYPE_ASSERT", "assert": {
+        "selector": "@selector/cookActions.batchReceipt", "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+        "expected": { "stringValue": "1" }, "case_sensitive": false, "timeout_ms": 15000,
+        "failure_message": "The inventory receipt must retain the measured one-serving yield."
+      }, "metadata": { "label": "Confirm the measured yield was recorded into Kitchen stock" } }
+    },
+    {
+      "id": "return-to-week",
+      "action": { "type": "ACTION_TYPE_CLICK", "click": { "selector": "@selector/layout.navTab(key=week)" },
+        "metadata": { "label": "Return to the planned week" } }
+    },
+    {
+      "id": "shortfall-visible",
+      "action": { "type": "ACTION_TYPE_ASSERT", "assert": {
+        "selector": "#prepared-shortfall", "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+        "expected": { "stringValue": "1.5 short" }, "case_sensitive": false, "timeout_ms": 15000,
+        "failure_message": "Week must surface a linked leftover's 1.5-serving measured deficit."
+      }, "metadata": { "label": "Verify the saved week explains the prepared shortfall" } }
+    },
+    {
+      "id": "open-leftover-repair",
+      "action": { "type": "ACTION_TYPE_CLICK", "click": {
+        "selector": "button[aria-label*='Review shortfall for']"
+      }, "metadata": { "label": "Choose an explicit repair for the affected leftover" } }
+    },
+    {
+      "id": "leave-shortage-open",
+      "action": { "type": "ACTION_TYPE_CLICK", "click": {
+        "selector": "input[name='prepared-repair'][value='unresolved']"
+      }, "metadata": { "label": "Preview keeping the shortage visible without inventing a replacement" } }
+    },
+    {
+      "id": "repair-preview-enabled",
+      "action": { "type": "ACTION_TYPE_WAIT", "wait": {
+        "selector": "button[aria-label='Preview changes']", "state": "WAIT_STATE_VISIBLE", "timeout_ms": 15000
+      }, "metadata": { "label": "Wait until the explicit repair choice is ready to preview" } }
+    },
+    {
+      "id": "preview-repair",
+      "action": { "type": "ACTION_TYPE_CLICK", "click": { "selector": "button[aria-label='Preview changes']" },
+        "metadata": { "label": "Review the unresolved meal and its shopping impact" } }
+    },
+    {
+      "id": "wait-repair-preview",
+      "action": { "type": "ACTION_TYPE_WAIT", "wait": {
+        "selector": "[role='dialog'] [role='alert']", "state": "WAIT_STATE_HIDDEN", "timeout_ms": 15000
+      }, "metadata": { "label": "Ensure the repair preview did not return an error" } }
+    },
+    {
+      "id": "repair-preview-evidence",
+      "action": { "type": "ACTION_TYPE_ASSERT", "assert": {
+        "selector": "[role='dialog']", "mode": "ASSERTION_MODE_TEXT_CONTAINS",
+        "expected": { "stringValue": "Meal after applying" }, "case_sensitive": false, "timeout_ms": 15000,
+        "failure_message": "The repair preview must state the proposed meal state before apply."
+      }, "metadata": { "label": "Verify an explicit repair preview without applying it" } }
+    }
+  ],
+  "edges": [
+    { "id": "e01", "source": "open-planned-week", "target": "planned-dinner-visible", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" },
+    { "id": "e02", "source": "planned-dinner-visible", "target": "expand-planned-dinner", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" },
+    { "id": "e03", "source": "expand-planned-dinner", "target": "open-planned-dinner", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" },
+    { "id": "e04", "source": "open-planned-dinner", "target": "resume-planned-session", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" },
+    { "id": "e05", "source": "resume-planned-session", "target": "confirm-cook-page", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" },
+    { "id": "e06", "source": "confirm-cook-page", "target": "finish-short-batch", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" },
+    { "id": "e07", "source": "finish-short-batch", "target": "enter-short-yield", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" },
+    { "id": "e08", "source": "enter-short-yield", "target": "record-short-batch", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" },
+    { "id": "e09", "source": "record-short-batch", "target": "confirm-yield-receipt", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" },
+    { "id": "e10", "source": "confirm-yield-receipt", "target": "return-to-week", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" },
+    { "id": "e11", "source": "return-to-week", "target": "shortfall-visible", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" },
+    { "id": "e12", "source": "shortfall-visible", "target": "open-leftover-repair", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" },
+    { "id": "e13", "source": "open-leftover-repair", "target": "leave-shortage-open", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" },
+    { "id": "e14", "source": "leave-shortage-open", "target": "repair-preview-enabled", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" },
+    { "id": "e15", "source": "repair-preview-enabled", "target": "preview-repair", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" },
+    { "id": "e16", "source": "preview-repair", "target": "wait-repair-preview", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" },
+    { "id": "e17", "source": "wait-repair-preview", "target": "repair-preview-evidence", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" }
+  ]
+}

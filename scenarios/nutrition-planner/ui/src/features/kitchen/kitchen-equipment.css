@@ -24,22 +24,42 @@
 .kitchen-equipment-intro p { max-inline-size: 42rem; margin: .35rem 0 0; color: var(--color-muted-foreground); font-size: .9375rem; line-height: 1.5; }
 .kitchen-equipment-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: clamp(1rem, 3vw, 2.5rem);
 }
-.kitchen-equipment-context { min-inline-size: 0; }
-.kitchen-equipment-selected-count { margin: .5rem 0 0; color: var(--color-muted-foreground); font-size: .875rem; }
+.kitchen-equipment-context { min-inline-size: 0; display:flex; flex-wrap:wrap; align-items:center; gap:.25rem .75rem; }
+.kitchen-equipment-context {
+  position: sticky;
+  inset-block-start: .5rem;
+  z-index: 2;
+  padding: .65rem .8rem;
+  border: 1px solid var(--color-border);
+  border-radius: .75rem;
+  background: var(--color-surface);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--color-foreground) 8%, transparent);
+}
+.kitchen-equipment-summary { display:flex; align-items:center; gap:.5rem; color:var(--color-muted-foreground); }
+.kitchen-equipment-summary-icon { display:none; }
+.kitchen-equipment-summary strong { font-size:.875rem; font-weight:600; color:var(--color-foreground); }
+.kitchen-equipment-summary p { display:inline; margin-inline-start:.4rem; color:var(--color-muted-foreground); font-size:.8125rem; }
+.kitchen-equipment-meal-fit { flex: 1 1 18rem; margin:.25rem 0; color:var(--color-foreground); font-size:.9375rem; font-weight:650; }
+.kitchen-equipment-fit-link { color:var(--color-primary); font-size:.875rem; font-weight:600; text-decoration:underline; }
 .kitchen-equipment-panel { min-inline-size: 0; }
 .kitchen-equipment-panel .kitchen-category-tabs { max-inline-size: none; }
 .kitchen-equipment-panel .kitchen-category-tabs button[aria-selected="true"] {
   background: var(--color-selection-surface);
   color: var(--color-selection-text);
 }
+.kitchen-equipment-panel [role="tabpanel"] { min-inline-size: 0; }
+.kitchen-equipment-tiles button { cursor: pointer; transition: background-color .15s ease, border-color .15s ease, transform .15s ease; }
+.kitchen-equipment-tiles button:hover:not(:disabled) { border-color: var(--color-focus); transform: translateY(-1px); }
+.kitchen-equipment-tiles button:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+.kitchen-equipment-tiles button:disabled { cursor: wait; opacity: .7; }
 .kitchen-equipment-tiles {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: .625rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.25rem), 1fr));
+  gap: .5rem;
   margin-block-start: .75rem;
 }
 .kitchen-equipment-tiles button {
@@ -48,7 +68,7 @@
   align-content: space-between;
   text-align: start;
   gap: .375rem;
-  min-block-size: 6rem;
+  min-block-size: 5rem;
   min-inline-size: 0;
   padding: .75rem;
   border: 1px solid var(--color-border);
@@ -69,11 +89,9 @@
 .kitchen-equipment-tiles button span { grid-column: 1 / -1; }
 .kitchen-equipment-tiles strong { display: block; font-size: .9375rem; }
 .kitchen-equipment-tiles small { display: block; margin-block-start: .125rem; color: var(--color-muted-foreground); }
-.kitchen-equipment-more { margin-block-start: .75rem; }
 .kitchen-equipment-recovery { display:grid; gap:.625rem; margin-block-start:.75rem; padding:.75rem; border:1px solid var(--color-border); border-radius:.625rem; background:var(--color-surface-muted); }
 .kitchen-equipment-recovery p { margin:0; color:var(--color-foreground); font-size:.875rem; line-height:1.45; }
 .kitchen-equipment-recovery > div { display:flex; flex-wrap:wrap; gap:.5rem; }
-.kitchen-equipment-more summary,
 .kitchen-device-details summary {
   align-content: center;
   min-block-size: 2.75rem;
@@ -86,24 +104,7 @@
   cursor: pointer;
 }
 .kitchen-device-details { margin-block-start: .75rem; overflow-wrap: anywhere; }
-.kitchen-equipment-review {
-  display: grid;
-  gap: .75rem;
-  margin-block-start: 1rem;
-  padding: .875rem;
-  border: 1px solid var(--color-border);
-  border-radius: .75rem;
-  background: var(--color-surface);
-}
-.kitchen-equipment-review h2 {
-  margin: 0;
-  font: 500 1.375rem / 1.2 var(--font-display);
-  scroll-margin-block-start: 4.5rem;
-}
-.kitchen-equipment-review h2:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
-.kitchen-equipment-review > p { margin: 0; font-size: .875rem; color: var(--color-muted-foreground); }
-.kitchen-equipment-next,
-.kitchen-equipment-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem 1rem; }
+.kitchen-equipment-next { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem 1rem; }
 .kitchen-equipment-next { margin-block-start: .75rem; }
 .kitchen-equipment-next a { display: inline-grid; align-content: center; min-block-size: 2.75rem; color: var(--color-primary); text-decoration: underline; font-weight: 600; font-size: .875rem; }
 
@@ -119,6 +120,7 @@
     column-gap: .4375rem;
     padding: .625rem;
   }
+  .kitchen-equipment-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .kitchen-equipment-tiles button span { grid-column: 2; }
   .kitchen-equipment-indicator { grid-column: 3; }
   .kitchen-device-form { grid-template-columns: minmax(0, 1fr); }

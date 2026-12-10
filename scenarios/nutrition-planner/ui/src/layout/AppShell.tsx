@@ -82,9 +82,6 @@ export function AppShell() {
           </NavLink>
         </div>
       )}
-      renderLink={(item, { href, children, ...props }) => (
-        <NavLink to={href} end={item.id === "today"} {...props}>{children}</NavLink>
-      )}
       onNavigate={(item) => { void navigate(item.href); }}
       navigationLabel={t(strings.layout.navigationLabel)}
       mobileNavigationLabel={t(strings.layout.mobileNavigationLabel)}

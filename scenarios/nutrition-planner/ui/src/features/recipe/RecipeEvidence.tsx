@@ -29,7 +29,7 @@ export function RecipeSource({ recipe, method, showSource }: { recipe: Recipe; m
     </div>}
     <details className="recipe-evidence-row" open={showSource}>
       <summary>{t(copy.original)}<small>{recipe.originalText ? t(strings.capture.sourceRetained) : t(copy.noOriginal)}</small></summary>
-      {recipe.originalText && <p className="recipe-prose">{recipe.originalText}</p>}
+      {recipe.originalText && <p className="recipe-prose" data-testid="recipe-original-text">{recipe.originalText}</p>}
       {source && <a href={source}>{t(copy.openSource)} <ArrowRight size={14} aria-hidden /></a>}
     </details>
     <details className="recipe-evidence-row">

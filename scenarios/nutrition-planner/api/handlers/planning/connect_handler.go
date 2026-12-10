@@ -606,15 +606,11 @@ func exploreMethodAssessments(decision eligibility.Decision, item recipe.Recipe,
 }
 
 func eligibilityProfile(saved profile.Profile) eligibility.Profile {
-	functions := make([]string, 0)
-	for _, device := range saved.KitchenDevices {
-		functions = append(functions, device.Capabilities...)
-	}
-	return eligibility.Profile{Revision: saved.Revision, ExcludedGroups: append(append([]string(nil), saved.ActiveRules...), saved.ExcludedGroups...), Allergies: saved.Allergies, Appliances: saved.Appliances, Cookware: saved.Cookware, Tools: saved.Tools, DeviceFunctions: functions}
+	return profile.EligibilityProfile(saved)
 }
 
 func defaultEligibilityProfile() eligibility.Profile {
-	return eligibility.Profile{ExcludedGroups: profile.ExpandPreset(profile.DefaultPreset)}
+	return profile.EligibilityProfile(profile.Profile{Preset: profile.DefaultPreset, ActiveRules: profile.ExpandPreset(profile.DefaultPreset)})
 }
 
 func eligibilityMethods(methods []recipe.Method) []eligibility.Method {

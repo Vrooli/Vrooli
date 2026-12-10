@@ -4,6 +4,7 @@ import { ArrowLeft, Check, History, List, Timer as TimerIcon } from "lucide-reac
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { Recipe } from "@vrooli/proto-types/nutrition-planner/v1/recipe/recipe_pb";
 import { strings } from "../../consts/strings";
+import { selectors } from "../../consts/selectors";
 import { useTranslation } from "../../i18n";
 import { ensureWorkspace } from "../../api/workspace";
 import { getRecipeRevision } from "../../api/recipes";
@@ -531,12 +532,12 @@ export function CookSessionPage() {
   const previewAllowsConfirmation = Boolean(replayToken || review.status === "ready");
   const FinishHeading = finishOnly ? "h1" : "h2";
 
-  return <section aria-labelledby={finishOnly ? "cook-finish-heading" : "cook-heading"}
+  return <section data-testid={selectors.pages.cook} aria-labelledby={finishOnly ? "cook-finish-heading" : "cook-heading"}
     className={`recipe-page cook-page${finishOnly ? " cook-page-finish" : ""}`}>
     <div className={finishOnly ? "cook-top-links" : "cook-top-links cook-focus-links"}>
       {finishOnly ? <Link to={recipePath} className="recipe-back"><ArrowLeft size={16} aria-hidden /> {t(strings.recipe.map)}</Link>
         : <div className="cook-navigation-links">
-          <Link to={exitPath} className="recipe-back"><ArrowLeft size={16} aria-hidden /> {t(strings.cook.exitCooking)}</Link>
+          <Link data-testid={selectors.cookActions.exit} to={exitPath} className="recipe-back"><ArrowLeft size={16} aria-hidden /> {t(strings.cook.exitCooking)}</Link>
           <Link to={recipePath} className="recipe-back">{t(strings.cook.fullRecipe)}</Link>
         </div>}
       <div className="recipe-actions">
@@ -550,7 +551,7 @@ export function CookSessionPage() {
         }}><TimerIcon size={16} aria-hidden /> {t(strings.cook.timers)}</button>}
         {!finishOnly && <button type="button" className="recipe-control" disabled={!online || saving || timerSync.busy || session.status !== "active"} onClick={() => void pauseCooking()}>{t(strings.cook.pauseSession)}</button>}
         {!finishOnly && <button type="button" className="recipe-control" disabled={!online || saving || timerSync.busy || closed} onClick={() => { setAbandonError(""); setAbandonConfirm(true); }}>{t(strings.cook.abandonSession)}</button>}
-        {!finishOnly && <button type="button" className="recipe-control" onClick={() => {
+        {!finishOnly && <button type="button" data-testid={selectors.cookActions.finish} className="recipe-control" onClick={() => {
           focusPane.current = true;
           setPane("finish");
         }}>{t(strings.cook.finish)}</button>}
@@ -676,7 +677,7 @@ export function CookSessionPage() {
         {!closed && <div className="recipe-actions">
           <button type="button" className="recipe-control" disabled={saving || !online || Boolean(yieldDraft?.awaitingReceipt)}
             onClick={() => void verifyOrFinish(false, undefined, true)}>{t(strings.cook.finishWithoutInventory)}</button>
-          {yieldDraft && <button type="button" className="recipe-control" disabled={saving || !validMeasuredYield || !online || yieldNeedsReview || yieldIncompatible}
+          {yieldDraft && <button type="button" data-testid={selectors.cookActions.saveYield} className="recipe-control" disabled={saving || !validMeasuredYield || !online || yieldNeedsReview || yieldIncompatible}
             onClick={() => void verifyOrFinish(false)}>{t(strings.cook.saveYieldOnly)}</button>}
         </div>}
         {!closed && <p>{t(strings.cook.finishWithoutInventoryDescription)}</p>}
@@ -708,7 +709,7 @@ export function CookSessionPage() {
             ? <p className="cook-measured-output">{t(strings.cook.preparedOutput, { amount: session.actualYield, unit: recordedYieldUnit })}</p>
             : <div className="cook-actual-yield">
               <label htmlFor="cook-actual-yield">{t(strings.cook.actualYield)} · {plannedYieldUnit}</label>
-              <input id="cook-actual-yield" aria-label={t(strings.cook.actualYield)} aria-describedby="cook-actual-yield-hint"
+              <input id="cook-actual-yield" data-testid={selectors.cookActions.actualYield} aria-label={t(strings.cook.actualYield)} aria-describedby="cook-actual-yield-hint"
                 aria-invalid={!validMeasuredYield} className="recipe-control recipe-yield" inputMode="decimal" maxLength={64} value={yieldAmount}
                 disabled={saving || yieldNeedsReview || yieldIncompatible} onChange={(event) => editYield(event.target.value)} />
               <p id="cook-actual-yield-hint" className={validMeasuredYield ? undefined : "recipe-warning"}>{t(validMeasuredYield ? strings.cook.preparedOutputHint : strings.recipe.positiveYield)}</p>

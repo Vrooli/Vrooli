@@ -1,5 +1,5 @@
 import type { Profile } from "@vrooli/proto-types/nutrition-planner/v1/profile/profile_pb";
-import { canonicalEquipmentIds } from "../kitchen/equipmentCatalog";
+import { canonicalEquipmentIds, equipmentCatalog } from "../kitchen/equipmentCatalog";
 
 export type SetupAnswers = {
   preset: string;
@@ -20,8 +20,9 @@ export type SetupAnswers = {
 };
 
 export const mealSlots = ["breakfast", "lunch", "dinner", "snack"] as const;
+const allAppliances = equipmentCatalog.appliances.map(({ id }) => id);
 const defaults: SetupAnswers = {
-  preset: "vegan", allergies: "", excludedGroups: [], appliances: [], cookware: [], mealSlots: ["breakfast", "lunch", "dinner"],
+  preset: "vegan", allergies: "", excludedGroups: [], appliances: allAppliances, cookware: [], mealSlots: ["breakfast", "lunch", "dinner"],
   householdServings: "1", cost: .34, effort: .33, variety: .33,
   // Start with the operator-provided baseline. Height remains required because
   // the NASEM energy estimate uses it and it has not been provided yet.
@@ -58,7 +59,7 @@ export function readSetup(profile?: Profile) {
       preset: typeof editable?.preset === "string" ? editable.preset : answers.preset,
       allergies: legacy ? [...new Set([...enteredAllergies(answers.allergies), ...enteredAllergies(entered)])].join(", ") : entered,
       excludedGroups: stringList(editable?.excludedGroups, answers.excludedGroups),
-      appliances: canonicalEquipmentIds(stringList(editable?.appliances, answers.appliances).filter((item) => item !== "none")),
+      appliances: configuredAppliances(stringList(editable?.appliances, answers.appliances), answers.appliances),
       cookware: canonicalEquipmentIds(stringList(editable?.cookware, answers.cookware)),
       mealSlots: selectedSlots(candidate?.mealSlots ?? answers.mealSlots),
       householdServings: typeof editable?.householdServings === "string" ? editable.householdServings : answers.householdServings,
@@ -87,7 +88,7 @@ export function activeAnswers(profile?: Profile, storedSlots?: unknown, personal
     preset: profile.preset || defaults.preset,
     allergies: profile.allergies.join(", "),
     excludedGroups: profile.excludedGroups,
-    appliances: canonicalEquipmentIds(profile.appliances),
+    appliances: configuredAppliances(profile.appliances, defaults.appliances),
     cookware: canonicalEquipmentIds(profile.cookware),
     mealSlots: selectedSlots(storedSlots),
     householdServings: String(profile.householdServings ?? 1),
@@ -114,6 +115,11 @@ function selectedSlots(value: unknown): string[] {
 function stringList(value: unknown, fallback: string[]): string[] {
   const items: unknown[] = Array.isArray(value) ? value : fallback;
   return items.filter((item): item is string => typeof item === "string");
+}
+
+function configuredAppliances(value: readonly string[], fallback: readonly string[]) {
+  const configured = canonicalEquipmentIds(value.filter((item) => item !== "none"));
+  return configured.length ? configured : [...fallback];
 }
 
 function weight(value: unknown, fallback: number) {

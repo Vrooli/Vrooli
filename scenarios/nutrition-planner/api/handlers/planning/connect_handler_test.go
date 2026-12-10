@@ -1153,7 +1153,7 @@ func TestExploreRecipesUsesSharedEligibilityAndReturnsOnlyEligibleWorkspaceRecip
 			starterKeys[candidate.Name] = candidate.CuratedSource.Key
 		}
 	}
-	for name, key := range map[string]string{"Black bean sweet potato hash": "black-bean-sweet-potato-hash", "Tomato spinach chickpeas over quinoa": "tomato-spinach-chickpeas-over-quinoa", "Lemon lentil quinoa salad": "lemon-lentil-quinoa-salad"} {
+	for name, key := range map[string]string{"Black bean sweet potato hash": "black-bean-sweet-potato-hash", "Tomato spinach chickpeas over quinoa": "tomato-spinach-chickpeas-over-quinoa", "Lemon lentil quinoa salad": "lemon-lentil-quinoa-salad", "Lemon lentil rice pilaf": "lemon-lentil-rice-pilaf", "Tomato carrot lentil stew": "tomato-carrot-lentil-stew"} {
 		if starterKeys[name] != key {
 			t.Fatalf("soy-absent vegan starter %q should remain discoverable under the active soy restriction: key=%q candidates=%+v", name, starterKeys[name], response.Msg.StarterCandidates)
 		}

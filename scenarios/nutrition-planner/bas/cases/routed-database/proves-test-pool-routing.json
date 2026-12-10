@@ -101,5 +101,11 @@
         }
       }
     }
+  ],
+  "edges": [
+    { "id": "edge-open-isolated-demo-wait-week", "source": "open-isolated-demo", "target": "wait-week", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" },
+    { "id": "edge-wait-week-assert-saved-demo-plan", "source": "wait-week", "target": "assert-saved-demo-plan", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" },
+    { "id": "edge-assert-saved-demo-plan-open-pinned-recipe", "source": "assert-saved-demo-plan", "target": "open-pinned-tofu-recipe", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" },
+    { "id": "edge-open-pinned-recipe-read-recipe", "source": "open-pinned-tofu-recipe", "target": "read-tofu-recipe", "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP" }
   ]
 }

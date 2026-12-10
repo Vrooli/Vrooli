@@ -36,5 +36,13 @@
         "metadata": { "label": "Transfer surface is visible" }
       }
     }
+  ],
+  "edges": [
+    {
+      "id": "edge-open-transfer-assert-transfer",
+      "source": "open-transfer",
+      "target": "assert-transfer",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    }
   ]
 }

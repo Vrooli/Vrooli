@@ -89,9 +89,9 @@ func TestStarterWeekAndExploreUseSavedMealTimes(t *testing.T) {
 		assignments[occurrence.Date+"/"+occurrence.SlotName] = occurrence.RecipeName
 	}
 	wantAssignments := make(map[string]string, 21)
-	wantLunches := []string{"Lemon chickpea salad", "Edamame brown rice salad", "Black bean tacos", "Crispy tofu bowls", "Tomato spinach chickpeas over quinoa", "Roasted chickpea and sweet potato bowls", "Smoky bean chili"}
-	wantDinners := []string{"Lemon lentil quinoa salad", "Sesame tofu bowl", "Lentil tomato pasta", "Lentil quinoa spinach pilaf", "Miso mushroom noodles", "Tomato chickpea curry", "Lemon lentil quinoa salad"}
-	wantBreakfasts := []string{"Cinnamon pear oats", "Cinnamon pear oats", "Apple walnut baked oats", "Black bean sweet potato hash", "Savory tofu scramble", "Chia pear pudding", "Cinnamon pear oats"}
+	wantLunches := []string{"Black bean edamame quinoa bowl", "Lemon chickpea salad", "Edamame brown rice salad", "Black bean tacos", "Lentil quinoa spinach pilaf", "Miso mushroom noodles", "Black bean edamame quinoa bowl"}
+	wantDinners := []string{"Lemon lentil quinoa salad", "Tofu edamame crunch bowl", "Sesame tofu bowl", "Lentil tomato pasta", "Crispy tofu bowls", "Tomato spinach chickpeas over quinoa", "Roasted chickpea and sweet potato bowls"}
+	wantBreakfasts := []string{"Cinnamon pear oats", "Soy oat protein overnight jars", "Chia pear pudding", "Savory tofu edamame breakfast bowl", "Apple walnut baked oats", "Soy oat protein overnight jars", "Savory tofu edamame breakfast bowl"}
 	for day := range 7 {
 		date := now.AddDate(0, 0, day).Format(time.DateOnly)
 		wantAssignments[date+"/breakfast"] = wantBreakfasts[day]
@@ -109,7 +109,7 @@ func TestStarterWeekAndExploreUseSavedMealTimes(t *testing.T) {
 		require.Containsf(t, saved.MealSlots, meal.SlotName, "%s was assigned to %s", saved.Name, meal.SlotName)
 		if meal.SlotName == "dinner" {
 			require.Contains(t, meal.Reason, "Suggested for dinner.")
-			require.Contains(t, []string{"Crispy tofu bowls", "Smoky bean chili", "Lentil quinoa spinach pilaf", "Roasted chickpea and sweet potato bowls", "Sesame tofu bowl", "Tomato chickpea curry", "Miso mushroom noodles", "Lemon lentil quinoa salad", "Tomato spinach chickpeas over quinoa", "Lentil tomato pasta"}, saved.Name)
+			require.Contains(t, []string{"Crispy tofu bowls", "Smoky bean chili", "Lentil quinoa spinach pilaf", "Roasted chickpea and sweet potato bowls", "Sesame tofu bowl", "Tomato chickpea curry", "Miso mushroom noodles", "Lemon lentil quinoa salad", "Tomato spinach chickpeas over quinoa", "Lentil tomato pasta", "Tofu edamame crunch bowl"}, saved.Name)
 		}
 	}
 	generated, err := handler.GeneratePlan(ctx, connect.NewRequest(request))

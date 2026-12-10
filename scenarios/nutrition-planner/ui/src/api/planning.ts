@@ -315,7 +315,8 @@ export async function previewMealMove(input: {
 }
 
 export type RelatedOccurrence = { date: string; slotName: string; recipeRevision: number; recipeName: string; locked: boolean };
-export type DayNutritionImpact = { date: string; before: CoverageSlice; after: CoverageSlice; expectedBefore?: CoverageSlice; expectedAfter?: CoverageSlice };
+type CoverageImpactSlice = Pick<CoverageSlice, "nutrients" | "unresolved" | "contributions"> & Partial<Pick<CoverageSlice, "supplementOverlaps">>;
+export type DayNutritionImpact = { date: string; before: CoverageImpactSlice; after: CoverageImpactSlice; expectedBefore?: CoverageImpactSlice; expectedAfter?: CoverageImpactSlice };
 export type PreparedBatchImpact = { batchId: string; recipeId: string; recipeName: string; recipeRevision: number; available: string; unit: string };
 export async function previewSwap(input: { workspaceId: string; expectedRevision: bigint; date: string; slotName: string; replacementRecipeId: string; replaceMatchingFuture?: boolean; unlockSelected?: boolean; dependentChoices?: DependentSwapChoice[] }): Promise<{ revision: bigint; preview: { draft: PlanDraft; changes: SwapMealChange[]; relatedOccurrences: RelatedOccurrence[]; preparedBatchImpacts: PreparedBatchImpact[]; leftoverChanges?: LeftoverChange[]; nutritionChanges?: DayNutritionImpact[]; prepChanges?: DayPrepImpact[]; shoppingChanges: { key: string; before?: ShoppingLine; after?: ShoppingLine }[] }; affectedDates: string[] }> {
   const response = await client.previewSwap({ workspaceId: input.workspaceId, expectedRevision: input.expectedRevision, date: input.date, slotName: input.slotName, replacementRecipeId: input.replacementRecipeId, replaceMatchingFuture: input.replaceMatchingFuture ?? false, unlockSelected: input.unlockSelected ?? false, ...(input.dependentChoices?.length && { dependentChoices: input.dependentChoices }) });
@@ -595,9 +596,9 @@ function isDayNutritionImpact(value: unknown): value is DayNutritionImpact {
     isOptionalFields(value, { expectedBefore: isCoverageSlice, expectedAfter: isCoverageSlice });
 }
 
-function isCoverageSlice(value: unknown): value is CoverageSlice {
+function isCoverageSlice(value: unknown): value is CoverageImpactSlice {
   return isRecord(value) && isArrayOf(value.nutrients, isCoverageNutrient) && isStringArray(value.unresolved) &&
-    isStringArray(value.contributions) && isArrayOf(value.supplementOverlaps, isSupplementOverlap);
+    isStringArray(value.contributions) && (value.supplementOverlaps === undefined || isArrayOf(value.supplementOverlaps, isSupplementOverlap));
 }
 
 function isCoverageNutrient(value: unknown): value is CoverageSlice["nutrients"][number] {

@@ -2,6 +2,7 @@ import { SlidersHorizontal, X } from "lucide-react";
 import { useState } from "react";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
+import { SearchInput } from "@vrooli/react-component-library/SearchInput/1.2.4";
 
 import { exploreFilterNames, type ExploreFilter } from "./exploreFilters";
 
@@ -18,11 +19,9 @@ export function ExploreFilters({ query, active, hasIngredients, quickMinutes, on
   const filters = exploreFilterNames.filter((filter) => filter !== "ingredients" || hasIngredients);
   return <div className="explore-gallery-controls">
     <div className="explore-tools">
-      <div className="explore-search">
-        <label htmlFor="explore-search" className="sr-only">{t(strings.explore.searchLabel)}</label>
-        <input id="explore-search" type="search" value={query} onChange={(event) => onSearch(event.target.value)} placeholder={t(strings.explore.searchHint)} />
-        {query && <button type="button" className="explore-text-button" aria-label={t(strings.explore.clearSearch)} onClick={() => onSearch("")}><X size={16} aria-hidden="true" /></button>}
-      </div>
+      <SearchInput className="explore-search" inputClassName="explore-search-field" id="explore-search"
+        label={t(strings.explore.searchLabel)} labelVisibility="hidden" appearance="toolbar" shape="rounded"
+        value={query} onValueChange={onSearch} clearLabel={t(strings.explore.clearSearch)} placeholder={t(strings.explore.searchHint)} />
       <button type="button" className="explore-filter-toggle" aria-controls="explore-filters" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
         <SlidersHorizontal size={16} aria-hidden="true" />{t(strings.explore.filters)}{active.size > 0 && ` (${active.size})`}
       </button>

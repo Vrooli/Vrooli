@@ -152,6 +152,34 @@ function mockCoverageDays(from: string, to: string) {
   return days;
 }
 
+function targetCoverageDays(from: string, to: string, failingProteinDay?: number) {
+  return mockCoverageDays(from, to).map((day, index) => ({
+    ...day,
+    planned: {
+      nutrients: [
+        { ...nutrient("energy_kcal", "2100", "kcal"), targets: [{ lower: "1900", upper: "2300", status: "pass", reason: "within range", provenance: "fixture", enforcement: "required" }] },
+        { ...nutrient("protein", "90"), targets: [{ lower: "80", upper: "unknown", status: index === failingProteinDay ? "fail" : "pass", reason: "fixture target", provenance: "fixture", enforcement: "required" }] },
+      ],
+      contributions: [],
+      unresolved: [],
+    },
+  }));
+}
+
+it("reports every displayed energy and protein target passing only with complete evidence", async () => {
+  const firstDate = localDateString();
+  getCoverage.mockImplementation(({ fromDate, toDate }: { fromDate: string; toDate: string }) => Promise.resolve(targetCoverageDays(fromDate, toDate)));
+  renderWithProviders(<WeekPage />, { routerEntries: [`/week?range=all&start=${firstDate}`] });
+  expect(await screen.findByTestId("week-nutrition-summary")).toHaveAttribute("data-priority-targets-fit", "true");
+});
+
+it("reports a target miss when any displayed day fails its protein bound", async () => {
+  const firstDate = localDateString();
+  getCoverage.mockImplementation(({ fromDate, toDate }: { fromDate: string; toDate: string }) => Promise.resolve(targetCoverageDays(fromDate, toDate, 3)));
+  renderWithProviders(<WeekPage />, { routerEntries: [`/week?range=all&start=${firstDate}`] });
+  expect(await screen.findByTestId("week-nutrition-summary")).toHaveAttribute("data-priority-targets-fit", "false");
+});
+
 it("keeps week controls mounted through loading, a failed read, and an empty retry", async () => {
   const user = userEvent.setup();
   const emptyDraft: PlanDraft = { occurrences: [], unresolved: [], inputReferences: [], runId: "week", seed: 0, currentRevision: 4n };
@@ -1164,6 +1192,21 @@ it("keeps the selected date strip in sync with the phone day agenda", async () =
   expect(screen.queryByText(mealAt(0))).not.toBeInTheDocument();
   expect(screen.getByText(mealAt(1)).closest("details")).not.toHaveAttribute("open");
   Object.defineProperty(window, "innerWidth", { configurable: true, value: previousWidth });
+});
+
+it("opens a planned meal with its date and slot context for cooking recovery", async () => {
+  const date = localDateString();
+  getPlan.mockResolvedValue({ draft: { occurrences: [{
+    date, slotName: "dinner", recipeId: "tofu", recipeRevision: 3, recipeName: "Crispy tofu bowls",
+    quantity: "2", locked: false, reason: "Saved plan",
+  }], unresolved: [], currentRevision: 4n }, hasPlan: true });
+  renderWithProviders(<WeekPage />, { routerEntries: ["/week?range=day"] });
+  const link = await screen.findByRole("link", { name: i18n.t(strings.weekPrep.openRecipe) });
+  const target = new URL(requireValue(link.getAttribute("href"), "planned recipe link URL"), "https://nooch.test");
+  expect(target.pathname).toBe("/recipes/tofu/revisions/3");
+  expect(target.searchParams.get("sourceDate")).toBe(date);
+  expect(target.searchParams.get("sourceSlot")).toBe("dinner");
+  expect(target.searchParams.get("return")).toContain("/week?");
 });
 
 it.each([

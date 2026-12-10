@@ -8,7 +8,7 @@ import { requireInstanceOf, requireValue } from "../test-utils";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { ErrorBoundary } from "./ErrorBoundary";
-import { withExpectedConsoleErrors } from "../test-utils/console";
+import { withExpectedConsoleErrors } from "@vrooli/api-base/testing";
 
 // Throw is the canonical fixture: a component that synchronously throws
 // during render when `when` is true. Sharing one fixture across cases

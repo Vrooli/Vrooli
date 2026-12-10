@@ -18,6 +18,26 @@ import (
 	"nutrition-planner/internal/supplement"
 )
 
+func TestPopulationMeanEstimateDoesNotCountAsKnownNutrient(t *testing.T) {
+	facts := []contributor{{
+		label: "Iodized table salt",
+		values: map[string]measuredNutrient{
+			"iodine": {
+				unit: "ug", amount: decimalx.KnownInt(52),
+				source: CoverageSource{Kind: string(catalog.EvidenceEstimate), Reference: "USDA iodine population mean"},
+			},
+		},
+	}}
+	info := &CoverageNutrient{}
+	result, measured, gaps := measureNutrient(facts, "iodine", "ug", info)
+	if measured != 0 || gaps != 1 || result.Known.String() != "0" || result.Complete {
+		t.Fatalf("population average should remain unresolved, result=%+v measured=%d gaps=%d", result, measured, gaps)
+	}
+	if len(info.Unresolved) != 1 || info.Unresolved[0] != "Iodized table salt: only an estimate or an unspecified source is available" {
+		t.Fatalf("population mean should explain why it is not counted: %+v", info.Unresolved)
+	}
+}
+
 // [REQ:SYS-006]
 func TestDailyCoverageUsesPinnedQuantitiesAndReplacesOnlyTheLoggedSlot(t *testing.T) {
 	ctx := context.Background()

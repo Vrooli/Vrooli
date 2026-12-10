@@ -32,11 +32,22 @@ function targetAttentionCount(day: DailyCoverage) {
     .map((item) => item.nutrientId)).size;
 }
 
+function targetPasses(day: DailyCoverage, nutrientId: string) {
+  const target = targetFor(day, nutrientId);
+  return Boolean(target && target.complete && target.targets.length > 0 && target.targets.every((item) => item.status === "pass"));
+}
+
 export function SavedWeekNutrition({ days, onReview }: { days: DailyCoverage[]; onReview: () => void }) {
   const { t } = useTranslation();
   const copy = strings.week.savedNutrition;
   if (days.length === 0) return null;
-  return <section className="saved-week-nutrition" aria-labelledby="saved-week-nutrition-heading">
+  const priorityTargetsFit = days.every((day) => targetPasses(day, "energy_kcal") && targetPasses(day, "protein"));
+  return <section
+    className="saved-week-nutrition"
+    aria-labelledby="saved-week-nutrition-heading"
+    data-testid="week-nutrition-summary"
+    data-priority-targets-fit={priorityTargetsFit ? "true" : "false"}
+  >
     <header>
       <div>
         <h2 id="saved-week-nutrition-heading">{t(copy.heading)}</h2>
