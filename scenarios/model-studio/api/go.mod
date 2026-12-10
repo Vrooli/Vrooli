@@ -14,8 +14,8 @@ require (
 	github.com/vrooli/envkit-go v0.0.0 // indirect
 	github.com/vrooli/repo-contract-go v0.0.0 // indirect
 	github.com/vrooli/vrooli/packages/proto v0.0.0 // indirect
-	golang.org/x/sys v0.47.0 // indirect
-	google.golang.org/protobuf v1.36.11 // indirect
+	golang.org/x/sys v0.50.0 // indirect
+	google.golang.org/protobuf v1.36.12 // indirect
 )
 
 replace github.com/vrooli/api-core => ../../../packages/api-core
@@ -23,8 +23,6 @@ replace github.com/vrooli/api-core => ../../../packages/api-core
 replace github.com/vrooli/cli-core => ../../../packages/cli-core
 
 replace github.com/vrooli/envkit-go => ../../../packages/envkit-go
-
-replace github.com/vrooli/platform-go => ../../../packages/platform-go
 
 replace github.com/vrooli/repo-contract-go => ../../../packages/repo-contract-go
 

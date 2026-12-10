@@ -1,0 +1,37 @@
+{
+  "createdAt": "2026-12-10T03:12:00Z",
+  "description": "Plan and implement purposeful motion for public websites. Use when a chosen visual direction needs a narrative reveal, direct manipulation, meaningful state change, or a distinctive motion signature. Keep still pages complete, and make motion responsive, accessible, and light enough for the delivery target.",
+  "entry": "SKILL.md",
+  "icon": "sparkles",
+  "id": "web-motion-design",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "web-motion-design",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "commands": [
+      "prompt-manager skill read"
+    ],
+    "scenarios": [
+      "prompt-manager"
+    ]
+  },
+  "revision": 1,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "web",
+    "motion",
+    "animation",
+    "interaction",
+    "visual-design",
+    "accessibility",
+    "performance"
+  ],
+  "updatedAt": "2026-12-10T03:12:00Z"
+}

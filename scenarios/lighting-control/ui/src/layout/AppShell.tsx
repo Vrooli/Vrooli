@@ -1,4 +1,4 @@
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 
 import { AppShell as LibraryAppShell, type AppShellNavItem } from "@vrooli/react-component-library/AppShell/2";
 
@@ -55,11 +55,6 @@ export function AppShell() {
       density={SHELL.density}
       mobileNav={SHELL.mobileNav}
       mainMode={SHELL.mainMode}
-      renderLink={(item, { href, children, onClick, ...rest }) => (
-        <NavLink to={href} end={item.id === "brand" || (NAV_ITEMS.find((entry) => entry.key === item.id)?.end === true && pathname === href)} onClick={onClick} {...rest}>
-          {children}
-        </NavLink>
-      )}
       onNavigate={(item) => navigate(item.href)}
       navigationLabel={t(strings.layout.navigationLabel)}
       mobileNavigationLabel={t(strings.layout.mobileNavigationLabel)}

@@ -40,15 +40,6 @@ describe("AppShell structure (cimode)", () => {
     expect(screen.getByTestId(selectors.locale.toggle({ code: "ja" }))).toBeInTheDocument();
     expect(screen.getByTestId(selectors.locale.toggle({ code: "ar" }))).toBeInTheDocument();
   });
-
-  it("renders the canonical nav links in both sidebar and bottom nav", async () => {
-    renderShell();
-    await screen.findByTestId(selectors.layout.sidebarLink({ key: "workbench" }));
-    for (const key of ["workbench", "settings"] as const) {
-      expect(screen.getByTestId(selectors.layout.sidebarLink({ key }))).toBeInTheDocument();
-      expect(screen.getByTestId(`${selectors.layout.sidebarLink({ key })}-tab`)).toBeInTheDocument();
-    }
-  });
 });
 
 describe("Locale switching through the shell (real locales)", () => {

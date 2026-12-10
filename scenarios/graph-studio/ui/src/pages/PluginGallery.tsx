@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { api, PluginCollection, PluginSummary } from '../api/client'
 import LoadingSpinner from '../components/LoadingSpinner'
 import { Badge } from '../components/ui/badge.tsx'
-import { Button } from '../components/ui/button.tsx'
+import { Button } from '@vrooli/react-component-library/Button/2.2.17'
 import {
   Card,
   CardContent,
@@ -88,7 +88,7 @@ function PluginGallery() {
                   </CardDescription>
                 </div>
               </div>
-              <Button variant="outline" size="sm" className="gap-2">
+              <Button variant="outline" size="sm" className="gap-2" shape="square">
                 Browse documentation
               </Button>
             </CardHeader>
@@ -126,7 +126,7 @@ function PluginGallery() {
                         variant={plugin.enabled ? 'default' : 'outline'}
                         disabled={!plugin.enabled}
                         className="gap-2"
-                      >
+                       shape="square">
                         {plugin.enabled ? 'Create graph' : 'Preview'}
                       </Button>
                     </div>

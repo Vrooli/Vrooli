@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { api, GraphCollection, GraphSummary, PluginCollection, StatsSnapshot } from '../api/client'
 import LoadingSpinner from '../components/LoadingSpinner'
 import { Badge } from '../components/ui/badge.tsx'
-import { Button } from '../components/ui/button.tsx'
+import { Button } from '@vrooli/react-component-library/Button/2.2.17'
 import {
   Card,
   CardContent,
@@ -24,6 +24,7 @@ import {
 } from 'lucide-react'
 
 function Dashboard() {
+  const navigate = useNavigate()
   const { data: stats, isLoading: statsLoading } = useQuery<StatsSnapshot>({
     queryKey: ['stats'],
     queryFn: () => api.getStats(),
@@ -104,11 +105,9 @@ function Dashboard() {
               Validate, visualize, and operationalize graph data across formats with guided AI workflows and precision tooling.
             </p>
           </div>
-          <Button className="gap-2" asChild>
-            <Link to="/graphs">
-              Browse graph library
-              <ArrowRight className="h-4 w-4" />
-            </Link>
+          <Button className="gap-2" onClick={() => navigate("/graphs")} variant="primary" size="md" shape="square">
+            Browse graph library
+            <ArrowRight className="h-4 w-4" />
           </Button>
         </div>
       </div>
@@ -136,11 +135,9 @@ function Dashboard() {
               <CardTitle>Recent graphs</CardTitle>
               <CardDescription>Continue iterating on your latest work.</CardDescription>
             </div>
-            <Button variant="ghost" className="gap-2" asChild>
-              <Link to="/graphs">
-                View all
-                <ArrowRight className="h-4 w-4" />
-              </Link>
+            <Button variant="ghost" className="gap-2" onClick={() => navigate("/graphs")} size="md" shape="square">
+              View all
+              <ArrowRight className="h-4 w-4" />
             </Button>
           </CardHeader>
           <CardContent className="grid gap-4 md:grid-cols-2">
@@ -149,7 +146,7 @@ function Dashboard() {
                 <p className="text-sm font-medium text-muted-foreground">
                   No graphs yet — your creative canvas is ready.
                 </p>
-                <Button className="gap-2" variant="default">
+                <Button className="gap-2" variant="primary" size="md" shape="square">
                   Start a new graph
                 </Button>
               </div>

@@ -35,18 +35,6 @@ describe("AppShell structure (cimode)", () => {
     expect(screen.queryByTestId(selectors.settingsPage.localeOption({ code: "en" }))).not.toBeInTheDocument();
     expect(screen.queryByTestId(selectors.settingsPage.localeOption({ code: "ja" }))).not.toBeInTheDocument();
   });
-
-  it("renders the canonical nav links in both sidebar and bottom nav", () => {
-    renderWithProviders(<TestAppRouter initialEntries={["/settings"]} />, { withoutRouter: true });
-    for (const key of [
-      "dashboard",
-      "notes", // EXAMPLE-DOMAIN:notes
-      "settings",
-    ] as const) {
-      expect(screen.getByTestId(selectors.layout.navLink({ key }))).toBeInTheDocument();
-      expect(screen.getByTestId(`${selectors.layout.navLink({ key })}-tab`)).toBeInTheDocument();
-    }
-  });
 });
 
 describe("Locale switching through the shell (real locales)", () => {

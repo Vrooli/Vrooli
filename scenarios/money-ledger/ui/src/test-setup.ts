@@ -24,31 +24,14 @@
  */
 import "@testing-library/jest-dom/vitest";
 import React from "react";
-import { configureTestProviders } from "@vrooli/api-base/testing";
+import { configureTestProviders, installConsoleGuard, installJsdomTestEnvironment } from "@vrooli/api-base/testing";
 import { afterEach, beforeEach, vi } from "vitest";
 import { i18n } from "./i18n";
-import { installConsoleGuard } from "./test-utils/console";
 import { Providers } from "./app/providers";
 
-// jsdom does not implement matchMedia although the DOM types promise one;
-// components that read media queries need it to answer "no match". A test can
-// still replace it (the property stays writable).
-Object.defineProperty(window, "matchMedia", {
-  configurable: true,
-  writable: true,
-  value: (query: string): MediaQueryList => ({
-    matches: false,
-    media: query,
-    onchange: null,
-    addListener: () => undefined,
-    removeListener: () => undefined,
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined,
-    dispatchEvent: () => false,
-  }),
-});
 
 configureTestProviders((children) => React.createElement(Providers, { children }));
+installJsdomTestEnvironment();
 
 // Every page asks Money Ledger whether this browser may write. Answer as the
 // signed-in owner by default so no test reaches the network; a test about

@@ -4,7 +4,7 @@
  * [REQ:LD-DASHBOARD-TIMELINE] - Unified dashboard UI structure
  */
 import { useQuery } from "@tanstack/react-query";
-import { Outlet, NavLink, useLocation } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Home, Heart, Activity, Settings, RefreshCw, Sun } from "lucide-react";
 import { AppShell as LibraryAppShell, type AppShellNavItem } from "@vrooli/react-component-library/AppShell/2";
 
@@ -20,6 +20,7 @@ const NAV_ITEMS = [
 
 export function Layout() {
   const location = useLocation();
+  const navigate = useNavigate();
   const healthQuery = useQuery({
     queryKey: ["health"],
     queryFn: fetchHealth,
@@ -68,10 +69,7 @@ export function Layout() {
           <span>Refresh</span>
         </button>
       )}
-      renderLink={(item, { href, children, ...props }) => (
-        <NavLink to={href} end={item.id === "dashboard"} {...props}>{children}</NavLink>
-      )}
-      onNavigate={() => undefined}
+      onNavigate={(item) => { void navigate(item.href); }}
       sidebarStorageKey="lifestyle-dashboard.sidebar-width"
       testId="lifestyle-dashboard-shell"
       mainClassName="bg-slate-950 text-slate-50"

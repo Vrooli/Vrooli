@@ -70,6 +70,22 @@
   }
 }
 
+#root {
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-primary-hover: hsl(var(--primary) / 0.9);
+  --color-surface: hsl(var(--background));
+  --color-surface-muted: hsl(var(--muted));
+  --color-border: hsl(var(--border));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-danger: hsl(var(--destructive));
+  --color-danger-foreground: hsl(var(--destructive-foreground));
+  --color-focus: hsl(var(--ring));
+  --radius-control: 0.375rem;
+}
+
 @layer utilities {
   .glass-panel {
     @apply bg-card/75 backdrop-blur-md border border-white/40 shadow-glow;

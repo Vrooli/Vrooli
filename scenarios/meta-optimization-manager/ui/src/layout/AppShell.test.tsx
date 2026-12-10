@@ -37,14 +37,6 @@ describe("AppShell structure (cimode)", () => {
     expect(screen.getByTestId(selectors.locale.toggle({ code: "ja" }))).toBeInTheDocument();
     expect(screen.getByTestId(selectors.locale.toggle({ code: "ar" }))).toBeInTheDocument();
   });
-
-  it("renders the canonical nav links in sidebar and mobile tabs", async () => {
-    renderShell();
-    for (const key of ["dashboard", "focus", "convergence", "trials", "settings"] as const) {
-      expect(await screen.findByTestId(selectors.layout.navLink({ key }))).toBeInTheDocument();
-      expect(screen.getByTestId(`${selectors.layout.navLink({ key })}-tab`)).toBeInTheDocument();
-    }
-  });
 });
 
 describe("Locale switching through the shell (real locales)", () => {

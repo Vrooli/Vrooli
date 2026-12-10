@@ -1,0 +1,36 @@
+{
+  "createdAt": "2026-12-09T00:00:00Z",
+  "description": "Design and build distinctive, high-trust public web pages for products, services, and capabilities. Use when the outcome is a landing page, service site, portfolio, offer page, or web showcase that must be clear, memorable, fast, and usable. Stack-neutral: choose the simplest implementation that fits the real behavior; RCL, React, TypeScript, and image generation are optional.",
+  "entry": "SKILL.md",
+  "icon": "sparkles",
+  "id": "web-experience-design",
+  "kind": "skill",
+  "license": "CC-BY-4.0",
+  "modes": [
+    "practice"
+  ],
+  "name": "Web Experience Design",
+  "origin": {
+    "kind": "authored"
+  },
+  "requires": {
+    "commands": [
+      "prompt-manager skill read"
+    ],
+    "scenarios": [
+      "prompt-manager"
+    ]
+  },
+  "revision": 6,
+  "schemaVersion": 1,
+  "status": "active",
+  "tags": [
+    "web",
+    "landing-page",
+    "marketing",
+    "visual-design",
+    "performance",
+    "accessibility"
+  ],
+  "updatedAt": "2026-12-10T07:22:00Z"
+}

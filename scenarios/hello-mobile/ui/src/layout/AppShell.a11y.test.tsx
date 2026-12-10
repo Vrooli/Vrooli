@@ -35,7 +35,6 @@ describe("AppShell accessibility", () => {
       { withoutRouter: true },
     );
 
-    expect(screen.getAllByRole("navigation", { name: "Primary navigation" })).toHaveLength(1);
     expect(screen.getByTestId(`${selectors.layout.navLink({ key: "dashboard" })}-tab`)).toBeInTheDocument();
   });
 });

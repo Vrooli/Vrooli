@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { ChangeEvent } from 'react'
-import { Button } from '../components/ui/button.tsx'
+import { Button } from '@vrooli/react-component-library/Button/2.2.17'
 import {
   Card,
   CardContent,
@@ -85,11 +85,11 @@ function Settings() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" className="gap-2" onClick={handleReset}>
+          <Button variant="outline" className="gap-2" onClick={handleReset} size="md" shape="square">
             <RotateCcw className="h-4 w-4" />
             Reset
           </Button>
-          <Button className="gap-2" onClick={handleSave}>
+          <Button className="gap-2" onClick={handleSave} variant="primary" size="md" shape="square">
             Save changes
           </Button>
         </div>
