@@ -68,6 +68,7 @@ type Evidence struct {
 
 // EvidenceFilter narrows evidence reads.
 type EvidenceFilter struct {
+	ID          string
 	Scenario    string
 	PageID      string
 	ComponentID string

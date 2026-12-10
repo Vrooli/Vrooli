@@ -7,11 +7,12 @@ import ReactDOM from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { initIframeBridgeChild } from "@vrooli/iframe-bridge";
 import { initSpatialNav } from "@vrooli/iframe-bridge/spatial";
-import { installChunkReloadGuard } from "@vrooli/api-base";
+import { getProxyInfo, installChunkReloadGuard } from "@vrooli/api-base";
 import "./styles.css";
 import "./workbench/nocturne.css";
 import "./workbench/templates/templates.css";
 import { applyWorkbenchPreferences, readWorkbenchPreferences } from "./workbench/preferences";
+import { resolveRouterBasename } from "./routerBasename";
 
 applyWorkbenchPreferences(readWorkbenchPreferences());
 
@@ -47,16 +48,6 @@ const appRoot = rootEl;
 
 const queryClient = new QueryClient();
 
-// Vite's `import.meta.env.BASE_URL` is built from the `base` config option
-// (set to `./` so emitted assets resolve relative to wherever the SPA is
-// mounted — tunnels, proxies, sub-paths). react-router-dom's `basename`
-// expects an *absolute* path; passing `./` makes BrowserRouter unable to
-// match any URL, which silently renders an empty tree.
-function normalizeRouterBasename(raw: string): string {
-  const trimmed = raw.replace(/^\.\//, "/").replace(/\/$/, "");
-  return trimmed === "" || trimmed === "." ? "/" : trimmed;
-}
-
 async function bootstrap() {
   const pageStory = new URLSearchParams(window.location.search).has("__rcl_page_story")
     ? (await import("./page-stories")).preparePageStory(new URLSearchParams(window.location.search))
@@ -84,7 +75,11 @@ async function bootstrap() {
             <ThemeProvider>
               <ErrorBoundary>
                 <BaseStyles />
-                <BrowserRouter basename={normalizeRouterBasename(import.meta.env.BASE_URL)}>
+                <BrowserRouter basename={resolveRouterBasename(
+                  window.location.pathname,
+                  getProxyInfo(),
+                  import.meta.env.BASE_URL,
+                )}>
                   <React.Profiler id="App" onRender={onProfilerRender}>
                     <App />
                   </React.Profiler>

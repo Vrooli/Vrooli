@@ -413,9 +413,9 @@ func (s *Service) runAsset(ctx context.Context, writer *artifacts.Writer, asset 
 			ExtraHeaders:  opts.ExtraHeaders,
 		},
 		Options: ExecuteOptions{
-			CollectConsole:    opts.CollectConsole,
-			CollectNetwork:    opts.CollectNetwork,
-			CollectDOM:        opts.CollectDOM,
+			CollectConsole:    opts.CollectConsole || workflowLabelEnabled(definition, "capture_console"),
+			CollectNetwork:    opts.CollectNetwork || workflowLabelEnabled(definition, "capture_network"),
+			CollectDOM:        opts.CollectDOM || workflowLabelEnabled(definition, "capture_dom"),
 			RequiresVideo:     opts.RequiresVideo,
 			RequiresTrace:     opts.RequiresTrace,
 			RequiresHAR:       opts.RequiresHAR,
@@ -456,11 +456,51 @@ func (s *Service) runAsset(ctx context.Context, writer *artifacts.Writer, asset 
 		}
 	}
 	if result.ExecutionID != "" {
+		collectConsole := opts.CollectConsole || workflowLabelEnabled(definition, "capture_console")
+		collectNetwork := opts.CollectNetwork || workflowLabelEnabled(definition, "capture_network")
 		if timeline, err := s.Client.Timeline(ctx, result.ExecutionID, opts.ExtraHeaders); err == nil {
 			run.Timeline = timeline
+			if collectConsole {
+				if finding := consoleCaptureFinding(timeline); finding != "" {
+					run.Success = false
+					run.Status = "failed"
+					run.Error = appendRunError(run.Error, finding)
+				}
+			}
+			if collectNetwork {
+				if finding := networkCaptureFinding(timeline); finding != "" {
+					run.Success = false
+					run.Status = "failed"
+					run.Error = appendRunError(run.Error, finding)
+				}
+			}
+		} else {
+			if collectConsole {
+				run.Success = false
+				run.Status = "failed"
+				run.Error = appendRunError(run.Error, "console observation could not be evaluated because the BAS timeline was unavailable")
+			}
+			if collectNetwork {
+				run.Success = false
+				run.Status = "failed"
+				run.Error = appendRunError(run.Error, "network observation could not be evaluated because the BAS timeline was unavailable")
+			}
 		}
 	}
 	return run
+}
+
+func workflowLabelEnabled(definition map[string]any, label string) bool {
+	metadata, ok := definition["metadata"].(map[string]any)
+	if !ok {
+		return false
+	}
+	labels, ok := metadata["labels"].(map[string]any)
+	if !ok {
+		return false
+	}
+	value, ok := labels[label].(string)
+	return ok && strings.EqualFold(strings.TrimSpace(value), "true")
 }
 
 func basUnavailable(err error) bool {

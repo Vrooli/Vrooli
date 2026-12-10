@@ -112,9 +112,13 @@ func TestAxeGateParserConsumesVersionedRCLStoryResult(t *testing.T) {
 // fixture's natural-size reading; otherwise it is the reading at that width.
 func fixtureReading(story string, width int, verdict componenttests.Verdict, message string) componenttests.Result {
 	environment := &componenttests.FixtureEnvironment{Theme: "system", Dir: "ltr", Motion: "reduce", TextScale: 1, Width: width}
+	reading := componenttests.FixtureReadingNatural
+	if width > 0 {
+		reading = componenttests.FixtureReadingWidth
+	}
 	return componenttests.Result{
 		Stage: componenttests.StageFixture, Version: "1.0.0", Subject: story, Verdict: verdict, Message: message,
-		Evidence: []componenttests.Evidence{{Kind: "fixture-checks", FixtureChecks: &componenttests.FixtureChecks{Schema: componenttests.FixtureChecksSchema, Environment: environment}}},
+		Evidence: []componenttests.Evidence{{Kind: "fixture-checks", FixtureChecks: &componenttests.FixtureChecks{Schema: componenttests.FixtureChecksSchema, Reading: reading, Environment: environment}}},
 	}
 }
 
@@ -179,12 +183,12 @@ func TestResponsiveGatePassesWhenEveryFixtureHoldsAtEveryRequiredWidth(t *testin
 // reads them as a missing width, whatever they say. The fixture-checks gate
 // judges them.
 func TestResponsiveGateIgnoresTheStressAndSqueezeReadings(t *testing.T) {
-	for name, mark := range map[string]func(*componenttests.FixtureEnvironment){
-		"stress":  func(environment *componenttests.FixtureEnvironment) { environment.Stress = true },
-		"squeeze": func(environment *componenttests.FixtureEnvironment) { environment.Squeeze = true },
+	for name, kind := range map[string]componenttests.FixtureReadingKind{
+		"stress":  componenttests.FixtureReadingStress,
+		"squeeze": componenttests.FixtureReadingSqueeze,
 	} {
 		extra := fixtureReading("default", 0, componenttests.VerdictFailed, "cut off")
-		mark(extra.Evidence[0].FixtureChecks.Environment)
+		extra.Evidence[0].FixtureChecks.Reading = kind
 		report := componenttests.Report{Results: []componenttests.Result{
 			fixtureReading("default", 0, componenttests.VerdictPassed, ""),
 			fixtureReading("default", 320, componenttests.VerdictPassed, ""),

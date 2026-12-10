@@ -106,6 +106,7 @@ func (c *ConnectClient) ExecuteAdhoc(ctx context.Context, req ExecuteRequest) (*
 			RequiresHar:   req.Options.RequiresHAR,
 		},
 	}
+	basReq.Parameters.ArtifactConfig = artifactConfigFor(req.Options)
 	if req.Options.ElectronTarget != nil {
 		target := req.Options.ElectronTarget
 		if rendererURL := strings.TrimSpace(target.RendererURL); rendererURL != "" {
@@ -155,6 +156,26 @@ func (c *ConnectClient) ExecuteAdhoc(ctx context.Context, req ExecuteRequest) (*
 		return nil, fmt.Errorf("BAS started an adhoc workflow without an execution id")
 	}
 	return c.waitForExecution(ctx, executionID, controlPlaneHeaders(req.Parameters.ExtraHeaders), workflowTimeout(req.Definition, c.timeout))
+}
+
+func artifactConfigFor(options ExecuteOptions) *basexecution.ArtifactCollectionConfig {
+	if !options.CollectConsole && !options.CollectNetwork && !options.CollectDOM {
+		return &basexecution.ArtifactCollectionConfig{Profile: proto.String(validationArtifactProfile)}
+	}
+	// Explicit observability cases retain assertions and screenshots while also
+	// recording the requested browser signals. Keep this opt-in: routine suite
+	// runs use the lean validation profile unless a case declares the need.
+	return &basexecution.ArtifactCollectionConfig{
+		Profile:              proto.String("custom"),
+		CollectScreenshots:   proto.Bool(true),
+		CollectDomSnapshots:  proto.Bool(options.CollectDOM),
+		CollectConsoleLogs:   proto.Bool(options.CollectConsole),
+		CollectNetworkEvents: proto.Bool(options.CollectNetwork),
+		CollectExtractedData: proto.Bool(true),
+		CollectAssertions:    proto.Bool(true),
+		CollectCursorTrails:  proto.Bool(false),
+		CollectTelemetry:     proto.Bool(true),
+	}
 }
 
 func (c *ConnectClient) waitForExecution(ctx context.Context, executionID string, headers map[string]string, timeout time.Duration) (*ExecuteResult, error) {

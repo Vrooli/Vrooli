@@ -189,6 +189,22 @@ describe("InContextStage measurements", () => {
     expect(container.querySelector("iframe")).toBeNull();
   });
 
+  it("applies the selected consumer token context to the component harness", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("<html></html>", { status: 200 })));
+    const user = userEvent.setup();
+    renderStage();
+
+    await user.type(screen.getByRole("textbox", { name: "Consumer scenario ID" }), "personal-planner");
+    await user.keyboard("{Enter}");
+
+    const frame = await screen.findByTestId<HTMLIFrameElement>("fixture-iframe");
+    await waitFor(() => {
+      const params = new URL(frame.src).searchParams;
+      expect(params.get("consumer")).toBe("personal-planner");
+      expect(params.get("kit")).toBe("none");
+    });
+  });
+
   it("applies page typography to the empty story slot after measurement", async () => {
     const { container } = renderStage({ story: undefined });
 

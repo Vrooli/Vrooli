@@ -1108,6 +1108,31 @@
           }
         },
         {
+          "path": "contracts/workspace-package-v1.md",
+          "docType": "workspace-interchange-contract",
+          "title": "Workspace Packages and Interchange",
+          "description": "Native RCL package format, bounded LPBS semantic import, provenance, rights, and conversion limits",
+          "audience": [
+            "developers",
+            "agents",
+            "operators"
+          ],
+          "canonicalFor": [
+            "workspace-package",
+            "design-interchange-import"
+          ],
+          "maturity": "active",
+          "requiredBy": [
+            "implemented"
+          ],
+          "completion": "required",
+          "validation": {
+            "requiredHeadings": [
+              "RCL workspace package v1"
+            ]
+          }
+        },
+        {
           "path": "reference/configuration.md",
           "docType": "configuration-reference",
           "title": "Configuration",

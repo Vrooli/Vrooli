@@ -9,13 +9,18 @@ import {
   StateStatus,
   WorkspaceDisplaySchema,
   WorkspacePageSchema,
+  WorkspacePageSourceIdentitySchema,
+  WorkspacePageSourceKind,
   WorkspaceProvenance,
   WorkspaceStateSchema,
   type Workspace,
   createWorkspace,
+  createWorkspaceWithAsset,
   forkWorkspace,
   getWorkspace,
+  listWorkspaceAssets,
   saveWorkspace,
+  saveWorkspaceWithAsset,
   uploadWorkspaceAsset,
 } from "../../api/workspaces";
 import { useTranslation } from "../../i18n";
@@ -26,7 +31,7 @@ import { useWorkspaces } from "../workspaces/useWorkspaces";
 import { validateCapture, readTextFile } from "./designIndexCapture";
 import { DesignIndexStartFlows } from "./DesignIndexStartFlows";
 import { htmlTemplate, parseHtml } from "../studio/htmlImport";
-import { writeStateSpec } from "../workspaces/spec";
+import { readStateSpec, writeStateSpec } from "../workspaces/spec";
 import { DesignIndexWorkspaceBrowser } from "./DesignIndexWorkspaceBrowser";
 
 type PendingBriefDraft = {
@@ -57,7 +62,8 @@ function readPendingBriefDraft(): PendingBriefDraft | null {
       typeof value.purpose !== "string" ||
       typeof value.user !== "string" ||
       typeof value.action !== "string"
-    ) return null;
+    )
+      return null;
     return value as PendingBriefDraft;
   } catch {
     return null;
@@ -101,9 +107,12 @@ export function DesignIndexPage() {
   const [briefUser, setBriefUser] = useState(() => pendingBriefDraft?.user ?? "");
   const [briefAction, setBriefAction] = useState(() => pendingBriefDraft?.action ?? "");
   const [pendingBriefWorkspace, setPendingBriefWorkspace] = useState<Workspace | null>(null);
-  const [restoringPendingBrief, setRestoringPendingBrief] = useState(() => pendingBriefDraft !== null);
+  const [restoringPendingBrief, setRestoringPendingBrief] = useState(
+    () => pendingBriefDraft !== null,
+  );
   const [captureManifest, setCaptureManifest] = useState<File | null>(null);
   const [captureArtifacts, setCaptureArtifacts] = useState<File[]>([]);
+  const [selectedUrlCaptureWorkspaceId, setSelectedUrlCaptureWorkspaceId] = useState("");
   const [templateId, setTemplateId] = useState(() => pendingBriefDraft?.templateId ?? "");
   const [params] = useSearchParams();
   const [error, setError] = useState<string | null>(null);
@@ -111,6 +120,7 @@ export function DesignIndexPage() {
   const rows = workspaces.data ?? [];
   const curated = rows.filter((row) => row.provenance === WorkspaceProvenance.CURATED);
   const authored = rows.filter((row) => row.provenance !== WorkspaceProvenance.CURATED);
+  const urlCaptureWorkspaces = rows.filter((row) => row.tags.includes("url-capture"));
   const selectedTemplate = curated.find((item) => item.id === templateId) ?? curated[0];
 
   const pendingBriefWorkspaceId = pendingBriefDraft?.workspaceId;
@@ -222,7 +232,7 @@ export function DesignIndexPage() {
       if (!sourceTemplate) return;
 
       let workspace = pendingBriefDraft
-        ? (await getWorkspace(pendingBriefDraft.workspaceId)) ?? pendingBriefWorkspace
+        ? ((await getWorkspace(pendingBriefDraft.workspaceId)) ?? pendingBriefWorkspace)
         : null;
       if (pendingBriefDraft) {
         if (!workspace) throw new Error(t(strings.workbench.designIndex.briefRecoveryUnavailable));
@@ -307,7 +317,9 @@ export function DesignIndexPage() {
         t,
       );
       const html = await readTextFile(frozenPage, t);
-      const parsed = parseHtml(html, frozenPage.name);
+      const sourceUrl =
+        manifest.source.kind === "url" && manifest.source.url ? new URL(manifest.source.url) : null;
+      const parsed = parseHtml(html, frozenPage.name, [], sourceUrl?.href);
       if (parsed.layers === 0)
         throw new Error(t(strings.workbench.designIndex.captureFrozenPageNoContent));
       const imported = htmlTemplate(parsed, null, parsed.title, parsed.sourcePreview(null));
@@ -324,6 +336,11 @@ export function DesignIndexPage() {
       const manifestSha256 = Array.from(manifestDigest, (byte) =>
         byte.toString(16).padStart(2, "0"),
       ).join("");
+      const mappedPageDigest = async (spec: unknown) => {
+        const bytes = new TextEncoder().encode(JSON.stringify(spec));
+        const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+        return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
+      };
       const lensFidelity = Object.entries(manifest.lenses)
         .map(
           ([lens, evidence]) =>
@@ -331,6 +348,20 @@ export function DesignIndexPage() {
         )
         .join(", ");
       const suffix = manifest.id.replace(/-/g, "");
+      const sourceIdentity = sourceUrl
+        ? create(WorkspacePageSourceIdentitySchema, {
+            schemaVersion: "rcl.workspace-page-source/v1",
+            kind: WorkspacePageSourceKind.EXTERNAL_URL,
+            sourceUri: sourceUrl.href,
+            sourceRevision: manifest.source.revision ?? "",
+            sourceDigestSha256: frozenPageDeclaration.sha256,
+            captureId: manifest.id,
+            captureManifestSha256: manifestSha256,
+            capturedAt: manifest.captured_at,
+            sourceBuildId: manifest.source.build_id ?? "",
+            mappedPageDigestSha256: await mappedPageDigest(imported.spec),
+          })
+        : undefined;
       const state = create(WorkspaceStateSchema, {
         id: `st_${suffix}`,
         name: "EX9 captured source",
@@ -347,50 +378,196 @@ export function DesignIndexPage() {
           : manifest.viewport.width <= 1024
             ? DisplayDevice.TABLET
             : DisplayDevice.DESKTOP;
-      const workspace = await createWorkspace({
-        name: `${manifest.source.scenario} · ${parsed.title} revision`,
-        provenance: WorkspaceProvenance.IMPORTED,
-        tags: ["ex9-capture", "editable-reference"],
-        pages: [
-          create(WorkspacePageSchema, {
-            id: `pg_${suffix}`,
-            name: parsed.title,
-            route: manifest.source.route ?? "/",
-            pageTypeId: "",
-            sortOrder: 0,
-            specJson: JSON.stringify(imported.spec),
-            displays: [
-              create(WorkspaceDisplaySchema, {
-                id: `dp_${suffix}`,
-                device,
-                width: manifest.viewport.width,
-                height: manifest.viewport.height,
-                sortOrder: 0,
-                states: [state],
-              }),
-            ],
-          }),
-        ],
-        themeJson: JSON.stringify(imported.palette),
-        optionsJson: JSON.stringify({ radius: imported.radius, display: imported.display }),
-        summary: t(strings.workbench.designIndex.captureSummary, {
+      const name = sourceUrl
+        ? `${sourceUrl.hostname} · ${parsed.title} reference`
+        : `${manifest.source.scenario} · ${parsed.title} revision`;
+      const route = sourceUrl
+        ? `${sourceUrl.pathname}${sourceUrl.search}${sourceUrl.hash}` || "/"
+        : (manifest.source.route ?? "/");
+      let workspace: Workspace;
+      const selectedSummary = urlCaptureWorkspaces.find(
+        (candidate) => candidate.id === selectedUrlCaptureWorkspaceId,
+      );
+      if (selectedUrlCaptureWorkspaceId && !selectedSummary) {
+        throw new Error(t(strings.workbench.designIndex.refreshWorkspaceUnavailable));
+      }
+      if (selectedSummary) {
+        if (
+          !sourceUrl ||
+          selectedSummary.provenance !== WorkspaceProvenance.IMPORTED ||
+          !selectedSummary.tags.includes("url-capture")
+        ) {
+          throw new Error(t(strings.workbench.designIndex.refreshWorkspaceUnavailable));
+        }
+        const existing = await getWorkspace(selectedSummary.id);
+        if (!existing)
+          throw new Error(t(strings.workbench.designIndex.refreshWorkspaceUnavailable));
+        const existingPage = existing.pages.length === 1 ? existing.pages[0] : undefined;
+        const existingDisplay =
+          existingPage?.displays.length === 1 ? existingPage.displays[0] : undefined;
+        const existingState =
+          existingDisplay?.states.length === 1 ? existingDisplay.states[0] : undefined;
+        if (!existingPage || !existingDisplay || !existingState) {
+          throw new Error(t(strings.workbench.designIndex.refreshLocalChanges));
+        }
+        const identity = existingPage.sourceIdentity;
+        const expectedUri = new URL(sourceUrl.href).href;
+        if (
+          identity?.kind !== WorkspacePageSourceKind.EXTERNAL_URL ||
+          identity.sourceUri !== expectedUri
+        ) {
+          throw new Error(t(strings.workbench.designIndex.refreshSourceMismatch));
+        }
+        const baseline = identity.mappedPageDigestSha256;
+        let storedPageSpec: unknown = null;
+        try {
+          storedPageSpec = JSON.parse(existingPage.specJson || "null");
+        } catch {
+          // A malformed composition is local workspace state and must not be overwritten.
+        }
+        if (
+          !baseline ||
+          (await mappedPageDigest(storedPageSpec)) !== baseline ||
+          (await mappedPageDigest(readStateSpec(existingState))) !== baseline
+        ) {
+          throw new Error(t(strings.workbench.designIndex.refreshLocalChanges));
+        }
+        if (
+          existingDisplay.width !== manifest.viewport.width ||
+          existingDisplay.height !== manifest.viewport.height
+        ) {
+          throw new Error(t(strings.workbench.designIndex.refreshLocalChanges));
+        }
+        if (
+          identity.captureId === manifest.id &&
+          identity.captureManifestSha256 === manifestSha256 &&
+          identity.sourceDigestSha256 === frozenPageDeclaration.sha256 &&
+          baseline === (await mappedPageDigest(imported.spec))
+        ) {
+          const assets = await listWorkspaceAssets(existing.id);
+          const hasCapturedPixels = assets.some(
+            (asset) =>
+              asset.sha256 === pixelDeclaration.sha256 &&
+              asset.mime === "image/png" &&
+              asset.fidelity === "captured",
+          );
+          if (!hasCapturedPixels) {
+            // Workspace save and image upload are separate owner mutations.
+            // A previous upload may have failed after the source identity was
+            // committed; exact replay must finish that missing evidence write.
+            await uploadWorkspaceAsset(existing.id, pixels, "captured");
+          }
+          return;
+        }
+        const refreshedState = create(WorkspaceStateSchema, {
+          ...existingState,
+          id: existingState.id,
+          captureId: state.captureId,
+          status: state.status,
+        });
+        writeStateSpec(refreshedState, imported.spec);
+        const refreshedDisplay = create(WorkspaceDisplaySchema, {
+          ...existingDisplay,
+          states: [refreshedState],
+        });
+        const refreshedPage = create(WorkspacePageSchema, {
+          ...existingPage,
+          specJson: JSON.stringify(imported.spec),
+          sourceIdentity,
+          displays: [refreshedDisplay],
+        });
+        const captureSummary = t(strings.workbench.designIndex.urlCaptureSummary, {
           schemaVersion: manifest.schema_version,
           captureId: manifest.id,
           manifestSha256,
-          sessionId: manifest.session.id,
           capturedAt: manifest.captured_at,
-          scenario: manifest.source.scenario,
-          route: manifest.source.route,
-          buildId: manifest.source.build_id,
+          sourceUrl: sourceUrl.href,
           sourceRevision: manifest.source.revision ?? t(strings.workbench.designIndex.notSupplied),
           width: manifest.viewport.width,
           height: manifest.viewport.height,
           pixelSha256: pixelDeclaration.sha256,
           frozenPageSha256: frozenPageDeclaration.sha256,
           fidelity: lensFidelity,
-        }),
-      });
-      await uploadWorkspaceAsset(workspace.id, pixels, "captured");
+        });
+        const descriptiveSummary = existing.summary
+          .split("\n\n")
+          .filter((part) => !(part.startsWith("Public URL ") && part.includes("· capture ")));
+        const atomicSave = await saveWorkspaceWithAsset(
+          {
+            ...existing,
+            pages: [refreshedPage],
+            summary: [...descriptiveSummary, captureSummary].filter(Boolean).join("\n\n"),
+          },
+          existing.revision,
+          pixels,
+          "captured",
+        );
+        workspace = atomicSave.workspace;
+      } else {
+        const atomicCreate = await createWorkspaceWithAsset({
+          name,
+          provenance: WorkspaceProvenance.IMPORTED,
+          tags: sourceUrl
+            ? ["url-capture", "editable-reference"]
+            : ["ex9-capture", "editable-reference"],
+          pages: [
+            create(WorkspacePageSchema, {
+              id: `pg_${suffix}`,
+              name: parsed.title,
+              route,
+              pageTypeId: "",
+              sortOrder: 0,
+              specJson: JSON.stringify(imported.spec),
+              ...(sourceIdentity ? { sourceIdentity } : {}),
+              displays: [
+                create(WorkspaceDisplaySchema, {
+                  id: `dp_${suffix}`,
+                  device,
+                  width: manifest.viewport.width,
+                  height: manifest.viewport.height,
+                  sortOrder: 0,
+                  states: [state],
+                }),
+              ],
+            }),
+          ],
+          themeJson: JSON.stringify(imported.palette),
+          optionsJson: JSON.stringify({ radius: imported.radius, display: imported.display }),
+          summary: sourceUrl
+            ? t(strings.workbench.designIndex.urlCaptureSummary, {
+                schemaVersion: manifest.schema_version,
+                captureId: manifest.id,
+                manifestSha256,
+                capturedAt: manifest.captured_at,
+                sourceUrl: sourceUrl.href,
+                sourceRevision:
+                  manifest.source.revision ?? t(strings.workbench.designIndex.notSupplied),
+                width: manifest.viewport.width,
+                height: manifest.viewport.height,
+                pixelSha256: pixelDeclaration.sha256,
+                frozenPageSha256: frozenPageDeclaration.sha256,
+                fidelity: lensFidelity,
+              })
+            : t(strings.workbench.designIndex.captureSummary, {
+                schemaVersion: manifest.schema_version,
+                captureId: manifest.id,
+                manifestSha256,
+                sessionId: manifest.session.id,
+                capturedAt: manifest.captured_at,
+                scenario: manifest.source.scenario,
+                route: manifest.source.route,
+                buildId: manifest.source.build_id,
+                sourceRevision:
+                  manifest.source.revision ?? t(strings.workbench.designIndex.notSupplied),
+                width: manifest.viewport.width,
+                height: manifest.viewport.height,
+                pixelSha256: pixelDeclaration.sha256,
+                frozenPageSha256: frozenPageDeclaration.sha256,
+                fidelity: lensFidelity,
+              }),
+        }, pixels, manifest.id, "captured");
+        workspace = atomicCreate.workspace;
+      }
       void navigate(workspacePath(workspace.id));
     } catch (cause) {
       setError(
@@ -468,6 +645,9 @@ export function DesignIndexPage() {
         onCaptureManifestChange={setCaptureManifest}
         captureArtifacts={captureArtifacts}
         onCaptureArtifactsChange={setCaptureArtifacts}
+        urlCaptureWorkspaces={urlCaptureWorkspaces}
+        selectedUrlCaptureWorkspaceId={selectedUrlCaptureWorkspaceId}
+        onUrlCaptureWorkspaceChange={setSelectedUrlCaptureWorkspaceId}
         startingFlow={startingFlow}
         onStartFromBrief={() => void startFromBrief()}
         onStartFromCapture={() => void startFromCapture()}

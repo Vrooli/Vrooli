@@ -21,7 +21,7 @@
     }
   ],
   "displayName": "Chart",
-  "draft": "",
+  "draft": "1.0.16-draft.1",
   "evictedVersions": [
     "1.0.5",
     "1.0.3",

@@ -358,19 +358,26 @@ func (r *Runner) checkProfile(ctx context.Context, url string, index int, profil
 	if err != nil {
 		return profileResult{index: index, err: err}
 	}
+	if res == nil {
+		return profileResult{index: index, findings: []manifestvalidation.Finding{
+			evidenceIncompleteFinding(safePageRoute(url), profile.id, []string{"runtime result"}),
+		}}
+	}
 	ev := res.evidenceFor(url)
+	proof := captureEvidence(res, profile)
 	if res.executionError != "" && !res.handshakeSignaled {
 		return profileResult{index: index, findings: []manifestvalidation.Finding{{
 			Severity:   manifestvalidation.SeverityError,
 			Code:       "runtime_bas_execution_failed",
-			Location:   url,
-			Message:    fmt.Sprintf("BAS execution %s failed before the iframe handshake: %s", res.executionID, res.executionError),
-			Suggestion: "Inspect the BAS execution timeline and repair the reported executor or browser-session failure.",
+			Location:   safePageRoute(url),
+			Message:    fmt.Sprintf("BAS execution failed before the iframe handshake [%s]", profile.id),
+			Suggestion: "Use the execution locator to inspect the BAS timeline and repair the executor or browser-session failure.",
+			Evidence:   []*commonv1.AssessmentEvidence{proof},
 		}}}
 	}
 	visualFinds := applyVisualHealth(&ev, res.visualStep(url, profile.id))
 	if r.vision != nil {
-		visualFinds = append(visualFinds, r.vision.Check(ctx, res.screenshotPNG, profile.width, profile.height, url, profile.id, res.screenshotRef)...)
+		visualFinds = append(visualFinds, r.vision.Check(ctx, res.screenshotPNG, profile.width, profile.height, url, profile.id, res.screenshotRef, res.layoutJSON)...)
 	}
 	finds := findingsFromEvidence(ev, profile.id)
 	finds = append(finds, readinessSurfaceFindings(res.layoutJSON, expected, url, profile.id)...)
@@ -378,6 +385,11 @@ func (r *Runner) checkProfile(ctx context.Context, url string, index int, profil
 		finds = append([]manifestvalidation.Finding{evidenceIncompleteFinding(url, profile.id, missing)}, finds...)
 	}
 	finds = append(finds, visualFinds...)
+	for i := range finds {
+		if finds[i].Code != "runtime_render_ok" {
+			finds[i].Evidence = append(finds[i].Evidence, proof)
+		}
+	}
 	screenshotRef := res.screenshotRef
 	if len(res.screenshotPNG) == 0 {
 		screenshotRef = ""
@@ -580,11 +592,17 @@ func findingsFromEvidence(ev evidence.Evidence, profileID string) []manifestvali
 		})
 	}
 	if v.ConsoleErrorCount > 0 {
+		message := fmt.Sprintf("%d console error(s) logged during render (non-fatal)", v.ConsoleErrorCount)
+		if source := firstConsoleErrorSource(ev.Console); source != "" {
+			message += "; first source " + source
+		} else {
+			message += "; source location unavailable"
+		}
 		finds = append(finds, manifestvalidation.Finding{
 			Severity: manifestvalidation.SeverityWarning,
 			Code:     "runtime_console_errors",
 			Location: ev.URL,
-			Message:  fmt.Sprintf("%d console error(s) logged during render (non-fatal)", v.ConsoleErrorCount),
+			Message:  message,
 		})
 	}
 	// RCL usage-contract checks deliberately use console.warn in development so
@@ -603,6 +621,34 @@ func findingsFromEvidence(ev evidence.Evidence, profileID string) []manifestvali
 		}
 	}
 	return finds
+}
+
+// firstConsoleErrorSource extracts only the source path from a browser stack
+// URL. Console messages can contain user data, so the diagnostic preserves
+// attribution without copying the message body into the validation report.
+func firstConsoleErrorSource(entries []evidence.ConsoleEntry) string {
+	for _, entry := range entries {
+		level := strings.ToLower(strings.TrimSpace(entry.Level))
+		if level != "error" && level != "assert" {
+			continue
+		}
+		for _, scheme := range []string{"http://", "https://"} {
+			start := strings.Index(entry.Message, scheme)
+			if start < 0 {
+				continue
+			}
+			candidate := entry.Message[start:]
+			if end := strings.IndexAny(candidate, " \t\r\n)"); end >= 0 {
+				candidate = candidate[:end]
+			}
+			parsed, err := urlpkg.Parse(candidate)
+			if err != nil || parsed.Path == "" {
+				continue
+			}
+			return parsed.EscapedPath()
+		}
+	}
+	return ""
 }
 
 func rclUsageContractCallSite(pageURL, message string) string {

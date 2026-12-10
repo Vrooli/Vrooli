@@ -1,0 +1,161 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": { "fixtures": [] },
+  "kind": "component",
+  "retired": [
+    { "id": "default", "reason": "The native select exposes its selected value through the platform control instead of a custom button.", "replacedBy": "field" },
+    { "id": "open-options", "reason": "The browser owns the native option picker and its keyboard and touch interaction.", "replacedBy": "field" },
+    { "id": "placeholder", "reason": "Required and optional placeholders are covered by native empty options.", "replacedBy": "empty-options" },
+    { "id": "empty", "reason": "An empty native option list remains a labeled, disabled-capable select.", "replacedBy": "empty-options" },
+    { "id": "one", "reason": "A single native option remains a real choice.", "replacedBy": "single-option" },
+    { "id": "many", "reason": "The compact story covers constrained native selection without a custom scrolling list.", "replacedBy": "compact" },
+    { "id": "disabled", "reason": "The disabled story asserts native disabled semantics.", "replacedBy": "disabled-state" },
+    { "id": "overflow", "reason": "The operating system owns option-list sizing; the field is constrained by its host width.", "replacedBy": "compact" },
+    { "id": "placeholder-disabled", "reason": "The empty and invalid stories now distinguish no choices from required validation.", "replacedBy": "invalid-required" }
+  ],
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "aria-label": "Release status",
+        "defaultValue": "ready",
+        "options": [
+          { "label": "Ready", "value": "ready" },
+          { "label": "Needs review", "value": "review" },
+          { "disabled": true, "label": "Blocked", "value": "blocked" }
+        ],
+        "testId": "forms.select"
+      },
+      "description": "A named field preserves native selection, keyboard, and form behavior.",
+      "expect": [
+        { "kind": "role", "name": "Release status", "role": "combobox" },
+        { "attribute": "data-variant", "kind": "attribute", "selector": "[data-rcl-select]", "value": "field" },
+        { "kind": "count", "selector": "option", "value": "3" },
+        { "attribute": "data-testid", "kind": "attribute", "selector": "[data-rcl-select]", "value": "forms.select" }
+      ],
+      "id": "field",
+      "interactions": [{ "kind": "settle" }],
+      "name": "Labeled form field",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "aria-label": "Time window",
+        "options": [
+          { "label": "15 minutes", "value": "15m" },
+          { "label": "1 hour", "value": "1h" },
+          { "label": "24 hours", "value": "24h" }
+        ],
+        "testId": "select-compact",
+        "variant": "compact"
+      },
+      "description": "Compact presentation keeps the same native semantics and minimum touch target.",
+      "expect": [
+        { "kind": "role", "name": "Time window", "role": "combobox" },
+        { "attribute": "data-variant", "kind": "attribute", "selector": "[data-rcl-select]", "value": "compact" }
+      ],
+      "id": "compact",
+      "interactions": [{ "kind": "settle" }],
+      "name": "Compact filter field",
+      "role": "axis",
+      "axis": "variant",
+      "covers": { "variant": ["compact"] },
+      "states": ["many"]
+    },
+    {
+      "args": {
+        "aria-label": "Machine",
+        "options": [],
+        "placeholder": "No machines available",
+        "testId": "select-empty"
+      },
+      "description": "An empty option set remains a named native field with a clear placeholder.",
+      "expect": [
+        { "kind": "role", "name": "Machine", "role": "combobox" },
+        { "kind": "count", "selector": "option", "value": "1" },
+        { "kind": "text", "selector": "option:checked", "value": "No machines available" }
+      ],
+      "id": "empty-options",
+      "interactions": [{ "kind": "settle" }],
+      "name": "No available options",
+      "role": "boundary",
+      "states": ["empty"]
+    },
+    {
+      "args": {
+        "aria-label": "Required machine",
+        "aria-invalid": "true",
+        "options": [{ "label": "Local machine", "value": "local" }],
+        "placeholder": "Choose a machine",
+        "required": true,
+        "testId": "select-invalid"
+      },
+      "description": "The invalid required state is exposed to assistive technology and native form validation.",
+      "expect": [
+        { "kind": "role", "name": "Required machine", "role": "combobox" },
+        { "attribute": "aria-invalid", "kind": "attribute", "selector": "[data-rcl-select]", "value": "true" }
+      ],
+      "id": "invalid-required",
+      "interactions": [{ "kind": "settle" }],
+      "name": "Invalid required field",
+      "role": "boundary",
+      "states": ["error"]
+    },
+    {
+      "args": {
+        "aria-label": "Single destination",
+        "options": [{ "label": "Local machine", "value": "local" }],
+        "testId": "select-one"
+      },
+      "description": "A single choice remains selectable through the native control.",
+      "expect": [
+        { "kind": "role", "name": "Single destination", "role": "combobox" },
+        { "kind": "count", "selector": "option", "value": "1" }
+      ],
+      "id": "single-option",
+      "interactions": [{ "kind": "settle" }],
+      "name": "One option",
+      "role": "boundary",
+      "states": ["one"]
+    },
+    {
+      "args": {
+        "aria-label": "Unavailable destination",
+        "disabled": true,
+        "options": [{ "label": "Local machine", "value": "local" }],
+        "testId": "select-disabled"
+      },
+      "description": "The native disabled state prevents changing or submitting this field.",
+      "expect": [
+        { "kind": "role", "name": "Unavailable destination", "role": "combobox" },
+        { "attribute": "disabled", "kind": "attribute", "selector": "[data-rcl-select]", "value": "" }
+      ],
+      "id": "disabled-state",
+      "interactions": [{ "kind": "settle" }],
+      "name": "Disabled field",
+      "role": "boundary",
+      "states": ["disabled"]
+    },
+    {
+      "args": {
+        "aria-label": "Long machine name",
+        "className": "select-overflow-example",
+        "options": [{ "label": "A machine with an intentionally very long display name", "value": "long" }],
+        "placeholder": "Choose a machine with a long descriptive name that should remain within a narrow filter row without pushing neighboring controls off screen",
+        "style": { "maxWidth": "8rem", "minWidth": 0 },
+        "testId": "select-overflow",
+        "variant": "compact"
+      },
+      "description": "Long labels stay within the host width while native option selection remains available.",
+      "expect": [
+        { "kind": "role", "name": "Long machine name", "role": "combobox" }
+      ],
+      "id": "long-label",
+      "interactions": [{ "kind": "settle" }],
+      "name": "Long option label",
+      "role": "boundary",
+      "states": ["overflow"]
+    }
+  ],
+  "title": "Select"
+}

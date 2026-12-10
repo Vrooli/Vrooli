@@ -57,6 +57,7 @@ func TestPreviewConsumerCSSReadsLiveTokenBridgeAndCompiledBundle(t *testing.T) {
 	ui := filepath.Join(repo, "scenarios", "plain-consumer", "ui")
 	require.NoError(t, os.MkdirAll(filepath.Join(ui, "src"), 0o755))
 	require.NoError(t, os.MkdirAll(filepath.Join(ui, "dist", "assets"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(ui, "src", "main.tsx"), []byte("import App from './App';"), 0o644))
 	require.NoError(t, os.WriteFile(filepath.Join(ui, "src", "design-tokens.css"), []byte(":root{--color-surface:#fff}"), 0o644))
 	require.NoError(t, os.WriteFile(filepath.Join(ui, "dist", "assets", "index.css"), []byte(".consumer-shell{display:grid}"), 0o644))
 	require.NoError(t, os.WriteFile(filepath.Join(ui, "token-map.json"), []byte(`{"contrast_floor":4.5}`), 0o644))
@@ -68,6 +69,28 @@ func TestPreviewConsumerCSSReadsLiveTokenBridgeAndCompiledBundle(t *testing.T) {
 	floor, err := previewConsumerContrastFloor(repo, "plain-consumer")
 	require.NoError(t, err)
 	require.Equal(t, "4.5", floor)
+}
+
+func TestPreviewConsumerCSSIncludesImportedBaseStylesRuntimeTokens(t *testing.T) {
+	repo := t.TempDir()
+	ui := filepath.Join(repo, "scenarios", "plain-consumer", "ui")
+	for _, dir := range []string{
+		filepath.Join(ui, "src"),
+		filepath.Join(ui, "dist", "assets"),
+		filepath.Join(ui, "node_modules", "@vrooli", "react-component-library", "dist", "exports", "BaseStyles"),
+		filepath.Join(repo, "scenarios", "react-component-library", "library", "foundations", "BaseStyles", "versions", "1.3.3"),
+	} {
+		require.NoError(t, os.MkdirAll(dir, 0o755))
+	}
+	require.NoError(t, os.WriteFile(filepath.Join(ui, "src", "main.tsx"), []byte(`import { BaseStyles } from "@vrooli/react-component-library/BaseStyles/1";`), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(ui, "src", "design-tokens.css"), []byte(":root{--color-border-strong:mix}"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(ui, "dist", "assets", "index.css"), []byte(".consumer-shell{display:grid}"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(ui, "node_modules", "@vrooli", "react-component-library", "dist", "exports", "BaseStyles", "1.js"), []byte(`export * from "../../foundations/BaseStyles/versions/1.3.3/BaseStyles.js";`), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "scenarios", "react-component-library", "library", "foundations", "BaseStyles", "versions", "1.3.3", "BaseStyles.ts"), []byte("export const baseStyles = `:root[data-resolved-theme=dark]{--color-border-strong:#64748b}`;"), 0o644))
+
+	css, err := previewConsumerCSS(repo, "plain-consumer")
+	require.NoError(t, err)
+	require.Less(t, strings.Index(css, ".consumer-shell{display:grid}"), strings.Index(css, "--color-border-strong:#64748b"))
 }
 
 func TestPreviewConsumerCSSRejectsPathTraversalAndMissingBuild(t *testing.T) {

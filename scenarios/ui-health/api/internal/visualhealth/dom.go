@@ -10,7 +10,8 @@ var (
 	attrTextRE   = regexp.MustCompile(`(?is)\s(?:aria-label|alt|title|placeholder)=["']([^"']+)["']`)
 	tagRE        = regexp.MustCompile(`(?is)<[^>]+>`)
 	spaceRE      = regexp.MustCompile(`\s+`)
-	loadingRE    = regexp.MustCompile(`(?i)\b(loading|please wait|spinner|progressbar|skeleton|aria-busy=["']true["'])\b`)
+	loadingRE    = regexp.MustCompile(`(?i)\b(loading|please wait|spinner|progressbar|skeleton)\b`)
+	ariaBusyRE   = regexp.MustCompile(`(?i)\baria-busy\s*=\s*["']true["']`)
 )
 
 func domTextBlank(html string) bool {
@@ -41,9 +42,12 @@ func htmlEntityTrim(s string) string {
 }
 
 func domLoadingFindings(step stepArtifact) []*visualFinding {
-	html := strings.TrimSpace(step.GetDomHtml())
-	if html == "" || !loadingRE.MatchString(html) {
+	html := strings.TrimSpace(scriptLikeRE.ReplaceAllString(step.GetDomHtml(), " "))
+	if html == "" || (!ariaBusyRE.MatchString(html) && !loadingRE.MatchString(html)) {
 		return nil
+	}
+	if ariaBusyRE.MatchString(html) {
+		return stuckLoadingFinding(step)
 	}
 	text := strings.ToLower(htmlEntityTrim(tagRE.ReplaceAllString(scriptLikeRE.ReplaceAllString(html, " "), " ")))
 	text = strings.ReplaceAll(text, "please wait", "")
@@ -54,6 +58,10 @@ func domLoadingFindings(step stepArtifact) []*visualFinding {
 	if len(text) > 8 {
 		return nil
 	}
+	return stuckLoadingFinding(step)
+}
+
+func stuckLoadingFinding(step stepArtifact) []*visualFinding {
 	return []*visualFinding{{
 		Code:        "visual_stuck_loading",
 		Severity:    severityError,

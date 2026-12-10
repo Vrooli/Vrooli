@@ -9,7 +9,7 @@
       "commands": [
         {
           "name": "validate",
-          "description": "Validate a scenario's experience/ folder and render the native assessment.",
+          "description": "Validate a scenario’s experience contract and reconcile its live UI through Browser Automation Studio when available. Use only with active capture admission.",
           "positionals": [
             {
               "name": "scenario",
@@ -165,7 +165,7 @@
         },
         {
           "name": "list",
-          "description": "List pages and journeys declared in a scenario's experience/ index.",
+          "description": "List declared experience documents or check their source files without a live capture.",
           "positionals": [
             {
               "name": "scenario",
@@ -174,6 +174,12 @@
             }
           ],
           "flags": [
+            {
+              "name": "check",
+              "description": "Show parser findings from the source files without running live checks",
+              "bool": true,
+              "local_only": true
+            },
             {
               "name": "path",
               "description": "Filesystem path to inspect instead of a scenario slug"
@@ -287,7 +293,7 @@
         },
         {
           "name": "evidence",
-          "description": "List persisted reconciliation evidence for a page and optional claim.",
+          "description": "Read retained reconciliation evidence for a page or component.",
           "positionals": [
             {
               "name": "scenario",
@@ -296,11 +302,18 @@
             },
             {
               "name": "page",
-              "required": true,
               "description": "Page id"
             }
           ],
           "flags": [
+            {
+              "name": "component",
+              "description": "Component contract ID when reading a component instead of a page"
+            },
+            {
+              "name": "id",
+              "description": "Read the exact retained evidence ID for this page"
+            },
             {
               "name": "claim",
               "description": "Optional claim id to filter"

@@ -7,6 +7,7 @@ import {
   DataTable,
   type DataTableColumn,
   type DataTableFilter,
+  type DataTableProps,
 } from "./DataTable";
 
 interface Row {
@@ -57,7 +58,7 @@ const filters: Array<DataTableFilter<Row>> = [
   { id: "active", label: "Active", predicate: (row) => row.active },
 ];
 
-const renderTable = (overrides: Partial<React.ComponentProps<typeof DataTable<Row>>> = {}) =>
+const renderTable = (overrides: Partial<DataTableProps<Row>> = {}) =>
   renderWithProviders(
     <DataTable
       rows={rows}

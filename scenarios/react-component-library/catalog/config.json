@@ -29,6 +29,8 @@
     { "token": "--rcl-presence-exit-duration", "reason": "Optional motion override: the enter duration remains the correct standalone exit duration unless a caller supplies one." },
     { "token": "--rcl-switch-x", "reason": "Component interaction contract: the switch thumb starts at zero translation until motion state supplies travel." },
     { "token": "--rcl-banner-region-max", "reason": "Component layout contract: 40vh bounds an unconfigured banner region so standalone content remains usable." },
+    { "token": "--rcl-popover-available-height", "reason": "Popover runtime geometry: available height is measured and written after mount; 20rem keeps standalone suggestion panels usable before that measurement." },
+    { "token": "--rcl-search-input-form-max", "reason": "SearchInput host layout contract: 22.5rem is the standalone form width until a host supplies its preferred maximum." },
     { "token": "--rcl-panel-size", "reason": "Hook interaction contract: the committed panel size is the fallback while a drag has not supplied a live value." },
     { "token": "--rcl-motion-demo-offset", "reason": "Story-only interaction contract: zero keeps the motion specimen at rest before a demo offset is supplied." },
     { "token": "--rcl-status-fill", "reason": "Host status contract: transparent is the correct standalone chrome strip until the host supplies a status colour." }

@@ -3,6 +3,7 @@ package uiruntime
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -363,11 +364,15 @@ func TestCheckRuntimeDeadlineSkipsAndKeepsPartialResults(t *testing.T) {
 }
 
 func TestCheckUsesVisualHealthForBlankScreenshot(t *testing.T) {
+	pixels := solidPNG(t, 80, 60, color.RGBA{R: 255, G: 255, B: 255, A: 255})
 	bas := &fakeBAS{res: &runResult{
+		executionID:       "78fffc0f-a6c4-4f46-9f0e-1a1c3a630ac1",
+		viewportWidth:     80,
+		viewportHeight:    60,
 		loaded:            true,
 		handshakeSignaled: true,
-		screenshotRef:     "/api/v1/storage/runtime.png",
-		screenshotPNG:     solidPNG(t, 80, 60, color.RGBA{R: 255, G: 255, B: 255, A: 255}),
+		screenshotRef:     "/api/v1/storage/runtime.png?private-token",
+		screenshotPNG:     pixels,
 	}}
 	r := newRunner("http://localhost:5173", nil, bas)
 	finds := r.Check(context.Background(), Input{Scenario: "demo"})
@@ -381,6 +386,23 @@ func TestCheckUsesVisualHealthForBlankScreenshot(t *testing.T) {
 	if broken.Severity != manifestvalidation.SeverityError {
 		t.Fatalf("blank screenshot must be an error, got %s", broken.Severity)
 	}
+	ev := broken.Evidence
+	if len(ev) != 1 || ev[0].GetKind() != "ui_health_runtime_capture.v1" ||
+		ev[0].GetLocator() != "bas-execution:78fffc0f-a6c4-4f46-9f0e-1a1c3a630ac1" {
+		t.Fatalf("render failure has no typed capture evidence: %+v", ev)
+	}
+	var proof runtimeCaptureEvidence
+	if err := json.Unmarshal(ev[0].GetPayload(), &proof); err != nil {
+		t.Fatal(err)
+	}
+	if proof.Profile != "desktop" || proof.RequestedWidth != defaultViewportWidth || proof.RequestedHeight != defaultViewportHeight ||
+		proof.ObservedWidth != 80 || proof.ObservedHeight != 60 || proof.ScreenshotSHA256 != fmt.Sprintf("%x", sha256.Sum256(pixels)) {
+		t.Fatalf("wrong runtime capture identity: %+v", proof)
+	}
+	if strings.Contains(ev[0].String(), "private-token") {
+		t.Fatalf("capture identity exposed private URL data: %+v", ev[0])
+	}
+
 }
 
 func TestCheckSurfacesVisualHealthDOMFindings(t *testing.T) {
@@ -678,13 +700,17 @@ func TestCheckHandshakeFails(t *testing.T) {
 	}
 }
 
-func TestCheckNamesBASExecutionFailure(t *testing.T) {
-	bas := &fakeBAS{res: &runResult{loaded: true, executionID: "exec-42", executionError: "navigation required before step", handshakeSignaled: false}}
+func TestCheckIdentifiesFailedBASExecutionWithoutPrivateDetail(t *testing.T) {
+	const execution = "78fffc0f-a6c4-4f46-9f0e-1a1c3a630ac1"
+	bas := &fakeBAS{res: &runResult{loaded: true, executionID: execution, executionError: "navigation required: private-token", handshakeSignaled: false}}
 	r := newRunner("http://localhost:5173", nil, bas)
 	finds := r.Check(context.Background(), Input{Scenario: "demo"})
 	finding, found := findingForCode(finds, "runtime_bas_execution_failed")
-	if !found || !strings.Contains(finding.Message, "exec-42") || !strings.Contains(finding.Message, "navigation required") {
-		t.Fatalf("BAS failure finding must name execution and cause, got %#v", finds)
+	if !found || strings.Contains(finding.Message, "private-token") {
+		t.Fatalf("BAS failure should omit private executor output, got %#v", finds)
+	}
+	if len(finding.Evidence) != 1 || finding.Evidence[0].GetLocator() != "bas-execution:"+execution {
+		t.Fatalf("BAS failure lacks its execution locator: %+v", finding.Evidence)
 	}
 }
 

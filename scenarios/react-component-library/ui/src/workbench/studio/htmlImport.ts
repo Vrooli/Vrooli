@@ -35,8 +35,6 @@ const REMOVED_TAGS = [
   "canvas",
 ] as const;
 
-const UNWRAPPED_TAGS = ["form"] as const;
-
 function collapse(text: string): string {
   return text.replace(/\s+/g, " ").trim();
 }
@@ -106,6 +104,7 @@ export function parseHtml(
   source: string,
   fileName?: string,
   stylesheets: string[] = [],
+  sourceBaseUrl?: string,
 ): ParsedHtml {
   const totalBytes =
     byteLength(source) +
@@ -130,13 +129,24 @@ export function parseHtml(
   );
   const removals = document.body.querySelectorAll(REMOVED_TAGS.join(","));
   for (const element of Array.from(removals)) element.remove();
-  for (const tag of UNWRAPPED_TAGS) {
-    for (const element of Array.from(document.body.querySelectorAll(tag))) {
-      element.replaceWith(...Array.from(element.childNodes));
+  const allStylesheets = [...inlineStyles, ...stylesheets];
+  let validatedBaseUrl: URL | undefined;
+  if (sourceBaseUrl) {
+    try {
+      const candidate = new URL(sourceBaseUrl);
+      if (
+        (candidate.protocol !== "http:" && candidate.protocol !== "https:") ||
+        !candidate.hostname ||
+        candidate.username ||
+        candidate.password
+      ) {
+        throw new Error("invalid source URL");
+      }
+      validatedBaseUrl = candidate;
+    } catch {
+      throw new HtmlImportError("parse", "The source URL for imported links is invalid.");
     }
   }
-
-  const allStylesheets = [...inlineStyles, ...stylesheets];
   const mapper = new HtmlMapper(
     document.body,
     document,
@@ -144,8 +154,11 @@ export function parseHtml(
     parseHtmlCssRules(allStylesheets),
     parseHtmlPseudoRules(allStylesheets),
     sourcePaths,
+    validatedBaseUrl,
   );
-  const { layers, regions, warnings } = mapper.map();
+  const { layers, regions, warnings: mapperWarnings } = mapper.map();
+  const warnings = [...mapperWarnings];
+  const linksOutsideSelectedRegions = new Set<string>();
   const title = collapse(document.title) || titleFromFileName(fileName) || "Imported HTML";
 
   return {
@@ -164,7 +177,35 @@ export function parseHtml(
       if (!found) {
         throw new HtmlImportError("parse", `Unknown HTML region ${regionId}.`);
       }
-      return pageSpec([cloneSpec(found)], mapper.pageCss());
+      const selected = cloneSpec(found);
+      const selectedTargetIds = new Set<string>();
+      const collectTargets = (current: TemplateNode) => {
+        if (typeof current.props.domId === "string") selectedTargetIds.add(current.props.domId);
+        for (const child of current.children ?? []) collectTargets(child);
+      };
+      collectTargets(selected);
+      const removeOutsideLinks = (current: TemplateNode) => {
+        const href = current.props.href;
+        if (
+          typeof href === "string" &&
+          href.startsWith("#html-import-target-") &&
+          !selectedTargetIds.has(href.slice(1))
+        ) {
+          delete current.props.href;
+          linksOutsideSelectedRegions.add(current.id);
+        }
+        for (const child of current.children ?? []) removeOutsideLinks(child);
+      };
+      removeOutsideLinks(selected);
+      if (
+        linksOutsideSelectedRegions.size > 0 &&
+        !warnings.some((warning) => warning.startsWith("Selected-region imports left "))
+      ) {
+        warnings.push(
+          "Selected-region imports left in-page links outside the selected content reference-only.",
+        );
+      }
+      return pageSpec([selected], mapper.pageCss());
     },
   };
 }

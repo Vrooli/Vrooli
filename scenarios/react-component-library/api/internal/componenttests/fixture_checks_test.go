@@ -15,7 +15,7 @@ import (
 
 // harnessChecks is what the preview harness reports for a Card fixture whose
 // every check was measured and clean.
-const harnessChecks = `{"schema":"rcl-fixture-checks/v1","subject":{"width":360,"height":283},"typography":{"fontFamily":"Inter, sans-serif","fontSize":"15px","label":"Adoption health"},"checks":[` +
+const harnessChecks = `{"schema":"rcl-fixture-checks/v2","reading":"natural","subject":{"width":360,"height":283},"typography":{"fontFamily":"Inter, sans-serif","fontSize":"15px","label":"Adoption health"},"checks":[` +
 	`{"id":"render","verdict":"pass","reason":"rendered"},` +
 	`{"id":"size","verdict":"pass","value":{"width":360,"height":283}},` +
 	`{"id":"touch","verdict":"pass","value":{"small":0,"total":1,"min":44,"threshold":44}},` +
@@ -63,7 +63,9 @@ func TestDecodeFixtureChecksKeepsTheHarnessMeasurementVerbatim(t *testing.T) {
 	checks, note := decodeFixtureChecks(json.RawMessage(harnessChecks))
 	require.Empty(t, note)
 	require.NotNil(t, checks)
-	require.Equal(t, FixtureSubject{Width: 360, Height: 283}, checks.Subject)
+	require.Equal(t, &FixtureSubject{Width: 360, Height: 283}, checks.Subject)
+	require.Equal(t, FixtureReadingNatural, checks.Reading)
+	require.Equal(t, "natural", checks.Row())
 	require.Equal(t, &FixtureTypography{FontFamily: "Inter, sans-serif", FontSize: "15px", Label: "Adoption health"}, checks.Typography)
 	require.Len(t, checks.Checks, 8)
 	require.Equal(t, &FixtureEnvironment{Theme: "dark", Dir: "rtl", Motion: "reduce", TextScale: 1.5}, checks.Environment)
@@ -75,7 +77,7 @@ func TestDecodeFixtureChecksKeepsTheHarnessMeasurementVerbatim(t *testing.T) {
 }
 
 func TestDecodeFixtureChecksAnswersEveryCheckEvenWhenTheHarnessReportsFewer(t *testing.T) {
-	partial := `{"schema":"rcl-fixture-checks/v1","subject":{"width":10,"height":10},"typography":null,"checks":[{"id":"render","verdict":"pass"},{"id":"clip","verdict":"pass"}]}`
+	partial := `{"schema":"rcl-fixture-checks/v2","reading":"natural","subject":{"width":10,"height":10},"typography":null,"checks":[{"id":"render","verdict":"pass"},{"id":"clip","verdict":"pass"}]}`
 	checks, note := decodeFixtureChecks(json.RawMessage(partial))
 	require.Empty(t, note)
 	require.NotNil(t, checks)
@@ -96,7 +98,8 @@ func TestDecodeFixtureChecksTreatsAbsentAndUnknownSchemasAsNotReportedWithoutANo
 	for name, raw := range map[string]string{
 		"missing":        ``,
 		"null":           `null`,
-		"future schema":  `{"schema":"rcl-fixture-checks/v2","subject":{"width":1,"height":1},"checks":[{"id":"render","verdict":"pass"}]}`,
+		"v1 rejected":    `{"schema":"rcl-fixture-checks/v1","reading":"natural","subject":{"width":1,"height":1},"checks":[{"id":"render","verdict":"pass"}]}`,
+		"future schema":  `{"schema":"rcl-fixture-checks/v3","reading":"natural","subject":{"width":1,"height":1},"checks":[{"id":"render","verdict":"pass"}]}`,
 		"no schema":      `{"subject":{"width":1,"height":1},"checks":[{"id":"render","verdict":"pass"}]}`,
 		"another schema": `{"schema":"rcl-axe-results/v1"}`,
 	} {
@@ -109,17 +112,24 @@ func TestDecodeFixtureChecksTreatsAbsentAndUnknownSchemasAsNotReportedWithoutANo
 }
 
 func TestDecodeFixtureChecksReportsMalformedMeasurementsAsAbsentWithANote(t *testing.T) {
-	const head = `{"schema":"rcl-fixture-checks/v1","subject":{"width":10,"height":10},"typography":null,"checks":`
+	const head = `{"schema":"rcl-fixture-checks/v2","reading":"natural","subject":{"width":10,"height":10},"typography":null,"checks":`
 	for name, raw := range map[string]string{
-		"not an object":       `"fixture"`,
-		"wrong field type":    `{"schema":"rcl-fixture-checks/v1","subject":"big","checks":[]}`,
-		"negative subject":    `{"schema":"rcl-fixture-checks/v1","subject":{"width":-1,"height":10},"checks":[{"id":"render","verdict":"pass"}]}`,
-		"no checks":           head + `[]}`,
-		"check without id":    head + `[{"verdict":"pass"}]}`,
-		"unknown verdict":     head + `[{"id":"render","verdict":"great"}]}`,
-		"duplicate check":     head + `[{"id":"render","verdict":"pass"},{"id":"render","verdict":"fail"}]}`,
-		"value not an object": head + `[{"id":"size","verdict":"pass","value":[1,2]}]}`,
-		"oversized":           head + `[{"id":"clip","verdict":"pass","value":{"sample":"` + strings.Repeat("x", maxFixtureChecksBytes) + `"}}]}`,
+		"not an object":             `"fixture"`,
+		"wrong field type":          `{"schema":"rcl-fixture-checks/v2","reading":"natural","subject":"big","checks":[]}`,
+		"negative subject":          `{"schema":"rcl-fixture-checks/v2","reading":"natural","subject":{"width":-1,"height":10},"checks":[{"id":"render","verdict":"pass"}]}`,
+		"missing reading":           `{"schema":"rcl-fixture-checks/v2","subject":{"width":1,"height":1},"checks":[{"id":"render","verdict":"pass"}]}`,
+		"missing subject":           `{"schema":"rcl-fixture-checks/v2","reading":"natural","checks":[{"id":"render","verdict":"pass"}]}`,
+		"partial subject":           `{"schema":"rcl-fixture-checks/v2","reading":"natural","subject":{"width":1},"checks":[{"id":"render","verdict":"pass"}]}`,
+		"unknown reading":           `{"schema":"rcl-fixture-checks/v2","reading":"wide","subject":{"width":1,"height":1},"checks":[{"id":"render","verdict":"pass"}]}`,
+		"width without width":       `{"schema":"rcl-fixture-checks/v2","reading":"width","subject":{"width":1,"height":1},"checks":[{"id":"clip","verdict":"pass"}]}`,
+		"legacy environment kind":   `{"schema":"rcl-fixture-checks/v2","reading":"stress","subject":null,"checks":[{"id":"clip","verdict":"pass"}],"environment":{"stress":true}}`,
+		"unknown environment field": `{"schema":"rcl-fixture-checks/v2","reading":"natural","subject":null,"checks":[{"id":"render","verdict":"pass"}],"future":true}`,
+		"no checks":                 head + `[]}`,
+		"check without id":          head + `[{"verdict":"pass"}]}`,
+		"unknown verdict":           head + `[{"id":"render","verdict":"great"}]}`,
+		"duplicate check":           head + `[{"id":"render","verdict":"pass"},{"id":"render","verdict":"fail"}]}`,
+		"value not an object":       head + `[{"id":"size","verdict":"pass","value":[1,2]}]}`,
+		"oversized":                 head + `[{"id":"clip","verdict":"pass","value":{"sample":"` + strings.Repeat("x", maxFixtureChecksBytes) + `"}}]}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			checks, note := decodeFixtureChecks(json.RawMessage(raw))
@@ -141,11 +151,19 @@ func TestDecodeBASStoryResultCarriesFixtureChecksAndNeverFailsTheStoryForThem(t 
 	require.NoError(t, err)
 	require.Nil(t, legacy.FixtureChecks, "a harness without fixture checks is not read from the legacy probe")
 
-	malformed, err := decodeBASStoryResult(`<pre id="rcl-story-result">{"passed":true,"failures":[],"fixtureChecks":{"schema":"rcl-fixture-checks/v1","checks":[]}}</pre>`)
+	malformed, err := decodeBASStoryResult(`<pre id="rcl-story-result">{"passed":true,"failures":[],"fixtureChecks":{"schema":"rcl-fixture-checks/v2","reading":"unknown","subject":null,"checks":[]}}</pre>`)
 	require.NoError(t, err, "a bad measurement must not discard the story's other evidence")
 	require.True(t, malformed.Passed)
 	require.Nil(t, malformed.FixtureChecks)
 	require.Contains(t, malformed.FixtureChecksNote, "malformed")
+}
+
+func TestBASStoryResultRejectsANonNaturalPrimaryReading(t *testing.T) {
+	result, err := decodeBASStoryResult(`<pre id="rcl-story-result">{"passed":true,"failures":[],"fixtureChecks":` + stressReadingJSON("pass", "pass") + `}</pre>`)
+	require.NoError(t, err, "bad fixture evidence does not discard the story's other evidence")
+	require.True(t, result.Passed)
+	require.Nil(t, result.FixtureChecks)
+	require.Contains(t, result.FixtureChecksNote, "natural reading")
 }
 
 // BAS redacts long digit runs in the frozen page as phone numbers, which turns
@@ -174,6 +192,7 @@ func TestFixtureResultPassesWhenEveryMeasuredCheckIsClean(t *testing.T) {
 	require.Len(t, result.Evidence, 1)
 	require.Equal(t, "fixture-checks", result.Evidence[0].Kind)
 	require.Equal(t, 360, result.Evidence[0].FixtureChecks.Subject.Width)
+	require.Equal(t, FixtureReadingNatural, result.Evidence[0].FixtureChecks.Reading)
 }
 
 func TestFixtureResultFailsOnTheWorstMeasuredCheckAndSaysWhich(t *testing.T) {
@@ -372,7 +391,7 @@ func TestRunnerSkipsFixtureChecksForPages(t *testing.T) {
 // widthReadingJSON is what the harness reports for one story at a viewport
 // width: only the two width-dependent checks, stamped with the width.
 func widthReadingJSON(width int, clip, contain string) string {
-	return `{"schema":"rcl-fixture-checks/v1","subject":{"width":` + strconv.Itoa(width) + `,"height":120},"typography":null,"checks":[` +
+	return `{"schema":"rcl-fixture-checks/v2","reading":"width","subject":{"width":` + strconv.Itoa(width) + `,"height":120},"typography":null,"checks":[` +
 		`{"id":"clip","verdict":"` + clip + `","value":{"clipped":0,"sample":""}},` +
 		`{"id":"contain","verdict":"` + contain + `","value":{"overflowX":` + strconv.Itoa(map[bool]int{true: 48}[contain == "fail"]) + `}}],` +
 		`"environment":{"theme":"system","dir":"ltr","motion":"reduce","textScale":1,"width":` + strconv.Itoa(width) + `}}`
@@ -389,6 +408,7 @@ func TestDecodeBASStoryResultKeepsOneReadableReadingPerWidth(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, result.WidthChecks, 2, "a reading the harness did not deliver properly is absent, so its width is unmeasured")
 	require.Equal(t, 320, result.WidthChecks[0].Width())
+	require.Equal(t, "width", result.WidthChecks[0].Row())
 	require.Equal(t, FixtureCheckPass, result.WidthChecks[0].Checks[0].Verdict, "the first reading of a width stands")
 	require.Equal(t, 390, result.WidthChecks[1].Width())
 	require.Equal(t, FixtureCheckFail, result.WidthChecks[1].Checks[1].Verdict)
@@ -400,7 +420,7 @@ func TestDecodeBASStoryResultKeepsOneReadableReadingPerWidth(t *testing.T) {
 }
 
 func TestAWidthReadingMustAnswerOnlyTheWidthDependentChecks(t *testing.T) {
-	partial := `{"schema":"rcl-fixture-checks/v1","subject":{"width":320,"height":50},"typography":null,"checks":[{"id":"clip","verdict":"pass"}],"environment":{"theme":"system","dir":"ltr","motion":"reduce","textScale":1,"width":320}}`
+	partial := `{"schema":"rcl-fixture-checks/v2","reading":"width","subject":{"width":320,"height":50},"typography":null,"checks":[{"id":"clip","verdict":"pass"}],"environment":{"theme":"system","dir":"ltr","motion":"reduce","textScale":1,"width":320}}`
 	reading, note := decodeFixtureChecks(json.RawMessage(partial))
 	require.Empty(t, note)
 	require.Len(t, reading.Checks, 2, "contrast, touch and the rest are not asked of a width reading")
@@ -455,12 +475,12 @@ func TestRunnerRecordsAFixtureRowPerWidthBesideTheNaturalOne(t *testing.T) {
 }
 
 // stressReadingJSON is the harness's stress reading: the two width-dependent
-// checks at the natural width, stated by environment.stress.
+// checks at the natural width, identified by its explicit reading kind.
 func stressReadingJSON(clip, contain string) string {
-	return `{"schema":"rcl-fixture-checks/v1","subject":{"width":200,"height":40},"typography":null,"checks":[` +
+	return `{"schema":"rcl-fixture-checks/v2","reading":"stress","subject":{"width":200,"height":40},"typography":null,"checks":[` +
 		`{"id":"clip","verdict":"` + clip + `","value":{"clipped":1,"sample":"Label"}},` +
 		`{"id":"contain","verdict":"` + contain + `","value":{"overflowX":0}}],` +
-		`"environment":{"theme":"system","dir":"ltr","motion":"reduce","textScale":1,"stress":true}}`
+		`"environment":{"theme":"system","dir":"ltr","motion":"reduce","textScale":1}}`
 }
 
 func TestDecodeBASStoryResultReadsOnlyAReadingThatStatesItIsTheStressReading(t *testing.T) {
@@ -473,14 +493,17 @@ func TestDecodeBASStoryResultReadsOnlyAReadingThatStatesItIsTheStressReading(t *
 	read := decode(`,"stressCheck":` + stressReadingJSON("fail", "pass"))
 	require.NotNil(t, read.StressCheck)
 	require.True(t, read.StressCheck.Stress())
+	require.Equal(t, "stress", read.StressCheck.Row())
 	require.Zero(t, read.StressCheck.Width())
 	require.Equal(t, FixtureCheckFail, read.StressCheck.Checks[0].Verdict)
 	require.Nil(t, decode("").StressCheck, "a harness without a stress reading leaves it absent")
 	require.Nil(t, decode(`,"stressCheck":`+widthReadingJSON(320, "pass", "pass")).StressCheck, "a width reading is not the stress reading")
-	require.Nil(t, decode(`,"stressCheck":`+strings.Replace(stressReadingJSON("pass", "pass"), `"stress":true`, `"stress":false`, 1)).StressCheck, "a reading that does not state stress is not one")
+	legacyKind := strings.Replace(stressReadingJSON("pass", "pass"), `"environment":{"theme":`, `"environment":{"stress":true,"theme":`, 1)
+	// The old environment flag is not part of v2's reading contract.
+	require.Nil(t, decode(`,"stressCheck":`+legacyKind).StressCheck)
 	require.Nil(t, decode(`,"stressCheck":{"schema":"rcl-fixture-checks/v1","checks":[]}`).StressCheck)
 
-	partial := `{"schema":"rcl-fixture-checks/v1","subject":{"width":1,"height":1},"checks":[{"id":"clip","verdict":"pass"}],"environment":{"theme":"system","dir":"ltr","motion":"reduce","textScale":1,"stress":true}}`
+	partial := `{"schema":"rcl-fixture-checks/v2","reading":"stress","subject":{"width":1,"height":1},"checks":[{"id":"clip","verdict":"pass"}],"environment":{"theme":"system","dir":"ltr","motion":"reduce","textScale":1}}`
 	reading := decode(`,"stressCheck":` + partial).StressCheck
 	require.Len(t, reading.Checks, 2, "the stress reading answers only clip and contain")
 	require.Equal(t, FixtureCheckUnmeasured, reading.Checks[1].Verdict, "a missing check never reads as clean")
@@ -544,9 +567,9 @@ func TestTheRenderCheckCarriesBothFingerprintsOnTheNaturalReadingOnly(t *testing
 }
 
 func TestAStoryWithNoTextToStressAnswersWithAGapNotASilence(t *testing.T) {
-	raw := `{"schema":"rcl-fixture-checks/v1","subject":{"width":20,"height":20},"checks":[` +
+	raw := `{"schema":"rcl-fixture-checks/v2","reading":"stress","subject":{"width":20,"height":20},"checks":[` +
 		`{"id":"clip","verdict":"na","reason":"stress-no-text"},{"id":"contain","verdict":"na","reason":"stress-no-text"}],` +
-		`"environment":{"theme":"system","dir":"ltr","motion":"reduce","textScale":1,"stress":true}}`
+		`"environment":{"theme":"system","dir":"ltr","motion":"reduce","textScale":1}}`
 	reading := decodeStressCheck(json.RawMessage(raw))
 	require.NotNil(t, reading, "the gap is a reading the runner keeps")
 	row := stressFixtureResult(components.Component{}, components.ComponentVersion{}, components.StoryDefinition{ID: "default"}, reading)
@@ -560,11 +583,11 @@ func TestAStoryWithNoTextToStressAnswersWithAGapNotASilence(t *testing.T) {
 }
 
 // squeezeReadingJSON is the harness's squeezed reading: the words check at the
-// natural width, stated by environment.squeeze.
+// natural width, identified by its explicit reading kind.
 func squeezeReadingJSON(verdict, reason string) string {
-	return `{"schema":"rcl-fixture-checks/v1","subject":{"width":46,"height":40},"typography":null,"checks":[` +
+	return `{"schema":"rcl-fixture-checks/v2","reading":"squeeze","subject":{"width":46,"height":40},"typography":null,"checks":[` +
 		`{"id":"words","verdict":"` + verdict + `","reason":"` + reason + `","value":{"words":1,"split":1,"sample":"Esc"}}],` +
-		`"environment":{"theme":"system","dir":"ltr","motion":"reduce","textScale":1,"squeeze":true}}`
+		`"environment":{"theme":"system","dir":"ltr","motion":"reduce","textScale":1}}`
 }
 
 func TestDecodeBASStoryResultReadsOnlyAReadingThatStatesItIsTheSqueezedReading(t *testing.T) {
@@ -577,13 +600,15 @@ func TestDecodeBASStoryResultReadsOnlyAReadingThatStatesItIsTheSqueezedReading(t
 	read := decode(`,"squeezeCheck":` + squeezeReadingJSON("fail", "split-word"))
 	require.NotNil(t, read.SqueezeCheck)
 	require.True(t, read.SqueezeCheck.Squeeze())
+	require.Equal(t, "squeeze", read.SqueezeCheck.Row())
 	require.Equal(t, FixtureCheckFail, read.SqueezeCheck.Verdict, "Go rolls the reading up")
 	require.Nil(t, read.StressCheck, "a squeezed reading is not the stress reading")
 	require.Nil(t, decode("").SqueezeCheck, "a harness without the reading leaves it absent")
 	require.Nil(t, decode(`,"squeezeCheck":`+widthReadingJSON(320, "pass", "pass")).SqueezeCheck, "a width reading is not the squeezed reading")
-	require.Nil(t, decode(`,"squeezeCheck":`+strings.Replace(squeezeReadingJSON("pass", ""), `"squeeze":true`, `"squeeze":false`, 1)).SqueezeCheck)
+	require.Nil(t, decode(`,"squeezeCheck":`+strings.Replace(squeezeReadingJSON("pass", ""), `"reading":"squeeze"`, `"reading":"natural"`, 1)).SqueezeCheck)
 	require.Nil(t, decode(`,"stressCheck":`+squeezeReadingJSON("pass", "")).StressCheck, "a squeezed reading is never read as stress")
-	require.Nil(t, decode(`,"squeezeCheck":`+strings.Replace(squeezeReadingJSON("pass", ""), `"squeeze":true`, `"squeeze":true,"stress":true`, 1)).SqueezeCheck, "a reading that states both is neither")
+	legacyKind := strings.Replace(squeezeReadingJSON("pass", ""), `"environment":{"theme":`, `"environment":{"squeeze":true,"theme":`, 1)
+	require.Nil(t, decode(`,"squeezeCheck":`+legacyKind).SqueezeCheck, "v2 carries the reading kind at the top level")
 	require.False(t, read.SqueezeCheck.natural())
 	require.Equal(t, squeezeCheckIDs, read.SqueezeCheck.expectedCheckIDs())
 }
@@ -653,12 +678,13 @@ func TestDecodeBASStoryResultKeepsOneReadableReadingPerAliasedOption(t *testing.
 	execution := decode(held, contradicted, quiet)
 	require.Len(t, execution.AliasChecks, 2, "the first reading of an option stands")
 	require.Equal(t, &FixtureAlias{Prop: "tone", Option: "primary", SameAs: "default"}, execution.AliasChecks[0].Alias())
+	require.Equal(t, "alias", execution.AliasChecks[0].Row())
 	require.Equal(t, FixtureCheckPass, execution.AliasChecks[0].Verdict)
 	require.Equal(t, FixtureCheckFail, execution.AliasChecks[1].Verdict)
 	require.Empty(t, decode().AliasChecks, "a story with no aliases has none")
 	require.Empty(t, decode(aliasReading("", "primary", "default", FixtureCheckPass, "")).AliasChecks, "a reading that does not state its claim is dropped")
 	require.Empty(t, decode(json.RawMessage(squeezeReadingJSON("pass", ""))).AliasChecks, "a squeezed reading is not an alias reading")
-	require.Empty(t, decode(json.RawMessage(strings.Replace(string(held), `"alias":`, `"stress":true,"alias":`, 1))).AliasChecks, "a reading that states two kinds is neither")
+	require.Empty(t, decode(json.RawMessage(strings.Replace(string(held), `"reading":"alias"`, `"reading":"stress"`, 1))).AliasChecks, "an alias claim cannot change the explicit reading kind")
 	require.Nil(t, decodeSqueezeCheck(held), "an alias reading is never read as squeezed")
 	require.Nil(t, decodeStressCheck(held), "or as stress")
 	require.False(t, execution.AliasChecks[0].natural())
@@ -737,7 +763,7 @@ func TestRollupIsTheWorstCheckAndNeverPassesOverAMissingOne(t *testing.T) {
 		{"every check na is na", []FixtureCheckVerdict{na, na}, na, VerdictPassed},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			checks := &FixtureChecks{Schema: FixtureChecksSchema}
+			checks := &FixtureChecks{Schema: FixtureChecksSchema, Reading: FixtureReadingNatural}
 			for index, verdict := range tc.verdicts {
 				checks.Checks = append(checks.Checks, FixtureCheck{ID: fixtureCheckIDs[index], Verdict: verdict})
 			}
@@ -745,6 +771,30 @@ func TestRollupIsTheWorstCheckAndNeverPassesOverAMissingOne(t *testing.T) {
 			row := fixtureResult(components.Component{}, components.ComponentVersion{}, components.StoryDefinition{ID: "default"}, StoryExecution{FixtureChecks: checks})
 			require.Equal(t, tc.result, row.Verdict, "the result and the reading's verdict come from the same checks")
 			require.Equal(t, tc.want == fail, row.Verdict == VerdictFailed, "a result fails exactly when the reading's verdict is fail")
+		})
+	}
+}
+
+func TestSynthesizedMissingRenderRowsCarryTheNaturalReadingKind(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		failed bool
+		reason string
+		want   FixtureCheckVerdict
+	}{
+		{name: "render failure", failed: true, reason: FixtureReasonNotRendered, want: FixtureCheckFail},
+		{name: "no browser", failed: false, reason: FixtureReasonExecutorUnavailable, want: FixtureCheckUnmeasured},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			checks := unrenderedFixtureChecks(tc.failed, tc.reason)
+			row := fixtureResult(components.Component{}, components.ComponentVersion{}, components.StoryDefinition{ID: "default"}, StoryExecution{FixtureChecks: checks})
+			require.Equal(t, FixtureReadingNatural, checks.Reading)
+			require.Nil(t, checks.Subject, "a synthesized missing render has no subject measurement")
+			require.Equal(t, tc.want, checks.Rollup())
+			require.True(t, row.Unrendered())
+			raw, err := json.Marshal(row)
+			require.NoError(t, err)
+			require.Contains(t, string(raw), `"reading":"natural"`)
 		})
 	}
 }
@@ -761,7 +811,7 @@ func TestEveryDecodedReadingCarriesGosVerdictNotTheHarnesss(t *testing.T) {
 	stress := decodeStressCheck(json.RawMessage(stressReadingJSON("pass", "pass")))
 	require.Equal(t, FixtureCheckPass, stress.Verdict)
 
-	partial, _ := decodeFixtureChecks(json.RawMessage(`{"schema":"rcl-fixture-checks/v1","subject":{"width":1,"height":1},"checks":[{"id":"clip","verdict":"pass"}],"environment":{"theme":"system","dir":"ltr","motion":"reduce","textScale":1,"width":390}}`))
+	partial, _ := decodeFixtureChecks(json.RawMessage(`{"schema":"rcl-fixture-checks/v2","reading":"width","subject":{"width":1,"height":1},"checks":[{"id":"clip","verdict":"pass"}],"environment":{"theme":"system","dir":"ltr","motion":"reduce","textScale":1,"width":390}}`))
 	require.Equal(t, FixtureCheckUnmeasured, partial.Verdict, "a check the harness did not report is unmeasured, so the reading is too")
 
 	require.Equal(t, FixtureCheckFail, unrenderedFixtureChecks(true, FixtureReasonNotRendered).Verdict)

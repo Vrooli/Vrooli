@@ -125,8 +125,8 @@ func TestModule_HarnessHTML(t *testing.T) {
 	require.Contains(t, body, `rcl-theme-applied`)
 	// Every story measures its fixture checks with the one embedded rule owner
 	// and reports them on both the result and the re-measure messages.
-	require.Contains(t, body, `rcl-fixture-checks/v1`)
-	require.Contains(t, body, `buildFixtureChecks(facts, previewStory, readEnvironment(document))`)
+	require.Contains(t, body, `rcl-fixture-checks/v2`)
+	require.Contains(t, body, `buildFixtureChecks(facts, previewStory, readEnvironment(document), "natural")`)
 	require.Equal(t, 2, strings.Count(body, `fixtureChecks,`), "result and measure messages both carry fixtureChecks")
 	// The workbench changes dir, motion and text size in place; BAS keeps URL params.
 	require.Contains(t, body, `rcl-preview-environment`)

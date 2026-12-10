@@ -117,6 +117,10 @@ func (r *sqliteRepository) ListEvidence(ctx context.Context, filter EvidenceFilt
 LEFT JOIN reconcile_evidence_viewports ON reconcile_evidence_viewports.evidence_id = reconcile_evidence.id`
 	var clauses []string
 	var args []any
+	if filter.ID != "" {
+		clauses = append(clauses, "reconcile_evidence.id = ?")
+		args = append(args, filter.ID)
+	}
 	if filter.Scenario != "" {
 		clauses = append(clauses, "scenario = ?")
 		args = append(args, filter.Scenario)

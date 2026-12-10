@@ -1,6 +1,7 @@
 package gates
 
 import (
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
@@ -91,4 +92,35 @@ func TestPruneLibraryOverlayRemovesSymlinkWithoutTouchingTarget(t *testing.T) {
 	got, err := os.ReadFile(target)
 	require.NoError(t, err)
 	require.Equal(t, "keep", string(got))
+}
+
+func TestCalibrationCatalogSnapshotKeepsRootedReadsInsideOverlay(t *testing.T) {
+	root := t.TempDir()
+	realScenario := filepath.Join(root, "scenarios", "react-component-library")
+	assets := filepath.Join(realScenario, "catalog", "assets", "adapters")
+	require.NoError(t, os.MkdirAll(assets, 0o755))
+	assetSource := filepath.Join(assets, "charts.json")
+	require.NoError(t, os.WriteFile(assetSource, []byte(`{"kind":"catalog-asset","asset":{"id":"adapters.charts"}}`), 0o644))
+	for _, kind := range []string{"foundations", "hooks", "services", "primitives", "components"} {
+		require.NoError(t, os.MkdirAll(filepath.Join(realScenario, "library", kind), 0o755))
+	}
+	tmp := t.TempDir()
+	require.NoError(t, linkScenarioOverlay(root, tmp, true))
+
+	activeCatalog := filepath.Join(tmp, "scenarios", "react-component-library", "catalog")
+	catalogRoot, err := os.OpenRoot(activeCatalog)
+	require.NoError(t, err)
+	opened, err := catalogRoot.Open(filepath.Join("assets", "adapters", "charts.json"))
+	require.NoError(t, err)
+	contents, err := io.ReadAll(opened)
+	require.NoError(t, err)
+	require.NoError(t, opened.Close())
+	require.NoError(t, catalogRoot.Close())
+	require.Contains(t, string(contents), `"adapters.charts"`)
+
+	overlayAsset := filepath.Join(activeCatalog, "assets", "adapters", "charts.json")
+	require.NoError(t, os.WriteFile(overlayAsset, []byte(`{"kind":"catalog-asset","asset":{"id":"changed.in.overlay"}}`), 0o644))
+	sourceBytes, err := os.ReadFile(assetSource)
+	require.NoError(t, err)
+	require.Contains(t, string(sourceBytes), `"adapters.charts"`)
 }

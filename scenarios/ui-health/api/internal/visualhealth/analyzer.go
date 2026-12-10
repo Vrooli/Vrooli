@@ -53,6 +53,16 @@ func (a Analyzer) Analyze(req *visualpb.AnalyzeArtifactsRequest) *visualpb.Analy
 		resp.Steps = append(resp.Steps, verdict)
 		resp.Findings = append(resp.Findings, verdict.Findings...)
 	}
+	for _, temporal := range a.temporalFlickerFindings(req.GetSteps()) {
+		if temporal.stepIndex >= len(resp.Steps) {
+			continue
+		}
+		stepVerdict := resp.Steps[temporal.stepIndex]
+		stepVerdict.Status = "failed"
+		stepVerdict.Findings = append(stepVerdict.Findings, temporal.finding)
+		resp.Findings = append(resp.Findings, temporal.finding)
+		resp.Verdict = "failed"
+	}
 	if len(req.GetSteps()) == 0 {
 		resp.Verdict = "skipped"
 	}
@@ -114,11 +124,25 @@ func Rules() []*visualpb.VisualRule {
 			Remediation:       "Resolve failed image, media, font, or stylesheet requests emitted by the browser.",
 		},
 		{
+			Id:                "visual_duplicate_request",
+			Category:          visualpb.VisualCategory_VISUAL_CATEGORY_ASSET,
+			Severity:          visualpb.VisualSeverity_VISUAL_SEVERITY_WARNING,
+			RequiredArtifacts: []string{"network"},
+			Remediation:       "Review repeated application calls against endpoint intent, request payloads, and idempotency expectations.",
+		},
+		{
 			Id:                "visual_stuck_loading",
 			Category:          visualpb.VisualCategory_VISUAL_CATEGORY_DOM,
 			Severity:          visualpb.VisualSeverity_VISUAL_SEVERITY_ERROR,
 			RequiredArtifacts: []string{"dom_html"},
 			Remediation:       "Ensure the page leaves loading state and renders meaningful final content before capture.",
+		},
+		{
+			Id:                "visual_temporal_flicker",
+			Category:          visualpb.VisualCategory_VISUAL_CATEGORY_PIXEL,
+			Severity:          visualpb.VisualSeverity_VISUAL_SEVERITY_ERROR,
+			RequiredArtifacts: []string{"screenshot_png", "steady-state label"},
+			Remediation:       "Capture three same-route frames with the same `steady-state:<name>` label and remove unintended transient visual changes.",
 		},
 		{
 			Id:                "visual_viewport_overflow",
@@ -291,6 +315,7 @@ func (a Analyzer) analyzeStep(step *visualpb.VisualStepArtifact) *visualpb.StepV
 	}
 	out.Findings = append(out.Findings, domLoadingFindings(step)...)
 	out.Findings = append(out.Findings, networkFindings(step)...)
+	out.Findings = append(out.Findings, duplicateRequestFindings(step)...)
 	layoutFindings, layoutMetrics := analyzeLayout(step)
 	out.Findings = append(out.Findings, layoutFindings...)
 	out.Metrics = append(out.Metrics, layoutMetrics...)

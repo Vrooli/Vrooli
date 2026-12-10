@@ -26,6 +26,10 @@ const previewStory = {
   host: __STORY_HOST__,
   aliases: __STORY_ALIASES__,
 };
+// Reproduce a named consumer-owned wrapper while the real consumer stylesheet
+// is loaded. This adapter is intentionally explicit and narrow so the preview
+// can test the Personal Planner task-action CSS rule without inventing styles.
+const previewConsumerContext = new URLSearchParams(window.location.search).get("context");
 // Resolved-theme bridge: the host owns the app/system decision and posts
 // {type:"rcl-resolved-theme", theme:"light"|"dark"}. Stamping the root is
 // essential: design-tokens.css deliberately guards its OS media fallback with
@@ -427,7 +431,7 @@ const measureStory = () => {
     // Deprecated: the workbench reads fixtureChecks. Remove once nothing
     // consumes probe (componentProbe.ts in the UI).
     probe,
-    fixtureChecks: buildFixtureChecks(facts, previewStory, readEnvironment(document)),
+    fixtureChecks: buildFixtureChecks(facts, previewStory, readEnvironment(document), "natural"),
   };
 };
 const measurePaintedContent = () => measureSubject().painted;
@@ -736,6 +740,23 @@ try {
 	  }
       const standaloneSubject = plan === "hook"
         ? React.createElement(hookFixture(React, hookEntry, props, environment))
+        : previewConsumerContext === "personal-planner-task-actions"
+        ? React.createElement(
+            "div",
+            {
+              className: "observatory " + ((document.documentElement.dataset.resolvedTheme === "dark" || new URLSearchParams(window.location.search).get("theme") === "dark") ? "appearance-night" : "appearance-day"),
+              "data-consumer-context-shell": previewConsumerContext,
+            },
+            React.createElement(
+              "div",
+              { className: window.matchMedia("(max-width: 42rem)").matches ? "mobile-next-step-bar" : "next-card" },
+              React.createElement(
+                "div",
+                { className: "task-actions", "data-consumer-context": previewConsumerContext },
+                React.createElement(Cmp, { ...props, className: "quiet-action" }),
+              ),
+            ),
+          )
         : React.createElement(Cmp, props);
       renderSheet(wrapStandalone(standaloneSubject), "standalone");
     };

@@ -19,6 +19,7 @@ var widthProbesFrameJavaScript string
 var widthProbesHostJavaScript string
 
 type widthProbeReading struct {
+	Reading      string            `json:"reading"`
 	Width        int               `json:"width"`
 	Environment  FixtureEnv        `json:"environment"`
 	SubjectWidth int               `json:"subjectWidth"`
@@ -87,6 +88,7 @@ func TestWidthReadingsAreTakenInRealViewportsOfTheRequestedWidths(t *testing.T) 
 			require.Zero(t, result.FramesLeft, "probe frames are removed before the readings return: %s", result.Name)
 			require.Len(t, result.Readings, 2, "only 320 and 390 are valid asked widths, once each: %s", result.Name)
 			for _, reading := range result.Readings {
+				require.Equal(t, "width", reading.Reading, "a viewport reading states its kind")
 				require.Equal(t, []string{"clip", "contain"}, reading.CheckIDs, "a width reading answers only the width-dependent checks")
 				require.Equal(t, reading.Width, reading.Environment.Width, "the reading states the width it was taken at")
 			}

@@ -2,13 +2,16 @@ package workspaces
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/url"
 	"strings"
 
 	"github.com/google/uuid"
+	"google.golang.org/protobuf/encoding/protojson"
 
 	workspacev1 "github.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/workspace"
 
@@ -25,19 +28,38 @@ const (
 	AssetFidelityCaptured  = "captured"
 )
 
+const (
+	AssetRightsSchemaVersion = "rcl.workspace-asset-rights/v1"
+
+	AssetUseWorkspacePreview = "workspace_preview"
+	AssetUseScenarioSource   = "scenario_source"
+	AssetUseScenarioRuntime  = "scenario_runtime"
+	AssetUseBenchmark        = "benchmark_reference"
+)
+
+var allowedAssetUses = map[string]struct{}{
+	AssetUseWorkspacePreview: {},
+	AssetUseScenarioSource:   {},
+	AssetUseScenarioRuntime:  {},
+	AssetUseBenchmark:        {},
+}
+
 // Asset is one uploaded reference image's metadata. Bytes are served by the
 // byte route; this shape is the JSON list/create payload.
 type Asset struct {
-	ID          string `json:"id"`
-	WorkspaceID string `json:"workspaceId"`
-	Name        string `json:"name"`
-	Mime        string `json:"mime"`
-	Bytes       int64  `json:"bytes"`
-	Width       int    `json:"width"`
-	Height      int    `json:"height"`
-	Fidelity    string `json:"fidelity"`
-	AddedAt     string `json:"addedAt"`
-	URL         string `json:"url"`
+	ID             string                            `json:"id"`
+	WorkspaceID    string                            `json:"workspaceId"`
+	Name           string                            `json:"name"`
+	Mime           string                            `json:"mime"`
+	Bytes          int64                             `json:"bytes"`
+	Width          int                               `json:"width"`
+	Height         int                               `json:"height"`
+	Fidelity       string                            `json:"fidelity"`
+	AddedAt        string                            `json:"addedAt"`
+	URL            string                            `json:"url"`
+	SHA256         string                            `json:"sha256"`
+	Rights         *workspacev1.WorkspaceAssetRights `json:"rights"`
+	RightsRevision int32                             `json:"rightsRevision"`
 }
 
 // AssetInput is a decoded upload. The handler decodes base64; this package
@@ -79,6 +101,102 @@ func normalizeAssetInput(input AssetInput) (AssetInput, error) {
 		return AssetInput{}, invalidAsset("fidelity", "asset fidelity must be reference or captured")
 	}
 	return input, nil
+}
+
+func normalizeAssetRights(rights *workspacev1.WorkspaceAssetRights, actor, at string) (*workspacev1.WorkspaceAssetRights, string, error) {
+	if rights == nil {
+		return nil, "", invalidAsset("rights", "an explicit per-material rights status is required")
+	}
+	clean := protoCloneAssetRights(rights)
+	clean.SchemaVersion = AssetRightsSchemaVersion
+	clean.SourceLocator = strings.TrimSpace(clean.GetSourceLocator())
+	clean.SourceRevision = strings.TrimSpace(clean.GetSourceRevision())
+	clean.LicenseId = strings.TrimSpace(clean.GetLicenseId())
+	clean.LicenseUrl = strings.TrimSpace(clean.GetLicenseUrl())
+	clean.Attribution = strings.TrimSpace(clean.GetAttribution())
+	clean.RecordedBy = strings.TrimSpace(actor)
+	clean.RecordedAt = at
+
+	uses := make([]string, 0, len(clean.GetAllowedUses()))
+	seen := make(map[string]struct{}, len(clean.GetAllowedUses()))
+	for _, use := range clean.GetAllowedUses() {
+		use = strings.ToLower(strings.TrimSpace(use))
+		if use == "" {
+			continue
+		}
+		if _, ok := allowedAssetUses[use]; !ok {
+			return nil, "", invalidAsset("rights.allowed_uses", fmt.Sprintf("unsupported use %q", use))
+		}
+		if _, ok := seen[use]; ok {
+			continue
+		}
+		seen[use] = struct{}{}
+		uses = append(uses, use)
+	}
+	clean.AllowedUses = uses
+
+	switch clean.GetStatus() {
+	case workspacev1.WorkspaceAssetRightsStatus_WORKSPACE_ASSET_RIGHTS_STATUS_REFERENCE_ONLY:
+		for _, use := range uses {
+			if use == AssetUseScenarioSource || use == AssetUseScenarioRuntime {
+				return nil, "", invalidAsset("rights.allowed_uses", "reference-only assets cannot be shipped in scenario source or runtime")
+			}
+		}
+	case workspacev1.WorkspaceAssetRightsStatus_WORKSPACE_ASSET_RIGHTS_STATUS_PROHIBITED:
+		if len(uses) != 0 {
+			return nil, "", invalidAsset("rights.allowed_uses", "prohibited assets cannot declare any allowed use")
+		}
+	case workspacev1.WorkspaceAssetRightsStatus_WORKSPACE_ASSET_RIGHTS_STATUS_CLEARED_FOR_SCENARIO:
+		if clean.GetSourceLocator() == "" {
+			return nil, "", invalidAsset("rights.source_locator", "source or original-work declaration is required")
+		}
+		if clean.GetLicenseId() == "" && clean.GetAttribution() == "" {
+			return nil, "", invalidAsset("rights", "a license or attribution is required for scenario use")
+		}
+		if len(uses) == 0 {
+			return nil, "", invalidAsset("rights.allowed_uses", "declare at least one allowed scenario use")
+		}
+	default:
+		return nil, "", invalidAsset("rights.status", "choose reference-only, cleared-for-scenario, or prohibited")
+	}
+
+	raw, err := protojson.Marshal(clean)
+	if err != nil {
+		return nil, "", fmt.Errorf("encode asset rights: %w", err)
+	}
+	return clean, string(raw), nil
+}
+
+func protoCloneAssetRights(rights *workspacev1.WorkspaceAssetRights) *workspacev1.WorkspaceAssetRights {
+	if rights == nil {
+		return nil
+	}
+	return &workspacev1.WorkspaceAssetRights{
+		Status: rights.GetStatus(), SourceLocator: rights.GetSourceLocator(), SourceRevision: rights.GetSourceRevision(),
+		LicenseId: rights.GetLicenseId(), LicenseUrl: rights.GetLicenseUrl(), Attribution: rights.GetAttribution(),
+		AllowedUses: append([]string(nil), rights.GetAllowedUses()...), RecordedBy: rights.GetRecordedBy(), RecordedAt: rights.GetRecordedAt(),
+		SchemaVersion: rights.GetSchemaVersion(),
+	}
+}
+
+func decodeAssetRights(raw, storedStatus string) (*workspacev1.WorkspaceAssetRights, error) {
+	rights := &workspacev1.WorkspaceAssetRights{}
+	if strings.TrimSpace(raw) == "" || strings.TrimSpace(raw) == "{}" {
+		if storedStatus != "" && storedStatus != "unspecified" {
+			return nil, fmt.Errorf("asset rights status %q has no rights record", storedStatus)
+		}
+		return rights, nil
+	}
+	if err := protojson.Unmarshal([]byte(raw), rights); err != nil {
+		return nil, fmt.Errorf("decode asset rights record: %w", err)
+	}
+	if rights.GetSchemaVersion() != AssetRightsSchemaVersion {
+		return nil, fmt.Errorf("unsupported asset rights schema version %q", rights.GetSchemaVersion())
+	}
+	if assetRightsStatusName(rights.GetStatus()) != storedStatus {
+		return nil, fmt.Errorf("asset rights status mismatch: column=%q record=%q", storedStatus, assetRightsStatusName(rights.GetStatus()))
+	}
+	return rights, nil
 }
 
 // invalidAsset produces the same *InvalidError the aggregate validator does,
@@ -145,15 +263,20 @@ func (r *SQLiteRepository) GetWorkspaceAsset(ctx context.Context, workspaceID, a
 		asset Asset
 		data  []byte
 	)
+	var rightsStatus, rightsJSON string
 	err := r.db.QueryRowContext(ctx, `SELECT `+assetColumns+`, data
 		FROM workspace_assets WHERE id = ? AND workspace_id = ?`, assetID, workspaceID).
 		Scan(&asset.ID, &asset.WorkspaceID, &asset.Name, &asset.Mime, &asset.Bytes,
-			&asset.Width, &asset.Height, &asset.Fidelity, &asset.AddedAt, &data)
+			&asset.Width, &asset.Height, &asset.Fidelity, &asset.AddedAt, &asset.SHA256, &rightsStatus, &rightsJSON, &asset.RightsRevision, &data)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Asset{}, nil, ErrNotFound
 	}
 	if err != nil {
 		return Asset{}, nil, fmt.Errorf("get workspace asset %q: %w", assetID, err)
+	}
+	asset.Rights, err = decodeAssetRights(rightsJSON, rightsStatus)
+	if err != nil {
+		return Asset{}, nil, fmt.Errorf("get workspace asset %q rights: %w", assetID, err)
 	}
 	asset.URL = AssetURL(asset.WorkspaceID, asset.ID)
 	return asset, data, nil
@@ -172,10 +295,20 @@ func (r *SQLiteRepository) CreateWorkspaceAsset(ctx context.Context, input Asset
 		return Asset{}, fmt.Errorf("begin workspace asset upload: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
+	asset, err := r.insertWorkspaceAssetInTx(ctx, tx, clean)
+	if err != nil {
+		return Asset{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return Asset{}, fmt.Errorf("create workspace asset commit: %w", err)
+	}
+	return asset, nil
+}
+
+func (r *SQLiteRepository) insertWorkspaceAssetInTx(ctx context.Context, tx *sql.Tx, clean AssetInput) (Asset, error) {
 	if err := r.requireWritableWorkspace(ctx, tx, clean.WorkspaceID); err != nil {
 		return Asset{}, err
 	}
-
 	width, height := imageheader.Dimensions(clean.Mime, clean.Data)
 	asset := Asset{
 		ID:          uuid.NewString(),
@@ -187,19 +320,96 @@ func (r *SQLiteRepository) CreateWorkspaceAsset(ctx context.Context, input Asset
 		Height:      height,
 		Fidelity:    clean.Fidelity,
 		AddedAt:     r.timestamp(),
+		SHA256:      hashAssetBytes(clean.Data),
+		Rights:      &workspacev1.WorkspaceAssetRights{Status: workspacev1.WorkspaceAssetRightsStatus_WORKSPACE_ASSET_RIGHTS_STATUS_UNSPECIFIED},
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO workspace_assets
-		(id, workspace_id, name, mime, bytes, width, height, fidelity, data, created_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		(id, workspace_id, name, mime, bytes, width, height, fidelity, sha256, rights_status, rights_json, rights_revision, data, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'unspecified', '{}', 0, ?, ?)`,
 		asset.ID, asset.WorkspaceID, asset.Name, asset.Mime, asset.Bytes,
-		asset.Width, asset.Height, asset.Fidelity, clean.Data, asset.AddedAt); err != nil {
+		asset.Width, asset.Height, asset.Fidelity, asset.SHA256, clean.Data, asset.AddedAt); err != nil {
 		return Asset{}, fmt.Errorf("create workspace asset: %w", err)
-	}
-	if err := tx.Commit(); err != nil {
-		return Asset{}, fmt.Errorf("create workspace asset commit: %w", err)
 	}
 	asset.URL = AssetURL(asset.WorkspaceID, asset.ID)
 	return asset, nil
+}
+
+// SetWorkspaceAssetRights records an immutable, optimistic-concurrency-checked
+// rights revision bound to the uploaded bytes' SHA-256 digest.
+func (r *SQLiteRepository) SetWorkspaceAssetRights(ctx context.Context, workspaceID, assetID string, baseRevision int32, actor string, rights *workspacev1.WorkspaceAssetRights) (Asset, error) {
+	if baseRevision < 0 {
+		return Asset{}, invalidAsset("base_revision", "must be zero or greater")
+	}
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return Asset{}, invalidAsset("actor", "a rights recorder is required")
+	}
+	cleanRights, rightsJSON, err := normalizeAssetRights(rights, actor, r.timestamp())
+	if err != nil {
+		return Asset{}, err
+	}
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return Asset{}, fmt.Errorf("begin asset rights update: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	if err := r.requireWritableWorkspace(ctx, tx, workspaceID); err != nil {
+		return Asset{}, err
+	}
+
+	var currentRevision int32
+	var hash string
+	var data []byte
+	err = tx.QueryRowContext(ctx, `SELECT rights_revision, sha256, data FROM workspace_assets WHERE id = ? AND workspace_id = ?`, assetID, workspaceID).Scan(&currentRevision, &hash, &data)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Asset{}, ErrNotFound
+	}
+	if err != nil {
+		return Asset{}, fmt.Errorf("read asset rights base: %w", err)
+	}
+	if currentRevision != baseRevision {
+		return Asset{}, ErrAssetRightsConflict
+	}
+	actualHash := hashAssetBytes(data)
+	if hash != "" && !strings.EqualFold(hash, actualHash) {
+		return Asset{}, fmt.Errorf("asset %q content digest mismatch", assetID)
+	}
+	hash = actualHash
+	nextRevision := currentRevision + 1
+	result, err := tx.ExecContext(ctx, `UPDATE workspace_assets
+		SET sha256 = ?, rights_status = ?, rights_json = ?, rights_revision = ?
+		WHERE id = ? AND workspace_id = ? AND rights_revision = ?`,
+		hash, assetRightsStatusName(cleanRights.GetStatus()), rightsJSON, nextRevision,
+		assetID, workspaceID, currentRevision)
+	if err != nil {
+		return Asset{}, fmt.Errorf("update asset rights: %w", err)
+	}
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return Asset{}, fmt.Errorf("inspect asset rights update: %w", err)
+	}
+	if rowsAffected != 1 {
+		return Asset{}, ErrAssetRightsConflict
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO workspace_asset_rights_revisions
+		(asset_id, revision, sha256, rights_json, recorded_by, recorded_at)
+		VALUES (?, ?, ?, ?, ?, ?)`, assetID, nextRevision, hash, rightsJSON, cleanRights.GetRecordedBy(), cleanRights.GetRecordedAt()); err != nil {
+		return Asset{}, fmt.Errorf("record asset rights revision: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return Asset{}, fmt.Errorf("commit asset rights update: %w", err)
+	}
+	asset, _, err := r.GetWorkspaceAsset(ctx, workspaceID, assetID)
+	return asset, err
+}
+
+func assetRightsStatusName(status workspacev1.WorkspaceAssetRightsStatus) string {
+	return strings.ToLower(strings.TrimPrefix(status.String(), "WORKSPACE_ASSET_RIGHTS_STATUS_"))
+}
+
+func hashAssetBytes(data []byte) string {
+	digest := sha256.Sum256(data)
+	return hex.EncodeToString(digest[:])
 }
 
 // DeleteWorkspaceAsset removes one upload. It is scoped to the workspace and
@@ -258,7 +468,7 @@ func (r *SQLiteRepository) requireWorkspace(ctx context.Context, q queryer, id s
 	return nil
 }
 
-const assetColumns = `id, workspace_id, name, mime, bytes, width, height, fidelity, created_at`
+const assetColumns = `id, workspace_id, name, mime, bytes, width, height, fidelity, created_at, sha256, rights_status, rights_json, rights_revision`
 
 type assetScanner interface {
 	Scan(dest ...any) error
@@ -266,9 +476,15 @@ type assetScanner interface {
 
 func scanAsset(row assetScanner) (Asset, error) {
 	var asset Asset
+	var rightsStatus, rightsJSON string
 	if err := row.Scan(&asset.ID, &asset.WorkspaceID, &asset.Name, &asset.Mime, &asset.Bytes,
-		&asset.Width, &asset.Height, &asset.Fidelity, &asset.AddedAt); err != nil {
+		&asset.Width, &asset.Height, &asset.Fidelity, &asset.AddedAt, &asset.SHA256, &rightsStatus, &rightsJSON, &asset.RightsRevision); err != nil {
 		return Asset{}, fmt.Errorf("scan workspace asset: %w", err)
+	}
+	var err error
+	asset.Rights, err = decodeAssetRights(rightsJSON, rightsStatus)
+	if err != nil {
+		return Asset{}, fmt.Errorf("decode workspace asset rights: %w", err)
 	}
 	asset.URL = AssetURL(asset.WorkspaceID, asset.ID)
 	return asset, nil

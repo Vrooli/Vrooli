@@ -501,3 +501,106 @@ func TestExportSeedRefusesACompositionTheStudioCannotAddress(t *testing.T) {
 	_, err = cliapptest.RunCommand(t, command, core, "ws_harbor", "--seed-id", "ws_curated_harbor")
 	require.ErrorContains(t, err, "none of its states has a composition")
 }
+
+func TestExportSeedRefusesImagesWithoutPortableRightsAndAssetRecords(t *testing.T) {
+	mux := http.NewServeMux()
+	var workspace *workspacev1.Workspace
+	mux.Handle(workspaceconnect.WorkspaceServiceGetWorkspaceProcedure, connect.NewUnaryHandlerSimple(
+		workspaceconnect.WorkspaceServiceGetWorkspaceProcedure,
+		func(_ context.Context, _ *workspacev1.GetWorkspaceRequest) (*workspacev1.GetWorkspaceResponse, error) {
+			return &workspacev1.GetWorkspaceResponse{Workspace: workspace}, nil
+		},
+	))
+	core := cliapptest.NewTestApp(t, mux)
+	group, err := Register(core, cliapptest.ReadManifest(t))
+	require.NoError(t, err)
+	command := cliapptest.FindCommand(t, []cliapp.SubcommandGroup{group}, GroupName, "export-seed")
+
+	cases := []struct {
+		name         string
+		source       string
+		pageFallback bool
+	}{
+		{name: "workspace upload", source: "/api/workspaces/ws_harbor/assets/reference-photo"},
+		{name: "inline imported art", source: "data:image/svg+xml;base64,PHN2Zy8+"},
+		{name: "remote image", source: "https://example.invalid/reference.png"},
+		{name: "page fallback image", source: "/api/workspaces/ws_harbor/assets/page-photo", pageFallback: true},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			workspace = seedTestWorkspace(workspacev1.WorkspaceProvenance_WORKSPACE_PROVENANCE_FORKED)
+			composition := `{"id":"m.page","type":"page","props":{},"children":[{"id":"hero-art","type":"image","props":{"src":"` + testCase.source + `"}}]}`
+			if testCase.pageFallback {
+				workspace.Pages[0].SpecJson = composition
+			} else {
+				workspace.Pages[0].Displays[0].States[0].ArgsJson = `{"spec":` + composition + `}`
+			}
+			_, err := cliapptest.RunCommand(t, command, core, "ws_harbor", "--seed-id", "ws_curated_harbor")
+			if testCase.pageFallback {
+				require.ErrorContains(t, err, `page Welcome uses image layer "hero-art"`)
+			} else {
+				require.ErrorContains(t, err, `page Welcome / display dp_welcome_desktop / state Default uses image layer "hero-art"`)
+			}
+			require.ErrorContains(t, err, "cannot carry or rights-check")
+		})
+	}
+}
+
+func TestSetAssetRightsRecordsExplicitScenarioPermission(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.Handle(workspaceconnect.WorkspaceServiceSetWorkspaceAssetRightsProcedure, connect.NewUnaryHandlerSimple(
+		workspaceconnect.WorkspaceServiceSetWorkspaceAssetRightsProcedure,
+		func(_ context.Context, req *workspacev1.SetWorkspaceAssetRightsRequest) (*workspacev1.SetWorkspaceAssetRightsResponse, error) {
+			require.Equal(t, "ws_harbor", req.GetWorkspaceId())
+			require.Equal(t, "asset_hero", req.GetAssetId())
+			require.Zero(t, req.GetBaseRevision())
+			require.Equal(t, "designer-1", req.GetActor())
+			require.Equal(t, workspacev1.WorkspaceAssetRightsStatus_WORKSPACE_ASSET_RIGHTS_STATUS_CLEARED_FOR_SCENARIO, req.GetRights().GetStatus())
+			require.Equal(t, "author-created://hero", req.GetRights().GetSourceLocator())
+			require.Equal(t, []string{"scenario_runtime"}, req.GetRights().GetAllowedUses())
+			return &workspacev1.SetWorkspaceAssetRightsResponse{Asset: &workspacev1.WorkspaceAsset{
+				Id: req.GetAssetId(), Sha256: "1234", RightsRevision: 1, Rights: req.GetRights(),
+			}}, nil
+		},
+	))
+	core := cliapptest.NewTestApp(t, mux)
+	group, err := Register(core, cliapptest.ReadManifest(t))
+	require.NoError(t, err)
+	command := cliapptest.FindCommand(t, []cliapp.SubcommandGroup{group}, GroupName, "set-asset-rights")
+
+	out, err := cliapptest.RunCommand(t, command, core,
+		"ws_harbor", "asset_hero",
+		"--base-revision", "0",
+		"--status", "cleared-for-scenario",
+		"--source-locator", "author-created://hero",
+		"--license-id", "MIT",
+		"--attribution", "Studio team",
+		"--allowed-use", "scenario_runtime",
+		"--actor", "designer-1",
+	)
+	require.NoError(t, err)
+	require.Contains(t, out, "rights revision 1")
+	require.Contains(t, out, "sha256=1234")
+}
+
+func TestListWorkspaceAssetsShowsRightsAndDigestState(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.Handle(workspaceconnect.WorkspaceServiceListWorkspaceAssetsProcedure, connect.NewUnaryHandlerSimple(
+		workspaceconnect.WorkspaceServiceListWorkspaceAssetsProcedure,
+		func(_ context.Context, req *workspacev1.ListWorkspaceAssetsRequest) (*workspacev1.ListWorkspaceAssetsResponse, error) {
+			require.Equal(t, "ws_harbor", req.GetWorkspaceId())
+			return &workspacev1.ListWorkspaceAssetsResponse{Assets: []*workspacev1.WorkspaceAsset{{
+				Id: "asset_hero", Name: "hero.png", Rights: &workspacev1.WorkspaceAssetRights{}, RightsRevision: 0,
+			}}}, nil
+		},
+	))
+	core := cliapptest.NewTestApp(t, mux)
+	group, err := Register(core, cliapptest.ReadManifest(t))
+	require.NoError(t, err)
+	command := cliapptest.FindCommand(t, []cliapp.SubcommandGroup{group}, GroupName, "list-assets")
+	out, err := cliapptest.RunCommand(t, command, core, "ws_harbor")
+	require.NoError(t, err)
+	require.Contains(t, out, "hero.png (asset_hero)")
+	require.Contains(t, out, "rights=unspecified@0")
+	require.Contains(t, out, "source=unspecified")
+}

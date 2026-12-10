@@ -1,13 +1,13 @@
 // Fixture checks: the one owner of every visual rule applied to a rendered
 // story. The harness embeds this file ahead of harness.js, calls
 // `measureStage` once per measurement and `buildFixtureChecks` to turn those
-// facts into the `rcl-fixture-checks/v1` object that the workbench and the
+// facts into the `rcl-fixture-checks/v2` object that the workbench and the
 // persisted component-test reports share. Rules and thresholds live only here.
 //
 // Keep names unique: this file shares one module scope with story-evaluator.js
 // and harness.js.
 
-export const FIXTURE_CHECKS_SCHEMA = "rcl-fixture-checks/v1";
+export const FIXTURE_CHECKS_SCHEMA = "rcl-fixture-checks/v2";
 
 const TOUCH_TARGET_PX = 44;
 const CONTRAST_PASS = 4.5;
@@ -360,7 +360,7 @@ export function parseReadingWidths(raw) {
 
 function widthReading(width, subject, environment, checks) {
   const answered = WIDTH_CHECK_IDS.map((id) => checks.find((check) => check.id === id) || { id, verdict: "unmeasured", reason: "not-reported" });
-  return { schema: FIXTURE_CHECKS_SCHEMA, subject, typography: null, checks: answered, environment: { ...environment, width } };
+  return { schema: FIXTURE_CHECKS_SCHEMA, reading: "width", subject, typography: null, checks: answered, environment: { ...environment, width } };
 }
 
 export function unmeasuredWidthReading(width, subject, environment, reason) {
@@ -515,12 +515,12 @@ export function readUnderStress({ containers, owned = false, doc, measure, story
   const stressEnvironment = { ...environment, stress: true };
   if (targets.length === 0) {
     const checks = WIDTH_CHECK_IDS.map((id) => ({ id, verdict: "na", reason: "stress-no-text" }));
-    return { schema: FIXTURE_CHECKS_SCHEMA, subject: natural.subject, typography: null, checks, environment: stressEnvironment };
+    return { schema: FIXTURE_CHECKS_SCHEMA, reading: "stress", subject: natural.subject, typography: null, checks, environment: stressEnvironment };
   }
   let stressed;
   try {
     for (const target of targets) target.stress();
-    stressed = buildFixtureChecks(measure(), story, environment);
+    stressed = buildFixtureChecks(measure(), story, environment, "stress");
   } finally {
     for (const target of targets) target.restore();
   }
@@ -531,7 +531,7 @@ export function readUnderStress({ containers, owned = false, doc, measure, story
       ? { id, verdict: "na", reason: "already-failing" }
       : reading;
   });
-  return { schema: FIXTURE_CHECKS_SCHEMA, subject: stressed.subject, typography: null, checks, environment: stressEnvironment };
+  return { schema: FIXTURE_CHECKS_SCHEMA, reading: "stress", subject: stressed.subject, typography: null, checks, environment: stressEnvironment };
 }
 
 // ---------------------------------------------------------------------------
@@ -743,7 +743,7 @@ const SQUEEZE_SPACER_CLASS = "rcl-preview-squeeze-spacer";
 export function readUnderSqueeze({ containers, owned = false, doc, environment, natural }) {
   const stage = containers.filter(Boolean);
   const squeezeEnvironment = { ...environment, squeeze: true };
-  const answer = (check) => ({ schema: FIXTURE_CHECKS_SCHEMA, subject: natural.subject, typography: null, checks: [check], environment: squeezeEnvironment });
+  const answer = (check) => ({ schema: FIXTURE_CHECKS_SCHEMA, reading: "squeeze", subject: natural.subject, typography: null, checks: [check], environment: squeezeEnvironment });
   const isBoundary = (element) => stage.includes(element);
   const runs = textRuns(readableTextNodes(stage, doc, owned), doc);
   if (runs.length === 0) return answer({ id: "words", verdict: "na", reason: "no-text" });
@@ -820,6 +820,7 @@ export async function readAliasProbes({ aliases, render, settle, measure, curren
       if (options.length === 0) break;
       const answer = (option, check) => readings.push({
         schema: FIXTURE_CHECKS_SCHEMA,
+        reading: "alias",
         subject: natural.subject,
         typography: null,
         checks: [check],
@@ -1657,7 +1658,7 @@ function hasLineClamp(style) {
 }
 
 // ---------------------------------------------------------------------------
-// Verdicts: facts in, `rcl-fixture-checks/v1` out.
+// Verdicts: facts in, `rcl-fixture-checks/v2` out.
 // ---------------------------------------------------------------------------
 
 function contrastCheck(facts) {
@@ -1711,7 +1712,7 @@ function contextCheck(facts) {
 
 // `environment` is what `readEnvironment` reported when the facts were read,
 // so a reading is never ambiguous about the conditions it was measured under.
-export function buildFixtureChecks(facts, story, environment) {
+export function buildFixtureChecks(facts, story, environment, reading = "natural") {
   const { renderedWidth: width, renderedHeight: height, paintedNodes } = facts.painted;
   const declaredEmpty = story.rendersNothing === true;
   const unmeasured = (id) => ({ id, verdict: "unmeasured", reason: "no-stage" });
@@ -1767,7 +1768,7 @@ export function buildFixtureChecks(facts, story, environment) {
   const typography = facts.typography
     ? { fontFamily: facts.typography.fontFamily, fontSize: facts.typography.fontSize, label: facts.typography.label }
     : null;
-  const result = { schema: FIXTURE_CHECKS_SCHEMA, subject: { width, height }, typography, checks };
+  const result = { schema: FIXTURE_CHECKS_SCHEMA, reading, subject: { width, height }, typography, checks };
   if (environment) result.environment = environment;
   return result;
 }

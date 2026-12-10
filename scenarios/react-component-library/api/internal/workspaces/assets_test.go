@@ -2,7 +2,9 @@ package workspaces
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/binary"
+	"encoding/hex"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -52,6 +54,9 @@ func TestCreateWorkspaceAssetStoresMetadataAndBytes(t *testing.T) {
 	require.Equal(t, 800, asset.Height)
 	require.Equal(t, AssetFidelityCaptured, asset.Fidelity)
 	require.Equal(t, AssetURL(workspaceID, asset.ID), asset.URL)
+	require.Equal(t, hashAssetBytes(pngHeader(1200, 800)), asset.SHA256)
+	require.Equal(t, workspacev1.WorkspaceAssetRightsStatus_WORKSPACE_ASSET_RIGHTS_STATUS_UNSPECIFIED, asset.Rights.GetStatus())
+	require.Zero(t, asset.RightsRevision)
 
 	listed, err := repo.ListWorkspaceAssets(ctx, workspaceID)
 	require.NoError(t, err)
@@ -62,6 +67,74 @@ func TestCreateWorkspaceAssetStoresMetadataAndBytes(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, asset.ID, got.ID)
 	require.Equal(t, pngHeader(1200, 800), data)
+}
+
+func TestWorkspaceAssetRightsAreRevisionedAndBoundToExactBytes(t *testing.T) {
+	repo, workspaceID := newAssetRepo(t)
+	ctx := context.Background()
+	data := pngHeader(44, 21)
+	asset, err := repo.CreateWorkspaceAsset(ctx, AssetInput{WorkspaceID: workspaceID, Name: "original.png", Mime: "image/png", Data: data})
+	require.NoError(t, err)
+
+	rights := &workspacev1.WorkspaceAssetRights{
+		Status:        workspacev1.WorkspaceAssetRightsStatus_WORKSPACE_ASSET_RIGHTS_STATUS_CLEARED_FOR_SCENARIO,
+		SourceLocator: "author-created://original.png", LicenseId: "MIT", Attribution: "Studio team",
+		AllowedUses: []string{AssetUseScenarioSource, AssetUseScenarioRuntime},
+	}
+	updated, err := repo.SetWorkspaceAssetRights(ctx, workspaceID, asset.ID, 0, "designer-1", rights)
+	require.NoError(t, err)
+	sha := sha256.Sum256(data)
+	require.Equal(t, hex.EncodeToString(sha[:]), updated.SHA256)
+	require.Equal(t, int32(1), updated.RightsRevision)
+	require.Equal(t, workspacev1.WorkspaceAssetRightsStatus_WORKSPACE_ASSET_RIGHTS_STATUS_CLEARED_FOR_SCENARIO, updated.Rights.GetStatus())
+	require.Equal(t, "designer-1", updated.Rights.GetRecordedBy())
+	require.NotEmpty(t, updated.Rights.GetRecordedAt())
+	require.ElementsMatch(t, []string{AssetUseScenarioSource, AssetUseScenarioRuntime}, updated.Rights.GetAllowedUses())
+
+	_, err = repo.SetWorkspaceAssetRights(ctx, workspaceID, asset.ID, 0, "stale-editor", rights)
+	require.ErrorIs(t, err, ErrAssetRightsConflict)
+
+	referenceOnly, err := repo.SetWorkspaceAssetRights(ctx, workspaceID, asset.ID, 1, "reviewer", &workspacev1.WorkspaceAssetRights{
+		Status:        workspacev1.WorkspaceAssetRightsStatus_WORKSPACE_ASSET_RIGHTS_STATUS_REFERENCE_ONLY,
+		SourceLocator: "https://example.invalid/reference.png",
+		AllowedUses:   []string{AssetUseWorkspacePreview, AssetUseBenchmark},
+	})
+	require.NoError(t, err)
+	require.Equal(t, int32(2), referenceOnly.RightsRevision)
+	require.Equal(t, workspacev1.WorkspaceAssetRightsStatus_WORKSPACE_ASSET_RIGHTS_STATUS_REFERENCE_ONLY, referenceOnly.Rights.GetStatus())
+	require.ElementsMatch(t, []string{AssetUseWorkspacePreview, AssetUseBenchmark}, referenceOnly.Rights.GetAllowedUses())
+
+	var revisions int
+	require.NoError(t, repo.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM workspace_asset_rights_revisions WHERE asset_id = ?`, asset.ID).Scan(&revisions))
+	require.Equal(t, 2, revisions)
+	var receiptHash string
+	require.NoError(t, repo.db.QueryRowContext(ctx, `SELECT sha256 FROM workspace_asset_rights_revisions WHERE asset_id = ? AND revision = 1`, asset.ID).Scan(&receiptHash))
+	require.Equal(t, updated.SHA256, receiptHash)
+}
+
+func TestWorkspaceAssetRightsRejectIncompleteOrUnknownClearance(t *testing.T) {
+	repo, workspaceID := newAssetRepo(t)
+	asset, err := repo.CreateWorkspaceAsset(context.Background(), AssetInput{WorkspaceID: workspaceID, Name: "art.png", Mime: "image/png", Data: pngHeader(8, 8)})
+	require.NoError(t, err)
+
+	cases := []struct {
+		name   string
+		rights *workspacev1.WorkspaceAssetRights
+	}{
+		{name: "no status", rights: &workspacev1.WorkspaceAssetRights{}},
+		{name: "no source", rights: &workspacev1.WorkspaceAssetRights{Status: workspacev1.WorkspaceAssetRightsStatus_WORKSPACE_ASSET_RIGHTS_STATUS_CLEARED_FOR_SCENARIO, LicenseId: "MIT", AllowedUses: []string{AssetUseScenarioRuntime}}},
+		{name: "no license or attribution", rights: &workspacev1.WorkspaceAssetRights{Status: workspacev1.WorkspaceAssetRightsStatus_WORKSPACE_ASSET_RIGHTS_STATUS_CLEARED_FOR_SCENARIO, SourceLocator: "author-created://art.png", AllowedUses: []string{AssetUseScenarioRuntime}}},
+		{name: "no scenario use", rights: &workspacev1.WorkspaceAssetRights{Status: workspacev1.WorkspaceAssetRightsStatus_WORKSPACE_ASSET_RIGHTS_STATUS_CLEARED_FOR_SCENARIO, SourceLocator: "author-created://art.png", LicenseId: "MIT"}},
+		{name: "unknown use", rights: &workspacev1.WorkspaceAssetRights{Status: workspacev1.WorkspaceAssetRightsStatus_WORKSPACE_ASSET_RIGHTS_STATUS_CLEARED_FOR_SCENARIO, SourceLocator: "author-created://art.png", LicenseId: "MIT", AllowedUses: []string{"unrestricted"}}},
+		{name: "reference with shipping use", rights: &workspacev1.WorkspaceAssetRights{Status: workspacev1.WorkspaceAssetRightsStatus_WORKSPACE_ASSET_RIGHTS_STATUS_REFERENCE_ONLY, AllowedUses: []string{AssetUseScenarioRuntime}}},
+		{name: "prohibited with any use", rights: &workspacev1.WorkspaceAssetRights{Status: workspacev1.WorkspaceAssetRightsStatus_WORKSPACE_ASSET_RIGHTS_STATUS_PROHIBITED, AllowedUses: []string{AssetUseBenchmark}}},
+	}
+	for _, testCase := range cases {
+		t.Run(testCase.name, func(t *testing.T) {
+			_, err := repo.SetWorkspaceAssetRights(context.Background(), workspaceID, asset.ID, 0, "reviewer", testCase.rights)
+			require.ErrorIs(t, err, ErrInvalid)
+		})
+	}
 }
 
 func TestWorkspaceAssetIsScopedToItsWorkspace(t *testing.T) {

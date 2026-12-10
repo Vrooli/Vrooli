@@ -1,0 +1,21 @@
+{
+  "componentId": "react-component-library:CollectionList",
+  "items": {
+    "labelField": "title",
+    "maximumCount": 100,
+    "maximumLabelCharacters": 80,
+    "primaryAction": "not-applicable",
+    "property": "items",
+    "requiredFieldTypes": {
+      "id": "string",
+      "title": "string"
+    },
+    "requiredFields": [
+      "id",
+      "title"
+    ],
+    "stableIdField": "id",
+    "typicalCount": 10
+  },
+  "version": "1.3.12-draft.1"
+}

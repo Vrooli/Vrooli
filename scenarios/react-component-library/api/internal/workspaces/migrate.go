@@ -686,11 +686,11 @@ func importLegacyAssets(ctx context.Context, q queryer, designID, workspaceID st
 			fidelity = AssetFidelityReference
 		}
 		if _, err := q.ExecContext(ctx, `INSERT INTO workspace_assets
-			(id, workspace_id, name, mime, bytes, width, height, fidelity, data, created_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			(id, workspace_id, name, mime, bytes, width, height, fidelity, sha256, data, created_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT(id) DO NOTHING`,
 			asset.id, workspaceID, asset.name, asset.mime, asset.bytes,
-			asset.width, asset.height, fidelity, asset.data, asset.createdAt); err != nil {
+			asset.width, asset.height, fidelity, hashAssetBytes(asset.data), asset.data, asset.createdAt); err != nil {
 			return fmt.Errorf("import legacy design asset %q: %w", asset.id, err)
 		}
 	}

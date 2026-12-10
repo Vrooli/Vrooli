@@ -70,7 +70,7 @@ func TestReconciliationPersistsTheParsedSourceIdentity(t *testing.T) {
 	check := Check{Repository: repo}
 	page := spec.PageDocument{SourceHash: strings.Repeat("d", 64), Page: spec.PageIdentity{ID: "home"}}
 	snapshot := Snapshot{Contract: snapshotContract, URL: "http://example.invalid/", Root: AXNode{Role: "button", Name: "Send"}}
-	findings := check.persistEvidence(ctx, "demo", "experience/pages/home.json", page, CaptureTarget{Scenario: "demo", Route: "/", StateID: "default"}, snapshot, []Evidence{{ClaimID: "send", ClaimType: "element-present", Verdict: "passed"}})
+	findings, _ := check.persistEvidence(ctx, "demo", "experience/pages/home.json", page, CaptureTarget{Scenario: "demo", Route: "/", StateID: "default"}, snapshot, []Evidence{{ClaimID: "send", ClaimType: "element-present", Verdict: "passed"}})
 	require.Empty(t, findings)
 	rows, err := repo.ListEvidence(ctx, EvidenceFilter{Scenario: "demo", PageID: "home"})
 	require.NoError(t, err)
@@ -87,7 +87,8 @@ func TestEvidenceDefaultsToCapturedState(t *testing.T) {
 	repo := NewSQLiteRepository(db)
 	page := spec.PageDocument{Page: spec.PageIdentity{ID: "home"}}
 	target := CaptureTarget{Scenario: "demo", Route: "/", StateID: "filtered"}
-	require.Empty(t, (Check{Repository: repo}).persistEvidence(ctx, "demo", "page", page, target, Snapshot{}, []Evidence{{ClaimID: "coverage", Verdict: "unverifiable"}}))
+	findings, _ := (Check{Repository: repo}).persistEvidence(ctx, "demo", "page", page, target, Snapshot{}, []Evidence{{ClaimID: "coverage", Verdict: "unverifiable"}})
+	require.Empty(t, findings)
 	rows, err := repo.ListEvidence(ctx, EvidenceFilter{Scenario: "demo", PageID: "home", ClaimID: "coverage"})
 	require.NoError(t, err)
 	require.Len(t, rows, 1)

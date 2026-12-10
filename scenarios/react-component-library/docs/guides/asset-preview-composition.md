@@ -870,6 +870,12 @@ target scope remain readable; their keys cannot dispatch newly scoped input.
 The design form currently uses ProposeSketch and does not yet offer inference
 dispatch or recovery.
 
+Search rank finds candidates. A candidate consumes the proposal limit only
+after its exact released story maps every authored or placed region. A
+zero-alternative response names the required regions so the agent can use the
+scenario composition or verify a compatible template. Returned alternatives
+still require deterministic fixtures and served-task evidence.
+
 Preview action rules may return an optional boolean `result` for controls whose
 callback requires explicit acceptance, such as PromptComposer. This is a fixture
 result; it never sends a scenario request. Assignment entries may use

@@ -18,7 +18,7 @@
     }
   ],
   "displayName": "Dialog",
-  "draft": "",
+  "draft": "1.3.13-draft.1",
   "evictedVersions": [],
   "latest": "1.3.12",
   "libraryId": "react-component-library:Dialog",

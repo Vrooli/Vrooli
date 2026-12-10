@@ -30,6 +30,7 @@ import (
 // Handler serves the WorkspaceService RPCs over a Repository seam.
 type Handler struct {
 	repository domain.Repository
+	archives   *domain.DeviceStudioShotArchiveStore
 	logger     *log.Logger
 	assistant  Assistant
 	capture    WorkspaceStateCaptureClient
@@ -48,14 +49,14 @@ func NewHandler(repository domain.Repository, logger *log.Logger) *Handler {
 // Module mounts the production workspace service over the scenario's primary
 // pool with activity recording disabled.
 func Module(db domain.Database) module.Module {
-	return moduleFromRepository(domain.NewSQLiteRepository(db))
+	return moduleFromRepositoryWithArchives(domain.NewSQLiteRepository(db), domain.NewDeviceStudioShotArchiveStore(db), nil)
 }
 
 // ModuleWithRecorder mounts the service with the activity seam wired. main.go
 // uses this variant; the repository deliberately does not import the activity
 // package.
 func ModuleWithRecorder(db domain.Database, recorder domain.Recorder) module.Module {
-	return moduleFromRepository(domain.NewSQLiteRepository(db).WithRecorder(recorder))
+	return moduleFromRepositoryWithArchives(domain.NewSQLiteRepository(db).WithRecorder(recorder), domain.NewDeviceStudioShotArchiveStore(db), nil)
 }
 
 // ModuleWithRecorderAndAssistant also wires the AI proposal seam. A nil
@@ -63,6 +64,7 @@ func ModuleWithRecorder(db domain.Database, recorder domain.Recorder) module.Mod
 // pretending assistance exists.
 func ModuleWithRecorderAndAssistant(db domain.Database, recorder domain.Recorder, assistant Assistant) module.Module {
 	handler := NewHandler(domain.NewSQLiteRepository(db).WithRecorder(recorder), nil).WithAssistant(assistant)
+	handler.archives = domain.NewDeviceStudioShotArchiveStore(db)
 	return moduleFromHandler(handler)
 }
 
@@ -70,6 +72,7 @@ func ModuleWithRecorderAndAssistant(db domain.Database, recorder domain.Recorder
 // screenshots. Tests can inject a narrow fake without starting BAS.
 func ModuleWithCapture(db domain.Database, recorder domain.Recorder, assistant Assistant, capture WorkspaceStateCaptureClient) module.Module {
 	handler := NewHandler(domain.NewSQLiteRepository(db).WithRecorder(recorder), nil).WithAssistant(assistant)
+	handler.archives = domain.NewDeviceStudioShotArchiveStore(db)
 	handler.capture = capture
 	handler.comparer = NewBASImageToolsCompare()
 	return moduleFromHandler(handler)
@@ -78,6 +81,21 @@ func ModuleWithCapture(db domain.Database, recorder domain.Recorder, assistant A
 // ModuleFromRepository is the injection point for tests and alternate stores.
 func ModuleFromRepository(repository domain.Repository, logger *log.Logger) module.Module {
 	return moduleFromHandler(NewHandler(repository, logger))
+}
+
+func moduleFromRepositoryWithArchives(repository domain.Repository, archives *domain.DeviceStudioShotArchiveStore, logger *log.Logger) module.Module {
+	handler := NewHandler(repository, logger)
+	handler.archives = archives
+	return moduleFromHandler(handler)
+}
+
+// ModuleFromRepositoryWithNativeArchives mounts the separate immutable
+// Device Studio archive owner alongside the workspace API. Tests inject a
+// normal workspace repository and the archive store independently.
+func ModuleFromRepositoryWithNativeArchives(repository domain.Repository, archives *domain.DeviceStudioShotArchiveStore, logger *log.Logger) module.Module {
+	handler := NewHandler(repository, logger)
+	handler.archives = archives
+	return moduleFromHandler(handler)
 }
 
 // ModuleFromRepositoryWithCapture wires the BAS capture owner for composed-state
@@ -109,6 +127,9 @@ func moduleFromHandler(handler *Handler) module.Module {
 		Name: "workspaces",
 		Mount: func(router *mux.Router) {
 			mountAssets(router, handler)
+			if handler.archives != nil {
+				mountDeviceStudioArchives(router, handler)
+			}
 			mountStateCapture(router, handler)
 			mountVisualComparison(router, handler)
 			connectx.RegisterServices(router, connectx.ServiceMount{Path: connectPath, Handler: connectHandler})
@@ -172,12 +193,32 @@ func (h *Handler) CreateWorkspace(ctx context.Context, req *connect.Request[work
 	return connect.NewResponse(&workspacev1.CreateWorkspaceResponse{Workspace: workspace}), nil
 }
 
+func (h *Handler) CreateWorkspaceWithAsset(ctx context.Context, req *connect.Request[workspacev1.CreateWorkspaceWithAssetRequest]) (*connect.Response[workspacev1.CreateWorkspaceWithAssetResponse], error) {
+	if req.Msg.GetWorkspace().GetProvenance() == workspacev1.WorkspaceProvenance_WORKSPACE_PROVENANCE_CURATED {
+		return nil, connect.NewError(connect.CodeInvalidArgument,
+			errors.New("curated workspaces come from the reviewed seed; fork one instead"))
+	}
+	workspace, asset, err := h.repository.CreateWithAsset(ctx, req.Msg)
+	if err != nil {
+		return nil, h.mapError("create workspace with asset", err)
+	}
+	return connect.NewResponse(&workspacev1.CreateWorkspaceWithAssetResponse{Workspace: workspace, Asset: workspaceAssetMessage(asset)}), nil
+}
+
 func (h *Handler) SaveWorkspace(ctx context.Context, req *connect.Request[workspacev1.SaveWorkspaceRequest]) (*connect.Response[workspacev1.SaveWorkspaceResponse], error) {
 	workspace, err := h.repository.Save(ctx, req.Msg)
 	if err != nil {
 		return nil, h.mapError("save workspace", err)
 	}
 	return connect.NewResponse(&workspacev1.SaveWorkspaceResponse{Workspace: workspace}), nil
+}
+
+func (h *Handler) SaveWorkspaceWithAsset(ctx context.Context, req *connect.Request[workspacev1.SaveWorkspaceWithAssetRequest]) (*connect.Response[workspacev1.SaveWorkspaceWithAssetResponse], error) {
+	workspace, asset, err := h.repository.SaveWithAsset(ctx, req.Msg)
+	if err != nil {
+		return nil, h.mapError("save workspace with asset", err)
+	}
+	return connect.NewResponse(&workspacev1.SaveWorkspaceWithAssetResponse{Workspace: workspace, Asset: workspaceAssetMessage(asset)}), nil
 }
 
 func (h *Handler) DeleteWorkspace(ctx context.Context, req *connect.Request[workspacev1.DeleteWorkspaceRequest]) (*connect.Response[workspacev1.DeleteWorkspaceResponse], error) {
@@ -237,6 +278,9 @@ func (h *Handler) mapError(operation string, err error) error {
 	}
 	var conflict *domain.ConflictError
 	if errors.As(err, &conflict) {
+		return connect.NewError(connect.CodeAborted, err)
+	}
+	if errors.Is(err, domain.ErrAssetRightsConflict) {
 		return connect.NewError(connect.CodeAborted, err)
 	}
 	if errors.Is(err, domain.ErrCurated) {
@@ -301,6 +345,17 @@ var connectEndpoints = []module.EndpointDescriptor{
 		Errors:      []module.ErrorDesc{{Status: 400, Code: "invalid_argument", Description: "name is missing, provenance is curated (seed only), or the aggregate fails validation; issues carry paths"}},
 	},
 	{
+		ID:          "workspaces_create_with_asset",
+		Path:        workspaceconnect.WorkspaceServiceCreateWorkspaceWithAssetProcedure,
+		Method:      "POST",
+		Summary:     "Create a workspace and store its first reference image atomically",
+		Description: "Creates the aggregate, revision 1 snapshot and image asset in one SQLite transaction. If either write fails, neither is visible.",
+		Category:    "workspaces",
+		Request:     &module.Schema{Type: "object", Properties: map[string]string{"workspace": "CreateWorkspaceRequest (required)", "asset_name": "string", "asset_mime": "string", "asset_data": "bytes", "asset_fidelity": "string"}},
+		Response:    &module.Schema{Type: "object", Properties: map[string]string{"workspace": "Workspace", "asset": "WorkspaceAsset"}},
+		Errors:      []module.ErrorDesc{{Status: 400, Code: "invalid_argument", Description: "Invalid workspace or image metadata/data"}},
+	},
+	{
 		ID:          "workspaces_save",
 		Path:        workspaceconnect.WorkspaceServiceSaveWorkspaceProcedure,
 		Method:      "POST",
@@ -311,6 +366,21 @@ var connectEndpoints = []module.EndpointDescriptor{
 		Response:    &module.Schema{Type: "object", Properties: map[string]string{"workspace": "Workspace"}},
 		Errors: []module.ErrorDesc{
 			{Status: 400, Code: "invalid_argument", Description: "Missing workspace/base_revision or an aggregate validation issue"},
+			{Status: 404, Code: "not_found", Description: "No workspace with that id"},
+			{Status: 409, Code: "aborted", Description: "base_revision did not match the stored revision"},
+		},
+	},
+	{
+		ID:          "workspaces_save_with_asset",
+		Path:        workspaceconnect.WorkspaceServiceSaveWorkspaceWithAssetProcedure,
+		Method:      "POST",
+		Summary:     "Replace a workspace aggregate and store its reference image atomically",
+		Description: "Applies the optimistic-concurrency workspace save and inserts one workspace image asset in the same SQLite transaction. If either write fails, neither is visible.",
+		Category:    "workspaces",
+		Request:     &module.Schema{Type: "object", Properties: map[string]string{"workspace": "Workspace (required)", "base_revision": "int32 (required)", "actor": "string (recorded on the snapshot)", "asset_name": "string", "asset_mime": "string", "asset_data": "bytes", "asset_fidelity": "string"}},
+		Response:    &module.Schema{Type: "object", Properties: map[string]string{"workspace": "Workspace", "asset": "WorkspaceAsset"}},
+		Errors: []module.ErrorDesc{
+			{Status: 400, Code: "invalid_argument", Description: "Missing workspace/base_revision or invalid image metadata/data"},
 			{Status: 404, Code: "not_found", Description: "No workspace with that id"},
 			{Status: 409, Code: "aborted", Description: "base_revision did not match the stored revision"},
 		},
@@ -378,6 +448,7 @@ var connectEndpoints = []module.EndpointDescriptor{
 	{ID: "workspaces_assets_list", Path: workspaceconnect.WorkspaceServiceListWorkspaceAssetsProcedure, Method: "POST", Summary: "List a workspace's reference assets", Category: "workspaces", Request: &module.Schema{Type: "object", Properties: map[string]string{"workspace_id": "string (required)"}}, Response: &module.Schema{Type: "object", Properties: map[string]string{"assets": "array<WorkspaceAsset>"}}},
 	{ID: "workspaces_assets_list_all", Path: workspaceconnect.WorkspaceServiceListAllWorkspaceAssetsProcedure, Method: "POST", Summary: "List reference assets across workspaces", Category: "workspaces", Response: &module.Schema{Type: "object", Properties: map[string]string{"assets": "array<WorkspaceAsset>"}}},
 	{ID: "workspaces_assets_create", Path: workspaceconnect.WorkspaceServiceCreateWorkspaceAssetProcedure, Method: "POST", Summary: "Upload a workspace reference asset", Category: "workspaces", Request: &module.Schema{Type: "object", Properties: map[string]string{"workspace_id": "string", "name": "string", "mime": "string", "data": "bytes", "fidelity": "string"}}, Response: &module.Schema{Type: "object", Properties: map[string]string{"asset": "WorkspaceAsset"}}},
+	{ID: "workspaces_assets_set_rights", Path: workspaceconnect.WorkspaceServiceSetWorkspaceAssetRightsProcedure, Method: "POST", Summary: "Record per-material rights and attribution", Category: "workspaces", Request: &module.Schema{Type: "object", Properties: map[string]string{"workspace_id": "string", "asset_id": "string", "base_revision": "int32", "actor": "string", "rights": "WorkspaceAssetRights"}}, Response: &module.Schema{Type: "object", Properties: map[string]string{"asset": "WorkspaceAsset"}}},
 	{ID: "workspaces_assets_delete", Path: workspaceconnect.WorkspaceServiceDeleteWorkspaceAssetProcedure, Method: "POST", Summary: "Delete a workspace reference asset", Category: "workspaces", Request: &module.Schema{Type: "object", Properties: map[string]string{"workspace_id": "string", "asset_id": "string"}}, Response: &module.Schema{Type: "object", Properties: map[string]string{"deleted": "bool"}}},
 	{ID: "workspaces_capture_state", Path: workspaceconnect.WorkspaceServiceCaptureWorkspaceStateProcedure, Method: "POST", Summary: "Capture one composed workspace state", Category: "workspaces", Request: &module.Schema{Type: "object", Properties: map[string]string{"workspace_id": "string", "expected_revision": "int32", "page_id": "string", "display_id": "string", "state_id": "string", "attempt_id": "uuid"}}, Response: &module.Schema{Type: "object", Properties: map[string]string{"workspace_revision": "int32", "capture_id": "string", "evidence": "WorkspaceCaptureEvidence"}}},
 	{ID: "workspaces_capture_evidence_get", Path: workspaceconnect.WorkspaceServiceGetWorkspaceStateCaptureProcedure, Method: "POST", Summary: "Read current capture evidence for a state", Category: "workspaces", Request: &module.Schema{Type: "object", Properties: map[string]string{"workspace_id": "string", "state_id": "string"}}, Response: &module.Schema{Type: "object", Properties: map[string]string{"capture_id": "string", "evidence": "WorkspaceCaptureEvidence"}}},

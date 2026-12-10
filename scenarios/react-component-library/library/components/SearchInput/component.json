@@ -23,7 +23,7 @@
   "evictedVersions": [
     "1.2.0"
   ],
-  "latest": "1.2.3",
+  "latest": "1.2.4",
   "libraryId": "react-component-library:SearchInput",
   "tags": [
     "form",

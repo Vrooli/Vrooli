@@ -1,5 +1,9 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import {
+  emitScenarioNavigationIntent,
+  type BridgeScenarioNavigationIntent,
+} from "@vrooli/iframe-bridge";
 import { forkWorkspace } from "../../api/workspaces";
 import type { Workspace } from "../../api/workspaces";
 import type { DesignFrame } from "../design-types";
@@ -8,6 +12,7 @@ import { workspacePath } from "../../routes";
 import { WorkspaceTopBar } from "../studio/WorkspaceTopBar";
 import type { LoadedWorkspaceStudio } from "./workspaceStudioPageTypes";
 import type { WorkspaceStudioPageActionSet } from "./workspaceStudioPageActions";
+import type { WorkspaceHandoffStatus } from "./workspaceHandoffStatus";
 
 interface WorkspaceStudioPageHeaderProps {
   studio: LoadedWorkspaceStudio;
@@ -19,6 +24,8 @@ interface WorkspaceStudioPageHeaderProps {
   updateURL: (next: Record<string, string | undefined>) => void;
   onPresent: () => void;
   flash: (message: string) => void;
+  returnIntent: BridgeScenarioNavigationIntent | null;
+  handoffSource: { regionId: string; receiverRevision: number; status: WorkspaceHandoffStatus } | null;
 }
 
 export function WorkspaceStudioPageHeader({
@@ -31,6 +38,8 @@ export function WorkspaceStudioPageHeader({
   updateURL,
   onPresent,
   flash,
+  returnIntent,
+  handoffSource,
 }: WorkspaceStudioPageHeaderProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -71,6 +80,34 @@ export function WorkspaceStudioPageHeader({
         onShare={actions.share}
         readOnly={studio.readOnly}
       />
+
+      {returnIntent && typeof window !== "undefined" && window.parent !== window ? (
+        <div className="studio-template-bar" data-testid="scenario-return-handoff">
+          <span>Scenario receiver handoff</span>
+          <button
+            type="button"
+            className="wb-btn ghost sm"
+            onClick={() => {
+              emitScenarioNavigationIntent(returnIntent);
+            }}
+          >
+            Return to {returnIntent.scenarioId}
+          </button>
+        </div>
+      ) : null}
+
+      {handoffSource ? (
+        <div className="studio-template-bar" data-testid="scenario-source-context">
+          <span>Planner receiver · {handoffSource.regionId}</span>
+          <span>
+            {handoffSource.status === "aligned"
+              ? `Planner uses workspace revision ${workspace.revision}.`
+              : handoffSource.status === "workspace-ahead"
+                ? `Workspace revision ${workspace.revision} is newer than Planner revision ${handoffSource.receiverRevision}; preview before updating the receiver.`
+                : `Planner revision ${handoffSource.receiverRevision} is newer than this workspace; reconcile the source lineage before updating.`}
+          </span>
+        </div>
+      ) : null}
 
       {workspace.tags.includes("ex9-capture") ? (
         <div

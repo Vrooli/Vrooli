@@ -12,9 +12,9 @@
     }
   ],
   "displayName": "OverlayActionBar",
-  "draft": "",
+  "draft": "1.0.6-draft.1",
   "evictedVersions": [],
-  "latest": "1.0.4",
+  "latest": "1.0.5",
   "libraryId": "react-component-library:OverlayActionBar",
   "tags": [
     "overlay",

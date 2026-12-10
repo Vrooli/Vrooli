@@ -1,5 +1,5 @@
 import { AppShell as LibraryAppShell } from "@vrooli/react-component-library/AppShell/2";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { ShellUtility } from "../components/ShellUtility";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
@@ -26,9 +26,6 @@ export function AppShell() {
         mobile: MOBILE_KEYS.has(key), testId: selectors.layout.navLink({ key }),
       }))}
       utility={<ShellUtility />}
-      renderLink={(item, { href, children, ...props }) => (
-        <NavLink to={href} end={item.id === "brand" || NAV_ITEMS.find(entry => entry.key === item.id)?.end} {...props}>{children}</NavLink>
-      )}
       onNavigate={item => navigate(item.href)}
       navigationLabel={t(strings.layout.sidebarLabel)}
       mobileNavigationLabel={t(strings.layout.bottomNavLabel)}

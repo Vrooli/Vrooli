@@ -184,39 +184,38 @@ func (h *handler) CheckAsset(ctx context.Context, req *connect.Request[catalogv1
 	// draft under migration is judged on its own files and not on the immutable
 	// release beside it. The edit profile also pins an unspecified version to the
 	// latest release; the publish profile leaves an unspecified version unpinned.
-	if version := strings.TrimSpace(req.Msg.GetVersion()); version != "" {
-		ctx = context.WithValue(ctx, assetCheckVersionContextKey{}, version)
-	} else if profile == assetCheckProfileEdit && (h.assets != nil || h.checkAsset != nil) {
+	gateVersion := strings.TrimSpace(req.Msg.GetVersion())
+	if gateVersion == "" && profile == assetCheckProfileEdit && (h.assets != nil || h.checkAsset != nil) {
 		if component, resolveErr := h.resolveCheckAsset(ctx, assetID); resolveErr == nil && component.LatestVersion != "" {
-			ctx = context.WithValue(ctx, assetCheckVersionContextKey{}, component.LatestVersion)
+			gateVersion = component.LatestVersion
 		}
 	}
+	if gateVersion != "" {
+		ctx = context.WithValue(ctx, assetCheckVersionContextKey{}, gateVersion)
+	}
 	cacheKey := ""
-	if h.assets != nil {
+	// An unpinned check can read sibling versions. The latest release's source
+	// revision cannot identify those inputs or a version-pinned verdict.
+	if h.assets != nil && gateVersion != "" {
 		if component, resolveErr := h.resolveCheckAsset(ctx, assetID); resolveErr == nil {
-			version := textutil.FirstNonBlank(req.Msg.GetVersion(), component.LatestVersion)
-			if revision, revisionErr := catalogcoverage.CurrentRevisionForVersion(h.repoRoot, component.LibraryID, version); revisionErr == nil {
-				cacheKey = component.LibraryID + "@" + version + "#" + revision + "#profile=" + profile
+			if revision, revisionErr := catalogcoverage.CurrentRevisionForVersion(h.repoRoot, component.LibraryID, gateVersion); revisionErr == nil {
+				cacheKey = component.LibraryID + "@" + gateVersion + "#" + revision + "#profile=" + profile
 				h.checkMu.RLock()
 				cached := h.checkCache[cacheKey]
 				h.checkMu.RUnlock()
 				// The preflight reads files outside the version's revision (the
 				// experience contract, the dependency closure), so a cached
 				// PUBLISHABLE is trusted only while the preflight still accepts.
-				if cached != nil && cached.GetVerdict() != "STALE_TESTS" && h.cachedCheckStillHolds(ctx, cached, component, version) {
+				if cached != nil && cached.GetVerdict() != "STALE_TESTS" && h.cachedCheckStillHolds(ctx, cached, component, gateVersion) {
 					return connect.NewResponse(proto.Clone(cached).(*catalogv1.CheckAssetResponse)), nil
 				}
 			}
 		}
 	}
 	started := time.Now()
-	stages := make([]*catalogv1.AssetCheckStage, 0, 4)
-	var response *catalogv1.CheckAssetResponse
+	response := &catalogv1.CheckAssetResponse{AssetId: assetID, Profile: profile, GateVersion: gateVersion}
 	addStage := func(name, status, detail string, since time.Time) {
-		stages = append(stages, &catalogv1.AssetCheckStage{Name: name, Status: status, Seconds: time.Since(since).Seconds(), Detail: detail})
-		if response != nil {
-			response.Stages = stages
-		}
+		response.Stages = append(response.Stages, &catalogv1.AssetCheckStage{Name: name, Status: status, Seconds: time.Since(since).Seconds(), Detail: detail})
 	}
 	buildStart := time.Now()
 	// Read checks only verify generated output. Repair belongs to the separately
@@ -233,7 +232,8 @@ func (h *handler) CheckAsset(ctx context.Context, req *connect.Request[catalogv1
 	}
 	if _, checkErr := h.buildCheckCatalog(generatorOptions); checkErr != nil {
 		addStage("generator", "stale", checkErr.Error(), buildStart)
-		return connect.NewResponse(&catalogv1.CheckAssetResponse{AssetId: assetID, Verdict: "STALE_CATALOG", Stages: stages}), nil
+		response.Verdict = "STALE_CATALOG"
+		return connect.NewResponse(response), nil
 	}
 	addStage("generator", "passed", "catalog build and check passed", buildStart)
 
@@ -241,7 +241,8 @@ func (h *handler) CheckAsset(ctx context.Context, req *connect.Request[catalogv1
 	gateResp, err := h.runCheckGate(ctx, "all", assetID)
 	if err != nil {
 		addStage("gates", "fault", err.Error(), gateStart)
-		return connect.NewResponse(&catalogv1.CheckAssetResponse{AssetId: assetID, Verdict: "FAULT", Stages: stages}), nil
+		response.Verdict = "FAULT"
+		return connect.NewResponse(response), nil
 	}
 	findings := append([]*catalogv1.GateFinding(nil), gateResp.Msg.Findings...)
 	findings = append(findings, gateResp.Msg.RunnerErrors...)
@@ -257,7 +258,7 @@ func (h *handler) CheckAsset(ctx context.Context, req *connect.Request[catalogv1
 	}
 	addStage("gates", gateStatus, fmt.Sprintf("%d finding(s), %d blocking", len(findings), blocking), gateStart)
 
-	response = &catalogv1.CheckAssetResponse{AssetId: assetID, Findings: findings, Stages: stages}
+	response.Findings = findings
 	if (h.testService == nil || h.assets == nil) && h.checkTest == nil {
 		if blocking > 0 {
 			addStage("tests", "skipped", "gate findings block the asset; component tests were not run", started)
@@ -298,6 +299,10 @@ func (h *handler) CheckAsset(ctx context.Context, req *connect.Request[catalogv1
 		return connect.NewResponse(response), nil
 	}
 	requestedVersion := textutil.FirstNonBlank(req.Msg.GetVersion(), component.LatestVersion)
+	if gateVersion != "" {
+		requestedVersion = gateVersion
+	}
+	response.ResolvedVersion = requestedVersion
 	// PUBLISHABLE means draft-publish will accept the version. The publish
 	// preflight is the code that decides that, so it runs here as itself, not as
 	// a copy of its rules, and its refusals block the verdict. It is the last
@@ -411,8 +416,8 @@ func (h *handler) CheckAsset(ctx context.Context, req *connect.Request[catalogv1
 		findings = filtered
 		blocking -= removedBlocking
 		response.Findings = findings
-		if len(stages) > 1 {
-			gateStage := stages[1]
+		if len(response.Stages) > 1 {
+			gateStage := response.Stages[1]
 			gateStage.Status = map[bool]string{true: "blocked", false: "passed"}[blocking > 0]
 			gateStage.Detail = fmt.Sprintf("%d finding(s), %d blocking", len(findings), blocking)
 		}

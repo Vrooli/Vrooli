@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { createRef, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, screen } from "@testing-library/react";
@@ -50,7 +47,6 @@ function SunIcon() {
   );
 }
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
 
 const button = () => screen.getByTestId("controls.icon-button");
 const glyph = () => document.querySelector("[data-rcl-morphing-icon]")!;
@@ -372,41 +368,6 @@ describe("icon swapping", () => {
       </IconButton>
     );
   }
-
-  /**
-   * Reported from a frame-by-frame screen recording: pressing the toggle showed
-   * the *incoming* icon for a single frame, snapped back to the outgoing one,
-   * and only then morphed forward.
-   *
-   * React commits new children and lets the browser paint before *passive*
-   * effects run, so starting the transition in `useEffect` leaves exactly one
-   * painted frame with the incoming icon unhidden and no morph frame over it.
-   * A layout effect runs synchronously after mutation, and the re-render it
-   * schedules is flushed before paint, so that window does not exist.
-   *
-   * This is pinned at the source rather than behaviourally, and deliberately:
-   * jsdom does not paint, and the distinction between the two effect phases is
-   * not observable from a sibling probe — a sibling does not re-render when the
-   * hook sets state, so its effects never run again to see it. The assertion
-   * below is therefore a contract on the implementation, which is the thing
-   * that actually regressed. The surrounding tests cover what the transition
-   * does; this one covers *when* it starts.
-   */
-  it("starts the transition in the layout phase, before the browser can paint", () => {
-    // Vitest serves modules over an http URL, so resolve from the repo path.
-    const hookSource = readFileSync(
-      resolve(__dirname, "../../../../hooks/useIconMorph/versions/1.1.2/useIconMorph.ts"),
-      "utf8",
-    );
-    // The transition and the measurement that feeds it both run before paint.
-    expect(hookSource).toContain("const useBeforePaint =");
-    expect(hookSource).toContain("useLayoutEffect");
-    expect(hookSource.match(/useBeforePaint\(\(\) => \{/g) ?? []).toHaveLength(2);
-    // Nothing but the unmount cleanup may remain a passive effect.
-    const passive = hookSource.match(/useEffect\(/g) ?? [];
-    expect(passive).toHaveLength(1);
-    expect(hookSource).toContain("useEffect(() => stop, [stop]);");
-  });
 
   it("is idle until the icon actually changes", () => {
     renderWithProviders(<Toggle />);

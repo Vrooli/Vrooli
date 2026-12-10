@@ -95,6 +95,14 @@ const registry = createSelectorRegistry(literalSelectors, dynamicSelectorDefinit
 	require.NoError(t, json.Unmarshal(files.bytes["money-ledger::ui/package.json"], &manifest))
 	dependencies := manifest["dependencies"].(map[string]any)
 	require.Equal(t, "file:../../../packages/react-component-library", dependencies["@vrooli/react-component-library"])
+
+	customFormatting := []byte(`{"name":"money-ledger-ui", "dependencies": {"@vrooli/react-component-library":"file:../../../packages/react-component-library","@vrooli/ui-selectors":"file:../../../packages/ui-selectors","react":"18.3.1"}}`)
+	files.bytes["money-ledger::ui/package.json"] = customFormatting
+	retry, err := svc.Link(context.Background(), adoptions.LinkInput{ComponentID: "cmp-button", Scenario: "money-ledger"})
+	require.NoError(t, err)
+	require.Equal(t, result.Adoption.ID, retry.Adoption.ID)
+	require.NotContains(t, retry.UpdatedFiles, "ui/package.json")
+	require.Equal(t, customFormatting, files.bytes["money-ledger::ui/package.json"])
 }
 
 func TestEjectRequiresReason(t *testing.T) {

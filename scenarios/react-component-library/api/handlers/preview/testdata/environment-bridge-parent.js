@@ -35,6 +35,8 @@ for (const step of steps) {
     applied: applied.environment,
     identity: { id: applied.id, story: applied.story, version: applied.version },
     measured: measured.fixtureChecks.environment,
+    schema: measured.fixtureChecks.schema,
+    reading: measured.fixtureChecks.reading,
     clip: measured.fixtureChecks.checks.find((check) => check.id === "clip").verdict,
   });
 }

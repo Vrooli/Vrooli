@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -16,6 +17,7 @@ import (
 	adoptionsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/adoptions"
 	adoptionsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/adoptions/adoptions_v1connect"
 
+	"github.com/vrooli/api-core/uimanifest"
 	"github.com/vrooli/cli-core/cliapp"
 )
 
@@ -30,64 +32,158 @@ var durableFiles = []struct{ key, fallback string }{
 	{"appEntry", "ui/src/main.tsx"},
 }
 
-// resolveDurableFiles reads the scenario's template manifest (and any
-// .vrooli/ui-manifest.json overlay) so the check inspects the paths the
-// template actually declares. Every failure to read falls back to the default
+// resolveDurableFiles uses the canonical parsed manifest so the check inspects
+// declared paths. Missing or invalid manifest data falls back to the default
 // layout: the obligations report should say "missing", not "unresolvable".
-func resolveDurableFiles(root, scenario string) map[string]string {
+func resolveDurableFiles(manifest uimanifest.Manifest) map[string]string {
 	resolved := make(map[string]string, len(durableFiles))
 	for _, file := range durableFiles {
-		resolved[file.key] = file.fallback
-	}
-	var service struct {
-		Generation struct {
-			Template struct {
-				ID string `json:"id"`
-			} `json:"template"`
-		} `json:"generation"`
-	}
-	if raw, err := os.ReadFile(filepath.Join(root, "scenarios", scenario, ".vrooli", "service.json")); err != nil || json.Unmarshal(raw, &service) != nil || service.Generation.Template.ID == "" {
-		return resolved
-	}
-	type fileDecl struct {
-		Path          string `json:"path"`
-		DefaultLocale string `json:"defaultLocale"`
-	}
-	var declared struct {
-		Files map[string]fileDecl `json:"files"`
-	}
-	for _, manifestPath := range []string{
-		filepath.Join(root, "templates", "scenarios", service.Generation.Template.ID, "ui", "manifest.json"),
-		filepath.Join(root, "scenarios", scenario, ".vrooli", "ui-manifest.json"),
-	} {
-		raw, err := os.ReadFile(manifestPath)
-		if err != nil {
-			continue
-		}
-		var overlay struct {
-			Files map[string]fileDecl `json:"files"`
-		}
-		if json.Unmarshal(raw, &overlay) != nil {
-			continue
-		}
-		if declared.Files == nil {
-			declared.Files = map[string]fileDecl{}
-		}
-		for key, value := range overlay.Files {
-			declared.Files[key] = value
-		}
-	}
-	for key, decl := range declared.Files {
-		if _, wanted := resolved[key]; !wanted || strings.TrimSpace(decl.Path) == "" {
-			continue
-		}
-		locale := decl.DefaultLocale
-		if locale == "" {
-			locale = "en"
-		}
-		resolved[key] = filepath.FromSlash(strings.ReplaceAll(decl.Path, "{locale}", locale))
+		resolved[file.key] = filepath.FromSlash(manifest.ResolveLocaleFile(file.key, "", file.fallback))
 	}
 	return resolved
+}
+
+type shellDeclaration = uimanifest.ShellDeclaration
+
+func shellImportSubpaths(entry string, shell shellDeclaration) []string {
+	data, err := os.ReadFile(entry)
+	if err != nil || shell.Asset == "" || shell.Export == "" {
+		return nil
+	}
+	body := stripTypeScriptComments(string(data))
+	pattern := regexp.MustCompile(`(?ms)^\s*import\s*\{([^}]*)\}\s*from\s*["']@vrooli/react-component-library/(` + regexp.QuoteMeta(shell.Asset) + `/[^"']+)["']\s*;?`)
+	var subpaths []string
+	for _, match := range pattern.FindAllStringSubmatch(body, -1) {
+		for _, named := range strings.Split(match[1], ",") {
+			parts := strings.Fields(strings.TrimSpace(named))
+			if len(parts) == 0 || parts[0] == "type" {
+				continue
+			}
+			imported, local := parts[0], parts[0]
+			if len(parts) == 3 && parts[1] == "as" {
+				local = parts[2]
+			}
+			if imported != shell.Asset {
+				continue
+			}
+			if len(regexp.MustCompile(`\b`+regexp.QuoteMeta(local)+`\b`).FindAllStringIndex(body, -1)) < 2 {
+				continue
+			}
+			export := regexp.MustCompile(`(?m)^\s*export\s+(?:default\s+)?(?:function|const|class)\s+` + regexp.QuoteMeta(shell.Export) + `\b`)
+			if export.MatchString(body) {
+				subpaths = append(subpaths, match[2])
+				break
+			}
+		}
+	}
+	return subpaths
+}
+
+func stripTypeScriptComments(source string) string {
+	var out strings.Builder
+	var quote byte
+	lineComment, blockComment := false, false
+	for i := 0; i < len(source); i++ {
+		c, next := source[i], byte(0)
+		if i+1 < len(source) {
+			next = source[i+1]
+		}
+		if lineComment {
+			if c == '\n' {
+				lineComment = false
+				out.WriteByte(c)
+			} else {
+				out.WriteByte(' ')
+			}
+			continue
+		}
+		if blockComment {
+			if c == '*' && next == '/' {
+				blockComment = false
+				out.WriteString("  ")
+				i++
+			} else if c == '\n' {
+				out.WriteByte(c)
+			} else {
+				out.WriteByte(' ')
+			}
+			continue
+		}
+		if quote != 0 {
+			out.WriteByte(c)
+			if c == '\\' && i+1 < len(source) {
+				i++
+				out.WriteByte(source[i])
+				continue
+			}
+			if c == quote {
+				quote = 0
+			}
+			continue
+		}
+		if c == '/' && next == '/' {
+			lineComment = true
+			out.WriteString("  ")
+			i++
+			continue
+		}
+		if c == '/' && next == '*' {
+			blockComment = true
+			out.WriteString("  ")
+			i++
+			continue
+		}
+		if c == '\'' || c == '"' || c == '`' {
+			quote = c
+		}
+		out.WriteByte(c)
+	}
+	return out.String()
+}
+
+func adoptionMatchesShell(adoptedPath string, shell shellDeclaration) bool {
+	if shell.Asset == "" {
+		return false
+	}
+	adopted := strings.TrimPrefix(filepath.ToSlash(adoptedPath), "./")
+	return adopted == shell.Asset || strings.HasPrefix(adopted, shell.Asset+"/")
+}
+
+func shellEntryPath(scenarioRoot, entry string) (string, bool) {
+	entry = filepath.Clean(filepath.FromSlash(strings.TrimSpace(entry)))
+	if entry == "." || filepath.IsAbs(entry) || entry == ".." || strings.HasPrefix(entry, ".."+string(filepath.Separator)) {
+		return "", false
+	}
+	return filepath.Join(scenarioRoot, entry), true
+}
+
+func shellEvidenceStatus(scenarioRoot string, shell shellDeclaration, adoptedPaths []string) string {
+	if shell.Asset == "" || shell.Export == "" {
+		return "declaration_unavailable"
+	}
+	entry, safe := shellEntryPath(scenarioRoot, shell.Entry)
+	if !safe {
+		return "invalid_entry_path"
+	}
+	imports := shellImportSubpaths(entry, shell)
+	if len(imports) == 0 {
+		return "entry_import_unverified"
+	}
+	recorded := false
+	for _, path := range adoptedPaths {
+		if adoptionMatchesShell(path, shell) {
+			recorded = true
+			for _, imported := range imports {
+				if strings.TrimPrefix(filepath.ToSlash(path), "./") == imported {
+					return "verified"
+				}
+			}
+		}
+	}
+	if recorded {
+		return "adoption_subpath_mismatch"
+	}
+	return "adoption_record_missing"
 }
 
 func (h *handlers) obligations(ctx cliapp.RunContext) error {
@@ -97,18 +193,25 @@ func (h *handlers) obligations(ctx cliapp.RunContext) error {
 		return err
 	}
 	base := filepath.Join(root, "scenarios", scenario)
-	files := resolveDurableFiles(root, scenario)
+	manifest, manifestErr := uimanifest.LoadAt(base)
+	if manifestErr != nil {
+		manifest = uimanifest.Manifest{}
+	}
+	files := resolveDurableFiles(manifest)
+	shell := manifest.Shell
 	present := func(key string) bool {
 		_, statErr := os.Stat(filepath.Join(base, files[key]))
 		return statErr == nil
 	}
 	adoptionRecord, componentImport := false, false
+	var adoptedPaths []string
 	adoptions, listErr := h.client.ListAdoptions(context.Background(), connect.NewRequest(&adoptionsv1.ListAdoptionsRequest{Scenario: scenario}))
 	if listErr != nil {
 		return cliapp.WrapAPIError("list adoption obligations", listErr, nil)
 	}
 	for _, adoption := range adoptions.Msg.GetAdoptions() {
 		adoptionRecord = true
+		adoptedPaths = append(adoptedPaths, adoption.GetAdoptedPath())
 		if adoption.GetAdoptedPath() == "" {
 			continue
 		}
@@ -124,6 +227,7 @@ func (h *handlers) obligations(ctx cliapp.RunContext) error {
 	if data, readErr := os.ReadFile(filepath.Join(base, "ui", "package.json")); readErr == nil {
 		packageDeclared = strings.Contains(string(data), "@vrooli/react-component-library")
 	}
+	shellStatus := shellEvidenceStatus(base, shell, adoptedPaths)
 	result := map[string]any{
 		"scenario":         scenario,
 		"files":            files,
@@ -133,11 +237,13 @@ func (h *handlers) obligations(ctx cliapp.RunContext) error {
 		"adoption_record":  adoptionRecord,
 		"package":          packageDeclared,
 		"component_import": componentImport,
+		"shell":            shellStatus == "verified",
+		"shell_status":     shellStatus,
 	}
 	if ctx.JSON() {
 		return json.NewEncoder(os.Stdout).Encode(result)
 	}
-	return ctx.RenderList(cliapp.ListReport{Summary: []string{fmt.Sprintf("Obligation report for %s", scenario)}, ResultsHeading: "Adoption obligations", Results: []string{fmt.Sprintf("tokens=%t locale-bridge=%t selector=%t adoption-record=%t package=%t component-import=%t", result["token"], result["locale_bridge"], result["selector"], result["adoption_record"], result["package"], result["component_import"])}})
+	return ctx.RenderList(cliapp.ListReport{Summary: []string{fmt.Sprintf("Obligation report for %s", scenario)}, ResultsHeading: "Adoption obligations", Results: []string{fmt.Sprintf("tokens=%t locale-bridge=%t selector=%t adoption-record=%t package=%t component-import=%t shell=%t (%s)", result["token"], result["locale_bridge"], result["selector"], result["adoption_record"], result["package"], result["component_import"], result["shell"], shellStatus)}})
 }
 
 // stringsProviderWired reports whether the app entry hosts the

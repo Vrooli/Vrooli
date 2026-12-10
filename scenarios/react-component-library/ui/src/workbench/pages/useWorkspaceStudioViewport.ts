@@ -12,7 +12,7 @@ export function useWorkspaceStudioViewport(
     typeof window === "undefined" ? 1440 : window.innerWidth,
   );
   const canvasRef = useRef<HTMLDivElement>(null);
-  const canvasWidth = useElementWidth(canvasRef);
+  const canvasWidth = useElementWidth(canvasRef, Boolean(frame));
   const narrow = canvasWidth > 0 && canvasWidth < 420;
   const fitScale =
     canvasWidth > 0

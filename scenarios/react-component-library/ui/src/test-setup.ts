@@ -26,7 +26,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterEach, beforeEach, vi } from "vitest";
 import { i18n } from "./i18n";
-import { configureTestProviders } from "@vrooli/api-base/testing";
+import { configureTestProviders, installJsdomTestEnvironment } from "@vrooli/api-base/testing";
 import { ThemeProvider } from "./components/theme/ThemeProvider";
 import { createElement } from "react";
 import {
@@ -35,60 +35,7 @@ import {
   resetExpectedConsoleOutput,
 } from "./test-console-policy";
 
-// jsdom does not implement matchMedia, while the released overlay core uses it
-// to read reduced-motion preference during render. Install a neutral browser
-// contract once; tests that exercise breakpoint changes replace it locally.
-if (typeof window.matchMedia !== "function") {
-  Object.defineProperty(window, "matchMedia", {
-    configurable: true,
-    writable: true,
-    value: (query: string): MediaQueryList => ({
-      matches: false,
-      media: query,
-      onchange: null,
-      addEventListener: () => undefined,
-      removeEventListener: () => undefined,
-      addListener: () => undefined,
-      removeListener: () => undefined,
-      dispatchEvent: () => false,
-    }),
-  });
-}
-
-// jsdom omits ResizeObserver, which the studio canvas and element-width hook
-// need to mount. A neutral observer never fires; layout assertions in tests
-// read the DOM directly.
-if (typeof globalThis.ResizeObserver !== "function") {
-  class TestResizeObserver {
-    observe() {}
-    unobserve() {}
-    disconnect() {}
-  }
-  Object.defineProperty(globalThis, "ResizeObserver", {
-    configurable: true,
-    writable: true,
-    value: TestResizeObserver,
-  });
-}
-
-// useScrollLock restores the captured offset on teardown. jsdom deliberately
-// omits scrolling, so provide the browser seam without mutating layout state.
-Object.defineProperty(window, "scrollTo", {
-  configurable: true,
-  writable: true,
-  value: () => undefined,
-});
-
-// jsdom has no layout, so it omits scrollIntoView. Skip links and focus
-// management call it as a fire-and-forget seam; assertions read focus and the
-// DOM, never the scroll position.
-if (typeof Element.prototype.scrollIntoView !== "function") {
-  Object.defineProperty(Element.prototype, "scrollIntoView", {
-    configurable: true,
-    writable: true,
-    value: () => undefined,
-  });
-}
+installJsdomTestEnvironment();
 
 configureTestProviders((children) => createElement(ThemeProvider, null, children));
 

@@ -144,6 +144,180 @@ describe("parseHtml element mapping", () => {
     expect(button.props).toMatchObject({ text: "Send", variant: "secondary" });
   });
 
+  it("preserves in-page links only when their destination maps to visible content", () => {
+    const parsed = parseHtml(
+      '<a href="#details">Skip to details</a><section id="details"><h2>Details</h2></section><a href="https://example.test/next">Next page</a>',
+    );
+    const spec = parsed.regionSpec(null);
+    const links = nodesOfType(spec, "text").filter((layer) => layer.props.tone === "accent");
+    const destination = nodesOfType(spec, "stack").find((layer) => layer.props.domId);
+
+    expect(links[0]?.props.href).toBe(`#${destination?.props.domId}`);
+    expect(destination?.props.domId).toMatch(/^html-import-target-/);
+    expect(links[1]?.props.href).toBeUndefined();
+    expect(parsed.warnings).toContain(
+      "1 source link was left reference-only; only mapped in-page links and same-origin workspace routes are supported.",
+    );
+  });
+
+  it("maps same-origin absolute and root-relative links to workspace routes", () => {
+    const parsed = parseHtml(
+      '<a href="https://example.test/settings?tab=profile">Settings</a><a href="/billing">Billing</a><a href="https://other.test/away">Off site</a>',
+      "capture.html",
+      [],
+      "https://example.test/campaign/home",
+    );
+    const links = nodesOfType(parsed.regionSpec(null), "text").filter(
+      (layer) => layer.props.tone === "accent",
+    );
+
+    expect(links.map((link) => link.props.href)).toEqual([
+      "/settings?tab=profile",
+      "/billing",
+      undefined,
+    ]);
+    expect(parsed.warnings).toContain(
+      "1 source link was left reference-only; only mapped in-page links and same-origin workspace routes are supported.",
+    );
+  });
+
+  it("leaves dangling and script-scheme links without a destination", () => {
+    const parsed = parseHtml(
+      '<a href="#missing">Missing</a><a href="javascript:alert(1)">Unsafe</a>',
+    );
+    const links = nodesOfType(parsed.regionSpec(null), "text").filter(
+      (layer) => layer.props.tone === "accent",
+    );
+
+    expect(links.map((layer) => layer.props.href)).toEqual([undefined, undefined]);
+    expect(parsed.warnings).toContain(
+      "2 source links were left reference-only; only mapped in-page links and same-origin workspace routes are supported.",
+    );
+  });
+
+  it("imports safe text-like inputs without copying source values or names", () => {
+    const parsed = parseHtml(
+      '<label for="email">Work email</label><input id="email" name="account" type="email" placeholder="name@example.test" value="private@example.test" required><input type="password" value="secret">',
+    );
+    const spec = parsed.regionSpec(null);
+    const fields = nodesOfType(spec, "input");
+
+    expect(fields).toHaveLength(1);
+    expect(fields[0]?.props).toMatchObject({
+      type: "email",
+      ariaLabel: "Work email",
+      placeholder: "name@example.test",
+      required: true,
+    });
+    expect(fields[0]?.props).not.toHaveProperty("name");
+    expect(fields[0]?.props).not.toHaveProperty("value");
+    expect(JSON.stringify(spec)).not.toContain("private@example.test");
+    expect(JSON.stringify(spec)).not.toContain("secret");
+    const sourcePreview = parsed.sourcePreview(null);
+    expect(sourcePreview).not.toContain("private@example.test");
+    expect(sourcePreview).not.toContain("secret");
+    expect(parsed.warnings).toContain(
+      "1 source control remains reference-only; text-like inputs, textareas, single-choice selects, checkboxes, radio groups, and declared pressed toggles work locally in preview.",
+    );
+  });
+
+  it("imports textarea labels and constraints without copying prefilled text", () => {
+    const parsed = parseHtml(
+      '<label for="message">Message</label><textarea id="message" name="private_message" placeholder="Write a note" rows="6" required>private note</textarea>',
+    );
+    const spec = parsed.regionSpec(null);
+    const field = nodesOfType(spec, "input")[0];
+
+    expect(field?.props).toMatchObject({
+      type: "textarea",
+      ariaLabel: "Message",
+      placeholder: "Write a note",
+      rows: 6,
+      required: true,
+    });
+    expect(field?.props).not.toHaveProperty("name");
+    expect(field?.props).not.toHaveProperty("value");
+    expect(JSON.stringify(spec)).not.toContain("private note");
+    expect(parsed.sourcePreview(null)).not.toContain("private note");
+    expect(parsed.warnings).toEqual([]);
+  });
+
+  it("imports single-select options with receiver-local values and no captured selection", () => {
+    const parsed = parseHtml(
+      '<label for="country">Country</label><select id="country" name="billing_country" required><option value="">Choose a country</option><option value="us" selected>United States</option><option value="ca" disabled>Canada</option></select>',
+    );
+    const select = nodesOfType(parsed.regionSpec(null), "input")[0];
+    const options = JSON.parse(String(select?.props.optionsJson)) as Array<{
+      value: string;
+      label: string;
+      disabled?: boolean;
+    }>;
+
+    expect(select?.props).toMatchObject({
+      type: "select",
+      ariaLabel: "Country",
+      placeholder: "Choose a country",
+      required: true,
+    });
+    expect(options).toEqual([
+      { value: "option-1", label: "United States", disabled: false },
+      { value: "option-2", label: "Canada", disabled: true },
+    ]);
+    expect(String(select?.props.optionsJson)).not.toContain("billing_country");
+    expect(String(select?.props.optionsJson)).not.toContain('"us"');
+    expect(parsed.warnings).toEqual([]);
+  });
+
+  it("imports checkboxes without copying their captured checked state", () => {
+    const parsed = parseHtml(
+      '<label><input type="checkbox" checked>Accept product updates</label>',
+    );
+    const spec = parsed.regionSpec(null);
+    const checkbox = nodesOfType(spec, "input")[0];
+
+    expect(checkbox?.props).toMatchObject({
+      type: "checkbox",
+      ariaLabel: "Accept product updates",
+    });
+    expect(checkbox?.props).not.toHaveProperty("checked");
+    expect(parsed.sourcePreview(null)).not.toContain("checked");
+    expect(parsed.warnings).toEqual([]);
+  });
+
+  it("rebuilds radio groups with generated identity and no captured selection", () => {
+    const parsed = parseHtml(
+      '<form action="https://example.test/submit"><label><input type="radio" name="plan" value="basic" checked>Basic</label><label><input type="radio" name="plan" value="team">Team</label></form><form><label><input type="radio" name="plan" value="other">Other</label></form>',
+    );
+    const spec = parsed.regionSpec(null);
+    const radios = nodesOfType(spec, "input");
+
+    expect(radios).toHaveLength(3);
+    expect(radios[0]?.props.radioGroup).toBe(radios[1]?.props.radioGroup);
+    expect(radios[2]?.props.radioGroup).not.toBe(radios[0]?.props.radioGroup);
+    expect(new Set(radios.map((radio) => radio.props.radioValue)).size).toBe(3);
+    expect(radios.every((radio) => !("checked" in radio.props))).toBe(true);
+    const sourcePreview = parsed.sourcePreview(null);
+    expect(sourcePreview).not.toContain('name="plan"');
+    expect(sourcePreview).not.toContain('value="basic"');
+    expect(sourcePreview).not.toContain("checked");
+    expect(sourcePreview).not.toContain("https://example.test/submit");
+    expect(sourcePreview).toContain("inert");
+    expect(parsed.warnings).toEqual([]);
+  });
+
+  it("removes fragment behavior whose destination is outside an imported region", () => {
+    const parsed = parseHtml(
+      '<section id="summary"><a href="#details">Read details</a></section><section id="details"><h2>Details</h2></section>',
+    );
+    const selected = parsed.regionSpec(regionFor(parsed, "section"));
+    const link = nodesOfType(selected, "text").find((layer) => layer.props.tone === "accent");
+
+    expect(link?.props.href).toBeUndefined();
+    expect(parsed.warnings).toContain(
+      "Selected-region imports left in-page links outside the selected content reference-only.",
+    );
+  });
+
   it("preserves inherited source text color through RCL text variants", () => {
     const spec = parseHtml(
       '<section style="color:#171c1d"><p>Source-colored copy</p>Plain copy</section>',
@@ -205,7 +379,12 @@ describe("parseHtml element mapping", () => {
     ).regionSpec(null);
     const button = firstOfType(spec, "button");
 
-    expect(button.props).toMatchObject({ text: "", pressed: false, variant: "secondary" });
+    expect(button.props).toMatchObject({
+      text: "",
+      pressed: false,
+      toggle: true,
+      variant: "secondary",
+    });
     expect(texts(button)).toEqual(["Watered"]);
   });
 
@@ -264,9 +443,24 @@ describe("parseHtml element mapping", () => {
     expect(texts(stack)).toEqual(["Nested copy"]);
   });
 
-  it("keeps form content while dropping the form wrapper", () => {
+  it("keeps the form as a layout region without importing submission behavior", () => {
     const spec = parseHtml("<form><p>Name</p><button>Continue</button></form>").regionSpec(null);
-    expect(spec.children?.map((child) => child.type)).toEqual(["text", "button"]);
+    expect(spec.children?.map((child) => child.type)).toEqual(["stack"]);
+    expect(spec.children?.[0]?.children?.map((child) => child.type)).toEqual(["text", "button"]);
+  });
+
+  it("keeps source form appearance inert and strips submission destinations and values", () => {
+    const parsed = parseHtml(
+      '<form action="https://example.test/send" method="post"><input name="account" value="private"><button name="intent" value="delete" formaction="https://example.test/delete">Continue</button></form>',
+    );
+    const sourcePreview = parsed.sourcePreview(null);
+
+    expect(sourcePreview).toMatch(/<form[^>]*inert/);
+    expect(sourcePreview).not.toContain("example.test");
+    expect(sourcePreview).not.toContain('name="account"');
+    expect(sourcePreview).not.toContain('name="intent"');
+    expect(sourcePreview).not.toContain('value="private"');
+    expect(sourcePreview).not.toContain('value="delete"');
   });
 });
 
@@ -293,7 +487,17 @@ describe("parseHtml sanitisation", () => {
     const spec = parseHtml(
       '<p id="hero" class="lead" style="color:red" onclick="steal()" href="javascript:void(0)" data-x="1">Copy</p>',
     ).regionSpec(null);
-    const allowed = new Set(["text", "variant", "tone", "gap", "pad", "h", "label", "css"]);
+    const allowed = new Set([
+      "text",
+      "variant",
+      "tone",
+      "gap",
+      "pad",
+      "h",
+      "label",
+      "css",
+      "domId",
+    ]);
     const seen = new Set<string>();
     walk(spec, (layer) => {
       for (const key of Object.keys(layer.props)) seen.add(key);
@@ -304,6 +508,7 @@ describe("parseHtml sanitisation", () => {
       variant: "body",
       css: '{"color":"red"}',
     });
+    expect(firstOfType(spec, "text").props.domId).toMatch(/^html-import-target-/);
   });
 
   it("drops images and media sources with a warning instead of fetching them", () => {

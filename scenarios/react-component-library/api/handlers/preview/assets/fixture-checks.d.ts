@@ -1,4 +1,5 @@
-export declare const FIXTURE_CHECKS_SCHEMA: "rcl-fixture-checks/v1";
+export declare const FIXTURE_CHECKS_SCHEMA: "rcl-fixture-checks/v2";
+export type FixtureReadingKind = "natural" | "width" | "stress" | "squeeze" | "alias";
 
 export type FixtureCheckVerdict = "pass" | "warn" | "fail" | "na" | "unmeasured";
 /** The mark the preview bundler puts on every host element the subject asset's own source creates. */
@@ -29,6 +30,8 @@ export type FixtureEnvironment = {
 
 export type FixtureChecks = {
   schema: typeof FIXTURE_CHECKS_SCHEMA;
+  /** What this reading measures; width and alias also state their identity in environment. */
+  reading: FixtureReadingKind;
   subject: { width: number; height: number };
   typography: { fontFamily: string; fontSize: string; label: string } | null;
   checks: FixtureCheck[];
@@ -87,7 +90,7 @@ export type Rgba = { r: number; g: number; b: number; a: number };
 /** `layerRoot` is the portal host (`#rcl-layer-root`), measured together with the stage. */
 /** `context.owned` tells the asset's own elements (OWNED_ATTRIBUTE, and what they render) from the story around them and `context.host` names the declared required host element; `context.direct` says the harness mounted the bare component, so no wrapper can exist. */
 export declare function measureStage(stage: Element | null, doc: Document, layerRoot?: Element | null, context?: { owned?: boolean; host?: string | null; direct?: boolean } | null): StageFacts;
-export declare function buildFixtureChecks(facts: StageFacts, story: { rendersNothing?: boolean }, environment?: FixtureEnvironment): FixtureChecks;
+export declare function buildFixtureChecks(facts: StageFacts, story: { rendersNothing?: boolean }, environment?: FixtureEnvironment, reading?: FixtureReadingKind): FixtureChecks;
 export declare const TEXT_SCALES: readonly [1, 1.5, 2];
 export declare function readEnvironment(doc: Document): FixtureEnvironment;
 /** Applies dir, motion and textScale (ignoring invalid values) and returns the environment now in effect. */

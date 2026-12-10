@@ -3,6 +3,7 @@ package sketch
 import (
 	"context"
 	"fmt"
+	"sort"
 	"strings"
 
 	"react-component-library/internal/search"
@@ -31,10 +32,34 @@ type Proposal struct {
 	Template    search.CatalogResult
 }
 
+type ProposalBinder func(context.Context, Document) (Document, []string, error)
+
+func AuthoredRegionIDs(snapshot Snapshot) []string {
+	ids := map[string]bool{}
+	for _, region := range snapshot.Document.Regions {
+		if region.Origin != "template" {
+			ids[region.ID] = true
+		}
+	}
+	for _, region := range snapshot.DeclaredRegions {
+		ids[region.ID] = true
+	}
+	for _, placement := range snapshot.Document.Placements {
+		ids[placement.Region] = true
+	}
+	out := make([]string, 0, len(ids))
+	for id := range ids {
+		out = append(out, id)
+	}
+	sort.Strings(out)
+	return out
+}
+
 // Propose retrieves bounded lexical alternatives. It never invents versions,
-// infers source bindings as facts, or invokes generated code. Executable ports
-// and fixtures remain explicit obligations until validated by the renderer.
-func Propose(ctx context.Context, snapshot Snapshot, intent DesignIntent, limit int, search ImportSearch) ([]Proposal, error) {
+// infers source bindings as facts, or invokes generated code. When the
+// publication owner supplies a binder, only port-compatible alternatives
+// consume the result limit.
+func Propose(ctx context.Context, snapshot Snapshot, intent DesignIntent, limit int, search ImportSearch, bind ProposalBinder) ([]Proposal, error) {
 	if strings.TrimSpace(intent.Intent) == "" || len(intent.Intent) > 8000 {
 		return nil, fmt.Errorf("intent must contain 1 to 8000 characters")
 	}
@@ -88,6 +113,10 @@ func Propose(ctx context.Context, snapshot Snapshot, intent DesignIntent, limit 
 	}
 	var out []Proposal
 	seen := map[string]bool{}
+	authored := map[string]bool{}
+	for _, id := range AuthoredRegionIDs(snapshot) {
+		authored[id] = true
+	}
 	for _, match := range matches {
 		if err := ctx.Err(); err != nil {
 			return nil, err
@@ -113,12 +142,6 @@ func Propose(ctx context.Context, snapshot Snapshot, intent DesignIntent, limit 
 			return nil, err
 		}
 		doc := change.Document
-		authored := map[string]bool{}
-		for _, list := range [][]Region{snapshot.Document.Regions, snapshot.DeclaredRegions} {
-			for _, r := range list {
-				authored[r.ID] = true
-			}
-		}
 		for i, r := range doc.Regions {
 			if !authored[r.ID] {
 				doc.Regions[i].Origin = "template"
@@ -137,6 +160,28 @@ func Propose(ctx context.Context, snapshot Snapshot, intent DesignIntent, limit 
 		}
 		doc.Intent = &intent
 		obligations := []string{"Map semantic regions to validated template ports.", "Supply deterministic data and inert action fixtures for every required region and state."}
+		if bind != nil {
+			configured, outstanding, err := bind(ctx, doc)
+			if err != nil || configured.Render == nil {
+				continue
+			}
+			covered := map[string]bool{}
+			for _, port := range configured.Render.Regions {
+				covered[port.ID] = true
+			}
+			complete := true
+			for id := range authored {
+				if !covered[id] {
+					complete = false
+					break
+				}
+			}
+			if !complete {
+				continue
+			}
+			doc = configured
+			obligations = append(obligations[1:], outstanding...)
+		}
 		if constraints.DesignSource != "" {
 			obligations = append(obligations, "Read and reconcile design source: "+constraints.DesignSource+". This reference is not proof of source conformance.")
 		}

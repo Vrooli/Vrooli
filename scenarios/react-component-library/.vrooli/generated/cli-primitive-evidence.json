@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "react-component-library",
   "generator": "v1.0.0",
-  "manifest_hash": "af01d3701c134a1f16ec50ff5800404be7d7222adf1fc82d7f67ea91606fd795",
+  "manifest_hash": "5a2d442d650ccb81949c1c2a9b7a808c2203d51b67160c4f87ffe75262c285f7",
   "commands": [
     {
       "path": "activity events",
@@ -655,6 +655,22 @@
       "observed_primitive": "proto_mutation"
     },
     {
+      "path": "workspaces export-bundle",
+      "group": "workspaces",
+      "command": "export-bundle",
+      "binding": ".",
+      "declared_primitive": "action",
+      "observed_primitive": "action"
+    },
+    {
+      "path": "workspaces export-region-source",
+      "group": "workspaces",
+      "command": "export-region-source",
+      "binding": ".",
+      "declared_primitive": "action",
+      "observed_primitive": "action"
+    },
+    {
       "path": "workspaces export-seed",
       "group": "workspaces",
       "command": "export-seed",
@@ -679,12 +695,52 @@
       "observed_primitive": "proto_list"
     },
     {
+      "path": "workspaces import-bundle",
+      "group": "workspaces",
+      "command": "import-bundle",
+      "binding": ".",
+      "declared_primitive": "action",
+      "observed_primitive": "action"
+    },
+    {
+      "path": "workspaces import-interchange",
+      "group": "workspaces",
+      "command": "import-interchange",
+      "binding": ".",
+      "declared_primitive": "action",
+      "observed_primitive": "action"
+    },
+    {
+      "path": "workspaces install-region-source",
+      "group": "workspaces",
+      "command": "install-region-source",
+      "binding": ".",
+      "declared_primitive": "action",
+      "observed_primitive": "action"
+    },
+    {
       "path": "workspaces list",
       "group": "workspaces",
       "command": "list",
       "binding": "WorkspaceService.ListWorkspaces",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
+    },
+    {
+      "path": "workspaces list-assets",
+      "group": "workspaces",
+      "command": "list-assets",
+      "binding": "WorkspaceService.ListWorkspaceAssets",
+      "declared_primitive": "proto_list",
+      "observed_primitive": "proto_list"
+    },
+    {
+      "path": "workspaces preview-region-update",
+      "group": "workspaces",
+      "command": "preview-region-update",
+      "binding": ".",
+      "declared_primitive": "action",
+      "observed_primitive": "action"
     },
     {
       "path": "workspaces revisions",
@@ -703,12 +759,44 @@
       "observed_primitive": "proto_mutation"
     },
     {
+      "path": "workspaces set-asset-rights",
+      "group": "workspaces",
+      "command": "set-asset-rights",
+      "binding": "WorkspaceService.SetWorkspaceAssetRights",
+      "declared_primitive": "proto_mutation",
+      "observed_primitive": "proto_mutation"
+    },
+    {
+      "path": "workspaces undo-region-source",
+      "group": "workspaces",
+      "command": "undo-region-source",
+      "binding": ".",
+      "declared_primitive": "action",
+      "observed_primitive": "action"
+    },
+    {
+      "path": "workspaces update-region-source",
+      "group": "workspaces",
+      "command": "update-region-source",
+      "binding": ".",
+      "declared_primitive": "action",
+      "observed_primitive": "action"
+    },
+    {
       "path": "workspaces validate",
       "group": "workspaces",
       "command": "validate",
       "binding": "WorkspaceService.ValidateWorkspace",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
+    },
+    {
+      "path": "workspaces verify-bundle",
+      "group": "workspaces",
+      "command": "verify-bundle",
+      "binding": ".",
+      "declared_primitive": "action",
+      "observed_primitive": "action"
     }
   ]
 }

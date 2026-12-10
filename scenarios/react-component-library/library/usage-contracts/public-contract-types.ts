@@ -41,37 +41,43 @@ type WithPropertyOptionality<Props, Property extends PropertyKey, Value> =
     ? { [Key in Property]?: Value }
     : { [Key in Property]: Value };
 
-type RebindUnknownFirstArg<Value, Item> = NonNullable<Value> extends (
+/** Match the component's declared row, including an object whose generic
+ * payload was erased to unknown. Exact shape matching avoids narrowing a
+ * callback that receives some other object sharing only a subset of fields. */
+type DeclaresItem<Parameter, Declared> = [Parameter] extends [Declared]
+  ? [Declared] extends [Parameter] ? true : false
+  : false;
+
+type RebindItemFirstArg<Value, Declared, Item> = NonNullable<Value> extends (
   ...args: infer Args
 ) => infer Result
   ? Args extends [infer First, ...infer Rest]
-    ? First extends readonly unknown[]
-      ? unknown extends First[number]
-        ? (...args: [Item[], ...Rest]) => Result
+    ? First extends readonly (infer Element)[]
+      ? DeclaresItem<Element, Declared> extends true
+        ? (...args: [First extends unknown[] ? Item[] : readonly Item[], ...Rest]) => Result
         : Value
-      : unknown extends First
+      : DeclaresItem<First, Declared> extends true
         ? (...args: [Item, ...Rest]) => Result
         : Value
     : Value
   : Value;
-type RebindCollectionEntry<Entry, Item> = Entry extends object
-  ? { [Key in keyof Entry]: RebindUnknownFirstArg<Entry[Key], Item> }
+type RebindCollectionEntry<Entry, Declared, Item> = Entry extends object
+  ? { [Key in keyof Entry]: RebindItemFirstArg<Entry[Key], Declared, Item> }
   : Entry;
-type RebindCollectionValue<Value, Item> = Value extends readonly (infer Entry)[]
-  ? Value extends (infer _MutableEntry)[]
-    ? RebindCollectionEntry<Entry, Item>[]
-    : readonly RebindCollectionEntry<Entry, Item>[]
-  : RebindUnknownFirstArg<Value, Item>;
-/** Generic component wrappers can erase a collection item to unknown. For a
- * contract's identity collection, bind callbacks across related collection
- * rows to the inferred item while keeping each declared array shape. */
-type RebindUnknownItemCallbacks<
+type RebindCollectionValue<Value, Declared, Item> = Value extends readonly (infer Entry)[]
+  ? Value extends unknown[]
+    ? RebindCollectionEntry<Entry, Declared, Item>[]
+    : readonly RebindCollectionEntry<Entry, Declared, Item>[]
+  : RebindItemFirstArg<Value, Declared, Item>;
+/** Bind callbacks for the contract's identity collection to the inferred row. */
+type RebindItemCallbacks<
   Props,
   Property extends PropertyKey,
+  Declared,
   Items extends readonly unknown[],
   Enabled extends boolean,
 > = Enabled extends true
-  ? { [Key in keyof Props]: Key extends Property ? Props[Key] : RebindCollectionValue<Props[Key], Items[number]> }
+  ? { [Key in keyof Props]: Key extends Property ? Props[Key] : RebindCollectionValue<Props[Key], Declared, Items[number]> }
   : Props;
 
 /** Adds a version's JSON collection contract to its public component props. */
@@ -83,9 +89,10 @@ export type ContractedComponent<
   RebindCallbacks extends boolean = Kind extends "items" ? true : false,
 > = Component extends (...args: never[]) => infer Result
   ? <const Items extends readonly CollectionItem<PropsOf<Component>, Property>[]>(
-      props: RebindUnknownItemCallbacks<
+      props: RebindItemCallbacks<
         ApplyCollectionContract<PropsOf<Component>, Property, Items, Contract, Kind>,
         Property,
+        CollectionItem<PropsOf<Component>, Property>,
         Items,
         RebindCallbacks
       >,

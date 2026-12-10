@@ -117,6 +117,8 @@ export function InContextStage({
   const [status, setStatus] = useState<FixtureStatus>("loading");
   const [reloadKey, setReloadKey] = useState(0);
   const [scale, setScale] = useState(1);
+  const [consumer, setConsumer] = useState("");
+  const [consumerDraft, setConsumerDraft] = useState("");
   const [paint, setPaint] = useState<FixturePaint | null>(null);
   // The harness's fit verdicts for the specimen as it sits in this slot.
   // undefined = not reported yet; null = reported but unreadable.
@@ -156,7 +158,12 @@ export function InContextStage({
 
   const renderSpec = template.spec;
 
-  const theme = useMemo(() => themeFor(template), [template]);
+  const theme = useMemo(() => {
+    const pageTheme = themeFor(template);
+    return consumer.trim()
+      ? { ...pageTheme, id: `consumer:${consumer.trim()}`, tokens: {} }
+      : pageTheme;
+  }, [consumer, template]);
   // A palette edit changes the tokens but not the spec; the page overlays have
   // to re-read the page when the surface changes, so the tokens are a dep.
   const themeSignature = useMemo(() => `${theme.id}:${JSON.stringify(theme.tokens)}`, [theme]);
@@ -315,6 +322,9 @@ export function InContextStage({
         status={status}
         onReload={() => setReloadKey((value) => value + 1)}
         environment={environment}
+        consumer={consumerDraft}
+        onConsumerChange={setConsumerDraft}
+        onConsumerApply={() => setConsumer(consumerDraft.trim())}
       />
 
       {!dockToBottom ? (
@@ -354,6 +364,7 @@ export function InContextStage({
           story={story}
           version={version}
           template={template}
+          consumer={consumer.trim()}
           renderSpec={renderSpec}
           activeSlotId={chosen.chosen?.slotId}
           dockToBottom={dockToBottom}

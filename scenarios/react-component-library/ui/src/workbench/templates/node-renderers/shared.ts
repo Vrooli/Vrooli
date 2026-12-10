@@ -146,6 +146,7 @@ export interface NodeContext {
   coverageMode: boolean;
   interactive: boolean;
   mode: "canvas" | "preview" | "thumb";
+  domIdPrefix: string;
   sourceView: boolean;
   slotContext?: NodeSlotContext;
   /** The one slot that receives the live component; others show a placeholder. */
@@ -165,6 +166,10 @@ export function nodeAttrs(node: TemplateNode, ctx: NodeContext) {
   return {
     "data-node-id": node.id,
     "data-node-type": node.type,
+    id:
+      typeof props.domId === "string" && props.domId.startsWith("html-import-target-")
+        ? `${ctx.domIdPrefix}-${props.domId}`
+        : undefined,
     role: typeof props.role === "string" ? props.role : undefined,
     "aria-label": typeof props.ariaLabel === "string" ? props.ariaLabel : undefined,
     tabIndex: typeof props.tabIndex === "number" ? props.tabIndex : undefined,

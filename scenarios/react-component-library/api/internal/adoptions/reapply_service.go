@@ -17,7 +17,11 @@ type adoptionPlan struct {
 }
 
 func (s *service) resolveAdoptionClosure(ctx context.Context, root components.Component, version components.ComponentVersion, scenario string, includeSuggestions []string) (components.ClosureReport, error) {
-	if len(root.Dependencies) == 0 {
+	dependencies := root.Dependencies
+	if version.DependencyLockPresent {
+		dependencies = version.Dependencies
+	}
+	if len(dependencies) == 0 {
 		return components.ClosureReport{Assets: []components.ResolvedAsset{{Asset: root, Version: version}}}, nil
 	}
 	reader, ok := any(s.library).(components.DependencyReader)

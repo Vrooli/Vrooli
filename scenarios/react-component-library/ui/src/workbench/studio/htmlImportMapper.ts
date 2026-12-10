@@ -11,7 +11,16 @@ import {
 import { safeSvg, svgDataUrl, type SvgCssRule } from "./htmlImportSvg";
 
 const IMAGE_SELECTOR = "img, picture, video";
-const CONTAINER_TAGS = new Set(["section", "article", "header", "footer", "main", "nav", "div"]);
+const CONTAINER_TAGS = new Set([
+  "section",
+  "article",
+  "header",
+  "footer",
+  "main",
+  "nav",
+  "div",
+  "form",
+]);
 const BLOCK_CONTAINER_TAGS = new Set([
   "section",
   "article",
@@ -25,11 +34,13 @@ const BLOCK_CONTAINER_TAGS = new Set([
   "li",
   "table",
   "tbody",
+  "form",
 ]);
 const LIST_TAGS = new Set(["ul", "ol"]);
 const TABLE_GROUP_TAGS = new Set(["table", "tbody"]);
 const HEADING_DISPLAY = new Set(["h1", "h2"]);
 const HEADING_TITLE = new Set(["h3", "h4", "h5", "h6"]);
+const PREVIEW_INPUT_TYPES = new Set(["email", "number", "search", "tel", "text", "url"]);
 
 interface ScanState {
   elements: number;
@@ -125,9 +136,16 @@ export class HtmlMapper {
   private readonly regionEntries: HtmlRegion[] = [];
   private readonly nodesByRegion = new Map<string, TemplateNode>();
   private readonly contextByRegion = new Map<string, string[]>();
+  private readonly targetDomIds = new Map<string, string>();
+  private readonly domIdsByElement = new WeakMap<Element, string>();
+  private readonly radioGroupNames = new Map<string, string>();
+  private readonly pendingFragmentLinks: Array<{ node: TemplateNode; targetDomId: string }> = [];
   private readonly skippedImages: number;
   private readonly sourceDocument: Document;
   private unsupportedSvgs = 0;
+  private unsupportedLinks = 0;
+  private unsupportedControls = 0;
+  private omittedSelectOptions = 0;
   private svgBytes = 0;
   private styleBytes = 0;
   private stylesTruncated = false;
@@ -142,13 +160,23 @@ export class HtmlMapper {
     private readonly htmlStylesheets: HtmlCssRule[],
     private readonly pseudoStylesheets: HtmlPseudoRule[],
     private readonly sourcePaths: WeakMap<Element, number[]>,
+    private readonly sourceBaseUrl?: URL,
   ) {
     this.sourceDocument = sourceDocument;
     this.skippedImages = this.removeSkippedImages();
+    for (const element of Array.from(this.body.querySelectorAll("[id]"))) {
+      const sourceId = element.getAttribute("id");
+      const path = this.sourcePaths.get(element);
+      if (!sourceId || !path) continue;
+      const domId = `html-import-target-${path.join("-")}`;
+      this.domIdsByElement.set(element, domId);
+      if (!this.targetDomIds.has(sourceId)) this.targetDomIds.set(sourceId, domId);
+    }
   }
 
   map(): { layers: number; regions: HtmlRegion[]; warnings: string[] } {
     this.wholeChildren = this.mapChildren(this.body, 1, 0);
+    this.resolveFragmentLinks();
     this.pageCss();
     // Read descriptive identifiers for the chooser during mapping, then strip
     // all source attributes before the detached document leaves this mapper.
@@ -370,6 +398,21 @@ export class HtmlMapper {
       warnings.push(
         `${this.unsupportedSvgs} SVG artwork item${this.unsupportedSvgs === 1 ? " was" : "s were"} skipped or sanitized because of unsafe content or the ${HTML_LIMITS.svgBytes / 1024} KiB per-item / ${HTML_LIMITS.svgTotalBytes / 1024} KiB total SVG limit.`,
       );
+    if (this.unsupportedLinks > 0) {
+      warnings.push(
+        `${this.unsupportedLinks} source link${this.unsupportedLinks === 1 ? " was" : "s were"} left reference-only; only mapped in-page links and same-origin workspace routes are supported.`,
+      );
+    }
+    if (this.unsupportedControls > 0) {
+      warnings.push(
+        `${this.unsupportedControls} source control${this.unsupportedControls === 1 ? " remains" : "s remain"} reference-only; text-like inputs, textareas, single-choice selects, checkboxes, radio groups, and declared pressed toggles work locally in preview.`,
+      );
+    }
+    if (this.omittedSelectOptions > 0) {
+      warnings.push(
+        `${this.omittedSelectOptions} select option${this.omittedSelectOptions === 1 ? " was" : "s were"} omitted at the ${HTML_LIMITS.elements}-option import cap.`,
+      );
+    }
     if (this.state.truncatedElements) {
       warnings.push(
         `Only the first ${HTML_LIMITS.elements} source elements were scanned; later content is missing.`,
@@ -467,6 +510,8 @@ export class HtmlMapper {
       }
     }
     if (mapped) {
+      const domId = this.domIdsByElement.get(element);
+      if (domId) mapped = { ...mapped, props: { ...mapped.props, domId } };
       region.label = snippet(textContentOf(mapped));
       region.layers = countLayers(mapped);
       this.nodesByRegion.set(region.id, mapped);
@@ -480,6 +525,35 @@ export class HtmlMapper {
     depth: number,
     sourceDepth: number,
   ): TemplateNode | null {
+    if (tag === "input") return this.inputLayer(element);
+    if (tag === "select") return this.selectLayer(element);
+    if (tag === "textarea") {
+      const associatedLabel =
+        element.closest("label") ??
+        (element.id
+          ? Array.from(this.body.querySelectorAll("label")).find(
+              (label) => label.htmlFor === element.id,
+            )
+          : undefined);
+      const ariaLabel =
+        element.getAttribute("aria-label")?.trim() ||
+        collapse(associatedLabel?.textContent || "") ||
+        "Text area";
+      const placeholder = element.getAttribute("placeholder")?.trim();
+      const rows = Number.parseInt(element.getAttribute("rows") || "", 10);
+      return this.leaf(
+        "input",
+        {
+          type: "textarea",
+          ariaLabel,
+          ...(placeholder ? { placeholder } : {}),
+          ...(Number.isFinite(rows) && rows > 0 ? { rows: Math.min(rows, 40) } : {}),
+          ...(element.hasAttribute("required") ? { required: true } : {}),
+          ...(element.hasAttribute("disabled") ? { disabled: true } : {}),
+        },
+        element,
+      );
+    }
     if (tag === "svg") {
       if (element.classList.contains("sprite") || element.querySelector("symbol")) return null;
       const result = safeSvg(
@@ -529,9 +603,14 @@ export class HtmlMapper {
       return this.container(element, "stack", depth, sourceDepth, 0);
     }
     if (tag === "span") return this.textLayer(element, "inline");
-    if (tag === "p" || tag === "label") return this.textLayer(element, "body");
+    if (tag === "p") return this.textLayer(element, "body");
+    if (tag === "label") {
+      return element.querySelector("input, select, textarea")
+        ? this.container(element, "stack", depth, sourceDepth, 6)
+        : this.textLayer(element, "body");
+    }
     if (tag === "small") return this.textLayer(element, "body", "muted");
-    if (tag === "a") return this.textLayer(element, "body", "accent");
+    if (tag === "a") return this.linkLayer(element);
     if (tag === "button") {
       // Text-labeled navigation actions and short pressed-state controls have
       // an RCL Button mapping. Preserve compound content as custom layers until
@@ -539,7 +618,11 @@ export class HtmlMapper {
       const label = collapse(element.textContent);
       const labelWords = label ? label.split(/\s+/).length : 0;
       const navigationalAction = Boolean(element.closest("nav") && label);
-      const shortPressedAction = element.hasAttribute("aria-pressed") && labelWords <= 3;
+      const declaresBooleanPressed =
+        element.getAttribute("aria-pressed") === "true" ||
+        element.getAttribute("aria-pressed") === "false";
+      const shortPressedAction = declaresBooleanPressed && labelWords <= 3;
+      if (!declaresBooleanPressed) this.unsupportedControls += 1;
       if (element.children.length > 0 && !navigationalAction && !shortPressedAction) {
         return this.container(element, "stack", depth, sourceDepth, 0);
       }
@@ -582,6 +665,232 @@ export class HtmlMapper {
     });
   }
 
+  private inputLayer(element: Element): TemplateNode | null {
+    const inputType = (element.getAttribute("type") || "text").trim().toLowerCase();
+    if (inputType === "radio") {
+      const path = this.sourcePaths.get(element) ?? [];
+      const form = element.closest("form");
+      const formPath = form ? (this.sourcePaths.get(form) ?? []).join("-") : "page";
+      const formOwner = element.getAttribute("form")?.trim() || formPath;
+      const sourceName = element.getAttribute("name")?.trim();
+      const key = `${formOwner}:${sourceName || `unnamed-${path.join("-")}`}`;
+      let radioGroup = this.radioGroupNames.get(key);
+      if (!radioGroup) {
+        radioGroup = `html-import-radio-${this.radioGroupNames.size + 1}`;
+        this.radioGroupNames.set(key, radioGroup);
+      }
+      const associatedLabel =
+        element.closest("label") ??
+        (element.id
+          ? Array.from(this.body.querySelectorAll("label")).find(
+              (label) => label.htmlFor === element.id,
+            )
+          : undefined);
+      const ariaLabel =
+        element.getAttribute("aria-label")?.trim() ||
+        collapse(associatedLabel?.textContent || "") ||
+        "Option";
+      return this.leaf(
+        "input",
+        {
+          type: "radio",
+          radioGroup,
+          radioValue: `radio-option-${path.join("-")}`,
+          ariaLabel,
+          ...(element.hasAttribute("required") ? { required: true } : {}),
+          ...(element.hasAttribute("disabled") ? { disabled: true } : {}),
+        },
+        element,
+      );
+    }
+    if (inputType === "checkbox") {
+      const associatedLabel =
+        element.closest("label") ??
+        (element.id
+          ? Array.from(this.body.querySelectorAll("label")).find(
+              (label) => label.htmlFor === element.id,
+            )
+          : undefined);
+      const ariaLabel =
+        element.getAttribute("aria-label")?.trim() ||
+        collapse(associatedLabel?.textContent || "") ||
+        "Checkbox";
+      return this.leaf(
+        "input",
+        {
+          type: "checkbox",
+          ariaLabel,
+          ...(element.hasAttribute("required") ? { required: true } : {}),
+          ...(element.hasAttribute("disabled") ? { disabled: true } : {}),
+        },
+        element,
+      );
+    }
+    if (!PREVIEW_INPUT_TYPES.has(inputType)) {
+      this.unsupportedControls += 1;
+      return null;
+    }
+    const placeholder = element.getAttribute("placeholder")?.trim() || "";
+    const associatedLabel =
+      element.closest("label") ??
+      (element.id
+        ? Array.from(this.body.querySelectorAll("label")).find(
+            (label) => label.htmlFor === element.id,
+          )
+        : undefined);
+    const ariaLabel =
+      element.getAttribute("aria-label")?.trim() ||
+      collapse(associatedLabel?.textContent || "") ||
+      placeholder ||
+      "Field";
+    const props: Record<string, string | number | boolean> = {
+      type: inputType,
+      ariaLabel,
+      ...(placeholder ? { placeholder } : {}),
+      ...(element.hasAttribute("required") ? { required: true } : {}),
+      ...(element.hasAttribute("disabled") ? { disabled: true } : {}),
+    };
+    if (inputType === "number") {
+      for (const name of ["min", "max", "step"] as const) {
+        const value = element.getAttribute(name);
+        if (value !== null && value !== "") props[name] = value;
+      }
+    }
+    return this.leaf("input", props, element);
+  }
+
+  private selectLayer(element: Element): TemplateNode | null {
+    if (element.hasAttribute("multiple")) {
+      this.unsupportedControls += 1;
+      return null;
+    }
+    const allOptions = Array.from(element.querySelectorAll("option"));
+    const sourceOptions = allOptions.slice(0, HTML_LIMITS.elements);
+    this.omittedSelectOptions += Math.max(0, allOptions.length - sourceOptions.length);
+    const options = sourceOptions
+      .map((option, index) => ({
+        value: `option-${index}`,
+        label: collapse(option.label || option.textContent || ""),
+        disabled: option.hasAttribute("disabled"),
+        sourceValue: option.getAttribute("value"),
+      }))
+      .filter((option) => option.label.length > 0);
+    if (options.length === 0) {
+      this.unsupportedControls += 1;
+      return null;
+    }
+    const placeholderOption = sourceOptions[0];
+    const hasPlaceholder = Boolean(
+      placeholderOption &&
+        (placeholderOption.getAttribute("value") === "" ||
+          collapse(placeholderOption.textContent || "") === ""),
+    );
+    const visibleOptions = hasPlaceholder
+      ? options.filter((option) => option.value !== "option-0")
+      : options;
+    const placeholder = hasPlaceholder
+      ? collapse(placeholderOption?.textContent || "") || "Choose an option"
+      : "";
+    const associatedLabel =
+      element.closest("label") ??
+      (element.id
+        ? Array.from(this.body.querySelectorAll("label")).find(
+            (label) => label.htmlFor === element.id,
+          )
+        : undefined);
+    const ariaLabel =
+      element.getAttribute("aria-label")?.trim() ||
+      collapse(associatedLabel?.textContent || "") ||
+      placeholder ||
+      "Choose an option";
+    const props: Record<string, string | number | boolean> = {
+      type: "select",
+      ariaLabel,
+      optionsJson: JSON.stringify(
+        visibleOptions.map(({ value, label, disabled }) => ({ value, label, disabled })),
+      ),
+      ...(placeholder ? { placeholder } : {}),
+      ...(element.hasAttribute("required") ? { required: true } : {}),
+      ...(element.hasAttribute("disabled") ? { disabled: true } : {}),
+    };
+    return this.leaf("input", props, element);
+  }
+
+  private linkLayer(element: Element): TemplateNode | null {
+    const mapped = this.textLayer(element, "body", "accent");
+    if (!mapped) return null;
+    const rawHref = element.getAttribute("href")?.trim() || "";
+    if (rawHref.startsWith("#") && rawHref.length >= 2) {
+      let sourceId: string;
+      try {
+        sourceId = decodeURIComponent(rawHref.slice(1));
+      } catch {
+        this.unsupportedLinks += 1;
+        return mapped;
+      }
+      const targetDomId = this.targetDomIds.get(sourceId);
+      if (!targetDomId || targetDomId === this.domIdsByElement.get(element)) {
+        this.unsupportedLinks += 1;
+        return mapped;
+      }
+      mapped.props.href = `#${targetDomId}`;
+      this.pendingFragmentLinks.push({ node: mapped, targetDomId });
+      return mapped;
+    }
+
+    const routeHref = this.workspaceRouteHref(rawHref);
+    if (routeHref) {
+      mapped.props.href = routeHref;
+      return mapped;
+    }
+    if (rawHref) {
+      this.unsupportedLinks += 1;
+      return mapped;
+    }
+    return mapped;
+  }
+
+  private workspaceRouteHref(rawHref: string): string | undefined {
+    if (!rawHref) return undefined;
+    if (!this.sourceBaseUrl && (!rawHref.startsWith("/") || rawHref.startsWith("//"))) {
+      return undefined;
+    }
+    try {
+      const base = this.sourceBaseUrl ?? new URL("http://rcl-import.local/");
+      const target = new URL(rawHref, base);
+      if (
+        (target.protocol !== "http:" && target.protocol !== "https:") ||
+        target.origin !== base.origin ||
+        target.username ||
+        target.password
+      ) {
+        return undefined;
+      }
+      if (target.pathname === base.pathname && target.search === base.search && target.hash) {
+        return undefined;
+      }
+      return `${target.pathname}${target.search}${target.hash}`;
+    } catch {
+      return undefined;
+    }
+  }
+
+  private resolveFragmentLinks(): void {
+    if (this.pendingFragmentLinks.length === 0) return;
+    const renderedTargets = new Set<string>();
+    const visit = (current: TemplateNode) => {
+      if (typeof current.props.domId === "string") renderedTargets.add(current.props.domId);
+      for (const child of current.children ?? []) visit(child);
+    };
+    for (const child of this.wholeChildren) visit(child);
+    for (const link of this.pendingFragmentLinks) {
+      if (!renderedTargets.has(link.targetDomId)) {
+        delete link.node.props.href;
+        this.unsupportedLinks += 1;
+      }
+    }
+  }
+
   private buttonLayer(element: Element, depth: number, sourceDepth: number): TemplateNode | null {
     const children =
       element.children.length > 0 ? this.mapChildren(element, depth + 1, sourceDepth + 1) : [];
@@ -597,6 +906,7 @@ export class HtmlMapper {
       {
         text,
         variant: "secondary",
+        ...(pressed === "true" || pressed === "false" ? { toggle: true } : {}),
         ...(pressed === "true" ? { pressed: true } : pressed === "false" ? { pressed: false } : {}),
         ...(style ? { css: style } : {}),
       },

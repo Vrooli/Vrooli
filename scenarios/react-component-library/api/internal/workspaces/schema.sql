@@ -73,7 +73,8 @@ CREATE TABLE IF NOT EXISTS workspace_pages (
   route        TEXT NOT NULL DEFAULT '',
   page_type_id TEXT NOT NULL DEFAULT '',
   sort_order   INTEGER NOT NULL DEFAULT 0,
-  spec_json    TEXT NOT NULL DEFAULT '{}'
+  spec_json    TEXT NOT NULL DEFAULT '{}',
+  source_identity_json TEXT NOT NULL DEFAULT ''
 );
 
 CREATE INDEX IF NOT EXISTS workspace_pages_workspace
@@ -260,12 +261,69 @@ CREATE TABLE IF NOT EXISTS workspace_assets (
   width        INTEGER NOT NULL DEFAULT 0,
   height       INTEGER NOT NULL DEFAULT 0,
   fidelity     TEXT NOT NULL DEFAULT 'reference',
+  sha256       TEXT NOT NULL DEFAULT '',
+  rights_status TEXT NOT NULL DEFAULT 'unspecified',
+  rights_json  TEXT NOT NULL DEFAULT '{}',
+  rights_revision INTEGER NOT NULL DEFAULT 0,
   data         BLOB NOT NULL,
   created_at   TEXT NOT NULL
 );
 
 CREATE INDEX IF NOT EXISTS workspace_assets_workspace
   ON workspace_assets (workspace_id, created_at, id);
+
+-- Atomic imported-workspace creation is replay-safe when a Connect response
+-- is lost. The key, request digest, and resulting identities commit with the
+-- workspace and asset, so retries return the same objects and a reused key
+-- with different bytes is rejected.
+CREATE TABLE IF NOT EXISTS workspace_atomic_creates (
+  idempotency_key TEXT PRIMARY KEY,
+  workspace_id     TEXT NOT NULL REFERENCES workspaces (id) ON DELETE CASCADE,
+  asset_id         TEXT NOT NULL,
+  request_sha256   TEXT NOT NULL,
+  created_at       TEXT NOT NULL
+);
+
+-- Immutable owner-native Device Studio packages are not Workspace content:
+-- they have no pages, editable composition, or workspace asset rights record.
+-- The verified ZIP retains exact member bytes while source identity and each
+-- member digest remain queryable without interpreting Device Studio semantics.
+CREATE TABLE IF NOT EXISTS device_studio_shot_archives (
+  id                  TEXT PRIMARY KEY,
+  owner               TEXT NOT NULL CHECK (owner = 'device-studio'),
+  format              TEXT NOT NULL CHECK (format = 'device-studio.shot-package/v1'),
+  source_project_id   TEXT NOT NULL,
+  source_shot_id      TEXT NOT NULL,
+  source_revision     INTEGER NOT NULL CHECK (source_revision > 0),
+  package_sha256      TEXT NOT NULL UNIQUE,
+  bundle_sha256       TEXT NOT NULL,
+  payload_sha256      TEXT NOT NULL,
+  packet_sha256       TEXT NOT NULL,
+  media_count         INTEGER NOT NULL,
+  byte_count          INTEGER NOT NULL,
+  bundle              BLOB NOT NULL,
+  created_at          TEXT NOT NULL,
+  UNIQUE (source_project_id, source_shot_id, source_revision)
+);
+CREATE TRIGGER IF NOT EXISTS device_studio_shot_archives_no_update
+  BEFORE UPDATE ON device_studio_shot_archives
+  BEGIN SELECT RAISE(ABORT, 'Device Studio shot archives are immutable'); END;
+CREATE TRIGGER IF NOT EXISTS device_studio_shot_archives_no_delete
+  BEFORE DELETE ON device_studio_shot_archives
+  BEGIN SELECT RAISE(ABORT, 'Device Studio shot archives are immutable'); END;
+
+-- Rights changes are immutable receipts bound to the exact asset bytes. The
+-- current declaration stays on workspace_assets; this history lets an export
+-- receipt name the rights revision that was checked.
+CREATE TABLE IF NOT EXISTS workspace_asset_rights_revisions (
+  asset_id TEXT NOT NULL REFERENCES workspace_assets (id) ON DELETE CASCADE,
+  revision INTEGER NOT NULL,
+  sha256 TEXT NOT NULL,
+  rights_json TEXT NOT NULL,
+  recorded_by TEXT NOT NULL,
+  recorded_at TEXT NOT NULL,
+  PRIMARY KEY (asset_id, revision)
+);
 
 -- The reviewed template shelf's applied version. A boot applies a seed file only
 -- when its version is newer, so reading the file cannot rewrite a workspace

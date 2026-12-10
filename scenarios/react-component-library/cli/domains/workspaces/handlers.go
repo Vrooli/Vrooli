@@ -24,17 +24,21 @@ import (
 // handlers bundles the closure over *cliapp.ScenarioApp + the generated
 // Connect-Go client. Mirrors cli/domains/adoptions/.
 type handlers struct {
-	core   *cliapp.ScenarioApp
-	client workspaceconnect.WorkspaceServiceClient
-	deps   runtimeenv.Dependencies
+	core       *cliapp.ScenarioApp
+	client     workspaceconnect.WorkspaceServiceClient
+	httpClient connect.HTTPClient
+	baseURL    string
+	deps       runtimeenv.Dependencies
 }
 
 func newHandlers(core *cliapp.ScenarioApp, deps runtimeenv.Dependencies) *handlers {
-	httpClient, baseURL := cliapp.NewConnectHTTPClient(core)
+	httpClient, baseURL := cliapp.NewConnectHTTPClientWithTimeout(core, 5*time.Minute)
 	return &handlers{
-		core:   core,
-		client: workspaceconnect.NewWorkspaceServiceClient(httpClient, baseURL),
-		deps:   deps,
+		core:       core,
+		client:     workspaceconnect.NewWorkspaceServiceClient(httpClient, baseURL),
+		httpClient: httpClient,
+		baseURL:    baseURL,
+		deps:       deps,
 	}
 }
 
@@ -691,6 +695,112 @@ func (h *handlers) assistReport(ctx cliapp.OperationContext, msg *workspacev1.As
 			"`workspaces get <id>` — inspect the stored composition",
 		},
 	}
+}
+
+func (h *handlers) setAssetRightsCall(ctx cliapp.OperationContext) (*workspacev1.SetWorkspaceAssetRightsResponse, error) {
+	workspaceID := strings.TrimSpace(ctx.Positional("workspace-id"))
+	assetID := strings.TrimSpace(ctx.Positional("asset-id"))
+	if workspaceID == "" || assetID == "" {
+		return nil, fmt.Errorf("workspace id and asset id are required")
+	}
+	baseRevision, err := parseRequiredRevision(ctx.Flag("base-revision"))
+	if err != nil {
+		return nil, err
+	}
+	status := strings.ReplaceAll(strings.ToLower(strings.TrimSpace(ctx.Flag("status"))), "_", "-")
+	var protoStatus workspacev1.WorkspaceAssetRightsStatus
+	switch status {
+	case "reference-only":
+		protoStatus = workspacev1.WorkspaceAssetRightsStatus_WORKSPACE_ASSET_RIGHTS_STATUS_REFERENCE_ONLY
+	case "cleared-for-scenario":
+		protoStatus = workspacev1.WorkspaceAssetRightsStatus_WORKSPACE_ASSET_RIGHTS_STATUS_CLEARED_FOR_SCENARIO
+	case "prohibited":
+		protoStatus = workspacev1.WorkspaceAssetRightsStatus_WORKSPACE_ASSET_RIGHTS_STATUS_PROHIBITED
+	default:
+		return nil, fmt.Errorf("--status must be reference-only, cleared-for-scenario, or prohibited")
+	}
+	actor := strings.TrimSpace(ctx.Flag("actor"))
+	if actor == "" {
+		return nil, fmt.Errorf("--actor is required to record who supplied this rights declaration")
+	}
+	resp, err := h.client.SetWorkspaceAssetRights(context.Background(), connect.NewRequest(&workspacev1.SetWorkspaceAssetRightsRequest{
+		WorkspaceId:  workspaceID,
+		AssetId:      assetID,
+		BaseRevision: baseRevision,
+		Actor:        actor,
+		Rights: &workspacev1.WorkspaceAssetRights{
+			Status:         protoStatus,
+			SourceLocator:  ctx.Flag("source-locator"),
+			SourceRevision: ctx.Flag("source-revision"),
+			LicenseId:      ctx.Flag("license-id"),
+			LicenseUrl:     ctx.Flag("license-url"),
+			Attribution:    ctx.Flag("attribution"),
+			AllowedUses:    cleanValues(ctx.FlagValues("allowed-use")),
+		},
+	}))
+	if err != nil {
+		var connectErr *connect.Error
+		if errors.As(err, &connectErr) && connectErr.Code() == connect.CodeAborted {
+			return nil, fmt.Errorf("asset rights changed since revision %d; re-read its current metadata before retrying", baseRevision)
+		}
+		return nil, cliapp.WrapAPIError("record workspace asset rights", err, nil)
+	}
+	if resp == nil || resp.Msg == nil || resp.Msg.GetAsset() == nil {
+		return nil, fmt.Errorf("server returned no updated asset")
+	}
+	return resp.Msg, nil
+}
+
+func (h *handlers) assetsListCall(ctx cliapp.OperationContext) (*workspacev1.ListWorkspaceAssetsResponse, error) {
+	workspaceID := strings.TrimSpace(ctx.Positional("workspace-id"))
+	if workspaceID == "" {
+		return nil, fmt.Errorf("workspace id is required")
+	}
+	resp, err := h.client.ListWorkspaceAssets(context.Background(), connect.NewRequest(&workspacev1.ListWorkspaceAssetsRequest{WorkspaceId: workspaceID}))
+	if err != nil {
+		return nil, cliapp.WrapAPIError(fmt.Sprintf("list assets for workspace %q", workspaceID), err, nil)
+	}
+	if resp == nil || resp.Msg == nil {
+		return nil, fmt.Errorf("server returned no workspace asset list")
+	}
+	return resp.Msg, nil
+}
+
+func (h *handlers) assetsListReport(_ cliapp.OperationContext, msg *workspacev1.ListWorkspaceAssetsResponse) cliapp.ListReport {
+	rows := make([]string, 0, len(msg.GetAssets()))
+	for _, asset := range msg.GetAssets() {
+		rights := asset.GetRights()
+		rows = append(rows, fmt.Sprintf("%s (%s) rights=%s@%d sha256=%s source=%s uses=%s",
+			asset.GetName(), asset.GetId(), assetRightsStatusLabel(rights.GetStatus()), asset.GetRightsRevision(),
+			nonEmpty(asset.GetSha256(), "pending"), nonEmpty(rights.GetSourceLocator(), "unspecified"),
+			strings.Join(rights.GetAllowedUses(), ",")))
+	}
+	return cliapp.ListReport{
+		Summary:        []string{fmt.Sprintf("Found %d workspace asset(s).", len(rows))},
+		ResultsHeading: "Workspace assets",
+		Results:        rows,
+		RetrievalHints: []string{"`workspaces set-asset-rights <workspace-id> <asset-id> --base-revision <revision> ...` — record explicit source and use rights"},
+	}
+}
+
+func (h *handlers) setAssetRightsReport(_ cliapp.OperationContext, msg *workspacev1.SetWorkspaceAssetRightsResponse) cliapp.MutationReport {
+	asset := msg.GetAsset()
+	rights := asset.GetRights()
+	status := assetRightsStatusLabel(rights.GetStatus())
+	return cliapp.MutationReport{
+		Result: []string{fmt.Sprintf("Recorded %s rights revision %d for asset %s.", status, asset.GetRightsRevision(), asset.GetId())},
+		Changes: []string{
+			"sha256=" + asset.GetSha256(),
+			"source=" + nonEmpty(rights.GetSourceLocator(), "unspecified"),
+			"allowed_uses=" + strings.Join(rights.GetAllowedUses(), ","),
+			"recorded_by=" + rights.GetRecordedBy(),
+		},
+		NextCommand: []string{"Recheck the rights revision and digest before scenario delivery."},
+	}
+}
+
+func assetRightsStatusLabel(status workspacev1.WorkspaceAssetRightsStatus) string {
+	return strings.ToLower(strings.TrimPrefix(status.String(), "WORKSPACE_ASSET_RIGHTS_STATUS_"))
 }
 
 // randomSuffix makes a default idempotency key distinct without depending on

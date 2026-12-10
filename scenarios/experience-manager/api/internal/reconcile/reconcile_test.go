@@ -1263,7 +1263,14 @@ func TestNonDefaultStateWithoutSetupReportsLimitation(t *testing.T) {
 
 func TestActivePageWithNoJoinedBindingsBlocks(t *testing.T) {
 	report := activeReport("missing", spec.Binding{TestID: "not-rendered"})
-	findings := Check{GeometryEvaluator: passingGeometryEvaluator{}, Capturer: fakeCapturer{snapshot: passingSnapshot()}, CaptureProfiles: testProfiles()}.Run(context.Background(), report)
+	db := testdb.NewSQLite(t)
+	if err := apidb.EnsureSchemas(context.Background(), db, apidb.SchemaProviderFunc(Schema)); err != nil {
+		t.Fatalf("EnsureSchemas: %v", err)
+	}
+	repo := NewSQLiteRepository(db)
+	snapshot := passingSnapshot()
+	snapshot.ScreenshotRef = "data:image/png;base64,private-capture"
+	findings := Check{Repository: repo, GeometryEvaluator: passingGeometryEvaluator{}, Capturer: fakeCapturer{snapshot: snapshot}, CaptureProfiles: testProfiles()}.Run(context.Background(), report)
 	findings = withoutFloorWarnings(findings)
 	if len(findings) != 1 || findings[0].Code != spec.CodeBindingsUnjoined || findings[0].Severity != spec.SeverityError {
 		t.Fatalf("expected zero-binding blocking finding, got %+v", findings)
@@ -1271,6 +1278,24 @@ func TestActivePageWithNoJoinedBindingsBlocks(t *testing.T) {
 	if !strings.Contains(findings[0].Message, `state "default"`) || !strings.Contains(findings[0].Message, "zero of 1 declared bindings") {
 		t.Fatalf("zero-binding message = %q", findings[0].Message)
 	}
+	rows, err := repo.ListEvidence(context.Background(), EvidenceFilter{Scenario: "demo", PageID: "home", ClaimID: "missing-present"})
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("stored fixture evidence: %d rows, %v", len(rows), err)
+	}
+	if !strings.Contains(findings[0].Message, rows[0].ID) ||
+		!strings.Contains(findings[0].Message, rows[0].ViewportID) ||
+		strings.Contains(findings[0].Message, snapshot.ScreenshotRef) {
+		t.Fatalf("expected target identity without private screenshot data: %s", findings[0].Message)
+	}
+	exact, err := repo.ListEvidence(context.Background(), EvidenceFilter{ID: rows[0].ID, Scenario: "demo", PageID: "home"})
+	if err != nil || len(exact) != 1 || exact[0].ID != rows[0].ID {
+		t.Fatalf("exact row lookup: %+v, %v", exact, err)
+	}
+	unrelated, err := repo.ListEvidence(context.Background(), EvidenceFilter{ID: rows[0].ID, Scenario: "other", PageID: "home"})
+	if err != nil || len(unrelated) != 0 {
+		t.Fatalf("exact ID must remain scoped: %d rows, %v", len(unrelated), err)
+	}
+
 }
 
 func TestElementAbsentClaimDoesNotRequireAJoinedBinding(t *testing.T) {

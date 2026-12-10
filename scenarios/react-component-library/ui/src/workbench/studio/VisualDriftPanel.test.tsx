@@ -113,6 +113,8 @@ describe("VisualDriftPanel source baseline workflow", () => {
         width: 100,
         height: 200,
         fidelity: "reference",
+        sha256: "a".repeat(64),
+        rightsRevision: 0,
         addedAt: "",
         url: "/asset/source.png",
       },
@@ -202,6 +204,8 @@ describe("VisualDriftPanel source baseline workflow", () => {
         width: 100,
         height: 200,
         fidelity: "reference",
+        sha256: "b".repeat(64),
+        rightsRevision: 0,
         addedAt: "",
         url: "/asset/current-source.png",
       },
@@ -214,6 +218,8 @@ describe("VisualDriftPanel source baseline workflow", () => {
         width: 100,
         height: 200,
         fidelity: "reference",
+        sha256: "c".repeat(64),
+        rightsRevision: 0,
         addedAt: "",
         url: "/asset/historical-source.png",
       },
@@ -224,5 +230,20 @@ describe("VisualDriftPanel source baseline workflow", () => {
       await screen.findByAltText(strings.workbench.workspace.sourceComparisonSourceImage),
     ).toHaveAttribute("src", "/asset/historical-source.png");
     expect(screen.getByAltText(/revision 3/i)).toHaveAttribute("src", "/capture/receipt-history");
+  });
+
+  it("collapses its tools on a compact canvas and exposes them through the disclosure", async () => {
+    renderWithProviders(<VisualDriftPanel workspaceId="workspace-1" stateId="state-1" compact />);
+
+    const title = screen.getByRole("heading", { name: strings.workbench.workspace.visualDrift });
+    const disclosure = title.closest("details");
+    expect(disclosure).not.toHaveAttribute("open");
+    expect(title.closest("summary")).toBeInTheDocument();
+
+    fireEvent.click(title.closest("summary")!);
+    await waitFor(() => expect(disclosure).toHaveAttribute("open"));
+    expect(
+      await screen.findByText(strings.workbench.workspace.sourceBaselineHeading),
+    ).toBeInTheDocument();
   });
 });

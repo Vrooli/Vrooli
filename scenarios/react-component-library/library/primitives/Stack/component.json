@@ -5,6 +5,7 @@
   "deprecatedVersions": [
     "1.2.1"
   ],
+  "description": "The vertical layout primitive giving consistent spacing, alignment, optional separators, wrapping, responsive values, and a choice of semantic element.",
   "designStyles": [
     {
       "affinity": "native",
@@ -12,12 +13,14 @@
       "styleId": "vrooli-default"
     }
   ],
-  "draft": "",
+  "displayName": "Stack",
+  "draft": "1.2.4-draft.1",
   "evictedVersions": [
     "1.2.1",
     "1.2.2",
     "1.0.0"
   ],
   "latest": "1.2.3",
-  "libraryId": "react-component-library:Stack"
+  "libraryId": "react-component-library:Stack",
+  "tags": []
 }

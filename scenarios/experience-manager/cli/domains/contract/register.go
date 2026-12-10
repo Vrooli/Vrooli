@@ -132,7 +132,10 @@ func (h *handlers) validateScenario(ctx cliapp.RunContext) error {
 	if resp == nil || resp.Msg == nil {
 		return fmt.Errorf("server returned no validation response")
 	}
-	msg := resp.Msg
+	return renderValidation(ctx, resp.Msg)
+}
+
+func renderValidation(ctx cliapp.RunContext, msg *contractv1.ValidateScenarioResponse) error {
 	results := []string{"No experience-contract findings."}
 	if msg.Report != nil && len(msg.Report.Findings) > 0 {
 		results = results[:0]
@@ -140,8 +143,12 @@ func (h *handlers) validateScenario(ctx cliapp.RunContext) error {
 			results = append(results, fmt.Sprintf("[%s] %s - %s (%s)", f.Severity, f.Code, f.Message, f.Location))
 		}
 	}
+	summary := []string{fmt.Sprintf("%s: %s", msg.GetScenario(), msg.GetStatus())}
+	if msg.GetSummary() != "" {
+		summary = append(summary, msg.GetSummary())
+	}
 	return cliapp.RenderProtoList(ctx, msg, cliapp.ListReport{
-		Summary:        []string{fmt.Sprintf("%s: %s", msg.Scenario, msg.Status)},
+		Summary:        summary,
 		ResultsHeading: "Findings",
 		Results:        results,
 	})
@@ -154,6 +161,13 @@ func (h *handlers) listSpec(ctx cliapp.RunContext) error {
 	}))
 	if err != nil {
 		return cliapp.WrapAPIError("list experience spec", err, nil)
+	}
+	if ctx.BoolFlag("check") {
+		validation := resp.Msg.GetSourceValidation()
+		if validation == nil {
+			return fmt.Errorf("source validation is unavailable from this Experience Manager API")
+		}
+		return renderValidation(ctx, validation)
 	}
 	results := make([]string, 0, len(resp.Msg.GetPages())+len(resp.Msg.GetJourneys())+len(resp.Msg.GetComponents()))
 	for _, page := range resp.Msg.GetPages() {
@@ -188,28 +202,45 @@ func (h *handlers) showSpec(ctx cliapp.RunContext) error {
 }
 
 func (h *handlers) listEvidence(ctx cliapp.RunContext) error {
+	id := ctx.Flag("id")
+	component := ctx.Flag("component")
 	resp, err := h.studioClient.ListEvidence(context.Background(), connect.NewRequest(&contractv1.ListEvidenceRequest{
-		Scenario: ctx.Positional("scenario"),
-		Page:     ctx.Positional("page"),
-		Claim:    ctx.Flag("claim"),
-		Path:     ctx.Flag("path"),
-		Limit:    int32(parseLimit(ctx.Flag("limit"))),
+		Scenario:   ctx.Positional("scenario"),
+		Page:       ctx.Positional("page"),
+		Claim:      ctx.Flag("claim"),
+		Path:       ctx.Flag("path"),
+		EvidenceId: id,
+		Component:  component,
+		Limit:      int32(parseLimit(ctx.Flag("limit"))),
 	}))
 	if err != nil {
 		return cliapp.WrapAPIError("list experience evidence", err, nil)
 	}
 	results := make([]string, 0, len(resp.Msg.GetEvidence()))
 	for _, ev := range resp.Msg.GetEvidence() {
-		results = append(results, fmt.Sprintf("%s %s/%s %s viewport=%s capture=%s checked=%s", ev.GetVerdict(), ev.GetPage(), ev.GetClaim(), ev.GetState(), ev.GetViewport(), ev.GetCaptureRef(), ev.GetCheckedAt()))
+		if id != "" && ev.GetId() != id {
+			return fmt.Errorf("this Experience Manager API did not apply the exact evidence ID filter")
+		}
+		results = append(results, fmt.Sprintf("%s %s/%s %s viewport=%s evidence=%s checked=%s", ev.GetVerdict(), evidenceSubject(ev.GetPage(), ev.GetComponentId()), ev.GetClaim(), ev.GetState(), ev.GetViewport(), ev.GetId(), ev.GetCheckedAt()))
 	}
 	if len(results) == 0 {
+		if id != "" {
+			return fmt.Errorf("evidence %q was not found for the requested subject", id)
+		}
 		results = append(results, "No reconciliation evidence rows found.")
 	}
 	return cliapp.RenderProtoList(ctx, resp.Msg, cliapp.ListReport{
-		Summary:        []string{fmt.Sprintf("%s/%s: %d evidence rows", resp.Msg.GetScenario(), resp.Msg.GetPage(), len(resp.Msg.GetEvidence()))},
+		Summary:        []string{fmt.Sprintf("%s/%s: %d evidence rows", resp.Msg.GetScenario(), evidenceSubject(resp.Msg.GetPage(), component), len(resp.Msg.GetEvidence()))},
 		ResultsHeading: "Evidence",
 		Results:        results,
 	})
+}
+
+func evidenceSubject(page, component string) string {
+	if component != "" {
+		return component
+	}
+	return page
 }
 
 func (h *handlers) suggestBindings(ctx cliapp.RunContext) error {

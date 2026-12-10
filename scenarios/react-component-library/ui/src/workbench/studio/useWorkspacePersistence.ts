@@ -49,6 +49,7 @@ export function useWorkspacePersistence({
   const dirty = !readOnly && Boolean(saved && workspace && signature !== saved.signature);
   const revisionRef = useRef(0);
   const inFlight = useRef<Promise<void> | null>(null);
+  const reconnectRetryQueued = useRef(false);
   const conflictRef = useRef<{ current: Workspace } | null>(null);
   conflictRef.current = conflict;
   const readOnlyRef = useRef(false);
@@ -133,8 +134,25 @@ export function useWorkspacePersistence({
           setSaveFailed(true);
         }
       } finally {
+        const retryAfterReconnect = reconnectRetryQueued.current;
+        reconnectRetryQueued.current = false;
         setSaving(false);
         inFlight.current = null;
+        const current = workspaceRef.current;
+        const currentSignature = current ? workspaceSignature(current) : null;
+        if (
+          retryAfterReconnect &&
+          currentSignature &&
+          failedSignature.current === currentSignature &&
+          dirtyRef.current &&
+          !conflictRef.current &&
+          !readOnlyRef.current
+        ) {
+          // A browser can report reconnection before the pending request fails.
+          // Retry once after that request settles; a second failure stays visible.
+          failedSignature.current = null;
+          void saveRef.current();
+        }
       }
     })();
     inFlight.current = run;
@@ -178,14 +196,36 @@ export function useWorkspacePersistence({
     const onHidden = () => {
       if (document.visibilityState === "hidden") flush();
     };
+    const onOnline = () => {
+      if (inFlight.current) {
+        reconnectRetryQueued.current = true;
+        return;
+      }
+      const current = workspaceRef.current;
+      const currentSignature = current ? workspaceSignature(current) : null;
+      if (
+        !currentSignature ||
+        failedSignature.current !== currentSignature ||
+        !dirtyRef.current ||
+        conflictRef.current ||
+        readOnlyRef.current
+      ) {
+        return;
+      }
+      failedSignature.current = null;
+      void saveRef.current();
+    };
     window.addEventListener("pagehide", flush);
+    window.addEventListener("online", onOnline);
     document.addEventListener("visibilitychange", onHidden);
     return () => {
       window.removeEventListener("pagehide", flush);
+      window.removeEventListener("online", onOnline);
       document.removeEventListener("visibilitychange", onHidden);
+      reconnectRetryQueued.current = false;
       flush();
     };
-  }, [save]);
+  }, [save, workspaceRef]);
 
   const resolveConflict = useCallback(
     (choice: "keep-mine" | "take-theirs") => {

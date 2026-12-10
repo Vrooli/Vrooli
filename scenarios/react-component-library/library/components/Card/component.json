@@ -12,19 +12,19 @@
   "description": "The structured surface for a genuinely framed object, with header, body, footer, and media regions plus optional selection, press, and loading behavior.",
   "designStyles": [
     {
-      "styleId": "vrooli-default",
       "affinity": "native",
-      "reason": "token-native operational-console baseline"
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
     }
   ],
   "displayName": "Card",
-  "draft": "",
+  "draft": "1.4.2-draft.1",
   "evictedVersions": [
     "1.2.2",
     "1.2.3",
     "1.2.4"
   ],
-  "latest": "1.4.0",
+  "latest": "1.4.1",
   "libraryId": "react-component-library:Card",
   "tags": []
 }

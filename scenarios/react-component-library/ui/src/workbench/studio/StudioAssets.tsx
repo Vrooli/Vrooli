@@ -5,6 +5,9 @@ import { useTranslation } from "../../i18n";
 import { Empty, WbButton } from "../primitives";
 import type { ReferenceUpload } from "./assets";
 import { RegionCapture } from "./RegionCapture";
+import { WorkspaceAssetRightsEditor } from "./WorkspaceAssetRightsEditor";
+import type { WorkspaceAssetRights } from "../../api/workspaces";
+import { strings } from "../../consts/strings";
 import "./region-capture.css";
 
 function formatBytes(bytes: number): string {
@@ -26,6 +29,7 @@ export function StudioAssets({
   onRemove,
   onPlace,
   loadOther,
+  onRightsChange,
 }: {
   assets: ReferenceUpload[];
   /** Absolute URL for one upload's bytes. */
@@ -35,12 +39,18 @@ export function StudioAssets({
   onPlace: (asset: ReferenceUpload) => void;
   /** Optional loader for uploads that belong to other compositions. */
   loadOther?: () => Promise<ReferenceUpload[]>;
+  onRightsChange?: (
+    asset: ReferenceUpload,
+    baseRevision: number,
+    rights: WorkspaceAssetRights,
+  ) => Promise<ReferenceUpload | undefined>;
 }) {
   const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
   const [other, setOther] = useState<ReferenceUpload[] | null>(null);
   const [loadingOther, setLoadingOther] = useState(false);
   const [cropping, setCropping] = useState<ReferenceUpload | null>(null);
+  const [editingRights, setEditingRights] = useState<ReferenceUpload | null>(null);
 
   const load = () => {
     if (!loadOther) return;
@@ -60,6 +70,13 @@ export function StudioAssets({
     asset.fidelity === "captured"
       ? t("workbench.studio.fidelityCapturedTitle", { defaultValue: "captured from this image" })
       : t("workbench.studio.fidelityReferenceTitle", { defaultValue: "uploaded as reference" });
+
+  const rightsLabel = (status?: number): string => {
+    if (status === 1) return t(strings.workbench.studio.rightsReferenceOnly);
+    if (status === 2) return t(strings.workbench.studio.rightsCleared);
+    if (status === 3) return t(strings.workbench.studio.rightsProhibited);
+    return t(strings.workbench.studio.rightsUnspecified);
+  };
 
   return (
     <>
@@ -89,7 +106,9 @@ export function StudioAssets({
           type="file"
           accept="image/*"
           className="studio-file-input"
-          aria-label={t("workbench.studio.importAsset", { defaultValue: "Import a reference image" })}
+          aria-label={t("workbench.studio.importAsset", {
+            defaultValue: "Import a reference image",
+          })}
           onChange={(event) => {
             const file = event.target.files?.[0];
             if (file) void onImport(file, "reference");
@@ -127,8 +146,28 @@ export function StudioAssets({
                     >
                       {fidelityLabel(asset)}
                     </span>
+                    {onRightsChange ? (
+                      <span
+                        className="studio-asset-rights-status"
+                        data-rights-status={asset.rights?.status ?? 0}
+                        data-testid={`studio-asset-rights-${asset.id}`}
+                      >
+                        {t(strings.workbench.studio.rightsPrefix)}:{" "}
+                        {rightsLabel(asset.rights?.status)}
+                      </span>
+                    ) : null}
                     <small>{formatBytes(asset.bytes)}</small>
                   </span>
+                  {onRightsChange ? (
+                    <button
+                      type="button"
+                      className="studio-link-btn studio-asset-rights-edit"
+                      onClick={() => setEditingRights(asset)}
+                      aria-label={t(strings.workbench.studio.rightsEditFor, { name: asset.name })}
+                    >
+                      {t(strings.workbench.studio.rightsEdit)}
+                    </button>
+                  ) : null}
                   <button
                     type="button"
                     className="studio-link-btn studio-asset-crop"
@@ -218,6 +257,36 @@ export function StudioAssets({
           onClose={() => setCropping(null)}
           onImport={async (file, fidelity) => {
             await onImport(file, fidelity);
+          }}
+        />
+      ) : null}
+
+      {editingRights && onRightsChange ? (
+        <WorkspaceAssetRightsEditor
+          assetName={editingRights.name}
+          rights={editingRights.rights}
+          rightsRevision={editingRights.rightsRevision ?? 0}
+          onClose={() => setEditingRights(null)}
+          onSave={async (revision, rights) => {
+            try {
+              const updated = await onRightsChange(editingRights, revision, rights);
+              if (updated) {
+                setOther((current) =>
+                  current
+                    ? current.map((asset) => (asset.id === updated.id ? updated : asset))
+                    : current,
+                );
+              }
+            } catch (cause) {
+              if (loadOther) {
+                try {
+                  setOther(await loadOther());
+                } catch {
+                  // Keep the current editor value and original write error visible.
+                }
+              }
+              throw cause;
+            }
           }}
         />
       ) : null}

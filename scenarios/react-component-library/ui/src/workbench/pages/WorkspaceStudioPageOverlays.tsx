@@ -23,6 +23,7 @@ interface WorkspaceStudioPageOverlaysProps {
   frame: DesignFrame;
   presenting: boolean;
   onClosePresentation: () => void;
+  onNavigateRoute: (route: string) => void;
   presentScale: number;
   legacyPreviewArgs?: string;
 }
@@ -42,6 +43,7 @@ export function WorkspaceStudioPageOverlays({
   frame,
   presenting,
   onClosePresentation,
+  onNavigateRoute,
   presentScale,
   legacyPreviewArgs,
 }: WorkspaceStudioPageOverlaysProps) {
@@ -111,6 +113,7 @@ export function WorkspaceStudioPageOverlays({
                 template={frameTemplate(design, frame)}
                 spec={frame.spec}
                 mode="preview"
+                onNavigateRoute={onNavigateRoute}
               />
             )}
           </div>

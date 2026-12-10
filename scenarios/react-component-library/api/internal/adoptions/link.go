@@ -71,19 +71,22 @@ func (s *service) Link(ctx context.Context, in LinkInput) (LinkResult, error) {
 	if _, ok := dependencies["@vrooli/ui-selectors"]; !ok {
 		return LinkResult{}, ErrInvalidAdoption{Field: "dependencies", Reason: "adopter needs the shared selector runtime; run scenario-dependency-analyzer deps install npm/@vrooli/ui-selectors --scenario " + in.Scenario + " --surface ui --version file:../../../packages/ui-selectors --apply before linking"}
 	}
-	if existing, ok := dependencies[linkedPackageName]; ok && existing != linkedPackagePath && !in.ConfirmExisting {
+	existing, hasDependency := dependencies[linkedPackageName]
+	if hasDependency && existing != linkedPackagePath && !in.ConfirmExisting {
 		return LinkResult{}, ErrInvalidAdoption{Field: "confirm_existing", Reason: "adopter already declares a different react component library dependency"}
 	}
-	dependencies[linkedPackageName] = linkedPackagePath
-	updatedPackage, err := json.MarshalIndent(manifest, "", "  ")
-	if err != nil {
-		return LinkResult{}, fmt.Errorf("encode adopter package manifest: %w", err)
+	var updatedFiles []string
+	if existing != linkedPackagePath {
+		dependencies[linkedPackageName] = linkedPackagePath
+		updatedPackage, err := json.MarshalIndent(manifest, "", "  ")
+		if err != nil {
+			return LinkResult{}, fmt.Errorf("encode adopter package manifest: %w", err)
+		}
+		if _, err := s.files.Write(ctx, in.Scenario, "ui/package.json", append(updatedPackage, '\n')); err != nil {
+			return LinkResult{}, fmt.Errorf("write adopter package manifest: %w", err)
+		}
+		updatedFiles = append(updatedFiles, "ui/package.json")
 	}
-	updatedPackage = append(updatedPackage, '\n')
-	if _, err := s.files.Write(ctx, in.Scenario, "ui/package.json", updatedPackage); err != nil {
-		return LinkResult{}, fmt.Errorf("write adopter package manifest: %w", err)
-	}
-	updatedFiles := []string{"ui/package.json"}
 	versionSource := versionInfo.Content
 	for _, file := range versionInfo.Files {
 		if (strings.HasSuffix(file.Path, ".tsx") || strings.HasSuffix(file.Path, ".ts")) && !strings.Contains(file.Path, ".test.") && !strings.Contains(file.Path, "story.") && !strings.Contains(file.Path, ".stories.") {

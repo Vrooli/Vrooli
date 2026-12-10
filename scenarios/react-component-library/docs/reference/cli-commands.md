@@ -2,16 +2,61 @@
 
 Behavioral claims are current only within the specific checks in the register. Other guidance and unverified descriptions below are **design intent**, not claims of current implementation. See the [behavior claim register](../internal/TESTING.md#behavior-claim-register).
 
-The scenario CLI is a thin Go wrapper over the API. Every command
-calls a single API endpoint and renders the result; there is no
-business logic in the CLI. If a command needs to make a decision the
-API doesn't expose, the correct fix is to add the API endpoint —
-**not** to compute it locally.
+Most scenario CLI commands are thin wrappers over one API endpoint. Local
+package operations perform their declared offline verification or bounded
+conversion before calling the owner API; they do not replace server-side
+ownership, revision checks, or persistence.
 
 The CLI binary is built from `cli/`, installed by `make setup` to
 `~/.vrooli/bin/react-component-library`, and rebuilt automatically when its
 sources change (cli-core's stale-detection rebuilds before any command
 that touches the API).
+
+### `workspaces import-interchange <package-directory> --region <id> [--actor <identity>]`
+
+Imports one verified LPBS semantic region or the bounded Device Studio screen
+reference into a new RCL workspace:
+
+```bash
+react-component-library workspaces import-interchange ./presentation-package \
+  --region page/home
+```
+
+The importer checks the producer manifest, common packet, and package bytes
+before creating the workspace. LPBS imports map one semantic region. Device
+Studio imports require `--region screen-content` and `--actor <identity>`;
+they show the verified screen source as a reference-only image, retain unknown
+rights without a rights assertion, and do not represent a screenshot as an
+editable page or shipping-ready material. Other Device Studio image MIME types
+are currently refused; PNG and JPEG are supported. The original package must
+be retained for native bytes and source semantics. Both adapters create a new
+workspace only and do not synchronize source updates or merge receiver edits.
+See the [workspace package contract](../contracts/workspace-package-v1.md).
+
+### `workspaces update-lpbs-source <workspace-id> <package-directory> [--apply --actor <identity>]`
+
+Previews a three-way merge of a newer LPBS package against the imported region
+baseline and current RCL receiver. Preview is the default and reports conflicts
+without saving. Pass `--apply --actor <identity>` to save a conflict-free merge.
+The route requires the same LPBS document and exact stable region selector;
+same-property edits conflict, while independent source additions and receiver
+edits are preserved. Replaying the exact retained packet is a no-op.
+
+### Device Studio native archive commands
+
+`workspaces import-device-archive <package-directory>` verifies the complete
+`device-studio.shot-package/v1` and stores the owner-native package in RCL's
+immutable archive API. This route creates no Workspace or editable page. A
+same-package retry is idempotent; a different package for the same source shot
+revision conflicts.
+
+`workspaces get-device-archive <archive-id>` returns owner/source identity,
+package, native payload, packet and media hashes, sizes, and UNKNOWN rights.
+`workspaces export-device-archive <archive-id> --output <new-zip-path>` fetches
+the exact stored ZIP, checks its response digest and every package member, and
+refuses to overwrite an existing path. The original package remains suitable
+for Device Studio's owner-native import. See the
+[workspace package contract](../contracts/workspace-package-v1.md).
 
 For environment-variable precedence and CLI config-file shape, see
 [`configuration.md`](configuration.md).
@@ -137,6 +182,12 @@ beside a draft never reach its verdict. Without `--version` the edit profile pin
 latest release and the publish profile leaves the gates unpinned. A fixture migration
 accepts a draft with `asset check <catalog-id> --version <draft> --json`: the `gates`
 stage must pass and carry no `catalog.story_*` finding.
+
+The result names the validation profile, the gate version when pinned, and the
+version resolved for the component test and publish preflight when known. An
+unpinned gate scope can include other versions of the same asset.
+For a successful pinned check, the CLI requires the server to attest the
+requested asset, profile, gate version, and resolved component version.
 
 ## Scenario commands — `versions`
 

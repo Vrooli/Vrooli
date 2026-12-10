@@ -43,6 +43,8 @@ func TestEnvironmentMessageReachesARealFrameAndRemeasures(t *testing.T) {
 		Applied  *FixtureEnv       `json:"applied"`
 		Identity map[string]string `json:"identity"`
 		Measured *FixtureEnv       `json:"measured"`
+		Schema   string            `json:"schema"`
+		Reading  string            `json:"reading"`
 		Clip     string            `json:"clip"`
 		Replies  *int              `json:"replies"`
 
@@ -63,6 +65,8 @@ func TestEnvironmentMessageReachesARealFrameAndRemeasures(t *testing.T) {
 		got := results[index]
 		require.Equal(t, want.env, got.Applied, got.Name)
 		require.Equal(t, want.env, got.Measured, "the fresh reading states the environment it was taken under: %s", got.Name)
+		require.Equal(t, "rcl-fixture-checks/v2", got.Schema, got.Name)
+		require.Equal(t, "natural", got.Reading, got.Name)
 		require.Equal(t, want.clip, got.Clip, got.Name)
 		require.Equal(t, map[string]string{"id": "card", "story": "empty", "version": "1.0.0"}, got.Identity, got.Name)
 	}

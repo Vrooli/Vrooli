@@ -71,6 +71,17 @@ corrections:
   Replays return the stable acknowledged receipt; another actor cannot
   acknowledge an event read only by the first actor.
 
+Use `vrooli ux corrections --owner <scenario>` to inspect pending receipts
+through the UI Health CLI. Pass `--cursor` to continue paging. With the exact
+owner read capability, `--json` also includes the private correction event.
+Keep that output local. Listing leaves read and acknowledgment receipts
+untouched. To record the explicit read, use
+`vrooli ux corrections read --owner <scenario> --id <correction> --json`.
+The same actor can acknowledge the event with
+`vrooli ux corrections ack --owner <scenario> --id <correction> --event-sha256 <digest>`.
+The acknowledgment confirms receipt of that exact event. Record implementation
+and verification evidence in the target's design decision.
+
 The owner receipt contains the original correction object, correction ID,
 owner scenario, event digest, queue timestamp and current queue age in seconds,
 verified actor subject and read/ack timestamps. The timestamp and age are

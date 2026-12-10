@@ -31,7 +31,10 @@
       "remark-gfm": ["./node_modules/remark-gfm/index.d.ts"],
       "mermaid": ["./node_modules/mermaid/dist/mermaid.d.ts"],
       "shiki": ["./node_modules/shiki/dist/index.d.mts"],
-      "tailwind-merge": ["./node_modules/tailwind-merge/dist/types.d.ts"]
+      "tailwind-merge": ["./node_modules/tailwind-merge/dist/types.d.ts"],
+      "@testing-library/dom": ["./node_modules/@testing-library/dom/types/index.d.ts"],
+      "@testing-library/react": ["./node_modules/@testing-library/react/types/index.d.ts"],
+      "vitest": ["./node_modules/vitest/dist/index.d.ts"]
     }
   },
   "files": []

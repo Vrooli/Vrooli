@@ -160,6 +160,7 @@ func TestWalkUISourceSetSplitsProductionAndTests(t *testing.T) {
 	root := t.TempDir()
 	writeFile(t, root, "ui/src/App.tsx", "export function App() { return <main /> }")
 	writeFile(t, root, "ui/src/App.test.tsx", "test('app', () => {})")
+	writeFile(t, root, "ui/src/test-utils/RouteHarness.tsx", "export const RouteHarness = () => <nav />")
 	writeFile(t, root, "ui/src/__fixtures__/Fixture.tsx", "ignored")
 	writeFile(t, root, "ui/dist/bundle.js", "ignored")
 
@@ -167,7 +168,8 @@ func TestWalkUISourceSetSplitsProductionAndTests(t *testing.T) {
 	if len(set.Production) != 1 || set.Production[0].RelPath != "ui/src/App.tsx" {
 		t.Fatalf("production sources = %+v", set.Production)
 	}
-	if len(set.Tests) != 1 || set.Tests[0].RelPath != "ui/src/App.test.tsx" {
+	if len(set.Tests) != 2 || set.Tests[0].RelPath != "ui/src/App.test.tsx" ||
+		set.Tests[1].RelPath != "ui/src/test-utils/RouteHarness.tsx" {
 		t.Fatalf("test sources = %+v", set.Tests)
 	}
 }

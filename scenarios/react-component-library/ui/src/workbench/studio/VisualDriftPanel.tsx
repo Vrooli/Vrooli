@@ -24,11 +24,14 @@ import "./visual-drift.css";
 export function VisualDriftPanel({
   workspaceId,
   stateId,
+  compact = false,
 }: {
   workspaceId: string;
   stateId?: string;
+  compact?: boolean;
 }) {
   const { t } = useTranslation();
+  const disclosureRef = useRef<HTMLDetailsElement>(null);
   const requestId = useRef(0);
   const [receipts, setReceipts] = useState<WorkspaceCaptureReceipt[]>([]);
   const [sourceComparisons, setSourceComparisons] = useState<WorkspaceSourceVisualComparison[]>([]);
@@ -44,6 +47,10 @@ export function VisualDriftPanel({
   const [loading, setLoading] = useState(false);
   const [comparing, setComparing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (disclosureRef.current) disclosureRef.current.open = !compact;
+  }, [compact]);
 
   useEffect(() => {
     const sequence = ++requestId.current;
@@ -172,233 +179,236 @@ export function VisualDriftPanel({
   }
 
   return (
-    <section className="workspace-drift" aria-labelledby="workspace-drift-title">
-      <div className="workspace-drift-heading">
-        <div>
-          <h2 id="workspace-drift-title">
-            {t("workbench.workspace.visualDrift", { defaultValue: "Visual drift" })}
-          </h2>
+    <details ref={disclosureRef} className="workspace-drift">
+      <summary className="workspace-drift-summary">
+        <h2 id="workspace-drift-title">
+          {t("workbench.workspace.visualDrift", { defaultValue: "Visual drift" })}
+        </h2>
+      </summary>
+      <div className="workspace-drift-content">
+        <div className="workspace-drift-heading">
           <p>
             {t("workbench.workspace.visualDriftHelp", {
               defaultValue:
                 "Compare immutable captures for this state. This does not change component coverage.",
             })}
           </p>
+          <button
+            type="button"
+            className="workspace-drift-compare"
+            disabled={!sourceBaselines.accepted || !currentId || comparing || loading}
+            onClick={() => void compare()}
+            aria-busy={comparing}
+          >
+            {comparing
+              ? t(strings.workbench.workspace.comparing)
+              : t(strings.workbench.workspace.sourceCompareButton)}
+          </button>
         </div>
-        <button
-          type="button"
-          className="workspace-drift-compare"
-          disabled={!sourceBaselines.accepted || !currentId || comparing || loading}
-          onClick={() => void compare()}
-          aria-busy={comparing}
-        >
-          {comparing
-            ? t(strings.workbench.workspace.comparing)
-            : t(strings.workbench.workspace.sourceCompareButton)}
-        </button>
-      </div>
 
-      {error && (
-        <p className="workspace-drift-error" role="alert">
-          {error}
-        </p>
-      )}
+        {error && (
+          <p className="workspace-drift-error" role="alert">
+            {error}
+          </p>
+        )}
 
-      {loading ? (
-        <p className="workspace-drift-empty">
-          {t("workbench.workspace.loadingCaptureHistory", {
-            defaultValue: "Loading capture history…",
-          })}
-        </p>
-      ) : (
-        <>
-          {receipts.length === 0 && (
-            <p className="workspace-drift-empty">
-              {t(strings.workbench.workspace.sourceNoReceipt)}
-            </p>
-          )}
-          <div className="workspace-drift-source">
-            <h3>{t(strings.workbench.workspace.sourceBaselineHeading)}</h3>
-            {sourceBaselines.accepted ? (
-              <p>
-                <strong>{t(strings.workbench.workspace.sourceAccepted)}</strong>:{" "}
-                {assets.find((asset) => asset.id === sourceBaselines.accepted?.assetId)?.name ??
-                  (sourceBaselines.accepted.sourceLocator || sourceBaselines.accepted.assetId)}{" "}
-                ·{" "}
-                {t(strings.workbench.workspace.sourceReviewerAttribution, {
-                  label: sourceBaselines.accepted.acceptedBy,
-                })}
+        {loading ? (
+          <p className="workspace-drift-empty">
+            {t("workbench.workspace.loadingCaptureHistory", {
+              defaultValue: "Loading capture history…",
+            })}
+          </p>
+        ) : (
+          <>
+            {receipts.length === 0 && (
+              <p className="workspace-drift-empty">
+                {t(strings.workbench.workspace.sourceNoReceipt)}
               </p>
-            ) : (
-              <p>{t(strings.workbench.workspace.sourceNoAccepted)}</p>
             )}
-            {assets.length > 0 && (
-              <div className="workspace-drift-source-action">
-                <label>
-                  <span>{t(strings.workbench.workspace.sourceReferenceCandidate)}</span>
-                  <select
-                    aria-label={t(strings.workbench.workspace.sourceReferenceCandidate)}
-                    value={candidateAssetId}
-                    onChange={(event) => setCandidateAssetId(event.target.value)}
-                  >
-                    {assets.map((asset) => (
-                      <option key={asset.id} value={asset.id}>
-                        {asset.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <button
-                  type="button"
-                  onClick={() => void addCandidate()}
-                  disabled={!candidateAssetId}
-                >
-                  {t(strings.workbench.workspace.sourceAddCandidate)}
-                </button>
-              </div>
-            )}
-            {sourceBaselines.candidates.map((candidate) => (
-              <div className="workspace-drift-candidate" key={candidate.id}>
-                <img
-                  src={workspaceAssetUrl({
-                    url: assets.find((asset) => asset.id === candidate.assetId)?.url ?? "",
+            <div className="workspace-drift-source">
+              <h3>{t(strings.workbench.workspace.sourceBaselineHeading)}</h3>
+              {sourceBaselines.accepted ? (
+                <p>
+                  <strong>{t(strings.workbench.workspace.sourceAccepted)}</strong>:{" "}
+                  {assets.find((asset) => asset.id === sourceBaselines.accepted?.assetId)?.name ??
+                    (sourceBaselines.accepted.sourceLocator ||
+                      sourceBaselines.accepted.assetId)}{" "}
+                  ·{" "}
+                  {t(strings.workbench.workspace.sourceReviewerAttribution, {
+                    label: sourceBaselines.accepted.acceptedBy,
                   })}
-                  alt=""
-                />
-                <span>
-                  <strong>{t(strings.workbench.workspace.sourceCandidateNotAccepted)}</strong> ·{" "}
-                  {assets.find((asset) => asset.id === candidate.assetId)?.name ??
-                    (candidate.sourceLocator || candidate.assetId)}
-                </span>
-                <label>
-                  <span>{t(strings.workbench.workspace.sourceAcceptanceLabel)}</span>
-                  <input
-                    value={acceptanceLabel}
-                    onChange={(event) => setAcceptanceLabel(event.target.value)}
-                    placeholder={t(strings.workbench.workspace.sourceAcceptancePlaceholder)}
+                </p>
+              ) : (
+                <p>{t(strings.workbench.workspace.sourceNoAccepted)}</p>
+              )}
+              {assets.length > 0 && (
+                <div className="workspace-drift-source-action">
+                  <label>
+                    <span>{t(strings.workbench.workspace.sourceReferenceCandidate)}</span>
+                    <select
+                      aria-label={t(strings.workbench.workspace.sourceReferenceCandidate)}
+                      value={candidateAssetId}
+                      onChange={(event) => setCandidateAssetId(event.target.value)}
+                    >
+                      {assets.map((asset) => (
+                        <option key={asset.id} value={asset.id}>
+                          {asset.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => void addCandidate()}
+                    disabled={!candidateAssetId}
+                  >
+                    {t(strings.workbench.workspace.sourceAddCandidate)}
+                  </button>
+                </div>
+              )}
+              {sourceBaselines.candidates.map((candidate) => (
+                <div className="workspace-drift-candidate" key={candidate.id}>
+                  <img
+                    src={workspaceAssetUrl({
+                      url: assets.find((asset) => asset.id === candidate.assetId)?.url ?? "",
+                    })}
+                    alt=""
                   />
-                </label>
-                <button
-                  type="button"
-                  disabled={!acceptanceLabel.trim()}
-                  onClick={() => void acceptCandidate(candidate.id)}
-                >
-                  {t(strings.workbench.workspace.sourceAccept)}
-                </button>
-              </div>
-            ))}
-            <small>{t(strings.workbench.workspace.sourceAcceptanceProvenance)}</small>
-          </div>
-          <div className="workspace-drift-selectors">
-            <label>
-              <span>{t(strings.workbench.workspace.sourceCurrentCapture)}</span>
-              <select value={currentId} onChange={(event) => setCurrentId(event.target.value)}>
-                {receipts.map((receipt) => (
-                  <option key={receipt.id} value={receipt.id}>
-                    {captureLabel(receipt)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {sourceComparisons.length > 0 && (
+                  <span>
+                    <strong>{t(strings.workbench.workspace.sourceCandidateNotAccepted)}</strong> ·{" "}
+                    {assets.find((asset) => asset.id === candidate.assetId)?.name ??
+                      (candidate.sourceLocator || candidate.assetId)}
+                  </span>
+                  <label>
+                    <span>{t(strings.workbench.workspace.sourceAcceptanceLabel)}</span>
+                    <input
+                      value={acceptanceLabel}
+                      onChange={(event) => setAcceptanceLabel(event.target.value)}
+                      placeholder={t(strings.workbench.workspace.sourceAcceptancePlaceholder)}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    disabled={!acceptanceLabel.trim()}
+                    onClick={() => void acceptCandidate(candidate.id)}
+                  >
+                    {t(strings.workbench.workspace.sourceAccept)}
+                  </button>
+                </div>
+              ))}
+              <small>{t(strings.workbench.workspace.sourceAcceptanceProvenance)}</small>
+            </div>
+            <div className="workspace-drift-selectors">
               <label>
-                <span>{t(strings.workbench.workspace.sourceComparisonHistory)}</span>
-                <select
-                  value={activeComparisonId}
-                  onChange={(event) => setActiveComparisonId(event.target.value)}
-                >
-                  {sourceComparisons.map((comparison) => (
-                    <option key={comparison.comparisonId} value={comparison.comparisonId}>
-                      {t(strings.workbench.workspace.sourceComparisonLabel, {
-                        date: new Date(comparison.createdAt).toLocaleString(),
-                        baseline: comparison.sourceBaselineId.slice(0, 8),
-                        receipt: comparison.currentReceiptId.slice(0, 8),
-                      })}
+                <span>{t(strings.workbench.workspace.sourceCurrentCapture)}</span>
+                <select value={currentId} onChange={(event) => setCurrentId(event.target.value)}>
+                  {receipts.map((receipt) => (
+                    <option key={receipt.id} value={receipt.id}>
+                      {captureLabel(receipt)}
                     </option>
                   ))}
                 </select>
               </label>
-            )}
-          </div>
-
-          <div className="workspace-drift-images">
-            {sourceImage && (
-              <figure>
-                <figcaption>
-                  {activeComparison
-                    ? t(strings.workbench.workspace.sourceComparisonSourceImage)
-                    : t(strings.workbench.workspace.sourceAcceptedImage)}
-                </figcaption>
-                <img
-                  src={workspaceAssetUrl({ url: sourceImage.url })}
-                  alt={
-                    activeComparison
-                      ? t(strings.workbench.workspace.sourceComparisonSourceImage)
-                      : t(strings.workbench.workspace.sourceAcceptedImage)
-                  }
-                />
-              </figure>
-            )}
-            {comparisonReceipt && (
-              <figure>
-                <figcaption>
-                  {activeComparison
-                    ? t(strings.workbench.workspace.sourceComparisonCaptureImage)
-                    : t("workbench.workspace.current", { defaultValue: "Current" })}
-                </figcaption>
-                <img
-                  src={workspaceCaptureScreenshotUrl(
-                    workspaceId,
-                    stateId ?? "",
-                    comparisonReceipt.id,
-                  )}
-                  alt={captureLabel(comparisonReceipt)}
-                />
-              </figure>
-            )}
-            {activeComparison && (
-              <figure>
-                <figcaption>{t(strings.workbench.workspace.sourceHeatmapCaption)}</figcaption>
-                <img
-                  src={workspaceSourceVisualHeatmapUrl(
-                    workspaceId,
-                    stateId ?? "",
-                    activeComparison.comparisonId,
-                  )}
-                  alt={t(strings.workbench.workspace.sourceHeatmapAlt)}
-                />
-              </figure>
-            )}
-          </div>
-
-          {activeComparison && (
-            <div className="workspace-drift-metrics">
-              <DescriptionList
-                entries={[
-                  {
-                    term: t("workbench.workspace.changedPixels", {
-                      defaultValue: "Changed pixels",
-                    }),
-                    description: `${(activeComparison.result.changedFraction * 100).toFixed(2)}%`,
-                  },
-                  {
-                    term: t("workbench.workspace.mae", { defaultValue: "MAE" }),
-                    description: activeComparison.result.mae.toFixed(4),
-                  },
-                  {
-                    term: t("workbench.workspace.ssim", { defaultValue: "SSIM" }),
-                    description: activeComparison.result.ssim.toFixed(4),
-                  },
-                  {
-                    term: t("workbench.workspace.verdict", { defaultValue: "Verdict" }),
-                    description: activeComparison.result.verdict,
-                  },
-                ]}
-              />
+              {sourceComparisons.length > 0 && (
+                <label>
+                  <span>{t(strings.workbench.workspace.sourceComparisonHistory)}</span>
+                  <select
+                    value={activeComparisonId}
+                    onChange={(event) => setActiveComparisonId(event.target.value)}
+                  >
+                    {sourceComparisons.map((comparison) => (
+                      <option key={comparison.comparisonId} value={comparison.comparisonId}>
+                        {t(strings.workbench.workspace.sourceComparisonLabel, {
+                          date: new Date(comparison.createdAt).toLocaleString(),
+                          baseline: comparison.sourceBaselineId.slice(0, 8),
+                          receipt: comparison.currentReceiptId.slice(0, 8),
+                        })}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
             </div>
-          )}
-        </>
-      )}
-    </section>
+
+            <div className="workspace-drift-images">
+              {sourceImage && (
+                <figure>
+                  <figcaption>
+                    {activeComparison
+                      ? t(strings.workbench.workspace.sourceComparisonSourceImage)
+                      : t(strings.workbench.workspace.sourceAcceptedImage)}
+                  </figcaption>
+                  <img
+                    src={workspaceAssetUrl({ url: sourceImage.url })}
+                    alt={
+                      activeComparison
+                        ? t(strings.workbench.workspace.sourceComparisonSourceImage)
+                        : t(strings.workbench.workspace.sourceAcceptedImage)
+                    }
+                  />
+                </figure>
+              )}
+              {comparisonReceipt && (
+                <figure>
+                  <figcaption>
+                    {activeComparison
+                      ? t(strings.workbench.workspace.sourceComparisonCaptureImage)
+                      : t("workbench.workspace.current", { defaultValue: "Current" })}
+                  </figcaption>
+                  <img
+                    src={workspaceCaptureScreenshotUrl(
+                      workspaceId,
+                      stateId ?? "",
+                      comparisonReceipt.id,
+                    )}
+                    alt={captureLabel(comparisonReceipt)}
+                  />
+                </figure>
+              )}
+              {activeComparison && (
+                <figure>
+                  <figcaption>{t(strings.workbench.workspace.sourceHeatmapCaption)}</figcaption>
+                  <img
+                    src={workspaceSourceVisualHeatmapUrl(
+                      workspaceId,
+                      stateId ?? "",
+                      activeComparison.comparisonId,
+                    )}
+                    alt={t(strings.workbench.workspace.sourceHeatmapAlt)}
+                  />
+                </figure>
+              )}
+            </div>
+
+            {activeComparison && (
+              <div className="workspace-drift-metrics">
+                <DescriptionList
+                  entries={[
+                    {
+                      term: t("workbench.workspace.changedPixels", {
+                        defaultValue: "Changed pixels",
+                      }),
+                      description: `${(activeComparison.result.changedFraction * 100).toFixed(2)}%`,
+                    },
+                    {
+                      term: t("workbench.workspace.mae", { defaultValue: "MAE" }),
+                      description: activeComparison.result.mae.toFixed(4),
+                    },
+                    {
+                      term: t("workbench.workspace.ssim", { defaultValue: "SSIM" }),
+                      description: activeComparison.result.ssim.toFixed(4),
+                    },
+                    {
+                      term: t("workbench.workspace.verdict", { defaultValue: "Verdict" }),
+                      description: activeComparison.result.verdict,
+                    },
+                  ]}
+                />
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </details>
   );
 }

@@ -122,7 +122,7 @@ func TestCheckPublishesHumanAndJSONVerdictsAndForwardsNormalizedInputs(t *testin
 	core := clitest.NewTestApp(t, nil)
 	for _, jsonOutput := range []bool{false, true} {
 		t.Run(map[bool]string{false: "human", true: "json"}[jsonOutput], func(t *testing.T) {
-			catalog := &recordingCatalog{checkResp: &catalogv1.CheckAssetResponse{AssetId: "asset.one", Verdict: "PUBLISHABLE", Stages: []*catalogv1.AssetCheckStage{{Name: "types", Status: "pass", Detail: "ok", Seconds: 1.5}}}}
+			catalog := &recordingCatalog{checkResp: &catalogv1.CheckAssetResponse{AssetId: "asset.one", Verdict: "PUBLISHABLE", Profile: "edit", GateVersion: "1.2.0", ResolvedVersion: "1.2.0", Stages: []*catalogv1.AssetCheckStage{{Name: "types", Status: "pass", Detail: "ok", Seconds: 1.5}}}}
 			h := &handlers{catalog: catalog}
 			flags := map[string]string{"profile": " edit ", "version": " 1.2.0 "}
 			if jsonOutput {
@@ -134,6 +134,26 @@ func TestCheckPublishesHumanAndJSONVerdictsAndForwardsNormalizedInputs(t *testin
 			require.Equal(t, "edit", catalog.checkRequest.Profile)
 			require.Equal(t, "1.2.0", catalog.checkRequest.Version)
 		})
+	}
+}
+
+func TestPinnedAssetCheckRejectsUnattestedSuccess(t *testing.T) {
+	core := clitest.NewTestApp(t, nil)
+	schema := cliapp.ArgSchema{Positionals: []cliapp.Positional{{Name: "asset-id"}}, Flags: []cliapp.Flag{{Name: "profile"}, {Name: "version"}, {Name: "json"}}}
+	for _, reply := range []*catalogv1.CheckAssetResponse{
+		{AssetId: "asset.one", Verdict: "PUBLISHABLE"},
+		{AssetId: "asset.one", Verdict: "PUBLISHABLE", Profile: "publish", GateVersion: "1.2.0", ResolvedVersion: "1.3.0"},
+		{AssetId: "asset.other", Verdict: "PUBLISHABLE", Profile: "publish", GateVersion: "1.2.0", ResolvedVersion: "1.2.0"},
+	} {
+		h := &handlers{catalog: &recordingCatalog{checkResp: reply}}
+		ctx, _ := cliapptest.NewCapturedRunContext(core, schema, cliapptest.TestRunContextOptions{
+			Positionals: map[string]string{"asset-id": "asset.one"}, Flags: map[string]string{"version": "1.2.0"},
+		})
+		err := h.check(ctx)
+		require.ErrorContains(t, err, "did not attest the pinned check for asset.one at 1.2.0")
+		var coded interface{ ExitCode() int }
+		require.ErrorAs(t, err, &coded)
+		require.Equal(t, 2, coded.ExitCode())
 	}
 }
 

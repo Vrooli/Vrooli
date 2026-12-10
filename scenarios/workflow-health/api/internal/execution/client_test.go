@@ -56,6 +56,24 @@ func TestNewConnectClientRejectsUnsupportedBASBaseURLs(t *testing.T) {
 	}
 }
 
+func TestArtifactConfigForOptInBrowserObservability(t *testing.T) {
+	baseline := artifactConfigFor(ExecuteOptions{})
+	if baseline.GetProfile() != validationArtifactProfile {
+		t.Fatalf("default profile = %q, want %q", baseline.GetProfile(), validationArtifactProfile)
+	}
+
+	observed := artifactConfigFor(ExecuteOptions{CollectConsole: true, CollectNetwork: true})
+	if observed.GetProfile() != "custom" {
+		t.Fatalf("opt-in profile = %q, want custom", observed.GetProfile())
+	}
+	if !observed.GetCollectConsoleLogs() || !observed.GetCollectNetworkEvents() || !observed.GetCollectAssertions() || !observed.GetCollectScreenshots() {
+		t.Fatalf("opt-in profile omitted requested browser signals or case results: %+v", observed)
+	}
+	if observed.GetCollectDomSnapshots() || observed.GetCollectCursorTrails() {
+		t.Fatalf("opt-in profile enabled unrelated heavy captures: %+v", observed)
+	}
+}
+
 func TestWorkflowTimeoutHonorsLongFormSettingsWithBound(t *testing.T) {
 	fallback := 5 * time.Minute
 	if got := workflowTimeout(map[string]any{"settings": map[string]any{"timeout_ms": float64(3900000)}}, fallback); got != 65*time.Minute {

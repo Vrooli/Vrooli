@@ -2,8 +2,14 @@ package workspaces
 
 import (
 	"context"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
+	"net/url"
 	"strings"
+	"time"
+
+	"github.com/google/uuid"
 
 	workspacev1 "github.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/workspace"
 )
@@ -34,6 +40,8 @@ func validationIssues(workspace *workspacev1.Workspace) []*workspacev1.Validatio
 	if _, ok := provenanceToSQL(workspace.GetProvenance()); !ok {
 		issues = append(issues, &workspacev1.ValidationIssue{Path: "provenance", Message: "provenance is not a known value"})
 	}
+	issues = appendJSONMapIssue(issues, "theme_json", workspace.GetThemeJson())
+	issues = appendJSONMapIssue(issues, "options_json", workspace.GetOptionsJson())
 
 	// Ids are the stable address of every node (workspace/page/display/state),
 	// so a duplicate anywhere in the aggregate is one collision, not four
@@ -62,6 +70,8 @@ func validationIssues(workspace *workspacev1.Workspace) []*workspacev1.Validatio
 			continue
 		}
 		recordID(page.GetId(), pagePath)
+		issues = appendJSONMapIssue(issues, pagePath+".spec_json", page.GetSpecJson())
+		issues = appendPageSourceIdentityIssues(issues, pagePath+".source_identity", page.GetSourceIdentity())
 		for displayIndex, display := range page.GetDisplays() {
 			displayPath := fmt.Sprintf("%s.displays[%d]", pagePath, displayIndex)
 			if display == nil {
@@ -84,6 +94,7 @@ func validationIssues(workspace *workspacev1.Workspace) []*workspacev1.Validatio
 					continue
 				}
 				recordID(state.GetId(), statePath)
+				issues = appendJSONMapIssue(issues, statePath+".args_json", state.GetArgsJson())
 				if _, ok := statusToSQL(state.GetStatus()); !ok {
 					issues = append(issues, &workspacev1.ValidationIssue{Path: statePath + ".status", Message: "status is not a known value"})
 				}
@@ -101,6 +112,78 @@ func validationIssues(workspace *workspacev1.Workspace) []*workspacev1.Validatio
 				names[name] = stateIndex
 			}
 		}
+	}
+	return issues
+}
+
+// appendPageSourceIdentityIssues validates optional import provenance attached
+// to a page. Older pages omit the field, so nil remains valid; once present,
+// the identity must be complete enough to tie the page to captured evidence.
+func appendPageSourceIdentityIssues(issues []*workspacev1.ValidationIssue, path string, identity *workspacev1.WorkspacePageSourceIdentity) []*workspacev1.ValidationIssue {
+	if identity == nil {
+		return issues
+	}
+	add := func(field, message string) {
+		issues = append(issues, &workspacev1.ValidationIssue{Path: path + "." + field, Message: message})
+	}
+	if identity.GetSchemaVersion() != "rcl.workspace-page-source/v1" {
+		add("schema_version", "must be rcl.workspace-page-source/v1")
+	}
+	if identity.GetKind() != workspacev1.WorkspacePageSourceKind_WORKSPACE_PAGE_SOURCE_KIND_EXTERNAL_URL {
+		add("kind", "must be external URL")
+	}
+	if !validExternalSourceURI(identity.GetSourceUri()) {
+		add("source_uri", "must be an absolute HTTP(S) URI without userinfo")
+	}
+	if !isSHA256Hex(identity.GetSourceDigestSha256()) {
+		add("source_digest_sha256", "must be a 64-character hexadecimal SHA-256 digest")
+	}
+	// Optional for identities written before mapped-page baselines existed.
+	// Refresh callers must treat an absent baseline as an explicit conflict.
+	if identity.GetMappedPageDigestSha256() != "" && !isSHA256Hex(identity.GetMappedPageDigestSha256()) {
+		add("mapped_page_digest_sha256", "must be a 64-character hexadecimal SHA-256 digest when present")
+	}
+	if _, err := uuid.Parse(identity.GetCaptureId()); err != nil {
+		add("capture_id", "must be a valid UUID")
+	}
+	if !isSHA256Hex(identity.GetCaptureManifestSha256()) {
+		add("capture_manifest_sha256", "must be a 64-character hexadecimal SHA-256 digest")
+	}
+	if _, err := time.Parse(time.RFC3339Nano, identity.GetCapturedAt()); err != nil {
+		add("captured_at", "must be a valid RFC3339 timestamp")
+	}
+	return issues
+}
+
+func validExternalSourceURI(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil || u == nil || u.Host == "" || u.User != nil {
+		return false
+	}
+	return strings.EqualFold(u.Scheme, "http") || strings.EqualFold(u.Scheme, "https")
+}
+
+func isSHA256Hex(value string) bool {
+	if len(value) != 64 {
+		return false
+	}
+	_, err := hex.DecodeString(value)
+	return err == nil
+}
+
+// appendJSONMapIssue checks the serialized object boundary used by workspace
+// authoring fields. Empty strings are omitted values and remain valid for
+// ValidateWorkspace drafts; Create/Save normalize them to {} before writing.
+// Requiring an object keeps theme tokens, workspace options, page specs, and
+// state variants addressable by their consumers instead of persisting JSON
+// scalars or malformed text that can only fail later during preview/export.
+func appendJSONMapIssue(issues []*workspacev1.ValidationIssue, path, raw string) []*workspacev1.ValidationIssue {
+	if strings.TrimSpace(raw) == "" {
+		return issues
+	}
+	var value map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(raw), &value); err != nil || value == nil {
+		return append(issues, &workspacev1.ValidationIssue{Path: path, Message: "must be a JSON object"})
 	}
 	return issues
 }

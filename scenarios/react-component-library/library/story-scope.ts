@@ -16,9 +16,10 @@ export function versionLocation(
   path: string,
 ): { manifest: string; version: string } | undefined {
   const match = /^(.*)\/versions\/([^/]+)\//.exec(path);
-  return match
-    ? { manifest: `${match[1]}/component.json`, version: match[2] }
-    : undefined;
+  if (!match) return undefined;
+  const [, root, version] = match;
+  if (root === undefined || version === undefined) return undefined;
+  return { manifest: `${root}/component.json`, version };
 }
 
 export function isAuthoredVersion(

@@ -9,7 +9,9 @@ import {
   useMemo,
   useRef,
   useState,
+  useId,
   type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
@@ -17,7 +19,9 @@ import { cx } from "../cx";
 import { useTranslation } from "../../i18n";
 import { TemplateNodeRenderer, type NodeSlotContext } from "./TemplateNodeRenderer";
 import { TemplateSlotOverlay } from "./TemplateSlotOverlay";
+import { PreviewRadioProvider } from "./node-renderers/PreviewRadioControl";
 import { useTemplateCanvasLayerDrag } from "./useTemplateCanvasLayerDrag";
+import { isWorkspaceRouteHref } from "../workspaces/workspaceRouteNavigation";
 import type { LayerDropPosition } from "../studio/layerMovement";
 import {
   DEFAULT_SLOT_HEIGHT,
@@ -51,6 +55,8 @@ interface RenderProps {
   onSlotPlacementChange?: (nodeId: string, placement: SlotPlacement) => void;
   /** Choose the slot that receives the live component. Defaults to the first. */
   activeSlotId?: string;
+  /** Resolves safe same-workspace links while presenting a full workspace page. */
+  onNavigateRoute?: (route: string) => void;
 }
 
 type SlotContext = NodeSlotContext;
@@ -69,11 +75,25 @@ export function TemplateRenderer({
   slotPlacement: controlledPlacement,
   onSlotPlacementChange,
   activeSlotId,
+  onNavigateRoute,
 }: RenderProps) {
   const { t } = useTranslation();
+  const domIdPrefix = `rcl-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const interactive = mode === "canvas" && Boolean(onSelect);
   const { rootRef, canvasDrag, onPointerDown, onPointerMove, onPointerUp, onClick } =
     useTemplateCanvasLayerDrag({ spec, interactive, onSelect, onMoveLayer });
+  const handleClick = (event: ReactMouseEvent<HTMLDivElement>) => {
+    if (mode === "preview" && event.target instanceof Element) {
+      const anchor = event.target.closest<HTMLAnchorElement>("a[data-rcl-workspace-route='true']");
+      const route = anchor?.getAttribute("href");
+      if (route && isWorkspaceRouteHref(route)) {
+        event.preventDefault();
+        onNavigateRoute?.(route);
+        return;
+      }
+    }
+    onClick(event);
+  };
   const anchorRef = useRef<HTMLDivElement>(null);
   const [measured, setMeasured] = useState<SlotPlacement | undefined>(undefined);
   const [active, setActive] = useState<SlotPlacement | undefined>(undefined);
@@ -259,7 +279,7 @@ export function TemplateRenderer({
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
-      onClick={onClick}
+      onClick={handleClick}
     >
       {typeof spec.props.sourceHtml === "string" && mode === "canvas" ? (
         <button
@@ -276,39 +296,42 @@ export function TemplateRenderer({
             : t("workbench.template.sourceViewOriginal", { defaultValue: "Original source" })}
         </button>
       ) : null}
-      <TemplateNodeRenderer
-        node={spec}
-        context={{
-          template,
-          slot,
-          renderComponentSlot,
-          selectedId,
-          canvasDrag,
-          coverageMode,
-          interactive,
-          mode,
-          sourceView,
-          slotContext,
-          activeSlotId: slotNode?.id,
-          labels: {
-            move: t("workbench.template.move", { defaultValue: "Move" }),
-            moveAria: t("workbench.template.moveComponent", {
-              defaultValue: "Move component on the page",
-            }),
-            placed: t("workbench.template.componentPlaced", {
-              defaultValue: "Component placed on the page",
-            }),
-            slot: t("workbench.template.componentSlot", { defaultValue: "Component slot" }),
-            unknownType: t("workbench.template.unknownLayer", {
-              defaultValue: "Unsupported layer type: {{type}}",
-            }),
-            imageEmpty: t("workbench.template.imageEmpty", {
-              defaultValue: "Image unavailable",
-            }),
-          },
-        }}
-        anchorRef={anchorRef}
-      />
+      <PreviewRadioProvider>
+        <TemplateNodeRenderer
+          node={spec}
+          context={{
+            template,
+            slot,
+            renderComponentSlot,
+            selectedId,
+            canvasDrag,
+            coverageMode,
+            interactive,
+            mode,
+            domIdPrefix,
+            sourceView,
+            slotContext,
+            activeSlotId: slotNode?.id,
+            labels: {
+              move: t("workbench.template.move", { defaultValue: "Move" }),
+              moveAria: t("workbench.template.moveComponent", {
+                defaultValue: "Move component on the page",
+              }),
+              placed: t("workbench.template.componentPlaced", {
+                defaultValue: "Component placed on the page",
+              }),
+              slot: t("workbench.template.componentSlot", { defaultValue: "Component slot" }),
+              unknownType: t("workbench.template.unknownLayer", {
+                defaultValue: "Unsupported layer type: {{type}}",
+              }),
+              imageEmpty: t("workbench.template.imageEmpty", {
+                defaultValue: "Image unavailable",
+              }),
+            },
+          }}
+          anchorRef={anchorRef}
+        />
+      </PreviewRadioProvider>
       {showOverlay && placement ? (
         <TemplateSlotOverlay
           nodeId={slotNode?.id}

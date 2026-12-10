@@ -45,7 +45,7 @@ func materializeFixture(root, gate string, fixture CalibrationFixture) (string, 
 		_ = parentRoot.RemoveAll(filepath.Base(tmp))
 		_ = parentRoot.Close()
 	}
-	if err := linkScenarioOverlay(root, tmp); err != nil {
+	if err := linkScenarioOverlay(root, tmp, gate == "graph-reconciled"); err != nil {
 		cleanup()
 		return "", func() {}, err
 	}

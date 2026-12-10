@@ -184,7 +184,7 @@ export function WorkspaceStudioCanvasArea({
         scrollRef={canvasRef}
         saving={saving}
       />
-      <VisualDriftPanel workspaceId={workspaceId} stateId={state?.id} />
+      <VisualDriftPanel workspaceId={workspaceId} stateId={state?.id} compact={narrow} />
     </div>
   );
 }

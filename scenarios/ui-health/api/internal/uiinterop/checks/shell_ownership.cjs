@@ -93,22 +93,19 @@ function analyze(input, ts) {
   // retain the older isolated-module behavior.
   function browserRoots() {
     const roots = new Set();
+    const html = files.get('ui/index.html') || '';
+    for (const match of html.matchAll(/<script[^>]+src=["']([^"']+)["']/gi)) {
+      const src = match[1].split(/[?#]/, 1)[0];
+      const candidate = path.join('ui', src);
+      if (files.has(candidate)) roots.add(candidate);
+    }
+    if (roots.size) return [...roots];
     const conventional = [
       'ui/src/main.tsx', 'ui/src/main.ts', 'ui/src/main.jsx', 'ui/src/main.js',
       'ui/src/index.tsx', 'ui/src/index.ts', 'ui/src/index.jsx', 'ui/src/index.js',
       'ui/app.js', 'ui/script.js', 'ui/main.js', 'ui/index.js',
     ];
-    for (const candidate of conventional) if (files.has(candidate)) roots.add(candidate);
-    for (const [file, content] of files) if (file.endsWith('.html')) {
-      for (const match of content.matchAll(/<script[^>]+src=["']([^"']+)["']/gi)) {
-        const src = match[1].split(/[?#]/, 1)[0];
-        const candidate = src.startsWith('/') ? `ui${src}` :
-          src.startsWith('./') ? path.normalize(path.join(path.dirname(file), src)) :
-          path.normalize(path.join(path.dirname(file), src));
-        if (files.has(candidate)) roots.add(candidate);
-      }
-    }
-    return [...roots];
+    return conventional.filter(candidate => files.has(candidate));
   }
   function reachableFromBrowserEntry(target) {
     const roots = browserRoots();
@@ -172,13 +169,16 @@ function analyze(input, ts) {
   else if (!modules.get(shell.entry).exports.has(shell.export)) add(shell.entry, null, shell.export, 'declared shell export does not exist');
   else visitExport(shell.entry, shell.export);
 
-  // CSS-backed board frames matter as much as utility-class frames. Only
-  // single-element selectors can establish a frame here; descendant selectors
-  // must not label unrelated children as viewport owners.
+  // CSS-backed viewport frames matter as much as utility-class frames. An
+  // absolute inset fill is commonly relative to a card or row (for example a
+  // progress track or an accessible hit target), so it is not evidence of
+  // application-shell ownership by itself. Fixed inset layers and viewport
+  // sized blocks remain strong static evidence. Only single-element selectors
+  // are considered; descendant selectors must not label unrelated children.
   const frameClasses = new Set(), frameAttributes = new Set();
   for (const [file, content] of files) if (file.endsWith('.css')) {
     for (const match of content.matchAll(/([^{}]+)\{([^{}]+)\}/g)) {
-      if (!/(?:position\s*:\s*(?:fixed|absolute)[^}]*inset\s*:\s*0|(?:height|block-size)\s*:\s*100d?vh)/.test(match[2])) continue;
+      if (!/(?:position\s*:\s*fixed[^}]*inset\s*:\s*0|(?:height|block-size)\s*:\s*100d?vh)/.test(match[2])) continue;
       for (const selector of match[1].split(',').map(s => s.trim())) {
         if (/^\.[\w-]+$/.test(selector)) frameClasses.add(selector.slice(1));
         const attr = selector.match(/^\[([\w-]+)\]$/); if (attr) frameAttributes.add(attr[1]);
@@ -186,7 +186,7 @@ function analyze(input, ts) {
     }
   }
   for (const [file, mod] of modules) {
-    function inspect(node, contentScope = false, overlay = false, applicationOwner = false) {
+    function inspect(node, contentScope = false, overlay = false, applicationOwner = false, shellContent = false) {
       applicationOwner ||= ownedNodes.has(node);
       if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)) {
         const opening = ts.isJsxElement(node) ? node.openingElement : node;
@@ -196,6 +196,8 @@ function analyze(input, ts) {
         // nests it inside a section. AppShell already owns these tabs.
         const [importBase, importMember] = tag.split('.');
         const navigationImport = mod.imports.get(importBase);
+        const shellImport = mod.imports.get(importBase);
+        const isDeclaredShell = shellImport && isLibraryShell(shellImport.source, importMember || shellImport.name);
         if (!overlay && shell.archetype === 'navigated-console' && navigationImport &&
             /^@vrooli\/react-component-library\/BottomNav(?:\/[0-9]+(?:\.[0-9]+\.[0-9]+)?)?$/.test(navigationImport.source) &&
             ['BottomNav', 'default'].includes(importMember || navigationImport.name)) {
@@ -224,17 +226,17 @@ function analyze(input, ts) {
         const reason = !overlay && !contentScope && /^[a-z]/.test(tag) && (
           frame && !fallbackOrDecoration && !containsDialog ? 'locally rendered viewport or board frame' :
           properties.role === 'banner' || (tag === 'header' && (brandLink || applicationOwner)) ? 'locally rendered application header' :
-          (['nav','aside'].includes(tag) && (appLinks || properties.role === 'navigation')) ? 'locally rendered application navigation' : ''
+          (['nav','aside'].includes(tag) && !shellContent && (appLinks || properties.role === 'navigation')) ? 'locally rendered application navigation' : ''
         );
         if (reason) add(file, opening, `<${tag}>`, reason);
         contentScope ||= fallbackOrDecoration || (['main','article','section'].includes(tag) && !frame);
         // JSX child scope is lexical: a page section may own a local header,
         // while a sibling navigation column remains application chrome.
-        for (const attr of opening.attributes.properties) if (ts.isJsxAttribute(attr) && attr.initializer) inspect(attr.initializer, contentScope, overlay, applicationOwner);
-        if (ts.isJsxElement(node)) for (const child of node.children) inspect(child, contentScope, overlay, applicationOwner);
+        for (const attr of opening.attributes.properties) if (ts.isJsxAttribute(attr) && attr.initializer) inspect(attr.initializer, contentScope, overlay, applicationOwner, shellContent);
+        if (ts.isJsxElement(node)) for (const child of node.children) inspect(child, contentScope, overlay, applicationOwner, shellContent || Boolean(isDeclaredShell));
         return;
       }
-      ts.forEachChild(node, child => inspect(child, contentScope, overlay, applicationOwner));
+      ts.forEachChild(node, child => inspect(child, contentScope, overlay, applicationOwner, shellContent));
     }
     inspect(mod.ast);
   }

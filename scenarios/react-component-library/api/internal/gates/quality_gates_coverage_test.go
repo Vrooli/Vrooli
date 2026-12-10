@@ -42,6 +42,7 @@ func TestValidateConsoleCleanReadsTheCurrentReportOfTheLiveVersion(t *testing.T)
 		{name: "console error", errors: []string{"consoleError: Warning: invalid prop"}},
 		{name: "uncaught page error", errors: []string{"pageError: TypeError: render failed"}},
 		{name: "failed request", errors: []string{"failedRequest: /asset.js"}},
+		{name: "HTTP service failure", errors: []string{"failedRequest: HTTP 503 response (GET fetch)"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			root := t.TempDir()

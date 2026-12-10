@@ -53,7 +53,7 @@ func TestBASCaptureExecutorUsesCanonicalComponentEvidenceBundle(t *testing.T) {
 	require.Equal(t, "rcl-axe-results/v1", mustJSONNestedField(t, result.AccessibilityJSON, "axe", "schema"))
 	require.Equal(t, "4.11.4", mustJSONNestedField(t, result.AccessibilityJSON, "axe", "version"))
 	require.Empty(t, mustJSONNestedField(t, result.AccessibilityJSON, "axe", "violations"))
-	require.Len(t, result.Artifacts, 6)
+	require.Len(t, result.Artifacts, 7)
 	require.Equal(t, uxScenarioCaptureRequest{
 		Scenario:     "react-component-library",
 		Route:        "/preview/rcl:OverlayActionBar/harness.html?aliases=1&motion=reduce&runner=1&squeeze=1&story=phone&stress=1&version=1.0.0&widths=320%2C390",
@@ -63,6 +63,79 @@ func TestBASCaptureExecutorUsesCanonicalComponentEvidenceBundle(t *testing.T) {
 	for _, artifact := range result.Artifacts {
 		require.Contains(t, artifact.Reference, "/embedded/browser-automation-studio/api/v1/ux-capture/bundles/44444444-4444-4444-8444-444444444444/artifacts/")
 	}
+}
+
+func TestBASCaptureExecutorFlagsHTTPFailuresFromRedactedNetworkEvidence(t *testing.T) {
+	contents := componentCaptureArtifacts()
+	contents["network/summary.json"] = []byte(`[{"origin":"https://api.example.test","resource_type":"fetch","method":"GET","status":503},{"origin":"https://api.example.test","resource_type":"fetch","method":"GET","status":200}]`)
+	response := componentCaptureResponse(contents)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			_, _ = fmt.Fprint(w, response)
+			return
+		}
+		artifactPath := strings.TrimPrefix(r.URL.Path, uxArtifactPathPrefix+"44444444-4444-4444-8444-444444444444/artifacts/")
+		_, _ = w.Write(contents[artifactPath])
+	}))
+	defer server.Close()
+
+	executor := BASCaptureExecutor{RCLUIBaseURL: "http://rcl-ui.test", BASBaseURL: server.URL, HTTPClient: server.Client()}
+	result, err := executor.ExecuteStorySheet(context.Background(), "rcl:OverlayActionBar", "1.0.0", []string{"phone"})
+	require.NoError(t, err)
+	require.Equal(t, []string{"HTTP 503 response (GET fetch)"}, result.Console.FailedRequests)
+}
+
+func TestRequireCompleteNetworkLensRejectsMissingAndTruncatedTelemetry(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		lenses map[string]struct {
+			Status string `json:"status"`
+			Reason string `json:"reason,omitempty"`
+		}
+	}{
+		{name: "missing"},
+		{name: "truncated", lenses: map[string]struct {
+			Status string `json:"status"`
+			Reason string `json:"reason,omitempty"`
+		}{"L5": {Status: "partial", Reason: "request metadata exceeded the capture budget"}}},
+		{name: "absent", lenses: map[string]struct {
+			Status string `json:"status"`
+			Reason string `json:"reason,omitempty"`
+		}{"L5": {Status: "absent"}}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			err := requireCompleteNetworkLens(uxCaptureBundle{Lenses: test.lenses})
+			require.Error(t, err)
+		})
+	}
+	require.NoError(t, requireCompleteNetworkLens(uxCaptureBundle{Lenses: map[string]struct {
+		Status string `json:"status"`
+		Reason string `json:"reason,omitempty"`
+	}{"L5": {Status: "present"}}}))
+}
+
+func TestBASCaptureExecutorPreservesConsoleAndFailedResourceEvidence(t *testing.T) {
+	contents := componentCaptureArtifacts()
+	contents["console/summary.json"] = []byte(`{"schema":"bas-console-summary/v1","error_count":2,"warning_count":1}`)
+	contents["network/summary.json"] = []byte(`[{"origin":"https://api.example.test","resource_type":"fetch","method":"GET","status":503}]`)
+	response := strings.Replace(componentCaptureResponse(contents),
+		`"L0":{"status":"present"}`,
+		`"L0":{"status":"partial","reason":"2 script requests failed or were blocked before pixels were captured; rendered content may be incomplete."}`, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			_, _ = fmt.Fprint(w, response)
+			return
+		}
+		artifactPath := strings.TrimPrefix(r.URL.Path, uxArtifactPathPrefix+"44444444-4444-4444-8444-444444444444/artifacts/")
+		_, _ = w.Write(contents[artifactPath])
+	}))
+	defer server.Close()
+
+	executor := BASCaptureExecutor{RCLUIBaseURL: "http://rcl-ui.test", BASBaseURL: server.URL, HTTPClient: server.Client()}
+	result, err := executor.ExecuteStorySheet(context.Background(), "rcl:OverlayActionBar", "1.0.0", []string{"phone"})
+	require.NoError(t, err)
+	require.Equal(t, []string{"2 console error(s)"}, result.Console.ConsoleErrors)
+	require.Equal(t, []string{"HTTP 503 response (GET fetch)", "BAS reported failed or blocked page resources before capture"}, result.Console.FailedRequests)
 }
 
 func TestDecodeBASStoryResultRetainsCompleteUnavailableAndMissingAxe(t *testing.T) {
@@ -409,9 +482,10 @@ func componentCaptureArtifacts() map[string][]byte {
 	accessibility := []byte(`{"schema":"bas-accessibility-snapshot/v1","snapshot":"main\n  button \"Save\""}`)
 	console := []byte(`{"schema":"bas-console-summary/v1","error_count":0,"warning_count":0}`)
 	performance := []byte(`{"schema":"bas-performance-metrics/v1","dom_content_loaded_ms":20,"load_ms":30,"resource_count":4}`)
+	network := []byte(`[]`)
 	region := []byte("crop-png")
 	style := []byte(`{"schema":"bas-region-style-sample/v1","computed_style":{"color":"rgb(0, 0, 0)","background_color":"rgb(255, 255, 255)","border_color":"rgb(0, 0, 0)","border_style":"solid","border_width":"1px","visibility":"visible","display":"block","opacity":"1"}}`)
-	return map[string][]byte{"page/frozen.html": frozen, "accessibility/snapshot.json": accessibility, "console/summary.json": console, "performance/metrics.json": performance, "pixels/region.png": region, "style/region-sample.json": style}
+	return map[string][]byte{"page/frozen.html": frozen, "accessibility/snapshot.json": accessibility, "console/summary.json": console, "network/summary.json": network, "performance/metrics.json": performance, "pixels/region.png": region, "style/region-sample.json": style}
 }
 
 func mustJSONNestedField(t *testing.T, raw, parent, key string) any {
@@ -429,7 +503,7 @@ func componentCaptureResponse(contents map[string][]byte) string {
 
 func componentCaptureResponseFor(contents map[string][]byte, scenario string) string {
 	artifacts := make([]uxCaptureArtifact, 0, len(contents))
-	kinds := map[string]string{"page/frozen.html": "frozen-page", "accessibility/snapshot.json": "accessibility-snapshot", "console/summary.json": "console-summary", "performance/metrics.json": "performance-metrics", "pixels/region.png": "region-pixels", "style/region-sample.json": "region-style-sample"}
+	kinds := map[string]string{"page/frozen.html": "frozen-page", "accessibility/snapshot.json": "accessibility-snapshot", "console/summary.json": "console-summary", "network/summary.json": "redacted-network", "performance/metrics.json": "performance-metrics", "pixels/region.png": "region-pixels", "style/region-sample.json": "region-style-sample"}
 	for path, content := range contents {
 		digest := sha256.Sum256(content)
 		artifacts = append(artifacts, uxCaptureArtifact{Kind: kinds[path], Path: path, SizeBytes: int64(len(content)), SHA256: hex.EncodeToString(digest[:])})
@@ -442,7 +516,8 @@ func componentCaptureResponseFor(contents map[string][]byte, scenario string) st
 		RedactionStatus string `json:"redaction_status"`
 	}{RedactionStatus: "complete"}, Lenses: map[string]struct {
 		Status string `json:"status"`
-	}{}, Artifacts: artifacts}})
+		Reason string `json:"reason,omitempty"`
+	}{"L0": {Status: "present"}, "L5": {Status: "present"}}, Artifacts: artifacts}})
 	return string(body)
 }
 

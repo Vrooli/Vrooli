@@ -33,6 +33,31 @@ func TestFindingsFromEvidenceReportsRCLUsageContractWarnings(t *testing.T) {
 	t.Fatalf("expected UI Health finding for the RCL console warning; got %+v", findings)
 }
 
+func TestFindingsFromEvidenceAttributesConsoleFaultWithoutCopyingMessage(t *testing.T) {
+	findings := findingsFromEvidence(evidence.Evidence{
+		URL:       "https://planner.test/today",
+		Loaded:    true,
+		Handshake: evidence.Handshake{Signaled: true},
+		Console: []evidence.ConsoleEntry{{
+			Level:   "error",
+			Message: "TypeError: private-plan-value at https://planner.test/src/pages/TodayPage.tsx:42:9",
+		}},
+	}, "desktop")
+	for _, finding := range findings {
+		if finding.Code != "runtime_console_errors" {
+			continue
+		}
+		if finding.Severity != manifestvalidation.SeverityWarning || !strings.Contains(finding.Message, "/src/pages/TodayPage.tsx:42:9") {
+			t.Fatalf("console warning should retain source attribution, got %+v", finding)
+		}
+		if strings.Contains(finding.Message, "private-plan-value") {
+			t.Fatalf("console warning must not copy message payload into report: %+v", finding)
+		}
+		return
+	}
+	t.Fatalf("expected runtime_console_errors finding, got %+v", findings)
+}
+
 func TestFindingsFromEvidenceDoesNotReportCleanRCLUsage(t *testing.T) {
 	findings := findingsFromEvidence(evidence.Evidence{
 		URL:       "http://127.0.0.1:3000/archive",

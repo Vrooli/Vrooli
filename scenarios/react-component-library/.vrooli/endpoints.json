@@ -3225,6 +3225,30 @@
       }
     },
     {
+      "id": "workspaces_assets_set_rights",
+      "path": "/vrooli.react_component_library.v1.workspace.WorkspaceService/SetWorkspaceAssetRights",
+      "method": "POST",
+      "summary": "Record per-material rights and attribution",
+      "description": "",
+      "category": "workspaces",
+      "request": {
+        "type": "object",
+        "properties": {
+          "actor": "string",
+          "asset_id": "string",
+          "base_revision": "int32",
+          "rights": "WorkspaceAssetRights",
+          "workspace_id": "string"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "asset": "WorkspaceAsset"
+        }
+      }
+    },
+    {
       "id": "workspaces_assets_delete",
       "path": "/vrooli.react_component_library.v1.workspace.WorkspaceService/DeleteWorkspaceAsset",
       "method": "POST",
@@ -3529,6 +3553,125 @@
       "rest_exception": {
         "reason": "browser_surface",
         "note": "Heatmaps are browser-rendered PNG artifacts; this endpoint streams bytes directly.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "binary",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "text",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_studio_archive_create",
+      "path": "/api/device-studio-shot-archives",
+      "method": "POST",
+      "summary": "Store an immutable, verified Device Studio shot package",
+      "description": "",
+      "category": "workspaces",
+      "request": {
+        "type": "binary",
+        "properties": {
+          "body": "ZIP containing device-studio.shot-package/v1"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "archive": "DeviceStudioShotArchive"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_package",
+          "description": "Package identity, hashes, media inventory or UNKNOWN rights are invalid"
+        },
+        {
+          "status": 409,
+          "code": "source_revision_conflict",
+          "description": "A different immutable package already exists for this source shot revision"
+        },
+        {
+          "status": 413,
+          "code": "size_limit",
+          "description": "ZIP exceeds the 128 MiB bound"
+        }
+      ],
+      "rest_exception": {
+        "reason": "multipart_upload",
+        "note": "A ZIP is accepted as opaque package bytes so the owner-native manifest, payload, packet, and media are retained without base64 or semantic conversion.",
+        "proto_payloads": {
+          "request": {
+            "transport": "binary",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "text",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_studio_archive_get",
+      "path": "/api/device-studio-shot-archives/{id}",
+      "method": "GET",
+      "summary": "Read verified Device Studio archive identity and media inventory",
+      "description": "",
+      "category": "workspaces",
+      "response": {
+        "type": "object",
+        "properties": {
+          "archive": "DeviceStudioShotArchive; media rightsStatus is UNKNOWN"
+        }
+      },
+      "rest_exception": {
+        "reason": "third_party_shape",
+        "note": "The RCL-local archive metadata response is an owner-specific immutable record, not a Workspace Connect message.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "text",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "device_studio_archive_bundle",
+      "path": "/api/device-studio-shot-archives/{id}/bundle",
+      "method": "GET",
+      "summary": "Retrieve the exact verified Device Studio package ZIP",
+      "description": "",
+      "category": "workspaces",
+      "response": {
+        "type": "binary",
+        "properties": {
+          "body": "original ZIP bytes; X-Content-SHA256 header contains hex SHA-256"
+        }
+      },
+      "rest_exception": {
+        "reason": "multipart_upload",
+        "note": "This resource route streams the exact verified native package ZIP and returns its SHA-256 in X-Content-SHA256.",
         "proto_payloads": {
           "request": {
             "transport": "none",

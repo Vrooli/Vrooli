@@ -63,18 +63,14 @@ import (
 
 	"ui-health/internal/uiinterop"
 
+	"github.com/vrooli/api-core/uimanifest"
 	"golang.org/x/net/html"
 )
 
 //go:embed shell_ownership.cjs
 var shellOwnershipScanner string
 
-type shellDeclaration struct {
-	Archetype string `json:"archetype"`
-	Asset     string `json:"asset"`
-	Entry     string `json:"entry"`
-	Export    string `json:"export"`
-}
+type shellDeclaration = uimanifest.ShellDeclaration
 type shellFinding struct {
 	File    string `json:"file"`
 	Line    int    `json:"line"`
@@ -110,12 +106,9 @@ func checkShellOwnership(ctx uiinterop.CheckContext) uiinterop.RuleResult {
 			Recommendation: "Mount the declared library shell and move scenario controls into its slots or feature pages. If the archetype cannot carry the product, document a reason and exact files in a shell-ejection JSON block in docs/reference/component-library-gaps.md.",
 		})
 	}
-	var manifest struct {
-		Shell shellDeclaration `json:"shell"`
-	}
-	data, err := os.ReadFile(filepath.Join(ctx.ScenarioRoot, "ui", "manifest.json"))
-	if err != nil || json.Unmarshal(data, &manifest) != nil {
-		fail("ui/manifest.json", 1, "shell", "readable UI manifest with a shell declaration is required")
+	manifest, err := uimanifest.LoadAt(ctx.ScenarioRoot)
+	if err != nil {
+		fail("ui/manifest.json", 1, "shell", "readable UI manifest with a shell declaration is required: "+err.Error())
 		return result
 	}
 	shell := manifest.Shell

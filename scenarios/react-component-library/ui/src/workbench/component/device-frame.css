@@ -124,6 +124,12 @@
   letter-spacing: -0.01em;
   pointer-events: none;
 }
+.df[data-device-color-scheme="light"] .df-status {
+  color: #0f172a;
+}
+.df[data-device-color-scheme="dark"] .df-status {
+  color: #fff;
+}
 .df--tablet .df-status {
   padding: 0 12px;
 }

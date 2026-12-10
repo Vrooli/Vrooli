@@ -37,6 +37,7 @@ interface InContextCanvasProps {
   story?: WorkbenchStory;
   version: string;
   template: Template;
+  consumer: string;
   renderSpec: Template["spec"];
   activeSlotId?: string;
   dockToBottom: boolean;
@@ -76,6 +77,7 @@ export function InContextCanvas({
   story,
   version,
   template,
+  consumer,
   renderSpec,
   activeSlotId,
   dockToBottom,
@@ -165,6 +167,7 @@ export function InContextCanvas({
                       assetId={asset.id}
                       storyId={story.id}
                       version={version}
+                      consumer={consumer || undefined}
                       reloadKey={reloadKey}
                       height={slotHeight}
                       theme={theme}
@@ -235,6 +238,7 @@ export function InContextCanvas({
               assetId={asset.id}
               storyId={story.id}
               version={version}
+              consumer={consumer || undefined}
               reloadKey={reloadKey}
               frameWidth={viewport.width}
               frameHeight={viewport.height}

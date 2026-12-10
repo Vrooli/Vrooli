@@ -99,11 +99,17 @@ func TestFixtureChecksMeasureARealBrowserLayout(t *testing.T) {
 		Name     string   `json:"name"`
 		Failures []string `json:"failures"`
 		Payload  int      `json:"payload"`
+		Schema   string   `json:"schema"`
+		Reading  string   `json:"reading"`
 	}
 	require.NoError(t, json.Unmarshal([]byte(html.UnescapeString(match[1])), &results), match[1])
 	require.GreaterOrEqual(t, len(results), 40, "every declared case must report")
 
 	for _, result := range results {
+		if result.Schema != "" {
+			require.Equal(t, "rcl-fixture-checks/v2", result.Schema, result.Name)
+			require.NotEmpty(t, result.Reading, result.Name)
+		}
 		if len(result.Failures) > 0 {
 			t.Errorf("%s:\n  %s", result.Name, strings.Join(result.Failures, "\n  "))
 		}

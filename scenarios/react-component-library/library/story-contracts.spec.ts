@@ -143,7 +143,7 @@ const fileStem = (path: string) =>
 const pascalComponentName = (contractPath: string) =>
   componentNameForContract(contractPath)
     .split(/[-_]/)
-    .map((part) => part.slice(0, 1).toUpperCase() + part.slice(1))
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join("");
 
 const storyModuleForContract = (contractPath: string) => {
@@ -156,11 +156,16 @@ const storyModuleForContract = (contractPath: string) => {
 const componentNameForContract = (contractPath: string) => {
   const segments = contractPath.split("/");
   const versionsIndex = segments.lastIndexOf("versions");
-  return versionsIndex > 0 ? segments[versionsIndex - 1] : "";
+  if (versionsIndex <= 0) return "";
+  return segments[versionsIndex - 1] ?? "";
 };
 
 const componentFromModule = (module: StoryModule, contractPath: string) => {
-  for (const preferredName of [componentNameForContract(contractPath), pascalComponentName(contractPath)]) {
+  const preferredNames = [
+    componentNameForContract(contractPath),
+    pascalComponentName(contractPath),
+  ].filter(Boolean);
+  for (const preferredName of preferredNames) {
     if (isRenderableComponent(module[preferredName])) return module[preferredName];
   }
   if (isRenderableComponent(module.default)) return module.default;

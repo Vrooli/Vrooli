@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 2,
+  "libraryId": "react-component-library:DataTable",
+  "version": "1.4.11-draft.1",
+  "resolvedAt": "2026-12-08T17:10:30Z",
+  "dependencies": [
+    {
+      "libraryId": "react-component-library:AsyncBoundary",
+      "major": 1,
+      "observed": "1.0.16",
+      "rank": 4
+    },
+    {
+      "libraryId": "react-component-library:ClassMerge",
+      "major": 1,
+      "observed": "1.0.6",
+      "rank": 1
+    },
+    {
+      "libraryId": "react-component-library:SelectionStore",
+      "major": 2,
+      "observed": "2.0.2",
+      "rank": 2
+    },
+    {
+      "libraryId": "react-component-library:StyleSheet",
+      "major": 1,
+      "observed": "1.0.2",
+      "rank": 1
+    },
+    {
+      "libraryId": "react-component-library:Table",
+      "major": 1,
+      "observed": "1.0.9",
+      "rank": 4
+    },
+    {
+      "libraryId": "react-component-library:useLocale",
+      "major": 1,
+      "observed": "1.1.2",
+      "rank": 2
+    }
+  ]
+}

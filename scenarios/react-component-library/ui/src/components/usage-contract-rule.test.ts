@@ -92,6 +92,18 @@ describe("RCL usage-contract ESLint rule", () => {
     ).toContain("primaryCount");
   });
 
+  it("resolves primary flags asserted with TypeScript as const", () => {
+    expect(
+      check(`
+        const actions = [
+          { id: "copy", label: "Copy", onSelect: copy, primary: true as const },
+          { id: "close", label: "Close", onSelect: close, primary: false as const },
+        ] as const;
+        const view = <FullPageDrawer actions={actions} />;
+      `),
+    ).toEqual([]);
+  });
+
   it("resolves conditional item variables inside collection literals", () => {
     expect(
       check(`

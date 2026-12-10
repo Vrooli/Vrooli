@@ -154,8 +154,8 @@ the doc viewer) — keep them in sync with the code they describe.
 
 ## Library shell ownership
 
-React scenarios declare their shell in `ui/manifest.json`. The ordinary static
-validation rule `standard_shell_ownership` reads that declaration and inspects
+The static rule `standard_shell_ownership` resolves the scenario UI manifest,
+including template defaults and `.vrooli/ui-manifest.json` overrides, and inspects
 production JSX throughout `ui/src`, including feature directories. A local
 application header, navigation column, tab navigation, or viewport frame is an
 error. Page headers, alert fallbacks, and dialog content retain their own scope.

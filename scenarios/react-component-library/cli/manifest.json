@@ -762,7 +762,10 @@
           "governance": {
             "effect": "write",
             "run_eligible": false,
-            "permissions": ["network:internal", "filesystem:write"]
+            "permissions": [
+              "network:internal",
+              "filesystem:write"
+            ]
           }
         },
         {
@@ -1124,12 +1127,12 @@
             {
               "name": "from",
               "required": true,
-              "description": "Source — @version value or adoption:<id>"
+              "description": "Source \u2014 @version value or adoption:<id>"
             },
             {
               "name": "to",
               "required": true,
-              "description": "Target — @version value or adoption:<id>"
+              "description": "Target \u2014 @version value or adoption:<id>"
             }
           ],
           "binding": {
@@ -3006,6 +3009,102 @@
           }
         },
         {
+          "name": "list-assets",
+          "description": "List workspace images with their digest and current rights status",
+          "positionals": [
+            {
+              "name": "workspace-id",
+              "description": "Workspace whose image assets to list",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "WorkspaceService",
+            "method": "ListWorkspaceAssets"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "set-asset-rights",
+          "description": "Record or update the source, attribution, license and allowed uses for one workspace image",
+          "positionals": [
+            {
+              "name": "workspace-id",
+              "description": "Workspace that owns the image bytes",
+              "required": true
+            },
+            {
+              "name": "asset-id",
+              "description": "Asset id returned by the workspace asset list",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "base-revision",
+              "description": "Current rights revision (0 for an asset with no rights record)"
+            },
+            {
+              "name": "status",
+              "description": "reference-only, cleared-for-scenario, or prohibited"
+            },
+            {
+              "name": "source-locator",
+              "description": "Exact source URL or an author-created identifier"
+            },
+            {
+              "name": "source-revision",
+              "description": "Source commit, release, or capture revision when known"
+            },
+            {
+              "name": "license-id",
+              "description": "SPDX identifier or concise rights declaration"
+            },
+            {
+              "name": "license-url",
+              "description": "License text or rights evidence location"
+            },
+            {
+              "name": "attribution",
+              "description": "Attribution that must travel with a permitted use"
+            },
+            {
+              "name": "allowed-use",
+              "description": "Repeatable: workspace_preview, scenario_source, scenario_runtime, or benchmark_reference",
+              "repeatable": true
+            },
+            {
+              "name": "actor",
+              "description": "Person or agent recording the rights declaration"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "WorkspaceService",
+            "method": "SetWorkspaceAssetRights"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
           "name": "export-seed",
           "description": "Promote a workspace into the reviewed curated-template seed (writes the seed file, never the workspace)",
           "positionals": [
@@ -3033,6 +3132,532 @@
             "run_eligible": true,
             "permissions": [
               "network:internal",
+              "filesystem:read",
+              "filesystem:write"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          }
+        },
+        {
+          "name": "export-bundle",
+          "description": "Export a workspace, referenced runtime-cleared images, and a verified common design packet into a portable package",
+          "positionals": [
+            {
+              "name": "id",
+              "description": "Workspace id to export",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "output",
+              "description": "Output .rclpack path; parent directory must already exist",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:write"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          }
+        },
+        {
+          "name": "verify-bundle",
+          "description": "Verify a portable RCL workspace package and its optional common design packet before import",
+          "positionals": [
+            {
+              "name": "path",
+              "description": "Path to a .rclpack ZIP package",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "filesystem:read"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          }
+        },
+        {
+          "name": "import-bundle",
+          "description": "Import a verified RCL workspace package as a fresh editable workspace and restore its media rights",
+          "positionals": [
+            {
+              "name": "path",
+              "description": "Path to a .rclpack ZIP package",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "name",
+              "description": "Optional receiver workspace name"
+            },
+            {
+              "name": "actor",
+              "description": "Required identity of the person or agent recording the imported rights declaration",
+              "required": true
+            },
+            {
+              "name": "binding-scenario",
+              "description": "Optional receiver scenario binding; requires --binding-page"
+            },
+            {
+              "name": "binding-page",
+              "description": "Optional receiver page binding; requires --binding-scenario"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:read"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          }
+        },
+        {
+          "name": "import-interchange",
+          "description": "Import one bounded semantic region from a verified foreign design package as an editable RCL draft",
+          "positionals": [
+            {
+              "name": "path",
+              "description": "Path to a design package directory containing design_packet.json",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "region",
+              "description": "Exact stable region ID to import",
+              "required": true
+            },
+            {
+              "name": "name",
+              "description": "Optional receiver workspace name"
+            },
+            {
+              "name": "actor",
+              "description": "Required for Device Studio imports to attribute the receiver workspace save"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:read"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          }
+        },
+        {
+          "name": "import-device-archive",
+          "description": "Store a verified Device Studio shot package as an immutable RCL native-reference archive",
+          "positionals": [
+            {
+              "name": "path",
+              "description": "Device Studio shot package directory",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:read"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          }
+        },
+        {
+          "name": "update-device-reference",
+          "description": "Update an imported reference-only Device Studio screen image from a newer verified shot package, preserving receiver edits",
+          "positionals": [
+            {
+              "name": "id",
+              "description": "RCL reference workspace ID",
+              "required": true
+            },
+            {
+              "name": "path",
+              "description": "Newer verified Device Studio shot package directory",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "actor",
+              "description": "Required to attribute an applied receiver workspace save"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:read"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          }
+        },
+        {
+          "name": "update-lpbs-source",
+          "description": "Preview or apply a newer verified LPBS region to an imported RCL workspace with conflict checked field merging",
+          "positionals": [
+            {
+              "name": "id",
+              "description": "Imported RCL workspace ID",
+              "required": true
+            },
+            {
+              "name": "path",
+              "description": "New verified LPBS package directory",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "actor",
+              "description": "Required to attribute an applied receiver workspace save"
+            },
+            {
+              "name": "apply",
+              "description": "Apply the previewed update; without this flag the command only previews"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:read"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          }
+        },
+        {
+          "name": "get-device-archive",
+          "description": "Read immutable Device Studio archive identity, hashes, media, and UNKNOWN rights",
+          "positionals": [
+            {
+              "name": "archive-id",
+              "description": "Immutable archive id returned by import-device-archive",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          }
+        },
+        {
+          "name": "export-device-archive",
+          "description": "Retrieve and verify the exact Device Studio shot-package ZIP from its RCL native archive",
+          "positionals": [
+            {
+              "name": "archive-id",
+              "description": "Immutable archive id returned by import-device-archive",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "output",
+              "description": "New output ZIP path; existing files are never overwritten",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:write"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          }
+        },
+        {
+          "name": "export-region-source",
+          "description": "Export a workspace display state as readable React layout source with named receiver-owned behavior slots",
+          "positionals": [
+            {
+              "name": "id",
+              "description": "Workspace id to export",
+              "required": true
+            }
+          ],
+          "flags": [
+            {
+              "name": "page",
+              "description": "Workspace page id",
+              "required": true
+            },
+            {
+              "name": "display",
+              "description": "Optional display id when state ids are not unique"
+            },
+            {
+              "name": "state",
+              "description": "Workspace state id whose TemplateNode composition becomes the layout",
+              "required": true
+            },
+            {
+              "name": "region-id",
+              "description": "Stable lowercase receiving region id",
+              "required": true
+            },
+            {
+              "name": "component",
+              "description": "Generated React component name (default RCLWorkspaceRegion)"
+            },
+            {
+              "name": "output",
+              "description": "Generated .tsx destination; an existing file requires its reviewed SHA-256",
+              "required": true
+            },
+            {
+              "name": "replace-sha256",
+              "description": "SHA-256 of the reviewed existing output; required for any replacement"
+            },
+            {
+              "name": "receipt",
+              "description": "Versioned JSON export receipt destination (default: <output>.receipt.json)"
+            },
+            {
+              "name": "receipt-replace-sha256",
+              "description": "SHA-256 of a reviewed existing receipt; required to replace it"
+            },
+            {
+              "name": "snapshot",
+              "description": "Exact workspace.json snapshot destination (default: <output>.workspace.json)"
+            },
+            {
+              "name": "snapshot-replace-sha256",
+              "description": "SHA-256 of a reviewed existing workspace snapshot; required to replace it"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal",
+              "filesystem:write"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          }
+        },
+        {
+          "name": "preview-region-update",
+          "description": "Preview a three-way RCL source update against a receiver file and report overlaps without writing receiver code",
+          "flags": [
+            {
+              "name": "base",
+              "description": "Previous generated RCL source used as the update baseline",
+              "required": true
+            },
+            {
+              "name": "receiver",
+              "description": "Current receiver source file, including any local edits",
+              "required": true
+            },
+            {
+              "name": "proposed",
+              "description": "New generated RCL source for the proposed update",
+              "required": true
+            },
+            {
+              "name": "report",
+              "description": "New JSON review report path; existing files are never replaced",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "filesystem:read",
+              "filesystem:write"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          }
+        },
+        {
+          "name": "install-region-source",
+          "description": "Install a generated RCL region source file in a scenario and create a lineage receipt for reviewed updates",
+          "flags": [
+            {
+              "name": "root",
+              "description": "Existing receiving scenario directory",
+              "required": true
+            },
+            {
+              "name": "source",
+              "description": "Generated RCL TSX source file",
+              "required": true
+            },
+            {
+              "name": "target",
+              "description": "New source path relative to the scenario root",
+              "required": true
+            },
+            {
+              "name": "lineage",
+              "description": "Optional new lineage receipt path relative to the scenario root"
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "filesystem:read",
+              "filesystem:write"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          }
+        },
+        {
+          "name": "update-region-source",
+          "description": "Review or apply a lineage-checked RCL source update while preserving disjoint receiver edits",
+          "flags": [
+            {
+              "name": "root",
+              "description": "Receiving scenario directory",
+              "required": true
+            },
+            {
+              "name": "lineage",
+              "description": "Lineage receipt path relative to the scenario root",
+              "required": true
+            },
+            {
+              "name": "proposed",
+              "description": "New generated RCL TSX source file",
+              "required": true
+            },
+            {
+              "name": "report",
+              "description": "New JSON review report path relative to the scenario root",
+              "required": true
+            },
+            {
+              "name": "apply",
+              "description": "Apply a clean merge after writing its review report",
+              "bool": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "filesystem:read",
+              "filesystem:write"
+            ]
+          },
+          "architecture": {
+            "primitive": "action"
+          }
+        },
+        {
+          "name": "undo-region-source",
+          "description": "Restore the previous receiver source and baseline if the receiver has not changed since the last applied update",
+          "flags": [
+            {
+              "name": "root",
+              "description": "Receiving scenario directory",
+              "required": true
+            },
+            {
+              "name": "lineage",
+              "description": "Lineage receipt path relative to the scenario root",
+              "required": true
+            }
+          ],
+          "binding": {
+            "kind": "local"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
               "filesystem:read",
               "filesystem:write"
             ]
@@ -4178,11 +4803,6 @@
     },
     {
       "service": "WorkspaceService",
-      "method": "ListWorkspaceAssets",
-      "reason": "Workspace asset metadata is a workbench-only projection; binary asset access remains available through library workflows."
-    },
-    {
-      "service": "WorkspaceService",
       "method": "ListAllWorkspaceAssets",
       "reason": "Cross-workspace asset reuse is a workbench-only operation."
     },
@@ -4193,8 +4813,18 @@
     },
     {
       "service": "WorkspaceService",
+      "method": "CreateWorkspaceWithAsset",
+      "reason": "Atomic workspace and captured-image creation belongs to the workbench's prepared capture intake; it is not a separate CLI authoring flow."
+    },
+    {
+      "service": "WorkspaceService",
       "method": "DeleteWorkspaceAsset",
       "reason": "Asset deletion is managed in the visual workspace studio."
+    },
+    {
+      "service": "WorkspaceService",
+      "method": "SaveWorkspaceWithAsset",
+      "reason": "Atomic workspace and captured-image refresh belongs to the workbench's prepared capture refresh; it is not a separate CLI authoring flow."
     },
     {
       "service": "WorkspaceService",

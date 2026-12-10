@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "scenarios": 115,
+  "scenarios": 116,
   "byContract": {
     "AppShell": 1,
     "Card": 1,

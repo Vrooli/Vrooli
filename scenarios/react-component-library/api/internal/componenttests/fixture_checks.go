@@ -1,27 +1,39 @@
 package componenttests
 
 // Fixture checks are the visual measurements the preview harness takes of one
-// rendered story (rcl-fixture-checks/v1). The harness owns every rule and
+// rendered story (rcl-fixture-checks/v2). The harness owns every rule and
 // threshold; this file only validates what it reported, persists it as
 // evidence, and maps it to one result per story in StageFixture.
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"strings"
 
 	"react-component-library/internal/components"
 )
 
-// FixtureChecksSchema is the only schema this runner understands. A report
-// from a newer harness is treated as absent rather than misread.
-const FixtureChecksSchema = "rcl-fixture-checks/v1"
+// FixtureChecksSchema is the only schema this runner understands. V1 reports
+// are intentionally rejected: they do not state what kind of reading they are.
+const FixtureChecksSchema = "rcl-fixture-checks/v2"
+
+type FixtureReadingKind string
+
+const (
+	FixtureReadingNatural FixtureReadingKind = "natural"
+	FixtureReadingWidth   FixtureReadingKind = "width"
+	FixtureReadingStress  FixtureReadingKind = "stress"
+	FixtureReadingSqueeze FixtureReadingKind = "squeeze"
+	FixtureReadingAlias   FixtureReadingKind = "alias"
+)
 
 // maxFixtureChecksBytes bounds what one story may add to a persisted report.
 // The harness keeps its payload near 1 KiB; this is a ceiling, not a target.
 const maxFixtureChecksBytes = 4096
 
-// fixtureCheckIDs is the vocabulary of rcl-fixture-checks/v1, in report order.
+// fixtureCheckIDs is the core vocabulary, in report order.
 // A report must answer every one of them.
 var fixtureCheckIDs = []string{"render", "size", "touch", "contrast", "clip", "contain", "words", "context"}
 
@@ -60,7 +72,8 @@ const (
 // the measurement itself, not a Go reinterpretation of it.
 type FixtureChecks struct {
 	Schema     string             `json:"schema"`
-	Subject    FixtureSubject     `json:"subject"`
+	Reading    FixtureReadingKind `json:"reading"`
+	Subject    *FixtureSubject    `json:"subject"`
 	Typography *FixtureTypography `json:"typography"`
 	Checks     []FixtureCheck     `json:"checks"`
 	// Verdict is the reading's one verdict, rolled up from Checks by Rollup and
@@ -83,16 +96,7 @@ type FixtureEnvironment struct {
 	Motion    string  `json:"motion"`
 	TextScale float64 `json:"textScale"`
 	Width     int     `json:"width,omitempty"`
-	// Stress marks the reading taken with an unbroken word appended to every
-	// text node of the subject.
-	Stress bool `json:"stress,omitempty"`
-	// Squeeze marks the reading taken with each row of the subject giving its
-	// items half the width they ask for, so they shrink to the least their
-	// content allows.
-	Squeeze bool `json:"squeeze,omitempty"`
-	// Alias marks the reading taken of one declared option alias: the story
-	// re-rendered with the prop at Option and at SameAs and what each draws
-	// compared.
+	// Alias carries the option claim for an alias reading.
 	Alias *FixtureAlias `json:"alias,omitempty"`
 }
 
@@ -107,10 +111,10 @@ type FixtureAlias struct {
 func (a FixtureAlias) complete() bool { return a.Prop != "" && a.Option != "" && a.SameAs != "" }
 
 // Stress reports whether this is the stress reading.
-func (c FixtureChecks) Stress() bool { return c.Environment != nil && c.Environment.Stress }
+func (c FixtureChecks) Stress() bool { return c.Reading == FixtureReadingStress }
 
 // Squeeze reports whether this is the squeezed reading.
-func (c FixtureChecks) Squeeze() bool { return c.Environment != nil && c.Environment.Squeeze }
+func (c FixtureChecks) Squeeze() bool { return c.Reading == FixtureReadingSqueeze }
 
 // Alias is the option alias this reading tried, or nil when it is not an alias
 // reading.
@@ -124,20 +128,13 @@ func (c FixtureChecks) Alias() *FixtureAlias {
 // natural reports whether this is the story's reading at its natural size, not
 // a re-measurement of it (at a width, stressed, squeezed or of an alias).
 func (c FixtureChecks) natural() bool {
-	return c.Width() == 0 && !c.Stress() && !c.Squeeze() && c.Alias() == nil
+	return c.Reading == FixtureReadingNatural
 }
 
 // restatesOnly reports whether the reading is a re-measurement of exactly the
 // kind `kind` names: a reading that states two kinds is neither.
 func (c FixtureChecks) restatesOnly(kind string) bool {
-	states := map[string]bool{"width": c.Width() > 0, "stress": c.Stress(), "squeeze": c.Squeeze(), "alias": c.Alias() != nil}
-	count := 0
-	for _, stated := range states {
-		if stated {
-			count++
-		}
-	}
-	return count == 1 && states[kind]
+	return string(c.Reading) == kind
 }
 
 // renderFingerprints are the two hashes the natural-size reading carries on its
@@ -199,19 +196,10 @@ func (c FixtureChecks) Width() int {
 	return c.Environment.Width
 }
 
-// Row names the kind of reading: "natural" (the fixture at its own size),
-// "width" (at a viewport width), "stress" (with a long word appended to every
-// text) or "squeeze" (with its rows giving their items half the width).
+// Row returns the harness's explicit reading kind. It does not infer a kind
+// from environment fields: "natural", "width", "stress", "squeeze" or "alias".
 func (c FixtureChecks) Row() string {
-	switch {
-	case c.Squeeze():
-		return "squeeze"
-	case c.Stress():
-		return "stress"
-	case c.Width() > 0:
-		return "width"
-	}
-	return "natural"
+	return string(c.Reading)
 }
 
 // Answers returns every check this reading must answer, in report order. A check
@@ -288,9 +276,24 @@ func decodeFixtureChecks(raw json.RawMessage) (*FixtureChecks, string) {
 	if schema.Schema != FixtureChecksSchema {
 		return nil, ""
 	}
+	var shape map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &shape); err != nil || shape["reading"] == nil || shape["subject"] == nil {
+		return nil, "fixture checks are malformed: reading and subject are required"
+	}
+	if string(shape["subject"]) != "null" {
+		var subject map[string]json.RawMessage
+		if err := json.Unmarshal(shape["subject"], &subject); err != nil || subject["width"] == nil || subject["height"] == nil {
+			return nil, "fixture checks are malformed: subject requires width and height or null"
+		}
+	}
 	var checks FixtureChecks
-	if err := json.Unmarshal(raw, &checks); err != nil {
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&checks); err != nil {
 		return nil, "fixture checks are malformed: " + err.Error()
+	}
+	if err := decoder.Decode(new(any)); err != io.EOF {
+		return nil, "fixture checks are malformed: trailing JSON value"
 	}
 	if err := checks.validate(); err != nil {
 		return nil, "fixture checks are malformed: " + err.Error()
@@ -326,7 +329,7 @@ func decodeWidthChecks(raw []json.RawMessage) []*FixtureChecks {
 	seen := map[int]bool{}
 	for _, item := range raw {
 		reading, _ := decodeFixtureChecks(item)
-		if reading == nil || reading.Width() <= 0 || seen[reading.Width()] {
+		if reading == nil || reading.Reading != FixtureReadingWidth || reading.Width() <= 0 || seen[reading.Width()] {
 			continue
 		}
 		seen[reading.Width()] = true
@@ -355,7 +358,7 @@ func (c *FixtureChecks) answerEveryCheck() {
 // with "not-rendered"; when nothing could be run at all (no browser) every
 // check is unmeasured with `reason`. All other checks are unmeasured.
 func unrenderedFixtureChecks(failed bool, reason string) *FixtureChecks {
-	checks := &FixtureChecks{Schema: FixtureChecksSchema}
+	checks := &FixtureChecks{Schema: FixtureChecksSchema, Reading: FixtureReadingNatural}
 	for _, id := range fixtureCheckIDs {
 		check := FixtureCheck{ID: id, Verdict: FixtureCheckUnmeasured, Reason: reason}
 		if id == "render" && failed {
@@ -368,8 +371,50 @@ func unrenderedFixtureChecks(failed bool, reason string) *FixtureChecks {
 }
 
 func (c FixtureChecks) validate() error {
-	if c.Subject.Width < 0 || c.Subject.Height < 0 {
+	switch c.Reading {
+	case FixtureReadingNatural, FixtureReadingWidth, FixtureReadingStress, FixtureReadingSqueeze, FixtureReadingAlias:
+	default:
+		return fmt.Errorf("unknown reading kind %q", c.Reading)
+	}
+	if c.Subject != nil && (c.Subject.Width < 0 || c.Subject.Height < 0) {
 		return fmt.Errorf("subject size is negative")
+	}
+	if c.Environment != nil {
+		switch c.Environment.Theme {
+		case "system", "light", "dark":
+		default:
+			return fmt.Errorf("environment theme is unknown")
+		}
+		switch c.Environment.Dir {
+		case "ltr", "rtl":
+		default:
+			return fmt.Errorf("environment direction is unknown")
+		}
+		switch c.Environment.Motion {
+		case "normal", "reduce":
+		default:
+			return fmt.Errorf("environment motion is unknown")
+		}
+		if c.Environment.TextScale <= 0 {
+			return fmt.Errorf("environment text scale must be positive")
+		}
+	}
+	switch c.Reading {
+	case FixtureReadingNatural, FixtureReadingStress, FixtureReadingSqueeze:
+		if c.Environment != nil && (c.Width() != 0 || c.Alias() != nil) {
+			return fmt.Errorf("%s reading cannot declare width or alias", c.Reading)
+		}
+	case FixtureReadingWidth:
+		if c.Environment == nil || c.Width() <= 0 || c.Alias() != nil {
+			return fmt.Errorf("width reading requires a positive width and no alias")
+		}
+	case FixtureReadingAlias:
+		if c.Environment == nil || c.Width() != 0 || c.Alias() == nil || !c.Alias().complete() {
+			return fmt.Errorf("alias reading requires a complete alias and no width")
+		}
+	}
+	if c.Typography != nil && (strings.TrimSpace(c.Typography.FontFamily) == "" || strings.TrimSpace(c.Typography.FontSize) == "") {
+		return fmt.Errorf("typography requires font family and size")
 	}
 	if len(c.Checks) == 0 {
 		return fmt.Errorf("no checks reported")
@@ -388,8 +433,11 @@ func (c FixtureChecks) validate() error {
 		default:
 			return fmt.Errorf("check %q has unknown verdict %q", check.ID, check.Verdict)
 		}
-		if len(check.Value) > 0 && check.Value[0] != '{' {
-			return fmt.Errorf("check %q value is not an object", check.ID)
+		if len(check.Value) > 0 {
+			var value map[string]json.RawMessage
+			if err := json.Unmarshal(check.Value, &value); err != nil || value == nil {
+				return fmt.Errorf("check %q value is not an object", check.ID)
+			}
 		}
 	}
 	return nil
@@ -623,7 +671,9 @@ func (r Result) fixtureEvidence() *FixtureChecks {
 // fixture result.
 func (r Result) FixtureWidth() int {
 	if checks := r.fixtureEvidence(); checks != nil {
-		return checks.Width()
+		if checks.Reading == FixtureReadingWidth {
+			return checks.Width()
+		}
 	}
 	return 0
 }
@@ -648,7 +698,9 @@ func (r Result) FixtureSqueeze() bool {
 // reading as duplicates of its natural row.
 func (r Result) FixtureAlias() *FixtureAlias {
 	if checks := r.fixtureEvidence(); checks != nil {
-		return checks.Alias()
+		if checks.Reading == FixtureReadingAlias {
+			return checks.Alias()
+		}
 	}
 	return nil
 }

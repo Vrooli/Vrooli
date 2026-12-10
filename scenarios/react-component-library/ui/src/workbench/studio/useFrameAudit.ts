@@ -148,9 +148,10 @@ export function useFrameAudit(
 }
 
 /** Track an element's content width for fit-to-canvas zoom. */
-export function useElementWidth(ref: RefObject<HTMLElement>): number {
+export function useElementWidth(ref: RefObject<HTMLElement>, enabled = true): number {
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
+    if (!enabled) return;
     const element = ref.current;
     if (!element) return;
     const update = () => setWidth(element.clientWidth);
@@ -158,6 +159,6 @@ export function useElementWidth(ref: RefObject<HTMLElement>): number {
     const observer = new ResizeObserver(update);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [ref]);
+  }, [enabled, ref]);
   return width;
 }

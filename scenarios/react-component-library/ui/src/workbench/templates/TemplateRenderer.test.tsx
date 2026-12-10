@@ -68,6 +68,29 @@ describe("TemplateRenderer", () => {
     expect(container.innerHTML).not.toContain("bad.test");
   });
 
+  it("makes preserved in-page links interactive in preview and inert on the editing canvas", () => {
+    const spec = node("page", "page", {}, [
+      node("link", "text", {
+        text: "Skip to details",
+        tone: "accent",
+        href: "#html-import-target-details",
+      }),
+      node("details", "stack", { domId: "html-import-target-details" }, [
+        node("heading", "text", { text: "Details", variant: "title" }),
+      ]),
+    ]);
+    const { container, rerender } = renderWithProviders(
+      <TemplateRenderer template={DEFAULT_TEMPLATE} spec={spec} mode="preview" />,
+    );
+    const link = screen.getByRole("link", { name: "Skip to details" });
+    const destinationId = link.getAttribute("href")?.slice(1);
+    expect(destinationId).toMatch(/^rcl-[a-zA-Z0-9_-]+-html-import-target-details$/);
+    expect(container.querySelector(`[id="${destinationId}"]`)).not.toBeNull();
+
+    rerender(<TemplateRenderer template={DEFAULT_TEMPLATE} spec={spec} mode="canvas" />);
+    expect(screen.queryByRole("link", { name: "Skip to details" })).toBeNull();
+  });
+
   it("keeps rich source button layers inside the mapped RCL Button", () => {
     const spec = node("page", "page", {}, [
       node(
@@ -98,6 +121,154 @@ describe("TemplateRenderer", () => {
       "column",
     );
     expect(container.querySelector('[data-node-id="label"]')?.closest("button")).toBe(control);
+  });
+
+  it("replays declared pressed toggles only in preview mode", () => {
+    const spec = node("page", "page", {}, [
+      node("details-toggle", "button", {
+        text: "Show details",
+        toggle: true,
+        pressed: false,
+        variant: "secondary",
+      }),
+    ]);
+    const { container, rerender } = renderWithProviders(
+      <TemplateRenderer template={DEFAULT_TEMPLATE} spec={spec} mode="preview" />,
+    );
+    const previewButton = screen.getByRole("button", { name: "Show details" });
+    expect(previewButton).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(previewButton);
+    expect(previewButton).toHaveAttribute("aria-pressed", "true");
+
+    rerender(<TemplateRenderer template={DEFAULT_TEMPLATE} spec={spec} mode="canvas" />);
+    const canvasButton = screen.getByRole("button", { name: "Show details" });
+    fireEvent.click(canvasButton);
+    expect(canvasButton).toHaveAttribute("aria-pressed", "false");
+    expect(container.querySelector('[data-node-id="details-toggle"]')).not.toBeNull();
+  });
+
+  it("allows local typing in preview while keeping imported fields read-only on canvas", () => {
+    const spec = node("page", "page", {}, [
+      node("email", "input", {
+        type: "email",
+        ariaLabel: "Work email",
+        placeholder: "name@example.test",
+      }),
+    ]);
+    const { rerender } = renderWithProviders(
+      <TemplateRenderer template={DEFAULT_TEMPLATE} spec={spec} mode="preview" />,
+    );
+    const previewField = screen.getByRole("textbox", { name: "Work email" });
+    expect(previewField).not.toHaveAttribute("readonly");
+    fireEvent.change(previewField, { target: { value: "person@example.test" } });
+    expect(previewField).toHaveValue("person@example.test");
+
+    rerender(<TemplateRenderer template={DEFAULT_TEMPLATE} spec={spec} mode="canvas" />);
+    expect(screen.getByRole("textbox", { name: "Work email" })).toHaveAttribute("readonly");
+  });
+
+  it("allows local textarea editing in preview and makes the canvas read-only", () => {
+    const spec = node("page", "page", {}, [
+      node("message", "input", {
+        type: "textarea",
+        ariaLabel: "Message",
+        placeholder: "Write a note",
+        rows: 6,
+      }),
+    ]);
+    const { rerender } = renderWithProviders(
+      <TemplateRenderer template={DEFAULT_TEMPLATE} spec={spec} mode="preview" />,
+    );
+    const previewField = screen.getByRole("textbox", { name: "Message" });
+    expect(previewField).toHaveAttribute("placeholder", "Write a note");
+    expect(previewField).toHaveAttribute("rows", "6");
+    fireEvent.change(previewField, { target: { value: "a local draft" } });
+    expect(previewField).toHaveValue("a local draft");
+
+    rerender(<TemplateRenderer template={DEFAULT_TEMPLATE} spec={spec} mode="canvas" />);
+    expect(screen.getByRole("textbox", { name: "Message" })).toHaveAttribute("readonly");
+  });
+
+  it("keeps imported select choice local to preview and disables it on the canvas", () => {
+    const spec = node("page", "page", {}, [
+      node("country", "input", {
+        type: "select",
+        ariaLabel: "Country",
+        placeholder: "Choose a country",
+        optionsJson: JSON.stringify([
+          { value: "option-1", label: "United States" },
+          { value: "option-2", label: "Canada" },
+        ]),
+      }),
+    ]);
+    const { rerender } = renderWithProviders(
+      <TemplateRenderer template={DEFAULT_TEMPLATE} spec={spec} mode="preview" />,
+    );
+    const trigger = screen.getByRole("button", { name: "Country" });
+    expect(trigger).toHaveTextContent("Choose a country");
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole("option", { name: "Canada" }));
+    expect(screen.getByRole("button", { name: "Country" })).toHaveTextContent("Canada");
+
+    rerender(<TemplateRenderer template={DEFAULT_TEMPLATE} spec={spec} mode="canvas" />);
+    expect(screen.getByRole("button", { name: "Country" })).toBeDisabled();
+  });
+
+  it("keeps checkbox state local to preview and disables the imported checkbox on canvas", () => {
+    const spec = node("page", "page", {}, [
+      node("updates", "input", { type: "checkbox", ariaLabel: "Accept product updates" }),
+    ]);
+    const { rerender } = renderWithProviders(
+      <TemplateRenderer template={DEFAULT_TEMPLATE} spec={spec} mode="preview" />,
+    );
+    const previewCheckbox = screen.getByRole("checkbox", { name: "Accept product updates" });
+    expect(previewCheckbox).not.toBeChecked();
+    fireEvent.click(previewCheckbox);
+    expect(previewCheckbox).toBeChecked();
+
+    rerender(<TemplateRenderer template={DEFAULT_TEMPLATE} spec={spec} mode="canvas" />);
+    expect(screen.getByRole("checkbox", { name: "Accept product updates" })).toBeDisabled();
+  });
+
+  it("keeps generated radio groups mutually exclusive and preview-local", () => {
+    const spec = node("page", "page", {}, [
+      node("plan-basic", "input", {
+        type: "radio",
+        radioGroup: "html-import-radio-1",
+        radioValue: "radio-option-0-0",
+        ariaLabel: "Basic",
+      }),
+      node("plan-team", "input", {
+        type: "radio",
+        radioGroup: "html-import-radio-1",
+        radioValue: "radio-option-0-1",
+        ariaLabel: "Team",
+      }),
+      node("region-local", "input", {
+        type: "radio",
+        radioGroup: "html-import-radio-2",
+        radioValue: "radio-option-1-0",
+        ariaLabel: "Local",
+      }),
+    ]);
+    const { rerender } = renderWithProviders(
+      <TemplateRenderer template={DEFAULT_TEMPLATE} spec={spec} mode="preview" />,
+    );
+    const basic = screen.getByRole("radio", { name: "Basic" });
+    const team = screen.getByRole("radio", { name: "Team" });
+    const local = screen.getByRole("radio", { name: "Local" });
+    expect(basic).not.toBeChecked();
+    fireEvent.click(basic);
+    expect(basic).toBeChecked();
+    fireEvent.click(team);
+    expect(basic).not.toBeChecked();
+    expect(team).toBeChecked();
+    fireEvent.click(local);
+    expect(team).toBeChecked();
+    expect(local).toBeChecked();
+
+    rerender(<TemplateRenderer template={DEFAULT_TEMPLATE} spec={spec} mode="canvas" />);
+    expect(screen.getByRole("radio", { name: "Basic" })).toBeDisabled();
   });
 
   it("preserves compact source button geometry on touch screens", () => {

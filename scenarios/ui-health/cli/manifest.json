@@ -60,6 +60,59 @@
       ]
     },
     {
+      "name": "corrections",
+      "description": "Inspect the authorized local UX correction inbox",
+      "commands": [
+        {
+          "name": "list",
+          "description": "List pending corrections without recording a read or acknowledgement",
+          "needs_api": true,
+          "flags": [
+            { "name": "owner", "required": true, "description": "Exact owner scenario whose read capability is required" },
+            { "name": "limit", "description": "Page size from 1 to 100 (default 25)" },
+            { "name": "cursor", "description": "Cursor from the previous page" }
+          ],
+          "binding": { "kind": "local" },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": ["network:internal"]
+          }
+        },
+        {
+          "name": "read",
+          "description": "Record a verified read of one correction and return its receipt",
+          "needs_api": true,
+          "flags": [
+            { "name": "owner", "required": true, "description": "Exact owner scenario" },
+            { "name": "id", "required": true, "description": "Exact correction ID" }
+          ],
+          "binding": { "kind": "local" },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": ["network:internal"]
+          }
+        },
+        {
+          "name": "ack",
+          "description": "Acknowledge the same event digest after the verified owner read",
+          "needs_api": true,
+          "flags": [
+            { "name": "owner", "required": true, "description": "Exact owner scenario" },
+            { "name": "id", "required": true, "description": "Exact correction ID" },
+            { "name": "event-sha256", "required": true, "description": "Lowercase SHA-256 digest from the read receipt" }
+          ],
+          "binding": { "kind": "local" },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": ["network:internal"]
+          }
+        }
+      ]
+    },
+    {
       "name": "validate",
       "description": "Run ui-health validators against a scenario's UI manifest, slot directories, and overlay rules",
       "commands": [

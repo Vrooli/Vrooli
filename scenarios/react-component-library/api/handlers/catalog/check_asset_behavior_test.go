@@ -48,6 +48,9 @@ func TestCheckAssetReturnsStaleTestsWithoutRunningCapture(t *testing.T) {
 	response, err := h.CheckAsset(context.Background(), connect.NewRequest(&catalogv1.CheckAssetRequest{AssetId: " card ", Version: "1.4.0", RunTests: true}))
 	require.NoError(t, err)
 	require.Equal(t, "STALE_TESTS", response.Msg.GetVerdict())
+	require.Equal(t, "1.4.0", response.Msg.GetGateVersion())
+	require.Equal(t, "1.4.0", response.Msg.GetResolvedVersion())
+	require.Equal(t, assetCheckProfilePublish, response.Msg.GetProfile())
 	require.Equal(t, componenttests.Request{ComponentID: "react-component-library:Card", Version: "1.4.0", IncludeClosure: false}, requested)
 	require.Equal(t, []string{"all", "dist-resolution"}, gates)
 	require.Len(t, response.Msg.Stages, 4)
@@ -75,6 +78,8 @@ func TestCheckAssetPassedReportRemovesOnlyHistoricalEvidenceFreshnessFinding(t *
 	response, err := h.CheckAsset(context.Background(), connect.NewRequest(&catalogv1.CheckAssetRequest{AssetId: "card"}))
 	require.NoError(t, err)
 	require.Equal(t, "PUBLISHABLE", response.Msg.GetVerdict())
+	require.Empty(t, response.Msg.GetGateVersion())
+	require.Equal(t, "2.0.0", response.Msg.GetResolvedVersion())
 	require.Equal(t, "report-1", response.Msg.GetReusedReportId())
 	require.Equal(t, "rev-1", response.Msg.GetSourceRevision())
 	require.Len(t, response.Msg.GetFindings(), 1)
@@ -374,7 +379,7 @@ func TestCheckAssetReusesClonedCacheForCurrentPublishedRevision(t *testing.T) {
 	require.NoError(t, err)
 	staleKey := assets.component.LibraryID + "@" + assets.component.LatestVersion + "#" + revision + "#profile=" + assetCheckProfilePublish
 	h.checkCache[staleKey] = &catalogv1.CheckAssetResponse{AssetId: "components.notification-badge", Verdict: "STALE_TESTS"}
-	request := connect.NewRequest(&catalogv1.CheckAssetRequest{AssetId: "components.notification-badge"})
+	request := connect.NewRequest(&catalogv1.CheckAssetRequest{AssetId: "components.notification-badge", Version: assets.component.LatestVersion})
 	first, err := h.CheckAsset(context.Background(), request)
 	require.NoError(t, err)
 	require.Equal(t, "PUBLISHABLE", first.Msg.GetVerdict())
@@ -386,6 +391,23 @@ func TestCheckAssetReusesClonedCacheForCurrentPublishedRevision(t *testing.T) {
 	require.Equal(t, 2, gateCalls)
 	require.Equal(t, 1, testCalls)
 	require.Zero(t, preflightCalls, "a released version has no publish preflight, so serving its cache asks nothing")
+
+	h.checkGate = func(ctx context.Context, name, _ string) (*connect.Response[catalogv1.RunGateResponse], error) {
+		require.Nil(t, ctx.Value(assetCheckVersionContextKey{}))
+		result := &catalogv1.RunGateResponse{}
+		if name == "all" {
+			result.Findings = []*catalogv1.GateFinding{{Code: "catalog.sibling_issue", Severity: "error", Blocking: true}}
+		}
+		return connect.NewResponse(result), nil
+	}
+	unpinned := connect.NewRequest(&catalogv1.CheckAssetRequest{AssetId: "components.notification-badge"})
+	third, err := h.CheckAsset(context.Background(), unpinned)
+	require.NoError(t, err)
+	require.Equal(t, "BLOCKED", third.Msg.GetVerdict())
+	require.Equal(t, 2, buildCalls, "the unpinned check must bypass the pinned verdict")
+	fourth, err := h.CheckAsset(context.Background(), request)
+	require.NoError(t, err)
+	require.Equal(t, "PUBLISHABLE", fourth.Msg.GetVerdict(), "an unpinned result must not replace the pinned verdict")
 }
 
 // The experience contract and the dependency closure sit outside a version's

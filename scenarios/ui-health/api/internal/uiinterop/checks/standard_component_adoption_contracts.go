@@ -60,6 +60,7 @@ func init() {
 var (
 	adoptionRegistryCompositionRE = regexp.MustCompile(`createSelectorRegistry\s*\([^;]*,\s*librarySelectors\s*,?\s*\)`)
 	adoptionLibraryImportRE       = regexp.MustCompile(`@vrooli/react-component-library`)
+	adoptionLibraryTranslatorRE   = regexp.MustCompile(`<LibraryStringsProvider\b[^>]*\btranslate\s*=`)
 	adoptionSelectorIDRE          = regexp.MustCompile(`(?m)^\s*["']?id[0-9]+["']?\s*:`)
 )
 
@@ -77,7 +78,7 @@ func checkComponentAdoptionContracts(ctx uiinterop.CheckContext) uiinterop.RuleR
 	}
 	mainPath := filepath.Join(ctx.ScenarioRoot, layout.ResolveFile("appEntry", "ui/src/main.tsx"))
 	main, mainErr := os.ReadFile(mainPath)
-	if mainErr != nil || !strings.Contains(string(main), "LibraryStringsProvider") || !strings.Contains(string(main), "i18n.t") {
+	if mainErr != nil || !adoptionLibraryTranslatorRE.Match(main) {
 		violations = append(violations, uiinterop.Violation{RuleID: ruleID, Severity: "medium", Title: "Library strings provider is not mounted", Description: "linked adopter main.tsx does not mount LibraryStringsProvider with its translator", FilePath: "ui/src/main.tsx", Recommendation: "Run the governed adoption link operation and keep LibraryStringsProvider at the application root."})
 	}
 	selectorsRel := layout.ResolveFile("librarySelectors", "ui/src/consts/selectors.library.ts")

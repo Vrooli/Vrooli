@@ -4,6 +4,7 @@ import { listAllWorkspaceAssets } from "../../api/workspaces";
 import type { Workspace } from "../../api/workspaces";
 import type { DesignDocument, DesignFrame } from "../design-types";
 import { useTranslation } from "../../i18n";
+import { strings } from "../../consts/strings";
 import { cx } from "../cx";
 import { Tabs } from "../primitives";
 import { AssetImportError } from "../studio/assets";
@@ -188,6 +189,24 @@ export function WorkspaceStudioLeftPane({
               });
             }}
             onPlace={actions.placeAsset}
+            onRightsChange={async (asset, baseRevision, rights) => {
+              try {
+                const updated = await studio.setAssetRights(
+                  asset.workspaceId ?? workspace.id,
+                  asset.id,
+                  baseRevision,
+                  rights,
+                );
+                flash(t(strings.workbench.studio.rightsSaved));
+                return updated;
+              } catch (error) {
+                await studio.reloadAssets().catch(() => undefined);
+                flash(
+                  error instanceof Error ? error.message : t(strings.workbench.studio.rightsFailed),
+                );
+                throw error;
+              }
+            }}
             onRemove={(assetId) => {
               void studio.removeAsset(assetId).catch(() =>
                 flash(

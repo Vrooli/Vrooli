@@ -32,6 +32,8 @@ interface FixtureFrameProps {
   /** Page tokens applied through the harness theme bridge, so the specimen
    * inherits the page's surface, ink and accents instead of a white box. */
   theme?: HarnessTheme;
+  /** Optional consumer-owned token cascade, loaded by the RCL preview server. */
+  consumer?: string;
   /**
    * Axes the harness reads from its URL when it loads. A change stages a fresh
    * frame, which measures itself on load, so fit verdicts follow the setting.
@@ -74,6 +76,7 @@ export function FixtureFrame({
   frameHeight,
   deviceBottomInset,
   theme,
+  consumer,
   environment,
   onStatus,
   onMeasure,
@@ -109,7 +112,11 @@ export function FixtureFrame({
     next.searchParams.set("v", `${version}:${storyId}:${reloadKey}:${sourceRevision}`);
     next.searchParams.set("story", storyId);
     next.searchParams.set("version", version);
-    next.searchParams.set("kit", "vrooli-default");
+    next.searchParams.set("kit", consumer ? "none" : "vrooli-default");
+    if (consumer) {
+      next.searchParams.set("consumer", consumer);
+      if (theme) next.searchParams.set("theme", theme.resolved);
+    }
     if (deviceBottomInset !== undefined) {
       next.searchParams.set("deviceDock", "bottom");
       next.searchParams.set("safeBottom", String(deviceBottomInset));
@@ -125,7 +132,7 @@ export function FixtureFrame({
       if (initial.textScale !== 1) next.searchParams.set("textScale", String(initial.textScale));
     }
     return next.toString();
-  }, [assetId, deviceBottomInset, environmentRef, reloadKey, sourceRevision, storyId, version]);
+  }, [assetId, consumer, deviceBottomInset, environmentRef, reloadKey, sourceRevision, storyId, theme?.resolved, version]);
   const urlRef = useLatest(url);
 
   const transition = useCallback(

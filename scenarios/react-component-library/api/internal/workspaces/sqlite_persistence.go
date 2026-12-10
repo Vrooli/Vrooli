@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	workspacev1 "github.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/workspace"
+	"google.golang.org/protobuf/encoding/protojson"
 )
 
 func (r *SQLiteRepository) get(ctx context.Context, q queryer, id string) (*workspacev1.Workspace, error) {
@@ -50,7 +51,7 @@ func (r *SQLiteRepository) get(ctx context.Context, q queryer, id string) (*work
 }
 
 func (r *SQLiteRepository) loadPages(ctx context.Context, q queryer, workspaceID string) ([]*workspacev1.WorkspacePage, error) {
-	rows, err := q.QueryContext(ctx, `SELECT id, name, route, page_type_id, sort_order, spec_json
+	rows, err := q.QueryContext(ctx, `SELECT id, name, route, page_type_id, sort_order, spec_json, source_identity_json
 		FROM workspace_pages WHERE workspace_id = ? ORDER BY sort_order, id`, workspaceID)
 	if err != nil {
 		return nil, fmt.Errorf("load workspace pages: %w", err)
@@ -61,8 +62,15 @@ func (r *SQLiteRepository) loadPages(ctx context.Context, q queryer, workspaceID
 	byID := make(map[string]*workspacev1.WorkspacePage)
 	for rows.Next() {
 		page := &workspacev1.WorkspacePage{}
-		if err := rows.Scan(&page.Id, &page.Name, &page.Route, &page.PageTypeId, &page.SortOrder, &page.SpecJson); err != nil {
+		var sourceIdentity string
+		if err := rows.Scan(&page.Id, &page.Name, &page.Route, &page.PageTypeId, &page.SortOrder, &page.SpecJson, &sourceIdentity); err != nil {
 			return nil, fmt.Errorf("scan workspace page: %w", err)
+		}
+		if sourceIdentity != "" {
+			page.SourceIdentity = &workspacev1.WorkspacePageSourceIdentity{}
+			if err := (protojson.UnmarshalOptions{DiscardUnknown: false}).Unmarshal([]byte(sourceIdentity), page.SourceIdentity); err != nil {
+				return nil, fmt.Errorf("page %s: decode source_identity_json: %w", page.Id, err)
+			}
 		}
 		pages = append(pages, page)
 		byID[page.Id] = page
@@ -172,10 +180,14 @@ func insertNested(ctx context.Context, q queryer, workspace *workspacev1.Workspa
 		if page == nil {
 			return fmt.Errorf("insert workspace %q: page %d is nil", workspace.Id, pageIndex)
 		}
+		sourceIdentity, err := marshalPageSourceIdentity(page.SourceIdentity)
+		if err != nil {
+			return fmt.Errorf("insert workspace page %q: %w", page.Id, err)
+		}
 		if _, err := q.ExecContext(ctx, `INSERT INTO workspace_pages
-			(id, workspace_id, name, route, page_type_id, sort_order, spec_json)
-			VALUES (?, ?, ?, ?, ?, ?, ?)`,
-			page.Id, workspace.Id, page.Name, page.Route, page.PageTypeId, page.SortOrder, page.SpecJson); err != nil {
+			(id, workspace_id, name, route, page_type_id, sort_order, spec_json, source_identity_json)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+			page.Id, workspace.Id, page.Name, page.Route, page.PageTypeId, page.SortOrder, page.SpecJson, sourceIdentity); err != nil {
 			return fmt.Errorf("insert workspace page %q: %w", page.Id, err)
 		}
 		for displayIndex, display := range page.Displays {
@@ -211,6 +223,17 @@ func insertNested(ctx context.Context, q queryer, workspace *workspacev1.Workspa
 		}
 	}
 	return nil
+}
+
+func marshalPageSourceIdentity(identity *workspacev1.WorkspacePageSourceIdentity) (string, error) {
+	if identity == nil {
+		return "", nil
+	}
+	encoded, err := protojson.MarshalOptions{UseProtoNames: true}.Marshal(identity)
+	if err != nil {
+		return "", fmt.Errorf("encode source identity: %w", err)
+	}
+	return string(encoded), nil
 }
 
 func deleteNested(ctx context.Context, q queryer, workspaceID string) error {

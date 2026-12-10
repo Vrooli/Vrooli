@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -175,7 +176,47 @@ func previewConsumerCSS(repoRoot, consumer string) (string, error) {
 	if newestSource > newestBundle {
 		return "", fmt.Errorf("compiled CSS is older than consumer source; rebuild scenarios/%s", consumer)
 	}
-	return string(tokens) + "\n" + css.String(), nil
+	baseStyles, err := previewConsumerBaseStyles(repoRoot, uiRoot)
+	if err != nil {
+		return "", err
+	}
+	return string(tokens) + "\n" + css.String() + "\n" + baseStyles, nil
+}
+
+// previewConsumerBaseStyles returns the exact published BaseStyles version
+// imported by the consumer's UI entry point. BaseStyles injects token fallback
+// rules at runtime, after the consumer CSS bundle; omitting that stylesheet
+// changes computed consumer tokens in a CSS-only preview (notably the dark
+// border-strong value). The preview carries that real cascade into the iframe.
+func previewConsumerBaseStyles(repoRoot, uiRoot string) (string, error) {
+	entryPath := filepath.Join(uiRoot, "src", "main.tsx")
+	entry, err := os.ReadFile(entryPath)
+	if err != nil {
+		return "", fmt.Errorf("read consumer UI entry point: %w", err)
+	}
+	if !strings.Contains(string(entry), `@vrooli/react-component-library/BaseStyles/1`) {
+		return "", nil
+	}
+	exportPath := filepath.Join(uiRoot, "node_modules", "@vrooli", "react-component-library", "dist", "exports", "BaseStyles", "1.js")
+	export, err := os.ReadFile(exportPath)
+	if err != nil {
+		return "", fmt.Errorf("read consumer BaseStyles export: %w", err)
+	}
+	match := regexp.MustCompile(`foundations/BaseStyles/versions/([0-9]+\.[0-9]+\.[0-9]+)/BaseStyles\.js`).FindSubmatch(export)
+	if len(match) != 2 {
+		return "", fmt.Errorf("consumer BaseStyles export has no pinned implementation path")
+	}
+	version := string(match[1])
+	sourcePath := filepath.Join(repoRoot, "scenarios", "react-component-library", "library", "foundations", "BaseStyles", "versions", version, "BaseStyles.ts")
+	source, err := os.ReadFile(sourcePath)
+	if err != nil {
+		return "", fmt.Errorf("read consumer BaseStyles source %s: %w", version, err)
+	}
+	css, err := extractBaseStylesCSS(string(source))
+	if err != nil {
+		return "", fmt.Errorf("extract consumer BaseStyles source %s: %w", version, err)
+	}
+	return css, nil
 }
 
 // previewConsumerContrastFloor keeps contrast acceptance coupled to the

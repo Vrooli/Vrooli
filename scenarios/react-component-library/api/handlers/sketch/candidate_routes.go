@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	sketchv1 "github.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/sketch"
 
@@ -64,8 +65,14 @@ func (h *connectHandler) ProposeSketch(ctx context.Context, req *connect.Request
 			intent.Constraints.DesignSourceHash = source.ContentHash
 		}
 	}
-	candidates, err := internal.Propose(ctx, snapshot, intent, int(req.Msg.GetCandidateLimit()), search)
+	candidates, err := internal.Propose(ctx, snapshot, intent, int(req.Msg.GetCandidateLimit()), search,
+		func(ctx context.Context, doc internal.Document) (internal.Document, []string, error) {
+			return internal.ConfigureTemplateRender(ctx, doc, h.deps.Assets)
+		})
 	if err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	out := &sharedv1.ProposeSketchResponse{ContentHash: snapshot.ContentHash, RetrievalMode: "lexical"}
@@ -73,19 +80,17 @@ func (h *connectHandler) ProposeSketch(ctx context.Context, req *connect.Request
 		out.DesignSource = &sharedv1.DesignSourceSnapshot{Path: source.Path, ContentHash: source.ContentHash, Content: source.Content}
 	}
 	for _, candidate := range candidates {
-		if h.deps.Assets != nil {
-			configured, obligations, err := internal.ConfigureTemplateRender(ctx, candidate.Document, h.deps.Assets)
-			if err != nil {
-				candidate.Obligations = append(candidate.Obligations, err.Error())
-			} else {
-				candidate.Document = configured
-				candidate.Obligations = append(candidate.Obligations[1:], obligations...)
-			}
-		}
 		out.Candidates = append(out.Candidates, &sharedv1.DesignProposal{Title: candidate.Title, Sketch: toProto(candidate.Document), Obligations: candidate.Obligations})
 	}
 	if len(candidates) == 0 {
-		out.Diagnostics = append(out.Diagnostics, "No published template matched the intent and declared compatibility constraints.")
+		if h.deps.Assets == nil {
+			out.Diagnostics = append(out.Diagnostics, "Published template contracts are unavailable.")
+		} else {
+			out.Diagnostics = append(out.Diagnostics, "No retrieved template proved exact released ports for every authored region. Use the scenario composition or verify compatible ports before adopting a template.")
+		}
+		if required := internal.AuthoredRegionIDs(snapshot); len(required) > 0 {
+			out.Diagnostics = append(out.Diagnostics, "Required authored regions: "+strings.Join(required, ", "))
+		}
 	}
 	return connect.NewResponse(out), nil
 }

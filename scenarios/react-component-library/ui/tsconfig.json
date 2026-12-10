@@ -60,7 +60,10 @@
       "lucide-react": ["./node_modules/lucide-react/dist/lucide-react.d.ts"],
       "react": ["./node_modules/@types/react/index.d.ts"],
       "react/jsx-runtime": ["./node_modules/@types/react/jsx-runtime.d.ts"],
-      "tailwind-merge": ["./node_modules/tailwind-merge/dist/types.d.ts"]
+      "@testing-library/dom": ["./node_modules/@testing-library/dom/types/index.d.ts"],
+      "@testing-library/react": ["./node_modules/@testing-library/react/types/index.d.ts"],
+      "tailwind-merge": ["./node_modules/tailwind-merge/dist/types.d.ts"],
+      "vitest": ["./node_modules/vitest/dist/index.d.ts"]
     }
   },
   "include": [

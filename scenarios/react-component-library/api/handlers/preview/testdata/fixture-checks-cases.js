@@ -578,7 +578,7 @@ for (const entry of cases) {
   await new Promise((resolve) => setTimeout(resolve, 20));
   applyEnvironment(doc, entry.env || {});
   const checked = buildFixtureChecks(measureStage(root.firstElementChild, doc, layer, entry.context || null), entry.story || {}, readEnvironment(doc));
-  results.push({ name: entry.name, failures: mismatches(entry, checked.checks, checked.subject, checked.environment || {}), payload: JSON.stringify(checked).length });
+  results.push({ name: entry.name, schema: checked.schema, reading: checked.reading, failures: mismatches(entry, checked.checks, checked.subject, checked.environment || {}), payload: JSON.stringify(checked).length });
   // Every case starts from the default conditions.
   applyEnvironment(doc, { dir: "ltr", motion: "normal", textScale: 1 });
   doc.documentElement.removeAttribute("data-rcl-viewport-width");
@@ -718,6 +718,7 @@ for (const { name, html, expect } of stressCases) {
   const failures = [];
   if (!reading) failures.push("no stress reading");
   else {
+    if (reading.schema !== "rcl-fixture-checks/v2" || reading.reading !== "stress") failures.push(`schema/reading ${reading.schema}/${reading.reading}`);
     if (reading.environment.stress !== true) failures.push("the reading does not state environment.stress");
     if (reading.checks.map((check) => check.id).join() !== "clip,contain") failures.push(`answers ${reading.checks.map((check) => check.id)}`);
     for (const [id, wanted] of Object.entries(expect)) {
@@ -738,6 +739,7 @@ await new Promise((resolve) => setTimeout(resolve, 20));
   const failures = [];
   if (!reading) failures.push("no stress reading");
   else if (reading.checks.some((check) => check.verdict !== "pass")) failures.push(`the chrome title was stressed: ${JSON.stringify(reading.checks.map(verdictOf))}`);
+  if (reading.schema !== "rcl-fixture-checks/v2" || reading.reading !== "stress") failures.push(`schema/reading ${reading.schema}/${reading.reading}`);
   if (root.querySelector("h2").textContent !== "Chrome title") failures.push("the chrome text changed");
   results.push({ name: "stress: only the component's own text is stressed when a story composes it", failures, payload: 0 });
 }
@@ -750,6 +752,7 @@ for (const [name, html] of [
   const failures = [];
   if (!reading) failures.push("no reading: a gap must be a row, not an absent one");
   else {
+    if (reading.schema !== "rcl-fixture-checks/v2" || reading.reading !== "stress") failures.push(`schema/reading ${reading.schema}/${reading.reading}`);
     if (reading.environment.stress !== true) failures.push("the reading does not state environment.stress");
     if (reading.checks.map((check) => check.id).join() !== "clip,contain") failures.push(`answers ${reading.checks.map((check) => check.id)}`);
     for (const check of reading.checks) if (verdictOf(check) !== "na:stress-no-text") failures.push(`${check.id}: ${verdictOf(check)}`);
@@ -790,6 +793,7 @@ for (const { name, html, expect, sample } of squeezeCases) {
   const { reading, restored } = await squeezeOf(html);
   const failures = [];
   const check = reading.checks[0];
+  if (reading.schema !== "rcl-fixture-checks/v2" || reading.reading !== "squeeze") failures.push(`schema/reading ${reading.schema}/${reading.reading}`);
   if (reading.checks.map((entry) => entry.id).join() !== "words") failures.push(`answers ${reading.checks.map((entry) => entry.id)}`);
   if (reading.environment.squeeze !== true) failures.push("the reading does not state environment.squeeze");
   if (!matches(expect, check)) failures.push(`words: expected ${expect}, got ${verdictOf(check)} ${JSON.stringify(check.value || {})}`);
@@ -848,6 +852,7 @@ for (const { name, html, expect, sample } of squeezeCases) {
     else {
       const [reading] = readings;
       const check = reading.checks[0];
+      if (reading.schema !== "rcl-fixture-checks/v2" || reading.reading !== "alias") failures.push(`schema/reading ${reading.schema}/${reading.reading}`);
       if (reading.checks.map((entry) => entry.id).join() !== "alias") failures.push(`answers ${reading.checks.map((entry) => entry.id)}`);
       if (JSON.stringify(reading.environment.alias) !== JSON.stringify({ prop: "tone", option: "primary", sameAs: "a" })) failures.push(`environment.alias ${JSON.stringify(reading.environment.alias)}`);
       if (!matches(expect, check)) failures.push(`alias: expected ${expect}, got ${verdictOf(check)}`);

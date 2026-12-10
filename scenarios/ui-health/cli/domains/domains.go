@@ -2,6 +2,7 @@ package domains
 
 import (
 	"ui-health/cli/domains/capture"
+	"ui-health/cli/domains/corrections"
 	"ui-health/cli/domains/fix"
 	"ui-health/cli/domains/reindex"
 	"ui-health/cli/domains/search"
@@ -38,5 +39,9 @@ func SubcommandGroups(core *cliapp.ScenarioApp, manifest []byte) ([]cliapp.Subco
 	if err != nil {
 		return nil, err
 	}
-	return []cliapp.SubcommandGroup{validateGroup, searchGroup, reindexGroup, fixGroup, visualGroup}, nil
+	correctionsGroup, err := corrections.Register(core, manifest)
+	if err != nil {
+		return nil, err
+	}
+	return []cliapp.SubcommandGroup{validateGroup, searchGroup, reindexGroup, fixGroup, visualGroup, correctionsGroup}, nil
 }

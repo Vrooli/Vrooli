@@ -62,3 +62,5 @@ var Endpoints = append(
 	),
 	append(captureEndpoints, comparisonEndpoints...)...,
 )
+
+func init() { Endpoints = append(Endpoints, deviceStudioArchiveEndpoints...) }

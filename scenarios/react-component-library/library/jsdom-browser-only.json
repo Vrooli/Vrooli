@@ -1,6 +1,1 @@
-{
-  "foundations/BaseStyles/versions/1.3.3": {
-    "reason": "Expectations read the computed padding and radius resolved from the token stylesheet, and the injected head style tag is reported hidden; jsdom resolves neither custom properties nor head visibility.",
-    "stories": ["mounted", "unlayered-override", "canonical-token-defaults"]
-  }
-}
+{}

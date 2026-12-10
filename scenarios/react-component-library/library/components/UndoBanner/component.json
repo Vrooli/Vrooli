@@ -19,7 +19,7 @@
     }
   ],
   "displayName": "UndoBanner",
-  "draft": "",
+  "draft": "1.0.12-draft.1",
   "evictedVersions": [
     "1.0.3",
     "1.0.4",

@@ -559,7 +559,9 @@ export default {
             0,
             ...alternatives.map(
               (alternative) =>
-                propertyValue(alternative, contract.primaryField)?.value === true ? 1 : 0,
+                unwrapExpression(propertyValue(alternative, contract.primaryField))?.value === true
+                  ? 1
+                  : 0,
             ),
           );
         }, 0),

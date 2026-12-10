@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState, type HTMLAttributes } from "react";
 import { useSearchParams } from "react-router-dom";
+import {
+  HOST_SHORTCUT_ACTION_NAVIGATE_SCENARIO,
+  parseScenarioNavigationIntent,
+} from "@vrooli/iframe-bridge";
 
 import { useGlobalKeydown } from "../../hooks/useGlobalKeydown";
 import { useTranslation } from "../../i18n";
@@ -29,6 +33,8 @@ import {
 import { hasLegacyCompositionAdapter } from "../workspaces/legacyCompositionPreview";
 import { findSlot, type TemplatePalette } from "../templates/spec";
 import { useWorkspaceStudioPageMetrics } from "./useWorkspaceStudioPageMetrics";
+import { resolveWorkspaceRoutePage } from "../workspaces/workspaceRouteNavigation";
+import { workspaceHandoffStatus } from "./workspaceHandoffStatus";
 import "../studio/studio.css";
 import "./workspace-studio.css";
 
@@ -48,6 +54,21 @@ export function WorkspaceStudioPageContent({ workspaceId }: { workspaceId: strin
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const studio = useWorkspaceStudio(workspaceId);
+  const returnIntent = parseScenarioNavigationIntent({
+    action: HOST_SHORTCUT_ACTION_NAVIGATE_SCENARIO,
+    detail: {
+      scenarioId: searchParams.get("returnScenario"),
+      path: searchParams.get("returnPath"),
+    },
+  });
+  const handoffRegion = searchParams.get("sourceRegion")?.trim() || null;
+  const receiverRevision = Number(searchParams.get("sourceRevision"));
+  const handoffStatus = handoffRegion
+    ? workspaceHandoffStatus(receiverRevision, studio.workspace?.revision ?? NaN)
+    : null;
+  const handoffSource = handoffRegion && handoffStatus
+    ? { regionId: handoffRegion, receiverRevision, status: handoffStatus }
+    : null;
 
   const [leftTab, setLeftTab] = useState<LeftTab>("layers");
   const [rightTab, setRightTab] = useState<InspectorTab>("inspect");
@@ -94,6 +115,20 @@ export function WorkspaceStudioPageContent({ workspaceId }: { workspaceId: strin
     setNotice(message);
     if (noticeTimer.current) window.clearTimeout(noticeTimer.current);
     noticeTimer.current = window.setTimeout(() => setNotice(null), 2600);
+  };
+
+  const navigatePreviewRoute = (route: string) => {
+    const target = resolveWorkspaceRoutePage(studio.workspace?.pages ?? [], route);
+    if (!target) {
+      flash(
+        t("workbench.studio.previewRouteMissing", {
+          defaultValue: "No page in this workspace matches {{route}}.",
+          route,
+        }),
+      );
+      return;
+    }
+    studio.selectPage(target.id);
   };
 
   const { capturingState, captureSelectedState } = useWorkspaceStudioCapture({
@@ -240,6 +275,8 @@ export function WorkspaceStudioPageContent({ workspaceId }: { workspaceId: strin
           updateURL={updateURL}
           onPresent={() => setPresenting(true)}
           flash={flash}
+          returnIntent={returnIntent}
+          handoffSource={handoffSource}
         />
 
         <div className="studio-body">
@@ -364,12 +401,21 @@ export function WorkspaceStudioPageContent({ workspaceId }: { workspaceId: strin
         onApplyCapturePatch={(applied: AppliedPatch, patchId, summary) => {
           const patchedFrame = applied.doc.frames.find((entry) => entry.id === frame.id);
           if (!patchedFrame) {
-            flash(t("workbench.studio.patchFrameMissing", { defaultValue: "The target frame is no longer open." }));
+            flash(
+              t("workbench.studio.patchFrameMissing", {
+                defaultValue: "The target frame is no longer open.",
+              }),
+            );
             return;
           }
           studio.updateFrame(frame.id, () => patchedFrame.spec, `Apply capture patch ${patchId}`);
           setCapturePatchOpen(false);
-          flash(t("workbench.studio.patchApplied", { defaultValue: "Applied region patch: {{summary}}", summary }));
+          flash(
+            t("workbench.studio.patchApplied", {
+              defaultValue: "Applied region patch: {{summary}}",
+              summary,
+            }),
+          );
         }}
         notice={notice}
         design={design}
@@ -377,6 +423,7 @@ export function WorkspaceStudioPageContent({ workspaceId }: { workspaceId: strin
         readOnly={studio.readOnly}
         presenting={presenting}
         onClosePresentation={() => setPresenting(false)}
+        onNavigateRoute={navigatePreviewRoute}
         presentScale={presentScale}
         legacyPreviewArgs={
           studio.state && hasLegacyCompositionAdapter(studio.state.argsJson)

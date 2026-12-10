@@ -36,6 +36,9 @@ type Props = {
   onCaptureManifestChange: (file: File | null) => void;
   captureArtifacts: File[];
   onCaptureArtifactsChange: (files: File[]) => void;
+  urlCaptureWorkspaces: WorkspaceSummary[];
+  selectedUrlCaptureWorkspaceId: string;
+  onUrlCaptureWorkspaceChange: (id: string) => void;
   startingFlow: DesignFlow;
   onStartFromBrief: () => void;
   onStartFromCapture: () => void;
@@ -60,6 +63,9 @@ export function DesignIndexStartFlows({
   onCaptureManifestChange,
   captureArtifacts,
   onCaptureArtifactsChange,
+  urlCaptureWorkspaces,
+  selectedUrlCaptureWorkspaceId,
+  onUrlCaptureWorkspaceChange,
   startingFlow,
   onStartFromBrief,
   onStartFromCapture,
@@ -186,6 +192,21 @@ export function DesignIndexStartFlows({
           meta={t(strings.workbench.designIndex.captureMeta)}
         />
         <PanelBody>
+          <label className="wb-design-field">
+            {t(strings.workbench.designIndex.refreshWorkspaceLabel)}
+            <select
+              aria-label={t(strings.workbench.designIndex.refreshWorkspaceLabel)}
+              value={selectedUrlCaptureWorkspaceId}
+              onChange={(event) => onUrlCaptureWorkspaceChange(event.target.value)}
+            >
+              <option value="">{t(strings.workbench.designIndex.createNewCapture)}</option>
+              {urlCaptureWorkspaces.map((workspace) => (
+                <option value={workspace.id} key={workspace.id}>
+                  {workspace.name}
+                </option>
+              ))}
+            </select>
+          </label>
           <div className="wb-design-path-grid">
             <label className="wb-design-field">
               {t(strings.workbench.designIndex.manifestLabel)}
@@ -221,6 +242,9 @@ export function DesignIndexStartFlows({
             </div>
           )}
           <p className="wb-muted-2 wb-small">{t(strings.workbench.designIndex.captureNote)}</p>
+          <p className="wb-muted-2 wb-small">
+            {t(strings.workbench.designIndex.captureStaticLayersNote)}
+          </p>
           <WbButton
             variant="primary"
             size="sm"
@@ -229,7 +253,11 @@ export function DesignIndexStartFlows({
           >
             {startingFlow === "capture"
               ? t(strings.workbench.designIndex.validatingCapture)
-              : t(strings.workbench.designIndex.createRevision)}
+              : t(
+                  selectedUrlCaptureWorkspaceId
+                    ? strings.workbench.designIndex.refreshCapture
+                    : strings.workbench.designIndex.createRevision,
+                )}
             <ArrowRight aria-hidden size={13} />
           </WbButton>
         </PanelBody>

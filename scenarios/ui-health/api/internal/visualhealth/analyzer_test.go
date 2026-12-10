@@ -46,6 +46,27 @@ func testGradientPNG(t *testing.T) []byte {
 	return testPNG(t, img)
 }
 
+func testTransientFramePNG(t *testing.T) []byte {
+	t.Helper()
+	base, _, err := image.Decode(bytes.NewReader(testGradientPNG(t)))
+	if err != nil {
+		t.Fatalf("decode base frame: %v", err)
+	}
+	bounds := base.Bounds()
+	changed := image.NewRGBA(bounds)
+	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
+		for x := bounds.Min.X; x < bounds.Max.X; x++ {
+			changed.Set(x, y, base.At(x, y))
+		}
+	}
+	for y := bounds.Min.Y + bounds.Dy()/2; y < bounds.Max.Y; y++ {
+		for x := bounds.Min.X + bounds.Dx()/2; x < bounds.Max.X; x++ {
+			changed.Set(x, y, color.Black)
+		}
+	}
+	return testPNG(t, changed)
+}
+
 func testChromePNG(t *testing.T, top, bottom, left, right color.RGBA) []byte {
 	t.Helper()
 	img := image.NewRGBA(image.Rect(0, 0, 100, 100))
@@ -179,6 +200,114 @@ func TestAnalyzeReportsStuckLoading(t *testing.T) {
 		DomHtml: `<main aria-busy="true"><div class="spinner">Loading...</div></main>`,
 	}}})
 	assertFindingCodes(t, resp, "visual_stuck_loading")
+}
+
+func TestAnalyzeReportsBusySurfaceEvenWhenPartialContentExists(t *testing.T) {
+	resp := NewAnalyzer(pixel.DefaultThresholds()).Analyze(&visualpb.AnalyzeArtifactsRequest{Steps: []*visualpb.VisualStepArtifact{{
+		StepId:  "busy-with-content",
+		DomHtml: `<main aria-busy="true"><h1>Today</h1><p>Your next task is ready.</p><div role="progressbar">Loading schedule</div></main>`,
+	}}})
+	assertFindingCodes(t, resp, "visual_stuck_loading")
+}
+
+func TestAnalyzeDoesNotTreatLoadedContentMentioningLoadingAsStuck(t *testing.T) {
+	resp := NewAnalyzer(pixel.DefaultThresholds()).Analyze(&visualpb.AnalyzeArtifactsRequest{Steps: []*visualpb.VisualStepArtifact{{
+		StepId:  "loaded-content",
+		DomHtml: `<main><h1>Loading dock calendar</h1><p>Ready to review today's confirmed deliveries and assigned staff.</p><script>const message = 'Loading spinner aria-busy="true"'</script></main>`,
+	}}})
+	if resp.GetVerdict() != "passed" || len(resp.GetFindings()) != 0 {
+		t.Fatalf("healthy content verdict=%q findings=%+v", resp.GetVerdict(), resp.GetFindings())
+	}
+}
+
+func TestAnalyzeDetectsDuplicateApplicationRequestsWithoutAssumingIntent(t *testing.T) {
+	cases := []struct {
+		name, method, resource string
+	}{
+		{name: "duplicate read", method: "GET", resource: "fetch"},
+		{name: "duplicate write", method: "POST", resource: "xhr"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			resp := NewAnalyzer(pixel.DefaultThresholds()).Analyze(&visualpb.AnalyzeArtifactsRequest{Steps: []*visualpb.VisualStepArtifact{{
+				StepId: "requests", Network: []*visualpb.NetworkEntry{
+					{Url: "https://planner.test/api/items#first", Method: tc.method, ResourceType: tc.resource},
+					{Url: "https://planner.test/api/items#second", Method: tc.method, ResourceType: tc.resource},
+				},
+			}}})
+			if resp.GetVerdict() != "passed" {
+				t.Fatalf("duplicate telemetry alone should not fail without request intent; verdict=%q findings=%+v", resp.GetVerdict(), resp.GetFindings())
+			}
+			if len(resp.GetFindings()) != 1 || resp.GetFindings()[0].GetCode() != "visual_duplicate_request" || resp.GetFindings()[0].GetSeverity() != visualpb.VisualSeverity_VISUAL_SEVERITY_WARNING {
+				t.Fatalf("findings = %+v, want surfaced duplicate request warning", resp.GetFindings())
+			}
+		})
+	}
+}
+
+func TestAnalyzeDoesNotReportDuplicateStaticAssetsOrDistinctRequests(t *testing.T) {
+	resp := NewAnalyzer(pixel.DefaultThresholds()).Analyze(&visualpb.AnalyzeArtifactsRequest{Steps: []*visualpb.VisualStepArtifact{{
+		StepId: "healthy", Network: []*visualpb.NetworkEntry{
+			{Url: "https://planner.test/assets/logo.svg", Method: "GET", ResourceType: "image"},
+			{Url: "https://planner.test/assets/logo.svg", Method: "GET", ResourceType: "image"},
+			{Url: "https://planner.test/api/items?cursor=one", Method: "GET", ResourceType: "fetch"},
+			{Url: "https://planner.test/api/items?cursor=two", Method: "GET", ResourceType: "fetch"},
+		},
+	}}})
+	if resp.GetVerdict() != "passed" || len(resp.GetFindings()) != 0 {
+		t.Fatalf("healthy control verdict=%q findings=%+v", resp.GetVerdict(), resp.GetFindings())
+	}
+}
+
+func TestAnalyzeDetectsTransientChangeInRepeatedSteadyStateCaptures(t *testing.T) {
+	base, transient := testGradientPNG(t), testTransientFramePNG(t)
+	label := "steady-state:today-ready"
+	resp := NewAnalyzer(pixel.DefaultThresholds()).Analyze(&visualpb.AnalyzeArtifactsRequest{Steps: []*visualpb.VisualStepArtifact{
+		{StepId: "stable-before", Label: label, Url: "https://planner.test/today", ScreenshotPng: base},
+		{StepId: "transient", Label: label, Url: "https://planner.test/today", ScreenshotPng: transient},
+		{StepId: "stable-after", Label: label, Url: "https://planner.test/today", ScreenshotPng: base},
+	}})
+	if resp.GetVerdict() != "failed" {
+		t.Fatalf("verdict = %q, want failed; findings=%+v", resp.GetVerdict(), resp.GetFindings())
+	}
+	if len(resp.GetFindings()) != 1 || resp.GetFindings()[0].GetCode() != "visual_temporal_flicker" || resp.GetFindings()[0].GetStepId() != "transient" {
+		t.Fatalf("findings = %+v, want temporal flicker attributed to middle frame", resp.GetFindings())
+	}
+}
+
+func TestAnalyzeTemporalFlickerHealthyControls(t *testing.T) {
+	base, transient := testGradientPNG(t), testTransientFramePNG(t)
+	for _, tc := range []struct {
+		name  string
+		steps []*visualpb.VisualStepArtifact
+	}{
+		{
+			name: "stable captures",
+			steps: []*visualpb.VisualStepArtifact{
+				{StepId: "one", Label: "steady-state:today-ready", Url: "https://planner.test/today", ScreenshotPng: base},
+				{StepId: "two", Label: "steady-state:today-ready", Url: "https://planner.test/today", ScreenshotPng: base},
+				{StepId: "three", Label: "steady-state:today-ready", Url: "https://planner.test/today", ScreenshotPng: base},
+			},
+		},
+		{
+			name: "ordinary transitions are not a steady-state assertion",
+			steps: []*visualpb.VisualStepArtifact{
+				{StepId: "one", Label: "Today ready", Url: "https://planner.test/today", ScreenshotPng: base},
+				{StepId: "two", Label: "Today ready", Url: "https://planner.test/today", ScreenshotPng: transient},
+				{StepId: "three", Label: "Today ready", Url: "https://planner.test/today", ScreenshotPng: base},
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			resp := NewAnalyzer(pixel.DefaultThresholds()).Analyze(&visualpb.AnalyzeArtifactsRequest{Steps: tc.steps})
+			if resp.GetVerdict() != "passed" {
+				t.Fatalf("verdict=%q findings=%+v", resp.GetVerdict(), resp.GetFindings())
+			}
+			if len(resp.GetFindings()) != 0 {
+				t.Fatalf("healthy control findings=%+v", resp.GetFindings())
+			}
+		})
+	}
 }
 
 func TestAnalyzeReportsViewportOverflow(t *testing.T) {
@@ -673,7 +802,9 @@ func TestRulesIncludesPhaseThreeCodes(t *testing.T) {
 		"visual_pixel_blank",
 		"visual_dom_blank",
 		"visual_broken_asset",
+		"visual_duplicate_request",
 		"visual_stuck_loading",
+		"visual_temporal_flicker",
 		"visual_viewport_overflow",
 		"visual_offscreen_interactive",
 		"visual_text_clipped",

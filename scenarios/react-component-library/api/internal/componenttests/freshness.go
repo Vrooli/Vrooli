@@ -333,8 +333,9 @@ func allPassing(ids []string, overrides map[string]probeCheck) map[string]probeC
 // reading encodes checks as the harness would, in vocabulary order, stamped
 // with a width when it is a viewport reading.
 func reading(width int, checks map[string]probeCheck) json.RawMessage {
-	reading := FixtureChecks{Schema: FixtureChecksSchema, Subject: FixtureSubject{Width: 200, Height: 100}}
+	reading := FixtureChecks{Schema: FixtureChecksSchema, Reading: FixtureReadingNatural, Subject: &FixtureSubject{Width: 200, Height: 100}}
 	if width > 0 {
+		reading.Reading = FixtureReadingWidth
 		reading.Environment = &FixtureEnvironment{Theme: "system", Dir: "ltr", Motion: "reduce", TextScale: 1, Width: width}
 	}
 	for _, id := range fixtureCheckIDs {
@@ -357,7 +358,8 @@ func reading(width int, checks map[string]probeCheck) json.RawMessage {
 func stressReading(checks map[string]probeCheck) json.RawMessage {
 	var decoded FixtureChecks
 	_ = json.Unmarshal(reading(0, checks), &decoded)
-	decoded.Environment = &FixtureEnvironment{Theme: "system", Dir: "ltr", Motion: "reduce", TextScale: 1, Stress: true}
+	decoded.Reading = FixtureReadingStress
+	decoded.Environment = &FixtureEnvironment{Theme: "system", Dir: "ltr", Motion: "reduce", TextScale: 1}
 	raw, _ := json.Marshal(decoded)
 	return raw
 }
@@ -367,7 +369,8 @@ func stressReading(checks map[string]probeCheck) json.RawMessage {
 func squeezeReading(checks map[string]probeCheck) json.RawMessage {
 	var decoded FixtureChecks
 	_ = json.Unmarshal(reading(0, checks), &decoded)
-	decoded.Environment = &FixtureEnvironment{Theme: "system", Dir: "ltr", Motion: "reduce", TextScale: 1, Squeeze: true}
+	decoded.Reading = FixtureReadingSqueeze
+	decoded.Environment = &FixtureEnvironment{Theme: "system", Dir: "ltr", Motion: "reduce", TextScale: 1}
 	raw, _ := json.Marshal(decoded)
 	return raw
 }
@@ -378,7 +381,8 @@ func aliasReading(prop, option, sameAs string, verdict FixtureCheckVerdict, reas
 	check := FixtureCheck{ID: "alias", Verdict: verdict, Reason: reason, Value: json.RawMessage(probeCheckValues["alias"][0])}
 	raw, _ := json.Marshal(FixtureChecks{
 		Schema:      FixtureChecksSchema,
-		Subject:     FixtureSubject{Width: 200, Height: 100},
+		Reading:     FixtureReadingAlias,
+		Subject:     &FixtureSubject{Width: 200, Height: 100},
 		Checks:      []FixtureCheck{check},
 		Environment: &FixtureEnvironment{Theme: "system", Dir: "ltr", Motion: "reduce", TextScale: 1, Alias: &FixtureAlias{Prop: prop, Option: option, SameAs: sameAs}},
 	})

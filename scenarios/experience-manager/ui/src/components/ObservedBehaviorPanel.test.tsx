@@ -19,7 +19,7 @@ function canonical(value: unknown): string {
 }
 
 async function fixtureFiles(build = "sha256:build-a") {
-  const session = { id: "session-1", build, startedAt: "2026-11-24T00:00:00.000Z", endedAt: "2026-11-24T00:01:00.000Z" };
+  const session = { id: "session-1", build, startedAt: "2026-11-24T00:00:00.000Z", endedAt: "2026-11-24T00:01:00.000Z", attribution: "non-automated" };
   const report: Record<string, unknown> = {
     schemaVersion: "experience-friction-report/v1", scenario: "demo", generatedAt: "2026-11-24T00:01:00.000Z", builds: [build], sessionRefs: [session],
     totals: { sessions: 1, activeMs: 1000 }, recommendations: [{ id: "1", title: "Repeated control", evidence: "The control repeated.", suggestion: "Review the interaction.", severity: "medium" }], window: { from: session.startedAt, to: session.endedAt, sessions: 1 }, flows: [], friction: [{ kind: "repeated_action", count: 1 }],
@@ -107,7 +107,7 @@ describe("ObservedBehaviorPanel", () => {
     expect(await screen.findByRole("region", { name: "Evaluated advisory evidence" })).toBeInTheDocument();
     expect(screen.getByText(/Not a verdict/)).toBeInTheDocument();
     expect(screen.getAllByText(/advisory only/).length).toBeGreaterThan(0);
-    expect(screen.getByRole("note")).toHaveTextContent("Attribution is unknown");
+    expect(screen.getByRole("note")).toHaveTextContent("does not verify that a person was present");
     expect(screen.getAllByText((_, element) => element?.tagName === "P" && element.textContent?.includes(`Build ${envelope.build}`) === true && element.textContent.includes("session reference(s):") && element.textContent.includes("report sha256:")).length).toBeGreaterThan(0);
   });
 

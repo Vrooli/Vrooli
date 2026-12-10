@@ -16,7 +16,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 	basbase "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/base"
+	basdomain "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/domain"
 	bastimeline "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/timeline"
+	"google.golang.org/protobuf/proto"
 )
 
 func TestRunScenarioStaticOnlyDoesNotCallBAS(t *testing.T) {
@@ -86,6 +88,44 @@ func TestRunScenarioExecutesObserverCaseAndWritesArtifacts(t *testing.T) {
 	require.NotEmpty(t, run.Artifact.Latest)
 	require.FileExists(t, run.Artifact.Latest)
 	require.FileExists(t, run.Artifact.Timeline)
+}
+
+func TestRunScenarioEnablesBrowserObservationFromCaseLabels(t *testing.T) {
+	root := makeExecutionFixture(t, false)
+	casePath := filepath.Join(root, "bas", "cases", "dashboard.json")
+	writeFixtureJSON(t, casePath, map[string]any{
+		"metadata": map[string]any{
+			"name":           "Observe dashboard",
+			"description":    "Records browser console and network signals for an ordinary journey.",
+			"execution_mode": "observer",
+			"labels": map[string]any{
+				"reset":           "none",
+				"capture_console": "true",
+				"capture_network": "true",
+			},
+		},
+		"nodes": []map[string]any{},
+	})
+	client := &fakeBASClient{
+		result: &ExecuteResult{ExecutionID: "observed-case", Status: basbase.ExecutionStatus_EXECUTION_STATUS_COMPLETED},
+		timeline: &bastimeline.ExecutionTimeline{Entries: []*bastimeline.TimelineEntry{{
+			NodeId: proto.String("open-dashboard"),
+			Telemetry: &basdomain.ActionTelemetry{
+				ConsoleLogArtifact: &basdomain.TelemetryArtifact{
+					ArtifactId: "quiet-console", ContentType: "application/json", SizeBytes: proto.Int64(2),
+				},
+				NetworkEventArtifact: &basdomain.TelemetryArtifact{
+					ArtifactId: "quiet-network", ContentType: "application/json", SizeBytes: proto.Int64(2),
+				},
+			},
+		}}},
+	}
+	report, err := NewService(client).RunScenario(context.Background(), "sample", root, Options{IncludeExecution: true})
+	require.NoError(t, err)
+	require.Equal(t, 1, report.Summary.Passed)
+	require.True(t, client.lastRequest.Options.CollectConsole)
+	require.True(t, client.lastRequest.Options.CollectNetwork)
+	require.False(t, client.lastRequest.Options.CollectDOM)
 }
 
 func TestRunScenarioRefusesObserverWithStaticSafetyErrorAndRunsSafeSibling(t *testing.T) {

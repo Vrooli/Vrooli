@@ -31,8 +31,11 @@ export function assertImageUpload(file: File): void {
  */
 export interface ReferenceUpload {
   id: string;
+  workspaceId?: string;
   name: string;
   bytes: number;
   fidelity: "reference" | "captured";
   url: string;
+  rights?: import("../../api/workspaces").WorkspaceAssetRights;
+  rightsRevision?: number;
 }

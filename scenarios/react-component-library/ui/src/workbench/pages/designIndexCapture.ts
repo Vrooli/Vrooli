@@ -7,7 +7,14 @@ export type UxCaptureManifest = {
   schema_version: string;
   id: string;
   captured_at: string;
-  source: { kind: string; scenario?: string; route?: string; build_id?: string; revision?: string };
+  source: {
+    kind: "scenario" | "url";
+    scenario?: string;
+    route?: string;
+    url?: string;
+    build_id?: string;
+    revision?: string;
+  };
   session: { id: string };
   viewport: { width: number; height: number };
   lenses: Record<string, { status: string; reason?: string }>;
@@ -60,17 +67,42 @@ export async function validateCapture(
   ) {
     throw new Error(t(strings.workbench.designIndex.captureInvalidManifest));
   }
+  const scenarioSource =
+    sourceValue.kind === "scenario" &&
+    isString(sourceValue.scenario) &&
+    Boolean(sourceValue.scenario) &&
+    isString(sourceValue.route) &&
+    Boolean(sourceValue.route) &&
+    isString(sourceValue.build_id) &&
+    Boolean(sourceValue.build_id);
+  let externalUrl: URL | undefined;
+  if (sourceValue.kind === "url" && isString(sourceValue.url)) {
+    try {
+      const parsed = new URL(sourceValue.url);
+      if (
+        (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+        parsed.hostname &&
+        !parsed.username &&
+        !parsed.password
+      ) {
+        externalUrl = parsed;
+      }
+    } catch {
+      // The URL capture can only be imported when its source identity is valid.
+    }
+  }
   if (
-    sourceValue.kind !== "scenario" ||
-    !isString(sourceValue.scenario) ||
-    !sourceValue.scenario ||
-    !isString(sourceValue.route) ||
-    !sourceValue.route ||
-    !isString(sourceValue.build_id) ||
-    !sourceValue.build_id ||
-    (sourceValue.revision !== undefined && !isString(sourceValue.revision))
+    (!scenarioSource && !externalUrl) ||
+    (sourceValue.revision !== undefined && !isString(sourceValue.revision)) ||
+    (sourceValue.build_id !== undefined && !isString(sourceValue.build_id))
   ) {
-    throw new Error(t(strings.workbench.designIndex.captureScenarioRequired));
+    throw new Error(
+      t(
+        sourceValue.kind === "url"
+          ? strings.workbench.designIndex.captureUrlRequired
+          : strings.workbench.designIndex.captureScenarioRequired,
+      ),
+    );
   }
   if (
     !isString(sessionValue.id) ||
@@ -93,6 +125,9 @@ export async function validateCapture(
     (privacyValue.ephemeral !== undefined && typeof privacyValue.ephemeral !== "boolean")
   ) {
     throw new Error(t(strings.workbench.designIndex.captureInvalidManifest));
+  }
+  if (externalUrl && (privacyValue.external !== true || privacyValue.ephemeral !== true)) {
+    throw new Error(t(strings.workbench.designIndex.captureUrlPrivacyRequired));
   }
   const lenses: UxCaptureManifest["lenses"] = {};
   for (const lens of ["L0", "L1", "L2", "L3", "L4", "L5", "L6"]) {
@@ -135,10 +170,11 @@ export async function validateCapture(
     id: parsedManifest.id,
     captured_at: parsedManifest.captured_at,
     source: {
-      kind: "scenario",
-      scenario: sourceValue.scenario,
-      route: sourceValue.route,
-      build_id: sourceValue.build_id,
+      kind: sourceValue.kind as "scenario" | "url",
+      ...(isString(sourceValue.scenario) ? { scenario: sourceValue.scenario } : {}),
+      ...(isString(sourceValue.route) ? { route: sourceValue.route } : {}),
+      ...(externalUrl ? { url: externalUrl.href } : {}),
+      ...(isString(sourceValue.build_id) ? { build_id: sourceValue.build_id } : {}),
       ...(isString(sourceValue.revision) ? { revision: sourceValue.revision } : {}),
     },
     session: { id: sessionValue.id },

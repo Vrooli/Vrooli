@@ -33,6 +33,7 @@ export function AppShell(){return <main/>}`, message: "does not render"},
 		{name: "modal backdrop allowed", entry: good, extra: `export const Modal=()=> <div className="fixed inset-0"><div role="dialog">Confirm</div></div>`, pass: true},
 		{name: "decorative child frame allowed", entry: good, extra: `export const Scene=()=> <div aria-hidden="true"><div className="fixed inset-0"/></div>`, pass: true},
 		{name: "page bottom navigation competes with shell", entry: good, extra: `import {BottomNav as Tabs} from '@vrooli/react-component-library/BottomNav/1'; export const Page=()=> <section><Tabs items={[]}/></section>`, message: "application navigation"},
+		{name: "page workspace navigation belongs to shell content", entry: libraryImport + `export function AppShell(){return <LibraryShell><nav aria-label="Dashboard workspaces"><a href="/metrics/cpu">Processes</a></nav></LibraryShell>}`, pass: true},
 		{name: "chrome outside layout", entry: good, extra: `export const Toolbar=()=> <nav><a href="/runs">Runs</a></nav>`, message: "application navigation"},
 		{name: "application header", entry: good, extra: `export const Toolbar=()=> <header><a href="/">Brand</a></header>`, message: "application header"},
 		{name: "board frame", entry: good, extra: `export const Board=()=> <div className="fixed inset-0"/>`, message: "board frame"},
@@ -95,6 +96,18 @@ func TestShellOwnershipRequiresDeclaration(t *testing.T) {
 	}
 }
 
+func TestShellOwnershipUsesScenarioManifestOverlay(t *testing.T) {
+	root := t.TempDir()
+	writeShellFixture(t, root, "ui/manifest.json", `{"shell":{"archetype":"navigated-console","asset":"AppShell","entry":"ui/src/OriginalShell.tsx","export":"AppShell"}}`)
+	writeShellFixture(t, root, ".vrooli/ui-manifest.json", `{"shell":{"entry":"ui/src/ScenarioShell.tsx"}}`)
+	writeShellFixture(t, root, "ui/src/ScenarioShell.tsx", `export {AppShell} from '@vrooli/react-component-library/AppShell/2'`)
+
+	result := checkShellOwnership(uiinterop.CheckContext{ScenarioRoot: root, Sources: uiinterop.WalkUISource(root, "ui")})
+	if !result.Passed {
+		t.Fatalf("shell entry declared by the overlay failed verification: %+v", result)
+	}
+}
+
 func writeShellFixture(t *testing.T, root, file, content string) {
 	t.Helper()
 	target := filepath.Join(root, file)
@@ -121,6 +134,24 @@ func TestShellOwnershipDetectsPublicBrowserChrome(t *testing.T) {
 		}
 	}
 	t.Fatalf("public browser navigation escaped ownership check: %+v", result)
+}
+
+func TestShellOwnershipDistinguishesContainerFillsFromViewportChrome(t *testing.T) {
+	root := t.TempDir()
+	writeShellFixture(t, root, "ui/manifest.json", `{"shell":{"archetype":"navigated-console","asset":"AppShell","entry":"ui/src/layout/AppShell.tsx","export":"AppShell"}}`)
+	ctx := uiinterop.CheckContext{ScenarioRoot: root, Sources: []uiinterop.SourceFile{
+		{RelPath: "ui/src/layout/AppShell.tsx", Content: `import {AppShell as LibraryShell} from '@vrooli/react-component-library/AppShell/2'; import {Board} from '../features/board/Board'; export function AppShell(){return <LibraryShell><main><Board/></main></LibraryShell>}`},
+		{RelPath: "ui/src/features/board/Board.tsx", Content: `export function Board(){return <div><div className="fill"/><div className="viewport"/></div>}`},
+		{RelPath: "ui/src/features/board/board.css", Content: `.fill { position: absolute; inset: 0; }
+.viewport { position: fixed; inset: 0; }`},
+	}}
+	result := checkShellOwnership(ctx)
+	if result.Passed || len(result.Violations) != 1 || !strings.Contains(result.Violations[0].Description, "viewport or board frame") {
+		t.Fatalf("expected only fixed viewport layer to be reported, got %+v", result)
+	}
+	if result.Violations[0].FilePath != "ui/src/features/board/Board.tsx" {
+		t.Fatalf("viewport finding attributed to wrong file: %+v", result.Violations[0])
+	}
 }
 
 func TestShellOwnershipPublicEjectionIsFileScoped(t *testing.T) {
@@ -267,6 +298,28 @@ func TestShellOwnershipRejectsDeclaredEntryOutsideBrowserGraph(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("missing browser reachability violation: %+v", result)
+	}
+}
+
+func TestShellOwnershipUsesHTMLBrowserEntry(t *testing.T) {
+	root := t.TempDir()
+	writeShellFixture(t, root, "ui/manifest.json", `{"shell":{"archetype":"navigated-console","asset":"AppShell","entry":"ui/src/layout/AppShell.tsx","export":"AppShell"}}`)
+	writeShellFixture(t, root, "ui/index.html", `<script type="module" src="/src/boot.tsx"></script>`)
+	writeShellFixture(t, root, "ui/src/layout/AppShell.tsx", `export {AppShell} from '@vrooli/react-component-library/AppShell/2'`)
+	writeShellFixture(t, root, "ui/src/main.tsx", `export {AppShell} from './layout/AppShell'`)
+	writeShellFixture(t, root, "ui/src/boot.tsx", `export const boot = () => <main/>`)
+
+	check := func() uiinterop.RuleResult {
+		return checkShellOwnership(uiinterop.CheckContext{ScenarioRoot: root, Sources: uiinterop.WalkUISource(root, "ui")})
+	}
+	result := check()
+	if result.Passed || len(result.Violations) != 1 ||
+		!strings.Contains(result.Violations[0].Description, "not reachable from the browser entry") {
+		t.Fatalf("unused conventional entry supplied mount evidence: %+v", result)
+	}
+	writeShellFixture(t, root, "ui/src/boot.tsx", `export {AppShell} from './layout/AppShell'`)
+	if result := check(); !result.Passed {
+		t.Fatalf("shell reachable through HTML entry failed: %+v", result)
 	}
 }
 

@@ -80,6 +80,7 @@
 
 .wb-start-main {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 26px;
   min-width: 0;
 }

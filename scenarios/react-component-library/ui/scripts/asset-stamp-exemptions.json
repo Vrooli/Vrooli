@@ -1,5 +1,15 @@
 [
   {
+    "asset": "react-component-library:AuthClient",
+    "kind": "permanent",
+    "reason": "The authentication client is a transport class and renders no DOM root."
+  },
+  {
+    "asset": "react-component-library:EntitlementStore",
+    "kind": "permanent",
+    "reason": "The entitlement store manages state and subscriptions and renders no DOM root."
+  },
+  {
     "asset": "hooks.*",
     "kind": "permanent",
     "reason": "Hooks are behavior-only assets and do not own a DOM root."

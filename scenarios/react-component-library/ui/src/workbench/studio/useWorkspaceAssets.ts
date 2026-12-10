@@ -3,8 +3,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   deleteWorkspaceAsset,
   listWorkspaceAssets,
+  setWorkspaceAssetRights,
   uploadWorkspaceAsset,
   type WorkspaceAsset,
+  type WorkspaceAssetRights,
   type WorkspaceAssetFidelity,
 } from "../../api/workspaces";
 import { assertImageUpload } from "./assets";
@@ -16,6 +18,12 @@ interface WorkspaceAssets {
   importAsset: (file: File, fidelity?: WorkspaceAssetFidelity) => Promise<void>;
   removeAsset: (assetId: string) => Promise<void>;
   reloadAssets: () => Promise<void>;
+  setRights: (
+    assetWorkspaceId: string,
+    assetId: string,
+    baseRevision: number,
+    rights: WorkspaceAssetRights,
+  ) => Promise<WorkspaceAsset>;
 }
 
 /** Owns asset requests for the currently selected workspace. */
@@ -88,5 +96,28 @@ export function useWorkspaceAssets(workspaceId: string): WorkspaceAssets {
     [workspaceId],
   );
 
-  return { assets, assetsLoading, assetError, importAsset, removeAsset, reloadAssets };
+  const setRights = useCallback(
+    async (
+      assetWorkspaceId: string,
+      assetId: string,
+      baseRevision: number,
+      rights: WorkspaceAssetRights,
+    ) => {
+      const owner = assetWorkspaceId;
+      const updated = await setWorkspaceAssetRights(owner, assetId, baseRevision, rights);
+      if (
+        updated.workspaceId === workspaceId &&
+        mounted.current &&
+        workspaceIdRef.current === workspaceId
+      ) {
+        generation.current += 1;
+        setAssets((current) => current.map((entry) => (entry.id === updated.id ? updated : entry)));
+        setAssetError(null);
+      }
+      return updated;
+    },
+    [workspaceId],
+  );
+
+  return { assets, assetsLoading, assetError, importAsset, removeAsset, reloadAssets, setRights };
 }

@@ -6,6 +6,8 @@ import {
   WorkspaceService,
   WorkspaceDisplaySchema,
   WorkspacePageSchema,
+  WorkspacePageSourceIdentitySchema,
+  WorkspacePageSourceKind,
   WorkspaceStateSchema,
   type ListWorkspacesResponse,
   type Workspace,
@@ -14,6 +16,8 @@ import {
   type WorkspaceState,
   type WorkspaceSummary,
   type WorkspaceAsset as ProtoWorkspaceAsset,
+  WorkspaceAssetRightsStatus,
+  type WorkspaceAssetRights as ProtoWorkspaceAssetRights,
   type WorkspaceSourceBaseline as ProtoWorkspaceSourceBaseline,
 } from "@vrooli/proto-types/react-component-library/v1/workspace/workspace_pb";
 
@@ -33,6 +37,8 @@ export {
   WorkspaceProvenance,
   WorkspaceDisplaySchema,
   WorkspacePageSchema,
+  WorkspacePageSourceIdentitySchema,
+  WorkspacePageSourceKind,
   WorkspaceStateSchema,
 };
 export type {
@@ -43,6 +49,7 @@ export type {
   WorkspaceState,
   WorkspaceSummary,
 };
+export type WorkspaceAssetRights = ProtoWorkspaceAssetRights;
 
 export async function listWorkspaces(
   input: {
@@ -86,6 +93,41 @@ export async function createWorkspace(input: {
   return response.workspace;
 }
 
+/** Create a workspace and its first reference image in one owner transaction. */
+export async function createWorkspaceWithAsset(
+  input: Parameters<typeof createWorkspace>[0],
+  file: File,
+  idempotencyKey: string,
+  fidelity: WorkspaceAssetFidelity = "reference",
+): Promise<{ workspace: Workspace; asset: WorkspaceAsset }> {
+  if (file.size === 0 || file.size > MAX_WORKSPACE_ASSET_BYTES) {
+    throw new Error(
+      `Choose a non-empty image smaller than ${MAX_WORKSPACE_ASSET_BYTES / 1024 / 1024} MiB.`,
+    );
+  }
+  const response = await workspacesClient.createWorkspaceWithAsset({
+    workspace: {
+      name: input.name,
+      summary: input.summary ?? "",
+      provenance: input.provenance ?? WorkspaceProvenance.AUTHORED,
+      tags: input.tags ?? [],
+      bindingScenario: input.bindingScenario ?? "",
+      bindingPage: input.bindingPage ?? "",
+      pages: input.pages ?? [],
+      themeJson: input.themeJson ?? "{}",
+      optionsJson: input.optionsJson ?? "{}",
+    },
+    assetName: file.name,
+    assetMime: file.type,
+    assetData: new Uint8Array(await file.arrayBuffer()),
+    assetFidelity: fidelity,
+    idempotencyKey,
+  });
+  if (!response.workspace) throw new Error("workspace was not returned");
+  if (!response.asset) throw new Error("workspace asset was not returned");
+  return { workspace: response.workspace, asset: toWorkspaceAsset(response.asset) };
+}
+
 export async function saveWorkspace(
   workspace: Workspace,
   baseRevision: number,
@@ -94,6 +136,33 @@ export async function saveWorkspace(
   const response = await workspacesClient.saveWorkspace({ workspace, baseRevision, actor });
   if (!response.workspace) throw new Error("workspace was not returned");
   return response.workspace;
+}
+
+/** Save one workspace revision and its reference image in the owner's atomic operation. */
+export async function saveWorkspaceWithAsset(
+  workspace: Workspace,
+  baseRevision: number,
+  file: File,
+  fidelity: WorkspaceAssetFidelity = "reference",
+  actor = "local",
+): Promise<{ workspace: Workspace; asset: WorkspaceAsset }> {
+  if (file.size === 0 || file.size > MAX_WORKSPACE_ASSET_BYTES) {
+    throw new Error(
+      `Choose a non-empty image smaller than ${MAX_WORKSPACE_ASSET_BYTES / 1024 / 1024} MiB.`,
+    );
+  }
+  const response = await workspacesClient.saveWorkspaceWithAsset({
+    workspace,
+    baseRevision,
+    actor,
+    assetName: file.name,
+    assetMime: file.type,
+    assetData: new Uint8Array(await file.arrayBuffer()),
+    assetFidelity: fidelity,
+  });
+  if (!response.workspace) throw new Error("workspace was not returned");
+  if (!response.asset) throw new Error("workspace asset was not returned");
+  return { workspace: response.workspace, asset: toWorkspaceAsset(response.asset) };
 }
 
 export async function deleteWorkspace(id: string): Promise<boolean> {
@@ -123,6 +192,9 @@ export interface WorkspaceAsset {
   fidelity: WorkspaceAssetFidelity;
   addedAt: string;
   url: string;
+  sha256: string;
+  rights?: ProtoWorkspaceAssetRights;
+  rightsRevision: number;
 }
 
 function toWorkspaceAsset(asset: ProtoWorkspaceAsset): WorkspaceAsset {
@@ -155,6 +227,26 @@ export async function listAllWorkspaceAssets(): Promise<WorkspaceAsset[]> {
   const response = await workspacesClient.listAllWorkspaceAssets({});
   return response.assets.map(toWorkspaceAsset);
 }
+
+export async function setWorkspaceAssetRights(
+  workspaceId: string,
+  assetId: string,
+  baseRevision: number,
+  rights: ProtoWorkspaceAssetRights,
+  actor = "local",
+): Promise<WorkspaceAsset> {
+  const response = await workspacesClient.setWorkspaceAssetRights({
+    workspaceId,
+    assetId,
+    baseRevision,
+    actor,
+    rights,
+  });
+  if (!response.asset) throw new Error("workspace asset was not returned");
+  return toWorkspaceAsset(response.asset);
+}
+
+export { WorkspaceAssetRightsStatus };
 
 export interface WorkspaceStateCaptureEvidence {
   schemaVersion: "rcl-workspace-state-capture/v1";

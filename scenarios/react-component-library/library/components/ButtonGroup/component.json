@@ -20,7 +20,7 @@
     }
   ],
   "displayName": "ButtonGroup",
-  "draft": "",
+  "draft": "1.2.3-draft.1",
   "evictedVersions": [
     "1.1.4",
     "1.1.2",

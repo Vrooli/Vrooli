@@ -127,7 +127,7 @@ func isComponentSource(relPath string) bool {
 	if ext != ".tsx" && ext != ".jsx" {
 		return false
 	}
-	return strings.Contains(rel, "/components/") || strings.Contains(rel, "/layout/")
+	return strings.Contains(rel, "/components/") || strings.Contains(rel, "/layout/") || isFeatureComponentSource(rel)
 }
 
 func isComponentExempt(f uiinterop.SourceFile) bool {

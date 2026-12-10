@@ -21,13 +21,19 @@ import (
 // output to bounds, so it cannot serve this findings schema.
 const (
 	visionCriticRole          = "ux.visual-critique"
-	visionCriticPromptVersion = "ui-health.ux-critic.v1"
+	visionCriticPromptVersion = "ui-health.ux-critic.v2"
 	visionMinimumConfidence   = 0.65
-	visionPrivacyProvenance   = "ui_health.served_scenario_screenshot_for_local_ux_review"
+	// qwen3-vl:4b can spend several thousand generation tokens on hidden
+	// reasoning before emitting the caller's visible JSON. Keep this bounded
+	// while leaving enough room for the previously measured 3500-token budget.
+	visionCriticMaxOutputTokens = 3500
+	visionPrivacyProvenance     = "ui_health.served_scenario_screenshot_for_local_ux_review"
 )
 
+const visionCriticInstruction = "Inspect this screenshot of a locally served Vrooli scenario page at the supplied viewport. Report only visible UX defects that can be identified from this image. Choose each category from: navigation_crowding, touch_target, typography_hierarchy, spacing_layout, safe_area_chrome, color_contrast, visual_polish, functionality_regression, design_system. Look for crowded or inconsistent navigation, overly small touch targets, unsafe edge spacing, poor text hierarchy, excessive or inconsistent typography, low contrast, awkward spacing, visual imbalance, and controls that appear unclear. Inspect the whole viewport for text or cards that are clipped, cut off, hidden behind the viewport edge, or obscured by fixed or sticky navigation, controls, or overlays. Also check whether an oversized heading or other element pushes useful content out of view. Describe only overlap or clipping visible in the screenshot; do not infer hidden behavior or content below the captured viewport. Do not infer personal data or defects that cannot be seen. Return an empty findings list when the page looks sound. For each finding give one concise, directly useful next action grounded in the visible issue; do not invent hidden behavior. Confidence must be 0..1. This prompt is " + visionCriticPromptVersion + "."
+
 type visionJudge interface {
-	Check(context.Context, []byte, int, int, string, string, string) []manifestvalidation.Finding
+	Check(context.Context, []byte, int, int, string, string, string, string) []manifestvalidation.Finding
 }
 
 type visionRunClient interface {
@@ -97,7 +103,7 @@ type visionJudgment struct {
 	Findings []visionFinding `json:"findings"`
 }
 
-func (j *gatewayVisionJudge) Check(ctx context.Context, screenshot []byte, width, height int, pageURL, viewportID, screenshotRef string) []manifestvalidation.Finding {
+func (j *gatewayVisionJudge) Check(ctx context.Context, screenshot []byte, width, height int, pageURL, viewportID, screenshotRef, layoutJSON string) []manifestvalidation.Finding {
 	if len(screenshot) == 0 {
 		return nil
 	}
@@ -113,9 +119,9 @@ func (j *gatewayVisionJudge) Check(ctx context.Context, screenshot []byte, width
 		Profile:           sharedv1.Profile_PROFILE_LOCAL_ONLY,
 		PrivacyClass:      sharedv1.PrivacyClass_PRIVACY_CLASS_CONFIDENTIAL,
 		PrivacyProvenance: visionPrivacyProvenance,
-		Instruction:       "Inspect this screenshot of a locally served Vrooli scenario page at the supplied viewport. Report only visible UX defects that can be identified from this image. Choose each category from: navigation_crowding, touch_target, typography_hierarchy, spacing_layout, safe_area_chrome, color_contrast, visual_polish, functionality_regression, design_system. Look for crowded or inconsistent navigation, overly small touch targets, unsafe edge spacing, poor text hierarchy, excessive or inconsistent typography, low contrast, awkward spacing, visual imbalance, and controls that appear unclear. Do not infer hidden behavior, personal data, or defects that cannot be seen. Return an empty findings list when the page looks sound. For each finding give one concise, directly useful next action grounded in the visible issue; do not invent hidden behavior. Confidence must be 0..1. This prompt is " + visionCriticPromptVersion + ".",
+		Instruction:       visionCriticInstruction + layoutFactsInstruction(layoutJSON, width, height),
 		SchemaJson:        `{"type":"object","required":["findings"],"properties":{"findings":{"type":"array","items":{"type":"object","required":["category","description","recommendation","confidence","severity"],"properties":{"category":{"type":"string"},"description":{"type":"string"},"recommendation":{"type":"string"},"confidence":{"type":"number"},"severity":{"type":"string"}}}}}}`,
-		MaxOutputTokens:   700,
+		MaxOutputTokens:   visionCriticMaxOutputTokens,
 		Attachments: []*sharedv1.Attachment{{
 			Modality:  sharedv1.Modality_MODALITY_IMAGE,
 			MediaType: "image/png",
@@ -218,6 +224,96 @@ func (j *gatewayVisionJudge) Check(ctx context.Context, screenshot []byte, width
 		}
 	}
 	return out
+}
+
+// layoutFactsInstruction adds a small, measured DOM summary to the screenshot
+// critique. The screenshot remains the evidence for visible UX defects; these
+// facts only help the critic notice measured typography scale and placement.
+func layoutFactsInstruction(layoutJSON string, width, height int) string {
+	var root any
+	if json.Unmarshal([]byte(layoutJSON), &root) != nil || root == nil {
+		return ""
+	}
+	var headings []string
+	var visit func(any)
+	visit = func(value any) {
+		if len(headings) >= 8 {
+			return
+		}
+		switch node := value.(type) {
+		case map[string]any:
+			tag := strings.ToLower(firstJSONText(node, nil, "tag", "tagName", "nodeName"))
+			role := strings.ToLower(firstJSONText(node, nil, "role"))
+			computed, _ := node["computed"].(map[string]any)
+			fontSize := firstJSONNumber(node, computed, "fontSize", "fontSizePx", "font-size")
+			display := strings.ToLower(firstJSONText(node, computed, "display"))
+			if display == "" && computed != nil {
+				display = strings.ToLower(firstJSONText(computed, nil, "display"))
+			}
+			visibility := strings.ToLower(firstJSONText(node, computed, "visibility"))
+			opacity := firstJSONNumber(node, computed, "opacity")
+			if !hasJSONNumber(node, computed, "opacity") {
+				opacity = 1
+			}
+			isHeading := role == "heading" || tag == "h1" || tag == "h2" || tag == "h3" || tag == "h4" || tag == "h5" || tag == "h6"
+			if isHeading && fontSize > 0 && display != "none" && visibility != "hidden" && visibility != "collapse" && opacity > 0 {
+				rect, _ := node["rect"].(map[string]any)
+				if rect == nil {
+					rect, _ = node["bounds"].(map[string]any)
+				}
+				x, y := firstJSONNumber(node, rect, "x", "left"), firstJSONNumber(node, rect, "y", "top")
+				w, h := firstJSONNumber(node, rect, "width"), firstJSONNumber(node, rect, "height")
+				if w > 0 && h > 0 && x < float64(width) && y < float64(height) && x+w > 0 && y+h > 0 {
+					headings = append(headings, fmt.Sprintf("%s %.0fpx at (%.0f,%.0f), box %.0fx%.0f CSS px", firstNonEmpty(tag, "heading"), fontSize, x, y, w, h))
+				}
+			}
+			for _, child := range node {
+				visit(child)
+			}
+		case []any:
+			for _, child := range node {
+				visit(child)
+			}
+		}
+	}
+	visit(root)
+	if len(headings) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("\nMeasured browser layout facts (CSS pixels; viewport %dx%d): visible heading element size and bounding boxes are listed below. Use them only to guide closer visual inspection; report a defect only when the screenshot visibly supports it. Do not treat these measurements as a gate or claim hidden content.\n- %s", width, height, strings.Join(headings, "\n- "))
+}
+
+func firstJSONText(primary, secondary map[string]any, keys ...string) string {
+	for _, source := range []map[string]any{primary, secondary} {
+		for _, key := range keys {
+			if value, ok := source[key].(string); ok && strings.TrimSpace(value) != "" {
+				return strings.TrimSpace(value)
+			}
+		}
+	}
+	return ""
+}
+
+func firstJSONNumber(primary, secondary map[string]any, keys ...string) float64 {
+	for _, source := range []map[string]any{primary, secondary} {
+		for _, key := range keys {
+			if value, ok := source[key].(float64); ok {
+				return value
+			}
+		}
+	}
+	return 0
+}
+
+func hasJSONNumber(primary, secondary map[string]any, keys ...string) bool {
+	for _, source := range []map[string]any{primary, secondary} {
+		for _, key := range keys {
+			if _, ok := source[key].(float64); ok {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func safePageRoute(raw string) string {

@@ -47,8 +47,21 @@ vi.mock("../../api/workspaces", async (importOriginal) => {
 });
 
 vi.mock("../templates/TemplateRenderer", () => ({
-  TemplateRenderer: ({ slot }: { slot?: ReactNode }) => (
-    <div data-testid="template-renderer">{slot}</div>
+  TemplateRenderer: ({
+    slot,
+    onNavigateRoute,
+  }: {
+    slot?: ReactNode;
+    onNavigateRoute?: (route: string) => void;
+  }) => (
+    <>
+      <div data-testid="template-renderer">{slot}</div>
+      {onNavigateRoute ? (
+        <button onClick={() => onNavigateRoute("/onboarding/profile")}>
+          Preview profile route
+        </button>
+      ) : null}
+    </>
   ),
 }));
 
@@ -108,6 +121,8 @@ function asset(overrides: Partial<WorkspaceAsset> = {}): WorkspaceAsset {
     width: 800,
     height: 600,
     fidelity: "reference",
+    sha256: "a".repeat(64),
+    rightsRevision: 0,
     addedAt: "2026-11-19T12:00:00.000Z",
     url: "/api/workspaces/ws_harbor/assets/asset_hero",
     ...overrides,
@@ -249,6 +264,18 @@ describe("WorkspaceStudioPage", () => {
     await userEvent.click(screen.getByRole("tab", { name: /Profile/ }));
     expect(screen.getByDisplayValue(/onboarding\/profile/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Validation error/ })).toBeInTheDocument();
+  });
+
+  it("navigates to a matching workspace page from presentation preview", async () => {
+    renderWithProviders(<WorkspaceStudioPage workspaceId="ws_harbor" />);
+    await screen.findByRole("tab", { name: /Welcome/ });
+    await userEvent.click(screen.getByRole("button", { name: "Present" }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Preview profile route" }));
+
+    expect(screen.getByRole("tab", { name: /Profile/ })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
   it("captures the saved selected state and reloads captured status", async () => {
@@ -635,7 +662,8 @@ describe("WorkspaceStudioPage", () => {
     mockedGet.mockResolvedValue({
       ...workspace,
       tags: ["design-brief"],
-      summary: "Purpose: Review incidents · Target user: On-call engineer · Main action: Assign an incident",
+      summary:
+        "Purpose: Review incidents · Target user: On-call engineer · Main action: Assign an incident",
     });
     renderWithProviders(<WorkspaceStudioPage workspaceId="ws_harbor" />);
 
@@ -692,7 +720,9 @@ describe("WorkspaceStudioPage", () => {
     mockedSave.mockImplementation((next) =>
       Promise.resolve({ ...next, revision: next.revision + 1 }),
     );
-    mockedGet.mockImplementation((id) => Promise.resolve(id === "ws_brief" ? savedBrief : workspace));
+    mockedGet.mockImplementation((id) =>
+      Promise.resolve(id === "ws_brief" ? savedBrief : workspace),
+    );
 
     renderWithProviders(<App />, { routerEntries: ["/design"] });
     await screen.findByTestId("design-index-page");
@@ -714,7 +744,9 @@ describe("WorkspaceStudioPage", () => {
 
     expect(await screen.findByRole("status", { name: "Design brief" })).toBeInTheDocument();
     expect(
-      screen.getByText(/Purpose: Review incidents Target user: On-call engineer Main action: Assign an incident/),
+      screen.getByText(
+        /Purpose: Review incidents Target user: On-call engineer Main action: Assign an incident/,
+      ),
     ).toBeInTheDocument();
     expect(mockedFork).toHaveBeenCalledTimes(1);
     expect(mockedSave).toHaveBeenCalledWith(

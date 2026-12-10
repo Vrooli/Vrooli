@@ -264,3 +264,96 @@ State     { id, name, args, scenario?, status, captureId? }
   Comparisons preserve the source image digest, accepted baseline id, capture
   receipt id and heat map. The entered reviewer label is not an authenticated
   account identity, and comparison evidence does not imply operator approval.
+
+## Reusable section authoring concept — pending review
+
+The current New flow calls the create route “Create a component,” which makes
+page-sized reusable sections hard to discover. The concept at
+[section-authoring.html](../mockups/section-authoring.html) adds a “Start with a
+reusable section” entry intent and walks through Define, Compose, and Check &
+publish. It keeps a realistic containing page visible while the author edits the
+selected region, then gives phone composition its own focused preview and field
+sequence.
+
+“Section” is proposed as authoring intent and catalog category. The resulting
+asset remains a versioned React component with typed props and story states, and
+uses the current check, review, and release lifecycle. This matches the current
+`AssetKind` contract, which distinguishes components and hooks, while category
+is free-form metadata. The mockup does not establish a new storage kind, section
+schema, or publishing operation.
+
+Status: **concept for operator review; not accepted for implementation.** The
+selected D · Nocturne direction remains in effect. The next decision is whether
+this desktop and phone composition is the right authoring path; after acceptance,
+the flow still needs served evidence and a check against the component contract.
+
+### Authoring content and action model
+
+This is the shared content model for the component, section, and whole-page paths.
+Desktop and phone compose this same model; neither path drops an object or a
+validation obligation.
+
+| Object or evidence | Authoring question | Owner and effect |
+|---|---|---|
+| Component | What reusable behavior and typed props are being built? | A versioned React asset; stories define prop and interaction examples. |
+| Section | Which named page region is reusable, and what is its containing-page context? | Authoring intent and library category only; the saved asset remains a versioned component. |
+| Workspace | What complete page or app flow is being designed? | Owns ordered pages and shared design tokens; a single landing page is a one-page workspace. |
+| Page | Which route or screen is this? | Owns its displays and links to its page type when one is declared. |
+| Display | Which device and viewport are being designed? | Owns its width and named states; changing device does not duplicate the page. |
+| State | What meaningful interaction state must be designed and checked? | Owns props or fixture identity plus designed/capture status; examples include loading, empty, success, validation error, and request error. |
+| Layer and component slot | Which content or published asset appears here? | Belongs to the page composition; selecting a catalog component preserves its asset/version identity and fallback content. |
+| Token | Which reusable visual value controls this composition? | Belongs to the workspace system; changing a token previews the same authored pages and states. |
+| Source and rights evidence | Where did an imported region or material come from, and what uses are allowed? | Follows the imported/captured source and referenced material; reference-only or unknown rights never imply shipping permission. |
+| Check and capture evidence | What is measured, missing, or unmeasured for this exact revision and state? | Binds to the source revision and device/state; a passing measured subset does not mean all checks passed. |
+
+The top-level choice must keep three jobs distinct: **make a reusable component**,
+**design a complete page or flow**, and **continue/import existing work**. A section
+is a guided way to create a reusable component in page context, not a fourth storage
+or publishing lifecycle. Component stories/props and workspace display/state are
+different kinds of variants and must remain visibly named as such. URL and scenario
+source intake continue through the existing capture/import and region-patch owners;
+this concept adds no second fetch, capture, or rights path.
+
+### Device compositions for this model
+
+The desktop composition uses the wide workspace: a persistent page/state outline,
+the live canvas, and an inspector for selected layer, component slot, token, or
+checks. Page, device, and state identity stays in the canvas header. Import source,
+lineage, and rights status remain attached to the selected region rather than
+hidden in a separate setup flow. The Design index is the entry point for blank
+workspaces, briefs/templates, existing workspaces, and supplied capture bundles.
+
+The phone composition is a sequence: keep the canvas and current page/state
+identity primary, put page selection in a compact switcher, and open layers,
+tokens/assets, inspector, and checks as focused sheets from a bottom panel bar.
+Editing a field collapses secondary context and keeps save/conflict feedback and
+the next action reachable above the keyboard. The component path presents its
+story/prop variant and version lifecycle; the section path keeps its containing
+page preview visible while defining intent; the workspace path drills from page
+to display to state. These are distinct compositions, not the desktop panel tree
+compressed to a narrow width.
+
+### Review tasks and success evidence
+
+The first authoring review should use one reusable section and one existing app
+page, with a task script frozen before timing:
+
+1. From Start, choose the right route for “make a reusable hero section” and for
+   “design an app page with loading, success, and request-error states.”
+2. Compose the section in a page context, change a named token, define desktop and
+   phone variants, and identify which edits will become component props/stories.
+3. Open the app page workspace, switch page/display/state, then find the exact
+   checker evidence and explain which checks remain unmeasured.
+4. Import a permitted capture bundle or scenario-owned region through its existing
+   route, preserve receiver-side edits, apply an update, and repeat after a second
+   deliberate receiver edit.
+5. Have a fresh producer replay the exported artifact through normal RCL and
+   receiving-scenario entry points.
+
+Record route choice, wrong-object edits, context switches, recovery, measured vs
+unmeasured interpretations, source revision, actual device/capture capability,
+manual repair, and quality-qualified elapsed/touch time. A completed click path
+is not itself a craft result. Human review must first accept both the workflow
+composition and the section-authoring composition; current captures and visual
+quality remain unverified until an authorized, served comparison route is
+available.

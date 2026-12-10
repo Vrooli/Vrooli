@@ -13,7 +13,7 @@ function elementAtPath(root: Element, path: number[] | undefined): Element | nul
   return current;
 }
 
-const SOURCE_REMOVED_TAGS = ["script", "iframe", "object", "embed", "form", "base"] as const;
+const SOURCE_REMOVED_TAGS = ["script", "iframe", "object", "embed", "base"] as const;
 
 function safeCss(source: string): string {
   return source
@@ -37,6 +37,38 @@ export function buildSourcePreview(
     element.remove();
   }
   for (const element of Array.from(document.querySelectorAll("style, link"))) element.remove();
+
+  for (const form of Array.from(document.querySelectorAll("form"))) {
+    form.setAttribute("inert", "");
+    form.removeAttribute("action");
+    form.removeAttribute("method");
+    form.removeAttribute("target");
+  }
+  for (const button of Array.from(document.querySelectorAll("button"))) {
+    button.removeAttribute("name");
+    button.removeAttribute("value");
+    button.removeAttribute("formaction");
+    button.removeAttribute("formmethod");
+    button.removeAttribute("formtarget");
+  }
+
+  // Imported source previews are stored with the editable workspace. Do not
+  // persist values typed or prefilled in form controls alongside the design.
+  for (const input of Array.from(document.querySelectorAll("input"))) {
+    input.removeAttribute("value");
+    input.removeAttribute("checked");
+    input.removeAttribute("name");
+  }
+  for (const textarea of Array.from(document.querySelectorAll("textarea"))) {
+    textarea.replaceChildren();
+  }
+  for (const option of Array.from(document.querySelectorAll("option"))) {
+    option.removeAttribute("selected");
+    option.removeAttribute("value");
+  }
+  for (const select of Array.from(document.querySelectorAll("select"))) {
+    select.removeAttribute("name");
+  }
 
   const region = regions.find((candidate) => candidate.id === regionId);
   let content: Element | null = null;

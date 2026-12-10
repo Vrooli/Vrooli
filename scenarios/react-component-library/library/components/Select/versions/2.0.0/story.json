@@ -1,0 +1,188 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "retired": [
+    {
+      "id": "default",
+      "reason": "The native select exposes its selected value through the platform control instead of a custom button.",
+      "replacedBy": "field"
+    },
+    {
+      "id": "open-options",
+      "reason": "The browser owns the native option picker and its keyboard and touch interaction.",
+      "replacedBy": "field"
+    },
+    {
+      "id": "placeholder",
+      "reason": "Required and optional placeholders are covered by the native empty option.",
+      "replacedBy": "placeholder-disabled"
+    },
+    {
+      "id": "empty",
+      "reason": "An empty native option list remains a labeled, disabled-capable select.",
+      "replacedBy": "placeholder-disabled"
+    },
+    {
+      "id": "one",
+      "reason": "A single native option remains a real choice.",
+      "replacedBy": "field"
+    },
+    {
+      "id": "many",
+      "reason": "The compact story covers constrained native selection without a custom scrolling list.",
+      "replacedBy": "compact"
+    },
+    {
+      "id": "disabled",
+      "reason": "The placeholder-disabled case asserts native disabled semantics.",
+      "replacedBy": "placeholder-disabled"
+    },
+    {
+      "id": "overflow",
+      "reason": "The operating system owns option-list sizing; the field is constrained by its host width.",
+      "replacedBy": "compact"
+    }
+  ],
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "aria-label": "Release status",
+        "defaultValue": "ready",
+        "options": [
+          {
+            "label": "Ready",
+            "value": "ready"
+          },
+          {
+            "label": "Needs review",
+            "value": "review"
+          },
+          {
+            "disabled": true,
+            "label": "Blocked",
+            "value": "blocked"
+          }
+        ]
+      },
+      "description": "The native control keeps browser selection, keyboard, form, and assistive technology behavior.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Release status",
+          "role": "combobox"
+        },
+        {
+          "attribute": "data-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-select]",
+          "value": "field"
+        },
+        {
+          "kind": "count",
+          "selector": "option",
+          "value": "3"
+        }
+      ],
+      "id": "field",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Labeled form field",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "aria-label": "Time window",
+        "options": [
+          {
+            "label": "15 minutes",
+            "value": "15m"
+          },
+          {
+            "label": "1 hour",
+            "value": "1h"
+          },
+          {
+            "label": "24 hours",
+            "value": "24h"
+          }
+        ],
+        "variant": "compact"
+      },
+      "description": "A compact native select fits filter and toolbar contexts while retaining the same semantics.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Time window",
+          "role": "combobox"
+        },
+        {
+          "attribute": "data-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-select]",
+          "value": "compact"
+        }
+      ],
+      "id": "compact",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Compact toolbar field",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "aria-label": "Machine",
+        "disabled": true,
+        "options": [
+          {
+            "label": "Local machine",
+            "value": "local"
+          }
+        ],
+        "placeholder": "Choose a machine",
+        "required": true
+      },
+      "description": "An empty required field cannot submit its placeholder as a valid choice.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Machine",
+          "role": "combobox"
+        },
+        {
+          "attribute": "disabled",
+          "kind": "attribute",
+          "selector": "[data-rcl-select]",
+          "value": ""
+        },
+        {
+          "kind": "count",
+          "selector": "option",
+          "value": "2"
+        }
+      ],
+      "id": "placeholder-disabled",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Required placeholder and disabled state",
+      "role": "boundary",
+      "states": [
+        "disabled",
+        "empty"
+      ]
+    }
+  ],
+  "title": "Select"
+}

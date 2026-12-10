@@ -1,0 +1,16 @@
+{
+  "format": "lpbs.product-presentation-package/v1",
+  "owner": "landing-page-business-suite",
+  "package_sha256": "571b0350025b8b9406227c353e41131c724f4032795a8858c541272e1d3f5c69",
+  "source_variant": "starter",
+  "source_revision": "r7",
+  "source_generation": 3,
+  "document_file": "document.json",
+  "document_sha256": "61305278bb8ec4ca3880d7ac463f0921f28866e868aa63dcbbfea04d8c3cf014",
+  "document_schema_version": 1,
+  "interchange_file": "design_packet.json",
+  "interchange_sha256": "033d618fbf39755442d6c141270a712a4578f386f9bd4a246a3650cb8624df33",
+  "assets": [],
+  "portability": "complete",
+  "publication_eligible": false
+}

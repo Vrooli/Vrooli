@@ -57,7 +57,7 @@ func TestAxeCoreUsesTheInstalledRCLDependencyAndFailsClosed(t *testing.T) {
 }
 
 func TestMustServesEmbeddedAssets(t *testing.T) {
-	require.Contains(t, Must("fixture-checks.js"), "rcl-fixture-checks/v1")
+	require.Contains(t, Must("fixture-checks.js"), "rcl-fixture-checks/v2")
 	require.Contains(t, Must("harness.css"), "rcl-preview-specimen")
 	require.Panics(t, func() { Must("missing.js") })
 }

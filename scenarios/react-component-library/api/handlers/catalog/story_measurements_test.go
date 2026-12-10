@@ -12,9 +12,16 @@ import (
 )
 
 func fixtureRow(subject string, width int, stress bool, drawnHash string, extra ...componenttests.FixtureCheck) componenttests.Result {
+	reading := componenttests.FixtureReadingNatural
+	if width > 0 {
+		reading = componenttests.FixtureReadingWidth
+	} else if stress {
+		reading = componenttests.FixtureReadingStress
+	}
 	checks := &componenttests.FixtureChecks{
 		Schema:      componenttests.FixtureChecksSchema,
-		Environment: &componenttests.FixtureEnvironment{Width: width, Stress: stress},
+		Reading:     reading,
+		Environment: &componenttests.FixtureEnvironment{Width: width},
 		Checks:      append([]componenttests.FixtureCheck{{ID: "render", Verdict: componenttests.FixtureCheckPass, Value: json.RawMessage(`{"drawnHash":"` + drawnHash + `"}`)}}, extra...),
 	}
 	return componenttests.Result{Stage: componenttests.StageFixture, AssetLibraryID: "lib:Card", Version: "1.0.0", Subject: subject, Evidence: []componenttests.Evidence{{Kind: "fixture", FixtureChecks: checks}}}
@@ -121,7 +128,7 @@ func TestGateEnvironmentReadsAVersionsReportOnce(t *testing.T) {
 func TestStoryMeasurementsKeepEveryRowOtherThanWidthsAndAnswerEveryOwedCheck(t *testing.T) {
 	h := &handler{}
 	squeeze := fixtureRow("default", 0, false, "x", componenttests.FixtureCheck{ID: "words", Verdict: componenttests.FixtureCheckFail, Reason: "split-word", Value: json.RawMessage(`{"words":4,"split":1,"sample":"Save"}`)})
-	squeeze.Evidence[0].FixtureChecks.Environment.Squeeze = true
+	squeeze.Evidence[0].FixtureChecks.Reading = componenttests.FixtureReadingSqueeze
 	h.checkTest = func(context.Context, componenttests.Request) (componenttests.Report, bool, error) {
 		return componenttests.Report{Results: []componenttests.Result{
 			fixtureRow("default", 0, false, "aaaa"),

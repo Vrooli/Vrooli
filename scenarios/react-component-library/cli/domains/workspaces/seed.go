@@ -58,6 +58,11 @@ func (h *handlers) exportSeedCall(ctx cliapp.RunContext) error {
 	if err := validateSeedSnapshot(workspace); err != nil {
 		return fmt.Errorf("%q cannot become a template: %w", id, err)
 	}
+	if image, ok, err := firstNonportableImage(workspace); err != nil {
+		return fmt.Errorf("%q cannot become a template: inspect image assets: %w", id, err)
+	} else if ok {
+		return fmt.Errorf("%q cannot become a template: %s uses image layer %q with a source that the seed package cannot carry or rights-check; remove it or use a rights-aware portable asset package", id, image.Location, image.NodeID)
+	}
 
 	seedID := strings.TrimSpace(ctx.Flag("seed-id"))
 	if seedID == "" {

@@ -1,5 +1,35 @@
 # Problems — React Component Library
 
+## 2026-12-08 — Workspace image rights were not portable
+
+`workspace_assets` held image bytes and basic display metadata but no stable
+content digest or per-material reuse-rights record. Cross-workspace composition
+could therefore reference bytes without recording their source or whether they
+could ship with a scenario. The workspace domain now records a SHA-256 digest,
+an explicit rights status, source/license/attribution fields, allowed uses, and
+optimistic, append-only rights revisions. Existing rows gain additive columns
+with an `unspecified` rights status; their bytes remain intact and do not gain
+shipping permission. API and domain tests cover rights validation, digest-bound
+revision history, stale-update refusal, and additive upgrade preservation.
+
+The workspace now has separate `export-bundle`, `verify-bundle` and
+`import-bundle` commands for `rcl.workspace-package/v1`. Export binds the
+source and portable workspace hashes, includes referenced content-addressed
+image bytes and revisioned per-asset rights, and refuses materials without
+`scenario_runtime` clearance or matching digests. Verification checks the
+whole archive before an import performs writes. Import creates a fresh editable
+workspace, remaps workspace and nested identities, restores image rights and
+receiver URLs, and cleans up the workspace if a later step fails. Its package
+schema and limits are documented in
+[`workspace-package-v1.md`](../contracts/workspace-package-v1.md).
+
+Import creates a new RCL workspace; it does not update scenario source, retain
+durable source-to-receiver lineage, merge receiver-side edits, or prove a
+second update. `workspaces export-seed` remains a separate curated-template
+operation and continues to refuse sourced images because that seed file has no
+media package contract. Whole-scenario delivery, scenario-side edits and a
+safe second update remain open.
+
 ## 2026-11-22 — Eight-screen source continuation
 
 The canonical source is
@@ -627,7 +657,6 @@ Use this shape so entries are scannable. Append newest at the bottom.
 ```
 
 ## Entries
-
 ### 2026-05-12 — iframe-bridge child wiring deferred (resolved for inspection)
 
 **Symptom:** The live-preview iframe announced first paint via a hand-rolled `postMessage({ type: "preview-ready" })` instead of going through `@vrooli/iframe-bridge/child`.
@@ -661,6 +690,58 @@ separately scoped requirement before adding any execution semantics.
 **Refs:** `docs/concepts/DATA.md#preview-session-boundary`,
 `docs/concepts/FLOWS.md#preview-workspace-experiment`,
 `requirements/17-examples-as-data/module.json`.
+
+### 2026-12-08 — Section authoring still enters through generic component creation
+
+Current-state source check: [CreatePage.tsx](../../ui/src/workbench/pages/CreatePage.tsx)
+labels the route “Create a component”; [CreateWorkflowLayout.tsx](../../ui/src/workbench/pages/CreateWorkflowLayout.tsx)
+offers only Create, Extract, and Adopt; and [CreateComponentForm.tsx](../../ui/src/workbench/pages/CreateComponentForm.tsx)
+asks for identifiers and metadata before opening the generated source draft.
+A separate reusable-section concept is recorded in
+[WORKBENCH-MATURATION.md#reusable-section-authoring-concept--pending-review](../concepts/WORKBENCH-MATURATION.md#reusable-section-authoring-concept--pending-review)
+and sketched in [section-authoring.html](../mockups/section-authoring.html).
+It proposes preserving the existing versioned React component lifecycle while
+making section intent, page context, phone composition, contract, checks, and
+publishing explicit. This is a source/model finding, not served usability or
+visual evidence. The concept and exact mockup need the operator’s two review
+checkpoints before implementation.
+## UX Issues — 2026-12-08 authoring research
+
+The source-based authoring review is recorded in the Experience Engineering run
+[`RCL-AUTHORING-EXPERIENCE-FINDINGS-20261208.md`](</home/matthalloran8/.vrooli/research/topics/experience-engineering/runs/rcl-first-experiment-20261207/RCL-AUTHORING-EXPERIENCE-FINDINGS-20261208.md>).
+It read current source and existing design material; it did not run a user study,
+served capture, or visual comparison.
+
+- **Entry choice is underspecified.** Start and Design expose search, blank
+  workspace, brief/template, captured source, existing work, and library assets.
+  New currently offers Create, Extract, and Adopt, while section authoring is a
+  separate pending concept. New authors may not know whether they are creating a
+  component, reusable section, full page, or source import. Keep these intents
+  distinct while retaining the current component storage and release lifecycle.
+- **Variant terms cross object boundaries.** Component version/story/props and
+  workspace/page/display/state describe different objects. Test whether an author
+  can locate and edit a phone validation state and accurately identify what will
+  be published, exported, or captured.
+- **Import and checker evidence need explanation at the point of action.** Source
+  distinguishes captured pixels, read-only HTML, mapped editable layers, and a
+  region patch; the checker distinguishes measured from unmeasured work. Verify
+  that authors can explain fidelity, rights, remaining checks, and second-update
+  behavior without treating a clean subset as an all-clear result.
+- **Phone composition is implemented in source but not independently observed.**
+  The Studio turns side panels into sheets and keeps the canvas primary, but
+  visual hierarchy, keyboard-open behavior, touch reach, recovery, and time on
+  task remain unknown until an authorized served route is available.
+- **Loading/error and collaboration behavior remain research questions.** The
+  source supports state identity, save/conflict status, and review disposition,
+  but no fresh study established async-state comprehension, reconnect recovery,
+  or same-property conflict resolution.
+
+The existing Maturation and section-authoring mockups now have an explicit shared
+content/action model, distinct desktop and phone compositions, and a first task
+script in [`WORKBENCH-MATURATION.md`](../concepts/WORKBENCH-MATURATION.md#authoring-content-and-action-model).
+The section composition still requires the two human review checkpoints before
+implementation. No product behavior or craft result is claimed from this source
+research; see the EX15 readiness audit for capture and route limits.
 
 ## Architecture Drift
 

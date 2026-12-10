@@ -57,6 +57,19 @@ func TestListSpecReturnsParsedPages(t *testing.T) {
 	if resp.Msg.GetScenario() != "demo" || len(resp.Msg.GetPages()) != 1 || len(resp.Msg.GetComponents()) != 1 {
 		t.Fatalf("response = %+v", resp.Msg)
 	}
+	source := resp.Msg.GetSourceValidation()
+	if source.GetStatus() != "FAILED" || source.GetSummary() != "Checked source contract files only." || source.GetAssessment() != nil {
+		t.Fatalf("source-only validation = %+v", source)
+	}
+	foundMissingExamples := false
+	for _, finding := range source.GetReport().GetFindings() {
+		if finding.GetCode() == "experience.ref_unresolved" && finding.GetLocation() == "experience/components/button.json" {
+			foundMissingExamples = true
+		}
+	}
+	if !foundMissingExamples {
+		t.Fatalf("missing example should appear as a source finding: %+v", source)
+	}
 	page := resp.Msg.GetPages()[0]
 	if page.GetId() != "home" || page.GetPath() != "pages/home.json" || page.GetStatus() != "active" {
 		t.Fatalf("page = %+v", page)
@@ -89,15 +102,16 @@ func TestListEvidenceReturnsRepositoryRows(t *testing.T) {
 	h := &handler{service: authoring.Service{RepoRoot: root, Evidence: repo}}
 
 	resp, err := h.ListEvidence(context.Background(), connect.NewRequest(&contractv1.ListEvidenceRequest{
-		Scenario: "demo",
-		Page:     "home",
-		Claim:    "primary-present",
-		Limit:    5,
+		Scenario:   "demo",
+		Page:       "home",
+		Claim:      "primary-present",
+		Limit:      5,
+		EvidenceId: "ev-1",
 	}))
 	if err != nil {
 		t.Fatalf("ListEvidence: %v", err)
 	}
-	if repo.filter.Scenario != "demo" || repo.filter.PageID != "home" || repo.filter.ClaimID != "primary-present" || repo.filter.Limit != 5 {
+	if repo.filter.Scenario != "demo" || repo.filter.PageID != "home" || repo.filter.ClaimID != "primary-present" || repo.filter.Limit != 5 || repo.filter.ID != "ev-1" {
 		t.Fatalf("filter = %+v", repo.filter)
 	}
 	if len(resp.Msg.GetEvidence()) != 1 {

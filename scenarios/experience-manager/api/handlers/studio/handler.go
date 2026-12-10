@@ -87,7 +87,9 @@ func (h *handler) ListSpec(ctx context.Context, req *connect.Request[contractv1.
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
-	resp := &contractv1.ListSpecResponse{Scenario: report.Scenario}
+	validation := protoValidation(report)
+	validation.Summary = "Checked source contract files only."
+	resp := &contractv1.ListSpecResponse{Scenario: report.Scenario, SourceValidation: validation}
 	if report.Spec != nil {
 		for _, ref := range report.Spec.Index.Pages {
 			resp.Pages = append(resp.Pages, protoSpecDocument(ref))
@@ -114,14 +116,10 @@ func (h *handler) ListEvidence(ctx context.Context, req *connect.Request[contrac
 	if err := requireEvidenceRepository(h.service.Evidence); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
-	var report spec.Report
-	var evidence []reconcile.Evidence
-	var err error
-	if componentID := req.Msg.GetComponent(); componentID != "" {
-		report, evidence, err = h.service.ListComponentEvidence(ctx, req.Msg.GetScenario(), req.Msg.GetPath(), componentID, req.Msg.GetClaim(), int(req.Msg.GetLimit()))
-	} else {
-		report, evidence, err = h.service.ListEvidence(ctx, req.Msg.GetScenario(), req.Msg.GetPath(), req.Msg.GetPage(), req.Msg.GetClaim(), int(req.Msg.GetLimit()))
-	}
+	report, evidence, err := h.service.ListEvidence(ctx, req.Msg.GetScenario(), req.Msg.GetPath(), reconcile.EvidenceFilter{
+		ID: req.Msg.GetEvidenceId(), PageID: req.Msg.GetPage(), ComponentID: req.Msg.GetComponent(),
+		ClaimID: req.Msg.GetClaim(), Limit: int(req.Msg.GetLimit()),
+	})
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}

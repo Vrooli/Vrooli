@@ -28,8 +28,17 @@ vi.mock("../studio/HtmlImport", () => ({
 }));
 
 vi.mock("../templates/TemplateRenderer", () => ({
-  TemplateRenderer: ({ template }: { template: { id: string } }) => (
-    <div data-testid="presented-template">{template.id}</div>
+  TemplateRenderer: ({
+    template,
+    onNavigateRoute,
+  }: {
+    template: { id: string };
+    onNavigateRoute?: (route: string) => void;
+  }) => (
+    <>
+      <div data-testid="presented-template">{template.id}</div>
+      <button onClick={() => onNavigateRoute?.("/settings")}>Open settings route</button>
+    </>
   ),
 }));
 
@@ -75,6 +84,7 @@ function renderOverlays(
     frame,
     presenting: false,
     onClosePresentation: vi.fn(),
+    onNavigateRoute: vi.fn(),
     presentScale: 1,
     ...overrides,
   };
@@ -125,5 +135,14 @@ describe("WorkspaceStudioPageOverlays", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "workbench.studio.closePresent" }));
     expect(props.onClosePresentation).toHaveBeenCalledOnce();
+  });
+
+  it("forwards presentation route navigation to the workspace owner", () => {
+    const onNavigateRoute = vi.fn();
+    renderOverlays({ presenting: true, onNavigateRoute });
+
+    fireEvent.click(screen.getByRole("button", { name: "Open settings route" }));
+
+    expect(onNavigateRoute).toHaveBeenCalledWith("/settings");
   });
 });

@@ -68,6 +68,32 @@ func lifecycleLibrary() *materializingLibrary {
 	}}
 }
 
+func TestAdoptionPreflightReadsEvictedVersionAndItsHistoricalDependencyLock(t *testing.T) {
+	repo := adoptmocks.NewFakeRepository()
+	lib := lifecycleLibrary()
+	lib.err = errors.New("ledger mirror is unavailable")
+	lib.versions = map[string]components.ComponentVersion{
+		"cmp-button@1.1.0": {
+			ComponentID: "cmp-button", Version: "1.1.0", Status: components.VersionStatusReleased,
+			Presence: "evicted", DependencyLockPresent: true,
+			Dependencies: []components.AssetDependency{{LibraryID: "react-component-library:Pressable", Version: "1.0.0"}},
+		},
+	}
+	svc := adoptions.NewService(repo, lib, lifecycleLinkFiles(), scheduletest.New(time.Unix(0, 0)))
+	input := adoptions.PreflightInput{ComponentID: "cmp-button", Scenario: "target", Version: "1.1.0"}
+
+	_, err := svc.Preflight(context.Background(), input)
+	require.ErrorContains(t, err, "react-component-library:Pressable")
+
+	lib.byID["cmp-pressable"] = components.Component{ID: "cmp-pressable", LibraryID: "react-component-library:Pressable"}
+	lib.body["cmp-pressable"] = "export function Pressable() { return null }"
+	result, err := svc.Preflight(context.Background(), input)
+	require.NoError(t, err)
+	require.Equal(t, "1.1.0", result.Version)
+	require.Zero(t, lib.calls)
+	require.Zero(t, repo.CreateCalls.Load())
+}
+
 func TestAdoptionLinkMaterializesEvictedVersion(t *testing.T) {
 	repo := adoptmocks.NewFakeRepository()
 	lib := lifecycleLibrary()

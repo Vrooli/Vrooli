@@ -50,6 +50,24 @@ BadExample:
   <expected-violations>1</expected-violations>
   <expected-message>h-screen</expected-message>
 </test-case>
+
+<test-case id="viewport-units-responsive-image-sizes" should-fail="false">
+  <description>A responsive image's sizes hint is not a layout dimension</description>
+  <input>
+    [ui/src/Media.tsx]
+    export function Media() { return <img sizes="(max-width: 767px) 100vw, 50vw" srcSet="small.webp 480w, large.webp 1280w" />; }
+  </input>
+</test-case>
+
+<test-case id="viewport-units-inline-style" should-fail="true">
+  <description>Viewport units in an inline style still affect layout</description>
+  <input>
+    [ui/src/Media.tsx]
+    export function Media() { return <img style={{ width: "100vw" }} />; }
+  </input>
+  <expected-violations>1</expected-violations>
+  <expected-message>100vw</expected-message>
+</test-case>
 */
 
 package checks
@@ -90,7 +108,8 @@ func checkViewportUnits(ctx uiinterop.CheckContext) uiinterop.RuleResult {
 			continue
 		}
 		for _, tok := range viewportTokens {
-			if !strings.Contains(f.Content, tok) {
+			index := firstViewportLayoutUse(f.Content, tok)
+			if index < 0 {
 				continue
 			}
 			violations = append(violations, uiinterop.Violation{
@@ -99,7 +118,7 @@ func checkViewportUnits(ctx uiinterop.CheckContext) uiinterop.RuleResult {
 				Title:          "Viewport-relative sizing breaks iframe embedding",
 				Description:    f.RelPath + " uses " + tok + " viewport units resolve against the outer window inside the host frame; use container-relative sizing",
 				FilePath:       f.RelPath,
-				Line:           lineOf(f.Content, tok),
+				Line:           strings.Count(f.Content[:index], "\n") + 1,
 				Recommendation: "Replace " + tok + " with the container-relative equivalent (h-screen→h-full, w-screen→w-full, 100vh/100vw→100%)",
 			})
 		}
@@ -119,4 +138,45 @@ func checkViewportUnits(ctx uiinterop.CheckContext) uiinterop.RuleResult {
 		Passed:  true,
 		Message: "no viewport-relative full-size utilities found",
 	}
+}
+
+func firstViewportLayoutUse(content, token string) int {
+	for offset := 0; offset < len(content); {
+		relative := strings.Index(content[offset:], token)
+		if relative < 0 {
+			return -1
+		}
+		index := offset + relative
+		if token != "100vw" || !insideResponsiveImageSizes(content, index) {
+			return index
+		}
+		offset = index + len(token)
+	}
+	return -1
+}
+
+func insideResponsiveImageSizes(content string, index int) bool {
+	if index <= 0 || index > len(content) {
+		return false
+	}
+	open := strings.LastIndex(content[:index], "<")
+	close := strings.LastIndex(content[:index], ">")
+	if open < 0 || open < close {
+		return false
+	}
+	tag := content[open:index]
+	nameEnd := strings.IndexAny(tag[1:], " \t\r\n/>")
+	if nameEnd < 0 {
+		return false
+	}
+	name := tag[1 : nameEnd+1]
+	if name != "img" && name != "source" {
+		return false
+	}
+	sizes := strings.LastIndex(tag, "sizes")
+	if sizes < 0 {
+		return false
+	}
+	attributeTail := strings.TrimSpace(tag[sizes+len("sizes"):])
+	return strings.HasPrefix(attributeTail, "=")
 }

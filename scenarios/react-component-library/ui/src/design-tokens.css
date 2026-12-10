@@ -52,6 +52,7 @@
     --content-min-height: 12rem;
     --control-border: 1px solid var(--color-border);
     --control-height: 2.75rem;
+    --corner-shape: round;
     --control-height-lg: 3.25rem;
     --control-height-sm: 2.25rem;
     --control-padding: var(--space-sm);

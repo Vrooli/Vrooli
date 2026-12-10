@@ -2,8 +2,10 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderWithProviders } from "../../test-utils";
+import { strings } from "../../consts/strings";
 import { StudioAssets } from "./StudioAssets";
 import type { ReferenceUpload } from "./assets";
+import { WorkspaceAssetRightsStatus } from "@vrooli/proto-types/react-component-library/v1/workspace/workspace_pb";
 
 const drawImage = vi.fn();
 let restoreToBlob: () => void = () => undefined;
@@ -123,6 +125,124 @@ describe("StudioAssets fidelity", () => {
   });
 });
 
+describe("workspace asset rights", () => {
+  it("shows unspecified rights and requires an explicit, complete clearance action", async () => {
+    const onRightsChange = vi.fn().mockResolvedValue(undefined);
+    renderWithProviders(
+      <StudioAssets
+        assets={[makeAsset({ id: "asset-rights", rightsRevision: 4 })]}
+        assetUrl={(entry) => entry.url}
+        onImport={() => undefined}
+        onRemove={() => undefined}
+        onPlace={() => undefined}
+        onRightsChange={onRightsChange}
+      />,
+    );
+
+    expect(screen.getByTestId("studio-asset-rights-asset-rights")).toHaveTextContent(
+      strings.workbench.studio.rightsUnspecified,
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: new RegExp(strings.workbench.studio.rightsEditFor) }),
+    );
+    const status = screen.getByLabelText(strings.workbench.studio.rightsStatus);
+    fireEvent.change(status, {
+      target: { value: WorkspaceAssetRightsStatus.CLEARED_FOR_SCENARIO },
+    });
+    fireEvent.click(screen.getByRole("button", { name: strings.workbench.studio.rightsSave }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      strings.workbench.studio.rightsRequiredSource,
+    );
+    expect(onRightsChange).not.toHaveBeenCalled();
+
+    fireEvent.change(
+      screen.getByPlaceholderText(strings.workbench.studio.rightsSourceLocatorPlaceholder),
+      {
+        target: { value: "https://example.test/photo" },
+      },
+    );
+    fireEvent.change(
+      screen.getByPlaceholderText(strings.workbench.studio.rightsLicenseIdPlaceholder),
+      {
+        target: { value: "CC-BY-4.0" },
+      },
+    );
+    fireEvent.click(screen.getByLabelText(strings.workbench.studio.rightsScenarioRuntime));
+    fireEvent.click(screen.getByRole("button", { name: strings.workbench.studio.rightsSave }));
+
+    await waitFor(() => expect(onRightsChange).toHaveBeenCalledTimes(1));
+    expect(onRightsChange).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "asset-rights" }),
+      4,
+      expect.objectContaining({
+        status: WorkspaceAssetRightsStatus.CLEARED_FOR_SCENARIO,
+        sourceLocator: "https://example.test/photo",
+        licenseId: "CC-BY-4.0",
+        allowedUses: ["scenario_runtime"],
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("displays reference-only rights distinctly", async () => {
+    const onRightsChange = vi.fn().mockResolvedValue(undefined);
+    renderWithProviders(
+      <StudioAssets
+        assets={[
+          makeAsset({
+            id: "asset-reference-only",
+            rightsRevision: 2,
+            rights: {
+              $typeName: "vrooli.react_component_library.v1.workspace.WorkspaceAssetRights",
+              status: WorkspaceAssetRightsStatus.REFERENCE_ONLY,
+              sourceLocator: "",
+              sourceRevision: "",
+              licenseId: "",
+              licenseUrl: "",
+              attribution: "",
+              allowedUses: [],
+              recordedBy: "local",
+              recordedAt: "",
+              schemaVersion: "rcl.workspace-asset-rights/v1",
+            },
+          }),
+        ]}
+        assetUrl={(entry) => entry.url}
+        onImport={() => undefined}
+        onRemove={() => undefined}
+        onPlace={() => undefined}
+        onRightsChange={onRightsChange}
+      />,
+    );
+
+    expect(screen.getByTestId("studio-asset-rights-asset-reference-only")).toHaveTextContent(
+      strings.workbench.studio.rightsReferenceOnly,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: new RegExp(strings.workbench.studio.rightsEditFor),
+      }),
+    );
+    expect(screen.getByLabelText(strings.workbench.studio.rightsWorkspacePreview)).toBeEnabled();
+    expect(screen.getByLabelText(strings.workbench.studio.rightsScenarioSource)).toBeDisabled();
+    expect(screen.getByLabelText(strings.workbench.studio.rightsScenarioRuntime)).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(strings.workbench.studio.rightsStatus), {
+      target: { value: WorkspaceAssetRightsStatus.PROHIBITED },
+    });
+    expect(screen.getByLabelText(strings.workbench.studio.rightsWorkspacePreview)).toBeDisabled();
+    fireEvent.click(
+      screen.getByRole("button", { name: new RegExp(strings.workbench.studio.rightsSaveStatus) }),
+    );
+    expect(onRightsChange).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "asset-reference-only" }),
+      2,
+      expect.objectContaining({ status: WorkspaceAssetRightsStatus.PROHIBITED, allowedUses: [] }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+});
+
 describe("RegionCapture dialog", () => {
   it("opens as a labelled modal and closes on Escape", () => {
     renderAssets([makeAsset({ id: "asset-ref" })]);
@@ -209,10 +329,7 @@ describe("RegionCapture dialog", () => {
 
     fireEvent.click(screen.getByTestId("region-capture-aspect-1:1"));
 
-    expect(screen.getByTestId("region-capture-aspect-1:1")).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    expect(screen.getByTestId("region-capture-aspect-1:1")).toHaveAttribute("aria-pressed", "true");
     expect(fieldInput("w")).toHaveValue(600);
     expect(fieldInput("h")).toHaveValue(600);
   });

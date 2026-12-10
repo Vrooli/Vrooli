@@ -44,7 +44,7 @@ export function Composer({
       onSent={(sent) =>
         setAttachments((rows) => rows.filter((row) => !sent.attachmentIds.includes(row.id)))
       }
-      onStop={async () => undefined}
+      onStop={() => Promise.resolve()}
       onSend={async () => {
         attempts.current += 1;
         if (transport === "slow") return new Promise<boolean>(() => undefined);

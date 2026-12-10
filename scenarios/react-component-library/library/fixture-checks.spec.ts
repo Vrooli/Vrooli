@@ -141,7 +141,7 @@ describe("buildFixtureChecks", () => {
       facts({ typography: { ...reading(16.4), color: "rgb(0,0,0)", backgroundStack: [] } }),
       {},
     );
-    expect(result.schema).toBe("rcl-fixture-checks/v1");
+    expect(result.schema).toBe("rcl-fixture-checks/v2");
     expect(result.subject).toEqual({ width: 360, height: 283 });
     expect(result.typography).toEqual({ fontFamily: "Inter", fontSize: "15px", label: "Adoption health" });
     expect(result.checks.map((entry) => entry.id)).toEqual(["render", "size", "touch", "contrast", "clip", "contain", "words", "context"]);

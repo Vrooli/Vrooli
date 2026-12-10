@@ -277,6 +277,7 @@ type uxCaptureBundle struct {
 	} `json:"privacy"`
 	Lenses map[string]struct {
 		Status string `json:"status"`
+		Reason string `json:"reason,omitempty"`
 	} `json:"lenses"`
 	Artifacts []uxCaptureArtifact `json:"artifacts"`
 }
@@ -431,6 +432,34 @@ func (e BASCaptureExecutor) executeScenarioCapture(ctx context.Context, storyURL
 	if console.ErrorCount > 0 {
 		result.Console.ConsoleErrors = []string{fmt.Sprintf("%d console error(s)", console.ErrorCount)}
 	}
+	if err := requireCompleteNetworkLens(capture.Manifest); err != nil {
+		return StoryExecution{}, err
+	}
+	networkBytes, err := e.readBundleArtifact(ctx, capture, "redacted-network")
+	if err != nil {
+		return StoryExecution{}, err
+	}
+	var network []struct {
+		ResourceType string `json:"resource_type"`
+		Method       string `json:"method"`
+		Status       *int   `json:"status"`
+	}
+	if err := json.Unmarshal(networkBytes, &network); err != nil || network == nil {
+		return StoryExecution{}, fmt.Errorf("BAS bundle redacted network summary is invalid")
+	}
+	for _, request := range network {
+		if request.Status != nil && *request.Status >= http.StatusBadRequest {
+			result.Console.FailedRequests = append(result.Console.FailedRequests,
+				fmt.Sprintf("HTTP %d response (%s %s)", *request.Status, request.Method, request.ResourceType))
+		}
+	}
+	// BAS marks L0 partial with a resource-specific reason when scripts,
+	// stylesheets, or other page resources failed or were blocked. Preserve that
+	// signal as failed-request evidence so the RCL console-clean gate cannot pass
+	// a visually plausible but incomplete story.
+	if l0, ok := capture.Manifest.Lenses["L0"]; ok && l0.Status == "partial" && failedResourceLensReason(l0.Reason) {
+		result.Console.FailedRequests = append(result.Console.FailedRequests, "BAS reported failed or blocked page resources before capture")
+	}
 	performanceBytes, err := e.readBundleArtifact(ctx, capture, "performance-metrics")
 	if err != nil {
 		return StoryExecution{}, err
@@ -458,6 +487,19 @@ func (e BASCaptureExecutor) executeScenarioCapture(ctx context.Context, storyURL
 	}
 	result.Duration = time.Since(started)
 	return result, nil
+}
+
+func requireCompleteNetworkLens(bundle uxCaptureBundle) error {
+	lens, ok := bundle.Lenses["L5"]
+	if !ok || lens.Status != "present" {
+		return fmt.Errorf("BAS redacted network lens is incomplete")
+	}
+	return nil
+}
+
+func failedResourceLensReason(reason string) bool {
+	normalized := strings.ToLower(reason)
+	return strings.Contains(normalized, "request") && strings.Contains(normalized, "failed or") && strings.Contains(normalized, "blocked")
 }
 
 func (e BASCaptureExecutor) CaptureScenarioURL(ctx context.Context, scenario, route, readinessSelector, regionSelector string) (URLCapture, error) {
@@ -740,6 +782,10 @@ func decodeBASStoryResult(dom string) (StoryExecution, error) {
 	}
 	execution := StoryExecution{Passed: result.Passed, Failures: failures, Performance: result.Performance, AxeResults: result.Axe}
 	execution.FixtureChecks, execution.FixtureChecksNote = decodeFixtureChecks(result.FixtureChecks)
+	if execution.FixtureChecks != nil && execution.FixtureChecks.Reading != FixtureReadingNatural {
+		execution.FixtureChecks = nil
+		execution.FixtureChecksNote = "fixture checks are malformed: fixtureChecks must be the natural reading"
+	}
 	execution.WidthChecks = decodeWidthChecks(result.WidthChecks)
 	execution.StressCheck = decodeStressCheck(result.StressCheck)
 	execution.SqueezeCheck = decodeSqueezeCheck(result.SqueezeCheck)
@@ -844,6 +890,7 @@ func (e BASCaptureExecutor) componentArtifacts(ctx context.Context, bundle uxCap
 		{"accessibility-snapshot", "accessibility"},
 		{"region-style-sample", "region-style"},
 		{"console-summary", "console"},
+		{"redacted-network", "network"},
 		{"performance-metrics", "performance"},
 		{"frozen-page", "frozen-page"},
 	}

@@ -21,7 +21,7 @@
     }
   ],
   "displayName": "ObjectField",
-  "draft": "",
+  "draft": "1.0.13-draft.1",
   "evictedVersions": [
     "1.0.3",
     "1.0.1",

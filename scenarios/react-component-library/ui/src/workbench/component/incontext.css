@@ -28,6 +28,36 @@
   min-width: 92px;
 }
 
+.ic-consumer-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--wb-muted);
+  font: 10px/1 var(--wb-sans);
+  white-space: nowrap;
+}
+
+.ic-consumer-apply {
+  padding: 5px 7px;
+  border: 1px solid var(--wb-line-2);
+  border-radius: var(--wb-r-sm);
+  background: var(--wb-panel-2);
+  color: var(--wb-ink-2);
+  font: 10px/1 var(--wb-sans);
+  cursor: pointer;
+}
+
+.ic-consumer-input {
+  width: 112px;
+  min-width: 0;
+  padding: 5px 7px;
+  border: 1px solid var(--wb-line-2);
+  border-radius: var(--wb-r-sm);
+  background: var(--wb-bg);
+  color: var(--wb-ink-2);
+  font: 10px/1.2 var(--wb-mono);
+}
+
 .ic-template-select {
   min-width: 180px;
 }

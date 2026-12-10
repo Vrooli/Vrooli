@@ -17,6 +17,12 @@ Autofix is limited to syntax-safe, template-recognized edits. Runtime layout,
 scroll behavior, and chrome decisions remain detection-only because a mechanical
 rewrite cannot establish intended ownership or interaction behavior.
 
+The local screenshot UX critic may receive a bounded summary of measured
+heading tag, computed font size, and visible bounding box from the same browser
+layout capture. These DOM facts guide visual inspection (for example, a 96px
+heading) but do not independently establish a defect or change gate policy; a
+critic finding still requires visible screenshot support and remains advisory.
+
 ## Safe-area evidence scope
 
 Mobile dimensions alone do not exercise a notch or home indicator. Runtime

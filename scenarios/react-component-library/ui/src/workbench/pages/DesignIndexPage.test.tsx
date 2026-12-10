@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { create } from "@bufbuild/protobuf";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { webcrypto } from "node:crypto";
@@ -57,18 +58,27 @@ vi.mock("../../api/workspaces", async (importOriginal) => {
     getWorkspace: vi.fn(),
     forkWorkspace: vi.fn(),
     createWorkspace: vi.fn(),
+    createWorkspaceWithAsset: vi.fn(),
     saveWorkspace: vi.fn(),
+    saveWorkspaceWithAsset: vi.fn(),
     uploadWorkspaceAsset: vi.fn(),
+    listWorkspaceAssets: vi.fn(),
   };
 });
 
 import {
   forkWorkspace,
   createWorkspace,
+  createWorkspaceWithAsset,
+  listWorkspaceAssets,
   saveWorkspace,
+  saveWorkspaceWithAsset,
   uploadWorkspaceAsset,
   getWorkspace,
   WorkspaceProvenance,
+  WorkspacePageSourceKind,
+  WorkspacePageSourceIdentitySchema,
+  WorkspaceStateSchema,
   DisplayDevice,
   type Workspace,
   type WorkspaceSummary,
@@ -97,6 +107,7 @@ const WORKSPACE_NAME = "Harbor Workspace";
 const CURATED_NAME = "Curated onboarding";
 const FORK_ERROR = "Template service is unavailable.";
 const CREATE_ERROR = "Workspace service is unavailable.";
+const UPLOAD_FAILURE = "image upload failed";
 const PENDING_BRIEF_STORAGE_KEY = "rcl.workbench.design-brief.pending.v1";
 const DESIGN_PATH_COPY = {
   briefHeading: strings.workbench.designIndex.briefHeading,
@@ -188,6 +199,177 @@ const workspaces: WorkspaceSummary[] = [
     originWorkspaceId: "",
   },
 ];
+
+async function sha256(value: string | Uint8Array): Promise<string> {
+  const bytes = new Uint8Array(
+    await webcrypto.subtle.digest(
+      "SHA-256",
+      typeof value === "string" ? new TextEncoder().encode(value) : value,
+    ),
+  );
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+const refreshUrl = "https://example.test/campaign/spring?theme=night";
+const refreshHtml =
+  "<html><head><title>Incident overview</title></head><body><h1>New content</h1></body></html>";
+const refreshSpec = {
+  id: "page",
+  type: "page",
+  props: { sourceHtml: refreshHtml },
+  children: [
+    { id: "incident-title", type: "text", props: { text: "Incident overview" } },
+    { id: "incident-status", type: "text", props: { text: "Current status" } },
+  ],
+};
+
+async function refreshBundle(captureId: string) {
+  const pixelBytes = new Uint8Array([8, 7, 6]);
+  const htmlBytes = new TextEncoder().encode(refreshHtml);
+  const pixels = new File([pixelBytes], "screen.png", { type: "image/png" });
+  const html = new File([refreshHtml], "page.html", { type: "text/html" });
+  const manifest = {
+    schema_version: "ux-capture.v1",
+    id: captureId,
+    captured_at: "2026-12-01T12:00:00Z",
+    source: { kind: "url", url: refreshUrl },
+    session: { id: "refresh-session" },
+    viewport: { width: 1440, height: 900 },
+    lenses: Object.fromEntries(
+      ["L0", "L1", "L2", "L3", "L4", "L5", "L6"].map((lens) => [lens, { status: "present" }]),
+    ),
+    artifacts: [
+      {
+        kind: "pixels",
+        path: "screen.png",
+        media_type: "image/png",
+        size_bytes: pixels.size,
+        sha256: await sha256(pixelBytes),
+      },
+      {
+        kind: "frozen-page",
+        path: "page.html",
+        media_type: "text/html",
+        size_bytes: html.size,
+        sha256: await sha256(htmlBytes),
+      },
+    ],
+    privacy: { redaction_status: "complete", external: true, ephemeral: true },
+  };
+  const manifestFile = new File([JSON.stringify(manifest)], "capture.json", {
+    type: "application/json",
+  });
+  return { manifest, manifestFile, pixels, html };
+}
+
+async function refreshFixture() {
+  const baseline = await sha256(
+    JSON.stringify({ ...refreshSpec, props: { sourceHtml: refreshHtml } }),
+  );
+  const state = create(WorkspaceStateSchema, {
+    id: "state-original",
+    name: "Operator state label",
+    argsJson: JSON.stringify({ spec: { ...refreshSpec, props: { sourceHtml: refreshHtml } } }),
+    scenarioDataJson: '{"operator":"keep"}',
+    status: 3,
+    captureId: "old",
+    sortOrder: 7,
+  });
+  const identity = create(WorkspacePageSourceIdentitySchema, {
+    schemaVersion: "rcl.workspace-page-source/v1",
+    kind: WorkspacePageSourceKind.EXTERNAL_URL,
+    sourceUri: new URL(refreshUrl).href,
+    sourceRevision: "",
+    sourceDigestSha256: await sha256(refreshHtml),
+    captureId: "old-capture",
+    captureManifestSha256: "old-manifest",
+    capturedAt: "old",
+    sourceBuildId: "",
+    mappedPageDigestSha256: baseline,
+  });
+  const page = {
+    id: "page-original",
+    name: "Incident overview",
+    route: "/campaign/spring?theme=night",
+    pageTypeId: "",
+    sortOrder: 0,
+    specJson: JSON.stringify({ ...refreshSpec, props: { sourceHtml: refreshHtml } }),
+    sourceIdentity: identity,
+    displays: [
+      {
+        id: "display-original",
+        device: DisplayDevice.DESKTOP,
+        width: 1440,
+        height: 900,
+        sortOrder: 0,
+        states: [state],
+      },
+    ],
+  } as Workspace["pages"][number];
+  const workspace = workspaceFixture({
+    id: "ws_url_existing",
+    provenance: WorkspaceProvenance.IMPORTED,
+    tags: ["url-capture", "editable-reference"],
+    name: "Existing reference",
+    revision: 4,
+    summary: "preserve unrelated metadata",
+    themeJson: '{"keep":true}',
+    optionsJson: '{"keep":true}',
+    pages: [page],
+  });
+  const summary: WorkspaceSummary = {
+    ...workspaces[0]!,
+    id: workspace.id,
+    name: workspace.name,
+    provenance: workspace.provenance,
+    tags: workspace.tags,
+    pageCount: 1,
+  };
+  vi.mocked(workspaceHook.useWorkspaces).mockReturnValue(queryResult([summary]));
+  vi.mocked(getWorkspace).mockResolvedValue(workspace);
+  vi.mocked(saveWorkspace).mockImplementation((saved) =>
+    Promise.resolve({ ...saved, revision: 5 }),
+  );
+  vi.mocked(saveWorkspaceWithAsset).mockImplementation((saved) =>
+    Promise.resolve({ workspace: { ...saved, revision: 5 }, asset: {} as never }),
+  );
+  vi.mocked(uploadWorkspaceAsset).mockResolvedValue({} as never);
+  vi.mocked(listWorkspaceAssets).mockResolvedValue([]);
+  vi.stubGlobal("crypto", webcrypto);
+  Object.defineProperty(File.prototype, "arrayBuffer", {
+    configurable: true,
+    value(this: File) {
+      return new Promise<ArrayBuffer>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result as ArrayBuffer);
+        reader.onerror = () => reject(reader.error ?? new Error("file read failed"));
+        reader.readAsArrayBuffer(this);
+      });
+    },
+  });
+  return { workspace, baseline };
+}
+
+async function submitRefresh(bundle: Awaited<ReturnType<typeof refreshBundle>>) {
+  renderWithProviders(<DesignIndexPage />);
+  await screen.findByTestId("design-index-page");
+  fireEvent.change(screen.getByLabelText(strings.workbench.designIndex.refreshWorkspaceLabel), {
+    target: { value: "ws_url_existing" },
+  });
+  fireEvent.change(screen.getByLabelText(DESIGN_PATH_COPY.manifest), {
+    target: { files: [bundle.manifestFile] },
+  });
+  fireEvent.change(screen.getByLabelText(DESIGN_PATH_COPY.artifacts), {
+    target: { files: [bundle.pixels, bundle.html] },
+  });
+  fireEvent.click(
+    screen.getByRole("button", { name: strings.workbench.designIndex.refreshCapture }),
+  );
+}
+
+function retryCaptureImport(buttonName: string = strings.workbench.designIndex.refreshCapture) {
+  fireEvent.click(screen.getByRole("button", { name: buttonName }));
+}
 
 describe("DesignIndexPage", () => {
   beforeEach(() => {
@@ -406,10 +588,7 @@ describe("DesignIndexPage", () => {
     });
     fireEvent.change(screen.getByLabelText(DESIGN_PATH_COPY.artifacts), {
       target: {
-        files: [
-          new File(["png"], "screen-1440.png"),
-          new File(["html"], "frozen-page.html"),
-        ],
+        files: [new File(["png"], "screen-1440.png"), new File(["html"], "frozen-page.html")],
       },
     });
 
@@ -417,11 +596,11 @@ describe("DesignIndexPage", () => {
       name: strings.workbench.designIndex.captureSelectedFiles,
     });
     expect(selectedFiles).toBeInTheDocument();
-    expect(within(selectedFiles).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
-      "capture-manifest.json",
-      "screen-1440.png",
-      "frozen-page.html",
-    ]);
+    expect(
+      within(selectedFiles)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["capture-manifest.json", "screen-1440.png", "frozen-page.html"]);
   });
 
   it("forks a reviewed RCL workspace and saves the requested purpose, user, and action", async () => {
@@ -503,11 +682,11 @@ describe("DesignIndexPage", () => {
     fireEvent.click(
       screen.getByRole("button", { name: strings.workbench.designIndex.buildFromBrief }),
     );
-    expect(await screen.findByText(strings.workbench.designIndex.briefCreateFailed)).toBeInTheDocument();
+    expect(
+      await screen.findByText(strings.workbench.designIndex.briefCreateFailed),
+    ).toBeInTheDocument();
     expect(screen.getByLabelText(DESIGN_PATH_COPY.template)).toBeDisabled();
-    fireEvent.click(
-      screen.getByRole("button", { name: strings.workbench.designIndex.retryBrief }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: strings.workbench.designIndex.retryBrief }));
     await waitFor(() => expect(saveWorkspace).toHaveBeenCalledTimes(2));
     expect(forkWorkspace).toHaveBeenCalledTimes(1);
     expect(saveWorkspace).toHaveBeenLastCalledWith(
@@ -553,9 +732,9 @@ describe("DesignIndexPage", () => {
     expect(screen.getByLabelText(i18n.t(strings.workbench.designIndex.pageName))).toHaveValue(
       pending.name,
     );
-    expect(
-      screen.getByLabelText(i18n.t(strings.workbench.designIndex.purposeLabel)),
-    ).toHaveValue(pending.purpose);
+    expect(screen.getByLabelText(i18n.t(strings.workbench.designIndex.purposeLabel))).toHaveValue(
+      pending.purpose,
+    );
     expect(screen.getByLabelText(i18n.t(strings.workbench.designIndex.userLabel))).toHaveValue(
       pending.user,
     );
@@ -570,7 +749,10 @@ describe("DesignIndexPage", () => {
     fireEvent.click(resume);
     await waitFor(() =>
       expect(saveWorkspace).toHaveBeenCalledWith(
-        expect.objectContaining({ id: pending.workspaceId, tags: expect.arrayContaining(["design-brief"]) }),
+        expect.objectContaining({
+          id: pending.workspaceId,
+          tags: expect.arrayContaining(["design-brief"]),
+        }),
         forked.revision,
       ),
     );
@@ -716,7 +898,10 @@ describe("DesignIndexPage", () => {
       privacy: { redaction_status: "complete" },
     };
     const created = { id: "ws_capture_revision" } as Workspace;
-    vi.mocked(createWorkspace).mockResolvedValue(created);
+    vi.mocked(createWorkspaceWithAsset).mockResolvedValue({
+      workspace: created,
+      asset: {} as never,
+    });
     vi.mocked(uploadWorkspaceAsset).mockResolvedValue({} as never);
     vi.stubGlobal("crypto", webcrypto);
     Object.defineProperty(File.prototype, "arrayBuffer", {
@@ -743,8 +928,9 @@ describe("DesignIndexPage", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: DESIGN_PATH_COPY.createRevision }));
 
-    await waitFor(() => expect(createWorkspace).toHaveBeenCalledTimes(1));
-    const options = vi.mocked(createWorkspace).mock.calls[0]![0];
+    await waitFor(() => expect(createWorkspaceWithAsset).toHaveBeenCalledTimes(1));
+    const [options, uploadedPixels, idempotencyKey, fidelity] =
+      vi.mocked(createWorkspaceWithAsset).mock.calls[0]!;
     expect(options.provenance).toBe(WorkspaceProvenance.IMPORTED);
     expect(options.tags).toContain("ex9-capture");
     const state = options.pages?.[0]?.displays[0]?.states[0];
@@ -765,11 +951,311 @@ describe("DesignIndexPage", () => {
     );
     expect(JSON.stringify(spec)).toContain("Incident overview");
     expect(JSON.stringify(spec)).toContain("Current status");
-    expect(vi.mocked(uploadWorkspaceAsset)).toHaveBeenCalledWith(
-      "ws_capture_revision",
-      pixels,
+    expect(uploadedPixels).toBe(pixels);
+    expect(idempotencyKey).toBe(manifest.id);
+    expect(fidelity).toBe("captured");
+    expect(uploadWorkspaceAsset).not.toHaveBeenCalled();
+  });
+
+  it("imports a public URL capture with durable page source identity", async () => {
+    const sourceUrl = "https://example.test/campaign/spring?theme=night";
+    const pixelBytes = new Uint8Array([9, 8, 7]);
+    const htmlText =
+      "<!doctype html><html><head><title>Spring campaign</title></head><body><main><h1>Spring campaign</h1></main></body></html>";
+    const htmlBytes = new TextEncoder().encode(htmlText);
+    const pixels = new File([pixelBytes], "url-screen.png", { type: "image/png" });
+    const html = new File([htmlText], "url-page.html", { type: "text/html" });
+    const digest = async (input: Uint8Array) => {
+      const bytes = new Uint8Array(await webcrypto.subtle.digest("SHA-256", input));
+      return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+    };
+    const manifest = {
+      schema_version: "ux-capture.v1",
+      id: "123e4567-e89b-12d3-a456-426614174001",
+      captured_at: "2026-11-21T12:00:00Z",
+      source: { kind: "url", url: sourceUrl },
+      session: { id: "public-session" },
+      viewport: { width: 1440, height: 900 },
+      lenses: Object.fromEntries(
+        ["L0", "L1", "L2", "L3", "L4", "L5", "L6"].map((lens) => [lens, { status: "present" }]),
+      ),
+      artifacts: [
+        {
+          kind: "pixels",
+          path: "artifacts/url-screen.png",
+          media_type: "image/png",
+          size_bytes: pixels.size,
+          sha256: await digest(pixelBytes),
+        },
+        {
+          kind: "frozen-page",
+          path: "artifacts/url-page.html",
+          media_type: "text/html",
+          size_bytes: html.size,
+          sha256: await digest(htmlBytes),
+        },
+      ],
+      privacy: { redaction_status: "complete", external: true, ephemeral: true },
+    };
+    const created = { id: "ws_url_capture" } as Workspace;
+    vi.mocked(createWorkspaceWithAsset).mockResolvedValue({
+      workspace: created,
+      asset: {} as never,
+    });
+    vi.mocked(uploadWorkspaceAsset).mockResolvedValue({} as never);
+    vi.stubGlobal("crypto", webcrypto);
+    Object.defineProperty(File.prototype, "arrayBuffer", {
+      configurable: true,
+      value(this: File) {
+        return new Promise<ArrayBuffer>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result as ArrayBuffer);
+          reader.onerror = () => reject(reader.error ?? new Error("file read failed"));
+          reader.readAsArrayBuffer(this);
+        });
+      },
+    });
+    renderWithProviders(<DesignIndexPage />);
+    await screen.findByText(WORKSPACE_NAME);
+    const manifestFile = new File([JSON.stringify(manifest)], "capture.json", {
+      type: "application/json",
+    });
+    Object.defineProperty(manifestFile, "text", {
+      value: () => Promise.resolve(JSON.stringify(manifest)),
+    });
+    Object.defineProperty(html, "text", { value: () => Promise.resolve(htmlText) });
+    fireEvent.change(screen.getByLabelText(DESIGN_PATH_COPY.manifest), {
+      target: { files: [manifestFile] },
+    });
+    fireEvent.change(screen.getByLabelText(DESIGN_PATH_COPY.artifacts), {
+      target: { files: [pixels, html] },
+    });
+    fireEvent.click(screen.getByRole("button", { name: DESIGN_PATH_COPY.createRevision }));
+
+    await waitFor(() => expect(createWorkspaceWithAsset).toHaveBeenCalledTimes(1));
+    const [options, uploadedPixels, idempotencyKey, fidelity] =
+      vi.mocked(createWorkspaceWithAsset).mock.calls[0]!;
+    const page = options.pages?.[0];
+    const sourceIdentity = page?.sourceIdentity;
+    expect(options.name).toContain("example.test");
+    expect(options.tags).toEqual(expect.arrayContaining(["url-capture", "editable-reference"]));
+    expect(page?.route).toBe("/campaign/spring?theme=night");
+    expect(sourceIdentity).toEqual(
+      expect.objectContaining({
+        schemaVersion: "rcl.workspace-page-source/v1",
+        kind: WorkspacePageSourceKind.EXTERNAL_URL,
+        sourceUri: new URL(sourceUrl).href,
+        captureId: manifest.id,
+        sourceDigestSha256: await digest(htmlBytes),
+      }),
+    );
+    expect(uploadedPixels).toBe(pixels);
+    expect(idempotencyKey).toBe(manifest.id);
+    expect(fidelity).toBe("captured");
+    expect(uploadWorkspaceAsset).not.toHaveBeenCalled();
+  });
+
+  it("refreshes a clean URL capture in the same workspace and preserves unrelated metadata", async () => {
+    const bundle = await refreshBundle("123e4567-e89b-12d3-a456-426614174010");
+    const { workspace } = await refreshFixture();
+    await submitRefresh(bundle);
+    await waitFor(() => expect(saveWorkspaceWithAsset).toHaveBeenCalledTimes(1));
+    expect(createWorkspace).not.toHaveBeenCalled();
+    expect(saveWorkspaceWithAsset).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: workspace.id,
+        name: workspace.name,
+        tags: workspace.tags,
+      summary: expect.stringContaining("preserve unrelated metadata"),
+        themeJson: workspace.themeJson,
+        optionsJson: workspace.optionsJson,
+        pages: [
+          expect.objectContaining({
+            id: "page-original",
+            name: "Incident overview",
+            route: "/campaign/spring?theme=night",
+            sourceIdentity: expect.objectContaining({ captureId: bundle.manifest.id }),
+            displays: [
+              expect.objectContaining({
+                id: "display-original",
+                device: DisplayDevice.DESKTOP,
+                width: 1440,
+                height: 900,
+                states: [
+                  expect.objectContaining({
+                    id: "state-original",
+                    name: "Operator state label",
+                    scenarioDataJson: '{"operator":"keep"}',
+                    sortOrder: 7,
+                  }),
+                ],
+              }),
+            ],
+          }),
+        ],
+      }),
+      workspace.revision,
+      bundle.pixels,
       "captured",
     );
+    expect(uploadWorkspaceAsset).not.toHaveBeenCalled();
+    expect(getWorkspace).toHaveBeenCalledWith(workspace.id);
+  });
+
+  it("refuses to refresh when the mapped page has local edits", async () => {
+    const bundle = await refreshBundle("123e4567-e89b-12d3-a456-426614174011");
+    const { workspace } = await refreshFixture();
+    workspace.pages[0]!.specJson = JSON.stringify({
+      id: "changed",
+      type: "page",
+      props: {},
+      children: [],
+    });
+    await submitRefresh(bundle);
+    expect(
+      await screen.findByText(strings.workbench.designIndex.refreshLocalChanges),
+    ).toBeInTheDocument();
+    expect(saveWorkspace).not.toHaveBeenCalled();
+    expect(createWorkspace).not.toHaveBeenCalled();
+    expect(uploadWorkspaceAsset).not.toHaveBeenCalled();
+  });
+
+  it("refuses to refresh when the capture viewport differs from the saved display", async () => {
+    const bundle = await refreshBundle("123e4567-e89b-12d3-a456-426614174015");
+    const { workspace } = await refreshFixture();
+    workspace.pages[0]!.displays[0]!.width = 1280;
+    workspace.pages[0]!.displays[0]!.height = 720;
+    await submitRefresh(bundle);
+    expect(
+      await screen.findByText(strings.workbench.designIndex.refreshLocalChanges),
+    ).toBeInTheDocument();
+    expect(saveWorkspace).not.toHaveBeenCalled();
+    expect(uploadWorkspaceAsset).not.toHaveBeenCalled();
+  });
+
+  it("refuses to refresh when only the Studio state composition has local edits", async () => {
+    const bundle = await refreshBundle("123e4567-e89b-12d3-a456-426614174013");
+    const { workspace } = await refreshFixture();
+    workspace.pages[0]!.displays[0]!.states[0]!.argsJson = JSON.stringify({
+      spec: { id: "studio-edit", type: "page", props: {}, children: [] },
+    });
+    await submitRefresh(bundle);
+    expect(
+      await screen.findByText(strings.workbench.designIndex.refreshLocalChanges),
+    ).toBeInTheDocument();
+    expect(saveWorkspace).not.toHaveBeenCalled();
+    expect(uploadWorkspaceAsset).not.toHaveBeenCalled();
+  });
+
+  it("does not save or upload an exact replay of the selected capture", async () => {
+    const bundle = await refreshBundle("123e4567-e89b-12d3-a456-426614174012");
+    const { workspace } = await refreshFixture();
+    Object.assign(workspace.pages[0]!.sourceIdentity!, {
+      captureId: bundle.manifest.id,
+      captureManifestSha256: await sha256(JSON.stringify(bundle.manifest)),
+      sourceDigestSha256: await sha256(refreshHtml),
+      mappedPageDigestSha256: await sha256(JSON.stringify(refreshSpec)),
+    });
+    vi.mocked(listWorkspaceAssets).mockResolvedValue([
+      { sha256: await sha256(new Uint8Array([8, 7, 6])), mime: "image/png", fidelity: "captured" },
+    ] as never);
+    await submitRefresh(bundle);
+    await waitFor(() => expect(getWorkspace).toHaveBeenCalledWith("ws_url_existing"));
+    expect(saveWorkspace).not.toHaveBeenCalled();
+    expect(saveWorkspaceWithAsset).not.toHaveBeenCalled();
+    expect(createWorkspace).not.toHaveBeenCalled();
+    expect(uploadWorkspaceAsset).not.toHaveBeenCalled();
+  });
+
+  it("repairs a legacy partial refresh by uploading its missing captured image on exact replay", async () => {
+    const bundle = await refreshBundle("123e4567-e89b-12d3-a456-426614174016");
+    const { workspace } = await refreshFixture();
+    Object.assign(workspace.pages[0]!.sourceIdentity!, {
+      captureId: bundle.manifest.id,
+      captureManifestSha256: await sha256(JSON.stringify(bundle.manifest)),
+      sourceDigestSha256: await sha256(refreshHtml),
+      mappedPageDigestSha256: await sha256(JSON.stringify(refreshSpec)),
+    });
+    vi.mocked(uploadWorkspaceAsset).mockRejectedValueOnce(new Error(UPLOAD_FAILURE));
+
+    await submitRefresh(bundle);
+    expect(await screen.findByText((text) => text === UPLOAD_FAILURE)).toBeInTheDocument();
+    expect(saveWorkspaceWithAsset).not.toHaveBeenCalled();
+    expect(uploadWorkspaceAsset).toHaveBeenCalledTimes(1);
+
+    retryCaptureImport();
+    await waitFor(() => expect(uploadWorkspaceAsset).toHaveBeenCalledTimes(2));
+    expect(listWorkspaceAssets).toHaveBeenCalledWith(workspace.id);
+    expect(saveWorkspaceWithAsset).not.toHaveBeenCalled();
+  });
+
+  it("does not duplicate a captured image when an atomic refresh response was lost", async () => {
+    const bundle = await refreshBundle("123e4567-e89b-12d3-a456-426614174018");
+    const { workspace } = await refreshFixture();
+    Object.assign(workspace.pages[0]!.sourceIdentity!, {
+      captureId: bundle.manifest.id,
+      captureManifestSha256: await sha256(JSON.stringify(bundle.manifest)),
+      sourceDigestSha256: await sha256(refreshHtml),
+      mappedPageDigestSha256: await sha256(JSON.stringify(refreshSpec)),
+    });
+    vi.mocked(listWorkspaceAssets).mockResolvedValueOnce([
+      {
+        sha256: await sha256(new Uint8Array([8, 7, 6])),
+        mime: "image/png",
+        fidelity: "captured",
+      },
+    ] as never);
+
+    await submitRefresh(bundle);
+    await waitFor(() => expect(getWorkspace).toHaveBeenCalledWith(workspace.id));
+    expect(listWorkspaceAssets).toHaveBeenCalledWith(workspace.id);
+    expect(uploadWorkspaceAsset).not.toHaveBeenCalled();
+    expect(saveWorkspaceWithAsset).not.toHaveBeenCalled();
+  });
+
+  it("keeps a failed atomic first import from creating an incomplete workspace", async () => {
+    const bundle = await refreshBundle("123e4567-e89b-12d3-a456-426614174017");
+    await refreshFixture();
+    vi.mocked(createWorkspaceWithAsset).mockRejectedValueOnce(new Error(UPLOAD_FAILURE));
+    renderWithProviders(<DesignIndexPage />);
+    await screen.findByTestId("design-index-page");
+    fireEvent.change(screen.getByLabelText(DESIGN_PATH_COPY.manifest), {
+      target: { files: [bundle.manifestFile] },
+    });
+    fireEvent.change(screen.getByLabelText(DESIGN_PATH_COPY.artifacts), {
+      target: { files: [bundle.pixels, bundle.html] },
+    });
+    retryCaptureImport(strings.workbench.designIndex.createRevision);
+
+    expect(await screen.findByText((text) => text === UPLOAD_FAILURE)).toBeInTheDocument();
+    expect(createWorkspace).not.toHaveBeenCalled();
+    expect(uploadWorkspaceAsset).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["missing ephemeral status", { redaction_status: "complete", external: true }],
+    ["non-external status", { redaction_status: "complete", external: false, ephemeral: true }],
+  ])("rejects a URL capture with %s", async (_label, privacy) => {
+    const bundle = await refreshBundle("123e4567-e89b-12d3-a456-426614174014");
+    (bundle.manifest as { privacy: unknown }).privacy = privacy;
+    bundle.manifestFile = new File([JSON.stringify(bundle.manifest)], "capture.json", {
+      type: "application/json",
+    });
+    await refreshFixture();
+    renderWithProviders(<DesignIndexPage />);
+    await screen.findByTestId("design-index-page");
+    fireEvent.change(screen.getByLabelText(DESIGN_PATH_COPY.manifest), {
+      target: { files: [bundle.manifestFile] },
+    });
+    fireEvent.change(screen.getByLabelText(DESIGN_PATH_COPY.artifacts), {
+      target: { files: [bundle.pixels, bundle.html] },
+    });
+    fireEvent.click(screen.getByRole("button", { name: DESIGN_PATH_COPY.createRevision }));
+    expect(
+      await screen.findByText(strings.workbench.designIndex.captureUrlPrivacyRequired),
+    ).toBeInTheDocument();
+    expect(createWorkspace).not.toHaveBeenCalled();
+    expect(saveWorkspace).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -791,6 +1277,22 @@ describe("DesignIndexPage", () => {
         source: { ...validCaptureManifest().source, kind: "browser" },
       }),
       strings.workbench.designIndex.captureScenarioRequired,
+    ],
+    [
+      "an external URL with an unsafe scheme",
+      JSON.stringify({
+        ...validCaptureManifest(),
+        source: { kind: "url", url: "javascript:alert(1)" },
+      }),
+      strings.workbench.designIndex.captureUrlRequired,
+    ],
+    [
+      "an external URL with embedded credentials",
+      JSON.stringify({
+        ...validCaptureManifest(),
+        source: { kind: "url", url: "https://user:secret@example.test/" },
+      }),
+      strings.workbench.designIndex.captureUrlRequired,
     ],
     [
       "an empty scenario",

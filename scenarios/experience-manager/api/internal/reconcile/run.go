@@ -247,9 +247,11 @@ func (c Check) reconcileCaptures(ctx context.Context, scenario, loc string, page
 				finding := captureUnavailable(target)
 				finding.Message += ": " + captureFailureReason(err)
 				findings = append(findings, finding)
-				findings = append(findings, c.persistEvidence(ctx, scenario, loc, page, target, Snapshot{}, skippedEvidence(page, target, "capture unavailable"))...)
+				persistFindings, _ := c.persistEvidence(ctx, scenario, loc, page, target, Snapshot{}, skippedEvidence(page, target, "capture unavailable"))
+				findings = append(findings, persistFindings...)
 				if page.Kind == "experience-page" {
-					findings = append(findings, c.persistEvidence(ctx, scenario, loc, page, target, Snapshot{}, collectionCoverageEvidence(target, Snapshot{}, c.collectionContracts))...)
+					persistFindings, _ := c.persistEvidence(ctx, scenario, loc, page, target, Snapshot{}, collectionCoverageEvidence(target, Snapshot{}, c.collectionContracts))
+					findings = append(findings, persistFindings...)
 				}
 				continue
 			}
@@ -287,13 +289,21 @@ func (c Check) reconcileCaptures(ctx context.Context, scenario, loc string, page
 			result := reconcileActivePageWithGeometry(loc, page, target, snapshot, sharedGeometry, snapshots)
 			if page.Kind == "experience-page" || (page.Kind == "experience-component" && snapshot.CollectionLayouts != nil && len(*snapshot.CollectionLayouts) > 0) {
 				findings = append(findings, collectionLayoutFindingsWithContracts(loc, target, snapshot, c.collectionContracts, c.collectionContractError)...)
-				findings = append(findings, c.persistEvidence(ctx, scenario, loc, page, target, snapshot, collectionCoverageEvidence(target, snapshot, c.collectionContracts))...)
+				persistFindings, _ := c.persistEvidence(ctx, scenario, loc, page, target, snapshot, collectionCoverageEvidence(target, snapshot, c.collectionContracts))
+				findings = append(findings, persistFindings...)
 			}
-			findings = append(findings, result.Findings...)
+			persistFindings, evidenceID := c.persistEvidence(ctx, scenario, loc, page, target, snapshot, result.Evidence)
+			for _, finding := range result.Findings {
+				if finding.Code == spec.CodeBindingsUnjoined && evidenceID != "" {
+					finding.Message += fmt.Sprintf(". Evidence %s", evidenceID)
+					finding.Suggestion += " Read the stored observation with experience-manager spec evidence and --id."
+				}
+				findings = append(findings, finding)
+			}
 			if page.Kind == "experience-component" && c.GeometryEvaluator != nil {
 				findings = append(findings, sharedGeometry...)
 			}
-			findings = append(findings, c.persistEvidence(ctx, scenario, loc, page, target, snapshot, result.Evidence)...)
+			findings = append(findings, persistFindings...)
 		}
 	}
 	return findings

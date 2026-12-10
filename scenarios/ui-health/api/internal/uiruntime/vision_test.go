@@ -32,8 +32,8 @@ func TestVisionRunCircuitSkipsRemainingPagesAfterProviderFailure(t *testing.T) {
 	client := &fakeVisionRunClient{err: errors.New("offline")}
 	judge := newGatewayVisionJudge(func(context.Context) (visionRunClient, error) { return client, nil })
 	ctx := withVisionRunCircuit(context.Background())
-	first := judge.Check(ctx, []byte{1}, 100, 100, "http://sample/first", "phone", "")
-	second := judge.Check(ctx, []byte{1}, 100, 100, "http://sample/second", "phone", "")
+	first := judge.Check(ctx, []byte{1}, 100, 100, "http://sample/first", "phone", "", "")
+	second := judge.Check(ctx, []byte{1}, 100, 100, "http://sample/second", "phone", "", "")
 	if len(first) != 1 || !strings.Contains(first[0].Message, "remaining page requests were skipped") {
 		t.Fatalf("first failure should explain run-level skip: %+v", first)
 	}
@@ -41,7 +41,7 @@ func TestVisionRunCircuitSkipsRemainingPagesAfterProviderFailure(t *testing.T) {
 		t.Fatalf("open circuit should skip follow-up requests; findings=%+v calls=%d", second, client.calls)
 	}
 	// A later invocation has a fresh circuit and can retry after capacity changes.
-	judge.Check(withVisionRunCircuit(context.Background()), []byte{1}, 100, 100, "http://sample/next-run", "phone", "")
+	judge.Check(withVisionRunCircuit(context.Background()), []byte{1}, 100, 100, "http://sample/next-run", "phone", "", "")
 	if client.calls != 2 {
 		t.Fatalf("new invocation should retry provider; calls=%d", client.calls)
 	}
@@ -54,12 +54,26 @@ func TestVisionJudgeUsesLocalImageRouteAndReturnsConfidentFinding(t *testing.T) 
 		Validated: true,
 	}}
 	judge := newGatewayVisionJudge(func(context.Context) (visionRunClient, error) { return client, nil })
-	findings := judge.Check(context.Background(), []byte{1, 2, 3}, 390, 844, "http://sample/private?session=secret", "phone", "http://localhost:1234/screenshots/1.png?token=secret")
+	layout := `{"viewport":{"width":390,"height":844},"elements":[{"tag":"h1","role":"heading","fontSize":96,"rect":{"x":12,"y":8,"width":366,"height":112}},{"tag":"h2","role":"heading","fontSize":24,"rect":{"x":12,"y":150,"width":366,"height":30}}]}`
+	findings := judge.Check(context.Background(), []byte{1, 2, 3}, 390, 844, "http://sample/private?session=secret", "phone", "http://localhost:1234/screenshots/1.png?token=secret", layout)
 	if len(findings) != 2 || findings[0].Code != "vision_ux_touch_target" || findings[1].Code != "vision_ux_visual_polish" {
 		t.Fatalf("unexpected findings: %+v", findings)
 	}
 	if client.request.GetProfile() != sharedv1.Profile_PROFILE_LOCAL_ONLY || client.request.GetRole() != "ux.visual-critique" {
 		t.Fatalf("vision must use local-only gateway role; request=%+v", client.request)
+	}
+	for _, expected := range []string{"ui-health.ux-critic.v2", "clipped, cut off", "obscured by fixed or sticky navigation", "pushes useful content out of view"} {
+		if !strings.Contains(client.request.GetInstruction(), expected) {
+			t.Errorf("critic instruction must include %q", expected)
+		}
+	}
+	for _, expected := range []string{"h1 96px at (12,8)", "h2 24px at (12,150)", "only to guide closer visual inspection"} {
+		if !strings.Contains(client.request.GetInstruction(), expected) {
+			t.Errorf("critic instruction must include measured layout fact %q", expected)
+		}
+	}
+	if client.request.GetMaxOutputTokens() != visionCriticMaxOutputTokens {
+		t.Fatalf("vision output cap = %d, want %d", client.request.GetMaxOutputTokens(), visionCriticMaxOutputTokens)
 	}
 	if client.request.GetPrivacyClass() != sharedv1.PrivacyClass_PRIVACY_CLASS_CONFIDENTIAL || client.request.GetPrivacyProvenance() != visionPrivacyProvenance {
 		t.Fatalf("wrong privacy contract: %s from %q", client.request.GetPrivacyClass(), client.request.GetPrivacyProvenance())
@@ -98,13 +112,26 @@ func TestVisionJudgeUsesLocalImageRouteAndReturnsConfidentFinding(t *testing.T) 
 	}
 }
 
+func TestLayoutFactsInstructionIncludesOnlyVisibleViewportHeadings(t *testing.T) {
+	layout := `{"elements":[{"tag":"h1","fontSize":28,"display":"inline","opacity":1,"visibility":"visible","rect":{"x":-5,"y":8,"width":40,"height":30},"text":"visible heading text must not be copied"},{"tag":"h2","fontSize":96,"visibility":"hidden","rect":{"x":10,"y":20,"width":200,"height":110}},{"tag":"h3","fontSize":96,"opacity":0,"rect":{"x":10,"y":20,"width":200,"height":110}},{"tag":"h4","fontSize":96,"rect":{"x":10,"y":900,"width":200,"height":110}},{"tag":"h5","fontSize":96,"display":"none","rect":{"x":10,"y":20,"width":200,"height":110}}]}`
+	facts := layoutFactsInstruction(layout, 390, 844)
+	if !strings.Contains(facts, "h1 28px at (-5,8)") {
+		t.Fatalf("visible inline heading should be included: %s", facts)
+	}
+	for _, excluded := range []string{"h2 96px", "h3 96px", "h4 96px", "h5 96px", "visible heading text"} {
+		if strings.Contains(facts, excluded) {
+			t.Errorf("layout facts must omit hidden/offscreen heading or page text %q: %s", excluded, facts)
+		}
+	}
+}
+
 func TestVisionJudgeKeepsProviderOrderForEqualConfidenceRanks(t *testing.T) {
 	client := &fakeVisionRunClient{response: &inferencev1.RunResponse{
 		ValueJson: `{"findings":[{"category":"spacing_layout","description":"First finding.","recommendation":"Review the first spacing issue.","confidence":0.8,"severity":"warning"},{"category":"visual_polish","description":"Second finding.","recommendation":"Review the second visual issue.","confidence":0.8,"severity":"warning"}]}`,
 		Validated: true,
 	}}
 	judge := newGatewayVisionJudge(func(context.Context) (visionRunClient, error) { return client, nil })
-	findings := judge.Check(context.Background(), []byte{1}, 390, 844, "http://sample/", "phone", "http://localhost/shot.png")
+	findings := judge.Check(context.Background(), []byte{1}, 390, 844, "http://sample/", "phone", "http://localhost/shot.png", "")
 	if len(findings) != 2 || findings[0].Code != "vision_ux_spacing_layout" || findings[1].Code != "vision_ux_visual_polish" {
 		t.Fatalf("equal-confidence findings must preserve provider order: %+v", findings)
 	}
@@ -125,11 +152,11 @@ func TestVisionJudgeAbstainsForLowConfidenceAndDegradesWhenUnavailable(t *testin
 		Validated: true,
 	}}
 	judge := newGatewayVisionJudge(func(context.Context) (visionRunClient, error) { return client, nil })
-	if findings := judge.Check(context.Background(), []byte{1}, 100, 100, "http://sample/", "phone", ""); len(findings) != 0 {
+	if findings := judge.Check(context.Background(), []byte{1}, 100, 100, "http://sample/", "phone", "", ""); len(findings) != 0 {
 		t.Fatalf("low confidence should abstain, got %+v", findings)
 	}
 	judge = newGatewayVisionJudge(func(context.Context) (visionRunClient, error) { return nil, errors.New("offline") })
-	findings := judge.Check(context.Background(), []byte{1}, 100, 100, "http://sample/", "phone", "")
+	findings := judge.Check(context.Background(), []byte{1}, 100, 100, "http://sample/", "phone", "", "")
 	if len(findings) != 1 || findings[0].Code != "vision_ux_judge_skipped" {
 		t.Fatalf("unavailable local judge should report a skip, got %+v", findings)
 	}
@@ -141,7 +168,7 @@ func TestVisionJudgeAbstainsForUnsupportedCategoryInsteadOfRelabelingIt(t *testi
 		Validated: true,
 	}}
 	judge := newGatewayVisionJudge(func(context.Context) (visionRunClient, error) { return client, nil })
-	if findings := judge.Check(context.Background(), []byte{1}, 390, 844, "http://sample/", "phone", "http://localhost/shot.png"); len(findings) != 0 {
+	if findings := judge.Check(context.Background(), []byte{1}, 390, 844, "http://sample/", "phone", "http://localhost/shot.png", ""); len(findings) != 0 {
 		t.Fatalf("unsupported category must abstain instead of becoming visual polish: %+v", findings)
 	}
 }

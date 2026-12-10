@@ -2,7 +2,9 @@ package workspaces_test
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/binary"
+	"encoding/hex"
 	"io"
 	"log"
 	"net/http"
@@ -54,6 +56,20 @@ func TestWorkspaceAssetConnectMetadataAndBinaryBytes(t *testing.T) {
 	require.Equal(t, "hero.png", asset.Name)
 	require.Equal(t, int32(640), asset.Width)
 	require.Equal(t, int32(480), asset.Height)
+	digest := sha256.Sum256(data)
+	require.Equal(t, hex.EncodeToString(digest[:]), asset.Sha256)
+	require.Equal(t, workspacev1.WorkspaceAssetRightsStatus_WORKSPACE_ASSET_RIGHTS_STATUS_UNSPECIFIED, asset.GetRights().GetStatus())
+	cleared, err := client.SetWorkspaceAssetRights(context.Background(), connect.NewRequest(&workspacev1.SetWorkspaceAssetRightsRequest{
+		WorkspaceId: workspaceID, AssetId: asset.Id, BaseRevision: 0, Actor: "designer-1",
+		Rights: &workspacev1.WorkspaceAssetRights{
+			Status:        workspacev1.WorkspaceAssetRightsStatus_WORKSPACE_ASSET_RIGHTS_STATUS_CLEARED_FOR_SCENARIO,
+			SourceLocator: "author-created://hero.png", LicenseId: "MIT", Attribution: "Studio team",
+			AllowedUses: []string{"scenario_source"},
+		},
+	}))
+	require.NoError(t, err)
+	require.Equal(t, int32(1), cleared.Msg.GetAsset().GetRightsRevision())
+	require.Equal(t, "designer-1", cleared.Msg.GetAsset().GetRights().GetRecordedBy())
 	listed, err := client.ListWorkspaceAssets(context.Background(), connect.NewRequest(&workspacev1.ListWorkspaceAssetsRequest{WorkspaceId: workspaceID}))
 	require.NoError(t, err)
 	require.Len(t, listed.Msg.Assets, 1)

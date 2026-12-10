@@ -80,6 +80,58 @@ func setupSQLite(t *testing.T) workspaceconnect.WorkspaceServiceClient {
 	return setupServer(t, domain.NewSQLiteRepository(sqlDB))
 }
 
+func TestWorkspaceServiceSavesWorkspaceAndAssetAtomically(t *testing.T) {
+	ctx := context.Background()
+	client := setupSQLite(t)
+	created, err := client.CreateWorkspace(ctx, connect.NewRequest(&workspacev1.CreateWorkspaceRequest{Name: "URL capture"}))
+	require.NoError(t, err)
+	workspace := created.Msg.GetWorkspace()
+	workspace.Summary = "source revision refreshed"
+	image := []byte{0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, 'I', 'H', 'D', 'R', 0, 0, 0, 40, 0, 0, 0, 20}
+
+	saved, err := client.SaveWorkspaceWithAsset(ctx, connect.NewRequest(&workspacev1.SaveWorkspaceWithAssetRequest{
+		Workspace:     workspace,
+		BaseRevision:  workspace.GetRevision(),
+		Actor:         "url-refresh",
+		AssetName:     "page.png",
+		AssetMime:     "image/png",
+		AssetData:     image,
+		AssetFidelity: "captured",
+	}))
+	require.NoError(t, err)
+	require.Equal(t, int32(2), saved.Msg.GetWorkspace().GetRevision())
+	require.Equal(t, "source revision refreshed", saved.Msg.GetWorkspace().GetSummary())
+	require.NotEmpty(t, saved.Msg.GetAsset().GetSha256())
+	require.Equal(t, "captured", saved.Msg.GetAsset().GetFidelity())
+
+	assets, err := client.ListWorkspaceAssets(ctx, connect.NewRequest(&workspacev1.ListWorkspaceAssetsRequest{WorkspaceId: workspace.GetId()}))
+	require.NoError(t, err)
+	require.Len(t, assets.Msg.GetAssets(), 1)
+	require.Equal(t, saved.Msg.GetAsset().GetId(), assets.Msg.GetAssets()[0].GetId())
+}
+
+func TestWorkspaceServiceCreatesWorkspaceAndAssetAtomically(t *testing.T) {
+	ctx := context.Background()
+	client := setupSQLite(t)
+	image := []byte{0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13, 'I', 'H', 'D', 'R', 0, 0, 0, 40, 0, 0, 0, 20}
+	created, err := client.CreateWorkspaceWithAsset(ctx, connect.NewRequest(&workspacev1.CreateWorkspaceWithAssetRequest{
+		Workspace: &workspacev1.CreateWorkspaceRequest{
+			Name:       "Imported URL",
+			Provenance: workspacev1.WorkspaceProvenance_WORKSPACE_PROVENANCE_IMPORTED,
+			Tags:       []string{"url-capture"},
+		},
+		AssetName:      "page.png",
+		AssetMime:      "image/png",
+		AssetData:      image,
+		AssetFidelity:  "captured",
+		IdempotencyKey: "capture-manifest-1",
+	}))
+	require.NoError(t, err)
+	require.Equal(t, int32(1), created.Msg.GetWorkspace().GetRevision())
+	require.Equal(t, created.Msg.GetWorkspace().GetId(), created.Msg.GetAsset().GetWorkspaceId())
+	require.NotEmpty(t, created.Msg.GetAsset().GetSha256())
+}
+
 func TestWorkspaceServiceHappyPath(t *testing.T) {
 	client := setupSQLite(t)
 	ctx := context.Background()
@@ -346,7 +398,9 @@ func TestEndpointsCoverEveryProcedure(t *testing.T) {
 		"workspaces_list":                      workspaceconnect.WorkspaceServiceListWorkspacesProcedure,
 		"workspaces_get":                       workspaceconnect.WorkspaceServiceGetWorkspaceProcedure,
 		"workspaces_create":                    workspaceconnect.WorkspaceServiceCreateWorkspaceProcedure,
+		"workspaces_create_with_asset":         workspaceconnect.WorkspaceServiceCreateWorkspaceWithAssetProcedure,
 		"workspaces_save":                      workspaceconnect.WorkspaceServiceSaveWorkspaceProcedure,
+		"workspaces_save_with_asset":           workspaceconnect.WorkspaceServiceSaveWorkspaceWithAssetProcedure,
 		"workspaces_delete":                    workspaceconnect.WorkspaceServiceDeleteWorkspaceProcedure,
 		"workspaces_fork":                      workspaceconnect.WorkspaceServiceForkWorkspaceProcedure,
 		"workspaces_validate":                  workspaceconnect.WorkspaceServiceValidateWorkspaceProcedure,
@@ -354,6 +408,7 @@ func TestEndpointsCoverEveryProcedure(t *testing.T) {
 		"workspaces_assets_list":               workspaceconnect.WorkspaceServiceListWorkspaceAssetsProcedure,
 		"workspaces_assets_list_all":           workspaceconnect.WorkspaceServiceListAllWorkspaceAssetsProcedure,
 		"workspaces_assets_create":             workspaceconnect.WorkspaceServiceCreateWorkspaceAssetProcedure,
+		"workspaces_assets_set_rights":         workspaceconnect.WorkspaceServiceSetWorkspaceAssetRightsProcedure,
 		"workspaces_assets_delete":             workspaceconnect.WorkspaceServiceDeleteWorkspaceAssetProcedure,
 		"workspaces_capture_state":             workspaceconnect.WorkspaceServiceCaptureWorkspaceStateProcedure,
 		"workspaces_capture_evidence_get":      workspaceconnect.WorkspaceServiceGetWorkspaceStateCaptureProcedure,
@@ -401,7 +456,7 @@ func TestModuleShape(t *testing.T) {
 	m := workspaces.Module(sqlDB)
 	require.Equal(t, "workspaces", m.Name)
 	require.NotNil(t, m.Mount)
-	require.Len(t, m.Endpoints, 26, "nineteen WorkspaceService RPCs, four visual comparison RPCs and three binary asset routes")
+	require.Len(t, m.Endpoints, 32, "WorkspaceService and visual-comparison RPCs plus binary asset and archive routes")
 	require.NotEmpty(t, workspaces.Schema())
 }
 

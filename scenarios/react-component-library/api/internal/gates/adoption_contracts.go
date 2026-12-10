@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"react-component-library/internal/librarywalk"
 )
@@ -20,7 +21,13 @@ func validateEvidenceFreshness(scope Scope) (Result, error) {
 	if db == nil {
 		return result, nil
 	}
+	requestedVersion := strings.TrimSpace(scope.Version)
 	for _, storyPath := range paths {
+		versionDir := filepath.Dir(storyPath)
+		version := filepath.Base(versionDir)
+		if requestedVersion != "" && version != requestedVersion {
+			continue
+		}
 		if len(scope.Assets) > 0 && !scopeReportsAsset(scope, implementationName(storyPath)) {
 			continue
 		}
@@ -31,8 +38,6 @@ func validateEvidenceFreshness(scope Scope) (Result, error) {
 		if retired {
 			continue
 		}
-		versionDir := filepath.Dir(storyPath)
-		version := filepath.Base(versionDir)
 		componentDir := filepath.Dir(filepath.Dir(versionDir))
 		manifestPath := filepath.Join(componentDir, "component.json")
 		manifest, readErr := os.ReadFile(manifestPath)

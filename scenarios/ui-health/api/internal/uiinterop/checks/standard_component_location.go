@@ -154,7 +154,7 @@ func checkComponentLocation(ctx uiinterop.CheckContext) uiinterop.RuleResult {
 			})
 			continue
 		}
-		if isComponentSource(f.RelPath) {
+		if isComponentSource(f.RelPath) || isFeatureComponentSource(f.RelPath) {
 			continue
 		}
 		if isAppInfrastructureSource(f.RelPath) {
@@ -211,6 +211,13 @@ func isPageSource(relPath string) bool {
 		strings.HasSuffix(base, "Page.tsx") || strings.HasSuffix(base, "Page.jsx")
 }
 
+// Feature-owned components live beside their domain, while route pages remain
+// composition roots and are checked for page-local component declarations.
+func isFeatureComponentSource(relPath string) bool {
+	rel := filepath.ToSlash(relPath)
+	return strings.Contains(rel, "/features/") && !isPageSource(rel)
+}
+
 func isAppInfrastructureSource(relPath string) bool {
 	rel := filepath.ToSlash(relPath)
 	if strings.Contains(rel, "/app/") {
@@ -227,7 +234,7 @@ func misplacedComponentViolation(ruleID string, f uiinterop.SourceFile, name str
 		Description:    f.RelPath + " exports " + name + " outside ui/src/components or ui/src/layout",
 		FilePath:       f.RelPath,
 		Line:           lineOf(f.Content, name),
-		Recommendation: "Move " + name + " to ui/src/components or ui/src/layout so ui-health can audit the component inventory.",
+		Recommendation: "Move " + name + " to ui/src/components, ui/src/layout, or its owning ui/src/features/<domain> directory so ui-health can audit the component inventory.",
 	}
 }
 

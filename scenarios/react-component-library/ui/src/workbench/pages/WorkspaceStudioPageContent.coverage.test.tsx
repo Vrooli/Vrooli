@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   left: null as Record<string, unknown> | null,
   canvas: null as Record<string, unknown> | null,
   inspector: null as Record<string, unknown> | null,
+  header: null as Record<string, unknown> | null,
 }));
 
 vi.mock("../../hooks/useGlobalKeydown", () => ({ useGlobalKeydown: vi.fn() }));
@@ -47,6 +48,7 @@ vi.mock("./WorkspaceStudioLoadState", () => ({
 vi.mock("./WorkspaceStudioConflictBanner", () => ({ WorkspaceStudioConflictBanner: () => null }));
 vi.mock("./WorkspaceStudioPageHeader", () => ({
   WorkspaceStudioPageHeader: (props: Record<string, unknown>) => {
+    mocks.header = props;
     return (
       <>
         <button onClick={props.onPresent as () => void}>Present</button>
@@ -177,6 +179,22 @@ describe("WorkspaceStudioPageContent composition callbacks", () => {
     expect(mocks.canvas?.guides).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Retry save" }));
     expect(mocks.studio?.save as ReturnType<typeof vi.fn>).toHaveBeenCalledOnce();
+  });
+
+  it("validates and passes the scenario return handoff from the workspace URL", () => {
+    mocks.studio = { ...mocks.studio, workspace: { ...workspace, revision: 3 } };
+    renderWithProviders(<WorkspaceStudioPageContent workspaceId="workspace" />, {
+      route: "/design?workspace=workspace&returnScenario=personal-planner&returnPath=%2Fplan&sourceRegion=schedule-range&sourceRevision=3",
+    });
+    expect(mocks.header?.returnIntent).toEqual({
+      scenarioId: "personal-planner",
+      path: "/plan",
+    });
+    expect(mocks.header?.handoffSource).toEqual({
+      regionId: "schedule-range",
+      receiverRevision: 3,
+      status: "aligned",
+    });
   });
 
   it("opens a mobile sheet and closes it from its backdrop", () => {

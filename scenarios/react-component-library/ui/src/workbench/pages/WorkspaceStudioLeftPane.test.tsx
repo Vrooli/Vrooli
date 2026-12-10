@@ -27,6 +27,11 @@ interface AssetsProbeProps {
   onRemove: (id: string) => void;
   onPlace: (asset: ReferenceUpload) => void;
   loadOther: () => Promise<WorkspaceAsset[]>;
+  onRightsChange: (
+    asset: ReferenceUpload,
+    baseRevision: number,
+    rights: import("../../api/workspaces").WorkspaceAssetRights,
+  ) => Promise<ReferenceUpload | undefined>;
 }
 interface SystemProbeProps {
   onTokenChange: (key: keyof TemplatePalette, value: string) => void;
@@ -52,7 +57,14 @@ vi.mock("../studio/StudioLayers", () => ({
   ),
 }));
 vi.mock("../studio/StudioAssets", () => ({
-  StudioAssets: ({ assets, onImport, onRemove, onPlace, loadOther }: AssetsProbeProps) => (
+  StudioAssets: ({
+    assets,
+    onImport,
+    onRemove,
+    onPlace,
+    loadOther,
+    onRightsChange,
+  }: AssetsProbeProps) => (
     <section>
       <output>{assets.length} references</output>
       <button
@@ -84,6 +96,18 @@ vi.mock("../studio/StudioAssets", () => ({
         }
       >
         Load other references
+      </button>
+      <button
+        onClick={() => {
+          const first = assets[0];
+          if (first) {
+            void onRightsChange({ ...first, id: "other-asset", workspaceId: "other" }, 3, {
+              status: 2,
+            } as import("../../api/workspaces").WorkspaceAssetRights);
+          }
+        }}
+      >
+        Save other asset rights
       </button>
     </section>
   ),
@@ -157,6 +181,8 @@ const asset = {
   width: 1,
   height: 1,
   fidelity: "reference" as const,
+  sha256: "a".repeat(64),
+  rightsRevision: 0,
   addedAt: "today",
   url: "/asset",
 };
@@ -176,6 +202,12 @@ function renderPane(tab: "layers" | "system" | "assets" = "layers") {
     removeState: vi.fn(),
     importAsset,
     removeAsset,
+    setAssetRights: vi.fn().mockResolvedValue({
+      ...asset,
+      id: "other-asset",
+      workspaceId: "other",
+      rightsRevision: 4,
+    }),
     updateTheme: vi.fn(),
     updateOptions: vi.fn(),
   } as unknown as LoadedWorkspaceStudio;
@@ -289,6 +321,20 @@ describe("WorkspaceStudioLeftPane", () => {
     fireEvent.click(screen.getByRole("button", { name: "Remove reference" }));
     await waitFor(() =>
       expect(props.flash).toHaveBeenCalledWith("workbench.studio.assetRemoveFailed"),
+    );
+  });
+
+  it("saves rights against the owning workspace for an asset from another workspace", async () => {
+    const { props } = renderPane("assets");
+    fireEvent.click(screen.getByRole("button", { name: "Save other asset rights" }));
+
+    await waitFor(() =>
+      expect(props.studio.setAssetRights).toHaveBeenCalledWith(
+        "other",
+        "other-asset",
+        3,
+        expect.objectContaining({ status: 2 }),
+      ),
     );
   });
 });

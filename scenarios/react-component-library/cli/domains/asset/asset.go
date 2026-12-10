@@ -58,12 +58,18 @@ func (h *handlers) check(ctx cliapp.RunContext) error {
 	if profile != "publish" && profile != "edit" {
 		return exitError{code: 2, message: "profile must be publish or edit"}
 	}
-	resp, err := h.catalog.CheckAsset(context.Background(), connect.NewRequest(&catalogv1.CheckAssetRequest{AssetId: assetID, Version: strings.TrimSpace(ctx.Flag("version")), Profile: profile}))
+	version := strings.TrimSpace(ctx.Flag("version"))
+	resp, err := h.catalog.CheckAsset(context.Background(), connect.NewRequest(&catalogv1.CheckAssetRequest{AssetId: assetID, Version: version, Profile: profile}))
 	if err != nil {
 		return exitError{code: 2, message: cliapp.WrapAPIError("check asset", err, nil).Error()}
 	}
 	if resp == nil || resp.Msg == nil {
 		return exitError{code: 2, message: "server returned no asset check verdict"}
+	}
+	if version != "" && resp.Msg.GetVerdict() == "PUBLISHABLE" &&
+		(resp.Msg.GetAssetId() != assetID || resp.Msg.GetGateVersion() != version || resp.Msg.GetResolvedVersion() != version || resp.Msg.GetProfile() != profile) {
+		return exitError{code: 2, message: fmt.Sprintf("RCL server did not attest the pinned check for %s at %s (asset=%q, gates=%q, resolved=%q, profile=%q)",
+			assetID, version, resp.Msg.GetAssetId(), resp.Msg.GetGateVersion(), resp.Msg.GetResolvedVersion(), resp.Msg.GetProfile())}
 	}
 	if ctx.JSON() || ctx.BoolFlag("json") {
 		data, marshalErr := protojson.MarshalOptions{UseProtoNames: true, Indent: "  "}.Marshal(resp.Msg)
@@ -72,6 +78,16 @@ func (h *handlers) check(ctx cliapp.RunContext) error {
 		}
 		fmt.Println(string(data))
 	} else {
+		if resp.Msg.GetProfile() != "" {
+			gates := resp.Msg.GetGateVersion()
+			if gates == "" {
+				gates = "all versions"
+			}
+			fmt.Printf("%s · profile %s · gate scope %s\n", resp.Msg.GetAssetId(), resp.Msg.GetProfile(), gates)
+			if version := resp.Msg.GetResolvedVersion(); version != "" {
+				fmt.Printf("Resolved component version %s\n", version)
+			}
+		}
 		for _, stage := range resp.Msg.Stages {
 			fmt.Printf("%-9s %-7s %s (%.1f s)\n", stage.Name, stage.Status, stage.Detail, stage.Seconds)
 		}

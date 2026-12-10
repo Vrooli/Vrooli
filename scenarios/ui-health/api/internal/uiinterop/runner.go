@@ -90,7 +90,7 @@ func WalkUISourceSet(scenarioRoot, subdir string) SourceSet {
 			AbsPath: path,
 			Content: string(data),
 		}
-		if IsTestFile(d.Name()) {
+		if IsTestFile(d.Name()) || strings.Contains("/"+file.RelPath, "/test-utils/") {
 			set.Tests = append(set.Tests, file)
 		} else {
 			set.Production = append(set.Production, file)

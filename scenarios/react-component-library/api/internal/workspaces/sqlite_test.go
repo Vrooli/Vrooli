@@ -314,6 +314,44 @@ func TestSaveReplacesNestedRowsBumpsRevisionAndSnapshots(t *testing.T) {
 	require.Contains(t, revisions[0].SnapshotJson, `"name":"Published"`)
 }
 
+func TestPageSourceIdentitySurvivesCreateSaveReloadRevisionAndFork(t *testing.T) {
+	repo := newTestRepository(t)
+	identity := validWorkspacePageSourceIdentity()
+	identity.MappedPageDigestSha256 = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
+	created, err := repo.Create(context.Background(), &workspacev1.CreateWorkspaceRequest{
+		Name:  "Imported page",
+		Pages: []*workspacev1.WorkspacePage{{Name: "Landing", Route: "/", SourceIdentity: identity}},
+	})
+	require.NoError(t, err)
+	require.True(t, proto.Equal(identity, created.Pages[0].SourceIdentity))
+
+	savedInput := cloneWorkspace(created)
+	savedInput.Pages[0].SourceIdentity.CapturedAt = "2026-12-01T10:11:12Z"
+	saved, err := repo.Save(context.Background(), &workspacev1.SaveWorkspaceRequest{
+		Workspace: savedInput, BaseRevision: created.Revision, Actor: "importer",
+	})
+	require.NoError(t, err)
+	require.Equal(t, "2026-12-01T10:11:12Z", saved.Pages[0].SourceIdentity.CapturedAt)
+
+	reloaded, err := repo.Get(context.Background(), saved.Id)
+	require.NoError(t, err)
+	require.True(t, proto.Equal(saved, reloaded), "source identity and composition round-trip together")
+
+	revisions, err := repo.Revisions(context.Background(), saved.Id, 0)
+	require.NoError(t, err)
+	require.Len(t, revisions, 2)
+	require.Contains(t, revisions[0].SnapshotJson, `"source_identity"`)
+	require.Contains(t, revisions[0].SnapshotJson, `"captured_at":"2026-12-01T10:11:12Z"`)
+	require.Contains(t, revisions[0].SnapshotJson, `"mapped_page_digest_sha256":"fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"`)
+
+	fork, err := repo.Fork(context.Background(), saved.Id, "Imported copy")
+	require.NoError(t, err)
+	require.True(t, proto.Equal(saved.Pages[0].SourceIdentity, fork.Pages[0].SourceIdentity), "fork retains source provenance while assigning new row identity")
+	byFork, err := repo.Get(context.Background(), fork.Id)
+	require.NoError(t, err)
+	require.True(t, proto.Equal(saved.Pages[0].SourceIdentity, byFork.Pages[0].SourceIdentity))
+}
+
 func TestCapturedStateEvidenceSurvivesSaveAndReload(t *testing.T) {
 	repo := newTestRepository(t)
 	created, err := repo.Create(context.Background(), &workspacev1.CreateWorkspaceRequest{Name: "Capture fixture"})
@@ -733,6 +771,53 @@ func TestValidateReturnsPathSpecificIssues(t *testing.T) {
 	var typed *InvalidError
 	require.ErrorAs(t, invalid, &typed)
 	require.Len(t, typed.Issues, len(issues))
+}
+
+func TestWorkspaceAuthoringJSONMustBeObjects(t *testing.T) {
+	repo := newTestRepository(t)
+	workspace := &workspacev1.Workspace{
+		Name:        "JSON authoring",
+		ThemeJson:   `{"--color-accent":"#123456"}`,
+		OptionsJson: `{"radius":8}`,
+		Pages: []*workspacev1.WorkspacePage{{
+			SpecJson: `{"root":{"type":"page"}}`,
+			Displays: []*workspacev1.WorkspaceDisplay{{
+				Device: workspacev1.DisplayDevice_DISPLAY_DEVICE_DESKTOP,
+				States: []*workspacev1.WorkspaceState{{Name: "Default", ArgsJson: `{"variant":"primary"}`}},
+			}},
+		}},
+	}
+	issues, err := repo.Validate(context.Background(), workspace)
+	require.NoError(t, err)
+	require.Empty(t, issues, "valid object-shaped tokens, options, page specs and variants remain accepted")
+
+	workspace.ThemeJson = `{"--color-accent":`
+	workspace.OptionsJson = `[]`
+	workspace.Pages[0].SpecJson = `"page"`
+	workspace.Pages[0].Displays[0].States[0].ArgsJson = `null`
+	issues, err = repo.Validate(context.Background(), workspace)
+	require.NoError(t, err)
+	paths := make(map[string]bool, len(issues))
+	for _, issue := range issues {
+		paths[issue.GetPath()] = true
+		require.Equal(t, "must be a JSON object", issue.GetMessage())
+	}
+	require.Equal(t, map[string]bool{
+		"theme_json":         true,
+		"options_json":       true,
+		"pages[0].spec_json": true,
+		"pages[0].displays[0].states[0].args_json": true,
+	}, paths)
+
+	created, err := repo.Create(context.Background(), &workspacev1.CreateWorkspaceRequest{Name: "Invalid variant"})
+	require.NoError(t, err)
+	created.Pages[0].Displays[0].States[0].ArgsJson = `not-json`
+	_, err = repo.Save(context.Background(), &workspacev1.SaveWorkspaceRequest{Workspace: created, BaseRevision: created.GetRevision()})
+	require.ErrorIs(t, err, ErrInvalid)
+	stored, err := repo.Get(context.Background(), created.GetId())
+	require.NoError(t, err)
+	require.Equal(t, int32(1), stored.GetRevision(), "invalid JSON must not advance the persisted workspace")
+	require.JSONEq(t, `{}`, stored.GetPages()[0].GetDisplays()[0].GetStates()[0].GetArgsJson())
 }
 
 func TestCreateRejectsInvalidAggregates(t *testing.T) {

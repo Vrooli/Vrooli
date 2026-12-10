@@ -2,8 +2,13 @@ package workspaces
 
 import (
 	"context"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
 	"fmt"
 	"strings"
+
+	"google.golang.org/protobuf/proto"
 
 	workspacev1 "github.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/workspace"
 )
@@ -93,6 +98,121 @@ func (r *SQLiteRepository) Get(ctx context.Context, id string) (*workspacev1.Wor
 }
 
 func (r *SQLiteRepository) Create(ctx context.Context, req *workspacev1.CreateWorkspaceRequest) (*workspacev1.Workspace, error) {
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("create workspace: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	workspace, err := r.createWorkspaceInTx(ctx, tx, req)
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("create workspace commit: %w", err)
+	}
+	if err := r.record(ctx, "workspace.created", workspace.Id, nil, workspace); err != nil {
+		return nil, err
+	}
+	return workspace, nil
+}
+
+// CreateWithAsset atomically creates a workspace and its first reference image.
+func (r *SQLiteRepository) CreateWithAsset(ctx context.Context, req *workspacev1.CreateWorkspaceWithAssetRequest) (*workspacev1.Workspace, Asset, error) {
+	if req == nil || req.GetWorkspace() == nil {
+		return nil, Asset{}, &InvalidError{Issues: []*workspacev1.ValidationIssue{{Path: "workspace", Message: "request is required"}}}
+	}
+	idempotencyKey := strings.TrimSpace(req.GetIdempotencyKey())
+	if idempotencyKey == "" || len(idempotencyKey) > 200 {
+		return nil, Asset{}, invalidAsset("idempotency_key", "a stable key up to 200 bytes is required")
+	}
+	input, err := normalizeAssetInput(AssetInput{
+		Name:     req.GetAssetName(),
+		Mime:     req.GetAssetMime(),
+		Data:     req.GetAssetData(),
+		Fidelity: req.GetAssetFidelity(),
+	})
+	if err != nil {
+		return nil, Asset{}, err
+	}
+	requestDigest, err := createWorkspaceWithAssetDigest(req)
+	if err != nil {
+		return nil, Asset{}, fmt.Errorf("digest workspace create request: %w", err)
+	}
+	if req.GetWorkspace().GetProvenance() == workspacev1.WorkspaceProvenance_WORKSPACE_PROVENANCE_CURATED {
+		return nil, Asset{}, ErrCurated
+	}
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, Asset{}, fmt.Errorf("create workspace with asset: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	workspace, asset, found, err := r.lookupWorkspaceCreate(ctx, tx, idempotencyKey, requestDigest)
+	if err != nil {
+		return nil, Asset{}, err
+	}
+	if found {
+		return workspace, asset, nil
+	}
+	workspace, err = r.createWorkspaceInTx(ctx, tx, req.GetWorkspace())
+	if err != nil {
+		return nil, Asset{}, err
+	}
+	input.WorkspaceID = workspace.GetId()
+	asset, err = r.insertWorkspaceAssetInTx(ctx, tx, input)
+	if err != nil {
+		return nil, Asset{}, err
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO workspace_atomic_creates
+		(idempotency_key, workspace_id, asset_id, request_sha256, created_at)
+		VALUES (?, ?, ?, ?, ?)`, idempotencyKey, workspace.GetId(), asset.ID, requestDigest, r.timestamp()); err != nil {
+		return nil, Asset{}, fmt.Errorf("record atomic workspace create: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, Asset{}, fmt.Errorf("create workspace with asset commit: %w", err)
+	}
+	if err := r.record(ctx, "workspace.created", workspace.Id, nil, workspace); err != nil {
+		return nil, Asset{}, err
+	}
+	return workspace, asset, nil
+}
+
+func createWorkspaceWithAssetDigest(req *workspacev1.CreateWorkspaceWithAssetRequest) (string, error) {
+	canonical := proto.Clone(req).(*workspacev1.CreateWorkspaceWithAssetRequest)
+	canonical.IdempotencyKey = ""
+	encoded, err := (proto.MarshalOptions{Deterministic: true}).Marshal(canonical)
+	if err != nil {
+		return "", err
+	}
+	digest := sha256.Sum256(encoded)
+	return hex.EncodeToString(digest[:]), nil
+}
+
+func (r *SQLiteRepository) lookupWorkspaceCreate(ctx context.Context, q queryer, key, requestDigest string) (*workspacev1.Workspace, Asset, bool, error) {
+	var workspaceID, assetID, storedDigest string
+	err := q.QueryRowContext(ctx, `SELECT workspace_id, asset_id, request_sha256
+		FROM workspace_atomic_creates WHERE idempotency_key = ?`, key).Scan(&workspaceID, &assetID, &storedDigest)
+	if err == sql.ErrNoRows {
+		return nil, Asset{}, false, nil
+	}
+	if err != nil {
+		return nil, Asset{}, false, fmt.Errorf("lookup atomic workspace create: %w", err)
+	}
+	if storedDigest != requestDigest {
+		return nil, Asset{}, false, invalidAsset("idempotency_key", "was already used for a different import")
+	}
+	workspace, err := r.get(ctx, q, workspaceID)
+	if err != nil {
+		return nil, Asset{}, false, err
+	}
+	asset, err := scanAsset(q.QueryRowContext(ctx, `SELECT `+assetColumns+`
+		FROM workspace_assets WHERE id = ? AND workspace_id = ?`, assetID, workspaceID))
+	if err != nil {
+		return nil, Asset{}, false, err
+	}
+	return workspace, asset, true, nil
+}
+
+func (r *SQLiteRepository) createWorkspaceInTx(ctx context.Context, tx *sql.Tx, req *workspacev1.CreateWorkspaceRequest) (*workspacev1.Workspace, error) {
 	if req == nil {
 		return nil, &InvalidError{Issues: []*workspacev1.ValidationIssue{{Path: "workspace", Message: "request is required"}}}
 	}
@@ -129,13 +249,6 @@ func (r *SQLiteRepository) Create(ctx context.Context, req *workspacev1.CreateWo
 	if err := invalidFromIssues(validationIssues(workspace)); err != nil {
 		return nil, err
 	}
-
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return nil, fmt.Errorf("create workspace: %w", err)
-	}
-	defer func() { _ = tx.Rollback() }()
-
 	if err := insertWorkspace(ctx, tx, workspace); err != nil {
 		if workspace.BindingScenario != "" && workspace.BindingPage != "" {
 			var existing string
@@ -158,60 +271,115 @@ func (r *SQLiteRepository) Create(ctx context.Context, req *workspacev1.CreateWo
 	if err := insertRevision(ctx, tx, workspace.Id, workspace.Revision, snapshot, "", now); err != nil {
 		return nil, err
 	}
-	if err := tx.Commit(); err != nil {
-		return nil, fmt.Errorf("create workspace commit: %w", err)
-	}
-	if err := r.record(ctx, "workspace.created", workspace.Id, nil, workspace); err != nil {
-		return nil, err
-	}
 	return workspace, nil
 }
 
 func (r *SQLiteRepository) Save(ctx context.Context, req *workspacev1.SaveWorkspaceRequest) (*workspacev1.Workspace, error) {
-	if req == nil || req.GetWorkspace() == nil {
-		return nil, &InvalidError{Issues: []*workspacev1.ValidationIssue{{Path: "workspace", Message: "workspace is required"}}}
-	}
-	workspace := cloneWorkspace(req.GetWorkspace())
-	if workspace.Id == "" {
-		return nil, &InvalidError{Issues: []*workspacev1.ValidationIssue{{Path: "workspace.id", Message: "id is required"}}}
-	}
-	if req.GetBaseRevision() <= 0 {
-		return nil, &InvalidError{Issues: []*workspacev1.ValidationIssue{{Path: "base_revision", Message: "base_revision is required"}}}
-	}
-	if err := normalizeAggregate(workspace, true); err != nil {
-		return nil, err
-	}
-	if err := invalidFromIssues(validationIssues(workspace)); err != nil {
-		return nil, err
-	}
-
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, fmt.Errorf("save workspace: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
+	current, saved, err := r.saveWorkspaceInTx(ctx, tx, req)
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("save workspace commit: %w", err)
+	}
+	if err := r.record(ctx, "workspace.saved", saved.Id, current, saved); err != nil {
+		return nil, err
+	}
+	return saved, nil
+}
+
+// SaveWithAsset commits the composition revision and its associated reference
+// bytes in one SQLite transaction. A failed asset write rolls back the
+// composition, and a conflicted save cannot leave a new image attached to the
+// old revision.
+func (r *SQLiteRepository) SaveWithAsset(ctx context.Context, req *workspacev1.SaveWorkspaceWithAssetRequest) (*workspacev1.Workspace, Asset, error) {
+	if req == nil || req.GetWorkspace() == nil {
+		return nil, Asset{}, &InvalidError{Issues: []*workspacev1.ValidationIssue{{Path: "workspace", Message: "workspace is required"}}}
+	}
+	input, err := normalizeAssetInput(AssetInput{
+		WorkspaceID: req.GetWorkspace().GetId(),
+		Name:        req.GetAssetName(),
+		Mime:        req.GetAssetMime(),
+		Data:        req.GetAssetData(),
+		Fidelity:    req.GetAssetFidelity(),
+	})
+	if err != nil {
+		return nil, Asset{}, err
+	}
+	if req.GetWorkspace().GetProvenance() == workspacev1.WorkspaceProvenance_WORKSPACE_PROVENANCE_CURATED {
+		return nil, Asset{}, ErrCurated
+	}
+	tx, err := r.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, Asset{}, fmt.Errorf("save workspace with asset: %w", err)
+	}
+	defer func() { _ = tx.Rollback() }()
+	saveReq := &workspacev1.SaveWorkspaceRequest{
+		Workspace:    req.GetWorkspace(),
+		BaseRevision: req.GetBaseRevision(),
+		Actor:        req.GetActor(),
+	}
+	current, saved, err := r.saveWorkspaceInTx(ctx, tx, saveReq)
+	if err != nil {
+		return nil, Asset{}, err
+	}
+	asset, err := r.insertWorkspaceAssetInTx(ctx, tx, input)
+	if err != nil {
+		return nil, Asset{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, Asset{}, fmt.Errorf("save workspace with asset commit: %w", err)
+	}
+	if err := r.record(ctx, "workspace.saved_with_asset", saved.Id, current, saved); err != nil {
+		return nil, Asset{}, err
+	}
+	return saved, asset, nil
+}
+
+func (r *SQLiteRepository) saveWorkspaceInTx(ctx context.Context, tx *sql.Tx, req *workspacev1.SaveWorkspaceRequest) (*workspacev1.Workspace, *workspacev1.Workspace, error) {
+	if req == nil || req.GetWorkspace() == nil {
+		return nil, nil, &InvalidError{Issues: []*workspacev1.ValidationIssue{{Path: "workspace", Message: "workspace is required"}}}
+	}
+	workspace := cloneWorkspace(req.GetWorkspace())
+	if workspace.Id == "" {
+		return nil, nil, &InvalidError{Issues: []*workspacev1.ValidationIssue{{Path: "workspace.id", Message: "id is required"}}}
+	}
+	if req.GetBaseRevision() <= 0 {
+		return nil, nil, &InvalidError{Issues: []*workspacev1.ValidationIssue{{Path: "base_revision", Message: "base_revision is required"}}}
+	}
+	if err := normalizeAggregate(workspace, true); err != nil {
+		return nil, nil, err
+	}
+	if err := invalidFromIssues(validationIssues(workspace)); err != nil {
+		return nil, nil, err
+	}
 
 	current, err := r.get(ctx, tx, workspace.Id)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if current.GetProvenance() == workspacev1.WorkspaceProvenance_WORKSPACE_PROVENANCE_CURATED {
-		return nil, ErrCurated
+		return nil, nil, ErrCurated
 	}
 	if current.Revision != req.GetBaseRevision() {
-		return nil, &ConflictError{Current: current}
+		return nil, nil, &ConflictError{Current: current}
 	}
 	compositionChanged, err := workspaceCompositionChanged(current, workspace)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if compositionChanged {
 		invalidateWorkspaceCaptures(workspace)
 		if _, err := tx.ExecContext(ctx, `DELETE FROM workspace_state_capture_evidence WHERE workspace_id = ?`, workspace.Id); err != nil {
-			return nil, fmt.Errorf("invalidate workspace capture evidence: %w", err)
+			return nil, nil, fmt.Errorf("invalidate workspace capture evidence: %w", err)
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM workspace_state_capture_attempts WHERE workspace_id = ?`, workspace.Id); err != nil {
-			return nil, fmt.Errorf("invalidate workspace capture attempts: %w", err)
+			return nil, nil, fmt.Errorf("invalidate workspace capture attempts: %w", err)
 		}
 	}
 
@@ -225,7 +393,7 @@ func (r *SQLiteRepository) Save(ctx context.Context, req *workspacev1.SaveWorksp
 
 	provenance, ok := provenanceToSQL(workspace.Provenance)
 	if !ok {
-		return nil, &InvalidError{Issues: []*workspacev1.ValidationIssue{{Path: "provenance", Message: "provenance is not a known value"}}}
+		return nil, nil, &InvalidError{Issues: []*workspacev1.ValidationIssue{{Path: "provenance", Message: "provenance is not a known value"}}}
 	}
 	result, err := tx.ExecContext(ctx, `UPDATE workspaces
 		SET name = ?, summary = ?, provenance = ?, tags_json = ?,
@@ -237,48 +405,42 @@ func (r *SQLiteRepository) Save(ctx context.Context, req *workspacev1.SaveWorksp
 		workspace.Revision, workspace.UpdatedAt, workspace.Id, req.GetBaseRevision())
 	if err != nil {
 		if existing := conflictingBinding(ctx, tx, workspace.BindingScenario, workspace.BindingPage, workspace.Id); existing != "" {
-			return nil, fmt.Errorf("%w: %s", ErrBindingConflict, existing)
+			return nil, nil, fmt.Errorf("%w: %s", ErrBindingConflict, existing)
 		}
-		return nil, fmt.Errorf("save workspace row: %w", err)
+		return nil, nil, fmt.Errorf("save workspace row: %w", err)
 	}
 	affected, err := result.RowsAffected()
 	if err != nil {
-		return nil, fmt.Errorf("save workspace rows affected: %w", err)
+		return nil, nil, fmt.Errorf("save workspace rows affected: %w", err)
 	}
 	if affected == 0 {
 		// The compare-and-set is in SQL, so this only happens when another
 		// writer won between the read above and this update.
 		raced, err := r.get(ctx, tx, workspace.Id)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		return nil, &ConflictError{Current: raced}
+		return nil, nil, &ConflictError{Current: raced}
 	}
 
 	if err := deleteNested(ctx, tx, workspace.Id); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if err := insertNested(ctx, tx, workspace); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	saved, err := r.get(ctx, tx, workspace.Id)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	snapshot, err := marshalWorkspace(saved)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if err := insertRevision(ctx, tx, saved.Id, saved.Revision, snapshot, strings.TrimSpace(req.GetActor()), now); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	if err := tx.Commit(); err != nil {
-		return nil, fmt.Errorf("save workspace commit: %w", err)
-	}
-	if err := r.record(ctx, "workspace.saved", saved.Id, current, saved); err != nil {
-		return nil, err
-	}
-	return saved, nil
+	return current, saved, nil
 }
 
 func conflictingBinding(ctx context.Context, q queryer, scenario, page, exceptID string) string {

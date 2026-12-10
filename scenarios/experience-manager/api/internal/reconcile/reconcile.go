@@ -211,9 +211,9 @@ func reconcileActivePageWithGeometry(loc string, page spec.PageDocument, target 
 			Findings: []spec.Finding{{
 				Code:       spec.CodeBindingsUnjoined,
 				Severity:   spec.SeverityError,
-				Message:    fmt.Sprintf("accessibility capture for %s %q state %q joined zero of %d declared bindings", page.Kind, page.Page.ID, target.StateID, len(activeElements)),
+				Message:    fmt.Sprintf("accessibility capture for %s %q state %q joined zero of %d declared bindings at viewport %q (%d × %d)", page.Kind, page.Page.ID, target.StateID, len(activeElements), target.ViewportID, target.ViewportWidth, target.ViewportHeight),
 				Locations:  []string{loc},
-				Suggestion: "Correct the declared bindings to match the rendered UI; a completed capture with no joined bindings is an authoring defect.",
+				Suggestion: "Check whether the evidence reached the declared workspace state before changing selectors.",
 			}},
 			Evidence: skippedEvidence(page, target, "no declared bindings joined the accessibility tree"),
 		}
@@ -438,9 +438,9 @@ func targetEvidenceRoute(page spec.PageDocument, target CaptureTarget) string {
 	return firstRoute(page.Page.Routes)
 }
 
-func (c Check) persistEvidence(ctx context.Context, scenario, loc string, page spec.PageDocument, target CaptureTarget, snapshot Snapshot, evidence []Evidence) []spec.Finding {
+func (c Check) persistEvidence(ctx context.Context, scenario, loc string, page spec.PageDocument, target CaptureTarget, snapshot Snapshot, evidence []Evidence) ([]spec.Finding, string) {
 	if c.Repository == nil || len(evidence) == 0 {
-		return nil
+		return nil, ""
 	}
 	now := time.Now().UTC()
 	if c.Now != nil {
@@ -452,6 +452,7 @@ func (c Check) persistEvidence(ctx context.Context, scenario, loc string, page s
 		captureRef = fmt.Sprintf("scenario=%s,path=%s", target.Scenario, target.Route)
 	}
 	identity := evidenceIdentityFor(page.SourceHash, snapshot)
+	firstSavedID := ""
 	for _, item := range evidence {
 		item.Scenario = scenario
 		if item.DocumentKind == "" {
@@ -499,10 +500,13 @@ func (c Check) persistEvidence(ctx context.Context, scenario, loc string, page s
 				Message:    fmt.Sprintf("reconciliation evidence could not be persisted for claim %q: %v", item.ClaimID, err),
 				Locations:  []string{loc},
 				Suggestion: "Check the experience-manager SQLite schema and retry the validation run.",
-			}}
+			}}, firstSavedID
+		}
+		if firstSavedID == "" {
+			firstSavedID = item.ID
 		}
 	}
-	return nil
+	return nil, firstSavedID
 }
 
 // withCaptureContext keeps the independent browser context beside the AX

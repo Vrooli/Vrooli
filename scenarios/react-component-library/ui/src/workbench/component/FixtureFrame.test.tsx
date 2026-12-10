@@ -541,6 +541,25 @@ describe("FixtureFrame harness environment", () => {
     expect(params.has("textScale")).toBe(false);
   });
 
+  it("loads a consumer-owned token cascade without the RCL kit", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse("<html></html>", 200)));
+    renderWithProviders(
+      <FixtureFrame
+        assetId="asset-1"
+        storyId="primary"
+        version="1.0.0"
+        title="Specimen"
+        consumer="personal-planner"
+        theme={{ id: "consumer:personal-planner", tokens: {}, resolved: "dark" }}
+      />,
+    );
+    const frame = await screen.findByTestId<HTMLIFrameElement>("fixture-iframe");
+    const params = new URL(frame.src).searchParams;
+    expect(params.get("consumer")).toBe("personal-planner");
+    expect(params.get("kit")).toBe("none");
+    expect(params.get("theme")).toBe("dark");
+  });
+
   it("adds no environment parameters when none is given", async () => {
     const params = await frameParams();
     expect(params.has("dir")).toBe(false);

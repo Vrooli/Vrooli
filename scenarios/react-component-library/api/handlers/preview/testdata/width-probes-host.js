@@ -26,6 +26,7 @@ for (const name of ["spills", "squeezes", "adapts", "fixedPanel", "narrow", "sil
     probeCalls: probeCalls.count,
     framesLeft: document.querySelectorAll("[data-rcl-width-probe]").length,
     readings: readings.map((reading) => ({
+      reading: reading.reading,
       width: reading.environment.width,
       environment: reading.environment,
       subjectWidth: reading.subject.width,

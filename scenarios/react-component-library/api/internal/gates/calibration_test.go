@@ -61,6 +61,20 @@ func TestBlockingStaticCalibrationFixturesDiscriminate(t *testing.T) {
 	}
 }
 
+func TestGraphReconciledCalibrationDiscriminatesInsideRootedOverlay(t *testing.T) {
+	root, err := filepath.Abs("../../../../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	report, err := Calibrate(root, "graph-reconciled", ValidateGraphReconciled)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.NonDiscriminating || len(report.Results) != 1 || report.Results[0].Status != "failed" || report.Results[0].ObservedFailureCode != "catalog.graph_reconciled" {
+		t.Fatalf("graph reconciliation calibration did not detect the planted asset: %+v", report)
+	}
+}
+
 func TestCalibrationQuarantinesAlwaysPassingRunner(t *testing.T) {
 	root, err := filepath.Abs("../../../../..")
 	if err != nil {

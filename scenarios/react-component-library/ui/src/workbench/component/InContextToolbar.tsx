@@ -22,6 +22,9 @@ export function InContextToolbar({
   status,
   onReload,
   environment,
+  consumer,
+  onConsumerApply,
+  onConsumerChange,
 }: {
   device: Device;
   onDeviceChange: (device: Device) => void;
@@ -35,6 +38,9 @@ export function InContextToolbar({
   status: FixtureStatus;
   onReload: () => void;
   environment: PreviewEnvironmentState;
+  consumer: string;
+  onConsumerApply: () => void;
+  onConsumerChange: (consumer: string) => void;
 }) {
   const { t } = useTranslation();
   return (
@@ -67,6 +73,30 @@ export function InContextToolbar({
           </option>
         ))}
       </Select>
+      <form
+        className="ic-consumer-control"
+        onSubmit={(event) => {
+          event.preventDefault();
+          onConsumerApply();
+        }}
+      >
+        <label htmlFor="ic-consumer-scenario">
+          {t("workbench.component.consumerContext", { defaultValue: "Component consumer" })}
+        </label>
+        <input
+          id="ic-consumer-scenario"
+          aria-label={t("workbench.component.consumerScenario", { defaultValue: "Consumer scenario ID" })}
+          className="ic-consumer-input"
+          value={consumer}
+          onChange={(event) => onConsumerChange(event.target.value)}
+          placeholder="scenario-id"
+          autoComplete="off"
+          spellCheck={false}
+        />
+        <button type="submit" className="ic-consumer-apply">
+          {t("workbench.component.consumerApply", { defaultValue: "Apply" })}
+        </button>
+      </form>
       <div
         className="ic-tools"
         role="group"
@@ -114,6 +144,9 @@ export function InContextToolbar({
         {status === "loading"
           ? t("workbench.component.harnessConnecting", { defaultValue: "Connecting…" })
           : t("workbench.component.liveHarness", { defaultValue: "Live harness" })}
+      </Chip>
+      <Chip tone="amber">
+        {t("workbench.component.simulatedFrameChrome", { defaultValue: "Simulated frame chrome" })}
       </Chip>
       <button
         type="button"

@@ -223,9 +223,6 @@ func (s *service) Preflight(ctx context.Context, in PreflightInput) (PreflightRe
 	if version == "" {
 		version = firstNonEmpty(root.LatestVersion, root.Version)
 	}
-	if err := s.ensureVersionMaterialized(ctx, componentID, version); err != nil {
-		return PreflightResult{}, err
-	}
 	v, err := s.library.GetVersion(ctx, componentID, version)
 	if err != nil {
 		return PreflightResult{}, err
@@ -234,15 +231,11 @@ func (s *service) Preflight(ctx context.Context, in PreflightInput) (PreflightRe
 	if err != nil {
 		return PreflightResult{}, err
 	}
-	tokens, err := s.resolveTokenVerdict(ctx, closure, scenario)
-	if err != nil {
-		return PreflightResult{}, err
-	}
 	readiness, err := s.adoptionVerdict(ctx, root, v, closure, scenario)
 	if err != nil {
 		return PreflightResult{}, err
 	}
-	result := PreflightResult{ComponentID: componentID, CatalogAssetID: root.CatalogID, CatalogLatestVersion: root.LatestVersion, Scenario: scenario, Version: version, Verdict: readiness, Tokens: tokens, Dependency: readiness.Dependency, StyleFit: readiness.StyleFit, I18n: readiness.I18n, Selectors: readiness.Selectors, Blocking: readiness.Blocking()}
+	result := PreflightResult{ComponentID: componentID, CatalogAssetID: root.CatalogID, CatalogLatestVersion: root.LatestVersion, Scenario: scenario, Version: version, Verdict: readiness, Tokens: readiness.Tokens, Dependency: readiness.Dependency, StyleFit: readiness.StyleFit, I18n: readiness.I18n, Selectors: readiness.Selectors, Blocking: readiness.Blocking()}
 	return result, nil
 }
 

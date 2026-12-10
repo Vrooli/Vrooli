@@ -122,9 +122,11 @@ Two more readings come from the same page visit as the natural one:
   (`currentColor` resolved), the words in `<text>`, a `<use>` followed to the symbol it draws
   (ids renumbered by first appearance), and an image's source. Class, `data-*`, `aria-*`, ids and
   `<title>` are not drawn and are not part of it.
-- **One verdict per reading.** Every persisted `rcl-fixture-checks/v1` reading (natural, width and
-  stress) carries a top-level `verdict`, stamped by Go (`FixtureChecks.Rollup()`) when the reading
-  is decoded; whatever a harness states there is discarded. It is the worst of the checks: any
+- **One explicit kind and verdict per reading.** Every `rcl-fixture-checks/v2` payload names its
+  `reading` (`natural`, `width`, `stress`, `squeeze` or `alias`); a width reading also states its
+  width, and an alias reading states its alias in `environment`. Persisted readings carry a
+  top-level `verdict`, stamped by Go (`FixtureChecks.Rollup()`) when the reading is decoded;
+  whatever a harness states there is discarded. It is the worst of the checks: any
   `fail` is `fail`, else any `warn` is `warn`, else any `unmeasured` is `unmeasured` (a missing
   check is never passed over), else any `pass` is `pass`, else (all `na`) `na`. A reading stored
   before the field existed has none, and a reader shows that as not known, never guessing from the
@@ -566,13 +568,15 @@ fill token, and the same route clears it: switch it to the text token, which rea
 
 ## Fixture checks
 
-Status: **design intent; the evidence-model effort is implementing it.** The register
-records what has landed.
+Status: **implemented.** The preview harness emits `rcl-fixture-checks/v2`; live UI messages and
+persisted component-test reports use the same strict contract. Each payload states its reading
+kind explicitly. The UI keeps legacy v1 payloads unmeasured until their source is rerun; it does
+not infer a reading kind from environment flags.
 
 Every fixture is visually checked on every component test run, not only the one a
 reviewer selects. The preview harness computes the measurements and persists them as
-data contract `rcl-fixture-checks/v1`: the rendered subject box and typography plus
-one verdict per check (`render`, `size`, `touch`, `contrast`, `clip`, `contain`). The
+data contract `rcl-fixture-checks/v2`: an explicit reading kind, the rendered subject box and
+typography plus one verdict per check (`render`, `size`, `touch`, `contrast`, `clip`, `contain`). The
 harness owns the rules and thresholds; no other layer re-derives them. The same
 vocabulary applies to every check at every scope:
 

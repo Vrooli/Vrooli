@@ -13,7 +13,7 @@
     "kind": "component",
     "surface": "raised",
     "domain": "forms",
-    "description": "The single-selection field with native-like semantics, keyboard navigation, option groups, descriptions, async option loading, and responsive popover or sheet presentation.",
+    "description": "A token-styled native single-selection field with browser-owned keyboard, form, and mobile picker behavior.",
     "targets": [
       "react-vite"
     ],
@@ -27,34 +27,8 @@
   "dependencies": {
     "requires": [
       {
-        "asset": "foundations.tokens",
-        "reason": "Sizing, spacing, and radius resolve to declared ramps rather than literals."
-      },
-      {
-        "asset": "foundations.visual-recipes",
-        "reason": "Variant styling is declared as an enumerable recipe so the implementation is checkable against the catalog."
-      },
-      {
-        "asset": "hooks.use-controllable-state",
-        "reason": "Controlled and uncontrolled operation share one contract and one event shape."
-      },
-      {
-        "asset": "hooks.use-roving-focus",
-        "reason": "Composite widgets expose a single tab stop with arrow-key movement."
-      },
-      {
-        "asset": "hooks.use-typeahead",
-        "reason": "Type-to-select uses normalized localized labels."
-      },
-      {
-        "asset": "foundations.class-merge",
-        "reason": "All class composition uses the shared Tailwind conflict resolver."
-      }
-    ],
-    "suggests": [
-      {
-        "asset": "overlays.popover",
-        "reason": "Desktop presentation needs an anchored surface; a native-select fallback does not."
+        "asset": "foundations.style-sheet",
+        "reason": "The token-owned field styles are registered through the shared stylesheet foundation."
       }
     ]
   },
@@ -68,14 +42,15 @@
     "ramp-conformance",
     "text-scale-resilience",
     "input-preservation",
-    "responsive-transformation",
     "focus-order"
   ],
   "requiredStates": [
-    "default",
-    "loading",
+    "disabled",
     "empty",
-    "validation-error",
-    "request-error"
-  ]
+    "error"
+  ],
+  "api": {
+    "levels": ["convenience"],
+    "variants": { "variant": ["field", "compact"] }
+  }
 }

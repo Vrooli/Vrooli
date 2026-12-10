@@ -40,6 +40,21 @@ func (h *Handler) CreateWorkspaceAsset(ctx context.Context, req *connect.Request
 	return connect.NewResponse(&workspacev1.CreateWorkspaceAssetResponse{Asset: workspaceAssetMessage(asset)}), nil
 }
 
+func (h *Handler) SetWorkspaceAssetRights(ctx context.Context, req *connect.Request[workspacev1.SetWorkspaceAssetRightsRequest]) (*connect.Response[workspacev1.SetWorkspaceAssetRightsResponse], error) {
+	msg := req.Msg
+	if err := requireID(msg.GetWorkspaceId()); err != nil {
+		return nil, err
+	}
+	if err := requireID(msg.GetAssetId()); err != nil {
+		return nil, err
+	}
+	asset, err := h.repository.SetWorkspaceAssetRights(ctx, msg.GetWorkspaceId(), msg.GetAssetId(), msg.GetBaseRevision(), msg.GetActor(), msg.GetRights())
+	if err != nil {
+		return nil, h.mapError("set workspace asset rights", err)
+	}
+	return connect.NewResponse(&workspacev1.SetWorkspaceAssetRightsResponse{Asset: workspaceAssetMessage(asset)}), nil
+}
+
 func (h *Handler) DeleteWorkspaceAsset(ctx context.Context, req *connect.Request[workspacev1.DeleteWorkspaceAssetRequest]) (*connect.Response[workspacev1.DeleteWorkspaceAssetResponse], error) {
 	msg := req.Msg
 	if err := requireID(msg.GetWorkspaceId()); err != nil {
@@ -63,5 +78,5 @@ func workspaceAssetMessages(assets []workspaces.Asset) []*workspacev1.WorkspaceA
 }
 
 func workspaceAssetMessage(asset workspaces.Asset) *workspacev1.WorkspaceAsset {
-	return &workspacev1.WorkspaceAsset{Id: asset.ID, WorkspaceId: asset.WorkspaceID, Name: asset.Name, Mime: asset.Mime, Bytes: asset.Bytes, Width: int32(asset.Width), Height: int32(asset.Height), Fidelity: asset.Fidelity, AddedAt: asset.AddedAt, Url: asset.URL}
+	return &workspacev1.WorkspaceAsset{Id: asset.ID, WorkspaceId: asset.WorkspaceID, Name: asset.Name, Mime: asset.Mime, Bytes: asset.Bytes, Width: int32(asset.Width), Height: int32(asset.Height), Fidelity: asset.Fidelity, AddedAt: asset.AddedAt, Url: asset.URL, Rights: asset.Rights, Sha256: asset.SHA256, RightsRevision: asset.RightsRevision}
 }

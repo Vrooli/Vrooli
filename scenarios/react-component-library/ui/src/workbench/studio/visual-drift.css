@@ -9,16 +9,50 @@
   color: var(--wb-text);
 }
 
+.workspace-drift-summary {
+  display: flex;
+  min-height: 22px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.workspace-drift-summary::-webkit-details-marker {
+  display: none;
+}
+
+.workspace-drift-summary::after {
+  content: "⌄";
+  color: var(--wb-muted);
+  font: 14px/1 var(--wb-sans);
+  transition: transform 140ms ease;
+}
+
+.workspace-drift[open] > .workspace-drift-summary::after {
+  transform: rotate(180deg);
+}
+
+.workspace-drift-summary:focus-visible {
+  outline: 2px solid var(--wb-focus, var(--wb-accent));
+  outline-offset: 2px;
+}
+
+.workspace-drift-summary h2 {
+  margin: 0;
+  font: 600 13px/1.3 var(--wb-sans);
+}
+
+.workspace-drift-content {
+  padding-top: 4px;
+}
+
 .workspace-drift-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-}
-
-.workspace-drift-heading h2 {
-  margin: 0;
-  font: 600 13px/1.3 var(--wb-sans);
 }
 
 .workspace-drift-heading p,
@@ -59,14 +93,57 @@
   border-radius: 7px;
 }
 
-.workspace-drift-source h3 { margin: 0 0 4px; font: 600 11px/1.3 var(--wb-sans); }
-.workspace-drift-source p, .workspace-drift-source small { color: var(--wb-muted); font: 10px/1.4 var(--wb-sans); }
-.workspace-drift-source-action, .workspace-drift-candidate { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-top: 7px; }
-.workspace-drift-candidate { padding-top: 7px; border-top: 1px solid var(--wb-line); }
-.workspace-drift-candidate img { width: 52px; height: 42px; object-fit: contain; border: 1px solid var(--wb-line); }
-.workspace-drift-source-action label, .workspace-drift-candidate label { display: grid; gap: 3px; color: var(--wb-muted); font: 10px/1.2 var(--wb-mono); }
-.workspace-drift-candidate input, .workspace-drift-source select { min-height: 27px; border: 1px solid var(--wb-line); border-radius: 5px; background: var(--wb-surface, var(--wb-panel)); color: var(--wb-text); }
-.workspace-drift-candidate button, .workspace-drift-source-action button { min-height: 27px; border: 1px solid var(--wb-line); border-radius: 5px; background: var(--wb-surface, var(--wb-panel)); color: var(--wb-text); cursor: pointer; }
+.workspace-drift-source h3 {
+  margin: 0 0 4px;
+  font: 600 11px/1.3 var(--wb-sans);
+}
+.workspace-drift-source p,
+.workspace-drift-source small {
+  color: var(--wb-muted);
+  font: 10px/1.4 var(--wb-sans);
+}
+.workspace-drift-source-action,
+.workspace-drift-candidate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  margin-top: 7px;
+}
+.workspace-drift-candidate {
+  padding-top: 7px;
+  border-top: 1px solid var(--wb-line);
+}
+.workspace-drift-candidate img {
+  width: 52px;
+  height: 42px;
+  object-fit: contain;
+  border: 1px solid var(--wb-line);
+}
+.workspace-drift-source-action label,
+.workspace-drift-candidate label {
+  display: grid;
+  gap: 3px;
+  color: var(--wb-muted);
+  font: 10px/1.2 var(--wb-mono);
+}
+.workspace-drift-candidate input,
+.workspace-drift-source select {
+  min-height: 27px;
+  border: 1px solid var(--wb-line);
+  border-radius: 5px;
+  background: var(--wb-surface, var(--wb-panel));
+  color: var(--wb-text);
+}
+.workspace-drift-candidate button,
+.workspace-drift-source-action button {
+  min-height: 27px;
+  border: 1px solid var(--wb-line);
+  border-radius: 5px;
+  background: var(--wb-surface, var(--wb-panel));
+  color: var(--wb-text);
+  cursor: pointer;
+}
 
 .workspace-drift-selectors label {
   display: grid;

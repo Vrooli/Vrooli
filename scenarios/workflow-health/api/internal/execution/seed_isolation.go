@@ -81,11 +81,14 @@ func (s *SeedIsolation) AcquireSeed(ctx context.Context, scenario, targetDir, re
 			break
 		}
 		if ctx.Err() != nil || (connect.CodeOf(err) != connect.CodeUnavailable && connect.CodeOf(err) != connect.CodeDeadlineExceeded) {
-			return nil, errors.New("Test Genie seed apply failed")
+			return nil, fmt.Errorf("Test Genie seed apply failed: %w", err)
 		}
 	}
-	if err != nil || response == nil || response.Msg == nil {
-		return nil, errors.New("Test Genie seed apply did not return a session")
+	if err != nil {
+		return nil, fmt.Errorf("Test Genie seed apply did not return a session after retries: %w", err)
+	}
+	if response == nil || response.Msg == nil {
+		return nil, errors.New("Test Genie seed apply returned an empty response")
 	}
 	msg := response.Msg
 	evidence := msg.GetEvidence()
@@ -98,7 +101,7 @@ func (s *SeedIsolation) AcquireSeed(ctx context.Context, scenario, targetDir, re
 			}
 			cancel()
 		}
-		return nil, errors.New("Test Genie did not prove a healthy paired seed lease")
+		return nil, fmt.Errorf("Test Genie did not prove a healthy paired seed lease: %s", seedEvidenceFailure(msg.GetSessionToken(), evidence, scenario, "", seedspb.SeedState_SEED_STATE_ACTIVE))
 	}
 	interval := s.HeartbeatInterval
 	if interval <= 0 {
@@ -108,6 +111,17 @@ func (s *SeedIsolation) AcquireSeed(ctx context.Context, scenario, targetDir, re
 	lease := &seedLease{owner: s, scenario: scenario, token: msg.GetSessionToken(), leaseID: evidence.GetLeaseId(), params: msg.GetInitialParams().AsMap(), cancel: cancel, stopped: make(chan struct{}), failed: make(chan struct{})}
 	go lease.monitor(monitorCtx, interval)
 	return lease, nil
+}
+
+func seedEvidenceFailure(token string, e *seedspb.SeedEvidence, scenario, leaseID string, state seedspb.SeedState) string {
+	if e == nil {
+		return fmt.Sprintf("session_token_present=%t evidence_present=false", token != "")
+	}
+	return fmt.Sprintf(
+		"session_token_present=%t scenario_match=%t lease_id_present=%t lease_id_match=%t paired_storage_installed=%t state_match=%t heartbeat_error_present=%t cleanup_error_present=%t",
+		token != "", e.GetScenario() == scenario, e.GetLeaseId() != "", leaseID == "" || e.GetLeaseId() == leaseID,
+		e.GetPairedStorageInstalled(), e.GetState() == state, e.GetHeartbeatError() != "", e.GetCleanupError() != "",
+	)
 }
 
 func validSeedEvidence(e *seedspb.SeedEvidence, scenario, leaseID string, state seedspb.SeedState) bool {

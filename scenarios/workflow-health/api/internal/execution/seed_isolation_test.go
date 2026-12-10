@@ -28,6 +28,7 @@ type seedOwnerFixture struct {
 	clears            int
 	failHealth        bool
 	loseApplyResponse bool
+	applyError        error
 }
 
 var _ seedsconnect.SeedServiceHandler = (*seedOwnerFixture)(nil)
@@ -35,10 +36,34 @@ var _ seedsconnect.SeedServiceHandler = (*seedOwnerFixture)(nil)
 func (f *seedOwnerFixture) evidence(state seedspb.SeedState) *seedspb.SeedEvidence {
 	return &seedspb.SeedEvidence{Scenario: "sample", LeaseId: "owner-lease", State: state, PairedStorageInstalled: true}
 }
+
+func TestSeedEvidenceFailureIdentifiesFailedPredicatesWithoutExposingLeaseSecrets(t *testing.T) {
+	got := seedEvidenceFailure("private-token", &seedspb.SeedEvidence{
+		Scenario: "wrong-scenario", LeaseId: "", State: seedspb.SeedState_SEED_STATE_FAILED,
+		PairedStorageInstalled: false, HeartbeatError: "heartbeat failed", CleanupError: "cleanup failed",
+	}, "sample", "expected-lease", seedspb.SeedState_SEED_STATE_ACTIVE)
+	for _, expected := range []string{
+		"session_token_present=true", "scenario_match=false", "lease_id_present=false", "lease_id_match=false",
+		"paired_storage_installed=false", "state_match=false", "heartbeat_error_present=true", "cleanup_error_present=true",
+	} {
+		require.Contains(t, got, expected)
+	}
+	require.NotContains(t, got, "private-token")
+	require.NotContains(t, got, "heartbeat failed")
+	require.NotContains(t, got, "cleanup failed")
+}
+
+func TestSeedEvidenceFailureReportsMissingEvidence(t *testing.T) {
+	require.Equal(t, "session_token_present=false evidence_present=false", seedEvidenceFailure("", nil, "sample", "", seedspb.SeedState_SEED_STATE_ACTIVE))
+}
+
 func (f *seedOwnerFixture) ApplySeed(_ context.Context, r *connect.Request[seedspb.ApplySeedRequest]) (*connect.Response[seedspb.ApplySeedResponse], error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.applyKeys = append(f.applyKeys, r.Msg.GetRequestId())
+	if f.applyError != nil {
+		return nil, f.applyError
+	}
 	if f.loseApplyResponse && len(f.applyKeys) == 1 {
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("lost response"))
 	}
@@ -98,6 +123,18 @@ func TestSeedOwnerLeaseKeepsInputsCountersAndOneClearAfterCallerCancellation(t *
 	require.Equal(t, []string{"request-identity", "request-identity"}, f.applyKeys)
 	require.Equal(t, 1, f.clears)
 }
+
+func TestSeedOwnerRetriesPreserveFinalUnavailableCause(t *testing.T) {
+	fixture := &seedOwnerFixture{applyError: connect.NewError(connect.CodeUnavailable, errors.New("seed journal unavailable"))}
+	owner := newSeedOwner(t, fixture)
+	_, err := owner.AcquireSeed(t.Context(), "sample", t.TempDir(), "diagnostic-request")
+	require.ErrorContains(t, err, "Test Genie seed apply did not return a session after retries")
+	require.ErrorContains(t, err, "seed journal unavailable")
+	fixture.mu.Lock()
+	defer fixture.mu.Unlock()
+	require.Equal(t, []string{"diagnostic-request", "diagnostic-request"}, fixture.applyKeys)
+}
+
 func TestSeedOwnerLossCancelsLeaseHealthWithoutSuccessFallback(t *testing.T) {
 	f := &seedOwnerFixture{}
 	owner := newSeedOwner(t, f)

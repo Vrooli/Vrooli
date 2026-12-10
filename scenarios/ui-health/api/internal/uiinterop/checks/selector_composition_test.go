@@ -16,7 +16,7 @@ func TestSelectorCompositionUsesDeclaredPaths(t *testing.T) {
 	files := map[string]string{
 		"ui/package.json":                `{"dependencies":{"@vrooli/react-component-library":"file:library"}}`,
 		"ui/manifest.json":               `{"files":{"selectorRegistry":{"path":"ui/app/selectors.ts"},"librarySelectors":{"path":"ui/generated/selectors.ts"},"appEntry":{"path":"ui/app/main.tsx"}}}`,
-		"ui/app/main.tsx":                "LibraryStringsProvider i18n.t",
+		"ui/app/main.tsx":                "<LibraryStringsProvider translate={(key, fallback) => strings.translate(key, fallback)}>",
 		"ui/generated/selectors.ts":      "export const librarySelectors = { account: { status: 'account-status' } };",
 		"ui/app/selectors.ts":            "createSelectorRegistry(literalSelectors, dynamicSelectorDefinitions, librarySelectors)",
 		"ui/app/selectors.manifest.json": `{"selectors":{"library.account.status":{"testId":"account-status","selector":"[data-testid=\"account-status\"]"}}}`,
@@ -35,6 +35,15 @@ func TestSelectorCompositionUsesDeclaredPaths(t *testing.T) {
 	if !result.Passed {
 		t.Fatalf("%+v", result)
 	}
+	os.WriteFile(filepath.Join(root, "ui/app/main.tsx"), []byte("<LibraryStringsProvider>"), 0o644)
+	if checkComponentAdoptionContracts(uiinterop.CheckContext{ScenarioRoot: root}).Passed {
+		t.Fatal("provider without a translator passed")
+	}
+	os.WriteFile(filepath.Join(root, "ui/app/main.tsx"), []byte("<LibraryStringsProvider>\n<Other translate={fallback} />"), 0o644)
+	if checkComponentAdoptionContracts(uiinterop.CheckContext{ScenarioRoot: root}).Passed {
+		t.Fatal("unrelated translator passed")
+	}
+	os.WriteFile(filepath.Join(root, "ui/app/main.tsx"), []byte(files["ui/app/main.tsx"]), 0o644)
 	os.WriteFile(filepath.Join(root, "ui/app/selectors.ts"), []byte("import { librarySelectors } from '../generated/selectors'; createSelectorRegistry(literalSelectors, dynamicSelectorDefinitions);"), 0o644)
 	if checkComponentAdoptionContracts(uiinterop.CheckContext{ScenarioRoot: root}).Passed {
 		t.Fatal("uncomposed library import passed")

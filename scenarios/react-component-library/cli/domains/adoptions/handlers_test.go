@@ -18,6 +18,7 @@ import (
 	adoptionsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/adoptions"
 	adoptionsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/adoptions/adoptions_v1connect"
 
+	"github.com/vrooli/api-core/uimanifest"
 	"github.com/vrooli/cli-core/cliapp"
 	cliapptest "github.com/vrooli/cli-core/cliapptest"
 
@@ -33,20 +34,13 @@ func TestLinkedImportPresentRecognizesPackageAdoption(t *testing.T) {
 	require.False(t, linkedImportPresent(root, "./Dialog/1.3.7"))
 }
 
-func TestResolveDurableFilesUsesTemplateAndScenarioOverrides(t *testing.T) {
-	root := t.TempDir()
-	scenario := "sample"
-	write := func(path, body string) {
-		t.Helper()
-		full := filepath.Join(root, filepath.FromSlash(path))
-		require.NoError(t, os.MkdirAll(filepath.Dir(full), 0o755))
-		require.NoError(t, os.WriteFile(full, []byte(body), 0o600))
-	}
-	write("scenarios/sample/.vrooli/service.json", `{"generation":{"template":{"id":"react-vite"}}}`)
-	write("templates/scenarios/react-vite/ui/manifest.json", `{"files":{"designTokens":{"path":"src/theme/{locale}/tokens.css"},"appEntry":{"path":"src/main.tsx"},"unknown":{"path":"ignored"}}}`)
-	write("scenarios/sample/.vrooli/ui-manifest.json", `{"files":{"designTokens":{"path":"src/theme/fr/tokens.css"},"selectorRegistry":{"path":"src/selectors.ts"}}}`)
-
-	got := resolveDurableFiles(root, scenario)
+func TestResolveDurableFilesUsesCanonicalManifestFiles(t *testing.T) {
+	manifest := uimanifest.Manifest{Files: map[string]uimanifest.FileDeclaration{
+		"designTokens":     {Path: "src/theme/{locale}/tokens.css", DefaultLocale: "fr"},
+		"appEntry":         {Path: "src/main.tsx"},
+		"selectorRegistry": {Path: "src/selectors.ts"},
+	}}
+	got := resolveDurableFiles(manifest)
 	require.Equal(t, "src/theme/fr/tokens.css", got["designTokens"])
 	require.Equal(t, "src/main.tsx", got["appEntry"])
 	require.Equal(t, "ui/src/consts/selectors.library.ts", got["librarySelectors"])
@@ -54,20 +48,42 @@ func TestResolveDurableFilesUsesTemplateAndScenarioOverrides(t *testing.T) {
 	require.NotContains(t, got, "unknown")
 }
 
-func TestResolveDurableFilesFallsBackOnMissingOrInvalidMetadata(t *testing.T) {
+func TestResolveDurableFilesFallsBackWhenManifestOmitsDeclaration(t *testing.T) {
 	want := map[string]string{"designTokens": "ui/src/design-tokens.css", "librarySelectors": "ui/src/consts/selectors.library.ts", "selectorRegistry": "ui/src/consts/selectors.ts", "appEntry": "ui/src/main.tsx"}
-	for _, setup := range []func(*testing.T, string){
-		func(*testing.T, string) {},
-		func(t *testing.T, root string) {
-			path := filepath.Join(root, "scenarios/sample/.vrooli/service.json")
-			require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
-			require.NoError(t, os.WriteFile(path, []byte("{"), 0o600))
-		},
-	} {
-		root := t.TempDir()
-		setup(t, root)
-		require.Equal(t, want, resolveDurableFiles(root, "sample"))
-	}
+	require.Equal(t, want, resolveDurableFiles(uimanifest.Manifest{}))
+}
+
+func TestShellEvidenceRequiresMatchingAdoptionAndDeclaredEntryImport(t *testing.T) {
+	shell := shellDeclaration{Asset: "AppShell", Entry: "ui/src/WorkbenchShell.tsx", Export: "WorkbenchShell"}
+	require.True(t, adoptionMatchesShell("./AppShell/2.1.0", shell))
+	require.False(t, adoptionMatchesShell("./Button/1.0.0", shell))
+	require.False(t, adoptionMatchesShell("./AppShellish/1.0.0", shell))
+
+	scenarioRoot := t.TempDir()
+	entry := filepath.Join(scenarioRoot, filepath.FromSlash(shell.Entry))
+	require.NoError(t, os.MkdirAll(filepath.Dir(entry), 0o755))
+	require.NoError(t, os.WriteFile(entry, []byte(`import { AppShell as LibraryAppShell } from "@vrooli/react-component-library/AppShell/2.1.0";
+export function WorkbenchShell() { return <LibraryAppShell />; }`), 0o600))
+	require.Equal(t, []string{"AppShell/2.1.0"}, shellImportSubpaths(entry, shell))
+	require.NoError(t, os.WriteFile(entry, []byte(`import { Button } from "@vrooli/react-component-library/Button/1.0.0";
+export function WorkbenchShell() { return <Button />; }`), 0o600))
+	require.Empty(t, shellImportSubpaths(entry, shell))
+	require.NoError(t, os.WriteFile(entry, []byte(`// import { AppShell } from "@vrooli/react-component-library/AppShell/2.1.0";
+// export function WorkbenchShell() {}
+export function WorkbenchShell() { return null; }`), 0o600))
+	require.Empty(t, shellImportSubpaths(entry, shell))
+	require.NoError(t, os.WriteFile(entry, []byte(`import { AppShell } from "@vrooli/react-component-library/AppShell/2.1.0";
+export function OtherShell() { return <AppShell />; }`), 0o600))
+	require.Empty(t, shellImportSubpaths(entry, shell))
+	require.Equal(t, "entry_import_unverified", shellEvidenceStatus(scenarioRoot, shell, []string{"./AppShell/2.1.0"}))
+	require.NoError(t, os.WriteFile(entry, []byte(`import { AppShell as LibraryAppShell } from "@vrooli/react-component-library/AppShell/2.1.0";
+export function WorkbenchShell() { return <LibraryAppShell />; }`), 0o600))
+	require.Equal(t, "adoption_record_missing", shellEvidenceStatus(scenarioRoot, shell, []string{"./Button/1.0.0"}))
+	require.Equal(t, "adoption_subpath_mismatch", shellEvidenceStatus(scenarioRoot, shell, []string{"./AppShell/2.2.0"}))
+	require.Equal(t, "verified", shellEvidenceStatus(scenarioRoot, shell, []string{"./AppShell/2.1.0"}))
+	unsafe := shell
+	unsafe.Entry = "../outside.tsx"
+	require.Equal(t, "invalid_entry_path", shellEvidenceStatus(scenarioRoot, unsafe, []string{"./AppShell/2.1.0"}))
 }
 
 func TestStringsProviderWiredRequiresProviderMarker(t *testing.T) {

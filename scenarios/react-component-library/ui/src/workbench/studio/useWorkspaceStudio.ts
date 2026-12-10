@@ -5,17 +5,14 @@ import {
   workspaceAssetUrl,
   type Workspace,
   type WorkspaceAsset,
+  type WorkspaceAssetRights,
   type WorkspaceAssetFidelity,
   type WorkspaceDisplay,
   type WorkspacePage,
   type WorkspaceState,
 } from "../../api/workspaces";
 import type { DesignDevice, DesignDocument, DesignFrame, DesignOptions } from "../design-types";
-import {
-  emptyStack,
-  pushCommand,
-  type CommandStack,
-} from "../studio/history";
+import { emptyStack, pushCommand, type CommandStack } from "../studio/history";
 import { useWorkspaceAssets } from "./useWorkspaceAssets";
 import type { TemplateNode, TemplatePalette } from "../templates/spec";
 import { activeStateOf, editableSpec, pageDocument, writeStateSpec } from "../workspaces/spec";
@@ -56,6 +53,12 @@ export interface WorkspaceStudioApi {
   assetUrl: (asset: { url: string }) => string;
   importAsset: (file: File, fidelity?: WorkspaceAssetFidelity) => Promise<void>;
   removeAsset: (assetId: string) => Promise<void>;
+  setAssetRights: (
+    assetWorkspaceId: string,
+    assetId: string,
+    baseRevision: number,
+    rights: WorkspaceAssetRights,
+  ) => Promise<WorkspaceAsset>;
   reloadAssets: () => Promise<void>;
   /** Apply a validated proposal as one undoable command. */
   applyProposal: (proposal: StudioProposal) => ProposalApplication;
@@ -108,7 +111,7 @@ export function useWorkspaceStudio(workspaceId: string): WorkspaceStudioApi {
   const [displayId, setDisplayId] = useState("");
   const [stateByDisplay, setStateByDisplay] = useState<Record<string, string>>({});
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const { assets, assetsLoading, assetError, importAsset, removeAsset, reloadAssets } =
+  const { assets, assetsLoading, assetError, importAsset, removeAsset, reloadAssets, setRights } =
     useWorkspaceAssets(workspaceId);
 
   const workspaceRef = useRef<Workspace | null>(null);
@@ -316,6 +319,7 @@ export function useWorkspaceStudio(workspaceId: string): WorkspaceStudioApi {
     assetUrl: workspaceAssetUrl,
     importAsset,
     removeAsset,
+    setAssetRights: setRights,
     reloadAssets,
     applyProposal,
     selectPage,

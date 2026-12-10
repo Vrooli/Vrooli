@@ -32,7 +32,7 @@ func pruneLibraryOverlay(root string) error {
 	return nil
 }
 
-func linkScenarioOverlay(root, tmp string) error {
+func linkScenarioOverlay(root, tmp string, rootedCatalogReads bool) error {
 	overlayRoot, err := os.OpenRoot(tmp)
 	if err != nil {
 		return err
@@ -98,7 +98,21 @@ func linkScenarioOverlay(root, tmp string) error {
 		return err
 	}
 	for _, entry := range entries {
-		if err := overlaySymlink(overlayRoot, filepath.Join(realScenario, "catalog", "assets", entry.Name()), filepath.Join(assetsRoot, entry.Name())); err != nil {
+		source := filepath.Join(realScenario, "catalog", "assets", entry.Name())
+		dest := filepath.Join(assetsRoot, entry.Name())
+		// Graph reconciliation opens discovered catalog files through an
+		// os.Root anchored at catalog/. Symlinked category directories escape
+		// that root and turn its calibration into a runner error. Only that gate
+		// needs an in-overlay catalog copy; other fixture runners keep the
+		// cheaper read-only links.
+		if rootedCatalogReads && entry.IsDir() {
+			err = copyDirectoryFiles(source, dest)
+		} else if rootedCatalogReads {
+			err = copyFile(source, dest)
+		} else {
+			err = overlaySymlink(overlayRoot, source, dest)
+		}
+		if err != nil {
 			return err
 		}
 	}

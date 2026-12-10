@@ -45,6 +45,9 @@ var ErrCurated = errors.New("curated workspace is immutable; fork it to edit")
 // ErrSourceBaselineAsset protects bytes still referenced by source drift evidence.
 var ErrSourceBaselineAsset = errors.New("asset is referenced by a source baseline")
 
+// ErrAssetRightsConflict reports a stale base revision in a rights update.
+var ErrAssetRightsConflict = errors.New("asset rights revision conflict")
+
 // ConflictError carries the stored aggregate so a client can rebase against
 // exactly the revision another writer won with. It unwraps to ErrConflict.
 type ConflictError struct {
@@ -98,19 +101,23 @@ type Repository interface {
 	List(ctx context.Context, provenance workspacev1.WorkspaceProvenance, query string, limit int32) ([]*workspacev1.WorkspaceSummary, error)
 	Get(ctx context.Context, id string) (*workspacev1.Workspace, error)
 	Create(ctx context.Context, req *workspacev1.CreateWorkspaceRequest) (*workspacev1.Workspace, error)
+	CreateWithAsset(ctx context.Context, req *workspacev1.CreateWorkspaceWithAssetRequest) (*workspacev1.Workspace, Asset, error)
 	Save(ctx context.Context, req *workspacev1.SaveWorkspaceRequest) (*workspacev1.Workspace, error)
+	SaveWithAsset(ctx context.Context, req *workspacev1.SaveWorkspaceWithAssetRequest) (*workspacev1.Workspace, Asset, error)
 	Delete(ctx context.Context, id string) error
 	Fork(ctx context.Context, id, name string) (*workspacev1.Workspace, error)
 	Revisions(ctx context.Context, id string, limit int32) ([]*workspacev1.WorkspaceRevision, error)
 	Validate(ctx context.Context, workspace *workspacev1.Workspace) ([]*workspacev1.ValidationIssue, error)
 
-	// Reference-image assets are workspace-scoped. They are not part of the
-	// composition revision: uploading a reference never races an edit, and a
-	// conflicted save must not roll an upload back.
+	// Reference-image assets remain workspace-scoped and are not folded into
+	// every composition revision. General uploads remain independent; explicit
+	// CreateWithAsset/SaveWithAsset operations co-commit only when an imported
+	// source identity and its image evidence represent one intake/refresh result.
 	ListWorkspaceAssets(ctx context.Context, workspaceID string) ([]Asset, error)
 	ListAllWorkspaceAssets(ctx context.Context) ([]Asset, error)
 	GetWorkspaceAsset(ctx context.Context, workspaceID, assetID string) (Asset, []byte, error)
 	CreateWorkspaceAsset(ctx context.Context, input AssetInput) (Asset, error)
+	SetWorkspaceAssetRights(ctx context.Context, workspaceID, assetID string, baseRevision int32, actor string, rights *workspacev1.WorkspaceAssetRights) (Asset, error)
 	DeleteWorkspaceAsset(ctx context.Context, workspaceID, assetID string) error
 	AttachCaptureEvidence(ctx context.Context, workspaceID, stateID string, baseRevision int32, attemptID, requestToken, captureID, evidenceJSON, capturedAt string) (*workspacev1.Workspace, error)
 	GetCaptureEvidence(ctx context.Context, workspaceID, stateID string) (CaptureEvidence, error)

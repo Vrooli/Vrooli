@@ -1,8 +1,16 @@
 package main
 
 import (
+	"context"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"connectrpc.com/connect"
+
+	contractv1 "github.com/vrooli/vrooli/packages/proto/gen/go/experience-manager/v1/contract"
+	contractconnect "github.com/vrooli/vrooli/packages/proto/gen/go/experience-manager/v1/contract/contract_v1connect"
 )
 
 // TestNewAppConstructs is the smoke gate: NewApp() must succeed against
@@ -56,5 +64,45 @@ func TestMetadata(t *testing.T) {
 	}
 	if strings.TrimSpace(appVersion) == "" {
 		t.Fatal("appVersion must not be empty")
+	}
+}
+
+type sourceContractStudio struct {
+	contractconnect.UnimplementedStudioSessionServiceHandler
+	report *contractv1.ValidateScenarioResponse
+}
+
+func (s sourceContractStudio) ListSpec(_ context.Context, req *connect.Request[contractv1.ListSpecRequest]) (*connect.Response[contractv1.ListSpecResponse], error) {
+	if req.Msg.GetScenario() != "demo" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, nil)
+	}
+	return connect.NewResponse(&contractv1.ListSpecResponse{Scenario: "demo", SourceValidation: s.report}), nil
+}
+
+func TestSourceContractCheckUsesOnlyTheStudioRead(t *testing.T) {
+	for _, withReport := range []bool{true, false} {
+		var report *contractv1.ValidateScenarioResponse
+		if withReport {
+			report = &contractv1.ValidateScenarioResponse{Scenario: "demo", Status: "DEGRADED", Summary: "Checked source contract files only."}
+		}
+		mux := http.NewServeMux()
+		mux.Handle(contractconnect.NewStudioSessionServiceHandler(sourceContractStudio{report: report}))
+		mux.HandleFunc("/health", func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte(`{"status":"healthy"}`))
+		})
+		server := httptest.NewServer(mux)
+		app, err := NewApp()
+		if err != nil {
+			server.Close()
+			t.Fatal(err)
+		}
+		err = app.Run([]string{"--api-base", server.URL, "spec", "list", "--check", "demo", "--json"})
+		server.Close()
+		if withReport && err != nil {
+			t.Fatalf("parser report command failed: %v", err)
+		}
+		if !withReport && (err == nil || !strings.Contains(err.Error(), "source validation is unavailable")) {
+			t.Fatalf("old service must refuse without falling back to live validation: %v", err)
+		}
 	}
 }

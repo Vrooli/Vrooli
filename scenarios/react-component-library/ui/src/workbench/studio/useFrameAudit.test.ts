@@ -226,4 +226,33 @@ describe("useElementWidth", () => {
     rerender();
     unmount();
   });
+
+  it("starts observing when the referenced canvas mounts after initial loading", () => {
+    let resize: ResizeObserverCallback | undefined;
+    class Observer {
+      constructor(callback: ResizeObserverCallback) {
+        resize = callback;
+      }
+      observe = vi.fn();
+      disconnect = vi.fn();
+    }
+    vi.stubGlobal("ResizeObserver", Observer);
+    const ref = { current: null as HTMLElement | null };
+    const { result, rerender, unmount } = renderHook(
+      ({ enabled }) => useElementWidth(ref, enabled),
+      { initialProps: { enabled: false } },
+    );
+    expect(result.current).toBe(0);
+
+    const element = layoutElement();
+    setDimension(element, "clientWidth", 390);
+    ref.current = element;
+    rerender({ enabled: true });
+    expect(result.current).toBe(390);
+
+    setDimension(element, "clientWidth", 480);
+    act(() => resize?.([], {} as ResizeObserver));
+    expect(result.current).toBe(480);
+    unmount();
+  });
 });
