@@ -1,10 +1,10 @@
 // Connect-RPC client + wrappers for the AI domain.
 
-import { createClient } from "@connectrpc/connect";
+import { Code, ConnectError, createClient } from "@connectrpc/connect";
 import { AIService } from "@vrooli/proto-types/web-console/v1/ai/ai_pb";
 
-import { transport } from "./client";
-import { extractAPIError } from "../lib/errors";
+import { authenticatedRestRequest, transport } from "./client";
+import { APIError, toErrorInfo } from "../lib/errors";
 import { getAccessToken } from "../lib/auth";
 
 export const aiClient = createClient(AIService, transport);
@@ -25,11 +25,8 @@ export interface AIPrivacyConsentGrant {
 
 async function consentRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
-  const accessToken = await getAccessToken();
-  if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
   if (init?.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
-  const response = await fetch(path, { ...init, headers });
-  if (!response.ok) throw await extractAPIError(response, "AI data-sharing consent request failed");
+  const response = await authenticatedRestRequest(path, { ...init, headers }, "AI data-sharing consent request failed");
   if (response.status === 204) return undefined as T;
   return await response.json() as T;
 }
@@ -49,24 +46,113 @@ function newAIRequestID(): string {
   return crypto.randomUUID();
 }
 
-export async function generateAICommand(prompt: string, context?: string): Promise<AIGenerateResponse> {
-  const headers = new Headers({ "Content-Type": "application/json", "X-Idempotency-Key": newAIRequestID() });
+type CommandAttempt = { root: string; scope: string };
+
+export class AIGenerationError extends APIError {
+  readonly operationId: string;
+
+  constructor(status: number, body: ConstructorParameters<typeof APIError>[1], readonly attempt?: CommandAttempt, requestId = "") {
+    super(status, body, requestId);
+    this.operationId = body.details?.operation_id ?? attempt?.root ?? "";
+  }
+}
+
+const pendingPaidCommands = new Map<string, Promise<AIGenerateResponse>>();
+
+function signInScope(token: string): unknown {
+  try {
+    const encoded = token.split(".")[1];
+    if (!encoded) return token;
+    const payload = encoded.replace(/-/g, "+").replace(/_/g, "/");
+    const claims = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(payload), (byte) => byte.charCodeAt(0))));
+    if ([claims.iss, claims.sub, claims.sid].every((part) => typeof part === "string" && part.length > 0)) {
+      return [claims.iss, claims.sub, claims.sid];
+    }
+  } catch { /* An opaque token may still identify this exact session. */ }
+  return token;
+}
+
+async function paidCommandScope(token: string, body: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([signInScope(token), body])));
+  return "web-console.ai.pending." + Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+export async function generateAICommand(prompt: string, context?: string, options?: {
+  retry?: CommandAttempt;
+  fresh?: boolean;
+}): Promise<AIGenerateResponse> {
   const accessToken = await getAccessToken();
-  if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
+  const body = JSON.stringify({ prompt: prompt.trim(), context: context ?? "" });
   const receipt = window.sessionStorage.getItem(AI_PRIVACY_CONSENT_SESSION_KEY);
   const receiptSource = window.sessionStorage.getItem(AI_PRIVACY_CONSENT_SOURCE_SESSION_KEY);
+  const scope = accessToken ? await paidCommandScope(accessToken, body) : "";
+  if (options?.retry && options.retry.scope !== scope) {
+    throw new AIGenerationError(409, { error: "The original request belongs to a different sign-in or prompt.", code: "request_scope_changed" }, options.retry);
+  }
+  const savedRoot = scope ? window.sessionStorage.getItem(scope) : null;
+  const paid = Boolean(scope && (options?.retry || savedRoot || receiptSource === "vrooli-credits"));
+  const root = options?.retry?.root ?? (!options?.fresh && savedRoot ? savedRoot : newAIRequestID());
+  const attempt = paid ? { root, scope } : undefined;
+  const headers = new Headers({ "Content-Type": "application/json", "X-Idempotency-Key": root });
+  if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
+  if (attempt) headers.set("X-Vrooli-AI-Source", "vrooli-credits");
   if (receipt && receiptSource) {
     headers.set("X-Vrooli-AI-Consent-Grant", receipt);
     headers.set("X-Vrooli-AI-Consent-Source", receiptSource);
   }
-  const response = await fetch("/api/v1/ai/generate", {
-    method: "POST",
-    headers,
-    body: JSON.stringify({ prompt, context: context ?? "" }),
-  });
-  if (!response.ok) throw await extractAPIError(response, "AI generation failed");
-  const resp = await response.json() as AIGenerateResponse;
-  return { command: resp.command, provider: resp.provider };
+  const inFlightKey = scope + ":" + root;
+  const existing = pendingPaidCommands.get(inFlightKey);
+  if (existing && attempt) return existing;
+  if (attempt) window.sessionStorage.setItem(scope, root);
+  const clearAttempt = () => {
+    if (scope && window.sessionStorage.getItem(scope) === root) window.sessionStorage.removeItem(scope);
+  };
+  const send = async (): Promise<AIGenerateResponse> => {
+    try {
+      let response: Response;
+      try {
+        response = await authenticatedRestRequest("/api/v1/ai/generate", { method: "POST", headers, body }, "AI generation failed");
+      } catch (error) {
+        if (!(error instanceof APIError)) throw error;
+        const failure = error;
+        const pending = failure.retry && scope
+          ? { root: failure.details.operation_id || root, scope }
+          : undefined;
+        if (pending) window.sessionStorage.setItem(scope, root);
+        else clearAttempt();
+        throw new AIGenerationError(failure.status, {
+          message: failure.message,
+          code: failure.code,
+          category: failure.category as ConstructorParameters<typeof APIError>[1]["category"],
+          recovery: failure.recovery,
+          retry: failure.retry,
+          upgrade_path: failure.upgradePath,
+          details: failure.details,
+        }, pending, failure.requestId);
+      }
+      const result = await response.json() as AIGenerateResponse;
+      clearAttempt();
+      return { command: result.command, provider: result.provider };
+    } catch (error) {
+      if (error instanceof AIGenerationError || !scope) throw error;
+      if (!attempt) throw error;
+      throw new AIGenerationError(409, {
+        error: "The response was lost. Reusing this operation ID may reconcile it, but the original command may not be recovered.",
+        code: "outcome_uncertain",
+        retry: true,
+        recovery: "Retry the same request with the same operation ID. Check usage before starting a new request.",
+        details: { operation_id: attempt.root },
+      }, attempt);
+    }
+  };
+  const request = send();
+  if (!attempt) return request;
+  pendingPaidCommands.set(inFlightKey, request);
+  try {
+    return await request;
+  } finally {
+    if (pendingPaidCommands.get(inFlightKey) === request) pendingPaidCommands.delete(inFlightKey);
+  }
 }
 
 // [REQ:P0-005a] AI Suggestions
@@ -76,8 +162,62 @@ export interface AISuggestResponse {
 }
 
 export async function generateAISuggestions(prompt: string, context?: string): Promise<AISuggestResponse> {
-  const resp = await aiClient.suggest({ prompt, context: context ?? "" }, { headers: { "X-Idempotency-Key": newAIRequestID() } });
-  return { commands: resp.commands, provider: resp.provider };
+  const normalizedPrompt = prompt.trim();
+  const normalizedContext = context ?? "";
+  const accessToken = await getAccessToken();
+  const source = window.sessionStorage.getItem(AI_PRIVACY_CONSENT_SOURCE_SESSION_KEY) ?? "";
+  const receipt = window.sessionStorage.getItem(AI_PRIVACY_CONSENT_SESSION_KEY) ?? "";
+  const scope = await paidCommandScope(accessToken ?? "anonymous", JSON.stringify(["suggest", normalizedPrompt, normalizedContext]));
+  const saved = readSuggestionAttempt(scope);
+  const root = saved?.root ?? newAIRequestID();
+  const attempt = { root, scope, consentGrant: saved?.consentGrant ?? receipt, consentSource: saved?.consentSource ?? source };
+  const headers: Record<string, string> = { "X-Idempotency-Key": root };
+  if (attempt.consentGrant && attempt.consentSource) {
+    headers["X-Vrooli-AI-Consent-Grant"] = attempt.consentGrant;
+    headers["X-Vrooli-AI-Consent-Source"] = attempt.consentSource;
+  }
+  if (attempt.consentSource === "vrooli-credits") headers["X-Vrooli-AI-Source"] = "vrooli-credits";
+  const clearAttempt = () => {
+    window.sessionStorage.removeItem(scope);
+  };
+  window.sessionStorage.setItem(scope, JSON.stringify(attempt));
+  try {
+    const response = await aiClient.suggest({ prompt: normalizedPrompt, context: normalizedContext }, { headers });
+    clearAttempt();
+    return { commands: response.commands, provider: response.provider };
+  } catch (error) {
+    const info = toErrorInfo(error);
+    const requestOperationId = info.operationId || root;
+    const hasCanonicalCode = error instanceof ConnectError && Boolean(error.metadata.get("X-Web-Console-Error-Code"));
+    const transportUncertain = error instanceof ConnectError && error.code === Code.Unavailable && !hasCanonicalCode;
+    const retryable = info.retry || transportUncertain;
+    if (retryable) {
+      window.sessionStorage.setItem(scope, JSON.stringify({ ...attempt, root: requestOperationId }));
+    } else {
+      clearAttempt();
+    }
+    if (transportUncertain) {
+      throw new APIError(503, {
+        error: "The suggestion response was lost. Reusing this operation ID may reconcile it, but the original suggestions may not be recovered.",
+        code: "outcome_uncertain",
+        category: "dependency",
+        recovery: "Retry the same prompt with the same operation ID. Check usage before starting a new request.",
+        retry: true,
+        details: { operation_id: requestOperationId },
+      }, info.requestId);
+    }
+    throw error;
+  }
+}
+
+function readSuggestionAttempt(scope: string): { root: string; scope: string; consentGrant: string; consentSource: string } | undefined {
+  try {
+    const value = JSON.parse(window.sessionStorage.getItem(scope) ?? "null") as Partial<{ root: string; consentGrant: string; consentSource: string }> | null;
+    if (!value || typeof value.root !== "string" || !value.root) return undefined;
+    return { root: value.root, scope, consentGrant: value.consentGrant ?? "", consentSource: value.consentSource ?? "" };
+  } catch {
+    return undefined;
+  }
 }
 
 // [REQ:P1-003a] AI Provider Config

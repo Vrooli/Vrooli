@@ -5,8 +5,9 @@ import MessagesPane from "../components/MessagesPane";
 import { strings } from "../consts/strings";
 import { useConversationStore, createConversationSessionState } from "../stores/useConversationStore";
 import { useWorkspaceStore } from "../stores/useWorkspaceStore";
+import { useSessionActivityStore } from "../stores/useSessionActivityStore";
 import { useMessagesViewStore } from "../stores/useMessagesViewStore";
-import { searchConversation, type ConversationEvent } from "../api/conversation";
+import { searchConversation, updateConversationCursor, type ConversationEvent } from "../api/conversation";
 import { makeConversationEvents } from "./fixtures/conversationFixture";
 
 const { mockLoadOlderConversationPage, mockLoadConversationPageContaining, mockRefreshConversationSession } = vi.hoisted(() => ({
@@ -34,6 +35,7 @@ vi.mock("../api/conversation", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../api/conversation")>();
   return {
     ...actual,
+    updateConversationCursor: vi.fn().mockResolvedValue({}),
     getAllConversationEvents: mockGetAllConversationEvents,
     resolveConversationEvents: mockResolveConversationEvents,
     getConversationRange: mockGetConversationRange,
@@ -144,6 +146,7 @@ describe("MessagesPane", () => {
     mockLoadOlderConversationPage.mockResolvedValue(false);
     mockLoadConversationPageContaining.mockResolvedValue(false);
     useConversationStore.setState({ sessions: {} });
+    useMessagesViewStore.setState({ attentionTarget: null });
     globalThis.fetch = vi.fn() as typeof fetch;
     // Mock IntersectionObserver for auto-scroll sentinel
     const mockObserver = vi.fn().mockImplementation(() => ({
@@ -200,6 +203,7 @@ describe("MessagesPane", () => {
     seedEvents([makeEvent({ id: "e1", sequence: 1, text: "Reusable context" })]);
     render(<MessagesPane {...defaultProps} readOnly onSendToComposer={onSendToComposer} />);
 
+    expect(screen.getByTestId(`messages-pane-${defaultProps.sessionId}`)).not.toHaveAttribute("aria-readonly");
     expect(inlineAction("e1", "msg-copy-e1")).toBeInTheDocument();
     expect(screen.queryByTestId("msg-speak-from-e1")).not.toBeInTheDocument();
     expect(overflowAction("e1", "msg-render-toggle-e1")).toBeInTheDocument();
@@ -217,6 +221,76 @@ describe("MessagesPane", () => {
     render(<MessagesPane {...defaultProps} readOnly focusEventId="target" focusSequence={42} />);
 
     await waitFor(() => expect(mockLoadConversationPageContaining).toHaveBeenCalledWith("sess-1", 42));
+  });
+
+  it("reveals the requested unread reply once without changing another session's position", async () => {
+    seedEvents([
+      makeEvent({ id: "older", sequence: 1 }),
+      makeEvent({ id: "unread", sequence: 2 }),
+      makeEvent({ id: "latest", sequence: 3 }),
+    ]);
+    const messages = useMessagesViewStore.getState();
+    messages.savePosition("other-session", { topEventId: "other", topSequence: 10, offsetPx: 28, follow: false });
+    messages.setAttentionTarget({ kind: "reply", sessionId: "sess-1", eventId: "unread", sequence: 2 });
+    render(<MessagesPane {...defaultProps} />);
+
+    await waitFor(() => expect(screen.getByTestId("msg-card-unread")).toHaveClass("bg-wc-accent/5"));
+    expect(screen.getByTestId("msg-card-latest")).not.toHaveClass("bg-wc-accent/5");
+    expect(useMessagesViewStore.getState().attentionTarget).toBeNull();
+    expect(useMessagesViewStore.getState().positions["other-session"]).toMatchObject({ topEventId: "other", offsetPx: 28 });
+  });
+
+  it("focuses the current waiting prompt without fetching an older unread reply", async () => {
+    const activities = useSessionActivityStore.getState().activities;
+    useSessionActivityStore.setState({ activities: { "sess-1": {
+      state: "waiting", confidence: 0.9, source: "hook", since: "2026-12-08T12:00:00Z", harness: "codex",
+      prompt: { kind: "question", text: "Choose the package version", options: [], answerable: true },
+    } } });
+    try {
+      seedEvents([makeEvent({ id: "old-unread", sequence: 1 })]);
+      useMessagesViewStore.getState().setAttentionTarget({ kind: "prompt", sessionId: "sess-1" });
+      render(<MessagesPane {...defaultProps} />);
+      await waitFor(() => expect(screen.getByTestId("messages-attention-prompt")).toHaveFocus());
+      expect(mockLoadConversationPageContaining).not.toHaveBeenCalled();
+      expect(useMessagesViewStore.getState().attentionTarget).toBeNull();
+    } finally {
+      useSessionActivityStore.setState({ activities });
+    }
+  });
+
+  it("only advances the read cursor when the next reply settles in the active Messages viewport", async () => {
+    const observations = new Map<Element, IntersectionObserverCallback>();
+    vi.stubGlobal("IntersectionObserver", class {
+      constructor(private callback: IntersectionObserverCallback) {}
+      observe(node: Element) { observations.set(node, this.callback); }
+      disconnect() {}
+    });
+    const previous = useWorkspaceStore.getState().activePane;
+    useWorkspaceStore.setState({ activePane: "sess-1" });
+    try {
+      seedEvents([
+        makeEvent({ id: "first", sequence: 1 }),
+        makeEvent({ id: "second", sequence: 2 }),
+      ]);
+      render(<MessagesPane {...defaultProps} />);
+
+      const first = screen.getByTestId("msg-card-first").closest("[data-event-id]")!.querySelector("[data-next-unread-reply]")!;
+      expect(observations.has(first)).toBe(true);
+      expect(updateConversationCursor).not.toHaveBeenCalled();
+      act(() => {
+        observations.get(first)!([{ target: first, isIntersecting: false } as IntersectionObserverEntry], {} as IntersectionObserver);
+      });
+      expect(updateConversationCursor).not.toHaveBeenCalled();
+
+      act(() => {
+        observations.get(first)!([{ target: first, isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver);
+      });
+      await waitFor(() => expect(updateConversationCursor).toHaveBeenCalledTimes(1));
+      expect(updateConversationCursor).toHaveBeenCalledWith("sess-1", { lastSeenSequence: 1 });
+      expect(useConversationStore.getState().sessions["sess-1"]?.unreadCount).toBe(1);
+    } finally {
+      useWorkspaceStore.setState({ activePane: previous });
+    }
   });
 
   it("clicking 'read from here' calls onPlayFromHere with correct event ID", () => {
@@ -364,7 +438,7 @@ describe("MessagesPane", () => {
     expect(screen.getByLabelText(strings.mermaid.zoomIn)).toBeInTheDocument();
     expect(screen.getByLabelText(strings.mermaid.showSource)).toBeInTheDocument();
 
-    fireEvent.pointerDown(screen.getByTestId("messages-mermaid-viewer-panel.backdrop"));
+    fireEvent.click(screen.getByTestId("messages-mermaid-viewer-panel.backdrop"));
     await waitFor(() => expect(screen.queryByTestId("messages-mermaid-viewer-panel")).toBeNull());
   });
 
@@ -1012,7 +1086,7 @@ describe("MessagesPane", () => {
       fireEvent.click(screen.getByTestId("messages-select-export"));
       expect(screen.getByTestId("msg-export-drawer")).toBeInTheDocument();
 
-      fireEvent.pointerDown(screen.getByTestId("msg-export-drawer.backdrop"));
+      fireEvent.click(screen.getByTestId("msg-export-drawer.backdrop"));
       await waitFor(() => expect(screen.queryByTestId("msg-export-drawer")).toBeNull());
       // Navigator is still open in selection mode with the selection intact.
       expect(screen.getByTestId("msg-select-e1").getAttribute("aria-checked")).toBe("true");

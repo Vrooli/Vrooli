@@ -147,7 +147,7 @@
             "design-contract",
             "ui-design"
           ],
-          "description": "Canonical scenario UI design language",
+          "description": "Canonical Aquila workspace UI design language, token ownership, and interaction rules",
           "audience": [
             "developers",
             "agents",
@@ -158,7 +158,7 @@
             "ui-tokens",
             "accessibility-design"
           ],
-          "maturity": "missing",
+          "maturity": "active",
           "requiredBy": [
             "generated",
             "oriented"
@@ -637,7 +637,7 @@
             "api-endpoints",
             "endpoints"
           ],
-          "description": "HTTP API reference (mirrors .vrooli/endpoints.json)",
+          "description": "Operational API contracts and legacy REST behavior; migrated endpoint schemas are generated in .vrooli/endpoints.json",
           "audience": [
             "developers",
             "agents"
@@ -853,7 +853,7 @@
           ]
         },
         {
-          "path": "internal/ERROR-HANDLING.md",
+          "path": "internal/ERROR_SEMANTICS.md",
           "docType": "error-handling",
           "title": "Error Handling",
           "aliases": [
@@ -861,7 +861,7 @@
             "error-semantics",
             "recovery"
           ],
-          "description": "Connect-RPC error translation, REST multipart exceptions, and UI i18n mapping",
+          "description": "REST error catalog, Connect metadata, request correlation, and UI normalization",
           "audience": [
             "developers",
             "agents"
@@ -870,7 +870,7 @@
             "error-semantics",
             "recovery-paths"
           ],
-          "maturity": "missing",
+          "maturity": "active",
           "requiredBy": [
             "generated",
             "validated"
@@ -879,17 +879,6 @@
           "ownerSkills": [
             "resilience-lenses"
           ]
-        },
-        {
-          "path": "internal/ERROR_SEMANTICS.md",
-          "docType": "error-handling",
-          "title": "Error Semantics (current draft)",
-          "description": "Current error semantics doc; will be renamed to ERROR-HANDLING.md in the doc-health batch",
-          "audience": [
-            "developers"
-          ],
-          "maturity": "active",
-          "completion": "optional"
         },
         {
           "path": "internal/TESTING.md",

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { listSessionsWithRecovery } from "../api/sessions";
+import { createFailureSequenceReporter } from "../lib/errors";
 
 /**
  * Live view of startup persistent-session recovery. Recovery runs
@@ -14,6 +15,8 @@ export interface SessionRecoveryState {
   recovered: number;
   awaitingRecovery: number;
   adopted: number;
+  /** Recovery status could not be read on the most recent poll. */
+  statusUnavailable: boolean;
   /**
    * True once recovery has gone from in-progress to done during this mount AND
    * at least one session was recovered/adopted — i.e. the list the user is
@@ -31,20 +34,25 @@ const INITIAL: SessionRecoveryState = {
   awaitingRecovery: 0,
   adopted: 0,
   justCompleted: false,
+  statusUnavailable: false,
 };
 
 export function useSessionRecovery(): SessionRecoveryState {
   const [state, setState] = useState<SessionRecoveryState>(INITIAL);
   const sawInProgress = useRef(false);
+  const failureReporter = useRef(createFailureSequenceReporter("sessions.recovery.poll"));
 
   useEffect(() => {
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
+    let failureAttempt = 0;
 
     const poll = async () => {
       try {
         const { recovery } = await listSessionsWithRecovery();
         if (cancelled) return;
+        failureReporter.current.reset();
+        failureAttempt = 0;
         if (recovery.in_progress) sawInProgress.current = true;
         const justCompleted =
           sawInProgress.current &&
@@ -57,16 +65,23 @@ export function useSessionRecovery(): SessionRecoveryState {
           awaitingRecovery: recovery.awaiting_recovery,
           adopted: recovery.adopted,
           justCompleted,
+          statusUnavailable: false,
         });
-        if (recovery.in_progress && !cancelled) {
+        if (recovery.in_progress) {
           timer = setTimeout(() => void poll(), POLL_MS);
         }
-      } catch {
+      } catch (error) {
+        if (cancelled) return;
+        // This is a background status poll, so keep the workspace usable while
+        // still recording an outage. Report once per consecutive failure run
+        // instead of emitting an event every polling interval.
+        failureReporter.current.report(error);
+        setState((current) => ({ ...current, statusUnavailable: true }));
         // Best-effort — a transient list failure must not wedge the banner.
-        // Keep polling only while we still believe recovery is running.
-        if (!cancelled && sawInProgress.current) {
-          timer = setTimeout(() => void poll(), POLL_MS);
-        }
+        // The initial read can fail before we know whether recovery is running.
+        const retryDelay = POLL_MS * 2 ** Math.min(failureAttempt, 4);
+        failureAttempt += 1;
+        timer = setTimeout(() => void poll(), retryDelay);
       }
     };
 

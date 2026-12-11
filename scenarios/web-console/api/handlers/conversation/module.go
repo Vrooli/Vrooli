@@ -7,8 +7,11 @@ import (
 	"context"
 	"log"
 
+	"connectrpc.com/connect"
+
 	conversationv1 "github.com/vrooli/vrooli/packages/proto/gen/go/web-console/v1/conversation"
 
+	"web-console/internal/errorcontract"
 	"web-console/internal/module"
 
 	"github.com/gorilla/mux"
@@ -196,7 +199,15 @@ type Cursor struct {
 }
 
 // SessionState bundles a session's events and current cursor.
+type UnreadReplies struct {
+	Count           int64
+	FirstSequence   int64
+	FirstEventID    string
+	ThroughSequence int64
+}
+
 type SessionState struct {
+	Unread         *UnreadReplies
 	SessionID      string
 	Events         []Event
 	Cursor         Cursor
@@ -252,12 +263,14 @@ type CursorPatch struct {
 	HasLastListenedSequence bool
 }
 
-// SummarizeResult mirrors the legacy soft-failure response: when Summarized is
-// false, Error carries the user-visible reason (model offline, empty output).
+// SummarizeResult keeps playback fallback available while carrying the
+// catalog diagnosis and safe cause for logged soft failures.
 type SummarizeResult struct {
 	Summarized       bool
 	SpeechParagraphs []string
 	Error            string
+	FailureCode      string
+	FailureCause     error
 }
 
 // Module wires the conversation domain into the API server.
@@ -271,7 +284,7 @@ func Module(svc Service, logger *log.Logger) module.Module {
 	}
 	connectPath, connectHandler := conversationconnect.NewConversationServiceHandler(NewConnectHandler(Deps{
 		Service: svc, OptionalSearch: optional, Logger: logger,
-	}))
+	}), connect.WithInterceptors(errorcontract.ConnectFailureInterceptor(logger)))
 	return module.Module{
 		Name: "conversation",
 		Mount: func(r *mux.Router) {

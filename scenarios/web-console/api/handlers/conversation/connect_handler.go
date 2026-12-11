@@ -7,6 +7,9 @@ import (
 	"strings"
 
 	"connectrpc.com/connect"
+	"github.com/vrooli/api-core/apihttp"
+
+	"web-console/internal/errorcontract"
 
 	conversationv1 "github.com/vrooli/vrooli/packages/proto/gen/go/web-console/v1/conversation"
 )
@@ -47,7 +50,7 @@ var ErrInvalidArgument = errors.New("invalid argument")
 func (h *connectHandler) Get(ctx context.Context, req *connect.Request[conversationv1.GetRequest]) (*connect.Response[conversationv1.GetResponse], error) {
 	sessionID := strings.TrimSpace(req.Msg.GetSessionId())
 	if sessionID == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("session_id is required"))
+		return nil, h.failure("conversation.Get", req.Header().Get("X-Request-ID"), "invalid_argument", connect.CodeInvalidArgument, errors.New("session_id is required"))
 	}
 	var state SessionState
 	var err error
@@ -60,7 +63,7 @@ func (h *connectHandler) Get(ctx context.Context, req *connect.Request[conversat
 		state, err = h.deps.Service.Get(ctx, sessionID, req.Msg.GetSinceSequence(), int(req.Msg.GetLimit()), req.Msg.GetBeforeSequence())
 	}
 	if err != nil {
-		return nil, h.classify(err, "conversation.Get")
+		return nil, h.classify(err, "conversation.Get", req.Header().Get("X-Request-ID"))
 	}
 	// Diagnose capture on every Get. It is the only way a caller can tell an
 	// empty conversation apart from an unreadable one, and paying for it here
@@ -69,7 +72,7 @@ func (h *connectHandler) Get(ctx context.Context, req *connect.Request[conversat
 	if capture.State == CaptureUnspecified {
 		capture = h.deps.Service.CaptureStatus(ctx, sessionID)
 	}
-	return connect.NewResponse(&conversationv1.GetResponse{
+	response := &conversationv1.GetResponse{
 		SessionId:      state.SessionID,
 		Events:         eventsToProto(state.Events),
 		Cursor:         cursorToProto(state.Cursor),
@@ -79,7 +82,13 @@ func (h *connectHandler) Get(ctx context.Context, req *connect.Request[conversat
 		TotalCount:     state.TotalCount,
 		Capture:        captureToProto(capture),
 		Threads:        threadsToProto(state.Threads),
-	}), nil
+	}
+	if unread := state.Unread; unread != nil {
+		response.UnreadReplies = &conversationv1.ConversationUnreadReplies{
+			Count: unread.Count, FirstSequence: unread.FirstSequence, FirstEventId: unread.FirstEventID, ThroughSequence: unread.ThroughSequence,
+		}
+	}
+	return connect.NewResponse(response), nil
 }
 
 func threadsToProto(in []Thread) []*conversationv1.ConversationThread {
@@ -166,7 +175,7 @@ func (h *connectHandler) Search(ctx context.Context, req *connect.Request[conver
 		Kinds:         req.Msg.GetKinds(),
 	})
 	if err != nil {
-		return nil, h.classify(err, "conversation.Search")
+		return nil, h.classify(err, "conversation.Search", req.Header().Get("X-Request-ID"))
 	}
 	out := make([]*conversationv1.SearchMatch, 0, len(result.Matches))
 	for _, match := range result.Matches {
@@ -195,7 +204,7 @@ func (h *connectHandler) SearchArchived(ctx context.Context, req *connect.Reques
 		CreatedAfter: req.Msg.GetCreatedAfter(),
 	})
 	if err != nil {
-		return nil, h.classify(err, "conversation.SearchArchived")
+		return nil, h.classify(err, "conversation.SearchArchived", req.Header().Get("X-Request-ID"))
 	}
 	matches := make([]*conversationv1.ArchivedSearchMatch, 0, len(result.Matches))
 	for _, match := range result.Matches {
@@ -213,12 +222,12 @@ func (h *connectHandler) SearchArchived(ctx context.Context, req *connect.Reques
 func (h *connectHandler) SearchSemantic(ctx context.Context, req *connect.Request[conversationv1.SearchSemanticRequest]) (*connect.Response[conversationv1.SearchSemanticResponse], error) {
 	query := strings.TrimSpace(req.Msg.GetQuery())
 	if query == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("query is required"))
+		return nil, h.failure("conversation.SearchSemantic", req.Header().Get("X-Request-ID"), "invalid_argument", connect.CodeInvalidArgument, errors.New("query is required"))
 	}
 	if h.deps.OptionalSearch != nil {
 		response, err := h.deps.OptionalSearch.SearchSemantic(ctx, req.Msg)
 		if err != nil {
-			return nil, h.classify(err, "conversation.SearchSemantic")
+			return nil, h.classify(err, "conversation.SearchSemantic", req.Header().Get("X-Request-ID"))
 		}
 		return connect.NewResponse(response), nil
 	}
@@ -233,7 +242,7 @@ func (h *connectHandler) SearchSemantic(ctx context.Context, req *connect.Reques
 
 func (h *connectHandler) SearchNodeArchive(ctx context.Context, req *connect.Request[conversationv1.SearchNodeArchiveRequest]) (*connect.Response[conversationv1.SearchNodeArchiveResponse], error) {
 	if strings.TrimSpace(req.Msg.GetNodeId()) == "" || strings.TrimSpace(req.Msg.GetQuery()) == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("node_id and query are required"))
+		return nil, h.failure("conversation.SearchNodeArchive", req.Header().Get("X-Request-ID"), "invalid_argument", connect.CodeInvalidArgument, errors.New("node_id and query are required"))
 	}
 	if h.deps.OptionalSearch == nil {
 		return connect.NewResponse(&conversationv1.SearchNodeArchiveResponse{
@@ -242,7 +251,7 @@ func (h *connectHandler) SearchNodeArchive(ctx context.Context, req *connect.Req
 	}
 	response, err := h.deps.OptionalSearch.SearchNodeArchive(ctx, req.Msg)
 	if err != nil {
-		return nil, h.classify(err, "conversation.SearchNodeArchive")
+		return nil, h.classify(err, "conversation.SearchNodeArchive", req.Header().Get("X-Request-ID"))
 	}
 	return connect.NewResponse(response), nil
 }
@@ -257,7 +266,7 @@ func (h *connectHandler) GetRange(ctx context.Context, req *connect.Request[conv
 		state, err = h.deps.Service.GetRange(ctx, sessionID, req.Msg.GetFromSequence(), req.Msg.GetToSequence())
 	}
 	if err != nil {
-		return nil, h.classify(err, "conversation.GetRange")
+		return nil, h.classify(err, "conversation.GetRange", req.Header().Get("X-Request-ID"))
 	}
 	return connect.NewResponse(&conversationv1.GetResponse{SessionId: state.SessionID, Events: eventsToProto(state.Events), Cursor: cursorToProto(state.Cursor)}), nil
 }
@@ -265,11 +274,11 @@ func (h *connectHandler) GetRange(ctx context.Context, req *connect.Request[conv
 func (h *connectHandler) ResolveEvents(ctx context.Context, req *connect.Request[conversationv1.ResolveEventsRequest]) (*connect.Response[conversationv1.ResolveEventsResponse], error) {
 	sessionID := strings.TrimSpace(req.Msg.GetSessionId())
 	if sessionID == "" || len(req.Msg.GetEventIds()) == 0 || len(req.Msg.GetEventIds()) > 5000 {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("session_id and 1..5000 event_ids are required"))
+		return nil, h.failure("conversation.ResolveEvents", req.Header().Get("X-Request-ID"), "invalid_argument", connect.CodeInvalidArgument, errors.New("session_id and 1..5000 event_ids are required"))
 	}
 	result, err := h.deps.Service.ResolveEvents(ctx, sessionID, req.Msg.GetEventIds())
 	if err != nil {
-		return nil, h.classify(err, "conversation.ResolveEvents")
+		return nil, h.classify(err, "conversation.ResolveEvents", req.Header().Get("X-Request-ID"))
 	}
 	return connect.NewResponse(&conversationv1.ResolveEventsResponse{
 		Events: eventsToProto(result.Events), MissingEventIds: result.MissingEventIDs,
@@ -279,7 +288,7 @@ func (h *connectHandler) ResolveEvents(ctx context.Context, req *connect.Request
 func (h *connectHandler) UpdateCursor(ctx context.Context, req *connect.Request[conversationv1.UpdateCursorRequest]) (*connect.Response[conversationv1.UpdateCursorResponse], error) {
 	sessionID := strings.TrimSpace(req.Msg.GetSessionId())
 	if sessionID == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("session_id is required"))
+		return nil, h.failure("conversation.UpdateCursor", req.Header().Get("X-Request-ID"), "invalid_argument", connect.CodeInvalidArgument, errors.New("session_id is required"))
 	}
 	cursor, err := h.deps.Service.UpdateCursor(ctx, sessionID, CursorPatch{
 		LastSeenSequence:        req.Msg.GetLastSeenSequence(),
@@ -288,7 +297,7 @@ func (h *connectHandler) UpdateCursor(ctx context.Context, req *connect.Request[
 		HasLastListenedSequence: req.Msg.GetHasLastListenedSequence(),
 	})
 	if err != nil {
-		return nil, h.classify(err, "conversation.UpdateCursor")
+		return nil, h.classify(err, "conversation.UpdateCursor", req.Header().Get("X-Request-ID"))
 	}
 	return connect.NewResponse(&conversationv1.UpdateCursorResponse{
 		Cursor: cursorToProto(cursor),
@@ -299,11 +308,21 @@ func (h *connectHandler) SummarizeEvent(ctx context.Context, req *connect.Reques
 	sessionID := strings.TrimSpace(req.Msg.GetSessionId())
 	eventID := strings.TrimSpace(req.Msg.GetEventId())
 	if sessionID == "" || eventID == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("session_id and event_id are required"))
+		return nil, h.failure("conversation.SummarizeEvent", req.Header().Get("X-Request-ID"), "invalid_argument", connect.CodeInvalidArgument, errors.New("session_id and event_id are required"))
 	}
 	result, err := h.deps.Service.SummarizeEvent(ctx, sessionID, eventID)
 	if err != nil {
-		return nil, h.classify(err, "conversation.SummarizeEvent")
+		return nil, h.classify(err, "conversation.SummarizeEvent", req.Header().Get("X-Request-ID"))
+	}
+	if result.Error != "" {
+		code := result.FailureCode
+		if code == "" {
+			code = "internal_error"
+		}
+		errorcontract.LogConnectOutcomeFailure(h.deps.Logger, apihttp.APIFailure{
+			Operation: "conversation.SummarizeEvent", RequestID: req.Header().Get("X-Request-ID"),
+			OperationID: eventID, ResourceID: sessionID, Code: code, Cause: result.FailureCause,
+		})
 	}
 	return connect.NewResponse(&conversationv1.SummarizeEventResponse{
 		Summarized:       result.Summarized,
@@ -312,19 +331,27 @@ func (h *connectHandler) SummarizeEvent(ctx context.Context, req *connect.Reques
 	}), nil
 }
 
-// classify maps the package's sentinel errors to Connect codes. Anything
-// unrecognized is logged and returned as CodeInternal so the caller never sees
-// an opaque framework error.
-func (h *connectHandler) classify(err error, op string) error {
+// classify maps domain failures onto the shared catalog and Connect response.
+func (h *connectHandler) classify(err error, op, requestID string) error {
 	switch {
 	case errors.Is(err, ErrSessionNotFound), errors.Is(err, ErrNotFound):
-		return connect.NewError(connect.CodeNotFound, err)
+		code := "resource_not_found"
+		if errors.Is(err, ErrSessionNotFound) {
+			code = "session_not_found"
+		}
+		return h.failure(op, requestID, code, connect.CodeNotFound, err)
 	case errors.Is(err, ErrInvalidArgument):
-		return connect.NewError(connect.CodeInvalidArgument, err)
+		return h.failure(op, requestID, "invalid_argument", connect.CodeInvalidArgument, err)
 	default:
-		h.deps.Logger.Printf("%s: %v", op, err)
-		return connect.NewError(connect.CodeInternal, err)
+		return h.failure(op, requestID, "internal_error", connect.CodeInternal, err)
 	}
+}
+
+func (h *connectHandler) failure(op, requestID, code string, connectCode connect.Code, cause error) *connect.Error {
+	return errorcontract.NewConnectError(errorcontract.ConnectFailure{
+		Logger: h.deps.Logger, Operation: op, RequestID: requestID,
+		Code: code, ConnectCode: connectCode, Cause: cause,
+	})
 }
 
 func eventToProto(e Event) *conversationv1.ConversationEvent {

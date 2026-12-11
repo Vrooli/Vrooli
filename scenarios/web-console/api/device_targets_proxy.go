@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"mime"
 	"net/http"
@@ -68,10 +69,14 @@ func (p *deviceTargetsProxy) mount(router *mux.Router) {
 func (p *deviceTargetsProxy) handler(action string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
+		operation := "device.targets.proxy"
+		if action != "" {
+			operation = "device.targets." + action
+		}
 		principal, err := authn.RequireIndependentHuman(r.Context())
 		if err != nil || principal.Source == identity.SourceUIFailOpen || principal.OwnerSubject() == "" ||
 			(!principal.ExpiresAt.IsZero() && !time.Now().Before(principal.ExpiresAt)) {
-			http.Error(w, "Verified human device access is required", http.StatusForbidden)
+			writeTargetProxyError(w, r, operation, "permission_denied", "Verified human device access is required")
 			return
 		}
 		capability := "web-console:read"
@@ -82,7 +87,7 @@ func (p *deviceTargetsProxy) handler(action string) http.Handler {
 			r.Header.Get("Sec-Fetch-Site") == "cross-site" ||
 			(r.Header.Get("Origin") != "" && !webSocketSameOrigin(r)) ||
 			(r.Method == http.MethodPost && r.Header.Get("Origin") == "") {
-			http.Error(w, "Device target requests require authorized workspace access", http.StatusForbidden)
+			writeTargetProxyError(w, r, operation, "permission_denied", "Device target requests require authorized workspace access")
 			return
 		}
 
@@ -96,7 +101,7 @@ func (p *deviceTargetsProxy) handler(action string) http.Handler {
 		case "start-emulator", "boot-emulator":
 			profile := mux.Vars(r)["profile"]
 			if !emulatorProfileID.MatchString(profile) {
-				http.Error(w, "Invalid emulator profile", http.StatusBadRequest)
+				writeTargetProxyError(w, r, operation, "invalid_argument", "Invalid emulator profile")
 				return
 			}
 			path += "/emulators/" + profile
@@ -108,7 +113,7 @@ func (p *deviceTargetsProxy) handler(action string) http.Handler {
 			}
 		default:
 			if !deviceTargetID.MatchString(target) {
-				http.Error(w, "Invalid Android target", http.StatusBadRequest)
+				writeTargetProxyError(w, r, operation, "invalid_argument", "Invalid Android target")
 				return
 			}
 			path += "/" + target
@@ -116,7 +121,7 @@ func (p *deviceTargetsProxy) handler(action string) http.Handler {
 				checkpoint := mux.Vars(r)["checkpoint"]
 				id, err := uuid.Parse(checkpoint)
 				if err != nil || id == uuid.Nil || id.String() != checkpoint {
-					http.Error(w, "Invalid device checkpoint", http.StatusBadRequest)
+					writeTargetProxyError(w, r, operation, "invalid_argument", "Invalid device checkpoint")
 					return
 				}
 				path += "/history/" + checkpoint
@@ -137,7 +142,7 @@ func (p *deviceTargetsProxy) handler(action string) http.Handler {
 		if lease != "" && forwardsLease {
 			id, err := uuid.Parse(lease)
 			if err != nil || id == uuid.Nil || id.String() != lease {
-				http.Error(w, "Invalid device lease", http.StatusBadRequest)
+				writeTargetProxyError(w, r, operation, "invalid_argument", "Invalid device lease")
 				return
 			}
 		}
@@ -146,14 +151,22 @@ func (p *deviceTargetsProxy) handler(action string) http.Handler {
 		switch action {
 		case "ready", "boot-emulator":
 			provided, err := io.ReadAll(io.LimitReader(r.Body, 1))
-			if err != nil || len(provided) != 0 || r.URL.RawQuery != "" {
-				http.Error(w, "This device operation requires an empty request", http.StatusBadRequest)
+			if err != nil {
+				writeRequestBodyError(w, r, operation, err)
+				return
+			}
+			if len(provided) != 0 || r.URL.RawQuery != "" {
+				writeTargetProxyError(w, r, operation, "invalid_argument", "This device operation requires an empty request")
 				return
 			}
 		case "input", "take-control":
 			body, err = io.ReadAll(http.MaxBytesReader(w, r.Body, 4<<10))
-			if err != nil || len(body) == 0 {
-				http.Error(w, "Invalid device input", http.StatusBadRequest)
+			if err != nil {
+				writeRequestBodyError(w, r, operation, err)
+				return
+			}
+			if len(body) == 0 {
+				writeTargetProxyError(w, r, operation, "invalid_argument", "Invalid device input")
 				return
 			}
 		case "share", "return":
@@ -163,40 +176,43 @@ func (p *deviceTargetsProxy) handler(action string) http.Handler {
 			if decoder.Decode(&selection) != nil || decoder.Decode(new(any)) != io.EOF ||
 				selection.SessionID == "" || selection.ControlID == "" || len(selection.ControlID) > 128 ||
 				(action == "return" && selection.RunID == uuid.Nil) {
-				http.Error(w, "Invalid device handoff request", http.StatusBadRequest)
+				writeTargetProxyError(w, r, operation, "invalid_argument", "Invalid device handoff request")
 				return
 			}
 			if p.authorizeTurn == nil {
-				http.Error(w, "Device handoff authority unavailable", http.StatusServiceUnavailable)
+				writeTargetProxyError(w, r, operation, "dependency_unavailable", "Device handoff authority unavailable")
 				return
 			}
 			decision, err := p.authorizeTurn(ctx, target, selection)
 			if err != nil {
-				http.Error(w, "This conversation has no authorized device driver", http.StatusForbidden)
+				writeTargetProxyFailure(w, r, operation, "permission_denied", "This conversation has no authorized device driver", err)
 				return
 			}
 			actorHandoff = workspaceActorHandoff{run: decision.RunID, sessionID: selection.SessionID, shared: action == "share"}
 			body, err = json.Marshal(deviceTargetOwnerHandoff{ControlID: selection.ControlID, Decision: decision})
 			if err != nil {
-				http.Error(w, "Device handoff decision unavailable", http.StatusBadGateway)
+				writeTargetProxyFailure(w, r, operation, "target_provider_failed", "Device handoff decision unavailable", err)
 				return
 			}
 		}
 
 		base, err := p.resolve(ctx)
 		if err != nil {
-			http.Error(w, "Device provider unavailable", http.StatusServiceUnavailable)
+			writeTargetProxyFailure(w, r, operation, "dependency_unavailable", "Device provider unavailable", err)
 			return
 		}
 		endpoint, err := url.Parse(base)
 		if err != nil || (endpoint.Scheme != "http" && endpoint.Scheme != "https") || endpoint.Host == "" ||
 			endpoint.User != nil || endpoint.RawQuery != "" || endpoint.Fragment != "" {
-			http.Error(w, "Device provider unavailable", http.StatusServiceUnavailable)
+			if err == nil {
+				err = errors.New("device provider endpoint violates URL policy")
+			}
+			writeTargetProxyFailure(w, r, operation, "dependency_unavailable", "Device provider unavailable", err)
 			return
 		}
 		request, err := http.NewRequestWithContext(ctx, r.Method, endpoint.JoinPath(path).String(), bytes.NewReader(body))
 		if err != nil {
-			http.Error(w, "Invalid device request", http.StatusBadRequest)
+			writeTargetProxyFailure(w, r, operation, "invalid_argument", "Invalid device request", err)
 			return
 		}
 		owner := sha256.Sum256([]byte(principal.OwnerSubject()))
@@ -214,12 +230,12 @@ func (p *deviceTargetsProxy) handler(action string) http.Handler {
 			request.Header.Set("Content-Type", "application/json")
 		}
 		if action == "frame-stream" {
-			serveWorkspaceFrameStream(w, request.WithContext(r.Context()), p.client, principal.ExpiresAt)
+			serveWorkspaceFrameStream(w, request.WithContext(r.Context()), p.client, principal.ExpiresAt, operation)
 			return
 		}
 		response, err := p.client.Do(request)
 		if err != nil {
-			http.Error(w, "Device provider unavailable", http.StatusBadGateway)
+			writeTargetProxyFailure(w, r, operation, "target_provider_failed", "Device provider unavailable", err)
 			return
 		}
 		defer response.Body.Close()
@@ -230,7 +246,8 @@ func (p *deviceTargetsProxy) handler(action string) http.Handler {
 			default:
 				status = http.StatusBadGateway
 			}
-			http.Error(w, "Device provider refused the request", status)
+			code, message := targetProviderError(status)
+			writeTargetProxyError(w, r, operation, code, message)
 			return
 		}
 		if response.StatusCode == http.StatusNoContent && (action == "release" || action == "input") {
@@ -244,7 +261,7 @@ func (p *deviceTargetsProxy) handler(action string) http.Handler {
 		actual, _, mediaErr := mime.ParseMediaType(response.Header.Get("Content-Type"))
 		payload, readErr := io.ReadAll(io.LimitReader(response.Body, limit+1))
 		if readErr != nil || mediaErr != nil || actual != media || len(payload) == 0 || int64(len(payload)) > limit {
-			http.Error(w, "Invalid response from device provider", http.StatusBadGateway)
+			writeTargetProxyFailure(w, r, operation, "target_provider_failed", "Invalid response from device provider", readErr)
 			return
 		}
 		actorTarget := workspaceactor.Target{OwnerKey: ownerKey, Provider: "device", ID: target}

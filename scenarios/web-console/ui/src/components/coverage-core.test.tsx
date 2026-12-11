@@ -4,7 +4,7 @@ import AiSuggestBar from "./AiSuggestBar";
 import GridSplitter from "./GridSplitter";
 import IntegrationsSection from "./settings/IntegrationsSection";
 import NewPaneDefaultsSection from "./settings/NewPaneDefaultsSection";
-import { Button } from "./ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.17";
 import { renderWithProviders } from "../test-utils";
 import { useWorkspaceStore } from "../stores/useWorkspaceStore";
 import { useTtsPlaybackIntentStore } from "../domains/tts-playback/store";
@@ -90,8 +90,8 @@ describe("small interactive UI surfaces", () => {
   it("renders shared button variants and the integrations settings seam", () => {
     renderWithProviders(
       <>
-        <Button variant="outline" size="lg">Delete</Button>
-        <Button variant="outline" size="lg" shape="square">Fix</Button>
+        <Button variant="secondary" size="lg">Delete</Button>
+        <Button variant="secondary" size="lg" shape="square">Fix</Button>
         <IntegrationsSection open />
       </>,
     );
@@ -102,9 +102,8 @@ describe("small interactive UI surfaces", () => {
     const deleteButton = screen.getByRole("button", { name: /delete/i });
     expect(deleteButton).toHaveAttribute("data-control-size", "lg");
     expect(deleteButton).toHaveAttribute("data-control-variant", "secondary");
-    // Pill by default: this adapter overrides the library default because the
-    // doctrine is "pill for controls that act, square for controls that
-    // repeat", and acting is the common case. See components/ui/button.tsx.
+    // The library defaults to pill: "pill for controls that act, square for
+    // controls that repeat".
     expect(deleteButton).toHaveAttribute("data-control-shape", "pill");
     // ...and an S1/S2/S3 site opting out still reaches the library.
     expect(screen.getByRole("button", { name: /fix/i })).toHaveAttribute(

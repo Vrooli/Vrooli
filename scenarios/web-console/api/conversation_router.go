@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/vrooli/api-core/apihttp"
 	"github.com/vrooli/cli-core/agenttranscript"
 	"log"
 	"strings"
@@ -11,6 +12,7 @@ import (
 
 	"web-console/integrations/audiotools"
 	"web-console/internal/audioports"
+	"web-console/internal/errorcontract"
 )
 
 // ConversationDispatcher publishes trusted assistant and user conversation
@@ -184,6 +186,7 @@ func (s *Server) asyncSummarizeAndNotify(parent context.Context, event Conversat
 	})
 	if err != nil {
 		logSummarizeResult("auto", policy, event.ID, len(event.Text), out, err)
+		logSummarizeFailure("auto", sessionID, event.ID, summarizeFailureCode(err), err)
 		errEvent := event
 		errEvent.IsUpdate = true
 		errEvent.SummarizeError = summarizeErrorMessage(err)
@@ -196,10 +199,11 @@ func (s *Server) asyncSummarizeAndNotify(parent context.Context, event Conversat
 	// pleasant rendering. Empty input → no update emitted.
 	newParagraphs := splitIntoSpeechParagraphs(out.Text)
 	if len(newParagraphs) == 0 {
+		logSummarizeFailure("auto", sessionID, event.ID, "upstream_failed", errors.New("summarizer returned no speech content"))
 		return
 	}
 	if err := s.conversations.UpdateSpeechParagraphs(ctx, sessionID, event.ID, newParagraphs); err != nil {
-		log.Printf("tts-summarize: failed to persist event update event=%s: %v", sanitizeID(event.ID), err)
+		logSummarizeFailure("auto", sessionID, event.ID, "internal_error", err)
 		return
 	}
 
@@ -265,12 +269,20 @@ func logSummarizeResult(path string, policy SummarizeAutoPolicy, eventID string,
 		ratio = float64(outChars) / float64(inChars)
 	}
 	if err != nil {
-		log.Printf("tts-summarize: path=%s event=%s level=%s in=%d out=%d ratio=%.2f tier=%s model=%s error=%v",
+		log.Printf("tts-summarize: path=%s event=%s level=%s in=%d out=%d ratio=%.2f tier=%s model=%s failed=true cause_type=%T",
 			path, eventID, policy.Level, inChars, outChars, ratio, out.ProviderTier, out.ModelID, err)
 		return
 	}
 	log.Printf("tts-summarize: path=%s event=%s level=%s in=%d out=%d ratio=%.2f tier=%s model=%s ms=%d",
 		path, eventID, policy.Level, inChars, outChars, ratio, out.ProviderTier, out.ModelID, out.Latency.Milliseconds())
+}
+
+func logSummarizeFailure(path, sessionID, eventID, code string, cause error) {
+	errorcontract.LogFailure(nil, nil, apihttp.APIFailure{
+		Operation:   "conversation.tts.summarize." + path,
+		OperationID: eventID, ResourceID: sessionID, Code: code,
+		Transport: apihttp.FailureTransportBackground, Cause: cause,
+	})
 }
 
 // logSummarizeSkipped records the no-op reason in the same grep-friendly shape.

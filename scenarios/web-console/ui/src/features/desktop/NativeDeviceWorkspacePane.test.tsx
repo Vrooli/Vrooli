@@ -1,6 +1,8 @@
 import { createRef, type ComponentProps } from "react";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { renderWithProviders as render } from "../../test-utils";
+import { strings } from "../../consts/strings";
 import { NativeDeviceWorkspacePane } from "./NativeDeviceWorkspacePane";
 
 type PaneProps = ComponentProps<typeof NativeDeviceWorkspacePane>;
@@ -117,7 +119,7 @@ describe("NativeDeviceWorkspacePane", () => {
 
   it("allows keyboard activation without sending input and keeps an active agent in control", () => {
     const { canvas, pointer, props, update } = setup();
-    fireEvent.keyDown(screen.getByRole("button", { name: "Live device frame" }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: strings.nativeDeviceWorkspace.liveFrame }), { key: "Enter" });
     expect(props.onActivateSurface).toHaveBeenCalledWith();
     pointer("pointerdown");
     update({ target: { ...props.target, driver: "agent" } });
@@ -133,7 +135,7 @@ describe("NativeDeviceWorkspacePane", () => {
     pointer("pointerdown");
     update({ target: { ...props.target, screen_state: "off" } });
     pointer("pointerup");
-    fireEvent.click(screen.getByRole("button", { name: "Wake device" }));
+    fireEvent.click(screen.getByRole("button", { name: strings.nativeDeviceWorkspace.action.wakeDevice }));
     expect(onPrepare).toHaveBeenCalledTimes(1);
     expect(props.onActivateSurface).not.toHaveBeenCalled();
   });
@@ -154,7 +156,7 @@ describe("NativeDeviceWorkspacePane", () => {
     fireEvent.click(screen.getByRole("button", { name: "Volume down" }));
     expect(onActivateTVKey).toHaveBeenCalledOnce();
     expect(onActivateTVKey).toHaveBeenCalledWith({ kind: "volume-down" });
-    fireEvent.click(screen.getByRole("button", { name: "Retry live view" }));
+    fireEvent.click(screen.getByRole("button", { name: strings.nativeDeviceWorkspace.action.retryLiveView }));
     expect(setupTV.props.onRetry).toHaveBeenCalledOnce();
     fireEvent.keyDown(screen.getByRole("button", { name: "Right" }), { key: "Escape" });
     expect(screen.queryByRole("navigation", { name: "TV remote" })).not.toBeInTheDocument();

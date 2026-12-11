@@ -1,15 +1,12 @@
 import { describe, it, expect, vi } from "vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { renderWithProviders as render } from "../test-utils";
+import { nativeSelect, renderWithProviders as render } from "../test-utils";
 import TerminalLauncher from "../components/TerminalLauncher";
 import { createElement } from "react";
 import { shortcutsClient } from "../api/shortcuts";
 
-/** The library Select keeps a native control beside its trigger; drive it directly. */
 const chooseSelect = (testId: string, value: string) => {
-  const native = screen.getByTestId(testId).closest("[data-rcl-select-field]")?.querySelector("select");
-  if (!native) throw new Error(`no select for ${testId}`);
-  fireEvent.change(native, { target: { value } });
+  fireEvent.change(nativeSelect(testId), { target: { value } });
 };
 
 // [REQ:P0-006a] Terminal Launch Flow UI

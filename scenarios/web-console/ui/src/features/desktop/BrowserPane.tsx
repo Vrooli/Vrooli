@@ -2,6 +2,7 @@ import { cloneElement, useEffect, useRef, useState, type CanvasHTMLAttributes, t
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { IconButton } from "@vrooli/react-component-library/IconButton";
 import { Keyboard, LogOut } from "lucide-react";
+import { createFailureSequenceReporter, logActionFailure } from "../../lib/errors";
 import { BrowserKeyboard } from "./BrowserKeyboard";
 import { projectRemoteSurfaceState, isWorkspaceNavigationKey, workspaceSurfaceTouchAction, WorkspacePaneToolbar, WorkspaceSurfacePane } from "./WorkspaceSurface";
 import { boundedClipboardText, boundedRemoteTextInput, mapSurfacePoint, OrderedLeaseInput, type BrowserSurfaceInput, type RemoteSurfaceState, type SurfaceSize } from "./remoteSurface";
@@ -33,6 +34,7 @@ export interface BrowserPaneSession {
     reconnectCount?: number;
     reconnectAttempts?: number;
     reconnectMs?: number;
+    disconnectCode?: number;
   };
 }
 
@@ -92,6 +94,7 @@ export interface BrowserPaneProps {
 export function BrowserPane({ session, launchAssociation, frame, loading = false, error, onInput, onPasteToBrowser, onCopyFromBrowser, onOpen, onAttach, onTakeControl, onHandBack, onReconnect, onClose, closeLabel = "Close session", onSelectPage, onShowDownloads, onShowConsole, onSurfaceFocusChange, headerActions, embedded = false, surfaceHidden = false, controlsBeforeFrame = false, framePending = false, fillWorkspace = false, keyboardOpen, onKeyboardOpenChange, onActivateSurface }: BrowserPaneProps) {
   const surfaceRef = useRef<HTMLDivElement>(null);
   const inputQueueRef = useRef(new OrderedLeaseInput());
+  const inputFailureReporter = useRef(createFailureSequenceReporter("browser.input.send"));
   const pendingMotion = useRef<{ input: BrowserSurfaceInput; context?: BrowserInputFrame; receipt: string; epoch: bigint; result?: Promise<boolean> }>();
   const heldPointerRef = useRef<{ id: number; point: { x: number; y: number }; button: "left" | "middle" | "right"; viewport: SurfaceSize; inputSource?: string }>();
   const touchGesture = useRef<{ id: number; x: number; y: number; scrolling: boolean }>();
@@ -104,6 +107,7 @@ export function BrowserPane({ session, launchAssociation, frame, loading = false
   const [textComposerOpen, setTextComposerOpen] = useState(false);
   const composerSource = useRef<string>();
   sessionRef.current = session;
+  useEffect(() => { inputFailureReporter.current.reset(); }, [session?.sessionId]);
   const context = session?.association ?? launchAssociation;
   const associationValid = Boolean(context?.verified && (context.source === "conversation" ? context.threadId : true));
   const authorizationValid = associationValid && Boolean(session?.capabilities.observe);
@@ -121,7 +125,7 @@ export function BrowserPane({ session, launchAssociation, frame, loading = false
     ? `Browser session · ${session.mode} · ${associationLabel}${context?.threadId ? ` · Thread ${context.threadId}` : ""}${session.page?.url ? ` · ${session.page.url}` : ""}`
     : associationValid ? `${associationLabel} · Open through the owning browser session broker.` : "Select a verified agent run or Web Console conversation before opening a browser session.";
   const stats = session?.stats
-    ? `Frames ${session.stats.frames} · payload bytes this viewer ${session.stats.bytes}${session.stats.inputApplied === undefined ? "" : ` · inputs applied ${session.stats.inputApplied}`}${session.stats.attachToFirstFrameMs === undefined ? "" : ` · attach to first frame ${session.stats.attachToFirstFrameMs} ms`}${session.stats.inputToPaintedFrameMs === undefined ? "" : ` · input to next painted frame ${session.stats.inputToPaintedFrameMs} ms (${session.stats.inputToPaintedFrameSamples ?? 0} samples)`}${session.frameAgeMs === undefined ? "" : ` · frame age ${session.frameAgeMs} ms`}${session.stats.reconnectAttempts ? ` · reconnects ${session.stats.reconnectCount ?? 0}/${session.stats.reconnectAttempts} attempts${session.stats.reconnectMs === undefined ? "" : `, last ${session.stats.reconnectMs} ms`}` : ""}`
+    ? `Frames ${session.stats.frames} · payload bytes this viewer ${session.stats.bytes}${session.stats.inputApplied === undefined ? "" : ` · inputs applied ${session.stats.inputApplied}`}${session.stats.attachToFirstFrameMs === undefined ? "" : ` · attach to first frame ${session.stats.attachToFirstFrameMs} ms`}${session.stats.inputToPaintedFrameMs === undefined ? "" : ` · input to next painted frame ${session.stats.inputToPaintedFrameMs} ms (${session.stats.inputToPaintedFrameSamples ?? 0} samples)`}${session.frameAgeMs === undefined ? "" : ` · frame age ${session.frameAgeMs} ms`}${session.stats.disconnectCode === undefined ? "" : ` · last WebSocket close code ${session.stats.disconnectCode}`}${session.stats.reconnectAttempts ? ` · reconnects ${session.stats.reconnectCount ?? 0}/${session.stats.reconnectAttempts} attempts${session.stats.reconnectMs === undefined ? "" : `, last ${session.stats.reconnectMs} ms`}` : ""}`
     : undefined;
   const frameSize = session?.frameSize ?? session?.viewport;
   const frameAspectRatio = frameSize && frameSize.width > 0 && frameSize.height > 0
@@ -155,6 +159,7 @@ export function BrowserPane({ session, launchAssociation, frame, loading = false
   }, [showKeyboard, session?.sessionId, session?.sessionEpoch, session?.controlReceipt]);
 
   const sendBrowserInput = (input: BrowserSurfaceInput, frame?: BrowserInputFrame) => {
+    const sessionId = session?.sessionId;
     const receipt = session?.controlReceipt;
     const epoch = session?.sessionEpoch;
     const release = input.type === "key" ? input.phase === "up" : input.type === "pointer" && input.phase === "up";
@@ -179,10 +184,12 @@ export function BrowserPane({ session, launchAssociation, frame, loading = false
       return context ? onInput(entry.input, order, { receipt, epoch }, context) : onInput(entry.input, order, { receipt, epoch });
     }, release)
       .then((accepted) => {
-        if (!accepted) setInputError("Browser input was discarded because the control grant changed or the bounded queue is full.");
+        if (accepted) inputFailureReporter.current.reset();
+        else setInputError("Browser input was discarded because the control grant changed or the bounded queue is full.");
         return accepted;
       })
       .catch((cause: unknown) => {
+        inputFailureReporter.current.report(cause, sessionId ? { session_id: sessionId } : {});
         setInputError(cause instanceof Error ? cause.message : "Browser input was rejected.");
         return false;
       })
@@ -229,7 +236,10 @@ export function BrowserPane({ session, launchAssociation, frame, loading = false
       const accepted = await inputQueueRef.current.enqueue(lease, (order) => onPasteToBrowser(text, order, { receipt: lease.receipt, epoch: lease.epoch }));
       if (!accepted) throw new Error("Clipboard transfer was discarded because the controller grant changed.");
       setClipboardStatus("Text sent to browser.");
-    } catch (cause) { setClipboardStatus(cause instanceof Error ? cause.message : "Browser clipboard transfer failed."); }
+    } catch (cause) {
+      logActionFailure("browser.clipboard.paste", cause, session?.sessionId ? { session_id: session.sessionId } : {});
+      setClipboardStatus(cause instanceof Error ? cause.message : "Browser clipboard transfer failed.");
+    }
   };
 
   const copyFromBrowser = async () => {
@@ -243,7 +253,10 @@ export function BrowserPane({ session, launchAssociation, frame, loading = false
       }
       await navigator.clipboard.writeText(text);
       setClipboardStatus("Text copied from browser.");
-    } catch (cause) { setClipboardStatus(cause instanceof Error ? cause.message : "Browser clipboard transfer failed."); }
+    } catch (cause) {
+      logActionFailure("browser.clipboard.copy", cause, session?.sessionId ? { session_id: session.sessionId } : {});
+      setClipboardStatus(cause instanceof Error ? cause.message : "Browser clipboard transfer failed.");
+    }
   };
 
   const pointerAction = (phase: "move" | "down" | "up", event: ReactPointerEvent<HTMLDivElement>) => {
@@ -426,7 +439,7 @@ export function BrowserPane({ session, launchAssociation, frame, loading = false
         {!embedded && <Button type="button" variant="secondary" size="md" onClick={onClose} disabled={!onClose}>{closeLabel}</Button>}
       </WorkspacePaneToolbar>;
 
-  return <WorkspaceSurfacePane label="Browser session" title="Browser" owner="bas" canControl={Boolean(session?.capabilities.control)} onFocusChange={onSurfaceFocusChange} state={paneState} summary={embedded ? undefined : summary} compact={embedded} showHeader={!embedded} stats={stats} statsLabel="Browser viewer telemetry" className={fillWorkspace && !surfaceHidden ? "h-full min-h-0" : undefined}>
+  return <WorkspaceSurfacePane label="Browser session" title="Browser" owner="bas" canControl={Boolean(session?.capabilities.control)} onFocusChange={onSurfaceFocusChange} state={paneState} summary={embedded ? undefined : summary} compact={embedded} showHeader={!embedded} stats={stats} className={fillWorkspace && !surfaceHidden ? "h-full min-h-0" : undefined}>
     {(error || inputError) && <p role="alert" className="rounded border border-rose-400/30 bg-rose-400/10 p-2 text-xs text-rose-100">{error || inputError}</p>}
     {state === "revoked" && <p aria-hidden="true" className="text-sm">The browser owner revoked this stream. Close and reopen the pane to check whether the run still has a browser.</p>}
     {state === "blocked" && <p role="status" className="text-sm">{!associationValid ? "This browser session is not associated with a verified agent run or conversation thread." : "This browser session does not grant observation."} Control is disabled.</p>}

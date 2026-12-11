@@ -16,13 +16,14 @@ import (
 	"sync"
 	"time"
 
+	"web-console/internal/sessionstore"
+
 	"github.com/google/uuid"
 	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/principalrole"
 	"github.com/vrooli/api-core/servicetoken"
 	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
-	"web-console/internal/sessionstore"
 )
 
 var webConsoleBrowserPaneRole = principalrole.NewRole("scenario-authenticator:agent-manager", "agent-manager:browser-pane.delegate",
@@ -52,8 +53,8 @@ type paneSessionSummary struct {
 	CanControl bool   `json:"can_control"`
 }
 type paneSessionListResponse struct {
-	Sessions   []paneSessionSummary `json:"sessions"`
-	RunFinished bool                `json:"run_finished,omitempty"`
+	Sessions    []paneSessionSummary `json:"sessions"`
+	RunFinished bool                 `json:"run_finished,omitempty"`
 }
 type paneSessionInternal struct {
 	SessionID  string `json:"session_id"`
@@ -88,22 +89,28 @@ func browserPaneSessionsHandler(resolver browserPaneReceiptResolver) http.Handle
 		}
 		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10))
 		dec.DisallowUnknownFields()
-		if dec.Decode(&body) != nil || dec.Decode(new(any)) != io.EOF {
-			http.Error(w, "invalid browser pane request", http.StatusBadRequest)
+		if err := dec.Decode(&body); err != nil {
+			writeRequestBodyError(w, r, "browser_pane.sessions", err)
+			return
+		}
+		if err := dec.Decode(new(any)); err != io.EOF {
+			if err == nil {
+				err = errors.New("request body contains multiple JSON values")
+			}
+			writeRequestBodyError(w, r, "browser_pane.sessions", err)
 			return
 		}
 		body.WebConsoleSessionID = strings.TrimSpace(body.WebConsoleSessionID)
 		if body.WebConsoleSessionID == "" {
-			http.Error(w, "invalid browser pane session", http.StatusBadRequest)
+			writeRequestCatalogFailure(w, r, "browser_pane.sessions", "invalid_argument", "A Web Console session is required", errors.New("web_console_session_id is required"))
 			return
 		}
 		result, err := resolver.List(r.Context(), body.WebConsoleSessionID)
 		if err != nil {
-			http.Error(w, "authorized browser session unavailable", http.StatusForbidden)
+			writeRequestCatalogFailure(w, r, "browser_pane.sessions", "permission_denied", "The browser session is not available to this caller", err)
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(result)
+		writeJSON(w, http.StatusOK, result)
 	}
 }
 
@@ -114,16 +121,26 @@ func browserPaneReturnHandler(resolver browserPaneReceiptResolver) http.HandlerF
 		}
 		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2<<10))
 		dec.DisallowUnknownFields()
-		if dec.Decode(&body) != nil || dec.Decode(new(any)) != io.EOF || !validBrowserPaneHandle(body.Handle) {
-			http.Error(w, "invalid browser pane handle", http.StatusBadRequest)
+		if err := dec.Decode(&body); err != nil {
+			writeRequestBodyError(w, r, "browser_pane.return", err)
+			return
+		}
+		if err := dec.Decode(new(any)); err != io.EOF {
+			if err == nil {
+				err = errors.New("request body contains multiple JSON values")
+			}
+			writeRequestBodyError(w, r, "browser_pane.return", err)
+			return
+		}
+		if !validBrowserPaneHandle(body.Handle) {
+			writeRequestCatalogFailure(w, r, "browser_pane.return", "invalid_argument", "The browser pane handle is invalid", errors.New("pane_handle is invalid"))
 			return
 		}
 		if err := resolver.ReturnHandle(r.Context(), body.Handle); err != nil {
-			http.Error(w, "browser control return refused", http.StatusForbidden)
+			writeRequestCatalogFailure(w, r, "browser_pane.return", "permission_denied", "Browser control cannot be returned by this caller", err)
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = io.WriteString(w, `{"returned":true}`)
+		writeJSON(w, http.StatusOK, map[string]bool{"returned": true})
 	}
 }
 

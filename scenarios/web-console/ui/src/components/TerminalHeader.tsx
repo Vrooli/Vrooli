@@ -165,7 +165,7 @@ export default function TerminalHeader({
       )}
 
       {unreadCount > 0 && (
-        <span className="rounded-full bg-wc-accent px-1.5 py-0.5 text-[10px] font-semibold text-wc-accent-fg">
+        <span className="rounded-full bg-wc-accent px-1.5 py-0.5 text-xs leading-4 font-semibold text-wc-accent-fg">
           {unreadCount}
         </span>
       )}

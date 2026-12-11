@@ -127,6 +127,19 @@ func TestAnswerPromptTypesTheKeyThenEnterWhileThePromptStaysUp(t *testing.T) {
 	}
 }
 
+func TestAnswerPromptCancellationDoesNotConfirmAnOption(t *testing.T) {
+	prompt := colorQuestion("1")
+	target := &fakeAnswerTarget{activities: []session.Activity{waitingOn("claude", prompt, true)}}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	settle := instantSettle
+	settle.Sleep = func(time.Duration) { cancel() }
+	_, err := answerPrompt(ctx, "s1", target, nil, PromptAnswer{OptionKey: "2", PromptHash: backend.PromptHash(prompt)}, settle)
+	if !errors.Is(err, context.Canceled) || len(target.typed) != 1 || len(target.pressed) != 0 {
+		t.Fatalf("after cancellation: typed=%v pressed=%v err=%v, want option typed without Enter", target.typed, target.pressed, err)
+	}
+}
+
 func TestAnswerPromptStopsAfterTheKeyWhenTheKeyAnswers(t *testing.T) {
 	// [REQ:P0-017i] When the digit alone resolves the prompt, no Enter follows
 	// (it would land in whatever the agent shows next).
@@ -241,8 +254,8 @@ func TestAnswerPromptDoesNotSubmitWhenActivityBecomesUnavailable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(target.pressed) != 0 || got.Answer != "Resume" {
-		t.Fatalf("pressed=%v result=%+v, want no Enter when activity becomes unavailable", target.pressed, got)
+	if len(target.pressed) != 0 || got.Answer != "Resume" || got.Delivery != DeliveryUnconfirmed {
+		t.Fatalf("pressed=%v result=%+v, want unconfirmed and no Enter when activity becomes unavailable", target.pressed, got)
 	}
 }
 

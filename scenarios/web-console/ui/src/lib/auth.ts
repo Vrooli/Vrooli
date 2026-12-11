@@ -1,4 +1,5 @@
-import { AuthClient } from "@vrooli/react-component-library/AuthClient/1.0.0";
+import { AuthClient } from "@vrooli/react-component-library/AuthClient/1";
+import { APIError, requireSuccessfulResponse } from "./errors";
 
 const LEGACY_ACCESS_TOKEN_KEY = "vrooli.web.access-token";
 const AUTH_STATE_KEY = "vrooli.web.auth-state";
@@ -10,7 +11,12 @@ interface StoredAccessToken {
   expiresAt: string;
 }
 
-const authClient = new AuthClient({ baseURL: window.location.origin });
+const authFetch: typeof fetch = async (input, init) => {
+  const response = await fetch(input, init);
+  return requireSuccessfulResponse(response, "Sign-in request failed");
+};
+
+const authClient = new AuthClient({ baseURL: window.location.origin, fetchImpl: authFetch });
 let webAccessToken: StoredAccessToken | null = null;
 let accessTokenRequest: Promise<string | null> | null = null;
 let authGeneration = 0;
@@ -62,9 +68,15 @@ async function reacquireWebAccessToken(): Promise<string | null> {
   const generation = authGeneration;
   const request = authClient.request<{ access_token?: string; expires_at?: string }>("/api/v1/auth/subscription/access-token", { method: "GET" })
     .then((result) => generation === authGeneration
-      ? cacheWebAccessToken(result?.access_token ?? "", result?.expires_at ?? "")
+      ? cacheWebAccessToken(result.access_token ?? "", result.expires_at ?? "")
       : null)
-    .catch(() => null)
+    .catch((cause: unknown) => {
+      // Anonymous browser sessions are expected. Keep that state as `null`,
+      // while allowing dependency and transport failures to reach the caller's
+      // existing action reporter instead of silently treating them as signed out.
+      if (cause instanceof APIError && cause.code === "subscription_sign_in_required") return null;
+      throw cause;
+    })
     .finally(() => { if (accessTokenRequest === request) accessTokenRequest = null; });
   accessTokenRequest = request;
   return request;
@@ -74,11 +86,7 @@ export async function getAccessToken(): Promise<string | null> {
   if (window.desktop?.auth?.getAccessToken) {
     return window.desktop.auth.getAccessToken();
   }
-  try {
-    await completeWebAuthCallback();
-  } catch {
-    return null;
-  }
+  await completeWebAuthCallback();
   return reacquireWebAccessToken();
 }
 
@@ -111,8 +119,8 @@ async function completeWebAuthCallbackOnce(): Promise<boolean> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ code, code_verifier: verifier, redirect_uri: redirectURI }),
   });
-  const accessToken = result?.access_token;
-  const expiresAt = result?.expires_at;
+  const accessToken = result.access_token;
+  const expiresAt = result.expires_at;
   if (!accessToken || !expiresAt || Number.isNaN(new Date(expiresAt).getTime()) || Date.now() >= new Date(expiresAt).getTime()) {
     throw new Error("Authentication callback was incomplete or expired");
   }
@@ -157,7 +165,7 @@ export async function startSignIn(): Promise<void> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
   const challenge = toBase64URL(new Uint8Array(digest));
   const authority = await authClient.request<{ authorization_url?: string }>("/api/v1/auth/subscription/authorization");
-  if (!authority?.authorization_url) throw new Error("Subscription authority is unavailable");
+  if (!authority.authorization_url) throw new Error("Subscription authority is unavailable");
   const authURL = new URL(authority.authorization_url);
   if (!["http:", "https:"].includes(authURL.protocol) || !authURL.pathname.endsWith("/auth/login")) {
     throw new Error("Subscription authority returned an invalid sign-in address");

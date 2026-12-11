@@ -1,6 +1,7 @@
 import { fromJson, type JsonValue } from "@bufbuild/protobuf";
 import { DesktopReadinessSchema, DesktopSessionSchema } from "@vrooli/proto-types/device-control/v1/desktop/desktop_pb";
 import type { DesktopReadiness, DesktopSession } from "@vrooli/proto-types/device-control/v1/desktop/desktop_pb";
+import { APIError, requireSuccessfulResponse } from "../../lib/errors";
 
 // The plain Connect-JSON transport must serialize uint64 as decimal strings
 // and omit message-runtime metadata when a decoded session is echoed.
@@ -25,7 +26,7 @@ export interface DesktopSessionTransport {
 export type DesktopCloseOutcome = { closed: true } | { closed: false; alreadyAbsent: true };
 
 class DesktopCloseError extends Error {
-  constructor(readonly reason: "absent" | "cleanup-pending") { super(reason); }
+  constructor(readonly code: "desktop_session_absent" | "desktop_cleanup_pending", readonly apiError: APIError) { super(code); }
 }
 
 export class DesktopPreviewPrivacyError extends Error {
@@ -66,32 +67,33 @@ export function createDesktopSessionTransport(baseUrl = ""): DesktopSessionTrans
       signal,
       body: desktopJSON(request),
     });
-    if (!response.ok) {
-      if (method === "GetReadiness" && response.status === 503) {
-        throw new Error("Web Console could not reach this machine’s desktop service through Bridge.");
+    try {
+      await requireSuccessfulResponse(response, `Desktop ${method} failed`);
+    } catch (error) {
+      if (!(error instanceof APIError)) throw error;
+      if (method === "GetReadiness" && error.status === 503) {
+        throw new APIError(error.status, {
+          error: "Web Console could not reach this machine’s desktop service through Bridge.",
+          code: error.code, category: error.category,
+          recovery: error.recovery, retry: error.retry, details: error.details,
+        }, error.requestId);
       }
-      if (method === "CloseSession" && (response.status === 404 || response.status === 400)) {
-        const error = await response.json().catch(() => undefined);
-        if (response.status === 404 && error?.code === "not_found" && error.message === "desktop session is not open") {
-          throw new DesktopCloseError("absent");
-        }
-        if (response.status === 400 && error?.code === "failed_precondition" && error.message === "desktop input cleanup is pending") {
-          throw new DesktopCloseError("cleanup-pending");
-        }
-      }
-      if (response.status === 400 && leaseBoundMethods.has(method)) {
-        const error = await response.json().catch(() => undefined);
-        if (error?.code === "failed_precondition") {
-          if (error.message === "desktop session is revoked") throw new DesktopLeaseRejectedError("revoked");
-          if (error.message === "desktop lease epoch is stale") throw new DesktopLeaseRejectedError("stale");
-          if (method === "ReadFrame") {
-            if (error.message === "desktop preview is hidden while a protected field has focus") throw new DesktopPreviewPrivacyError("protected");
-            if (error.message === "desktop preview is waiting for reliable focus evidence") throw new DesktopPreviewPrivacyError("unknown");
-            if (error.message === "desktop preview is paused by the controller") throw new DesktopPreviewPrivacyError("paused");
-          }
+      if (method === "CloseSession") {
+        const desktopErrorCode = error.details.desktop_error_code;
+        if (desktopErrorCode === "desktop_session_absent" || desktopErrorCode === "desktop_cleanup_pending") {
+          throw new DesktopCloseError(desktopErrorCode, error);
         }
       }
-      throw new Error(`Desktop ${method} failed (${String(response.status)}).`);
+      if (error.status === 400 && leaseBoundMethods.has(method) && (error.details.connect_code || error.code) === "failed_precondition") {
+        if (error.message === "desktop session is revoked") throw new DesktopLeaseRejectedError("revoked");
+        if (error.message === "desktop lease epoch is stale") throw new DesktopLeaseRejectedError("stale");
+        if (method === "ReadFrame") {
+          if (error.message === "desktop preview is hidden while a protected field has focus") throw new DesktopPreviewPrivacyError("protected");
+          if (error.message === "desktop preview is waiting for reliable focus evidence") throw new DesktopPreviewPrivacyError("unknown");
+          if (error.message === "desktop preview is paused by the controller") throw new DesktopPreviewPrivacyError("paused");
+        }
+      }
+      throw error;
     }
     return (await response.json()) as T;
   };
@@ -116,6 +118,7 @@ export function createDesktopSessionTransport(baseUrl = ""): DesktopSessionTrans
     close: async (request) => {
       // Close fences input before an in-flight capture can finish. Retry only
       // the exact owner's pending receipt, using the same session reference.
+      let lastPendingError: APIError | undefined;
       for (const delay of closeAttemptDelays) {
         if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
         try {
@@ -124,13 +127,22 @@ export function createDesktopSessionTransport(baseUrl = ""): DesktopSessionTrans
           return { closed: true };
         } catch (error) {
           if (!(error instanceof DesktopCloseError)) throw error;
-          if (error.reason === "absent") {
+          if (error.code === "desktop_session_absent") {
             // A fresh OpenSession still passes the owner's cleanup and controller gates.
             return { closed: false, alreadyAbsent: true };
           }
+          lastPendingError = error.apiError;
         }
       }
-      throw new Error("Device Control is still releasing desktop input. Try closing the session again.");
+      const error = lastPendingError!;
+      throw new APIError(error.status, {
+        error: "Device Control is still releasing desktop input. Try closing the session again.",
+        code: "desktop_cleanup_pending",
+        category: "dependency",
+        recovery: "Retry closing this same desktop session; Device Control will confirm cleanup before completing.",
+        retry: true,
+        details: { ...error.details, connect_code: error.details.connect_code ?? error.code },
+      }, error.requestId);
     },
   };
 }
@@ -143,8 +155,7 @@ export function createBridgeInteractiveTransport(baseUrl = ""): BridgeInteractiv
       credentials: "same-origin",
       body: desktopJSON(request),
     });
-    if (!response.ok) throw new Error(`desktop channel ${method} failed (${String(response.status)})`);
-    return (await response.json()) as T;
+    return (await requireSuccessfulResponse(response, `Desktop channel ${method} failed`)).json() as Promise<T>;
   };
   return {
     open: (request) => call("OpenChannel", request),

@@ -70,8 +70,10 @@ describe("useSessionNotificationMute", () => {
   });
 
   it("is unavailable when Notification Hub cannot be reached", async () => {
-    const { NotificationsUnavailableError } = await import("../api/notifications");
-    mocks.fetchNotificationCatalog.mockRejectedValue(new NotificationsUnavailableError());
+    const { APIError } = await import("../lib/errors");
+    mocks.fetchNotificationCatalog.mockRejectedValue(
+      new APIError(503, { code: "notifications_unavailable", message: "Notification services are temporarily unavailable", category: "dependency" }),
+    );
     const { result } = renderHook(() => useSessionNotificationMute("sess-1"), {
       wrapper: wrapper(),
     });

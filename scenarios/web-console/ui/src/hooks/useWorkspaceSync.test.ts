@@ -46,7 +46,12 @@ describe("workspace reorder persistence lifecycle", () => {
     const { result, unmount } = renderHook(() => useWorkspaceSync());
     act(() => { result.current.syncPaneOrder(["a"], "a"); });
     await act(async () => { unmount(); await Promise.resolve(); });
-    expect(log).toHaveBeenCalledWith("Failed to sync pane order:", error);
+    const record = JSON.parse(String(log.mock.calls[0]?.[0])) as Record<string, unknown>;
+    expect(record).toMatchObject({
+      event: "web_console_action_failure",
+      operation: "workspace.pane_order.sync",
+      category: "internal",
+    });
     log.mockRestore();
   });
 });

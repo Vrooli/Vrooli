@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { strings } from "../../consts/strings";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
-import { toErrorInfo } from "../../lib/errors";
+import { logActionFailure, type ErrorInfo } from "../../lib/errors";
 import {
   clearSpeakerVerificationProfile,
   deleteWakeWordConfig,
@@ -53,13 +53,48 @@ import {
   type AudioFeatures,
 } from "../../audio-integration";
 import { formatShortcutFromEvent } from "../../lib/shortcutParser";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.17";
+import ErrorBanner from "../ErrorBanner";
 import { SettingsSlider, SettingsToggle, SettingsIntro } from "./primitives";
 import { SettingsList } from "@vrooli/react-component-library/SettingsList/1";
+import { classifyMicFailure, computeFinalTimeout } from "../../audio-integration/hooks/voice/types";
 
 /** Lease reasons meaning the page/OS pulled the mic, so an in-flight settings
  *  capture must be cancelled (not processed/uploaded). */
 const LIFECYCLE_CANCEL_REASONS: ReadonlySet<MicReleaseReason> = new Set(["hidden", "pagehide", "freeze", "ended"]);
+const MICROPHONE_TEST_DURATION_MS = 3_000;
+
+interface VoiceSettingsFailure {
+  error: ErrorInfo;
+  canRetry: boolean;
+}
+
+type VoiceSettingsFeedback = string | VoiceSettingsFailure;
+
+function voiceSettingsFailure(operation: string, cause: unknown, canRetry = false): VoiceSettingsFailure {
+  return {
+    error: logActionFailure(operation, cause, {}, { retrySafeWhenUnclassified: canRetry }),
+    canRetry,
+  };
+}
+
+function mediaRecorderFailure(event: Event): unknown {
+  return "error" in event && event.error ? event.error : new Error("MediaRecorder failed");
+}
+
+function VoiceSettingsFeedbackView({
+  value,
+  onRetry,
+  className,
+}: {
+  value: VoiceSettingsFeedback;
+  onRetry?: () => void;
+  className: string;
+}) {
+  return typeof value === "string"
+    ? <div className={className}>{value}</div>
+    : <ErrorBanner error={value.error} onRetry={value.canRetry ? onRetry : undefined} className={className} />;
+}
 
 export default function VoiceInputSection() {
   const { t } = useTranslation();
@@ -88,15 +123,16 @@ export default function VoiceInputSection() {
   const [recordingShortcut, setRecordingShortcut] = useState(false);
   const [voiceCaps, setVoiceCaps] = useState<CapabilityState[]>([]);
   const [voiceCapsLoading, setVoiceCapsLoading] = useState(false);
-  const [voiceCapsError, setVoiceCapsError] = useState<string | null>(null);
+  const [voiceCapsError, setVoiceCapsError] = useState<VoiceSettingsFailure | null>(null);
   const [micPermission, setMicPermission] = useState<"granted" | "denied" | "prompt" | "unknown">("unknown");
+  const [micFailure, setMicFailure] = useState<ErrorInfo | null>(null);
   const [micRequesting, setMicRequesting] = useState(false);
   const [vsConfig, setVsConfig] = useState<VoiceStreamConfig | null>(null);
   const [vsConfigLoading, setVsConfigLoading] = useState(false);
-  const [vsConfigError, setVsConfigError] = useState<string | null>(null);
+  const [vsConfigError, setVsConfigError] = useState<VoiceSettingsFailure | null>(null);
   const [speakerStatus, setSpeakerStatus] = useState<SpeakerVerificationStatusResponse | null>(null);
   const [speakerLoading, setSpeakerLoading] = useState(false);
-  const [speakerError, setSpeakerError] = useState<string | null>(null);
+  const [speakerError, setSpeakerError] = useState<VoiceSettingsFeedback | null>(null);
   const [enrollmentState, setEnrollmentState] = useState<"idle" | "recording" | "uploading" | "success" | "error">("idle");
   const [enrollmentSeconds, setEnrollmentSeconds] = useState(0);
   // Live mic level (0..1) shown as a meter while enrolling, so the user can
@@ -104,14 +140,14 @@ export default function VoiceInputSection() {
   // streaming mic uses (createAudioFilterChain) — its absence was why
   // enrollment "showed no volume".
   const [enrollmentLevel, setEnrollmentLevel] = useState(0);
-  const [enrollmentMessage, setEnrollmentMessage] = useState<string | null>(null);
+  const [enrollmentMessage, setEnrollmentMessage] = useState<VoiceSettingsFeedback | null>(null);
   const [profileDisplayName, setProfileDisplayName] = useState("My Voice");
   const [reEnrollTargetId, setReEnrollTargetId] = useState<string | null>(null);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   // Wake word state
   const [wakeWordConfig, setWakeWordConfig] = useState<WakeWordConfig | null>(null);
   const [, setWakeWordLoading] = useState(false);
-  const [wakeWordError, setWakeWordError] = useState<string | null>(null);
+  const [wakeWordError, setWakeWordError] = useState<VoiceSettingsFeedback | null>(null);
   const [wwRecordingIdx, setWwRecordingIdx] = useState<number | null>(null);
   const [wwRecordingSeconds, setWwRecordingSeconds] = useState(0);
   const [wwPlayingIdx, setWwPlayingIdx] = useState<number | null>(null);
@@ -158,13 +194,13 @@ export default function VoiceInputSection() {
   const enrollmentLevelTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const hasWebSpeech = typeof window !== "undefined" &&
-    Boolean("SpeechRecognition" in window || "webkitSpeechRecognition" in window);
+    "SpeechRecognition" in window || "webkitSpeechRecognition" in window;
 
   const checkMicPermission = useCallback(async () => {
     try {
       const result = await navigator.permissions.query({ name: "microphone" as PermissionName });
       setMicPermission(result.state as "granted" | "denied" | "prompt");
-      result.onchange = () => setMicPermission(result.state as "granted" | "denied" | "prompt");
+      result.onchange = () => { setMicPermission(result.state as "granted" | "denied" | "prompt"); };
     } catch {
       setMicPermission("unknown");
     }
@@ -204,7 +240,7 @@ export default function VoiceInputSection() {
         wwAudioBlobsRef.current = blobs;
       }
     } catch (error) {
-      if (!signal?.cancelled) setWakeWordError(toErrorInfo(error).message);
+      if (!signal?.cancelled) setWakeWordError(voiceSettingsFailure("settings.wake_word_samples.load", error, true));
     } finally {
       if (!signal?.cancelled) setWakeWordLoading(false);
     }
@@ -250,11 +286,11 @@ export default function VoiceInputSection() {
       });
       wwRecorderRef.current = recorder;
       recorder.ondataavailable = (e) => { if (e.data.size > 0) wwChunksRef.current.push(e.data); };
-      recorder.onerror = () => {
+      recorder.onerror = (event) => {
         releaseMicLease(wwLeaseRef.current, "provider-error");
         wwLeaseRef.current = null;
         setWwRecordingIdx(null);
-        setWakeWordError(t(strings.settings.voiceInputSection.recordingFailed));
+        setWakeWordError(voiceSettingsFailure("settings.wake_word_recording.capture", mediaRecorderFailure(event)));
       };
       recorder.onstop = async () => {
         releaseMicLease(wwLeaseRef.current, "manual-stop");
@@ -276,16 +312,16 @@ export default function VoiceInputSection() {
           blobs[slotIdx] = blob;
           wwAudioBlobsRef.current = blobs;
         } catch (err) {
-          setWakeWordError(t(strings.settings.voiceInputSection.featureExtractionFailed, { error: String(err) }));
+          setWakeWordError(voiceSettingsFailure("settings.wake_word_samples.extract", err));
         }
         setWwRecordingIdx(null);
       };
       recorder.start(250);
-      wwTickerRef.current = setInterval(() => setWwRecordingSeconds((v) => v + 1), 1000);
-      wwStopTimerRef.current = setTimeout(() => stopWwRecording(), 5000);
+      wwTickerRef.current = setInterval(() => { setWwRecordingSeconds((v) => v + 1); }, 1000);
+      wwStopTimerRef.current = setTimeout(() => { stopWwRecording(); }, 5000);
     } catch (error) {
       setWwRecordingIdx(null);
-      setWakeWordError(toErrorInfo(error).message);
+      setWakeWordError(voiceSettingsFailure("settings.wake_word_recording.start", error));
     }
   }, [stopWwRecording, t]);
 
@@ -298,7 +334,7 @@ export default function VoiceInputSection() {
     wwPlaybackRef.current = audio;
     setWwPlayingIdx(idx);
     audio.onended = () => { setWwPlayingIdx(null); URL.revokeObjectURL(url); };
-    audio.play().catch(() => setWwPlayingIdx(null));
+    audio.play().catch(() => { setWwPlayingIdx(null); });
   }, []);
 
   const removeWwSample = useCallback((idx: number) => {
@@ -326,6 +362,7 @@ export default function VoiceInputSection() {
 
   const requestMicPermission = useCallback(async () => {
     setMicRequesting(true);
+    setMicFailure(null);
     try {
       // One-shot permission probe: acquire through the registry for ownership
       // visibility, then release immediately (tracks stopped).
@@ -334,10 +371,13 @@ export default function VoiceInputSection() {
       setMicPermission("granted");
       if (voiceEnabled) {
         setVoiceEnabled(false);
-        setTimeout(() => setVoiceEnabled(true), 50);
+        setTimeout(() => { setVoiceEnabled(true); }, 50);
       }
-    } catch {
-      setMicPermission("denied");
+    } catch (cause) {
+      const failure = classifyMicFailure(cause);
+      const error = logActionFailure("settings.microphone_permission.request", failure);
+      setMicPermission(failure.code === "microphone_permission_denied" ? "denied" : "unknown");
+      setMicFailure(error);
     } finally {
       setMicRequesting(false);
     }
@@ -352,7 +392,7 @@ export default function VoiceInputSection() {
       setVoiceCaps(data.capabilities);
     } catch (error) {
       if (signal?.cancelled) return;
-      setVoiceCapsError(toErrorInfo(error).message);
+      setVoiceCapsError(voiceSettingsFailure("settings.voice_capabilities.load", error, true));
     } finally {
       if (!signal?.cancelled) {
         setVoiceCapsLoading(false);
@@ -380,7 +420,7 @@ export default function VoiceInputSection() {
         // vad_silence_ms is the authoritative VAD knob; fall back to the
         // legacy segment_silence_ms only if it's unset on the server.
         setStorePersistentMode(config.persistentMode);
-        setStoreWakeWordEnabled(config.wakeWordEnabled ?? false);
+        setStoreWakeWordEnabled(config.wakeWordEnabled);
         // wake_word_threshold is the durable source of truth for match
         // sensitivity (shared by the test, the slider, and the passive
         // listener). Hydrate the store unless the server value is unset (0).
@@ -393,7 +433,7 @@ export default function VoiceInputSection() {
       }
     } catch (error) {
       if (!signal?.cancelled) {
-        setVsConfigError(toErrorInfo(error).message);
+        setVsConfigError(voiceSettingsFailure("settings.voice_stream_config.load", error, true));
       }
     } finally {
       if (!signal?.cancelled) {
@@ -412,7 +452,7 @@ export default function VoiceInputSection() {
       }
     } catch (error) {
       if (!signal?.cancelled) {
-        setSpeakerError(toErrorInfo(error).message);
+        setSpeakerError(voiceSettingsFailure("settings.speaker_verification_status.load", error, true));
       }
     } finally {
       if (!signal?.cancelled) setSpeakerLoading(false);
@@ -465,14 +505,13 @@ export default function VoiceInputSection() {
     if (saveTimerRef.current) {
       clearTimeout(saveTimerRef.current);
     }
-    saveTimerRef.current = setTimeout(async () => {
-      try {
-        const updated = await updateVoiceStreamConfig(patch);
+    saveTimerRef.current = setTimeout(() => {
+      void updateVoiceStreamConfig(patch).then((updated) => {
         setVsConfig(updated);
         setVsConfigError(null);
-      } catch (error) {
-        setVsConfigError(toErrorInfo(error).message);
-      }
+      }).catch((error: unknown) => {
+        setVsConfigError(voiceSettingsFailure("settings.voice_stream_config.update", error));
+      });
     }, 500);
   }, [setStorePersistentMode, setStoreWakeWordEnabled, setStoreSegmentSilenceMs, setStoreVadSilenceTimeoutMs]);
 
@@ -507,7 +546,7 @@ export default function VoiceInputSection() {
       handleVsConfigChange({ wakeWordEnabled: true });
       setWwTestResult(t(strings.settings.voiceInputSection.wakeWordSaved));
     } catch (error) {
-      setWakeWordError(toErrorInfo(error).message);
+      setWakeWordError(voiceSettingsFailure("settings.wake_word_config.update", error));
     }
   }, [wwLabel, handleVsConfigChange, t]);
 
@@ -521,11 +560,11 @@ export default function VoiceInputSection() {
       handleVsConfigChange({ wakeWordEnabled: false });
       setWwTestResult(null);
     } catch (error) {
-      setWakeWordError(toErrorInfo(error).message);
+      setWakeWordError(voiceSettingsFailure("settings.wake_word_config.delete", error));
     }
   }, [handleVsConfigChange]);
 
-  const testWakeWord = useCallback(async () => {
+  const testWakeWord = useCallback(() => {
     const samples = wwSamplesRef.current.filter((s): s is AudioFeatures => s !== null);
     if (samples.length < 2) { setWwTestResult(t(strings.settings.voiceInputSection.testNeedSamples)); return; }
     const threshold = useWorkspaceStore.getState().wakeWordThreshold;
@@ -560,7 +599,7 @@ export default function VoiceInputSection() {
       setVsConfig(updated);
       setVsConfigError(null);
     } catch (error) {
-      setVsConfigError(toErrorInfo(error).message);
+      setVsConfigError(voiceSettingsFailure("settings.voice_stream_config.reset", error));
     }
   }, []);
 
@@ -578,7 +617,7 @@ export default function VoiceInputSection() {
       setSpeakerStatus((current) => current ? { ...current, config: updated } : current);
       await loadSpeakerStatus();
     } catch (error) {
-      setSpeakerError(toErrorInfo(error).message);
+      setSpeakerError(voiceSettingsFailure("settings.speaker_verification_config.update", error));
     }
   }, [loadSpeakerStatus]);
 
@@ -688,12 +727,12 @@ export default function VoiceInputSection() {
       recorder.ondataavailable = (event) => {
         if (event.data.size > 0) enrollmentChunksRef.current.push(event.data);
       };
-      recorder.onerror = () => {
+      recorder.onerror = (event) => {
         teardownEnrollmentAudio();
         releaseMicLease(enrollmentLeaseRef.current, "provider-error");
         enrollmentLeaseRef.current = null;
         setEnrollmentState("error");
-        setEnrollmentMessage(t(strings.settings.voiceInputSection.enrollmentRecordingFailed));
+        setEnrollmentMessage(voiceSettingsFailure("settings.speaker_profile.record", mediaRecorderFailure(event)));
       };
       recorder.onstop = () => {
         teardownEnrollmentAudio();
@@ -708,7 +747,7 @@ export default function VoiceInputSection() {
         }
         setEnrollmentState("uploading");
         const targetId = reEnrollTargetId
-          ?? (profileDisplayName.trim() || "My Voice").toLowerCase().replace(/\s+/g, "-") + "-" + Date.now();
+          ?? `${(profileDisplayName.trim() || "My Voice").toLowerCase().replace(/\s+/g, "-")}-${String(Date.now())}`;
         void enrollSpeakerVerificationProfile({
           audioBlob: blob,
           profileId: targetId,
@@ -720,10 +759,10 @@ export default function VoiceInputSection() {
           setReEnrollTargetId(null);
           setEnrollmentMessage(t(strings.settings.voiceInputSection.enrolled, { name: result.enrollment.display_name }));
           await loadSpeakerStatus();
-        }).catch((error) => {
+        }).catch((error: unknown) => {
           setEnrollmentState("error");
           setReEnrollTargetId(null);
-          setEnrollmentMessage(toErrorInfo(error).message);
+          setEnrollmentMessage(voiceSettingsFailure("settings.speaker_profile.enroll", error));
         });
       };
       recorder.start(250);
@@ -735,7 +774,7 @@ export default function VoiceInputSection() {
       }, 20000);
     } catch (error) {
       setEnrollmentState("error");
-      setEnrollmentMessage(toErrorInfo(error).message);
+      setEnrollmentMessage(voiceSettingsFailure("settings.speaker_profile.enroll_recording.start", error));
     }
   }, [loadSpeakerStatus, profileDisplayName, reEnrollTargetId, stopEnrollmentRecording, teardownEnrollmentAudio, t]);
 
@@ -751,7 +790,7 @@ export default function VoiceInputSection() {
       } : current);
       await loadSpeakerStatus();
     } catch (error) {
-      setSpeakerError(toErrorInfo(error).message);
+      setSpeakerError(voiceSettingsFailure("settings.speaker_profile.clear", error));
     }
   }, [loadSpeakerStatus]);
 
@@ -766,7 +805,7 @@ export default function VoiceInputSection() {
       } : current);
       await loadSpeakerStatus();
     } catch (error) {
-      setSpeakerError(toErrorInfo(error).message);
+      setSpeakerError(voiceSettingsFailure("settings.speaker_profile.remove", error));
     }
   }, [loadSpeakerStatus]);
 
@@ -781,7 +820,7 @@ export default function VoiceInputSection() {
       } : current);
       await loadSpeakerStatus();
     } catch (error) {
-      setSpeakerError(toErrorInfo(error).message);
+      setSpeakerError(voiceSettingsFailure("settings.speaker_profile.delete", error));
     }
   }, [loadSpeakerStatus]);
 
@@ -845,7 +884,7 @@ export default function VoiceInputSection() {
                   <SettingsSlider
                     testId="vad-silence-timeout-slider"
                     value={vadSilenceTimeoutMs}
-                    onCommit={(next) => handleVsConfigChange({ vadSilenceMs: next })}
+                    onCommit={(next) => { handleVsConfigChange({ vadSilenceMs: next }); }}
                     min={200}
                     max={3000}
                     step={100}
@@ -864,7 +903,7 @@ export default function VoiceInputSection() {
                   data-testid="voice-language-select"
                   className="rounded-lg border border-wc-default bg-wc-surface-base px-2 py-1 text-xs text-wc-text-primary"
                   value={voiceLanguage}
-                  onChange={(event) => setVoiceLanguage(event.target.value)}
+                  onChange={(event) => { setVoiceLanguage(event.target.value); }}
                 >
                   <option value="auto">{t(strings.settings.voiceInputSection.languageAuto)}</option>
                   <option value="en-US">{t(strings.settings.voiceInputSection.langEnUs)}</option>
@@ -899,7 +938,7 @@ export default function VoiceInputSection() {
                   <SettingsToggle
                     testId="persistent-mode-toggle"
                     checked={vsConfig.persistentMode}
-                    onCheckedChange={(next) => handleVsConfigChange({ persistentMode: next })}
+                    onCheckedChange={(next) => { handleVsConfigChange({ persistentMode: next }); }}
                   />
                 )}</SettingsList.Row>
 
@@ -915,7 +954,7 @@ export default function VoiceInputSection() {
                       <SettingsSlider
                         testId="segment-silence-slider"
                         value={vsConfig.vadSilenceMs > 0 ? vsConfig.vadSilenceMs : vsConfig.segmentSilenceMs}
-                        onCommit={(next) => handleVsConfigChange({ vadSilenceMs: next })}
+                        onCommit={(next) => { handleVsConfigChange({ vadSilenceMs: next }); }}
                         min={200}
                         max={3000}
                         step={100}
@@ -996,7 +1035,7 @@ export default function VoiceInputSection() {
                 data-testid="wake-word-label"
                 type="text"
                 value={wwLabel}
-                onChange={(e) => setWwLabel(e.target.value)}
+                onChange={(e) => { setWwLabel(e.target.value); }}
                 className="w-36 rounded-lg border border-wc-default bg-wc-surface-base px-2 py-1 text-xs text-wc-text-primary"
                 placeholder={t(strings.settings.voiceInputSection.wakeWordLabelPlaceholder)}
               />
@@ -1015,7 +1054,7 @@ export default function VoiceInputSection() {
                       {t(strings.settings.voiceInputSection.sample, { n: i + 1 })}
                       {i < MIN_ENROLLMENT_SAMPLES ? "" : t(strings.settings.voiceInputSection.sampleOptionalSuffix)}
                     </span>
-                    {hasSample && sample ? (
+                    {hasSample ? (
                       <>
                         <CheckCircle className="h-3.5 w-3.5 text-green-400 shrink-0" />
                         <span className="text-[10px] text-green-400">
@@ -1028,7 +1067,7 @@ export default function VoiceInputSection() {
                             shape="square"
                             className="h-6 w-6"
                             title={t(strings.settings.voiceInputSection.playSample)}
-                            onClick={() => isPlaying ? undefined : playWwSample(i)}
+                            onClick={() => { if (!isPlaying) playWwSample(i); }}
                             disabled={isPlaying}
                           >
                             <Play className="h-3 w-3 text-wc-text-faint" />
@@ -1051,14 +1090,14 @@ export default function VoiceInputSection() {
                           shape="square"
                           className="h-6 w-6"
                           title={t(strings.settings.voiceInputSection.remove)}
-                          onClick={() => removeWwSample(i)}
+                          onClick={() => { removeWwSample(i); }}
                         >
                           <Trash2 className="h-3 w-3 text-wc-text-faint" />
                         </Button>
                       </>
                     ) : isRecording ? (
                       <Button
-                        variant="outline"
+                        variant="secondary"
                         size="sm"
                         shape="square"
                         className="h-6 px-2 text-[10px]"
@@ -1069,7 +1108,7 @@ export default function VoiceInputSection() {
                       </Button>
                     ) : (
                       <Button
-                        variant="outline"
+                        variant="secondary"
                         size="sm"
                         shape="square"
                         className="h-6 px-2 text-[10px]"
@@ -1102,12 +1141,11 @@ export default function VoiceInputSection() {
                 />
               )}</SettingsList.Row>
 
-            {wakeWordError && (
-              <div className="flex items-center gap-2 text-xs text-wc-error-detail">
-                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                {wakeWordError}
-              </div>
-            )}
+            {wakeWordError && <VoiceSettingsFeedbackView
+              value={wakeWordError}
+              onRetry={() => { void loadWakeWordConfig(); }}
+              className="my-2 text-xs text-wc-error-detail"
+            />}
             {wwTestResult && (
               <div className="text-xs text-wc-text-muted">{wwTestResult}</div>
             )}
@@ -1115,7 +1153,7 @@ export default function VoiceInputSection() {
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 data-testid="wake-word-save"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 className="h-8 px-3 text-xs"
                 onClick={() => void saveWakeWord()}
@@ -1128,7 +1166,7 @@ export default function VoiceInputSection() {
                 variant="ghost"
                 size="sm"
                 className="h-8 px-3 text-xs text-wc-text-faint"
-                onClick={() => void testWakeWord()}
+                onClick={() => { testWakeWord(); }}
                 disabled={wwSamplesRef.current.filter((s) => s != null).length < 2}
               >
                 {t(strings.settings.voiceInputSection.testCrossMatch)}
@@ -1164,12 +1202,12 @@ export default function VoiceInputSection() {
                 <div className="flex items-center gap-3">
                   <Button
                     data-testid="wake-word-live-test"
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     className={`h-10 px-4 text-xs select-none ${wakeWordTest.state.status === "recording" ? "border-wc-accent text-wc-accent animate-pulse" : ""}`}
                     disabled={wwRecordingIdx !== null || wakeWordTest.state.status === "comparing"}
-                    onMouseDown={() => wakeWordTest.startRecording()}
-                    onMouseUp={() => wakeWordTest.stopRecording()}
+                    onMouseDown={() => { wakeWordTest.startRecording(); }}
+                    onMouseUp={() => { wakeWordTest.stopRecording(); }}
                     onMouseLeave={() => { if (wakeWordTest.state.status === "recording") wakeWordTest.stopRecording(); }}
                     onTouchStart={(e) => { e.preventDefault(); wakeWordTest.startRecording(); }}
                     onTouchEnd={(e) => { e.preventDefault(); wakeWordTest.stopRecording(); }}
@@ -1185,7 +1223,7 @@ export default function VoiceInputSection() {
                     <button
                       data-testid="wake-word-clear-history"
                       className="text-[10px] text-wc-text-faint hover:text-wc-text-muted underline"
-                      onClick={() => wakeWordTest.clearHistory()}
+                      onClick={() => { wakeWordTest.clearHistory(); }}
                     >
                       {t(strings.settings.voiceInputSection.clearHistory)}
                     </button>
@@ -1212,11 +1250,11 @@ export default function VoiceInputSection() {
                     <div className="relative h-3 w-full rounded-full bg-wc-surface-overlay overflow-hidden">
                       <div
                         className={`h-full rounded-full transition-all ${wakeWordTest.state.currentResult.isMatch ? "bg-green-500/70" : "bg-red-500/70"}`}
-                        style={{ width: `${Math.min(wakeWordTest.state.currentResult.score * 100, 100)}%` }}
+                        style={{ width: `${String(Math.min(wakeWordTest.state.currentResult.score * 100, 100))}%` }}
                       />
                       <div
                         className="absolute top-0 h-full w-0.5 bg-wc-text-secondary"
-                        style={{ left: `${wakeWordThreshold * 100}%` }}
+                        style={{ left: `${String(wakeWordThreshold * 100)}%` }}
                         title={t(strings.settings.voiceInputSection.thresholdTooltip, { threshold: wakeWordThreshold.toFixed(2) })}
                       />
                     </div>
@@ -1235,11 +1273,11 @@ export default function VoiceInputSection() {
                           <div className="relative h-1.5 flex-1 rounded-full bg-wc-surface-overlay overflow-hidden">
                             <div
                               className={`h-full rounded-full ${attempt.isMatch ? "bg-green-500/60" : "bg-red-500/60"}`}
-                              style={{ width: `${Math.min(attempt.score * 100, 100)}%` }}
+                              style={{ width: `${String(Math.min(attempt.score * 100, 100))}%` }}
                             />
                             <div
                               className="absolute top-0 h-full w-px bg-wc-text-faint"
-                              style={{ left: `${wakeWordThreshold * 100}%` }}
+                              style={{ left: `${String(wakeWordThreshold * 100)}%` }}
                             />
                           </div>
                           <span className="w-10 text-end text-wc-text-faint">{attempt.score.toFixed(2)}</span>
@@ -1262,12 +1300,11 @@ export default function VoiceInputSection() {
             description={t(strings.settings.voiceInputSection.speakerDescription)}
           />
 
-          {speakerError && (
-            <div className="flex items-center gap-2 text-xs text-wc-error-detail">
-              <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-              {speakerError}
-            </div>
-          )}
+          {speakerError && <VoiceSettingsFeedbackView
+            value={speakerError}
+            onRetry={() => { void loadSpeakerStatus(); }}
+            className="my-2 text-xs text-wc-error-detail"
+          />}
 
           <SettingsList.Row
             label={t(strings.settings.voiceInputSection.resourceStatusLabel)}
@@ -1278,11 +1315,11 @@ export default function VoiceInputSection() {
                 : t(strings.settings.voiceInputSection.resourceUnavailable)} control="compact">{(
               <div className="flex items-center gap-2">
                 <span className={`text-xs font-medium ${
-                  speakerStatus?.capability === "available" && speakerStatus?.resourceReady
+                  speakerStatus?.capability === "available" && speakerStatus.resourceReady
                     ? "text-green-400"
                     : "text-wc-text-faint"
                 }`}>
-                  {speakerStatus?.capability === "available" && speakerStatus?.resourceReady ? t(strings.settings.voiceInputSection.ready) : t(strings.settings.voiceInputSection.unavailable)}
+                  {speakerStatus?.capability === "available" && speakerStatus.resourceReady ? t(strings.settings.voiceInputSection.ready) : t(strings.settings.voiceInputSection.unavailable)}
                 </span>
                 <Button
                   data-testid="speaker-refresh"
@@ -1398,7 +1435,7 @@ export default function VoiceInputSection() {
                 data-testid="speaker-display-name"
                 type="text"
                 value={profileDisplayName}
-                onChange={(event) => setProfileDisplayName(event.target.value)}
+                onChange={(event) => { setProfileDisplayName(event.target.value); }}
                 className="w-36 rounded-lg border border-wc-default bg-wc-surface-base px-2 py-1 text-xs text-wc-text-primary"
                 placeholder={t(strings.settings.voiceInputSection.profileNamePlaceholder)}
               />
@@ -1406,7 +1443,7 @@ export default function VoiceInputSection() {
                 <>
                   <Button
                     data-testid="speaker-enrollment-stop"
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     className="h-8 px-3 text-xs"
                     onClick={stopEnrollmentRecording}
@@ -1424,21 +1461,21 @@ export default function VoiceInputSection() {
                   >
                     <div
                       className="h-full rounded-full bg-wc-accent transition-[width] duration-100"
-                      style={{ width: `${Math.min(enrollmentLevel * 100, 100)}%` }}
+                      style={{ width: `${String(Math.min(enrollmentLevel * 100, 100))}%` }}
                     />
                   </div>
                 </>
               ) : (
                 <Button
                   data-testid="speaker-enrollment-start"
-                  variant="outline"
+                  variant="secondary"
                   size="sm"
                   className="h-8 px-3 text-xs"
                   onClick={() => {
                     setReEnrollTargetId(null);
                     void startEnrollmentRecording();
                   }}
-                  disabled={speakerStatus?.capability !== "available" || !speakerStatus?.resourceReady || enrollmentState === "uploading"}
+                  disabled={speakerStatus?.capability !== "available" || !speakerStatus.resourceReady || enrollmentState === "uploading"}
                 >
                   <Mic className="me-1 h-3.5 w-3.5" />
                   {t(strings.settings.voiceInputSection.addVoiceProfile)}
@@ -1450,21 +1487,24 @@ export default function VoiceInputSection() {
                 size="sm"
                 className="h-8 px-3 text-xs text-wc-text-faint"
                 onClick={() => void clearSpeakerBinding()}
-                disabled={!(speakerStatus?.config.profileIds?.length)}
+                disabled={!speakerStatus?.config.profileIds.length}
               >
                 {t(strings.settings.voiceInputSection.clearAllProfiles)}
               </Button>
             </div>
-            {enrollmentMessage && (
+            {typeof enrollmentMessage === "string" && (
               <div className={`mt-2 text-xs ${enrollmentState === "error" ? "text-wc-error-detail" : "text-wc-text-muted"}`}>
                 {enrollmentMessage}
               </div>
+            )}
+            {enrollmentMessage && typeof enrollmentMessage !== "string" && (
+              <VoiceSettingsFeedbackView value={enrollmentMessage} className="mt-2" />
             )}
             {speakerStatus?.profiles?.length ? (
               <div className="mt-3 space-y-1.5">
                 <div className="text-[11px] font-medium text-wc-text-secondary">{t(strings.settings.voiceInputSection.enrolledProfilesTitle)}</div>
                 {speakerStatus.profiles.map((profile) => {
-                  const isActive = speakerStatus.config.profileIds?.includes(profile.id);
+                  const isActive = speakerStatus.config.profileIds.includes(profile.id);
                   return (
                     <div
                       key={profile.id}
@@ -1491,7 +1531,7 @@ export default function VoiceInputSection() {
                             className="h-6 w-6"
                             title={t(strings.settings.voiceInputSection.addToActiveTitle)}
                             onClick={() => {
-                              const ids = [...(speakerStatus.config.profileIds ?? []), profile.id];
+                              const ids = [...speakerStatus.config.profileIds, profile.id];
                               void persistSpeakerConfig({ profileIds: ids, enabled: true });
                             }}
                           >
@@ -1509,7 +1549,7 @@ export default function VoiceInputSection() {
                             setReEnrollTargetId(profile.id);
                             void startEnrollmentRecording();
                           }}
-                          disabled={speakerStatus?.capability !== "available" || !speakerStatus?.resourceReady || enrollmentState === "recording" || enrollmentState === "uploading"}
+                          disabled={speakerStatus.capability !== "available" || !speakerStatus.resourceReady || enrollmentState === "recording" || enrollmentState === "uploading"}
                         >
                           <Mic className="h-3 w-3 text-wc-text-faint" />
                         </Button>
@@ -1550,7 +1590,7 @@ export default function VoiceInputSection() {
                     setVoiceShortcut(shortcut);
                     setRecordingShortcut(false);
                   }}
-                  onBlur={() => setRecordingShortcut(false)}
+                  onBlur={() => { setRecordingShortcut(false); }}
                   ref={(element) => element?.focus()}
                 >
                   {t(strings.settings.voiceInputSection.pressKeyCombo)}
@@ -1569,7 +1609,7 @@ export default function VoiceInputSection() {
                 size="icon"
                 shape="square"
                 className="h-8 w-8"
-                onClick={() => setRecordingShortcut(true)}
+                onClick={() => { setRecordingShortcut(true); }}
                 title={t(strings.settings.voiceInputSection.changeShortcut)}
               >
                 <Keyboard className="h-3.5 w-3.5 text-wc-text-faint" />
@@ -1599,12 +1639,11 @@ export default function VoiceInputSection() {
           </Button>
         </div>
 
-        {voiceCapsError && (
-          <div className="flex items-center gap-2 text-xs text-wc-error-detail">
-            <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-            {voiceCapsError}
-          </div>
-        )}
+        {voiceCapsError && <VoiceSettingsFeedbackView
+          value={voiceCapsError}
+          onRetry={() => { void loadVoiceCaps(); }}
+          className="my-2 text-xs text-wc-error-detail"
+        />}
 
         <div>
           {voiceCaps.filter((capability) => capability.features.includes("voice-input")).map((capability) => (
@@ -1683,13 +1722,15 @@ export default function VoiceInputSection() {
           </p>
         )}
 
+        {micFailure && <ErrorBanner error={micFailure} onRetry={() => { void requestMicPermission(); }} />}
+
         {(micPermission === "prompt" || micPermission === "unknown") && (
           <Button
             data-testid="mic-request-permission"
-            variant="outline"
+            variant="secondary"
             size="sm"
             className="h-8 px-3 text-xs"
-            onClick={() => void requestMicPermission()}
+            onClick={() => { void requestMicPermission(); }}
             disabled={micRequesting}
           >
             <Mic className="me-1 h-3.5 w-3.5" />
@@ -1705,7 +1746,7 @@ export default function VoiceInputSection() {
           <button
             data-testid="advanced-streaming-toggle"
             className="flex w-full items-center gap-1 text-start text-[11px] font-semibold uppercase tracking-[0.22em] text-wc-text-muted"
-            onClick={() => setAdvancedOpen(!advancedOpen)}
+            onClick={() => { setAdvancedOpen(!advancedOpen); }}
           >
             {advancedOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
             {t(strings.settings.voiceInputSection.advancedStreaming)}
@@ -1717,12 +1758,11 @@ export default function VoiceInputSection() {
                 <div className="py-2 text-center text-xs text-wc-text-faint">{t(strings.settings.voiceInputSection.loading)}</div>
               )}
 
-              {vsConfigError && (
-                <div className="flex items-center gap-2 text-xs text-wc-error-detail">
-                  <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                  {vsConfigError}
-                </div>
-              )}
+              {vsConfigError && <VoiceSettingsFeedbackView
+                value={vsConfigError}
+                onRetry={() => { void loadVoiceStreamConfig(); }}
+                className="my-2 text-xs text-wc-error-detail"
+              />}
 
               {vsConfig && (
                 <>
@@ -1732,7 +1772,7 @@ export default function VoiceInputSection() {
                       <SettingsSlider
                         testId="vs-flush-interval"
                         value={vsConfig.flushIntervalMs}
-                        onCommit={(next) => handleVsConfigChange({ flushIntervalMs: next })}
+                        onCommit={(next) => { handleVsConfigChange({ flushIntervalMs: next }); }}
                         min={100}
                         max={5000}
                         step={50}
@@ -1748,7 +1788,7 @@ export default function VoiceInputSection() {
                       <SettingsSlider
                         testId="vs-min-delta"
                         value={vsConfig.minDeltaBytes}
-                        onCommit={(next) => handleVsConfigChange({ minDeltaBytes: next })}
+                        onCommit={(next) => { handleVsConfigChange({ minDeltaBytes: next }); }}
                         min={512}
                         max={32768}
                         step={512}
@@ -1764,7 +1804,7 @@ export default function VoiceInputSection() {
                       <SettingsSlider
                         testId="vs-overlap"
                         value={vsConfig.overlapBytes}
-                        onCommit={(next) => handleVsConfigChange({ overlapBytes: next })}
+                        onCommit={(next) => { handleVsConfigChange({ overlapBytes: next }); }}
                         min={0}
                         max={16384}
                         step={256}
@@ -1794,7 +1834,7 @@ export default function VoiceInputSection() {
   );
 }
 
-type DetectedBackend = "loading" | "whisper-stream" | "whisper-http" | "none";
+type DetectedBackend = "loading" | "whisper-stream" | "whisper-http" | "none" | "probe-failed";
 
 function detectedBackendLabel(t: (key: string) => string, b: DetectedBackend): string {
   switch (b) {
@@ -1802,6 +1842,7 @@ function detectedBackendLabel(t: (key: string) => string, b: DetectedBackend): s
     case "whisper-stream": return t(strings.settings.voiceInputSection.testMicBackendWhisperStream);
     case "whisper-http": return t(strings.settings.voiceInputSection.testMicBackendWhisperHttp);
     case "none": return t(strings.settings.voiceInputSection.testMicBackendNone);
+    case "probe-failed": return t(strings.settings.voiceInputSection.testMicBackendCheckFailed);
   }
 }
 
@@ -1813,11 +1854,14 @@ function TestMicrophoneCard() {
   const [remaining, setRemaining] = useState(0);
   const [transcribing, setTranscribing] = useState(false);
   const [result, setResult] = useState<{ providerUsed: string; transcript: string; elapsedMs: number } | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ErrorInfo | null>(null);
   const providerRef = useRef<TranscriptionProvider | null>(null);
+  const providerFailedRef = useRef(false);
+  const providerFailed = () => providerFailedRef.current;
 
   const detect = useCallback(async () => {
     setDetected("loading");
+    setError(null);
     try {
       const probe = await probeWhisperHealth();
       if (probe.whisperHealthy) {
@@ -1825,8 +1869,9 @@ function TestMicrophoneCard() {
         return;
       }
       setDetected("none");
-    } catch {
-      setDetected("none");
+    } catch (cause) {
+      setDetected("probe-failed");
+      setError(logActionFailure("settings.voice_backend.probe", cause, {}, { retrySafeWhenUnclassified: true }));
     }
   }, []);
 
@@ -1845,34 +1890,64 @@ function TestMicrophoneCard() {
     } else if (backend === "whisper-http") {
       provider = new WhisperProvider();
       providerUsed = t(strings.settings.voiceInputSection.testMicBackendWhisperHttp);
+    } else if (backend === "none") {
+      setError({ message: t(strings.settings.voiceInputSection.testMicBackendNone) });
+      return;
     } else {
-      setError(t(strings.settings.voiceInputSection.testMicBackendNone));
       return;
     }
     providerRef.current = provider;
 
     let finalText = "";
-    provider.onResult = (text: string) => { finalText = text; };
+    let completeProviderTurn: (() => void) | undefined;
+    const providerTurn = new Promise<void>((resolve) => { completeProviderTurn = resolve; });
+    provider.onResult = (text: string) => {
+      finalText = text;
+      completeProviderTurn?.();
+    };
+    provider.onError = (cause) => {
+      providerFailedRef.current = true;
+      setResult(null);
+      setError(logActionFailure("settings.voice_input.test", cause));
+      completeProviderTurn?.();
+    };
 
     const startedAt = performance.now();
+    let completionTimeout: ReturnType<typeof setTimeout> | undefined;
     try {
       setRecording(true);
-      setRemaining(3);
+      providerFailedRef.current = false;
+      setRemaining(Math.ceil(MICROPHONE_TEST_DURATION_MS / 1000));
       await provider.start();
-      const tick = setInterval(() => setRemaining((r) => (r > 0 ? r - 1 : 0)), 1000);
-      await new Promise<void>((resolve) => setTimeout(resolve, 3000));
+      if (providerFailed()) return;
+      const tick = setInterval(() => { setRemaining((r) => (r > 0 ? r - 1 : 0)); }, 1000);
+      await new Promise<void>((resolve) => setTimeout(resolve, MICROPHONE_TEST_DURATION_MS));
       clearInterval(tick);
       setRecording(false);
       setTranscribing(true);
       provider.stop();
-      // Wait briefly for onResult to fire (Whisper HTTP path is async).
-      await new Promise<void>((resolve) => setTimeout(resolve, 1500));
+      const completed = await Promise.race([
+        providerTurn.then(() => true),
+        new Promise<boolean>((resolve) => {
+          completionTimeout = setTimeout(() => { resolve(false); }, computeFinalTimeout(MICROPHONE_TEST_DURATION_MS));
+        }),
+      ]);
+      if (!completed && !providerFailed()) {
+        providerFailedRef.current = true;
+        setError(logActionFailure("settings.voice_input.test", {
+          message: t(strings.settings.voiceInputSection.testMicTimedOut),
+          code: "transcription_timeout",
+          category: "dependency",
+          retry: true,
+        }));
+      }
       const elapsedMs = Math.round(performance.now() - startedAt);
-      setResult({ providerUsed, transcript: finalText, elapsedMs });
+      if (!providerFailed()) setResult({ providerUsed, transcript: finalText, elapsedMs });
     } catch (err) {
-      setError(toErrorInfo(err).message);
+      setError(logActionFailure("settings.voice_input.test", err));
       try { provider.stop(); } catch { /* ignore */ }
     } finally {
+      if (completionTimeout) clearTimeout(completionTimeout);
       setRecording(false);
       setTranscribing(false);
       setRemaining(0);
@@ -1893,7 +1968,7 @@ function TestMicrophoneCard() {
           variant="ghost"
           size="sm"
           className="h-7 px-2 text-xs"
-          onClick={() => void detect()}
+          onClick={() => { void detect(); }}
           disabled={busy}
         >
           <RefreshCw className="h-3.5 w-3.5" />
@@ -1911,11 +1986,11 @@ function TestMicrophoneCard() {
 
       <Button
         data-testid="mic-test-record"
-        variant="outline"
+        variant="secondary"
         size="sm"
         className="h-8 px-3 text-xs"
         onClick={() => void runTest()}
-        disabled={busy || detected === "none"}
+        disabled={busy || detected === "none" || detected === "probe-failed"}
       >
         <Mic className="me-1 h-3.5 w-3.5" />
         {recording
@@ -1925,12 +2000,7 @@ function TestMicrophoneCard() {
           : t(strings.settings.voiceInputSection.testMicRecord)}
       </Button>
 
-      {error && (
-        <div className="flex items-start gap-2 text-xs text-wc-error-detail">
-          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          <span>{t(strings.settings.voiceInputSection.testMicError)}: {error}</span>
-        </div>
-      )}
+      {error && <ErrorBanner error={error} onRetry={detected === "probe-failed" ? () => { void detect(); } : error.retry ? () => { void runTest(); } : undefined} />}
 
       {result && (
         <div data-testid="mic-test-result" className="rounded-md border border-wc-default bg-wc-surface-base p-2 text-xs">

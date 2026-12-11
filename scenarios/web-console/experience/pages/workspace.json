@@ -46,6 +46,13 @@
   ],
   "claims": [
     {
+      "id": "attention-review-and-return",
+      "type": "custom",
+      "statement": "Opening a waiting prompt or unread reply from Attention lands on the exact item in the same session. Acting on a waiting prompt addresses that prompt once. Returning restores the previous reading place, including after reload.",
+      "tier": "manual",
+      "states": ["default"]
+    },
+    {
       "id": "empty-invites-first-session",
       "type": "element-present",
       "statement": "The empty workspace presents the new-terminal affordance immediately; there is no dead-end arrival.",
@@ -187,16 +194,5 @@
   "x-display-modes": {
     "modes": ["grid", "tabs", "sidebar"],
     "note": "Display mode is a user-selectable layout dimension ORTHOGONAL to the lifecycle states above (a mode x state matrix). scenario-experience-spec/v1 has no first-class axis for this, so mode-scoped claims carry x-display-mode; open-world semantics absorb it. SPIKE LEARNING: if this recurs across scenarios, promote a generalized 'dimensions' axis in a schema minor version rather than overloading states."
-  },
-  "x-spike": {
-    "authored": "2026-07-04",
-    "verdict-source": "Operator judgment: web-console UX is exceptional — machine claims are expected to PASS; any failure is either a genuine edge (e.g. connection banner not exposed as status) or a spec mis-assumption to fix. Mirror image of the business-health calibration.",
-    "expected-reconciliation-failures": { "machine": [], "manual": [] },
-    "vocabulary-stress-notes": [
-      "Single route '/': the routes-based page model held, but only because overlays could be modeled as states.",
-      "x-terminal custom role: the ARIA registry has no terminal role; the x- escape hatch was required, not optional.",
-      "No DESIGN.md: state list was authored from observed behavior instead of a seeded contract; parser must not hard-require the seed.",
-      "Display modes needed x- scoping on claims (see x-display-modes)."
-    ]
   }
 }

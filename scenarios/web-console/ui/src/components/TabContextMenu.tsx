@@ -38,6 +38,7 @@ interface TabContextMenuProps {
   onMoveDown?: () => void;
   onClose: (sessionId: string) => void;
   onDeletePermanently: (sessionId: string) => void;
+  onClipboardFeedback?: (message: string) => void;
   onDismiss: () => void;
 }
 
@@ -55,6 +56,7 @@ export default function TabContextMenu({
   onMoveDown,
   onClose,
   onDeletePermanently,
+  onClipboardFeedback,
   onDismiss,
 }: TabContextMenuProps) {
   const { t } = useTranslation();
@@ -185,12 +187,13 @@ export default function TabContextMenu({
         }).__wc_terminal_output;
         const data = probe?.[sessionId] ?? "";
         const payload = data || "(empty probe)";
-        void writeText(payload).then((result) => { alert(result.ok ? `Copied ${data.length} chars` : `Clipboard ${result.reason}`); });
+        void writeText(payload).then((result) => { onClipboardFeedback?.(result.ok ? `Copied ${data.length} chars` : `Clipboard ${result.reason}`); });
       },
     },
   );
 
   return (
+    <>
     <ContextMenu
       open
       position={position}
@@ -201,5 +204,6 @@ export default function TabContextMenu({
         if (!next) onDismiss();
       }}
     />
+    </>
   );
 }

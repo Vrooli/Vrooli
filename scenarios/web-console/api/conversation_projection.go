@@ -93,6 +93,23 @@ func (r *SQLConversationRepository) ListProjectionPage(ctx context.Context, sess
 	if err != nil {
 		return page, fmt.Errorf("load cursor: %w", err)
 	}
+	if query.ThreadID == "" && query.BeforeSequence == 0 {
+		unread := &ConversationUnreadReplies{ThroughSequence: lastSequence}
+		err := r.db.QueryRowContext(ctx, `
+    WITH unread AS (
+      SELECT id, sequence FROM conversation_events
+      WHERE session_id = ? AND thread_id = '' AND sequence > ? AND sequence <= ?
+        AND role = 'assistant' AND kind = 'message' AND author IN ('', 'agent')
+    )
+    SELECT COUNT(*), COALESCE(MIN(sequence), 0), COALESCE((SELECT id FROM unread ORDER BY sequence LIMIT 1), '')
+    FROM unread`, sessionID, page.State.Cursor.LastSeenSequence, lastSequence).
+			Scan(&unread.Count, &unread.FirstSequence, &unread.FirstEventID)
+		if err != nil {
+			return page, fmt.Errorf("load unread replies: %w", err)
+		}
+		page.Unread = unread
+	}
+
 	visibleKinds := visibleKindsSQL()
 	limit := query.Limit
 	if limit <= 0 {
@@ -334,6 +351,19 @@ func (r *InMemoryConversationRepository) ListProjectionPage(ctx context.Context,
 		return ConversationProjectionPage{}, err
 	}
 	page := ConversationProjectionPage{State: ConversationSessionState{SessionID: sessionID, Cursor: state.Cursor, Events: []ConversationEvent{}}}
+	if query.ThreadID == "" && query.BeforeSequence == 0 {
+		page.Unread = &ConversationUnreadReplies{}
+		for _, event := range state.Events {
+			if !isSpokenReply(event) || event.Sequence <= state.Cursor.LastSeenSequence {
+				continue
+			}
+			page.Unread.Count++
+			if page.Unread.FirstSequence == 0 || event.Sequence < page.Unread.FirstSequence {
+				page.Unread.FirstSequence, page.Unread.FirstEventID = event.Sequence, event.ID
+			}
+		}
+	}
+
 	var lastSequence int64
 	var visible []ConversationEvent
 	for _, event := range state.Events {
@@ -349,6 +379,10 @@ func (r *InMemoryConversationRepository) ListProjectionPage(ctx context.Context,
 		}
 		visible = append(visible, event)
 	}
+	if page.Unread != nil {
+		page.Unread.ThroughSequence = lastSequence
+	}
+
 	sinceCut := false
 	if query.SinceSequence == 0 {
 		limit := query.Limit

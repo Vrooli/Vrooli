@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
 import { Hand, Minus, Plus } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { strings } from "../../consts/strings";
 import {
   constrainDesktopView, desktopFrameBounds, desktopFrameSize, desktopPresetView,
   keepDesktopCursorVisible, mapViewportPoint, projectViewportPoint, zoomDesktopView,
@@ -40,9 +42,7 @@ interface RemoteSurfaceViewportProps {
 
 type GestureOrigin = "screen" | "trackpad";
 const defaultFrame = { width: 1920, height: 1080 };
-const viewButtons: { mode: DesktopFitMode; name: string }[] = [
-  { mode: "fit", name: "Fit" }, { mode: "fill", name: "Fill" }, { mode: "actual", name: "100%" },
-];
+const viewButtons: DesktopFitMode[] = ["fit", "fill", "actual"];
 const viewButton = "grid min-h-8 min-w-8 place-items-center rounded px-2 text-xs font-medium hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 disabled:opacity-40";
 const isSize = (size?: SurfaceSize): size is SurfaceSize =>
   Boolean(size && Number.isFinite(size.width) && Number.isFinite(size.height) && size.width > 0 && size.height > 0);
@@ -55,6 +55,8 @@ export function RemoteSurfaceViewport({
   frame, mediaStream, frameSize, viewportSize, mode, controller, interactionKey, onInput, onKeyInput, onReleaseInput, onInteract,
   className, loupe, renderTrackpad, children,
 }: RemoteSurfaceViewportProps) {
+  const { t: translateRaw } = useTranslation();
+  const t = translateRaw as (key: string) => string;
   const screenRef = useRef<HTMLDivElement>(null);
   const trackpadRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -474,8 +476,8 @@ export function RemoteSurfaceViewport({
     tabIndex={controller ? 0 : -1}
     style={{ touchAction: "none" }}
   >
-    <span className="font-medium text-app-text">Trackpad</span>
-    <span>Drag to move · Tap to click · Two fingers to scroll · Hold to right-click</span>
+    <span className="font-medium text-app-text">{t(strings.desktopViewport.trackpad)}</span>
+    <span>{t(strings.desktopViewport.trackpadInstructions)}</span>
   </div>;
 
   return <>
@@ -494,13 +496,13 @@ export function RemoteSurfaceViewport({
           {frame ? <img
             ref={imageRef}
             src={frame}
-            alt="Selected desktop display"
+            alt={t(strings.desktopViewport.selectedDisplay)}
             draggable={false}
             className="h-full w-full object-contain"
             onLoad={({ currentTarget }) => readMediaSize(currentTarget.naturalWidth, currentTarget.naturalHeight)}
           /> : <video
             ref={videoRef}
-            aria-label="Selected desktop display"
+            aria-label={t(strings.desktopViewport.selectedDisplay)}
             draggable={false}
             className="h-full w-full object-contain"
             onLoadedMetadata={({ currentTarget }) => readMediaSize(currentTarget.videoWidth, currentTarget.videoHeight)}
@@ -514,13 +516,13 @@ export function RemoteSurfaceViewport({
         {tapOnScreen && <div aria-hidden="true" className="pointer-events-none absolute z-10 size-7 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-[0_0_0_1px_#000]" style={{ left: tapOnScreen.x, top: tapOnScreen.y }} />}
       </div>
       {children}
-      {loupe && <canvas aria-label="Magnified desktop area" role="img" width={128} height={128} ref={loupeRef} className="pointer-events-none absolute right-2 top-2 size-24 rounded-xl border border-white/70 bg-black shadow-md sm:size-32" />}
-      <div role="group" aria-label="Desktop view controls" className="absolute bottom-2 left-2 z-10 flex items-center gap-px rounded-lg bg-black/75 p-0.5 text-white shadow-md backdrop-blur-sm">
-        {viewButtons.map(({ mode: preset, name }) => <button key={preset} type="button" className={`${viewButton} aria-pressed:bg-white/20`} aria-pressed={!viewState.custom && viewState.preset === preset} onClick={() => { cancelGestures(); setViewState({ preset }); }}>{name}</button>)}
-        <button type="button" aria-label="Zoom out" className={viewButton} onClick={() => { cancelGestures(); zoom(1 / 1.3, center); }}><Minus aria-hidden="true" size={14} /></button>
-        <span className="min-w-[3ch] px-0.5 text-center text-xs tabular-nums" aria-label="Desktop zoom level">{Math.round(view.current.scale * 100)}%</span>
-        <button type="button" aria-label="Zoom in" className={viewButton} onClick={() => { cancelGestures(); zoom(1.3, center); }}><Plus aria-hidden="true" size={14} /></button>
-        <button type="button" aria-label="Pan desktop view" title="Pan desktop view" aria-pressed={pan} className={`${viewButton} aria-pressed:bg-white/20`} onClick={() => setPan((previous) => !previous)}><Hand aria-hidden="true" size={14} /></button>
+      {loupe && <canvas aria-label={t(strings.desktopViewport.magnifiedArea)} role="img" width={128} height={128} ref={loupeRef} className="pointer-events-none absolute right-2 top-2 size-24 rounded-xl border border-white/70 bg-black shadow-md sm:size-32" />}
+      <div role="group" aria-label={t(strings.desktopViewport.viewControls)} className="absolute bottom-2 left-2 z-10 flex items-center gap-px rounded-lg bg-black/75 p-0.5 text-white shadow-md backdrop-blur-sm">
+        {viewButtons.map((preset) => <button key={preset} type="button" className={`${viewButton} aria-pressed:bg-white/20`} aria-pressed={!viewState.custom && viewState.preset === preset} onClick={() => { cancelGestures(); setViewState({ preset }); }}>{preset === "actual" ? "100%" : t(preset === "fit" ? strings.desktopViewport.fit : strings.desktopViewport.fill)}</button>)}
+        <button type="button" aria-label={t(strings.liveScreenInspection.zoomOut)} className={viewButton} onClick={() => { cancelGestures(); zoom(1 / 1.3, center); }}><Minus aria-hidden="true" size={14} /></button>
+        <span className="min-w-[3ch] px-0.5 text-center text-xs tabular-nums" aria-label={t(strings.desktopViewport.zoomLevel)}>{Math.round(view.current.scale * 100)}%</span>
+        <button type="button" aria-label={t(strings.liveScreenInspection.zoomIn)} className={viewButton} onClick={() => { cancelGestures(); zoom(1.3, center); }}><Plus aria-hidden="true" size={14} /></button>
+        <button type="button" aria-label={t(strings.desktopViewport.panView)} title={t(strings.desktopViewport.panView)} aria-pressed={pan} className={`${viewButton} aria-pressed:bg-white/20`} onClick={() => setPan((previous) => !previous)}><Hand aria-hidden="true" size={14} /></button>
       </div>
     </div>
     {renderTrackpad ? renderTrackpad(trackpad) : mode === "trackpad" && trackpad}

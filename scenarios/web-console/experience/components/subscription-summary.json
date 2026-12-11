@@ -4,10 +4,9 @@
   "component": {
     "id": "subscription-summary",
     "title": "Subscription summary",
-    "purpose": "Draft coverage contract for signed-out and connected account metadata shown by the subscription BAS case.",
-    "storyRef": "../../../react-component-library/library/components/VoiceInputButton/versions/4.3.1/story.json"
+    "purpose": "Draft coverage contract for signed-out and connected account metadata shown by the subscription BAS case."
   },
-  "states": [{ "id": "visible", "example": "idle", "description": "Account plan, credit, and pending-sync metadata are rendered." }],
+  "states": [{ "id": "visible", "description": "Account plan, credit, and pending-sync metadata are rendered." }],
   "elements": [
     { "id": "account-plan", "role": "status", "description": "Current plan and subscription status." },
     { "id": "account-credits", "role": "status", "description": "Current AI credit metadata." },

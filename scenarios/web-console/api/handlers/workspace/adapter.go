@@ -151,6 +151,23 @@ func (a *Adapter) DeleteGroup(ctx context.Context, id string) error {
 	return nil
 }
 
+func (a *Adapter) RestoreGroup(ctx context.Context, req RestoreGroupRequest) (RestoredGroup, error) {
+	restored, err := a.Store.RestoreGroup(ctx, req)
+	if err != nil {
+		return RestoredGroup{}, err
+	}
+	a.Events.Emit(events.TabGroupCreated, "", map[string]string{
+		"group_id": restored.Group.ID,
+		"name":     restored.Group.Name,
+	})
+	for _, pane := range restored.Panes {
+		a.Events.Emit(events.PaneUpdated, pane.SessionID, map[string]string{
+			"group_id": restored.Group.ID,
+		})
+	}
+	return restored, nil
+}
+
 // Roles delegate straight to the store. Unlike panes and groups they emit no
 // workspace events: a role is a slot definition, not a live surface, and the
 // session it points at already emits its own lifecycle events. Adding a

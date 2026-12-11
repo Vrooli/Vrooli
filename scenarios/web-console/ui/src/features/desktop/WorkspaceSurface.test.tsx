@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { WorkspacePaneStateStatus, WorkspacePaneToolbar, WorkspaceSurfacePane, projectDesktopState, projectFilePreviewState, projectRemoteSurfaceState } from "./WorkspaceSurface";
 import { workspaceSurfacePresentationAttributes } from "./workspaceSurfaceContract";
+import { strings } from "../../consts/strings";
 
 describe("shared file/browser/device pane contract", () => {
   it("projects owner-specific states into one vocabulary", () => {
@@ -36,13 +37,23 @@ describe("shared file/browser/device pane contract", () => {
   });
 
   it.each([
-    ["permission-blocked", /Access is blocked by this surface's permission/],
-    ["offline", /surface is offline/i],
-    ["choosing", /waiting for a selection/i],
-    ["unsupported", /format is not supported/i],
+    ["permission-blocked", strings.workspaceSurface.announcement["permission-blocked"]],
+    ["offline", strings.workspaceSurface.announcement.offline],
+    ["choosing", strings.workspaceSurface.announcement.choosing],
+    ["unsupported", strings.workspaceSurface.announcement.unsupported],
   ] as const)("announces %s with a specific status", (state, message) => {
     render(<WorkspacePaneStateStatus state={state} label="File preview" />);
     expect(screen.getByRole("status")).toHaveTextContent(message);
+  });
+
+  it.each([
+    ["loading", "bg-wc-warning"], ["ready", "bg-wc-success"], ["observe", "bg-wc-accent"],
+    ["controlling", "bg-wc-success"], ["permission-blocked", "bg-wc-warning"], ["choosing", "bg-wc-accent"],
+    ["offline", "bg-wc-error-detail"], ["revoked", "bg-wc-error-detail"], ["reconnecting", "bg-wc-warning"],
+    ["failed", "bg-wc-error-detail"], ["closed", "bg-wc-text-muted"], ["unsupported", "bg-wc-text-muted"],
+  ] as const)("uses the semantic palette for %s", (state, tone) => {
+    const { container } = render(<WorkspacePaneStateStatus state={state} label="File preview" />);
+    expect(container.querySelector("[aria-hidden=true]")).toHaveClass(tone);
   });
 
   it.each([375, 1280])("shares status and keyboard behavior at %i px", async (width) => {
@@ -58,7 +69,7 @@ describe("shared file/browser/device pane contract", () => {
     expect(pane).toHaveAttribute("data-surface-owner", "bas");
     expect(pane).toHaveAttribute("data-surface-access", "observe");
     expect(pane).toHaveAttribute("data-surface-can-control", "true");
-    expect(screen.getByRole("status")).toHaveTextContent(/Observe mode/);
+    expect(screen.getByRole("status")).toHaveTextContent(strings.workspaceSurface.announcement.observe);
     const toolbar = screen.getByRole("toolbar", { name: "Browser session controls" });
     const [first, second] = screen.getAllByRole("button");
     expect(first).toHaveAttribute("tabindex", "0");

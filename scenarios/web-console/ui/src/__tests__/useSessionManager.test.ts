@@ -678,9 +678,9 @@ const handle = {
     await act(async () => { await result.current.launchSession(); });
     mockDeleteSession.mockRejectedValueOnce(new Error("already deleted"));
     await act(async () => {
-      await expect(result.current.deletePanePermanently("delete-me")).rejects.toThrow("already deleted");
+      await expect(result.current.deletePanePermanently("delete-me")).resolves.toMatchObject({ message: "already deleted" });
     });
-    expect(result.current.panes.some((pane) => pane.session.id === "delete-me")).toBe(false);
+    expect(result.current.panes.some((pane) => pane.session.id === "delete-me")).toBe(true);
   });
 
   it("rejects a concurrent launch while the first create is in flight", async () => {

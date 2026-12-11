@@ -67,6 +67,15 @@ export const TERMINAL_THEMES: Record<string, TerminalThemeDefinition> = {
 export const TERMINAL_FONT_SIZE = 14;
 
 /**
+ * Keep the bundled font's measured 18px glyph inside xterm's mobile row.
+ * This is the smallest measured setting that avoids clipping at 390px.
+ */
+export const TERMINAL_LINE_HEIGHT = 1.15;
+
+/** Enforce WCAG AA normal-text contrast for xterm foreground cells. */
+export const TERMINAL_MINIMUM_CONTRAST_RATIO = 4.5;
+
+/**
  * Font family stack for terminal text. Monospace fonts are required for
  * correct terminal rendering. The first available font is used.
  */
@@ -111,8 +120,6 @@ export const HEALTH_RETRY_COUNT = 3;
 /** Delay in milliseconds between health check retries. */
 export const HEALTH_RETRY_DELAY_MS = 1000;
 
-/** Duration in milliseconds before auto-dismissing session creation errors. */
-export const ERROR_AUTO_DISMISS_MS = 8000;
 
 // ---------------------------------------------------------------------------
 // Grid Splitter & Resize

@@ -1,26 +1,25 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, renderHook } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 
 import { useGroupActions } from "../hooks/useGroupActions";
 import { useWorkspaceStore, type PaneMetadata, type RoleMeta, type TabGroupMeta } from "../stores/useWorkspaceStore";
 
 // [REQ:P0-014f] Group Auto-Close With Undo
 
-const mockCreateTabGroup = vi.fn();
+const mockRestoreTabGroup = vi.fn();
 const mockDeleteTabGroup = vi.fn().mockResolvedValue(undefined);
 const mockUpdateWorkspacePane = vi.fn().mockResolvedValue(undefined);
-const mockCreateRole = vi.fn();
 
 vi.mock("../api/workspace", () => ({
   saveWorkspaceLayout: vi.fn().mockResolvedValue(undefined),
   updateWorkspacePane: (...args: unknown[]) => mockUpdateWorkspacePane(...args) as unknown,
-  createTabGroup: (...args: unknown[]) => mockCreateTabGroup(...args) as unknown,
+  restoreTabGroup: (...args: unknown[]) => mockRestoreTabGroup(...args) as unknown,
   updateTabGroup: vi.fn().mockResolvedValue(undefined),
   deleteTabGroup: (...args: unknown[]) => mockDeleteTabGroup(...args) as unknown,
 }));
 
 vi.mock("../api/workspaceRoles", () => ({
-  createRole: (...args: unknown[]) => mockCreateRole(...args) as unknown,
+  createRole: vi.fn().mockResolvedValue({}),
   updateRole: vi.fn().mockResolvedValue({}),
   deleteRole: vi.fn().mockResolvedValue(undefined),
   listRoles: vi.fn().mockResolvedValue([]),
@@ -67,27 +66,18 @@ function seed(overrides: Partial<ReturnType<typeof useWorkspaceStore.getState>> 
 describe("auto-close", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockCreateTabGroup.mockResolvedValue({ id: "g-restored", name: "Ship it", color: "#22d3ee", sort_order: 0, is_collapsed: false });
-    mockCreateRole.mockImplementation((input: { group_id: string; label: string }) =>
-      Promise.resolve({
-        id: `restored-${input.label}`,
-        group_id: input.group_id,
-        label: input.label,
-        command: "agent",
-        working_dir: "",
-        incoming_prompt: "Do {{payload}}",
-        backend: "",
-        target_id: "",
-        session_id: null,
-        sort_order: 0,
-      }));
+    mockRestoreTabGroup.mockImplementation((input: { group: { id: string; name: string; color: string; sort_order: number; is_collapsed: boolean }; roles: Array<Record<string, unknown>>; member_session_ids: string[] }) => Promise.resolve({
+      group: input.group,
+      roles: input.roles,
+      panes: input.member_session_ids.map((session_id) => ({ session_id })),
+    }));
     seed();
   });
 
-  it("closes a group with no panes and no waiting roles", () => {
+  it("closes a group with no panes and no waiting roles", async () => {
     const { result } = renderHook(() => useGroupActions());
     act(() => { result.current.closeGroupIfFinished("g1"); });
-    expect(useWorkspaceStore.getState().groups).toHaveLength(0);
+    await waitFor(() => { expect(useWorkspaceStore.getState().groups).toHaveLength(0); });
     expect(mockDeleteTabGroup).toHaveBeenCalledWith("g1");
   });
 
@@ -114,10 +104,10 @@ describe("auto-close", () => {
     expect(useWorkspaceStore.getState().groups).toHaveLength(1);
   });
 
-  it("still closes by hand when the preference is off", () => {
+  it("still closes by hand when the preference is off", async () => {
     seed({ autoCloseEmptyGroups: false });
     const { result } = renderHook(() => useGroupActions());
-    act(() => { result.current.closeGroup("g1"); });
+    await act(async () => { await result.current.closeGroup("g1"); });
     expect(useWorkspaceStore.getState().groups).toHaveLength(0);
   });
 
@@ -137,27 +127,22 @@ describe("auto-close", () => {
 describe("undo", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockCreateTabGroup.mockResolvedValue({ id: "g-restored", name: "Ship it", color: "#22d3ee", sort_order: 0, is_collapsed: false });
-    mockCreateRole.mockImplementation((input: { group_id: string; label: string }) =>
-      Promise.resolve({
-        id: `restored-${input.label}`,
-        group_id: input.group_id,
-        label: input.label,
-        command: "agent",
-        working_dir: "",
-        incoming_prompt: "Do {{payload}}",
-        backend: "",
-        target_id: "",
-        session_id: null,
-        sort_order: 0,
-      }));
+    mockRestoreTabGroup.mockImplementation((input: {
+      group: { id: string; name: string; color: string; sort_order: number; is_collapsed: boolean };
+      roles: Array<Record<string, unknown>>;
+      member_session_ids: string[];
+    }) => Promise.resolve({
+      group: input.group,
+      roles: input.roles,
+      panes: input.member_session_ids.map((session_id) => ({ session_id })),
+    }));
     seed();
   });
 
-  it("captures the group, its roles, and its members before deleting", () => {
+  it("captures the group, its roles, and its members before deleting", async () => {
     seed({ panes: [pane("s1", "g1")], roles: [role("r1", "g1"), role("r2", "g1")] });
     const { result } = renderHook(() => useGroupActions());
-    act(() => { result.current.closeGroup("g1"); });
+    await act(async () => { await result.current.closeGroup("g1"); });
 
     const snapshot = useWorkspaceStore.getState().closedGroupUndo;
     expect(snapshot?.group.name).toBe("Ship it");
@@ -168,38 +153,40 @@ describe("undo", () => {
   it("restores the group, every role, and the pane assignments", async () => {
     seed({ panes: [pane("s1", "g1")], roles: [role("r1", "g1"), role("r2", "g1")] });
     const { result } = renderHook(() => useGroupActions());
-    act(() => { result.current.closeGroup("g1"); });
+    await act(async () => { await result.current.closeGroup("g1"); });
 
     await act(async () => { await result.current.restoreClosedGroup(); });
 
     const state = useWorkspaceStore.getState();
     expect(state.groups.map((g) => g.name)).toEqual(["Ship it"]);
     expect(state.roles).toHaveLength(2);
-    expect(state.panes[0]?.groupId).toBe("g-restored");
+    expect(state.panes[0]?.groupId).toBe("g1");
     expect(state.closedGroupUndo).toBeNull();
   });
 
   it("keeps the snapshot when the replay fails, so the operator can retry", async () => {
-    mockCreateTabGroup.mockRejectedValueOnce(new Error("offline"));
+    mockRestoreTabGroup.mockRejectedValueOnce(new Error("offline"));
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => { /* expected */ });
     seed({ roles: [role("r1", "g1")] });
     const { result } = renderHook(() => useGroupActions());
-    act(() => { result.current.closeGroup("g1"); });
+    await act(async () => { await result.current.closeGroup("g1"); });
 
-    let restored = true;
-    await act(async () => { restored = await result.current.restoreClosedGroup(); });
-
-    expect(restored).toBe(false);
+    await act(async () => { await result.current.restoreClosedGroup(); });
     // The snapshot is the only copy of the group; dropping it here would
     // lose it for good.
-    expect(useWorkspaceStore.getState().closedGroupUndo).not.toBeNull();
+    const snapshot = useWorkspaceStore.getState().closedGroupUndo;
+    expect(snapshot).not.toBeNull();
+    const firstOperationKey = (mockRestoreTabGroup.mock.calls[0]?.[0] as { operation_key: string } | undefined)?.operation_key;
+    await act(async () => { await result.current.restoreClosedGroup(); });
+    expect((mockRestoreTabGroup.mock.calls[1]?.[0] as { operation_key: string } | undefined)?.operation_key).toBe(firstOperationKey);
+    expect(useWorkspaceStore.getState().closedGroupUndo).toBeNull();
     consoleError.mockRestore();
   });
 
   it("does not resurrect a session that closed during the undo window", async () => {
     seed({ panes: [pane("s1", "g1")], roles: [] });
     const { result } = renderHook(() => useGroupActions());
-    act(() => { result.current.closeGroup("g1"); });
+    await act(async () => { await result.current.closeGroup("g1"); });
     // The session goes away while the banner is up.
     act(() => { useWorkspaceStore.setState({ panes: [] }); });
 
@@ -210,31 +197,32 @@ describe("undo", () => {
   it("brings a role back waiting when its session is gone", async () => {
     seed({ panes: [], roles: [role("r1", "g1", "dead-session")] });
     const { result } = renderHook(() => useGroupActions());
-    act(() => { result.current.closeGroup("g1"); });
+    await act(async () => { await result.current.closeGroup("g1"); });
 
     await act(async () => { await result.current.restoreClosedGroup(); });
-    expect(mockCreateRole).toHaveBeenCalledWith(expect.objectContaining({ session_id: null }));
+    expect(mockRestoreTabGroup).toHaveBeenCalledWith(expect.objectContaining({
+      roles: [expect.objectContaining({ session_id: null })],
+    }));
   });
 
-  it("replaces the undo slot rather than stacking two banners", () => {
+  it("replaces the undo slot rather than stacking two banners", async () => {
     seed({ groups: [group, { id: "g2", name: "Second", color: "#f00", isCollapsed: false }] });
     const { result } = renderHook(() => useGroupActions());
-    act(() => { result.current.closeGroup("g1"); });
-    act(() => { result.current.closeGroup("g2"); });
+    await act(async () => { await result.current.closeGroup("g1"); });
+    await act(async () => { await result.current.closeGroup("g2"); });
     expect(useWorkspaceStore.getState().closedGroupUndo?.group.id).toBe("g2");
   });
 
-  it("clears the slot when dismissed", () => {
+  it("clears the slot when dismissed", async () => {
     const { result } = renderHook(() => useGroupActions());
-    act(() => { result.current.closeGroup("g1"); });
+    await act(async () => { await result.current.closeGroup("g1"); });
     act(() => { result.current.dismissClosedGroupUndo(); });
     expect(useWorkspaceStore.getState().closedGroupUndo).toBeNull();
   });
 
-  it("reports false when there is nothing to restore", async () => {
+  it("is a no-op when there is nothing to restore", async () => {
     const { result } = renderHook(() => useGroupActions());
-    let restored = true;
-    await act(async () => { restored = await result.current.restoreClosedGroup(); });
-    expect(restored).toBe(false);
+    await act(async () => { await result.current.restoreClosedGroup(); });
+    expect(useWorkspaceStore.getState().closedGroupUndo).toBeNull();
   });
 });

@@ -3,15 +3,19 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
-	"log"
+	"net"
 	"net/http"
 	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 
+	"github.com/vrooli/api-core/apihttp"
 	"web-console/internal/config"
+	"web-console/internal/errorcontract"
 	"web-console/internal/events"
 	"web-console/internal/wireproto"
 	"web-console/session"
@@ -84,6 +88,31 @@ func writeTerminalJSON(conn *websocket.Conn, writeMu *sync.Mutex, msg TerminalMe
 	return conn.WriteJSON(msg)
 }
 
+// logTerminalWSFailure uses the shared API failure record for diagnostics that
+// happen after the HTTP request has become a WebSocket connection.
+func logTerminalWSFailure(r *http.Request, sessionID string, cause error) {
+	logTerminalWSFailureCode(r, sessionID, "internal_error", cause)
+}
+
+func logTerminalWSFailureCode(r *http.Request, sessionID, code string, cause error) {
+	logTerminalWSFailureAt(r, sessionID, code, http.StatusSwitchingProtocols, cause)
+}
+
+func logTerminalWSFailureAt(r *http.Request, sessionID, code string, responseStatus int, cause error) {
+	var closeErr *websocket.CloseError
+	if errors.As(cause, &closeErr) && (closeErr.Code == websocket.CloseNormalClosure || closeErr.Code == websocket.CloseGoingAway || closeErr.Code == websocket.CloseNoStatusReceived) {
+		return
+	}
+	if errors.Is(cause, websocket.ErrCloseSent) || errors.Is(cause, net.ErrClosed) || errors.Is(cause, syscall.EPIPE) || errors.Is(cause, syscall.ECONNRESET) || errors.Is(cause, syscall.ECONNABORTED) {
+		return
+	}
+	errorcontract.LogFailure(nil, nil, apihttp.APIFailure{
+		Operation: "terminal.websocket", OperationID: sessionID, RequestID: getRequestID(r), Code: code,
+		Retry:          code == "dependency_unavailable" || code == "dependency_timeout" || code == "resource_limit_reached",
+		ResponseStatus: responseStatus, Transport: apihttp.FailureTransportWebSocket, Cause: cause,
+	})
+}
+
 type TerminalMessage = wireproto.TerminalMessage
 
 // boundSnapshot keeps the newest complete line region and resets the renderer
@@ -142,7 +171,7 @@ func (s *Server) handleTerminalWS(w http.ResponseWriter, r *http.Request) {
 	sessionID := sess.ID
 
 	if sess.IsDead() {
-		writeCatalogError(w, "session_terminated",
+		writeCatalogError(w, r, "session_terminated",
 			"Session has terminated")
 		return
 	}
@@ -156,7 +185,7 @@ func (s *Server) handleTerminalWS(w http.ResponseWriter, r *http.Request) {
 	}
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
-		log.Printf("ws[%s]: upgrade failed: %v", sessionID, err)
+		logTerminalWSFailureAt(r, sessionID, "invalid_argument", http.StatusBadRequest, err)
 		return
 	}
 	defer conn.Close()
@@ -173,7 +202,7 @@ func (s *Server) handleTerminalWS(w http.ResponseWriter, r *http.Request) {
 		return conn.SetReadDeadline(time.Now().Add(2 * time.Duration(wsPingPeriod.Load())))
 	}
 	if err := resetReadDeadline(); err != nil {
-		log.Printf("ws[%s]: failed to set read deadline: %v", sessionID, err)
+		logTerminalWSFailureCode(r, sessionID, "dependency_unavailable", fmt.Errorf("set read deadline: %w", err))
 		return
 	}
 	conn.SetPongHandler(func(string) error { return resetReadDeadline() })
@@ -237,6 +266,13 @@ func (s *Server) handleTerminalWS(w http.ResponseWriter, r *http.Request) {
 	sendError := func(msg string) {
 		_ = writeTerminalJSON(conn, &writeMu, TerminalMessage{Type: wireproto.MsgTypeError, Data: msg})
 	}
+	writeOutput := func(message TerminalMessage) error {
+		err := writeTerminalJSON(conn, &writeMu, message)
+		if err != nil {
+			logTerminalWSFailureCode(r, sessionID, "dependency_unavailable", fmt.Errorf("write %s: %w", message.Type, err))
+		}
+		return err
+	}
 
 	// Output forwarder: snapshot → PTY output → WebSocket client.
 	// Guaranteed to exit: either ctx.Done() fires (input loop returned) or
@@ -244,8 +280,8 @@ func (s *Server) handleTerminalWS(w http.ResponseWriter, r *http.Request) {
 	go func() {
 		defer conn.Close() // unblocks the input loop's ReadMessage on forwarder exit
 		defer func() {
-			if r := recover(); r != nil {
-				log.Printf("ws[%s]: output forwarder panic (recovered): %v", sessionID, r)
+			if recovered := recover(); recovered != nil {
+				logTerminalWSFailure(r, sessionID, fmt.Errorf("output forwarder panic: %v", recovered))
 			}
 		}()
 
@@ -271,16 +307,16 @@ func (s *Server) handleTerminalWS(w http.ResponseWriter, r *http.Request) {
 					if frame.EndCursor > sub.OutputCursor {
 						break
 					}
-					if err := writeTerminalJSON(conn, &writeMu, TerminalMessage{Type: wireproto.MsgTypeStdout, Data: string(frame.Data), OutputCursor: frame.EndCursor}); err != nil {
+					if err := writeOutput(TerminalMessage{Type: wireproto.MsgTypeStdout, Data: string(frame.Data), OutputCursor: frame.EndCursor}); err != nil {
 						return
 					}
 					s.metrics.WSMessagesSent.Add(1)
 				}
-				if err := writeTerminalJSON(conn, &writeMu, TerminalMessage{Type: wireproto.MsgTypeHistoryEnd, OutputCursor: sub.OutputCursor}); err != nil {
+				if err := writeOutput(TerminalMessage{Type: wireproto.MsgTypeHistoryEnd, OutputCursor: sub.OutputCursor}); err != nil {
 					return
 				}
 				replayed = true
-			} else if err := writeTerminalJSON(conn, &writeMu, TerminalMessage{Type: wireproto.MsgTypeResync}); err != nil {
+			} else if err := writeOutput(TerminalMessage{Type: wireproto.MsgTypeResync}); err != nil {
 				return
 			}
 		}
@@ -292,7 +328,7 @@ func (s *Server) handleTerminalWS(w http.ResponseWriter, r *http.Request) {
 		if !replayed {
 			snapshot, droppedLines, truncated := boundSnapshot(sub.Snapshot, config.Load().MaxSnapshotBytes)
 			if truncated {
-				if err := writeTerminalJSON(conn, &writeMu, TerminalMessage{Type: wireproto.MsgTypeSnapshotNotice, Data: fmt.Sprintf("%d scrollback lines omitted", droppedLines)}); err != nil {
+				if err := writeOutput(TerminalMessage{Type: wireproto.MsgTypeSnapshotNotice, Data: fmt.Sprintf("%d scrollback lines omitted", droppedLines)}); err != nil {
 					return
 				}
 			}
@@ -301,12 +337,12 @@ func (s *Server) handleTerminalWS(w http.ResponseWriter, r *http.Request) {
 				if end > len(snapshot) {
 					end = len(snapshot)
 				}
-				if err := writeTerminalJSON(conn, &writeMu, TerminalMessage{Type: wireproto.MsgTypeStdout, Data: string(snapshot[off:end])}); err != nil {
+				if err := writeOutput(TerminalMessage{Type: wireproto.MsgTypeStdout, Data: string(snapshot[off:end])}); err != nil {
 					return
 				}
 				s.metrics.WSMessagesSent.Add(1)
 			}
-			if err := writeTerminalJSON(conn, &writeMu, TerminalMessage{Type: wireproto.MsgTypeHistoryEnd, OutputCursor: sub.OutputCursor}); err != nil {
+			if err := writeOutput(TerminalMessage{Type: wireproto.MsgTypeHistoryEnd, OutputCursor: sub.OutputCursor}); err != nil {
 				return
 			}
 		}
@@ -322,7 +358,7 @@ func (s *Server) handleTerminalWS(w http.ResponseWriter, r *http.Request) {
 				return true
 			}
 			lastEchoState, haveEchoState = state, true
-			return writeTerminalJSON(conn, &writeMu, TerminalMessage{
+			return writeOutput(TerminalMessage{
 				Type: wireproto.MsgTypeEchoState, EchoKnown: state.Known, EchoEnabled: state.EchoEnabled,
 				InAltBuffer: state.InAltBuffer, CursorAtLineEnd: state.CursorAtLineEnd,
 			}) == nil
@@ -330,7 +366,7 @@ func (s *Server) handleTerminalWS(w http.ResponseWriter, r *http.Request) {
 		if !emitEchoState() {
 			return
 		}
-		if err := writeTerminalJSON(conn, &writeMu, sizeInfoMessage(sess.SizeLeaseState(sub.OutputCh))); err != nil {
+		if err := writeOutput(sizeInfoMessage(sess.SizeLeaseState(sub.OutputCh))); err != nil {
 			return
 		}
 
@@ -357,6 +393,7 @@ func (s *Server) handleTerminalWS(w http.ResponseWriter, r *http.Request) {
 				err := conn.WriteControl(websocket.PingMessage, nil, time.Now().Add(5*time.Second))
 				writeMu.Unlock()
 				if err != nil {
+					logTerminalWSFailureCode(r, sessionID, "dependency_unavailable", fmt.Errorf("write ping: %w", err))
 					return
 				}
 			case <-echoTicker.C:
@@ -377,10 +414,10 @@ func (s *Server) handleTerminalWS(w http.ResponseWriter, r *http.Request) {
 				readyCh = nil
 			case frame, ok := <-sub.FrameCh:
 				if !ok {
-					_ = writeTerminalJSON(conn, &writeMu, TerminalMessage{Type: wireproto.MsgTypeExit, Code: sess.ExitCode()})
+					_ = writeOutput(TerminalMessage{Type: wireproto.MsgTypeExit, Code: sess.ExitCode()})
 					return
 				}
-				err := writeTerminalJSON(conn, &writeMu, TerminalMessage{
+				err := writeOutput(TerminalMessage{
 					Type: wireproto.MsgTypeStdout,
 					Data: string(frame.Data), OutputCursor: frame.EndCursor,
 				})
@@ -398,11 +435,11 @@ func (s *Server) handleTerminalWS(w http.ResponseWriter, r *http.Request) {
 						continue
 					}
 					snapshot, droppedLines, truncated := boundSnapshot(snapshot, config.Load().MaxSnapshotBytes)
-					if err := writeTerminalJSON(conn, &writeMu, TerminalMessage{Type: wireproto.MsgTypeResync}); err != nil {
+					if err := writeOutput(TerminalMessage{Type: wireproto.MsgTypeResync}); err != nil {
 						return
 					}
 					if truncated {
-						if err := writeTerminalJSON(conn, &writeMu, TerminalMessage{Type: wireproto.MsgTypeSnapshotNotice, Data: fmt.Sprintf("%d scrollback lines omitted", droppedLines)}); err != nil {
+						if err := writeOutput(TerminalMessage{Type: wireproto.MsgTypeSnapshotNotice, Data: fmt.Sprintf("%d scrollback lines omitted", droppedLines)}); err != nil {
 							return
 						}
 					}
@@ -411,16 +448,16 @@ func (s *Server) handleTerminalWS(w http.ResponseWriter, r *http.Request) {
 						if end > len(snapshot) {
 							end = len(snapshot)
 						}
-						if err := writeTerminalJSON(conn, &writeMu, TerminalMessage{Type: wireproto.MsgTypeStdout, Data: string(snapshot[off:end])}); err != nil {
+						if err := writeOutput(TerminalMessage{Type: wireproto.MsgTypeStdout, Data: string(snapshot[off:end])}); err != nil {
 							return
 						}
 					}
-					if err := writeTerminalJSON(conn, &writeMu, TerminalMessage{Type: wireproto.MsgTypeHistoryEnd, OutputCursor: cursor}); err != nil {
+					if err := writeOutput(TerminalMessage{Type: wireproto.MsgTypeHistoryEnd, OutputCursor: cursor}); err != nil {
 						return
 					}
 				}
 			case coalesced := <-sub.NotifyCh:
-				_ = writeTerminalJSON(conn, &writeMu, TerminalMessage{
+				_ = writeOutput(TerminalMessage{
 					Type:            wireproto.MsgTypeSyncWarning,
 					CoalescedFrames: coalesced,
 				})
@@ -433,7 +470,7 @@ func (s *Server) handleTerminalWS(w http.ResponseWriter, r *http.Request) {
 				if snapshot.Cols != size[0] || snapshot.Rows != size[1] {
 					continue
 				}
-				err := writeTerminalJSON(conn, &writeMu, sizeInfoMessage(snapshot))
+				err := writeOutput(sizeInfoMessage(snapshot))
 				if err != nil {
 					return
 				}
@@ -442,7 +479,7 @@ func (s *Server) handleTerminalWS(w http.ResponseWriter, r *http.Request) {
 				if !ok {
 					return
 				}
-				err := writeTerminalJSON(conn, &writeMu, presenceMessage(presence))
+				err := writeOutput(presenceMessage(presence))
 				if err != nil {
 					return
 				}
@@ -463,7 +500,14 @@ func (s *Server) handleTerminalWS(w http.ResponseWriter, r *http.Request) {
 	probeErr := sess.ProbeReady(probeCtx)
 	probeCancel()
 	if probeErr != nil {
-		log.Printf("ws[%s]: ProbeReady failed (backend=%s): %v", sessionID, sess.Backend, probeErr)
+		if errors.Is(probeErr, context.Canceled) {
+			return
+		}
+		code := "dependency_timeout"
+		if errors.Is(probeErr, session.ErrPTYClosed) {
+			code = "session_state_conflict"
+		}
+		logTerminalWSFailureCode(r, sessionID, code, fmt.Errorf("probe session readiness (backend=%s): %w", sess.Backend, probeErr))
 		sendError("session_not_ready")
 		return
 	}
@@ -477,7 +521,7 @@ func (s *Server) handleTerminalWS(w http.ResponseWriter, r *http.Request) {
 		MouseMode:       mouseMode,
 		MouseModeKnown:  mouseModeErr == nil,
 	}); err != nil {
-		log.Printf("ws[%s]: failed to send session_ready: %v", sessionID, err)
+		logTerminalWSFailureCode(r, sessionID, "dependency_unavailable", fmt.Errorf("write session_ready: %w", err))
 		return
 	}
 	// The output forwarder uses this barrier to begin consuming presence
@@ -490,15 +534,22 @@ func (s *Server) handleTerminalWS(w http.ResponseWriter, r *http.Request) {
 	for {
 		_, rawMsg, err := conn.ReadMessage()
 		if err != nil {
+			logTerminalWSFailureCode(r, sessionID, "dependency_unavailable", fmt.Errorf("read terminal message: %w", err))
 			return
 		}
-		msg, decodeErr, ok := s.decodeInputMessage(sessionID, rawMsg)
+		msg, decodeErr, ok := s.decodeInputMessage(rawMsg)
 		if !ok {
+			logTerminalWSFailureCode(r, sessionID, "invalid_body", errors.New(decodeErr))
 			sendError(decodeErr)
 			continue
 		}
-		res := s.dispatchInputMessage(conn, &writeMu, sess, sub.OutputCh, sessionID, msg, resumeCh)
+		res := s.dispatchInputMessage(r, conn, &writeMu, sess, sub.OutputCh, sessionID, msg, resumeCh)
 		if res.CloseReason != "" {
+			code := res.FailureCode
+			if code == "" {
+				code = "internal_error"
+			}
+			logTerminalWSFailureCode(r, sessionID, code, errors.New(res.CloseReason))
 			sendError(res.CloseReason)
 		}
 		if res.Close {

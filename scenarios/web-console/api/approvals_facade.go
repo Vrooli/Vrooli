@@ -155,7 +155,7 @@ func askToView(ask *conv.Ask) approvalView {
 func (f *approvalsFacade) handleList(w http.ResponseWriter, r *http.Request) {
 	client, ok := f.hubClient(r)
 	if !ok {
-		notificationsUnavailable(w)
+		notificationsUnavailable(w, r, "approvals.list", nil)
 		return
 	}
 	openOnly := r.URL.Query().Get("open_only") != "false" // default: open only
@@ -167,7 +167,7 @@ func (f *approvalsFacade) handleList(w http.ResponseWriter, r *http.Request) {
 	}
 	resp, err := client.ListAsks(r.Context(), connect.NewRequest(&conv.ListAsksRequest{OpenOnly: openOnly, Limit: limit}))
 	if err != nil {
-		writeApprovalsError(w, err)
+		writeApprovalsError(w, r, "approvals.list", err)
 		return
 	}
 	out := make([]approvalView, 0, len(resp.Msg.GetAsks()))
@@ -183,21 +183,21 @@ func (f *approvalsFacade) handleList(w http.ResponseWriter, r *http.Request) {
 func (f *approvalsFacade) handleGet(w http.ResponseWriter, r *http.Request) {
 	askID := mux.Vars(r)["id"]
 	if askID == "" {
-		http.Error(w, `{"error":"decision id is required"}`, http.StatusBadRequest)
+		writeRequestCatalogError(w, r, "approvals.get", "invalid_argument", "A decision ID is required")
 		return
 	}
 	client, ok := f.hubClient(r)
 	if !ok {
-		notificationsUnavailable(w)
+		notificationsUnavailable(w, r, "approvals.get", nil)
 		return
 	}
 	resp, err := client.GetAsk(r.Context(), connect.NewRequest(&conv.GetAskRequest{AskId: askID}))
 	if err != nil {
-		writeApprovalsError(w, err)
+		writeApprovalsError(w, r, "approvals.get", err)
 		return
 	}
 	if resp.Msg.GetAsk() == nil {
-		writeJSON(w, http.StatusNotFound, map[string]any{"error": "decision not found"})
+		writeRequestCatalogError(w, r, "approvals.get", "approval_not_found", "Decision not found")
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"approval": askToView(resp.Msg.GetAsk())})
@@ -213,21 +213,21 @@ func (f *approvalsFacade) handleAnswer(w http.ResponseWriter, r *http.Request) {
 		Note   string `json:"note"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&body); err != nil {
-		http.Error(w, `{"error":"invalid answer body"}`, http.StatusBadRequest)
+		writeRequestCatalogError(w, r, "approvals.answer", "invalid_body", "Answer body is not valid JSON")
 		return
 	}
 	if body.AskID == "" || body.Answer == "" {
-		http.Error(w, `{"error":"ask_id and answer are required"}`, http.StatusBadRequest)
+		writeRequestCatalogError(w, r, "approvals.answer", "invalid_argument", "Both ask_id and answer are required")
 		return
 	}
 	client, ok := f.hubClient(r)
 	if !ok {
-		notificationsUnavailable(w)
+		notificationsUnavailable(w, r, "approvals.answer", nil)
 		return
 	}
 	resp, err := client.Answer(r.Context(), connect.NewRequest(&conv.AnswerRequest{AskId: body.AskID, Answer: body.Answer, Note: body.Note}))
 	if err != nil {
-		writeApprovalsError(w, err)
+		writeApprovalsError(w, r, "approvals.answer", err)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
@@ -238,24 +238,32 @@ func (f *approvalsFacade) handleAnswer(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// writeApprovalsError maps a Connect error to an HTTP status. An unreachable hub
-// (CodeUnavailable) becomes a clean JSON 503 so the inbox renders its
-// "unavailable" state instead of crashing; the rest map to sensible statuses.
-func writeApprovalsError(w http.ResponseWriter, err error) {
+// writeApprovalsError maps Connect failures to the shared REST contract while
+// preserving the inbox's distinct authentication, conflict, and dependency states.
+func writeApprovalsError(w http.ResponseWriter, r *http.Request, operation string, err error) {
+	code := "approval_service_failed"
+	message := "The approvals service could not complete the request"
 	switch connect.CodeOf(err) {
 	case connect.CodeUnavailable:
-		notificationsUnavailable(w)
-	case connect.CodeUnauthenticated, connect.CodePermissionDenied:
-		writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "not authorized for approvals"})
+		code = "notifications_unavailable"
+		message = "Notification services are temporarily unavailable"
+	case connect.CodeUnauthenticated:
+		code = "unauthorized"
+		message = "Sign in to view or answer approvals"
+	case connect.CodePermissionDenied:
+		code = "permission_denied"
+		message = "You do not have permission to access approvals"
 	case connect.CodeNotFound:
-		writeJSON(w, http.StatusNotFound, map[string]any{"error": "decision not found"})
+		code = "approval_not_found"
+		message = "Decision not found"
 	case connect.CodeFailedPrecondition:
-		writeJSON(w, http.StatusConflict, map[string]any{"error": "decision already resolved"})
+		code = "approval_already_resolved"
+		message = "This decision was already resolved"
 	case connect.CodeInvalidArgument:
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
-	default:
-		writeJSON(w, http.StatusBadGateway, map[string]any{"error": "approvals request failed"})
+		code = "invalid_argument"
+		message = "The approval request is invalid"
 	}
+	writeRequestCatalogFailure(w, r, operation, code, message, err)
 }
 
 func parsePositiveInt(s string) (int, error) {

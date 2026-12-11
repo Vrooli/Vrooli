@@ -203,20 +203,9 @@ func buildUsageModeResponse(now time.Time, canControl bool) usageModeResponse {
 	return resp
 }
 
-func writeUsageModeJSON(w http.ResponseWriter, status int, body any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(body)
-}
-
-func writeUsageModeError(w http.ResponseWriter, status int, message string) {
-	writeUsageModeJSON(w, status, map[string]string{"error": message})
-}
-
 func (s *Server) handleUsageModeGet(w http.ResponseWriter, r *http.Request) {
 	_, err := authn.RequireIndependentHuman(r.Context())
-	writeUsageModeJSON(w, http.StatusOK, buildUsageModeResponse(time.Now(), err == nil))
+	writeNoStoreJSON(w, http.StatusOK, buildUsageModeResponse(time.Now(), err == nil))
 }
 
 // requireUsageModeOperator admits only a verified independent human on a
@@ -226,13 +215,13 @@ func (s *Server) handleUsageModeGet(w http.ResponseWriter, r *http.Request) {
 // refused, so loopback alone never makes a caller the operator. The operator's
 // browser reaches here through the Web Console session, which has no agent
 // provenance.
-func requireUsageModeOperator(w http.ResponseWriter, r *http.Request) (string, bool) {
+func requireUsageModeOperator(w http.ResponseWriter, r *http.Request, operation string) (string, bool) {
 	if !webConsoleSameOrigin(w, r) {
 		return "", false
 	}
 	principal, err := authn.RequireIndependentHuman(r.Context())
 	if err != nil || !principal.IsHuman() {
-		writeUsageModeError(w, http.StatusForbidden, "usage modes can only be changed by the signed-in operator")
+		writeRequestCatalogError(w, r, operation, "permission_denied", "Usage modes can only be changed by the signed-in operator")
 		return "", false
 	}
 	return principal.OwnerSubject(), true
@@ -246,18 +235,19 @@ func (s *Server) usageResetFor(ctx context.Context, agentID string) (capsH.Agent
 }
 
 func (s *Server) handleUsageModeStart(w http.ResponseWriter, r *http.Request) {
-	operator, ok := requireUsageModeOperator(w, r)
+	const operation = "usage_mode.start"
+	operator, ok := requireUsageModeOperator(w, r, operation)
 	if !ok {
 		return
 	}
 	var req usageModeStartRequest
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&req); err != nil {
-		writeUsageModeError(w, http.StatusBadRequest, "invalid request")
+	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
+	if !decodeJSON(w, r, operation, &req) {
 		return
 	}
 	tiers, _, runner, found := usageModeTiers(strings.TrimSpace(req.AgentID))
 	if !found {
-		writeUsageModeError(w, http.StatusBadRequest, "this agent has no usage tiers")
+		writeRequestCatalogError(w, r, operation, "invalid_argument", "This agent does not support usage modes")
 		return
 	}
 	now := time.Now()
@@ -265,7 +255,7 @@ func (s *Server) handleUsageModeStart(w http.ResponseWriter, r *http.Request) {
 	switch req.Kind {
 	case "minutes":
 		if req.Minutes < 1 || req.Minutes > usageModeMaxMinutes {
-			writeUsageModeError(w, http.StatusBadRequest, "duration must be between one minute and seven days")
+			writeRequestCatalogError(w, r, operation, "invalid_argument", "Duration must be between one minute and seven days")
 			return
 		}
 		opts.Duration = time.Duration(req.Minutes) * time.Minute
@@ -273,7 +263,7 @@ func (s *Server) handleUsageModeStart(w http.ResponseWriter, r *http.Request) {
 	case "reset":
 		provider := usageModeProvider(runner)
 		if provider == "" || req.WindowMinutes <= 0 {
-			writeUsageModeError(w, http.StatusBadRequest, "no reset is known for this agent")
+			writeRequestCatalogError(w, r, operation, "invalid_argument", "No reset window is available for this agent")
 			return
 		}
 		quota, err := s.usageResetFor(r.Context(), strings.TrimSpace(req.AgentID))
@@ -294,17 +284,17 @@ func (s *Server) handleUsageModeStart(w http.ResponseWriter, r *http.Request) {
 			reset = time.Time{}
 		}
 		if reset.IsZero() {
-			writeUsageModeError(w, http.StatusConflict, "no reset time is known for that window")
+			writeRequestCatalogError(w, r, operation, "usage_mode_reset_unknown", "The reset time for this window is unknown")
 			return
 		}
 		opts.ExpiresAt, opts.UntilKind, opts.Provider, opts.WindowMinutes = &reset, usagemode.UntilWindowReset, provider, req.WindowMinutes
 	default:
-		writeUsageModeError(w, http.StatusBadRequest, "unknown duration")
+		writeRequestCatalogError(w, r, operation, "invalid_argument", "Unknown usage mode duration")
 		return
 	}
 	mode, err := usagemode.NewMode(tiers, opts)
 	if err != nil {
-		writeUsageModeError(w, http.StatusUnprocessableEntity, err.Error())
+		writeRequestCatalogError(w, r, operation, "usage_mode_invalid", "The requested usage mode is invalid")
 		return
 	}
 	usageModeMu.Lock()
@@ -322,21 +312,26 @@ func (s *Server) handleUsageModeStart(w http.ResponseWriter, r *http.Request) {
 		return nil
 	})
 	if err != nil {
-		writeUsageModeError(w, http.StatusInternalServerError, "the usage mode could not be saved")
+		writeRequestCatalogFailure(w, r, operation, "internal_error", "The usage mode could not be saved", err)
 		return
 	}
-	writeUsageModeJSON(w, http.StatusOK, buildUsageModeResponse(time.Now(), true))
+	writeNoStoreJSON(w, http.StatusOK, buildUsageModeResponse(time.Now(), true))
 }
 
 func (s *Server) handleUsageModeEnd(w http.ResponseWriter, r *http.Request) {
-	if _, ok := requireUsageModeOperator(w, r); !ok {
+	const operation = "usage_mode.end"
+	if _, ok := requireUsageModeOperator(w, r, operation); !ok {
 		return
 	}
 	var req struct {
 		ID string `json:"id"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&req); err != nil || strings.TrimSpace(req.ID) == "" {
-		writeUsageModeError(w, http.StatusBadRequest, "a mode id is required")
+	r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
+	if !decodeJSON(w, r, operation, &req) {
+		return
+	}
+	if strings.TrimSpace(req.ID) == "" {
+		writeRequestCatalogError(w, r, operation, "invalid_argument", "A mode ID is required")
 		return
 	}
 	usageModeMu.Lock()
@@ -360,14 +355,14 @@ func (s *Server) handleUsageModeEnd(w http.ResponseWriter, r *http.Request) {
 		return nil
 	})
 	if errors.Is(err, errUsageModeNotActive) {
-		writeUsageModeError(w, http.StatusNotFound, "that usage mode is not active")
+		writeRequestCatalogError(w, r, operation, "usage_mode_not_active", "The usage mode is no longer active")
 		return
 	}
 	if err != nil {
-		writeUsageModeError(w, http.StatusInternalServerError, "the usage mode could not be ended")
+		writeRequestCatalogFailure(w, r, operation, "internal_error", "The usage mode could not be ended", err)
 		return
 	}
-	writeUsageModeJSON(w, http.StatusOK, buildUsageModeResponse(time.Now(), true))
+	writeNoStoreJSON(w, http.StatusOK, buildUsageModeResponse(time.Now(), true))
 }
 
 var errUsageModeNotActive = errors.New("usage mode not active")

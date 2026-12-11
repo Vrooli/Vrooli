@@ -219,6 +219,83 @@ func (m *MemStore) DeleteGroup(_ context.Context, id string) (bool, error) {
 	return true, nil
 }
 
+func (m *MemStore) RestoreGroup(_ context.Context, req RestoreGroupRequest) (RestoredGroup, error) {
+	if err := validateRestoreGroup(req); err != nil {
+		return RestoredGroup{}, err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	roleIDs := make(map[string]struct{}, len(req.Roles))
+	for _, role := range req.Roles {
+		roleIDs[role.ID] = struct{}{}
+	}
+	for _, role := range req.Roles {
+		if role.SessionID == "" {
+			continue
+		}
+		for existingID, existing := range m.roles {
+			if _, replaced := roleIDs[existingID]; !replaced && existing.SessionID == role.SessionID {
+				return RestoredGroup{}, ErrInvalidGroupRestore
+			}
+		}
+	}
+
+	now := FormatTime(time.Now())
+	g := req.Group
+	if existing, ok := m.groups[g.ID]; ok {
+		g.CreatedAt = existing.CreatedAt
+	}
+	if g.Name == "" {
+		g.Name = "Group"
+	}
+	if g.Color == "" {
+		g.Color = "#3b82f6"
+	}
+	if g.CreatedAt == "" {
+		g.CreatedAt = now
+	}
+	g.UpdatedAt = now
+	m.groups[g.ID] = &g
+
+	for _, role := range req.Roles {
+		if existing, ok := m.roles[role.ID]; ok {
+			role.CreatedAt = existing.CreatedAt
+		}
+		if role.Label == "" {
+			role.Label = DefaultRoleLabel
+		}
+		if role.CreatedAt == "" {
+			role.CreatedAt = now
+		}
+		role.UpdatedAt = now
+		copy := role
+		m.roles[role.ID] = &copy
+	}
+
+	for _, sessionID := range req.MemberSessionIDs {
+		if pane, ok := m.panes[sessionID]; ok {
+			pane.GroupID = g.ID
+			pane.UpdatedAt = now
+		}
+	}
+	panes := make([]Pane, 0)
+	for _, pane := range m.panes {
+		if pane.GroupID == g.ID {
+			panes = append(panes, *pane)
+		}
+	}
+	sort.Slice(panes, func(i, j int) bool {
+		if panes[i].SortOrder != panes[j].SortOrder {
+			return panes[i].SortOrder < panes[j].SortOrder
+		}
+		if panes[i].CreatedAt != panes[j].CreatedAt {
+			return panes[i].CreatedAt < panes[j].CreatedAt
+		}
+		return panes[i].SessionID < panes[j].SessionID
+	})
+	return RestoredGroup{Group: g, Roles: m.rolesLocked(g.ID), Panes: panes}, nil
+}
+
 // ---------------------------------------------------------------------------
 // Roles
 // ---------------------------------------------------------------------------
@@ -249,6 +326,9 @@ func (m *MemStore) CreateRole(_ context.Context, req CreateRoleRequest) (Role, e
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if _, ok := m.groups[req.GroupID]; !ok {
+		return Role{}, ErrInvalidRole
+	}
 
 	// A running session backs at most one role. The SQL store enforces this
 	// with a partial unique index; the memory store must agree or a test that
@@ -302,6 +382,14 @@ func (m *MemStore) UpdateRole(_ context.Context, req UpdateRoleRequest) (Role, e
 	if !ok {
 		return Role{}, ErrRoleNotFound
 	}
+	if req.HasGroupID {
+		if req.GroupID == "" {
+			return Role{}, ErrInvalidRole
+		}
+		if _, ok := m.groups[req.GroupID]; !ok {
+			return Role{}, ErrInvalidRole
+		}
+	}
 	if req.HasSessionID && req.SessionID != "" {
 		for id, other := range m.roles {
 			if id != req.ID && other.SessionID == req.SessionID {
@@ -335,9 +423,6 @@ func (m *MemStore) UpdateRole(_ context.Context, req UpdateRoleRequest) (Role, e
 		r.TargetID = req.TargetID
 	}
 	if req.HasGroupID {
-		if req.GroupID == "" {
-			return Role{}, ErrInvalidRole
-		}
 		r.GroupID = req.GroupID
 	}
 	r.UpdatedAt = FormatTime(time.Now())

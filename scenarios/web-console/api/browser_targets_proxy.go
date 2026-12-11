@@ -56,10 +56,11 @@ func (p *browserTargetsProxy) mount(router *mux.Router) {
 
 func (p *browserTargetsProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
+	operation := requestCatalogOperation(r)
 	principal, err := authn.RequireIndependentHuman(r.Context())
 	if err != nil || principal.Source == identity.SourceUIFailOpen || principal.OwnerSubject() == "" ||
 		(!principal.ExpiresAt.IsZero() && !time.Now().Before(principal.ExpiresAt)) {
-		http.Error(w, "Verified human browser access is required", http.StatusForbidden)
+		writeTargetProxyError(w, r, operation, "permission_denied", "Verified human browser access is required")
 		return
 	}
 	capability := "web-console:read"
@@ -67,20 +68,20 @@ func (p *browserTargetsProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 		capability = "web-console:write"
 	}
 	if _, err := authn.RequireCapability(r.Context(), capability); err != nil {
-		http.Error(w, "Browser workspace access is not granted", http.StatusForbidden)
+		writeTargetProxyError(w, r, operation, "permission_denied", "Browser workspace access is not granted")
 		return
 	}
 	if r.Header.Get("Sec-Fetch-Site") == "cross-site" ||
 		(r.Header.Get("Origin") != "" && !webSocketSameOrigin(r)) ||
 		(r.Method == http.MethodPost && r.Header.Get("Origin") == "") {
-		http.Error(w, "Browser target requests must come from this workspace", http.StatusForbidden)
+		writeTargetProxyError(w, r, operation, "permission_denied", "Browser target requests must come from this workspace")
 		return
 	}
 	var targetID uuid.UUID
 	if target := mux.Vars(r)["target"]; target != "" {
 		targetID, err = uuid.Parse(target)
 		if err != nil || targetID == uuid.Nil || targetID.String() != target {
-			http.Error(w, "Invalid browser target", http.StatusBadRequest)
+			writeTargetProxyError(w, r, operation, "invalid_argument", "Invalid browser target")
 			return
 		}
 	}
@@ -88,19 +89,19 @@ func (p *browserTargetsProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 	if checkpoint != "" {
 		id, err := uuid.Parse(checkpoint)
 		if err != nil || id == uuid.Nil || id.String() != checkpoint {
-			http.Error(w, "Invalid browser checkpoint", http.StatusBadRequest)
+			writeTargetProxyError(w, r, operation, "invalid_argument", "Invalid browser checkpoint")
 			return
 		}
 	}
 	lease := r.Header.Get(browserTargetLeaseHeader)
 	idempotencyKey := r.Header.Get("Idempotency-Key")
 	if len(lease) > 256 || len(idempotencyKey) > 128 {
-		http.Error(w, "Invalid browser target lease", http.StatusBadRequest)
+		writeTargetProxyError(w, r, operation, "invalid_argument", "Invalid browser target lease")
 		return
 	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 64<<10))
 	if err != nil {
-		http.Error(w, "Invalid browser target request", http.StatusBadRequest)
+		writeRequestBodyError(w, r, operation, err)
 		return
 	}
 	owner := sha256.Sum256([]byte(principal.OwnerSubject()))
@@ -114,11 +115,11 @@ func (p *browserTargetsProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 		dec.DisallowUnknownFields()
 		if dec.Decode(&selection) != nil || dec.Decode(new(any)) != io.EOF || selection.SessionID == "" ||
 			len(selection.ControlID) > 128 || (returning && selection.RunID == uuid.Nil) {
-			http.Error(w, "Invalid browser handoff request", http.StatusBadRequest)
+			writeTargetProxyError(w, r, operation, "invalid_argument", "Invalid browser handoff request")
 			return
 		}
 		if p.authorizeHandoff == nil {
-			http.Error(w, "Browser handoff authority unavailable", http.StatusServiceUnavailable)
+			writeTargetProxyError(w, r, operation, "dependency_unavailable", "Browser handoff authority unavailable")
 			return
 		}
 		selection.providerOrigin = func(ctx context.Context) (string, error) {
@@ -127,34 +128,37 @@ func (p *browserTargetsProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 		decision, err := p.authorizeHandoff(r.Context(), targetID, selection)
 		if err != nil {
 			if errors.Is(err, errNativeBrowserNeedsOrigin) {
-				http.Error(w, err.Error(), http.StatusUnprocessableEntity)
+				writeTargetProxyError(w, r, operation, "browser_handoff_requires_origin", "Browser handoff requires a browser origin")
 				return
 			}
-			http.Error(w, "This conversation has no authorized browser driver", http.StatusForbidden)
+			writeTargetProxyFailure(w, r, operation, "permission_denied", "This conversation has no authorized browser driver", err)
 			return
 		}
 		actorHandoff = workspaceActorHandoff{run: decision.RunID, sessionID: selection.SessionID, shared: !returning}
 		body, err = json.Marshal(browserTargetOwnerHandoff{ControlID: selection.ControlID, Decision: &decision})
 		if err != nil {
-			http.Error(w, "Browser handoff decision unavailable", http.StatusBadGateway)
+			writeTargetProxyFailure(w, r, operation, "target_provider_failed", "Browser handoff decision unavailable", err)
 			return
 		}
 	}
 	base, err := p.resolve(r.Context())
 	if err != nil {
-		http.Error(w, "Browser provider unavailable", http.StatusServiceUnavailable)
+		writeTargetProxyFailure(w, r, operation, "dependency_unavailable", "Browser provider unavailable", err)
 		return
 	}
 	baseURL, err := url.Parse(base)
 	if err != nil || (baseURL.Scheme != "http" && baseURL.Scheme != "https") || baseURL.Host == "" ||
 		baseURL.User != nil || baseURL.RawQuery != "" || baseURL.Fragment != "" {
-		http.Error(w, "Browser provider unavailable", http.StatusServiceUnavailable)
+		if err == nil {
+			err = errors.New("browser provider endpoint violates URL policy")
+		}
+		writeTargetProxyFailure(w, r, operation, "dependency_unavailable", "Browser provider unavailable", err)
 		return
 	}
 	baseURL = baseURL.JoinPath(r.URL.Path)
 	request, err := http.NewRequestWithContext(r.Context(), r.Method, baseURL.String(), bytes.NewReader(body))
 	if err != nil {
-		http.Error(w, "Invalid browser target request", http.StatusBadRequest)
+		writeTargetProxyFailure(w, r, operation, "invalid_argument", "Invalid browser target request", err)
 		return
 	}
 	request.Header.Set("X-Browser-Target-Owner", ownerKey)
@@ -173,12 +177,12 @@ func (p *browserTargetsProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 		request.Header.Set("Idempotency-Key", idempotencyKey)
 	}
 	if r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/frame-stream") {
-		serveWorkspaceFrameStream(w, request, p.client, principal.ExpiresAt)
+		serveWorkspaceFrameStream(w, request, p.client, principal.ExpiresAt, operation)
 		return
 	}
 	response, err := p.client.Do(request)
 	if err != nil {
-		http.Error(w, "Browser provider unavailable", http.StatusBadGateway)
+		writeTargetProxyFailure(w, r, operation, "target_provider_failed", "Browser provider unavailable", err)
 		return
 	}
 	defer response.Body.Close()
@@ -195,7 +199,8 @@ func (p *browserTargetsProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 		if status != http.StatusBadRequest && status != http.StatusNotFound && status != http.StatusConflict && status != http.StatusForbidden && status != http.StatusServiceUnavailable {
 			status = http.StatusBadGateway
 		}
-		http.Error(w, "Browser provider refused the request", status)
+		code, message := targetProviderError(status)
+		writeTargetProxyError(w, r, operation, code, message)
 		return
 	}
 	contentType := "application/json"
@@ -207,7 +212,7 @@ func (p *browserTargetsProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) 
 	payload, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
 	if err != nil || int64(len(payload)) > limit ||
 		(len(payload) != 0 && strings.TrimSpace(strings.SplitN(response.Header.Get("Content-Type"), ";", 2)[0]) != contentType) {
-		http.Error(w, "Invalid response from browser provider", http.StatusBadGateway)
+		writeTargetProxyFailure(w, r, operation, "target_provider_failed", "Invalid response from browser provider", err)
 		return
 	}
 	actorTarget := workspaceactor.Target{OwnerKey: ownerKey, Provider: "browser", ID: targetID.String()}

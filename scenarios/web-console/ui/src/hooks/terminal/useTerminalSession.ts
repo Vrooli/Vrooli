@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Terminal } from "@xterm/xterm";
 import { buildSessionWsUrl } from "../../api/sessions";
 import { refreshConversationSession } from "../../hooks/useConversationSession";
@@ -15,6 +15,7 @@ import {
 } from "../../components/terminal/inputGate";
 import { getTerminalDebugProbe } from "../../components/terminal/debug";
 import { deviceIdentity } from "../../lib/deviceIdentity";
+import { logActionFailure } from "../../lib/errors";
 import type { TerminalMessage } from "../../types/terminal";
 import { initialTerminalProtocolStateFor, reduceTerminalMessage, type FollowerMode } from "../../lib/terminalProtocol";
 import {
@@ -241,7 +242,10 @@ export function useTerminalSession({
   onReadyRef.current = onReady;
   onScrollNoHistoryRef.current = onScrollNoHistory;
 
-  const wsUrl = buildSessionWsUrl(sessionId, typeof window === "undefined" ? undefined : identity);
+  const wsUrl = useMemo(
+    () => buildSessionWsUrl(sessionId, typeof window === "undefined" ? undefined : identity),
+    [sessionId, identity],
+  );
 
   // Transport is constructed first; the stdin stream and session layer
   // consult transport.currentGen() and transport.sendJson().
@@ -262,10 +266,6 @@ export function useTerminalSession({
 	}, []);
 
   const isSessionReady = useCallback(() => sessionReadyRef.current, []);
-  const currentGen = useCallback(
-    () => transportRef.current?.currentGen() ?? 0,
-    [],
-  );
   const sendFrame = useCallback(
     (msg: TerminalMessage): boolean => transportRef.current?.sendReliableJson(msg) ?? false,
     [],
@@ -277,7 +277,7 @@ export function useTerminalSession({
     onUnreconcilable: useCallback((offset: number) => {
       onStatus?.({
         kind: "input-desynced",
-        detail: `Reliable input is out of sync at byte ${offset}. Reconnect or reopen this pane to recover.`,
+        detail: `Reliable input is out of sync at byte ${String(offset)}. Reconnect or reopen this pane to recover.`,
       });
     }, [onStatus]),
   });
@@ -425,6 +425,7 @@ export function useTerminalSession({
 
   const transport = useTerminalTransport({
     url: wsUrl,
+    sessionId,
     createSocket,
     onOpen: onTransportOpen,
     onClose: onTransportClose,
@@ -479,6 +480,11 @@ export function useTerminalSession({
       maxUnacknowledgedFrames: 1,
       maxFramesPerSecond: 30,
       maxPendingLines: 512,
+      onAcknowledgementTimeout: () => logActionFailure("terminal.scroll.acknowledgement", {
+        message: "Terminal scroll acknowledgements stalled",
+        code: "dependency_timeout",
+        category: "dependency",
+      }),
     });
   }
   const scrollController = scrollControllerRef.current;
@@ -499,7 +505,7 @@ export function useTerminalSession({
   // The visible Take over control is an explicit operator action. It must be
   // retryable even when a preceding automatic input request is awaiting a
   // server response (for example after a mobile reconnect).
-  const takeLease = useCallback(() => requestLease(true), [requestLease]);
+  const takeLease = useCallback(() => { requestLease(true); }, [requestLease]);
 
   // Presentational only: followers draw the leader's keyboard rather than
   // inferring it from a grid that shrinks for many reasons. Sent on change,
@@ -705,7 +711,7 @@ export function useTerminalSession({
           const code = msg.code ?? 0;
           onStatus?.({
             kind: "session-ended",
-            detail: code === 0 ? "Session ended" : `Session ended with exit code ${code}`,
+            detail: code === 0 ? "Session ended" : `Session ended with exit code ${String(code)}`,
           });
           onExitRef.current?.(sessionId);
           break;
@@ -724,7 +730,8 @@ export function useTerminalSession({
 		case "size_info": {
 			if (!msg.cols || !msg.rows) break;
 			serverSizeRef.current = { cols: msg.cols, rows: msg.rows };
-			if (pendingResizeRef.current?.cols === msg.cols && pendingResizeRef.current?.rows === msg.rows) {
+			const pendingResize = pendingResizeRef.current;
+			if (pendingResize && pendingResize.cols === msg.cols && pendingResize.rows === msg.rows) {
 			  pendingResizeRef.current = null;
 			}
 			setServerSize(serverSizeRef.current);
@@ -744,7 +751,7 @@ export function useTerminalSession({
       }
     });
     return unsubscribe;
-  }, [enqueueOutput, onFollowerModeChange, onStatus, sessionId, stdin, transport]);
+  }, [clearOutputQueue, enqueueOutput, onFollowerModeChange, onStatus, scrollController, sessionId, stdin, transport]);
 
   useEffect(() => {
     if (!terminal || !predictionContainer) return;

@@ -73,7 +73,7 @@ describe("MessageExportDrawer", () => {
     render(<MessageExportDrawer open events={twoEvents()} onClose={onClose} />);
     fireEvent.click(screen.getByTestId("msg-export-copy"));
     await waitFor(() => {
-      expect(screen.getByTestId("msg-export-copy").textContent).toContain("messageExport.copiedFeedback");
+      expect(screen.getByTestId("msg-export-copy").getAttribute("aria-label")).toContain("messageExport.copiedFeedback");
     });
     expect(writeText).toHaveBeenCalledTimes(1);
     expect(writeText.mock.calls[0]?.[0]).toContain("<conversation>");

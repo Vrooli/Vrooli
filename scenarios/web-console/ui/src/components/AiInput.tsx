@@ -3,11 +3,11 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 import { Sparkles, Send, Copy, Play, Loader2, AlertCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Button } from "./ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.17";
 import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
-import { generateAICommand } from "../api/ai";
+import { AIGenerationError, AI_PRIVACY_CONSENT_SOURCE_SESSION_KEY, generateAICommand } from "../api/ai";
 import { strings } from "../consts/strings";
-import { toErrorInfo, type ErrorInfo } from "../lib/errors";
+import { logActionFailure, type ErrorInfo } from "../lib/errors";
 import { writeText } from "../lib/clipboard";
 import { useWorkspaceStore } from "../stores/useWorkspaceStore";
 
@@ -30,6 +30,9 @@ export default function AiInput({ onExecute }: { onExecute: (command: string) =>
   const [provider, setProvider] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<ErrorInfo | null>(null);
+  const [pending, setPending] = useState<AIGenerationError["attempt"]>();
+  const [previousRoot, setPreviousRoot] = useState<string>();
+  const usingCredits = window.sessionStorage.getItem(AI_PRIVACY_CONSENT_SOURCE_SESSION_KEY) === "vrooli-credits";
   const inputRef = useRef<HTMLInputElement>(null);
   // Track the active generation request so we can ignore stale responses
   const generationIdRef = useRef(0);
@@ -48,7 +51,7 @@ export default function AiInput({ onExecute }: { onExecute: (command: string) =>
     }
   }, [aiModalOpen]);
 
-  const handleGenerate = useCallback(async () => {
+  const handleGenerate = useCallback(async (fresh = false) => {
     const trimmed = prompt.trim();
     if (!trimmed) return;
 
@@ -59,21 +62,23 @@ export default function AiInput({ onExecute }: { onExecute: (command: string) =>
 
     const thisGeneration = ++generationIdRef.current;
     try {
-      const result = await generateAICommand(trimmed);
+      const result = await generateAICommand(trimmed, undefined, { retry: fresh ? undefined : pending, fresh });
       // Discard result if a newer generation was started or component unmounted
       if (generationIdRef.current !== thisGeneration) return;
       setCommand(result.command);
       setProvider(result.provider);
+      setPending(undefined);
     } catch (err) {
       if (generationIdRef.current !== thisGeneration) return;
-      const info = toErrorInfo(err);
+      const info = logActionFailure("ai.command.generate", err);
       setError(info);
+      setPending(err instanceof AIGenerationError ? err.attempt : undefined);
     } finally {
       if (generationIdRef.current === thisGeneration) {
         setIsLoading(false);
       }
     }
-  }, [prompt]);
+  }, [pending, prompt]);
 
   const handleExecute = useCallback(() => {
     if (command && hasActiveTerminal) {
@@ -127,19 +132,22 @@ export default function AiInput({ onExecute }: { onExecute: (command: string) =>
       testId="ai-input"
     >
       <div className="h-full overflow-y-auto p-3">
-          <div data-testid="ai-resolution-strip" data-source-order="ollama,openrouter,vrooli" className="mb-2 rounded border border-wc-default bg-wc-surface-input/40 px-2 py-1.5 text-[10px] text-wc-text-faint">
-            Resolution order: Ollama → your OpenRouter key → Vrooli subscription
-          </div>
+          <p data-testid="ai-resolution-strip" data-source-order={usingCredits || pending ? "vrooli" : "ollama,openrouter,vrooli"} className="mb-2 text-xs text-wc-text-muted">
+            {t(usingCredits || pending ? strings.aiInput.creditSource : strings.aiInput.automaticSource)}
+          </p>
           <div className="flex items-center gap-2">
             <input
               ref={inputRef}
               data-testid="ai-input-prompt"
               type="text"
-              className="flex-1 rounded border border-wc-default bg-wc-surface-input px-2 py-1.5 text-sm text-wc-text-primary placeholder:text-wc-text-faint outline-none focus:border-wc-accent"
+              className="min-h-11 min-w-0 flex-1 rounded border border-wc-default bg-wc-surface-input px-3 text-base text-wc-text-primary placeholder:text-wc-text-faint outline-none focus:border-wc-accent"
               placeholder={t(strings.aiInput.promptPlaceholder)}
               value={prompt}
               onChange={(e) => {
                 setPrompt(e.target.value);
+                setError(null);
+                setPending(undefined);
+                setPreviousRoot(undefined);
                 if (command) {
                   setCommand(null);
                   setProvider(null);
@@ -148,29 +156,50 @@ export default function AiInput({ onExecute }: { onExecute: (command: string) =>
               onKeyDown={handleEnterKey}
               disabled={isLoading}
             />
-            <Button
+            {!pending && <Button
               data-testid="ai-input-generate"
               variant="ghost"
               size="icon"
               shape="square"
-              className="h-7 w-7"
-              onClick={handleGenerate}
+              className="h-11 w-11 shrink-0"
+              onClick={() => void handleGenerate()}
               disabled={isLoading || !prompt.trim()}
-              title={t(strings.aiInput.generateTitle)}
+              aria-label={t(usingCredits ? strings.aiInput.generatePaidTitle : strings.aiInput.generateTitle)}
             >
               {isLoading ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
                 <Send className="h-3.5 w-3.5" />
               )}
-            </Button>
+            </Button>}
           </div>
 
           {error && (
-            <div data-testid="ai-input-error" className="mt-1.5 flex items-center gap-1.5 text-xs text-wc-error-detail">
-              <AlertCircle className="h-3 w-3 shrink-0" />
-              <span>{error.message}</span>
-              {error.upgradePath && <a className="underline" href={error.upgradePath} target="_blank" rel="noreferrer">Upgrade</a>}
+            <div data-testid="ai-input-error" className="mt-3 space-y-2 text-sm">
+              <div role="alert" className="flex items-start gap-2 text-wc-error-detail">
+                <AlertCircle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{error.message}</span>
+              </div>
+              {error.recovery && <p className="text-xs text-wc-text-muted">{error.recovery}</p>}
+              {error.upgradePath && <a className="inline-flex min-h-11 items-center underline" href={error.upgradePath} target="_blank" rel="noreferrer">{t(strings.aiInput.checkCredits)}</a>}
+              {error.requestId && <p className="break-all text-xs text-wc-text-muted">{t(strings.aiInput.requestReference)} <code>{error.requestId}</code></p>}
+              {pending && (
+                <>
+                  <p className="break-all text-xs text-wc-text-muted">{t(strings.aiInput.operationReference)} <code>{pending.root}</code></p>
+                </>
+              )}
+              {previousRoot && <p className="break-all text-xs text-wc-text-muted">{t(strings.aiInput.previousOperationReference)} <code>{previousRoot}</code></p>}
+            </div>
+          )}
+          {pending && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button className="min-h-11" disabled={isLoading} onClick={() => void handleGenerate()}>
+                {t(strings.aiInput.retryPaidTitle)}
+              </Button>
+              <Button variant="ghost" className="min-h-11" disabled={isLoading || !usingCredits} onClick={() => {
+                setPreviousRoot(pending.root);
+                void handleGenerate(true);
+              }}>{t(strings.aiInput.newPaidRequest)}</Button>
             </div>
           )}
 

@@ -45,6 +45,8 @@ export const BANNER_PRIORITY = {
   // A close the server refused. Sits just under createError: both are a direct
   // answer to something the operator just pressed, and only one can be current.
   closeError: 54,
+  actionFailure: 53,
+  roleActionFailure: 52,
   summarizeError: 50,
   voiceError: 45,
   voiceStaleMic: 42,

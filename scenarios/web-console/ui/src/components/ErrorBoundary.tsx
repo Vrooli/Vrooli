@@ -1,6 +1,7 @@
 // DOC: docs/concepts/ARCHITECTURE.md#file-map
 // DOC: docs/internal/ERROR_SEMANTICS.md
 import { Component, type ErrorInfo as ReactErrorInfo, type ReactNode } from "react";
+import { logActionFailure } from "../lib/errors";
 import ErrorBoundaryFallback from "./ErrorBoundaryFallback";
 
 interface ErrorBoundaryProps {
@@ -29,7 +30,10 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
   }
 
   componentDidCatch(error: Error, info: ReactErrorInfo): void {
-    console.error(`[ErrorBoundary:${this.props.region}]`, error, info.componentStack);
+    logActionFailure("ui.render.boundary", error, {
+      region: this.props.region,
+      component_stack: info.componentStack?.slice(0, 4096) ?? "",
+    });
   }
 
   private handleReset = () => {

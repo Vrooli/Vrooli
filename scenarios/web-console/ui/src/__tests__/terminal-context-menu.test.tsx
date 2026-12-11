@@ -164,12 +164,14 @@ describe("TerminalContextMenu", () => {
     expect(props.onClose).toHaveBeenCalledOnce();
   });
 
-  it("dismisses on backdrop press", () => {
+  it("dismisses on a completed backdrop click", () => {
     const props = defaultProps();
     render(<TerminalContextMenu {...props} />);
-    // The sheet presentation dismisses on press, not click, and the backdrop
-    // is rooted at the surface's own test id.
-    fireEvent.pointerDown(screen.getAllByTestId("overlays.context-menu")[0]!);
+    expect(screen.getByRole("menu")).toHaveAccessibleName(strings.terminalContextMenu.title);
+    const [backdrop] = screen.getAllByRole("button", { name: strings.terminalContextMenu.close });
+    fireEvent.pointerDown(backdrop!);
+    expect(props.onClose).not.toHaveBeenCalled();
+    fireEvent.click(backdrop!);
     expect(props.onClose).toHaveBeenCalledOnce();
   });
 

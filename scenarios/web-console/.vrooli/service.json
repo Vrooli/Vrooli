@@ -167,6 +167,9 @@
     ],
     "rationale": "The session tree is owner-managed durable state; cleanup is delegated to web-console so active sessions remain protected."
   },
+  "environment": {
+    "LPBS_URL": "https://vrooli.com"
+  },
   "generation": {
     "template": {
       "id": "react-vite",

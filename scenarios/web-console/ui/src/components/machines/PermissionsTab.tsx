@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Check } from "lucide-react";
 import { RadioGroup } from "@vrooli/react-component-library/RadioGroup/1";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.17";
 import { strings } from "../../consts/strings";
 import type { PermissionPreset } from "../../api/machines";
 import { PresetGrantDetail } from "./grant";
@@ -99,7 +99,7 @@ export default function PermissionsTab({
         <span className="me-auto text-xs text-wc-text-faint">
           {dirty ? "" : t(strings.machines.permissionsUnchanged)}
         </span>
-        <Button variant="outline" size="sm" onClick={onCancel} disabled={busy}>
+        <Button variant="secondary" size="sm" onClick={onCancel} disabled={busy}>
           {t(strings.machines.cancel)}
         </Button>
         <Button

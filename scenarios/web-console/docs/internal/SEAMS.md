@@ -19,7 +19,7 @@ Last updated: 2026-08-26
 > (`/api/v1/tts-hook/{status,config,ack,playback}`) cover only Claude
 > project-settings hook routing diagnostics + the auto/backend/startMuted
 > preference triple. They are an enumerated REST exception
-> (RESTReasonHostHookGlue) and never cross scenario boundaries.
+> (RESTReasonBrowserSurface) and never cross scenario boundaries.
 >
 > The terminal workspace must boot when audio-tools is absent. Lifecycle may
 > try to start audio-tools, and Settings may show lifecycle-owned start/restart
@@ -357,6 +357,13 @@ when its shared readiness facts or server-side operator authorization fail.
 
 ### 4a. Sanctioned REST Exceptions (UI → API)
 
+Staging profile and operation reads, Start prerequisite checks, Resume, and recovery use
+`StagingService` over Connect. The typed and legacy routes share their profile
+policy, receipt validation, and operator identity forwarding. Resume verifies
+same origin and reads the latest Deployment Manager receipt before acting.
+Recovery requires a verified independent human. Preview and confirmation also
+require same origin, and confirmation rechecks the exact reviewed preview.
+
 Every UI → API call goes through Connect-RPC except for the endpoints
 below. All are template-sanctioned `RESTReason` values (see
 `api/internal/module/module.go::RESTReason*` in the react-vite
@@ -369,7 +376,7 @@ exemption.
 | [CODE: ui/src/api/health.ts] | `GET /health` | `RESTReasonOpsProbe` | The API liveness probe must answer before Connect-RPC routing is wired up. Load balancers, lifecycle checks, and `curl` need the simplest possible shape. The proto in `packages/proto/schemas/web-console/v1/health/health.proto` carries the JSON wire shape so the response decodes through `fromJson(ResponseSchema, ...)` for type safety — there is no hand-rolled `HealthResponse` type. |
 | [CODE: ui/src/api/uploads.ts] | `POST /sessions/{id}/upload` | `RESTReasonMultipartUpload` | Multipart file upload (images, video, audio, PDF, archives, text/code). Connect-RPC binary payloads are non-trivial; the template explicitly enumerates multipart as an allowed shape. The server streams the part to disk, refuses native executables by extension and magic bytes, and applies a per-category size cap. Metadata around uploads (if any) stays proto-typed; only the raw bytes ride the REST edge. |
 | [CODE: ui/src/api/filePreview.ts] (consumed by native elements, not `fetch`) | `GET\|HEAD /sessions/{id}/file-previews/{previewId}/blob` | `RESTReasonOpsProbe` | Byte-range blob stream consumed directly by native `<img>/<video>/<audio>/<iframe>` `src`/`href` — browser-native transport Connect cannot express (the same category as `terminal_ws`). The opaque, session-bound `preview_id` (never a raw path) is issued by `FilePreviewService.Resolve`; preview metadata + bounded text stay proto-typed over Connect. Bytes never travel through Connect. |
-| [CODE: ui/src/api/ttsHook.ts] | `POST /api/v1/tts-hook/{ack,playback}`; `GET /api/v1/tts-hook/{status,config}` | `RESTReasonHostHookGlue` | Claude project-settings hook routing and playback diagnostics are a deliberately tiny web-console-internal surface. It never crosses scenario boundaries; audio synthesis stays on the Connect-RPC audio-tools path. |
+| [CODE: ui/src/api/ttsHook.ts] | `POST /api/v1/tts-hook/{ack,playback}`; `GET /api/v1/tts-hook/{status,config}` | `RESTReasonBrowserSurface` | Claude project-settings hook routing and playback diagnostics are a deliberately tiny web-console-internal surface. It never crosses scenario boundaries; audio synthesis stays on the Connect-RPC audio-tools path. |
 | [CODE: ui/src/api/ai.ts] | `POST /api/v1/ai/generate` | `RESTReasonBrowserSurface` | The browser-facing JSON endpoint preserves the typed `credits_required` 402 response used by the AI composer. The endpoint descriptor explicitly records this exception; the Connect service remains available for typed callers. |
 | [CODE: ui/src/api/conversation.ts] | `POST /sessions/{id}/conversation/control/{preflight,execute}` | `RESTReasonBrowserSurface` | Existing browser conversation controls use a small JSON command/result contract while the surrounding session APIs remain Connect-RPC. |
 | [CODE: ui/src/api/approvals.ts] | `GET /api/v1/approvals[/{id}]`; `POST /api/v1/approvals/answer` | `RESTReasonBrowserSurface` | The browser uses the same-origin Web Console approvals facade. It forwards to notification-hub over Connect and carries the verified operator credentials and Access assertion on the outbound call; the browser never calls producers or the hub directly. |
@@ -379,12 +386,12 @@ exemption.
 | [CODE: ui/src/api/monetization.ts] | `GET\|POST\|DELETE /api/v1/{auth/subscription/*,credentials/*,integrations/connections,commercial-context}` | `RESTReasonThirdPartyShape` | Commercial-session, credential, and context endpoints bridge LPBS/third-party JSON contracts that are intentionally kept stable for browser and desktop clients. |
 | [CODE: ui/src/lib/auth.ts] | `GET /api/v1/auth/subscription/authorization`; `POST /api/v1/auth/subscription/session/exchange` | `RESTReasonThirdPartyShape` | The same-origin API supplies the configured LPBS login URL and redeems the loopback PKCE code against that same issuer through `ConsumerSessionResolver`. The refresh credential stays in credential authority; only the short-lived access token returns to the initiating browser. |
 
-**Regression guard**: [CODE: ui/src/api/__tests__/no-rest-exceptions.test.ts]
-greps `ui/src/api/*.ts` for the literal token `fetch(` and fails if it
-appears outside the explicit allowlist in that test. `filePreview.ts` does
-not trip it: the blob bytes are loaded by native element `src`/`href`
-attributes, not a `fetch(` call, so the file-preview REST surface adds no
-`fetch(` to the API layer.
+**Transport regression guard**: [CODE: ui/src/api/__tests__/no-rest-exceptions.test.ts]
+keeps direct `fetch(` calls at the shared transport boundary and the
+unauthenticated health probe. Same-origin REST clients use
+`authenticatedRestFetch`; API callers no longer each appear in a second
+per-file allowlist. `filePreview.ts` remains browser-native: the blob bytes
+are loaded by element `src`/`href` attributes, not `fetch(`.
 
 ### 5. Integration / Infrastructure
 **Owner**: [CODE: api/main.go], [CODE: ui/src/lib/api.ts]
@@ -393,8 +400,8 @@ attributes, not a `fetch(` call, so the file-preview REST surface adds no
 - Key invariant: API contracts expose semantic conversation data directly; clients should not infer conversation state from terminal frames.
 
 ### 6. Cross-Cutting
-- **Logging**: `log.Printf()` in Go API (simple, adequate for single-user)
-- **Error handling**: Structured JSON errors via [CODE: api/session_handlers.go#errorCatalog], TanStack Query in UI
+- **Logging**: request completion middleware plus shared `apihttp.LogAPIFailure` records; see [Error Semantics](./ERROR_SEMANTICS.md)
+- **Error handling**: [Error Semantics](./ERROR_SEMANTICS.md); scenario catalog and transport mapping in `api/internal/errorcontract`, `api/errors.go`, and `api/handlers/sessions`; shared failure-log format in `packages/api-core/apihttp`; UI normalization in `ui/src/lib/errors.ts`
 - **Formatting**: [CODE: ui/src/lib/format.ts] — reusable shell name, time, ID truncation utilities
 - **Selectors**: [CODE: ui/src/consts/selectors.ts] — centralized data-testid registry for automation
 - **Shortcuts**: [CODE: ui/src/consts/shortcuts.ts] — **Volatile edge**: shortcut definitions, decoupled from launcher component
@@ -1177,11 +1184,7 @@ Agent display preferences are stored per effective shortcut profile in `shortcut
 **Test coverage**: `toolbar-keys.test.ts` validates escape sequences; `key-combos.test.ts` validates combo definitions and search filter
 
 ### Axis 3: Error Codes & Recovery (API + UI)
-**What changes**: Adding new error types, adjusting recovery hints, new categories
-**Cost**: Low — API: add entry to `errorCatalog` map in `session_handlers.go`; UI: `ErrorBanner.tsx` renders any `ErrorInfo` shape
-**Files to touch**: `session_handlers.go` (catalog entry), optionally `useTerminalSession.ts` (WS recovery)
-**Test coverage**: `TestErrorCatalog_StructuralInvariants` validates all entries have valid category, message, recovery, status. `TestWriteJSONError_UnknownCode_Fallback` verifies graceful degradation for new codes.
-**Invariant**: Unknown codes fall back to `internal` category with generic recovery hint.
+The current contract and ownership are defined once in [Error Semantics](./ERROR_SEMANTICS.md). Add catalog definitions in `api/internal/errorcontract`; use the shared failure-log format in `packages/api-core/apihttp`; keep transport mapping at the REST or Connect boundary and UI conversion in `ui/src/lib/errors.ts`.
 
 ### Axis 4: Session Policies (P1-001)
 **What changes**: Adding config knobs (env vars), new policy limits, expiration behavior
@@ -1220,7 +1223,7 @@ Agent display preferences are stored per effective shortcut profile in `shortcut
 | `consts/shortcuts.ts` | **Volatile edge** | Shortcut definitions — expected to change with profiles (P1-010) |
 | `consts/config.ts` | **Volatile edge** | UI tunables — expected to grow with new features |
 | `config.go` | **Volatile edge** | API tunables — expected to grow with new policies (P1-001) |
-| `errorCatalog` (session_handlers.go) | **Volatile edge** | Error definitions — grows with new error paths |
+| `internal/errorcontract` | **Volatile edge** | Stable codes and recovery guidance |
 | `TOOLBAR_KEYS` (consts/toolbar-keys.ts) | **Volatile edge** | Single-key definitions — grows with new mobile keys |
 | `KEY_COMBOS` (consts/key-combos.ts) | **Volatile edge** | Multi-step combo definitions — grows with new terminal key combos |
 | `ErrorBanner.tsx` | **Volatile edge** | Error display — changes with new recovery UX |
@@ -1255,7 +1258,7 @@ Phase 14 extracted the following decision points into named, testable helpers. E
 |--------|---------------------|---------------|
 | **Session lifecycle** | `session.go` | `applySessionDefaults`, `isSessionLimitReached`, `Create`, `Delete` |
 | **Session policy** | `session_policy.go` | `ValidatePolicy`, `ResolveTTL`, `IsExpired`, `buildPolicyResponse` |
-| **Error classification** | `session_handlers.go` | `classifyCreateError`, `writeJSONError`, `errorCatalog` |
+| **Error classification** | `internal/errorcontract`, `handlers/sessions/failure_contract.go`, `errors.go` | Catalog, Connect mapping, REST writer |
 | **AI command extraction** | `ai_generate.go` | `extractCommand`, `knownCodeFences`, `checkProviderResponse` |
 | **Configuration** | `config.go` | `resolveShell`, `envInt`, `LoadConfig` |
 | **WebSocket transport** | `terminal_ws.go` (server), `useTerminalSession.ts` (client) | `isCleanWsClose`, WS message dispatch |
@@ -1263,7 +1266,7 @@ Phase 14 extracted the following decision points into named, testable helpers. E
 ### Well-Extracted vs. Still-Scattered
 
 **Well-extracted** (each has a single named "home"):
-- Error classification → `classifyCreateError` + `errorCatalog`
+- Error classification → catalog + transport-boundary mapping; see [Error Semantics](./ERROR_SEMANTICS.md)
 - Policy response construction → `buildPolicyResponse`
 - Shell resolution → `resolveShell`
 - AI output cleaning → `extractCommand` with explicit `knownCodeFences`
@@ -1304,7 +1307,7 @@ Phase 14 extracted the following decision points into named, testable helpers. E
 **Logical → Physical Alignment**:
 
 The API uses a hybrid organization:
-- **Cross-cutting infrastructure** (`errors.go`) owns the error catalog, types, and HTTP error helpers — all handler files depend on this single source.
+- **Cross-cutting infrastructure** (`errors.go`) owns REST error writing; `internal/errorcontract` owns stable definitions; Connect and UI adapters map at their boundaries.
 - **Core domain (sessions)** is layer-split: `session.go` (domain) + `session_handlers.go` (HTTP). Justified by being the largest feature.
 - **Feature modules** (AI, shortcuts, metrics) are feature-sliced: each file owns domain + HTTP together.
 - **AI generation** (`ai_generate.go`) owns the full pipeline including config-aware orchestration (`generateWithConfig`). Config storage/health lives in `ai_provider_config.go`.
@@ -1323,7 +1326,7 @@ The API uses a hybrid organization:
 **Gaps fixed in iteration 2:**
 | Gap | Before | After |
 |-----|--------|-------|
-| Error infrastructure in session_handlers.go | `session_handlers.go` mixed error catalog + types + helpers with session HTTP handlers (god file, 405 lines, 5+ concerns) | Extracted to `errors.go`; session_handlers.go is now pure session HTTP handlers |
+| Error infrastructure in session_handlers.go | `session_handlers.go` mixed error catalog + types + helpers with session HTTP handlers (god file, 405 lines, 5+ concerns) | REST transport helpers live in `errors.go`; canonical definitions live in `internal/errorcontract`; sessions Connect mapping lives in `handlers/sessions/failure_contract.go` |
 | `generateWithConfig` misplaced in config file | `ai_provider_config.go` owned generation orchestration logic that only `ai_generate.go` called | Moved to `ai_generate.go`; config file owns only storage + health tracking |
 | Duplicate POLICY_OPTIONS (UI) | Identical `POLICY_OPTIONS` array defined in both `SessionDrawer.tsx` and `SessionsPage.tsx` | Extracted to `consts/policy-options.ts`; both components import from single source |
 | Duplicate countdown logic (UI) | `useCountdown` hook in `SessionDrawer.tsx` + `PolicyCountdown` component in `SessionsPage.tsx` duplicated same timer logic | Extracted shared `hooks/useCountdown.ts`; both consumers use the single hook |

@@ -29,6 +29,9 @@ type Store interface {
 	// removed. Panes referencing the group have their group cleared, and its
 	// roles are removed with it — a role has no meaning outside its group.
 	DeleteGroup(ctx context.Context, id string) (bool, error)
+	// RestoreGroup atomically restores a captured group using its stable IDs.
+	// Replaying the same operation key and payload returns the same identities.
+	RestoreGroup(ctx context.Context, req RestoreGroupRequest) (RestoredGroup, error)
 
 	// ListRoles returns roles ordered by group then sort_order. A non-empty
 	// groupID filters to that group.
@@ -57,3 +60,30 @@ var ErrRoleNotFound = errors.New("workspace: role not found")
 // ErrInvalidRole is returned when a role write omits a required field
 // (today: a blank group id). Callers map it to CodeInvalidArgument.
 var ErrInvalidRole = errors.New("workspace: invalid role")
+
+// ErrInvalidGroupRestore reports a malformed aggregate restore request.
+var ErrInvalidGroupRestore = errors.New("workspace: invalid group restore")
+
+func validateRestoreGroup(req RestoreGroupRequest) error {
+	if req.OperationKey == "" || req.OperationKey != req.Group.ID || req.Group.ID == "" {
+		return ErrInvalidGroupRestore
+	}
+	seen := make(map[string]struct{}, len(req.Roles))
+	seenSessions := make(map[string]struct{}, len(req.Roles))
+	for _, role := range req.Roles {
+		if role.ID == "" || role.GroupID != req.Group.ID {
+			return ErrInvalidGroupRestore
+		}
+		if _, exists := seen[role.ID]; exists {
+			return ErrInvalidGroupRestore
+		}
+		seen[role.ID] = struct{}{}
+		if role.SessionID != "" {
+			if _, exists := seenSessions[role.SessionID]; exists {
+				return ErrInvalidGroupRestore
+			}
+			seenSessions[role.SessionID] = struct{}{}
+		}
+	}
+	return nil
+}

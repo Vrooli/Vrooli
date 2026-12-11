@@ -2,7 +2,7 @@ import { useLayoutEffect } from "react";
 import { AudioLines, Loader2, TextCursorInput, WandSparkles } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Popover, PopoverContent, usePopover } from "@vrooli/react-component-library/Popover/1";
-import { Button } from "./ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.17";
 import { strings } from "../consts/strings";
 
 export type VoiceInputMode = "auto" | "agent" | "dictation";

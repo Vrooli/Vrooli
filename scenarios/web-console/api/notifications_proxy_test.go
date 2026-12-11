@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -223,7 +224,15 @@ func TestNotificationsProxyUpstreamDownReturns503(t *testing.T) {
 	if record.Code != http.StatusServiceUnavailable {
 		t.Fatalf("status=%d body=%q", record.Code, record.Body.String())
 	}
-	if !strings.Contains(record.Body.String(), "unavailable") {
-		t.Fatalf("expected JSON error, got %q", record.Body.String())
+	var body struct {
+		Code     string `json:"code"`
+		Category string `json:"category"`
+		Retry    bool   `json:"retry"`
+	}
+	if err := json.Unmarshal(record.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode error envelope: %v", err)
+	}
+	if body.Code != "notifications_unavailable" || body.Category != "dependency" || body.Retry {
+		t.Fatalf("unexpected error envelope: %+v", body)
 	}
 }

@@ -400,7 +400,7 @@ describe("Workspace", () => {
     mockStoreState.defaultFontSize = 14;
     mockStoreState.tabContextMenu = null;
     useConversationStore.setState({ sessions: {} });
-    useMessagesViewStore.setState({ viewModes: {}, positions: {} });
+    useMessagesViewStore.setState({ viewModes: {}, positions: {}, attentionTarget: null });
     mockLaunchSession = vi.fn().mockResolvedValue(mockSession);
     mockRemovePane = vi.fn();
     mockClearError = vi.fn();
@@ -484,6 +484,7 @@ describe("Workspace", () => {
     render(<Workspace />);
     expect(screen.getByText(strings.app.title)).toBeTruthy();
     expect(screen.getByText(strings.workspace.tagline)).toBeTruthy();
+    expect(screen.getByTestId("first-run-journey")).toBeTruthy();
     expect(screen.getByTestId("new-terminal-button")).toBeTruthy();
   });
 
@@ -738,13 +739,76 @@ describe("Workspace", () => {
 
     render(<Workspace />);
 
-    const toggleShell = screen.getByTitle(strings.workspace.switchToMessagesTitle).parentElement;
-    expect(toggleShell?.className).toContain("end-2");
-    expect(toggleShell?.className).toContain("top-2.5");
+    const actionToolbar = screen.getByTestId("workspace-pane-actions");
+    expect(actionToolbar).toHaveAttribute("role", "toolbar");
+    expect(actionToolbar).toHaveAttribute("aria-label", strings.workspace.terminalViewControls);
+    expect(actionToolbar).toHaveClass("h-11", "shrink-0", "border-b");
+    expect(actionToolbar).not.toHaveClass("absolute");
+    expect(actionToolbar.nextElementSibling).toContainElement(screen.getByTestId(`tab-pane-${mockSession.id}`));
     expect(screen.getByTestId("workspace-toggle-view")).toHaveAttribute("data-rcl-tap-target", "comfortable");
 
     fireEvent.click(screen.getByTestId("workspace-toggle-view"));
     expect(useMessagesViewStore.getState().viewModes[mockSession.id]).toBe("messages");
+  });
+
+  it("keeps the Messages switch stable when replies are unread", () => {
+    hookState.panes = [{ session: mockSession }];
+    mockStoreState.activePane = mockSession.id;
+    mockStoreState.displayMode = "tabs";
+    mockStoreState.panes = [{
+      sessionId: mockSession.id,
+      name: "Northline — release review",
+      headerColor: "transparent",
+      supportsMessagesView: true,
+    }];
+    useConversationStore.setState({
+      sessions: {
+        [mockSession.id]: createConversationSessionState({
+          events: [conversationEvent(mockSession.id, 1)],
+          cursor: { lastSeenSequence: 0, lastListenedSequence: 0 },
+          hydrated: true,
+        }),
+      },
+    });
+
+    render(<Workspace />);
+
+    const messagesButton = screen.getByTestId("workspace-toggle-view");
+    expect(messagesButton).toHaveAttribute("aria-label", strings.workspace.switchToMessagesTitle);
+    expect(messagesButton).not.toHaveTextContent(strings.sessionAttention.unreadReplies);
+    fireEvent.click(messagesButton);
+    expect(useMessagesViewStore.getState().viewModes[mockSession.id]).toBe("messages");
+    expect(screen.getByTestId(`tab-pane-${mockSession.id}`)).toBeInTheDocument();
+  });
+
+  it("opens the Messages view when the operator selects an unread session from the sidebar", () => {
+    const unreadSession: SessionInfo = { ...mockSession, id: "sess-unread-003" };
+    hookState.panes = [{ session: mockSession }, { session: unreadSession }];
+    mockStoreState.activePane = mockSession.id;
+    mockStoreState.displayMode = "sidebar";
+    mockStoreState.panes = [
+      { sessionId: mockSession.id, name: "Current work", headerColor: "transparent", supportsMessagesView: true },
+      { sessionId: unreadSession.id, name: "Needs review", headerColor: "transparent", supportsMessagesView: true },
+    ];
+    useConversationStore.setState({
+      sessions: {
+        [unreadSession.id]: createConversationSessionState({
+          events: [1, 2, 3].map(sequence => conversationEvent(unreadSession.id, sequence)),
+          cursor: { lastSeenSequence: 1, lastListenedSequence: 0 },
+          hydrated: true,
+        }),
+      },
+    });
+
+    render(<Workspace />);
+    fireEvent.click(screen.getByTestId(`sidebar-session-${unreadSession.id}`));
+
+    expect(useMessagesViewStore.getState().viewModes[unreadSession.id]).toBe("messages");
+    expect(useMessagesViewStore.getState().attentionTarget).toEqual({
+      kind: "reply",
+      sessionId: unreadSession.id, eventId: conversationEvent(unreadSession.id, 2).id, sequence: 2,
+    });
+    expect(useConversationStore.getState().sessions[unreadSession.id]?.cursor.lastSeenSequence).toBe(1);
   });
 
   it("returns focus to the empty workspace button after Browser & devices closes", async () => {
@@ -755,7 +819,7 @@ describe("Workspace", () => {
 
     const viewer = await screen.findByTestId("managed-browser-workspace");
     await waitFor(() => expect(viewer).toContainElement(document.activeElement as HTMLElement));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Back to workspace" })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole("button", { name: strings.workspaceTargetHeader.back })).toBeEnabled());
     fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
 
     await waitFor(() => expect(entry).toHaveFocus());
@@ -783,11 +847,11 @@ describe("Workspace", () => {
 
     globe.focus();
     fireEvent.click(globe);
-    expect(screen.getByTestId("managed-browser-workspace")).toBeInTheDocument();
+    expect(await screen.findByTestId("managed-browser-workspace")).toBeInTheDocument();
     expect(actions).not.toBeVisible();
     expect(actions.closest("[aria-hidden='true']")).not.toBeNull();
     await waitFor(() => expect(screen.getByTestId("managed-browser-workspace")).toContainElement(document.activeElement as HTMLElement));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Back to workspace" })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole("button", { name: strings.workspaceTargetHeader.back })).toBeEnabled());
     fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
     await waitFor(() => expect(screen.queryByTestId("managed-browser-workspace")).not.toBeInTheDocument());
     await waitFor(() => expect(globe).toHaveFocus());
@@ -991,7 +1055,7 @@ describe("Workspace", () => {
     expect(screen.getByTestId("workspace-top-edge-fill")).toHaveAttribute(
       "data-rcl-status-fill-strip",
     );
-    expect(screen.getByTestId("workspace-sidebar-topbar").className).toContain("h-10");
+    expect(screen.getByTestId("workspace-sidebar-topbar").className).toContain("h-11");
     expect(screen.getByTestId("workspace-sidebar-topbar").className).not.toContain("--wc-safe-top");
     fireEvent.click(screen.getByTestId("workspace-sidebar-toggle"));
     expect(screen.getByTestId("workspace-sidebar-backdrop")).toBeTruthy();
@@ -1167,12 +1231,8 @@ describe("Workspace", () => {
     useConversationStore.setState({
       sessions: {
         [mockSession.id]: createConversationSessionState({
-          events: [
-            conversationEvent(mockSession.id, 1, "user"),
-            conversationEvent(mockSession.id, 2),
-            conversationEvent(mockSession.id, 3),
-          ],
-          cursor: { lastSeenSequence: 1, lastListenedSequence: 0 },
+          events: Array.from({ length: 103 }, (_, index) => conversationEvent(mockSession.id, index + 1)),
+          cursor: { lastSeenSequence: 0, lastListenedSequence: 0 },
           hydrated: true,
         }),
         [session2.id]: createConversationSessionState({
@@ -1185,7 +1245,16 @@ describe("Workspace", () => {
 
     render(<Workspace />);
 
-    expect(screen.getByTestId("workspace-sidebar-toggle-unread")).toHaveTextContent("3");
+    expect(screen.getByTestId("workspace-sidebar-topbar")).toHaveClass("h-11");
+    expect(screen.getByTestId("workspace-sidebar-toggle")).toHaveClass("h-11", "w-11");
+    const toggleControl = screen.getByTestId("workspace-sidebar-toggle-control");
+    const toggle = screen.getByTestId("workspace-sidebar-toggle");
+    const unreadBadge = screen.getByTestId("workspace-sidebar-toggle-unread");
+    expect(toggleControl).toContainElement(toggle);
+    expect(toggleControl).toHaveClass("w-[4.5rem]");
+    expect(unreadBadge.parentElement).toBe(toggleControl);
+    expect(unreadBadge).toHaveClass("end-0", "top-1", "text-center");
+    expect(unreadBadge).toHaveTextContent("99+");
     Object.defineProperty(window, "innerWidth", { configurable: true, value: originalWidth });
   });
 });

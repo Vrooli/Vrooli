@@ -78,9 +78,9 @@ vi.mock("../../audio-integration/hooks/voice/vad", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../audio-integration/hooks/voice/vad")>();
   return {
     ...actual,
-    createVadRefs: () => ({ state: "idle", silenceThreshold: 0, speechThreshold: 0, cachedFloorBaseline: null }),
+    createVadRefs: () => ({ state: "idle", noiseFloor: 0, silenceThreshold: 0, speechThreshold: 0, cachedFloorBaseline: 0 }),
     createVadRefsFromCache: vi.fn(),
-    extractCacheableFloor: vi.fn().mockReturnValue({ silenceThreshold: 0.01, speechThreshold: 0.02, timestamp: Date.now() }),
+    extractCacheableFloor: vi.fn().mockReturnValue({ version: 1, noiseFloor: 0.004, timestamp: Date.now() }),
     saveNoiseFloorCache: vi.fn(),
     loadNoiseFloorCache: vi.fn().mockReturnValue(null),
     vadTick: vi.fn().mockReturnValue(null),
@@ -130,9 +130,9 @@ vi.mock("../../audio-integration", async (importOriginal) => {
       resume: vi.fn().mockResolvedValue(undefined),
     }),
     closeSharedAudioContext: vi.fn(),
-    createVadRefs: () => ({ state: "idle", silenceThreshold: 0, speechThreshold: 0, cachedFloorBaseline: null }),
+    createVadRefs: () => ({ state: "idle", noiseFloor: 0, silenceThreshold: 0, speechThreshold: 0, cachedFloorBaseline: 0 }),
     createVadRefsFromCache: vi.fn(),
-    extractCacheableFloor: vi.fn().mockReturnValue({ silenceThreshold: 0.01, speechThreshold: 0.02, timestamp: Date.now() }),
+    extractCacheableFloor: vi.fn().mockReturnValue({ version: 1, noiseFloor: 0.004, timestamp: Date.now() }),
     saveNoiseFloorCache: vi.fn(),
     loadNoiseFloorCache: vi.fn().mockReturnValue(null),
     vadTick: vi.fn().mockReturnValue(null),

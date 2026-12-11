@@ -9,15 +9,48 @@ import {
   type TabGroupDTO,
 } from "../api/workspace";
 import { useWorkspaceStore } from "../stores/useWorkspaceStore";
+import { publishActionFailureNotice } from "../lib/errors";
 
+function syncInBackground(
+  operation: string,
+  write: () => Promise<unknown>,
+  context: Record<string, string | number | boolean>,
+  retry?: () => Promise<unknown>,
+): void {
+  void write().catch((error: unknown) => {
+    publishActionFailureNotice(operation, error, context, retry);
+  });
+}
+
+const groupUpdateTails = new Map<string, Promise<unknown>>();
+
+function syncLatestGroupState(id: string): Promise<unknown> {
+  const previous = groupUpdateTails.get(id) ?? Promise.resolve();
+  const next = previous.catch(() => undefined).then(() => {
+    const group = useWorkspaceStore.getState().groups.find((item) => item.id === id);
+    if (!group) return;
+    return updateTabGroup(id, {
+      name: group.name,
+      color: group.color,
+      is_collapsed: group.isCollapsed,
+    });
+  });
+  groupUpdateTails.set(id, next);
+
+  const clear = () => {
+    if (groupUpdateTails.get(id) === next) groupUpdateTails.delete(id);
+  };
+  void next.then(clear, clear);
+  return next;
+}
 
 /** Debounce delay (ms) for pane reorder saves. */
 const REORDER_DEBOUNCE_MS = 300;
 
 /**
- * Hook that syncs workspace mutations to the backend.
- * All operations are fire-and-forget: Zustand is updated immediately
- * for instant UI response, and the backend call follows asynchronously.
+ * Syncs optimistic workspace preferences and ordering, logging every rejected
+ * write through the shared client failure contract. Lifecycle operations that
+ * gate a visible state transition remain awaitable.
  */
 export function useWorkspaceSync() {
   const reorderTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -26,8 +59,8 @@ export function useWorkspaceSync() {
     const pending = pendingOrder.current;
     pendingOrder.current = null;
     if (!pending) return;
-    void saveWorkspaceLayout(pending).catch((error: unknown) => {
-      console.error("Failed to sync pane order:", error);
+    syncInBackground("workspace.pane_order.sync", () => saveWorkspaceLayout(pending), {
+      pane_count: pending.pane_order.length,
     });
   }, []);
   useEffect(() => () => {
@@ -64,18 +97,17 @@ export function useWorkspaceSync() {
     syncPaneOrder(panes.map((pane) => pane.sessionId), activePane);
     const moved = panes.find((pane) => pane.sessionId === sessionId);
     if (!moved) return;
-    updateWorkspacePane(sessionId, {
+    const update = {
       group_id: moved.groupId,
       header_color: moved.headerColor,
-    }).catch((err: unknown) => { console.error("Failed to sync pane move:", err); });
+    };
+    syncInBackground("workspace.pane_move.sync", () => updateWorkspacePane(sessionId, update), { session_id: sessionId });
   }, [syncPaneOrder]);
 
   /** Immediate save of a single pane's metadata. */
   const syncPaneUpdate = useCallback(
     (sessionId: string, update: Partial<Omit<WorkspacePaneDTO, "session_id">>) => {
-      updateWorkspacePane(sessionId, update).catch((err: unknown) =>
-        { console.error("Failed to sync pane update:", err); },
-      );
+      syncInBackground("workspace.pane_update.sync", () => updateWorkspacePane(sessionId, update), { session_id: sessionId });
     },
     [],
   );
@@ -96,7 +128,7 @@ export function useWorkspaceSync() {
         if (result.status === "rejected") {
           const id = sessionIds[i];
           if (id) failed.push(id);
-          console.error("Failed to sync pane update:", result.reason);
+          if (id) publishActionFailureNotice("workspace.pane_updates.sync", result.reason, { session_id: id });
         }
       });
       return failed;
@@ -106,9 +138,8 @@ export function useWorkspaceSync() {
 
   /** Immediate save of active pane change. */
   const syncActivePane = useCallback((paneOrder: string[], activePane: string | null) => {
-    saveWorkspaceLayout({ active_pane: activePane, pane_order: paneOrder }).catch((err: unknown) =>
-      { console.error("Failed to sync active pane:", err); },
-    );
+    const layout = { active_pane: activePane, pane_order: paneOrder };
+    syncInBackground("workspace.active_pane.sync", () => saveWorkspaceLayout(layout), { pane_count: paneOrder.length });
   }, []);
 
   /** Create a group on the backend and return the server-generated group. */
@@ -119,21 +150,18 @@ export function useWorkspaceSync() {
     [],
   );
 
-  /** Update a group on the backend. */
+  /** Persist the latest local group state in order, so retries cannot replay stale edits. */
   const syncUpdateGroup = useCallback(
-    (id: string, update: Partial<Omit<TabGroupDTO, "id">>) => {
-      updateTabGroup(id, update).catch((err: unknown) =>
-        { console.error("Failed to sync group update:", err); },
-      );
+    (id: string) => {
+      const write = () => syncLatestGroupState(id);
+      syncInBackground("workspace.group_update.sync", write, { group_id: id }, write);
     },
     [],
   );
 
   /** Delete a group on the backend. */
   const syncDeleteGroup = useCallback((id: string) => {
-    deleteTabGroup(id).catch((err: unknown) =>
-      { console.error("Failed to sync group delete:", err); },
-    );
+    return deleteTabGroup(id);
   }, []);
 
   return {

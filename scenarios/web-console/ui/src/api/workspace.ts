@@ -41,6 +41,12 @@ export interface WorkspaceLayoutDTO {
   roles: RoleDTO[];
 }
 
+export interface RestoredGroupDTO {
+  group: TabGroupDTO;
+  roles: RoleDTO[];
+  panes: WorkspacePaneDTO[];
+}
+
 function decodePane(p: {
   sessionId: string;
   name: string;
@@ -187,4 +193,46 @@ export async function updateTabGroup(
 
 export async function deleteTabGroup(id: string): Promise<void> {
   await workspaceClient.deleteGroup({ id });
+}
+
+/** Restores a captured group as one atomic, replay-safe workspace operation. */
+export async function restoreTabGroup(input: {
+  operation_key: string;
+  group: TabGroupDTO;
+  roles: RoleDTO[];
+  member_session_ids: string[];
+}): Promise<RestoredGroupDTO> {
+  const resp = await workspaceClient.restoreGroup({
+    operationKey: input.operation_key,
+    group: {
+      id: input.group.id,
+      name: input.group.name,
+      color: input.group.color,
+      sortOrder: input.group.sort_order,
+      isCollapsed: input.group.is_collapsed,
+      createdAt: "",
+      updatedAt: "",
+    },
+    roles: input.roles.map((role) => ({
+      id: role.id,
+      groupId: role.group_id,
+      label: role.label,
+      command: role.command,
+      workingDir: role.working_dir,
+      incomingPrompt: role.incoming_prompt,
+      sessionId: role.session_id ?? "",
+      sortOrder: role.sort_order,
+      backend: role.backend,
+      targetId: role.target_id,
+      createdAt: "",
+      updatedAt: "",
+    })),
+    memberSessionIds: input.member_session_ids,
+  });
+  if (!resp.group) throw new Error("workspace.restoreGroup: missing group in response");
+  return {
+    group: decodeGroup(resp.group),
+    roles: resp.roles.map(decodeRole),
+    panes: resp.panes.map(decodePane),
+  };
 }

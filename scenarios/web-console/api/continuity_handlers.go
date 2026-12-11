@@ -12,10 +12,11 @@ import (
 	"strings"
 	"time"
 
+	"web-console/internal/continuity"
+
 	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/identity"
-	"web-console/internal/continuity"
 )
 
 const continuityPublicationInterval = 30 * time.Second
@@ -402,12 +403,12 @@ func (s *Server) reconcileCatalog(ctx context.Context, apply bool, generation, o
 // count a permission to mutate or delete anything.
 func (s *Server) handleConversationIntegrity(w http.ResponseWriter, r *http.Request) {
 	if s.db == nil {
-		http.Error(w, `{"error":"database unavailable"}`, http.StatusServiceUnavailable)
+		writeRequestCatalogError(w, r, "continuity.integrity", "dependency_unavailable", "Continuity storage is unavailable")
 		return
 	}
 	report, err := s.Integrity(r.Context())
 	if err != nil {
-		http.Error(w, `{"error":"integrity audit failed"}`, http.StatusInternalServerError)
+		writeRequestCatalogFailure(w, r, "continuity.integrity", "internal_error", "The continuity integrity audit failed", err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -419,19 +420,21 @@ func (s *Server) handleConversationIntegrity(w http.ResponseWriter, r *http.Requ
 // Agent Manager outage therefore cannot make a pane close or recovery fail.
 func (s *Server) handleConversationPublish(w http.ResponseWriter, r *http.Request) {
 	if s.db == nil {
-		http.Error(w, `{"error":"database unavailable"}`, http.StatusServiceUnavailable)
+		writeRequestCatalogError(w, r, "continuity.publish", "dependency_unavailable", "Continuity storage is unavailable")
 		return
 	}
 	limit := 25
 	if value := r.URL.Query().Get("limit"); value != "" {
-		if _, err := fmt.Sscanf(value, "%d", &limit); err != nil {
-			http.Error(w, `{"error":"limit must be an integer"}`, http.StatusBadRequest)
+		parsed, err := strconv.Atoi(value)
+		if err != nil {
+			writeRequestCatalogFailure(w, r, "continuity.publish", "invalid_argument", "Limit must be an integer", err)
 			return
 		}
+		limit = parsed
 	}
 	report, err := s.Publish(r.Context(), limit)
 	if err != nil {
-		http.Error(w, fmt.Sprintf(`{"error":%q}`, err.Error()), http.StatusServiceUnavailable)
+		writeRequestCatalogFailure(w, r, "continuity.publish", "dependency_unavailable", "Continuity publication is temporarily unavailable", err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -443,7 +446,7 @@ func (s *Server) handleConversationPublish(w http.ResponseWriter, r *http.Reques
 // permitted only for POST with apply=true.
 func (s *Server) handleConversationCatalog(w http.ResponseWriter, r *http.Request) {
 	if s.db == nil {
-		http.Error(w, `{"error":"database unavailable"}`, http.StatusServiceUnavailable)
+		writeRequestCatalogError(w, r, "continuity.catalog", "dependency_unavailable", "Continuity storage is unavailable")
 		return
 	}
 	apply := r.Method == http.MethodPost && strings.EqualFold(r.URL.Query().Get("apply"), "true")
@@ -462,17 +465,21 @@ func (s *Server) handleConversationCatalog(w http.ResponseWriter, r *http.Reques
 	batchSize, batchErr := parsePageValue("batch_size")
 	scope := query.Get("scope")
 	if offsetErr != nil || batchErr != nil || (scope != "" && scope != "uncataloged") {
-		http.Error(w, `{"error":"invalid catalog reconciliation scope or page"}`, http.StatusBadRequest)
+		cause := errors.Join(offsetErr, batchErr)
+		if cause == nil {
+			cause = fmt.Errorf("unsupported reconciliation scope %q", scope)
+		}
+		writeRequestCatalogFailure(w, r, "continuity.catalog", "invalid_argument", "Catalog reconciliation scope or page is invalid", cause)
 		return
 	}
 	generation := strings.TrimSpace(query.Get("generation"))
 	outcome, err := s.reconcileCatalog(r.Context(), apply, generation, operationID, query.Get("manifest_hash"), offset, batchSize, scope == "uncataloged")
 	if err != nil {
-		status := http.StatusConflict
 		if errors.Is(err, authn.ErrCapability) || errors.Is(err, authn.ErrOperation) {
-			status = http.StatusForbidden
+			writeRequestCatalogFailure(w, r, "continuity.catalog", "permission_denied", "Catalog reconciliation is not authorized", err)
+			return
 		}
-		http.Error(w, fmt.Sprintf(`{"error":%q}`, err.Error()), status)
+		writeRequestCatalogFailure(w, r, "continuity.catalog", "conflict", "Catalog reconciliation conflicts with the current state", err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")

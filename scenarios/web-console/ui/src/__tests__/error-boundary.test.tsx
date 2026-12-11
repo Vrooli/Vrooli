@@ -29,6 +29,7 @@ describe("ErrorBoundary", () => {
   });
 
   it("renders default fallback panel when child throws", () => {
+    const logStart = vi.mocked(console.error).mock.calls.length;
     render(
       <ErrorBoundary region="workspace">
         <ThrowingChild shouldThrow={true} />
@@ -40,6 +41,14 @@ describe("ErrorBoundary", () => {
     expect(screen.getByText(strings.errorBoundary.somethingWentWrong)).toBeTruthy();
     expect(screen.getByText("test crash")).toBeTruthy();
     expect(screen.getByText(strings.errorBoundary.tryAgain)).toBeTruthy();
+
+    const failureLog = vi.mocked(console.error).mock.calls
+      .slice(logStart)
+      .map(([entry]) => {
+        try { return JSON.parse(String(entry)) as Record<string, unknown>; } catch { return null; }
+      })
+      .find((entry) => entry?.event === "web_console_action_failure");
+    expect(failureLog).toMatchObject({ operation: "ui.render.boundary", region: "workspace" });
   });
 
   it("renders custom fallback when provided", () => {

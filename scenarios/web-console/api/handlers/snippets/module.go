@@ -6,11 +6,14 @@ import (
 	"log"
 	"time"
 
+	"connectrpc.com/connect"
+
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/connectx"
 
 	snippetsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/web-console/v1/snippets/snippets_v1connect"
 
+	"web-console/internal/errorcontract"
 	"web-console/internal/module"
 	snippetdomain "web-console/internal/snippets"
 )
@@ -34,7 +37,7 @@ func Module(service Service, logger *log.Logger) module.Module {
 	if logger == nil {
 		logger = log.Default()
 	}
-	path, handler := snippetsconnect.NewSnippetsServiceHandler(NewConnectHandler(Deps{Service: service, Logger: logger}))
+	path, handler := snippetsconnect.NewSnippetsServiceHandler(NewConnectHandler(Deps{Service: service, Logger: logger}), connect.WithInterceptors(errorcontract.ConnectFailureInterceptor(logger)))
 	return module.Module{
 		Name: "snippets",
 		Mount: func(router *mux.Router) {

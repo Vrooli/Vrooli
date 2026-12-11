@@ -33,4 +33,10 @@ describe("answerPrompt", () => {
     answerPromptRpc.mockRejectedValue(new ConnectError("the prompt changed since it was shown", Code.FailedPrecondition));
     await expect(answerPrompt("s1", { optionKey: "1", promptHash: "stale", cancel: false })).rejects.toThrow(/^the prompt changed since it was shown$/);
   });
+
+  it.each([Code.Unavailable, Code.Canceled, Code.DeadlineExceeded, Code.Internal])("treats an ambiguous RPC outcome (%s) as unconfirmed", async (code) => {
+    answerPromptRpc.mockRejectedValue(new ConnectError("reply unavailable", code));
+    await expect(answerPrompt("s1", { optionKey: "1", promptHash: "h1", cancel: false })).resolves.toEqual({ delivery: "unconfirmed", answer: "" });
+    expect(answerPromptRpc).toHaveBeenCalledTimes(1);
+  });
 });

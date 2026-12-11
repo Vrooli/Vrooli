@@ -61,6 +61,14 @@ export default tseslint.config(
       "no-restricted-imports": [
         "error",
         {
+          paths: [
+            {
+              name: "@tanstack/react-query",
+              importNames: ["useQuery", "useMutation"],
+              message:
+                "Use useActionQuery/useActionMutation so every operation carries failure metadata.",
+            },
+          ],
           patterns: [
             {
               group: [
@@ -93,6 +101,11 @@ export default tseslint.config(
       // Allow unused vars prefixed with underscore
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
     },
+  },
+  {
+    // This is the sole production boundary allowed to call the raw hooks.
+    files: ["src/lib/actionQueries.ts"],
+    rules: { "no-restricted-imports": "off" },
   },
   {
     files: ["**/*.test.{ts,tsx}", "**/*.spec.{ts,tsx}", "src/test-setup.ts"],

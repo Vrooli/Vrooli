@@ -85,6 +85,22 @@ type Layout struct {
 	Roles      []Role  `json:"roles"`
 }
 
+// RestoreGroupRequest is a captured group aggregate. OperationKey and every
+// record ID remain unchanged across retries so replay cannot create copies.
+type RestoreGroupRequest struct {
+	OperationKey     string
+	Group            Group
+	Roles            []Role
+	MemberSessionIDs []string
+}
+
+// RestoredGroup is the canonical persisted result of restoring a group.
+type RestoredGroup struct {
+	Group Group
+	Roles []Role
+	Panes []Pane
+}
+
 // UpdatePaneRequest carries optional pane-field overrides. Each Has* flag
 // indicates whether the paired field should be applied.
 type UpdatePaneRequest struct {

@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useWakeLockStatus } from "../../stores/useWakeLockStatus";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import { strings } from "../../consts/strings";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.17";
 import { SettingsSlider, SettingsToggle, SettingsIntro } from "./primitives";
 import LocaleSwitcher from "../LocaleSwitcher";
 import ToolbarCustomizer from "./ToolbarCustomizer";
@@ -209,7 +209,7 @@ export default function WorkspaceSection() {
             />
           )}</SettingsList.Row>
         <div className="flex justify-end">
-          <Button type="button" variant="outline" size="sm" onClick={resetScrollSensitivities}>
+          <Button type="button" variant="secondary" size="sm" onClick={resetScrollSensitivities}>
             Reset scroll sensitivities
           </Button>
         </div>

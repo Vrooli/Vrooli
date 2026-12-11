@@ -21,7 +21,10 @@ import (
 	"log"
 	"net/http"
 
+	"connectrpc.com/connect"
+
 	"github.com/gorilla/mux"
+	"github.com/vrooli/api-core/apihttp"
 	"github.com/vrooli/api-core/connectx"
 	capreg "github.com/vrooli/vrooli/packages/capability-registry-go"
 
@@ -29,6 +32,7 @@ import (
 	capabilitiesconnect "github.com/vrooli/vrooli/packages/proto/gen/go/web-console/v1/capabilities/capabilities_v1connect"
 	"google.golang.org/protobuf/encoding/protojson"
 
+	"web-console/internal/errorcontract"
 	"web-console/internal/module"
 )
 
@@ -173,7 +177,7 @@ func Module(svc Service, logger *log.Logger) module.Module {
 	connectPath, connectHandler := capabilitiesconnect.NewCapabilitiesServiceHandler(NewConnectHandler(Deps{
 		Service: svc,
 		Logger:  logger,
-	}))
+	}), connect.WithInterceptors(errorcontract.ConnectFailureInterceptor(logger)))
 	guarded := guardAgentUpdateActions(svc, connectHandler)
 	return module.Module{
 		Name: "capabilities",
@@ -189,6 +193,10 @@ type agentUpdateActionGuard interface {
 	GuardAgentUpdateAction(http.ResponseWriter, *http.Request, string) bool
 }
 
+func writeAgentUpdateUnavailable(w http.ResponseWriter, r *http.Request) {
+	errorcontract.WriteRequestFailure(w, r, "capabilities.agent_update", "permission_denied", "Agent update actions are not available to this caller", false, nil, nil)
+}
+
 // guardAgentUpdateActions decides admission where the request still exists:
 // same-origin needs the Host and peer address, which a Connect request hides, and
 // extending the write deadline needs the ResponseWriter. Reads pass untouched. A
@@ -198,12 +206,12 @@ func guardAgentUpdateActions(svc Service, next http.Handler) http.Handler {
 		if r.URL.Path == capabilitiesconnect.CapabilitiesServiceRunAgentUpdateActionProcedure {
 			action, ok := readAgentUpdateAction(r)
 			if !ok {
-				http.Error(w, "invalid agent update action request", http.StatusBadRequest)
+				errorcontract.WriteRequestFailure(w, r, "capabilities.agent_update", "invalid_body", "The agent update action request is invalid", false, nil, nil)
 				return
 			}
 			guard, ok := svc.(agentUpdateActionGuard)
 			if !ok {
-				http.Error(w, "agent update actions are not available", http.StatusForbidden)
+				writeAgentUpdateUnavailable(w, r)
 				return
 			}
 			if !guard.GuardAgentUpdateAction(w, r, action) {
@@ -240,15 +248,19 @@ func describe(svc Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		describer, ok := svc.(registryDescriber)
 		if !ok {
-			http.Error(w, "capabilities registry description is unavailable", http.StatusServiceUnavailable)
+			errorcontract.WriteRequestFailure(w, r, "capabilities.describe", "dependency_unavailable", "Capabilities registry description is unavailable", true, nil, nil)
 			return
 		}
 		data, err := describer.Describe(r.Context())
 		if err != nil {
-			http.Error(w, err.Error(), http.StatusServiceUnavailable)
+			errorcontract.WriteRequestFailure(w, r, "capabilities.describe", "dependency_unavailable", "Capabilities registry description is unavailable", true, nil, err)
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write(data)
+		if _, err := w.Write(data); err != nil {
+			apihttp.ReportAPIResponseWriteFailure(log.Default(), w, apihttp.APIResponseWriteFailure{
+				Operation: "capabilities.describe", RequestID: r.Header.Get("X-Request-ID"), Status: http.StatusOK, Cause: err,
+			})
+		}
 	}
 }

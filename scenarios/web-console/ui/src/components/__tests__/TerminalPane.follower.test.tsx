@@ -1,7 +1,7 @@
 import { renderWithProviders as render } from "../../test-utils";
 import { screen } from "@testing-library/react";
 import { useEffect } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const session = vi.hoisted(() => ({
   submitInput: vi.fn(() => ({ status: "sent", offset: 1 })),
@@ -24,6 +24,14 @@ const session = vi.hoisted(() => ({
   discardAllPendingInput: vi.fn(),
   flushPendingInputNow: vi.fn(),
   sendConversationAck: vi.fn(),
+}));
+
+const workspaceState = vi.hoisted(() => ({
+  paneStatuses: {} as Record<string, { kind: string; detail?: string }>,
+  panes: [], wheelScrollSensitivity: 1, activePane: "s1", displayMode: "grid",
+  adaptiveChrome: false, keyboardOpen: false, voiceShortcut: "", renamePaneById: vi.fn(),
+  setPaneStatus: vi.fn(), setDeviceFontSize: vi.fn(), setPendingInputBuffer: vi.fn(),
+  consumePendingInputBuffer: vi.fn(() => []),
 }));
 
 const followerFrame = {
@@ -82,14 +90,8 @@ vi.mock("../../hooks/terminal/usePaneSelection", () => ({
 vi.mock("../../hooks/terminal/useTerminalBackgroundDetector", () => ({ useTerminalBackgroundDetector: vi.fn() }));
 vi.mock("../../hooks/useKeyboardListeners", () => ({ useTerminalVoiceShortcut: vi.fn() }));
 vi.mock("../../stores/useWorkspaceStore", () => {
-  const state = {
-    paneStatuses: {}, panes: [], wheelScrollSensitivity: 1, activePane: "s1", displayMode: "grid",
-    adaptiveChrome: false, keyboardOpen: false, voiceShortcut: "", renamePaneById: vi.fn(),
-    setPaneStatus: vi.fn(), setDeviceFontSize: vi.fn(), setPendingInputBuffer: vi.fn(),
-    consumePendingInputBuffer: vi.fn(() => []),
-  };
-  const useWorkspaceStore = (selector: (value: typeof state) => unknown) => selector(state);
-  useWorkspaceStore.getState = () => state;
+  const useWorkspaceStore = (selector: (value: typeof workspaceState) => unknown) => selector(workspaceState);
+  useWorkspaceStore.getState = () => workspaceState;
   return { useWorkspaceStore, useEffectiveFontSize: () => 14 };
 });
 vi.mock("../PaneSelectionLayer", () => ({ PaneSelectionLayer: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
@@ -98,7 +100,11 @@ vi.mock("../terminal/DeviceFrame", () => ({ DeviceFrame: () => <div data-testid=
 import TerminalPane from "../TerminalPane";
 
 describe("TerminalPane follower presentation", () => {
-  beforeEach(() => { session.followerMode = "leader"; });
+  beforeEach(() => {
+    session.followerMode = "leader";
+    workspaceState.paneStatuses = {};
+  });
+  afterEach(() => vi.useRealTimers());
 
   it("does not render a device frame for a self-echo session", () => {
     session.followerMode = "self-echo";
@@ -111,5 +117,16 @@ describe("TerminalPane follower presentation", () => {
     session.followerMode = "follower";
     render(<TerminalPane sessionId="s1" />);
     expect(screen.getByTestId("device-frame")).toBeInTheDocument();
+  });
+
+  it("keeps a disconnected status until the transport reconnects", () => {
+    vi.useFakeTimers();
+    workspaceState.paneStatuses = { s1: { kind: "disconnected" } };
+    render(<TerminalPane sessionId="s1" />);
+    workspaceState.setPaneStatus.mockClear();
+
+    vi.advanceTimersByTime(6_000);
+
+    expect(workspaceState.setPaneStatus).not.toHaveBeenCalledWith("s1", null);
   });
 });

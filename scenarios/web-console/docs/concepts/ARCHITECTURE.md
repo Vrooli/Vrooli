@@ -33,7 +33,7 @@ The approved launcher retains the two-column grid, target and group selections, 
 
 ### Launcher model-selection amendment — operator decision, 2026-10-30
 
-The operator accepted the direction of the revised context and launcher study at `/home/matthalloran8/.vrooli/research/topics/web-console-context-routing/runs/20261030-planning/mockups/web-console-revised-concept.png`, with this explicit amendment. Selecting an agent card or Empty Shell selects a launch choice; it does not immediately launch. A separate, clearly labeled launch action submits the selected choice. Selecting an agent reveals the provider and model controls applicable to that harness. Selecting Empty Shell hides those controls. The custom-command input is visible only when no agent or Empty Shell card is selected; preserve its draft when switching choices. Make it possible to clear a card selection and return to the custom-command path. A custom command also requires an explicit launch action.
+The operator accepted the direction of the revised context and launcher study at `~/.vrooli/research/topics/web-console-context-routing/runs/20261030-planning/mockups/web-console-revised-concept.png`, with this explicit amendment. Selecting an agent card or Empty Shell selects a launch choice; it does not immediately launch. A separate, clearly labeled launch action submits the selected choice. Selecting an agent reveals the provider and model controls applicable to that harness. Selecting Empty Shell hides those controls. The custom-command input is visible only when no agent or Empty Shell card is selected; preserve its draft when switching choices. Make it possible to clear a card selection and return to the custom-command path. A custom command also requires an explicit launch action.
 
 Preserve the compact two-column grid, machine and group controls, usage context, management and recovery, shell and custom-command capabilities. This amendment changes the earlier immediate-launch interaction; it does not approve the study's example pricing or provider availability claims. Verify selection, clear, keyboard and touch interaction, model availability, and explicit launch on desktop and phone. The study is a visual direction rather than proof of implemented behavior; detailed handoff and subscription states still need design and verification. Implementation is tracked by Plan Manager `web-console-context-handoff-model-routing` and must be coordinated with `web-console-agent-launcher-usage` and `usage-modes-cost-per-outcome`.
 
@@ -448,7 +448,7 @@ See [reader composition](../mockups/artifact-reader-previews.svg).
 
 ### Error Handling
 
-All API errors return structured JSON with `code`, `category`, `recovery`, and `retry` fields. See [Error Semantics](../internal/ERROR_SEMANTICS.md) for the full contract.
+Catalog-backed REST errors use the `code`/`message` envelope and diagnostic fields; legacy REST errors retain their existing bodies but receive correlated fallback headers. Connect errors carry the same diagnosis in response metadata. See [Error Semantics](../internal/ERROR_SEMANTICS.md).
 
 Client-side [CODE: ui/src/lib/errors.ts#APIError] parses these into typed errors. The [CODE: ui/src/components/ErrorBanner.tsx] component renders recovery hints and retry buttons based on error metadata.
 
@@ -657,7 +657,7 @@ retains a private voice-stream provider instead of using
 
 The API uses a **hybrid organization** strategy:
 
-- **Cross-cutting infrastructure** (`errors.go`) owns the error catalog, structured error types, and HTTP error-writing helpers. All handler files import from here rather than from each other, making the dependency explicit.
+- **Cross-cutting failure semantics** use the scenario catalog and transport mapping in `api/internal/errorcontract/`; shared structured API logging is owned by `packages/api-core/apihttp`. `api/errors.go` adapts legacy REST handlers to that contract.
 - **Core domain (sessions)** is split by layer: `session.go` (domain logic) + `session_handlers.go` (HTTP handlers). This split is justified by the size and centrality of the session concept — it's the single largest feature.
 - **Feature modules (AI, shortcuts, metrics)** are organized by feature: each file owns its domain types, validation, store, and HTTP handlers together. This keeps related code co-located and makes each feature self-contained.
 - **AI generation** (`api/handlers/ai/adapter.go` and `api/internal/ai/service.go`) owns the generation pipeline — providers, prompt building, extraction, and config-aware orchestration. The internal config stores own provider configuration and health tracking.
@@ -677,7 +677,8 @@ The UI uses **component-per-file** with hooks extracted into `hooks/`, constants
 | `api/session/session.go` | Session domain logic, UTF-8 boundary buffering, frame coalescing |
 | `api/session/session_manager.go` | SessionManager lifecycle, backend selection and remote launch |
 | `api/pty.go` | PTY interface and factory (testability seam) |
-| `api/errors.go` | Error catalog, structured error types, HTTP error-writing helpers |
+| `api/internal/errorcontract/` | Error catalog and scenario REST/Connect response mapping |
+| `api/errors.go` | Legacy REST adapters for the canonical error contract |
 | `api/handlers/sessions/` | Session Connect handlers and transport adapter |
 | `api/session/session_policy.go` | Expiration policy sweeper |
 | `api/terminal_ws.go` | WebSocket upgrade + bidirectional I/O bridge (context-based goroutine lifecycle) |

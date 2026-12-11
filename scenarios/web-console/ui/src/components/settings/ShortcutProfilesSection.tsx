@@ -24,18 +24,19 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertCircle, Check, GripVertical, Info, Plus, Trash2, TriangleAlert } from "lucide-react";
+import { Check, GripVertical, Info, Plus, Trash2, TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.17";
 
 import type { Profile as ShortcutProfile } from "@vrooli/proto-types/web-console/v1/shortcuts/shortcuts_pb";
 import { shortcutsClient } from "../../api/shortcuts";
 import { strings } from "../../consts/strings";
-import { toErrorInfo } from "../../lib/errors";
+import { logActionFailure, type ErrorInfo } from "../../lib/errors";
 import { assessCapture, governedRewrite } from "../../lib/captureSafety";
 import { moveItem } from "../launcher/agentGrid";
 import { SettingsList } from "@vrooli/react-component-library/SettingsList/1";
 import { SettingsIntro } from "./primitives";
+import ErrorBanner from "../ErrorBanner";
 
 interface ShortcutDraft {
   /** Stable identity for React and for reordering. Never the array index. */
@@ -244,7 +245,7 @@ function ShortcutEditor({
           </Button>
           <Button
             data-testid={`profile-delete-confirmed-${profile.id}`}
-            variant="outline"
+            variant="secondary"
             size="sm"
             className="h-7 px-2 text-xs"
             onClick={() => { setConfirmingDelete(false); onDelete(profile.id); }}
@@ -381,19 +382,22 @@ export default function ShortcutProfilesSection() {
   const { t } = useTranslation();
   const section = strings.settings.shortcutsSection;
   const [profiles, setProfiles] = useState<ShortcutProfile[]>([]);
-  const [profileError, setProfileError] = useState<string | null>(null);
+  const [profileFailure, setProfileFailure] = useState<{ error: ErrorInfo; retryList: boolean } | null>(null);
   const [profileLoading, setProfileLoading] = useState(true);
 
-  const loadProfiles = useCallback(async (signal?: { cancelled: boolean }) => {
+  const loadProfiles = useCallback(async (signal?: { cancelled: boolean }, preserveFailure = false) => {
     setProfileLoading(true);
     try {
       const resp = await shortcutsClient.listProfiles({});
       if (signal?.cancelled) return;
       setProfiles(resp.profiles);
-      setProfileError(null);
+      if (!preserveFailure) setProfileFailure(null);
     } catch (error) {
       if (signal?.cancelled) return;
-      setProfileError(toErrorInfo(error).message);
+      setProfileFailure({
+        error: logActionFailure("settings.shortcut_profiles.list", error, {}, { retrySafeWhenUnclassified: true }),
+        retryList: true,
+      });
     } finally {
       if (!signal?.cancelled) {
         setProfileLoading(false);
@@ -417,10 +421,10 @@ export default function ShortcutProfilesSection() {
       }
       const updated = resp.profile;
       setProfiles((current) => current.map((item) => (item.id === updated.id ? updated : item)));
-      setProfileError(null);
+      setProfileFailure(null);
     } catch (error) {
-      setProfileError(toErrorInfo(error).message);
-      void loadProfiles();
+      setProfileFailure({ error: logActionFailure("settings.shortcut_profiles.upsert", error, { profile_id: draft.id }), retryList: false });
+      void loadProfiles(undefined, true);
     }
   }, [loadProfiles]);
 
@@ -429,15 +433,16 @@ export default function ShortcutProfilesSection() {
       await shortcutsClient.deleteProfile({ id });
       setProfiles((current) => current.filter((item) => item.id !== id));
     } catch (error) {
-      setProfileError(toErrorInfo(error).message);
-      void loadProfiles();
+      setProfileFailure({ error: logActionFailure("settings.shortcut_profiles.delete", error, { profile_id: id }), retryList: false });
+      void loadProfiles(undefined, true);
     }
   }, [loadProfiles]);
 
   const handleCreateProfile = useCallback(async () => {
+    const id = `profile-${String(Date.now())}`;
     try {
       const resp = await shortcutsClient.upsertProfile({
-        id: `profile-${String(Date.now())}`,
+        id,
         scope: "workspace",
         name: t(section.newProfileName),
         shortcuts: [{ label: t(section.defaultShortcutLabel), command: "ls -la", description: "", agentId: "" }],
@@ -447,8 +452,9 @@ export default function ShortcutProfilesSection() {
       }
       const newProfile = resp.profile;
       setProfiles((current) => [...current, newProfile]);
+      setProfileFailure(null);
     } catch (error) {
-      setProfileError(toErrorInfo(error).message);
+      setProfileFailure({ error: logActionFailure("settings.shortcut_profiles.create", error, { profile_id: id }), retryList: false });
     }
   }, [section.defaultShortcutLabel, section.newProfileName, t]);
 
@@ -489,7 +495,7 @@ export default function ShortcutProfilesSection() {
           </div>
           <Button
             data-testid="create-profile"
-            variant="outline"
+            variant="secondary"
             size="sm"
             className="h-8 px-3 text-xs"
             onClick={() => { void handleCreateProfile(); }}
@@ -499,15 +505,10 @@ export default function ShortcutProfilesSection() {
           </Button>
         </div>
 
-        {profileError && (
-          <div
-            data-testid="settings-error"
-            className="flex items-start gap-2 rounded-xl border border-wc-error bg-wc-error-surface px-3 py-2 text-xs text-wc-error-detail"
-          >
-            <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            <span>{profileError}</span>
-          </div>
-        )}
+        {profileFailure && <div data-testid="settings-error"><ErrorBanner
+          error={profileFailure.error}
+          onRetry={profileFailure.retryList ? () => { void loadProfiles(); } : undefined}
+        /></div>}
 
         {body}
       </SettingsList.Group>

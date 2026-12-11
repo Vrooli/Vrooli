@@ -54,7 +54,7 @@ describe("refreshConversationSession", () => {
 
     await refreshConversationSession("s1");
 
-    expect(spy).toHaveBeenCalledWith("s1", { limit: 500, projection: "messages" });
+    expect(spy).toHaveBeenCalledWith("s1", { limit: 50, projection: "messages" });
     spy.mockRestore();
   });
 

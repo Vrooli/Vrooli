@@ -38,13 +38,13 @@ func (s *Server) businessAccountsHandler(w http.ResponseWriter, r *http.Request)
 		Accounts []businessAccountView `json:"accounts"`
 	}
 	if err := s.getLPBSJSON(r.Context(), "/api/v1/business-accounts", &response); err != nil {
-		writeBusinessAccountProxyError(w, err)
+		writeBusinessAccountProxyError(w, r, "business_accounts.list", err)
 		return
 	}
 	if response.Accounts == nil {
 		response.Accounts = []businessAccountView{}
 	}
-	writeCredentialJSON(w, http.StatusOK, response)
+	writeNoStoreJSON(w, http.StatusOK, response)
 }
 
 func (s *Server) businessAccountUsageHandler(w http.ResponseWriter, r *http.Request) {
@@ -53,20 +53,20 @@ func (s *Server) businessAccountUsageHandler(w http.ResponseWriter, r *http.Requ
 	}
 	accountID := strings.TrimSpace(r.URL.Query().Get("business_account_id"))
 	if accountID == "" || len(accountID) > 255 {
-		http.Error(w, "business_account_id is required", http.StatusBadRequest)
+		writeRequestCatalogError(w, r, "business_accounts.usage", "invalid_argument", "A valid business account ID is required")
 		return
 	}
 	path := "/api/v1/usage/business-account-summary?business_account_id=" + url.QueryEscape(accountID)
 	var response businessAccountUsageView
 	if err := s.getLPBSJSON(r.Context(), path, &response); err != nil {
-		writeBusinessAccountProxyError(w, err)
+		writeBusinessAccountProxyError(w, r, "business_accounts.usage", err)
 		return
 	}
 	if response.BusinessAccountID != accountID {
-		http.Error(w, "account usage response did not match the selected account", http.StatusBadGateway)
+		writeRequestCatalogFailure(w, r, "business_accounts.usage", "upstream_failed", "Business account usage response did not match the selected account", errors.New("LPBS returned a different business account ID"))
 		return
 	}
-	writeCredentialJSON(w, http.StatusOK, response)
+	writeNoStoreJSON(w, http.StatusOK, response)
 }
 
 func (s *Server) getLPBSJSON(ctx context.Context, path string, destination any) error {
@@ -113,18 +113,18 @@ func (e lpbsAccountStatusError) Error() string {
 	return fmt.Sprintf("LPBS account response status %d", e.status)
 }
 
-func writeBusinessAccountProxyError(w http.ResponseWriter, err error) {
-	status := http.StatusServiceUnavailable
+func writeBusinessAccountProxyError(w http.ResponseWriter, r *http.Request, operation string, err error) {
+	code := "dependency_unavailable"
 	var upstream lpbsAccountStatusError
 	if errors.As(err, &upstream) {
 		switch upstream.status {
 		case http.StatusUnauthorized:
-			status = http.StatusUnauthorized
+			code = "unauthorized"
 		case http.StatusForbidden:
-			status = http.StatusForbidden
+			code = "permission_denied"
 		default:
-			status = http.StatusBadGateway
+			code = "upstream_failed"
 		}
 	}
-	http.Error(w, "business account facts are unavailable", status)
+	writeRequestCatalogFailure(w, r, operation, code, "", err)
 }

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { SendHorizontal, TextCursorInput, Trash2 } from "lucide-react";import { Button } from "@vrooli/react-component-library/Button/2";
+import { SendHorizontal, TextCursorInput, Trash2 } from "lucide-react";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
 import { strings } from "../../consts/strings";
 import { SearchField } from "../SearchField";

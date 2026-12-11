@@ -2,17 +2,35 @@ package main
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
 
+	"web-console/internal/errorcontract"
+	"web-console/internal/proxyresponse"
+
+	"connectrpc.com/connect"
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/nodereach"
 	"github.com/vrooli/platform-go/desktopowner"
 	interactiveconnect "github.com/vrooli/vrooli/packages/proto/gen/go/vrooli-bridge/v1/interactive/interactive_v1connect"
 )
+
+func writeDesktopProxyFailure(w http.ResponseWriter, r *http.Request, operation, code string, connectCode connect.Code, cause error) {
+	errorcontract.WriteConnectFailure(w, r, errorcontract.ConnectFailure{
+		Operation: operation, Code: code, ConnectCode: connectCode, Cause: cause,
+	})
+}
+
+func desktopDependencyCause(err error, fallback string) error {
+	if err != nil {
+		return err
+	}
+	return errors.New(fallback)
+}
 
 type desktopURLResolver func(context.Context) (string, error)
 
@@ -52,11 +70,11 @@ func newBridgeControlProxy(resolve desktopTargetClientResolver) *bridgeControlPr
 func (p *bridgeControlProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		w.Header().Set("Allow", http.MethodPost)
-		http.Error(w, "Desktop requests require POST", http.StatusMethodNotAllowed)
+		writeDesktopProxyFailure(w, r, "desktop.bridge_control", "invalid_argument", connect.CodeInvalidArgument, errors.New("desktop requests require POST"))
 		return
 	}
 	if r.Header.Get("Sec-Fetch-Site") == "cross-site" {
-		http.Error(w, "Cross-site desktop request refused", http.StatusForbidden)
+		writeDesktopProxyFailure(w, r, "desktop.bridge_control", "permission_denied", connect.CodePermissionDenied, errors.New("cross-site desktop request refused"))
 		return
 	}
 	procedure := "/" + strings.TrimPrefix(r.URL.Path, "/api/v1/desktop-bridge/")
@@ -65,27 +83,27 @@ func (p *bridgeControlProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		interactiveconnect.InteractiveDesktopServiceSignalProcedure,
 		interactiveconnect.InteractiveDesktopServiceCloseChannelProcedure:
 	default:
-		http.NotFound(w, r)
+		writeDesktopProxyFailure(w, r, "desktop.bridge_control", "endpoint_not_found", connect.CodeNotFound, errors.New("interactive desktop procedure is not supported"))
 		return
 	}
 	if p == nil || p.resolve == nil {
-		http.Error(w, "Bridge unavailable", http.StatusServiceUnavailable)
+		writeDesktopProxyFailure(w, r, "desktop.bridge_control", "dependency_unavailable", connect.CodeUnavailable, errors.New("Bridge resolver is unavailable"))
 		return
 	}
 	bridge, err := p.resolve(r.Context())
 	if err != nil || bridge == nil {
-		http.Error(w, "Bridge unavailable", http.StatusServiceUnavailable)
+		writeDesktopProxyFailure(w, r, "desktop.bridge_control", "dependency_unavailable", connect.CodeUnavailable, desktopDependencyCause(err, "Bridge resolver returned no client"))
 		return
 	}
 	bridgeURL, err := bridge.ResolveURL(r.Context())
 	if err != nil {
-		http.Error(w, "Bridge unavailable", http.StatusServiceUnavailable)
+		writeDesktopProxyFailure(w, r, "desktop.bridge_control", "dependency_unavailable", connect.CodeUnavailable, err)
 		return
 	}
 	targetURL := strings.TrimRight(bridgeURL, "/") + procedure
 	request, err := http.NewRequestWithContext(r.Context(), http.MethodPost, targetURL, io.LimitReader(r.Body, 128*1024))
 	if err != nil {
-		http.Error(w, "Bridge request is invalid", http.StatusBadRequest)
+		writeDesktopProxyFailure(w, r, "desktop.bridge_control", "invalid_argument", connect.CodeInvalidArgument, err)
 		return
 	}
 	request.ContentLength = r.ContentLength
@@ -94,7 +112,7 @@ func (p *bridgeControlProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	request.Header.Set("X-Request-ID", r.Header.Get("X-Request-ID"))
 	response, err := bridge.ConnectTransport(r.Context(), bridgeURL).Do(request)
 	if err != nil {
-		http.Error(w, "Bridge request failed", http.StatusBadGateway)
+		writeDesktopProxyFailure(w, r, "desktop.bridge_control", "dependency_unavailable", connect.CodeUnavailable, err)
 		return
 	}
 	defer response.Body.Close()
@@ -104,7 +122,7 @@ func (p *bridgeControlProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	w.WriteHeader(response.StatusCode)
-	_, _ = io.CopyN(w, response.Body, 128*1024+1)
+	proxyresponse.CopyBody(w, r, response, "desktop.bridge_control", "target_provider_failed", 128<<10)
 }
 
 func newDesktopTargetProxy(resolve desktopTargetClientResolver) *desktopTargetProxy {
@@ -114,38 +132,38 @@ func newDesktopTargetProxy(resolve desktopTargetClientResolver) *desktopTargetPr
 func (p *desktopTargetProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		w.Header().Set("Allow", http.MethodPost)
-		http.Error(w, "Desktop requests require POST", http.StatusMethodNotAllowed)
+		writeDesktopProxyFailure(w, r, "desktop.target", "invalid_argument", connect.CodeInvalidArgument, errors.New("desktop requests require POST"))
 		return
 	}
 	if r.Header.Get("Sec-Fetch-Site") == "cross-site" {
-		http.Error(w, "Cross-site desktop request refused", http.StatusForbidden)
+		writeDesktopProxyFailure(w, r, "desktop.target", "permission_denied", connect.CodePermissionDenied, errors.New("cross-site desktop request refused"))
 		return
 	}
 	if p == nil || p.resolve == nil {
-		http.Error(w, "Bridge unavailable", http.StatusServiceUnavailable)
+		writeDesktopProxyFailure(w, r, "desktop.target", "dependency_unavailable", connect.CodeUnavailable, errors.New("Bridge resolver is unavailable"))
 		return
 	}
 	nodeID := mux.Vars(r)["nodeID"]
 	procedure := strings.TrimPrefix(r.URL.Path, "/api/v1/desktop/"+url.PathEscape(nodeID)+"/")
 	service, method, ok := strings.Cut(procedure, "/")
 	if strings.TrimSpace(nodeID) == "" || !ok || !desktopowner.AllowsRPC(desktopowner.Scenario, service, method, procedure, r.Method) {
-		http.Error(w, "desktop target is invalid", http.StatusBadRequest)
+		writeDesktopProxyFailure(w, r, "desktop.target", "invalid_argument", connect.CodeInvalidArgument, errors.New("desktop target or procedure is invalid"))
 		return
 	}
 	bridge, err := p.resolve(r.Context())
 	if err != nil || bridge == nil {
-		http.Error(w, "Bridge unavailable", http.StatusServiceUnavailable)
+		writeDesktopProxyFailure(w, r, "desktop.target", "dependency_unavailable", connect.CodeUnavailable, desktopDependencyCause(err, "Bridge resolver returned no client"))
 		return
 	}
 	bridgeURL, err := bridge.ResolveURL(r.Context())
 	if err != nil {
-		http.Error(w, "Bridge unavailable", http.StatusServiceUnavailable)
+		writeDesktopProxyFailure(w, r, "desktop.target", "dependency_unavailable", connect.CodeUnavailable, err)
 		return
 	}
 	targetURL := strings.TrimRight(bridgeURL, "/") + "/api/v1/targets/" + url.PathEscape(nodeID) + "/scenarios/" + desktopowner.Scenario + "/" + strings.TrimPrefix(procedure, "/")
 	request, err := http.NewRequestWithContext(r.Context(), http.MethodPost, targetURL, io.LimitReader(r.Body, 128*1024))
 	if err != nil {
-		http.Error(w, "desktop request is invalid", http.StatusBadRequest)
+		writeDesktopProxyFailure(w, r, "desktop.target", "invalid_argument", connect.CodeInvalidArgument, err)
 		return
 	}
 	request.ContentLength = r.ContentLength
@@ -154,7 +172,7 @@ func (p *desktopTargetProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	request.Header.Set("X-Request-ID", r.Header.Get("X-Request-ID"))
 	response, err := bridge.ConnectTransport(r.Context(), bridgeURL).Do(request)
 	if err != nil {
-		http.Error(w, "desktop target request failed", http.StatusBadGateway)
+		writeDesktopProxyFailure(w, r, "desktop.target", "dependency_unavailable", connect.CodeUnavailable, err)
 		return
 	}
 	defer response.Body.Close()
@@ -165,29 +183,29 @@ func (p *desktopTargetProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(response.StatusCode)
-	_, _ = io.CopyN(w, response.Body, 128*1024+1)
+	proxyresponse.CopyBody(w, r, response, "desktop.target", "target_provider_failed", 128<<10)
 }
 
 func (p *desktopProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if p == nil || p.resolve == nil {
-		http.Error(w, "device-control unavailable", http.StatusServiceUnavailable)
+		writeDesktopProxyFailure(w, r, "desktop.device_control", "dependency_unavailable", connect.CodeUnavailable, errors.New("device-control resolver is unavailable"))
 		return
 	}
 	base, err := p.resolve(r.Context())
 	if err != nil {
-		http.Error(w, "device-control unavailable", http.StatusServiceUnavailable)
+		writeDesktopProxyFailure(w, r, "desktop.device_control", "dependency_unavailable", connect.CodeUnavailable, err)
 		return
 	}
 	baseURL, err := url.Parse(strings.TrimRight(base, "/"))
 	if err != nil || baseURL.Scheme == "" || baseURL.Host == "" {
-		http.Error(w, "device-control endpoint is invalid", http.StatusBadGateway)
+		writeDesktopProxyFailure(w, r, "desktop.device_control", "dependency_unavailable", connect.CodeUnavailable, errors.New("device-control endpoint is invalid"))
 		return
 	}
 	baseURL.Path = strings.TrimRight(baseURL.Path, "/") + r.URL.Path
 	baseURL.RawQuery = r.URL.RawQuery
 	request, err := http.NewRequestWithContext(r.Context(), r.Method, baseURL.String(), io.LimitReader(r.Body, 128*1024))
 	if err != nil {
-		http.Error(w, "device-control request is invalid", http.StatusBadRequest)
+		writeDesktopProxyFailure(w, r, "desktop.device_control", "invalid_argument", connect.CodeInvalidArgument, err)
 		return
 	}
 	request.ContentLength = r.ContentLength
@@ -195,7 +213,7 @@ func (p *desktopProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	request.Header.Set("X-Request-ID", r.Header.Get("X-Request-ID"))
 	response, err := p.client.Do(request)
 	if err != nil {
-		http.Error(w, "device-control request failed", http.StatusBadGateway)
+		writeDesktopProxyFailure(w, r, "desktop.device_control", "dependency_unavailable", connect.CodeUnavailable, err)
 		return
 	}
 	defer response.Body.Close()
@@ -205,5 +223,5 @@ func (p *desktopProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	w.WriteHeader(response.StatusCode)
-	_, _ = io.CopyN(w, response.Body, 128*1024+1)
+	proxyresponse.CopyBody(w, r, response, "desktop.device_control", "target_provider_failed", 128<<10)
 }

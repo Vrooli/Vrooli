@@ -15,7 +15,7 @@ describe("WhisperProvider lifecycle", () => {
 
   it("surfaces microphone acquisition failure without creating a recorder", async () => {
     const onError = vi.fn();
-    const getUserMedia = vi.fn().mockRejectedValue(new DOMException("denied", "NotAllowedError"));
+    const getUserMedia = vi.fn().mockRejectedValue(new DOMException("private browser detail", "NotAllowedError"));
     Object.defineProperty(navigator, "mediaDevices", {
       value: { getUserMedia },
       configurable: true,
@@ -26,7 +26,14 @@ describe("WhisperProvider lifecycle", () => {
     await provider.start();
 
     expect(getUserMedia).toHaveBeenCalledWith({ audio: true });
-    expect(onError).toHaveBeenCalledWith(expect.stringContaining("denied"));
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(onError).toHaveBeenCalledWith(expect.objectContaining({
+      code: "microphone_permission_denied",
+      category: "authorization",
+      retry: false,
+      message: expect.stringContaining("denied"),
+    }));
+    expect(JSON.stringify(onError.mock.calls[0]?.[0])).not.toContain("private browser detail");
     expect(provider.getStream()).toBeNull();
   });
 });

@@ -9,7 +9,7 @@ import { FieldMaskSchema } from "@bufbuild/protobuf/wkt";
 import { buildWsUrl } from "@vrooli/api-base";
 import { openWebSocketVoiceStream, voiceProtobufEvent, type VoiceWebSocketCodec, type VoiceStreamConnection, type VoiceStreamHandlers, type VoiceStreamStart } from "@vrooli/audio-capture-browser";
 
-import { transport, API_BASE, API_BASE_WITH_SUFFIX } from "../../api/client";
+import { transport, binaryTransport, API_BASE, API_BASE_WITH_SUFFIX } from "../../api/client";
 import {
   audioFormatFromString,
   audioFormatToMime,
@@ -186,7 +186,7 @@ export interface SpeakerVerificationEnrollResult {
 
 // Web-console Connect clients, mounted same-origin via the shared transport.
 export const audioAdminClient = createConnectClient(AudioAdminService, transport);
-export const audioRuntimeClient = createConnectClient(AudioRuntimeService, transport);
+export const audioRuntimeClient = createConnectClient(AudioRuntimeService, binaryTransport);
 
 async function blobToBytes(b: Blob): Promise<Uint8Array> {
   return new Uint8Array(await b.arrayBuffer());

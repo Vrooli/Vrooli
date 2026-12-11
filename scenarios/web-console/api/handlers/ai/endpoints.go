@@ -11,27 +11,20 @@ import (
 // RPC in ai.proto breaks this file at compile time.
 var Endpoints = []module.EndpointDescriptor{
 	{
-		ID:          "ai_generate_rest",
-		Path:        "/api/v1/ai/generate",
-		Method:      "POST",
-		Summary:     "Generate a shell command with payment-required semantics",
-		Description: "Browser REST exception that preserves typed 402 credits refusals and resolves the upgrade destination at runtime.",
-		Category:    "ai",
-		RESTException: &module.RESTException{
-			Reason: module.RESTReasonBrowserSurface,
-			Note:   "Connect transport maps resource exhaustion to 429; this browser endpoint preserves the paid-surface 402 contract.",
-			ProtoPayloads: &module.RESTProtoPayloads{
-				Request:  module.RESTPayload{Transport: "json", Conformance: "external_shape"},
-				Response: module.RESTPayload{Transport: "json", Conformance: "external_shape"},
-				Error:    module.RESTPayload{Transport: "json", Conformance: "external_shape"},
-			},
-		},
-		Request: &module.Schema{Type: "object", Properties: map[string]string{"prompt": "string", "context": "string"}},
-		Response: &module.Schema{Type: "object", Properties: map[string]string{"command": "string", "provider": "string"}},
+		ID:            "ai_generate_rest",
+		Path:          "/api/v1/ai/generate",
+		Method:        "POST",
+		Summary:       "Generate a shell command with payment-required semantics",
+		Description:   "Browser REST exception that preserves typed 402 credits refusals and resolves the upgrade destination at runtime.",
+		Category:      "ai",
+		RESTException: module.BrowserRESTException("Connect transport maps resource exhaustion to 429; this browser endpoint preserves the paid-surface 402 contract."),
+		Request:       &module.Schema{Type: "object", Properties: map[string]string{"prompt": "string", "context": "string"}},
+		Response:      &module.Schema{Type: "object", Properties: map[string]string{"command": "string", "provider": "string"}},
 		Errors: []module.ErrorDesc{
-			{Status: 400, Code: "invalid_argument", Description: "Prompt missing"},
+			{Status: 400, Code: "invalid_argument", Description: "Prompt or operation ID is invalid"},
 			{Status: 402, Code: "credits_required", Description: "Routed inference requires credits"},
-			{Status: 503, Code: "unavailable", Description: "All AI providers failed"},
+			{Status: 409, Code: "outcome_uncertain", Description: "Reuse the same operation ID and exact request only to reconcile uncertainty; the original output may not be recovered"},
+			{Status: 503, Code: "ai_provider_unavailable", Description: "AI providers are unavailable"},
 		},
 	},
 	{
@@ -57,7 +50,8 @@ var Endpoints = []module.EndpointDescriptor{
 		},
 		Errors: []module.ErrorDesc{
 			{Status: 400, Code: "invalid_argument", Description: "Prompt missing"},
-			{Status: 503, Code: "unavailable", Description: "All AI providers failed"},
+			{Status: 503, Code: "ai_provider_unavailable", Description: "All AI providers failed"},
+			{Status: 503, Code: "outcome_uncertain", Description: "Reuse the same operation ID and exact request only to reconcile uncertainty; the original output may not be recovered"},
 		},
 	},
 	{
@@ -83,7 +77,8 @@ var Endpoints = []module.EndpointDescriptor{
 		},
 		Errors: []module.ErrorDesc{
 			{Status: 400, Code: "invalid_argument", Description: "Prompt missing"},
-			{Status: 503, Code: "unavailable", Description: "All AI providers failed"},
+			{Status: 503, Code: "ai_provider_unavailable", Description: "All AI providers failed"},
+			{Status: 503, Code: "outcome_uncertain", Description: "Reuse the same operation ID and exact request only to reconcile uncertainty; the original output may not be recovered"},
 		},
 	},
 	{
@@ -117,6 +112,7 @@ var Endpoints = []module.EndpointDescriptor{
 		},
 		Errors: []module.ErrorDesc{
 			{Status: 400, Code: "invalid_argument", Description: "Unknown provider or out-of-range value"},
+			{Status: 500, Code: "internal_error", Description: "Provider configuration could not be updated"},
 		},
 	},
 	{

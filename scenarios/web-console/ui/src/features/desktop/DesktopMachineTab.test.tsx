@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { setLocale } from "../../i18n";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import type { DesktopReadiness, DesktopSession } from "@vrooli/proto-types/device-control/v1/desktop/desktop_pb";
 import { renderWithProviders as render } from "../../test-utils";
@@ -158,6 +159,9 @@ function installDesktopSoftwareStandIn() {
 }
 
 const ready = { state: 6, selectedDisplayId: "display-sim", displays: [{ id: "display-sim", width: 1920, height: 1080 }] } as unknown as DesktopReadiness;
+
+// These tests assert the user-facing English labels and announcements.
+beforeEach(async () => { await setLocale("en"); });
 
 describe("DesktopMachineTab software stand-in", () => {
   afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });

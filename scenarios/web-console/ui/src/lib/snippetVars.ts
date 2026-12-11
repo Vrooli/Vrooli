@@ -20,7 +20,7 @@ export const AUTO_VARIABLES = Object.freeze([
 export function snippetVariables(body: string): { name: string; example?: string }[] {
   const examples = new Map<string, string | undefined>();
   for (const [, name, rawExample] of body.matchAll(VARIABLE_PATTERN)) {
-    if (examples.get(name) === undefined) {
+    if (name && examples.get(name) === undefined) {
       examples.set(name, rawExample?.trim() || undefined);
     }
   }

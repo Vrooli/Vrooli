@@ -17,6 +17,7 @@ import { recordTTSPlaybackEvent } from "../api/ttsHook";
 import { fetchCapabilitiesLivenessCached, _resetCapabilitiesCache } from "../api/capabilities";
 import { useWorkspaceStore } from "../stores/useWorkspaceStore";
 import * as ttsRuntime from "../audio-integration/api/tts";
+import { createFailureSequenceReporter } from "../lib/errors";
 
 export interface TTSSettings {
   /** Browser TTS voice name */
@@ -35,6 +36,8 @@ export interface TTSDiagnostics {
   sessionId?: string;
 }
 
+const serverTTSProbeFailures = createFailureSequenceReporter("tts.server_provider.probe");
+
 /** Probe `/api/capabilities` for the audio-tools TTS surface. Used by the
  *  core to decide between any audio-tools-backed server provider (local or
  *  BYOK) and Browser speech synthesis on mount. */
@@ -45,6 +48,7 @@ async function probeServerTTSAvailable(): Promise<boolean> {
   _resetCapabilitiesCache();
   try {
     const caps = await fetchCapabilitiesLivenessCached();
+    serverTTSProbeFailures.reset();
     const voiceOutputSlug = featureSlug(AudioToolsFeature.VOICE_OUTPUT);
     return caps.capabilities.some((c) => {
       if (c.status !== "available" && c.reasonCode !== "scenario_degraded") return false;
@@ -55,7 +59,8 @@ async function probeServerTTSAvailable(): Promise<boolean> {
         status === "available" && c.providerFeatures?.[provider]?.includes(voiceOutputSlug),
       );
     });
-  } catch {
+  } catch (cause) {
+    serverTTSProbeFailures.report(cause, { region: "audio.tts_backend" });
     return false;
   }
 }

@@ -10,6 +10,8 @@ import (
 	"sync"
 	"time"
 
+	"web-console/internal/errorcontract"
+
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/database"
@@ -33,17 +35,21 @@ type privateBrowserLaunches struct {
 }
 
 func (p *privateBrowserLaunches) mount(router *mux.Router) {
-	router.HandleFunc(privateBrowserPath, p.launch).Methods(http.MethodPost)
+	router.HandleFunc(privateBrowserPath, p.launch)
 }
 
 func (p *privateBrowserLaunches) launch(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer")
+	if r.Method != http.MethodPost {
+		writeRequestCatalogError(w, r, "private_browser.launch", "method_not_allowed", "Private browser sessions require a POST request")
+		return
+	}
 	principal, err := authn.RequireIndependentHuman(r.Context())
 	localCredentials := r.Header.Values("X-Vrooli-Local-Session")
 	if os.Getenv("VROOLI_DESKTOP_MODE") != "true" || database.IsTestMode(r.Context()) || err != nil || principal.Source != identity.SourcePersonalLocal ||
 		len(localCredentials) != 1 || strings.TrimSpace(localCredentials[0]) == "" {
-		http.Error(w, "A verified local desktop session is required", http.StatusForbidden)
+		writeRequestCatalogFailure(w, r, "private_browser.launch", "permission_denied", "A verified local desktop session is required", errors.New("desktop authorization requirements were not met"))
 		return
 	}
 	if !privateDesktopOrigin(w, r) {
@@ -51,17 +57,17 @@ func (p *privateBrowserLaunches) launch(w http.ResponseWriter, r *http.Request) 
 	}
 	options, ok := privateBrowserTargets[mux.Vars(r)["scenario"]]
 	if !ok {
-		http.NotFound(w, r)
+		writeRequestCatalogError(w, r, "private_browser.launch", "endpoint_not_found", "The requested private browser target was not found")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
 	defer cancel()
 	link, err := p.open(ctx, options)
 	if err != nil {
-		http.Error(w, "Private browser session unavailable. Check that the local scenario is running.", http.StatusServiceUnavailable)
+		errorcontract.WriteRequestFailure(w, r, "private_browser.launch", "dependency_unavailable", "Private browser session unavailable. Check that the local scenario is running.", true, nil, err)
 		return
 	}
-	writeCredentialJSON(w, http.StatusCreated, map[string]string{"url": link})
+	writeNoStoreJSON(w, http.StatusCreated, map[string]string{"url": link})
 }
 
 func privateDesktopOrigin(w http.ResponseWriter, r *http.Request) bool {
@@ -70,7 +76,7 @@ func privateDesktopOrigin(w http.ResponseWriter, r *http.Request) bool {
 	// addition to matching the authority preserved by the colocated UI proxy.
 	if err != nil || origin.Scheme != "http" || origin.Port() != os.Getenv("UI_PORT") || origin.Port() == "" ||
 		(origin.Hostname() != "localhost" && origin.Hostname() != "127.0.0.1") || r.Header.Get("Sec-Fetch-Site") != "same-origin" {
-		http.Error(w, "Same-origin desktop request required", http.StatusForbidden)
+		writeRequestCatalogFailure(w, r, "private_browser.launch", "permission_denied", "Same-origin desktop request required", errors.New("desktop origin validation failed"))
 		return false
 	}
 	return webConsoleSameOrigin(w, r)

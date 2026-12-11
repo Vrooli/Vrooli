@@ -5,6 +5,7 @@ import { Spinner } from "@vrooli/react-component-library/Spinner";
 import { getConversationWork, type ConversationEvent, type ConversationWorkSpan } from "../../api/conversation";
 import { strings } from "../../consts/strings";
 import { cn } from "../../lib/classnames";
+import { logActionFailure } from "../../lib/errors";
 import { useTranslate } from "./useTranslate";
 import { workKindLabel, workRowLine, workSummary, type Translate } from "./workSummary";
 
@@ -69,8 +70,11 @@ function WorkSpanRowImpl({ sessionId, event, previousAt, nextAt, expanded, onTog
     void getConversationWork(sessionId, event.work, event.threadId ?? "").then((rows) => {
       rememberWork(key, rows);
       if (!cancelled) setLoad({ state: "loaded", rows });
-    }).catch(() => {
-      if (!cancelled) setLoad({ state: "failed" });
+    }).catch((cause: unknown) => {
+      if (!cancelled) {
+        logActionFailure("conversation.work.load", cause, { session_id: sessionId });
+        setLoad({ state: "failed" });
+      }
     });
     return () => { cancelled = true; };
   }, [event.threadId, event.work, key, sessionId]);
@@ -116,7 +120,7 @@ function WorkSpanRowImpl({ sessionId, event, previousAt, nextAt, expanded, onTog
             </div>
           )}
           {load.state === "failed" && (
-            <div role="alert" className="flex items-center gap-2 py-1 text-[12px] text-red-400">
+            <div role="alert" className="flex items-center gap-2 py-1 text-[12px] text-wc-error-detail">
               {t(strings.messagesPane.work.loadFailed)}
               <button type="button" onClick={fetchRows} className="min-h-9 px-2 font-medium text-wc-text-muted hover:text-wc-text-primary">
                 {t(strings.messagesPane.work.retry)}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { InstallOutcome } from "../../api/capabilities";
+import { logActionFailure } from "../../lib/errors";
 
 /** How long the transient "Installed" confirmation stays. */
 const CONFIRMATION_MS = 6000;
@@ -35,7 +36,7 @@ export function useAgentInstalls(targetId: string, onInstall: ((agentId: string)
     } catch (error) {
       // A transport failure is a failed install with no message from the
       // machine, which is still more than the operator had before.
-      console.error("capability install failed", agentId, error);
+      logActionFailure("launcher.agent.install", error, { agent_id: agentId });
       outcome = { status: "failed" };
     }
     setInstalling((current) => current.filter((id) => id !== agentId));

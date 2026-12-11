@@ -3,17 +3,26 @@ package main
 import (
 	"context"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
-	"encoding/json"
+	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/gorilla/mux"
+	"github.com/vrooli/api-core/apihttp"
 	"web-console/backends/codex"
+	"web-console/internal/errorcontract"
 	"web-console/internal/sessionstore"
+)
+
+const (
+	controlReceiptWriteTimeout         = 5 * time.Second
+	conversationControlRequestMaxBytes = 16 << 10
 )
 
 // ControlReason is stable API vocabulary. UI copy is selected from these
@@ -104,6 +113,7 @@ type conversationControlOutcome struct {
 	ReasonCode  ControlReason `json:"reasonCode"`
 	Detail      string        `json:"detail"`
 	TerminalURL string        `json:"terminalUrl,omitempty"`
+	Cause       error         `json:"-"`
 }
 
 type conversationControlState struct {
@@ -113,34 +123,76 @@ type conversationControlState struct {
 	codexOwners map[string]*codex.ManagedOwner
 }
 
-func (s *Server) controlReceipt(ctx context.Context, operationID string) (conversationControlOutcome, bool) {
+func (s *Server) controlReceipt(ctx context.Context, operationID string) (conversationControlOutcome, string, bool, error) {
 	if s == nil || s.db == nil || strings.TrimSpace(operationID) == "" {
-		return conversationControlOutcome{}, false
+		return conversationControlOutcome{}, "", false, nil
 	}
 	var out conversationControlOutcome
-	err := s.db.QueryRowContext(ctx, `SELECT operation_id, session_id, event_id, state, reason_code, detail FROM conversation_control_receipts WHERE operation_id = ?`, operationID).
-		Scan(&out.OperationID, &out.SessionID, &out.EventID, &out.State, &out.ReasonCode, &out.Detail)
-	return out, err == nil
+	var fingerprint string
+	err := s.db.QueryRowContext(ctx, `SELECT operation_id, session_id, event_id, request_fingerprint, state, reason_code, detail FROM conversation_control_receipts WHERE operation_id = ?`, operationID).
+		Scan(&out.OperationID, &out.SessionID, &out.EventID, &fingerprint, &out.State, &out.ReasonCode, &out.Detail)
+	if errors.Is(err, sql.ErrNoRows) {
+		return conversationControlOutcome{}, "", false, nil
+	}
+	if err != nil {
+		return conversationControlOutcome{}, "", false, err
+	}
+	return out, fingerprint, true, nil
 }
 
-func (s *Server) beginControlReceipt(ctx context.Context, operationID, sessionID, eventID string) bool {
+func (s *Server) beginControlReceipt(ctx context.Context, operationID, sessionID, eventID, fingerprint string) (bool, error) {
 	if s == nil || s.db == nil {
-		return true
+		return false, fmt.Errorf("conversation control receipt storage is unavailable")
 	}
 	now := time.Now().UTC().Format(time.RFC3339Nano)
-	result, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO conversation_control_receipts(operation_id, session_id, event_id, state, reason_code, detail, created_at, updated_at) VALUES (?, ?, ?, 'executing', 'supported', 'Native rewind is executing.', ?, ?)`, operationID, sessionID, eventID, now, now)
+	result, err := s.db.ExecContext(ctx, `INSERT OR IGNORE INTO conversation_control_receipts(operation_id, session_id, event_id, request_fingerprint, state, reason_code, detail, created_at, updated_at) VALUES (?, ?, ?, ?, 'executing', 'supported', 'Native rewind is executing.', ?, ?)`, operationID, sessionID, eventID, fingerprint, now, now)
 	if err != nil {
-		return false
+		return false, err
 	}
 	inserted, err := result.RowsAffected()
-	return err == nil && inserted == 1
+	return inserted == 1, err
 }
 
-func (s *Server) completeControlReceipt(ctx context.Context, out conversationControlOutcome) {
+func (s *Server) completeControlReceipt(ctx context.Context, out conversationControlOutcome) error {
 	if s == nil || s.db == nil || out.OperationID == "" {
-		return
+		return nil
 	}
-	_, _ = s.db.ExecContext(ctx, `UPDATE conversation_control_receipts SET state = ?, reason_code = ?, detail = ?, updated_at = ? WHERE operation_id = ?`, out.State, out.ReasonCode, out.Detail, time.Now().UTC().Format(time.RFC3339Nano), out.OperationID)
+	writeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), controlReceiptWriteTimeout)
+	defer cancel()
+	result, err := s.db.ExecContext(writeCtx, `UPDATE conversation_control_receipts SET state = ?, reason_code = ?, detail = ?, updated_at = ? WHERE operation_id = ?`, out.State, out.ReasonCode, out.Detail, time.Now().UTC().Format(time.RFC3339Nano), out.OperationID)
+	if err != nil {
+		return err
+	}
+	updated, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if updated != 1 {
+		return fmt.Errorf("conversation control receipt update affected %d rows", updated)
+	}
+	return nil
+}
+
+func (s *Server) finishControlReceipt(r *http.Request, out conversationControlOutcome) conversationControlOutcome {
+	if err := s.completeControlReceipt(r.Context(), out); err != nil {
+		out = uncertainControlReceipt(out)
+		if out.Cause == nil {
+			out.Cause = err
+		}
+		retryErr := s.completeControlReceipt(r.Context(), out)
+		log.Printf("conversation_control_receipt_complete_failed request_id=%q operation_id=%q error_type=%T retry_error_type=%T", getRequestID(r), out.OperationID, err, retryErr)
+	}
+	return out
+}
+
+func conversationControlFingerprint(sessionID string, req conversationControlRequest) string {
+	operation := req.Operation
+	if operation == "" || operation == "rewind" {
+		operation = "restore_conversation"
+	}
+	parts := []string{sessionID, req.EventID, operation, fmt.Sprint(req.PreserveDraft), req.ConfirmationKey}
+	sum := sha256.Sum256([]byte(strings.Join(parts, "\x00")))
+	return hex.EncodeToString(sum[:])
 }
 
 // reconcileOrphanedControlReceipts runs once during server startup. An
@@ -260,40 +312,94 @@ func legacyCapability(provider string) HarnessCapability {
 	return c
 }
 
-func writeControlJSON(w http.ResponseWriter, status int, value any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(value)
+func writeConversationControlPreflight(w http.ResponseWriter, r *http.Request, result ConversationControlPreflight) {
+	log.Printf("conversation_control_preflight request_id=%q operation_id=%q operation=%q provider=%q decision=%q", getRequestID(r), result.OperationID, result.Operation, result.Capability.Provider, result.Decision)
+	writeJSON(w, http.StatusOK, result)
+}
+
+func writeConversationControlOutcome(w http.ResponseWriter, r *http.Request, outcome conversationControlOutcome) {
+	if outcome.State == "failed-uncertain" {
+		logConversationControlFailure(r, outcome)
+	} else {
+		log.Printf("conversation_control_outcome request_id=%q operation_id=%q state=%q reason_code=%q", getRequestID(r), outcome.OperationID, outcome.State, outcome.ReasonCode)
+	}
+	writeJSON(w, http.StatusOK, outcome)
+}
+
+func logConversationControlFailure(r *http.Request, outcome conversationControlOutcome) {
+	errorcontract.LogFailure(nil, nil, apihttp.APIFailure{
+		Operation: "conversation.control.execute", RequestID: getRequestID(r),
+		OperationID: outcome.OperationID, ResourceID: outcome.SessionID,
+		Code: "outcome_uncertain", Retry: false,
+		ResponseStatus: http.StatusOK, Transport: apihttp.FailureTransportHTTP, Cause: outcome.Cause,
+	})
+}
+
+// conversationControlRESTHandler keeps unexpected handler panics inside the
+// request-correlated REST contract. Domain outcomes remain ordinary typed
+// responses from the handlers; only an unexpected panic becomes an HTTP error.
+func conversationControlRESTHandler(operation string, handler http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		observed := &conversationControlResponseWriter{ResponseWriter: w}
+		defer func() {
+			if recovered := recover(); recovered != nil {
+				cause := fmt.Errorf("conversation control handler panic: %v", recovered)
+				if observed.committed {
+					logRequestCatalogFailure(r, operation, "internal_error", http.StatusInternalServerError, false, cause)
+					return
+				}
+				writeRequestCatalogFailure(observed, r, operation, "internal_error", "The conversation control request failed unexpectedly", cause)
+			}
+		}()
+		handler(observed, r)
+	}
+}
+
+type conversationControlResponseWriter struct {
+	http.ResponseWriter
+	committed bool
+}
+
+func (w *conversationControlResponseWriter) MarkFailureLogged() {
+	if marker, ok := w.ResponseWriter.(interface{ MarkFailureLogged() }); ok {
+		marker.MarkFailureLogged()
+	}
+}
+
+func (w *conversationControlResponseWriter) WriteHeader(status int) {
+	if w.committed {
+		return
+	}
+	w.committed = true
+	w.ResponseWriter.WriteHeader(status)
+}
+
+func (w *conversationControlResponseWriter) Write(data []byte) (int, error) {
+	if !w.committed {
+		w.WriteHeader(http.StatusOK)
+	}
+	return w.ResponseWriter.Write(data)
 }
 
 func (s *Server) handleConversationControlPreflight(w http.ResponseWriter, r *http.Request) {
 	sessionID := strings.TrimSpace(mux.Vars(r)["id"])
 	var req conversationControlRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.EventID) == "" {
-		writeControlJSON(w, http.StatusBadRequest, map[string]any{"decision": ControlUnavailable, "reasonCode": "invalid_request"})
+	r.Body = http.MaxBytesReader(w, r.Body, conversationControlRequestMaxBytes)
+	if !decodeJSON(w, r, "conversation.control.preflight", &req) {
+		return
+	}
+	if strings.TrimSpace(req.EventID) == "" {
+		writeRequestCatalogError(w, r, "conversation.control.preflight", "invalid_argument", "An event ID is required")
 		return
 	}
 	operationID := fmt.Sprintf("rewind-%d", time.Now().UnixNano())
-	managedLive := false
-	if s.managedCodex != nil {
-		_, managedErr := s.managedCodex.Get(r.Context(), sessionID)
-		managedLive = managedErr == nil
-	}
-	legacyLive := false
-	if s.sessions != nil {
-		_, legacyLive = s.sessions.Get(sessionID)
-	}
-	if !legacyLive && !managedLive {
-		writeControlJSON(w, http.StatusOK, ConversationControlPreflight{OperationID: operationID, SessionID: sessionID, EventID: req.EventID, Decision: ControlUnavailable, Capability: conversationCapabilities("unknown"), Consequences: []string{"Live session ownership could not be established."}, ExpiresAt: time.Now().Add(2 * time.Minute)})
-		return
-	}
 	if !sessionStillOwned(s, sessionID) {
-		writeControlJSON(w, http.StatusOK, ConversationControlPreflight{OperationID: operationID, SessionID: sessionID, EventID: req.EventID, Decision: ControlUnavailable, Capability: conversationCapabilities("unknown"), Consequences: []string{"The session is not live or is no longer owned by this Web Console instance."}, ExpiresAt: time.Now().Add(2 * time.Minute)})
+		writeConversationControlPreflight(w, r, ConversationControlPreflight{OperationID: operationID, SessionID: sessionID, EventID: req.EventID, Decision: ControlUnavailable, Capability: conversationCapabilities("unknown"), Consequences: []string{"Live session ownership could not be established."}, ExpiresAt: time.Now().Add(2 * time.Minute)})
 		return
 	}
 	event, found := s.conversations.GetEvent(r.Context(), sessionID, strings.TrimSpace(req.EventID))
 	if !found {
-		writeControlJSON(w, http.StatusOK, ConversationControlPreflight{OperationID: operationID, SessionID: sessionID, EventID: req.EventID, Decision: ControlStaleTarget, Capability: conversationCapabilities("unknown"), Consequences: []string{"The selected projection event no longer exists."}, ExpiresAt: time.Now().Add(2 * time.Minute)})
+		writeConversationControlPreflight(w, r, ConversationControlPreflight{OperationID: operationID, SessionID: sessionID, EventID: req.EventID, Decision: ControlStaleTarget, Capability: conversationCapabilities("unknown"), Consequences: []string{"The selected projection event no longer exists."}, ExpiresAt: time.Now().Add(2 * time.Minute)})
 		return
 	}
 	provider := event.Source
@@ -335,6 +441,7 @@ func (s *Server) handleConversationControlPreflight(w http.ResponseWriter, r *ht
 		if err != nil {
 			preflight.Decision = ControlUnavailable
 			preflight.Consequences = append(preflight.Consequences, "The native owner could not be reached; projected history was preserved.")
+			log.Printf("conversation_control_preflight_failed request_id=%q operation_id=%q provider=%q error_type=%T", getRequestID(r), operationID, capability.Provider, err)
 		}
 	} else {
 		preflight.Decision = ControlUnsupported
@@ -346,21 +453,35 @@ func (s *Server) handleConversationControlPreflight(w http.ResponseWriter, r *ht
 		state.adapters[operationID] = adapter
 	}
 	state.mu.Unlock()
-	writeControlJSON(w, http.StatusOK, preflight)
+	writeConversationControlPreflight(w, r, preflight)
 }
 
 func (s *Server) handleConversationControlExecute(w http.ResponseWriter, r *http.Request) {
 	sessionID := strings.TrimSpace(mux.Vars(r)["id"])
 	var req conversationControlRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.EventID) == "" {
-		writeControlJSON(w, http.StatusBadRequest, map[string]any{"state": "failed-preserved", "reasonCode": "invalid_request"})
+	r.Body = http.MaxBytesReader(w, r.Body, conversationControlRequestMaxBytes)
+	if !decodeJSON(w, r, "conversation.control.execute", &req) {
 		return
 	}
-	if previous, found := s.controlReceipt(r.Context(), req.OperationID); found {
+	if strings.TrimSpace(req.EventID) == "" || strings.TrimSpace(req.OperationID) == "" {
+		writeRequestCatalogError(w, r, "conversation.control.execute", "invalid_argument", "Event and operation IDs are required")
+		return
+	}
+	fingerprint := conversationControlFingerprint(sessionID, req)
+	previous, previousFingerprint, found, err := s.controlReceipt(r.Context(), req.OperationID)
+	if err != nil {
+		writeRequestCatalogFailure(w, r, "conversation.control.execute", "dependency_unavailable", "The operation receipt could not be checked", err)
+		return
+	}
+	if found {
+		if previousFingerprint == "" || previousFingerprint != fingerprint {
+			writeRequestCatalogError(w, r, "conversation.control.execute", "idempotency_conflict", "This operation ID was already used for a different request")
+			return
+		}
 		// A completed receipt is a replay. An executing receipt belongs to a
 		// concurrent request; returning it is safer than invoking the provider
 		// twice and gives the caller a durable in-progress state.
-		writeControlJSON(w, http.StatusOK, previous)
+		writeConversationControlOutcome(w, r, previous)
 		return
 	}
 	state := s.controlState()
@@ -372,6 +493,7 @@ func (s *Server) handleConversationControlExecute(w http.ResponseWriter, r *http
 	}
 	state.mu.Unlock()
 	outcome := conversationControlOutcome{OperationID: req.OperationID, SessionID: sessionID, EventID: req.EventID, State: "failed-preserved", ReasonCode: ControlUnsupported, Detail: "No verified native rewind adapter is available; projected history was preserved."}
+	receiptStarted := false
 	state.mu.Lock()
 	adapter := state.adapters[req.OperationID]
 	state.mu.Unlock()
@@ -395,50 +517,58 @@ func (s *Server) handleConversationControlExecute(w http.ResponseWriter, r *http
 		} else if !sessionStillOwned(s, sessionID) {
 			outcome.ReasonCode = ControlFailedPreserved
 			outcome.Detail = "Live session ownership could not be revalidated; projected history was preserved."
-		} else if !sessionStillOwned(s, sessionID) {
-			outcome.ReasonCode = ControlStaleTarget
-			outcome.Detail = "Live session ownership changed after preflight; projected history was preserved."
 		} else {
 			digest := sha256.Sum256([]byte(strings.Join([]string{sessionID, event.ID, fmt.Sprint(event.Sequence), event.Text}, "\x00")))
 			if hex.EncodeToString(digest[:]) != preflight.TargetDigest {
 				outcome.ReasonCode = ControlStaleTarget
 				outcome.Detail = "The projected target changed after preflight; projected history was preserved."
-				s.completeControlReceipt(r.Context(), outcome)
-				writeControlJSON(w, http.StatusOK, outcome)
+				writeConversationControlOutcome(w, r, outcome)
 				return
 			}
 			// Claim the durable receipt only after all request, confirmation,
 			// liveness, and target-digest checks pass. Invalid retries must not
 			// consume an operation ID that a valid retry still needs.
-			if !s.beginControlReceipt(r.Context(), req.OperationID, sessionID, req.EventID) {
-				if existing, found := s.controlReceipt(r.Context(), req.OperationID); found {
-					writeControlJSON(w, http.StatusOK, existing)
+			inserted, err := s.beginControlReceipt(r.Context(), req.OperationID, sessionID, req.EventID, fingerprint)
+			if err != nil {
+				writeRequestCatalogFailure(w, r, "conversation.control.execute", "dependency_unavailable", "The operation could not be recorded before it started", err)
+				return
+			}
+			if !inserted {
+				existing, existingFingerprint, found, err := s.controlReceipt(r.Context(), req.OperationID)
+				if err != nil {
+					writeRequestCatalogFailure(w, r, "conversation.control.execute", "dependency_unavailable", "The existing operation receipt could not be checked", err)
+				} else if found && existingFingerprint == fingerprint {
+					writeConversationControlOutcome(w, r, existing)
 				} else {
-					outcome.ReasonCode = ControlFailedPreserved
-					outcome.Detail = "The rewind operation could not be recorded before side effects; projected history was preserved."
-					writeControlJSON(w, http.StatusOK, outcome)
+					writeRequestCatalogError(w, r, "conversation.control.execute", "idempotency_conflict", "This operation ID was already used for a different request")
 				}
 				return
 			}
+			receiptStarted = s.db != nil
 			target, err := adapter.Execute(r.Context(), event, req.PreserveDraft)
 			if err != nil {
 				outcome.ReasonCode = ControlFailedUncertain
 				outcome.State = "failed-uncertain"
 				outcome.Detail = "The native owner did not confirm rewind; reconciliation is required before changing projected history."
+				outcome.Cause = err
 			} else {
 				verified, verifyErr := adapter.Verify(r.Context(), event, target)
 				if verifyErr != nil || !verified {
 					outcome.ReasonCode = ControlFailedUncertain
 					outcome.State = "failed-uncertain"
 					outcome.Detail = "The native owner did not report the selected target after rewind; projected history was preserved."
+					outcome.Cause = verifyErr
 				} else {
 					if strings.Contains(strings.ToLower(event.Source), "codex") && s.managedCodex != nil && event.NativeProvenance != nil {
 						if err := s.managedCodex.recordFork(r.Context(), sessionID, event.NativeProvenance.SessionID, target, event.NativeProvenance.TurnID); err != nil {
 							outcome.ReasonCode = ControlFailedUncertain
 							outcome.State = "failed-uncertain"
 							outcome.Detail = "Native rewind was verified but branch metadata could not be persisted; projected history was preserved for recovery."
-							s.completeControlReceipt(r.Context(), outcome)
-							writeControlJSON(w, http.StatusOK, outcome)
+							outcome.Cause = err
+							if receiptStarted {
+								outcome = s.finishControlReceipt(r, outcome)
+							}
+							writeConversationControlOutcome(w, r, outcome)
 							return
 						}
 					}
@@ -446,6 +576,7 @@ func (s *Server) handleConversationControlExecute(w http.ResponseWriter, r *http
 						outcome.ReasonCode = ControlFailedUncertain
 						outcome.State = "failed-uncertain"
 						outcome.Detail = "Native rewind was verified but projection reconciliation failed; projected history was preserved for recovery."
+						outcome.Cause = err
 					} else {
 						outcome.State = "succeeded"
 						outcome.ReasonCode = ControlSupported
@@ -458,8 +589,17 @@ func (s *Server) handleConversationControlExecute(w http.ResponseWriter, r *http
 			}
 		}
 	}
-	s.completeControlReceipt(r.Context(), outcome)
-	writeControlJSON(w, http.StatusOK, outcome)
+	if receiptStarted {
+		outcome = s.finishControlReceipt(r, outcome)
+	}
+	writeConversationControlOutcome(w, r, outcome)
+}
+
+func uncertainControlReceipt(out conversationControlOutcome) conversationControlOutcome {
+	out.State = "failed-uncertain"
+	out.ReasonCode = ControlFailedUncertain
+	out.Detail = "The native operation may have completed, but its receipt could not be saved; reconcile its state before retrying."
+	return out
 }
 
 func sessionStillOwned(s *Server, sessionID string) bool {

@@ -1,5 +1,42 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { TerminalMessage } from "../../types/terminal";
+import { logActionFailure, type ErrorCategory } from "../../lib/errors";
+
+const transportFailureCategories = {
+  dependency_unavailable: "dependency",
+  internal_error: "internal",
+} as const satisfies Record<string, ErrorCategory>;
+
+function classifiedTransportError(
+  message: string,
+  code: keyof typeof transportFailureCategories,
+  retry = false,
+  requestId?: string,
+): Error {
+  return Object.assign(new Error(message), {
+    code,
+    category: transportFailureCategories[code],
+    retry,
+    ...(requestId ? { requestId } : {}),
+  });
+}
+
+function reportOnce(
+  reports: WeakMap<object, Set<string>>,
+  owner: object,
+  operation: string,
+  cause: unknown,
+  context: Record<string, string | number | boolean> = {},
+): void {
+  let operations = reports.get(owner);
+  if (!operations) {
+    operations = new Set();
+    reports.set(owner, operations);
+  }
+  if (operations.has(operation)) return;
+  operations.add(operation);
+  logActionFailure(operation, cause, context);
+}
 
 /** Factory for creating WebSocket connections. Override in tests. */
 export type SocketFactory = (url: string) => WebSocket;
@@ -11,6 +48,7 @@ const defaultSocketFactory: SocketFactory = (u) => new WebSocket(u);
 
 const RECONNECT_BASE_DELAY_MS = 400;
 const RECONNECT_MAX_DELAY_MS = 5000;
+const CONNECT_TIMEOUT_MS = 15_000;
 const HEARTBEAT_INTERVAL_MS = 15_000;
 const HEARTBEAT_TIMEOUT_MS = 45_000;
 
@@ -39,6 +77,8 @@ export interface TransportHandle {
 
 export interface UseTerminalTransportOptions {
   url: string;
+  /** Session whose connection failures this transport reports. */
+  sessionId: string;
   /** Injectable WebSocket factory for testing without real connections. */
   createSocket?: SocketFactory;
   /**
@@ -68,6 +108,7 @@ export interface UseTerminalTransportOptions {
  */
 export function useTerminalTransport({
   url,
+  sessionId,
   createSocket = defaultSocketFactory,
   onOpen,
   onClose,
@@ -79,6 +120,9 @@ export function useTerminalTransport({
   const stateRef = useRef<ConnectionState>("idle");
   const messageSubsRef = useRef<Set<(msg: TerminalMessage) => void>>(new Set());
   const stateSubsRef = useRef<Set<(s: ConnectionState) => void>>(new Set());
+  // A broken peer or subscriber can fail repeatedly; report each failure kind
+  // once per socket/listener so telemetry stays useful under a noisy stream.
+  const reportedFailuresRef = useRef(new WeakMap<object, Set<string>>());
   const onOpenRef = useRef(onOpen);
   const onCloseRef = useRef(onClose);
   const shouldReconnectRef = useRef(shouldReconnect);
@@ -92,8 +136,13 @@ export function useTerminalTransport({
     for (const cb of stateSubsRef.current) {
       try {
         cb(next);
-      } catch (err) {
-        console.warn("useTerminalTransport: state subscriber threw", err);
+      } catch {
+        reportOnce(
+          reportedFailuresRef.current,
+          cb,
+          "terminal.transport.state_subscriber",
+          classifiedTransportError("Terminal state subscriber failed", "internal_error"),
+        );
       }
     }
   };
@@ -102,8 +151,10 @@ export function useTerminalTransport({
     let disposed = false;
     let reconnectAttempts = 0;
     let connectedAtLeastOnce = false;
+    let connectionFailureReported = false;
     let visibilityListener: (() => void) | null = null;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let connectTimer: ReturnType<typeof setTimeout> | null = null;
     let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
     let lastReceivedAt = Date.now();
     let lastHeartbeatAt = Date.now();
@@ -115,15 +166,39 @@ export function useTerminalTransport({
       if (heartbeatTimer !== null) clearInterval(heartbeatTimer);
       heartbeatTimer = null;
     };
+    const stopConnectTimer = () => {
+      if (connectTimer !== null) clearTimeout(connectTimer);
+      connectTimer = null;
+    };
 
     const connect = () => {
       if (disposed) return;
       setState("connecting");
-      const ws = createSocket(url);
+      let requestId = "";
+      let ws: WebSocket;
+      try {
+        const attemptURL = new URL(url);
+        requestId = globalThis.crypto.randomUUID();
+        attemptURL.searchParams.set("request_id", requestId);
+        ws = createSocket(attemptURL.toString());
+      } catch {
+        reportOnce(
+          reportedFailuresRef.current,
+          createSocket,
+          "terminal.transport.connect",
+          classifiedTransportError("Terminal connection could not be created", "dependency_unavailable", true),
+          { session_id: sessionId },
+        );
+        setState("closed");
+        scheduleReconnect();
+        return;
+      }
       wsRef.current = ws;
 
       ws.onopen = () => {
         if (disposed || wsRef.current !== ws) return;
+        stopConnectTimer();
+        connectionFailureReported = false;
         lastReceivedAt = lastHeartbeatAt = Date.now();
         stopHeartbeat();
         heartbeatTimer = setInterval(() => {
@@ -136,12 +211,27 @@ export function useTerminalTransport({
           if (now - lastReceivedAt >= HEARTBEAT_TIMEOUT_MS) {
             // Do not wait for the browser's close handshake: a blackholed
             // socket may remain CLOSING for a long time.
-            handleClose({ code: 4000, wasClean: false } as CloseEvent);
+            reportOnce(
+              reportedFailuresRef.current,
+              ws,
+              "terminal.transport.heartbeat",
+              classifiedTransportError("Terminal heartbeat timed out", "dependency_unavailable", true),
+              { session_id: sessionId },
+            );
+            connectionFailureReported = true;
+            handleClose({ code: 4000, wasClean: false } as CloseEvent, false);
             ws.close(4000, "Terminal heartbeat timed out");
             return;
           }
           try { ws.send(JSON.stringify({ type: "ping" })); } catch {
-            handleClose({ code: 4000, wasClean: false } as CloseEvent);
+            reportOnce(
+              reportedFailuresRef.current,
+              ws,
+              "terminal.transport.heartbeat",
+              classifiedTransportError("Terminal heartbeat failed", "dependency_unavailable"),
+            );
+            connectionFailureReported = true;
+            handleClose({ code: 4000, wasClean: false } as CloseEvent, false);
             ws.close();
           }
         }, HEARTBEAT_INTERVAL_MS);
@@ -160,58 +250,86 @@ export function useTerminalTransport({
         try {
           msg = JSON.parse(event.data as string) as TerminalMessage;
         } catch {
-          console.warn("useTerminalTransport: non-JSON message", event.data);
+          reportOnce(
+            reportedFailuresRef.current,
+            ws,
+            "terminal.transport.message_decode",
+            classifiedTransportError("Terminal server sent an invalid message", "internal_error"),
+          );
           return;
         }
         for (const cb of messageSubsRef.current) {
           try {
             cb(msg);
-          } catch (err) {
-            console.warn("useTerminalTransport: message subscriber threw", err);
+          } catch {
+            reportOnce(
+              reportedFailuresRef.current,
+              cb,
+              "terminal.transport.message_subscriber",
+              classifiedTransportError("Terminal message subscriber failed", "internal_error"),
+            );
           }
         }
       };
 
-      const handleClose = (event: CloseEvent) => {
+      const handleClose = (event: CloseEvent, reportFailure = true) => {
         if (wsRef.current !== ws) return;
         wsRef.current = null;
+        stopConnectTimer();
         stopHeartbeat();
         setState("closed");
-        onCloseRef.current?.(event);
+        const reconnectAllowed = !disposed && shouldReconnectRef.current?.() !== false;
+        if (reportFailure && reconnectAllowed && !connectionFailureReported) {
+          connectionFailureReported = true;
+          logActionFailure(
+            "terminal.transport.connection",
+            classifiedTransportError("Terminal connection was interrupted", "dependency_unavailable", true, requestId),
+            { session_id: sessionId },
+            { ensureClientReport: true },
+          );
+        }
+        if (!disposed) onCloseRef.current?.(event);
         // A clean close can still come from a restarting server or proxy.
         // Only disposal of this mounted transport means retry is unwanted.
-        if (disposed || shouldReconnectRef.current?.() === false) return;
-        const isPageHidden =
-          typeof document !== "undefined" && document.visibilityState === "hidden";
-        if (isPageHidden) {
-          const onVisible = () => {
-            if (document.visibilityState !== "visible") return;
-            document.removeEventListener("visibilitychange", onVisible);
-            visibilityListener = null;
-            if (disposed) return;
-            reconnectAttempts = 0;
-            connect();
-          };
-          document.addEventListener("visibilitychange", onVisible);
-          visibilityListener = onVisible;
-          return;
-        }
-        reconnectAttempts += 1;
-        const delay = Math.min(
-          RECONNECT_BASE_DELAY_MS * 2 ** (reconnectAttempts - 1),
-          RECONNECT_MAX_DELAY_MS,
-        );
-        reconnectTimer = setTimeout(connect, delay);
+        scheduleReconnect();
       };
       ws.onclose = handleClose;
       // Retire the connection locally before closing it: a blackholed peer
       // can leave the browser in CLOSING without ever dispatching close.
       forceReconnectRef.current = () => {
         if (wsRef.current !== ws || ws.readyState !== WebSocket.OPEN) return false;
-        handleClose({ code: 4000, wasClean: false } as CloseEvent);
+        handleClose({ code: 4000, wasClean: false } as CloseEvent, false);
         ws.close(4000, "Client requested terminal resync");
         return true;
       };
+      connectTimer = setTimeout(() => {
+        if (wsRef.current !== ws || ws.readyState === WebSocket.OPEN) return;
+        handleClose({ code: 4000, wasClean: false } as CloseEvent);
+        ws.close(4000, "Terminal connection timed out");
+      }, CONNECT_TIMEOUT_MS);
+    };
+
+    const scheduleReconnect = () => {
+      if (disposed || shouldReconnectRef.current?.() === false) return;
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+        const onVisible = () => {
+          if (document.visibilityState !== "visible") return;
+          document.removeEventListener("visibilitychange", onVisible);
+          visibilityListener = null;
+          if (disposed) return;
+          reconnectAttempts = 0;
+          connect();
+        };
+        document.addEventListener("visibilitychange", onVisible);
+        visibilityListener = onVisible;
+        return;
+      }
+      reconnectAttempts += 1;
+      const delay = Math.min(
+        RECONNECT_BASE_DELAY_MS * 2 ** (reconnectAttempts - 1),
+        RECONNECT_MAX_DELAY_MS,
+      );
+      reconnectTimer = setTimeout(connect, delay);
     };
 
     connect();
@@ -219,6 +337,7 @@ export function useTerminalTransport({
     return () => {
       disposed = true;
       forceReconnectRef.current = null;
+      stopConnectTimer();
       stopHeartbeat();
       document.removeEventListener("visibilitychange", onVisibilityChange);
       if (reconnectTimer !== null) {
@@ -232,17 +351,34 @@ export function useTerminalTransport({
       wsRef.current?.close();
       wsRef.current = null;
     };
-  }, [url, createSocket]);
+  }, [url, createSocket, sessionId]);
 
   const send = useCallback((msg: TerminalMessage, respectHighWater: boolean): boolean => {
     const ws = wsRef.current;
     if (!ws || ws.readyState !== WebSocket.OPEN) return false;
     if (respectHighWater && ws.bufferedAmount > WS_SEND_HIGH_WATER) return false;
+    let payload: string;
     try {
-      ws.send(JSON.stringify(msg));
+      payload = JSON.stringify(msg);
+    } catch {
+      reportOnce(
+        reportedFailuresRef.current,
+        ws,
+        "terminal.transport.message_encode",
+        classifiedTransportError("Terminal message could not be encoded", "internal_error"),
+      );
+      return false;
+    }
+    try {
+      ws.send(payload);
       return true;
-    } catch (err) {
-      console.warn("useTerminalTransport: ws.send threw", err);
+    } catch {
+      reportOnce(
+        reportedFailuresRef.current,
+        ws,
+        "terminal.transport.send",
+        classifiedTransportError("Terminal message could not be sent", "dependency_unavailable"),
+      );
       return false;
     }
   }, []);

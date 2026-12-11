@@ -22,6 +22,7 @@ import { getCompactCandidates, type CompactCandidate } from "../../api/usageMode
 import type { HandoffTargetSection } from "../../hooks/useHandoff";
 import { estimateTokens, fitTextToTokenBudget } from "../../lib/messageExport";
 import { GoalBriefDraft } from "./GoalBriefDraft";
+import { logActionFailure } from "../../lib/errors";
 
 // [REQ:P0-014d] Handoff Between Sessions In A Group
 //
@@ -590,11 +591,17 @@ export function WorkspaceHandoffComposer({ panes, lastVisitedBySession, ...props
     }
     const controller = new AbortController();
     void getCompactCandidates(controller.signal)
-      .then((candidates) => setContextBudgets(Object.fromEntries(candidates.flatMap((candidate) => (
-        candidate.contextBudget ? [[candidate.sessionId, candidate.contextBudget] as const] : []
-      )))))
-      .catch(() => setContextBudgets({}));
-    return () => controller.abort();
+      .then((candidates) => {
+        setContextBudgets(Object.fromEntries(candidates.flatMap((candidate) => (
+          candidate.contextBudget ? [[candidate.sessionId, candidate.contextBudget] as const] : []
+        ))));
+      })
+      .catch((cause: unknown) => {
+        if (controller.signal.aborted) return;
+        logActionFailure("sessions.compaction.load", cause, { region: "handoff_composer" });
+        setContextBudgets({});
+      });
+    return () => { controller.abort(); };
   }, [props.open]);
   const sessions = useConversationNavigation(props.open ? panes.map(pane => pane.sessionId) : []);
   const minute = useActivityTime();

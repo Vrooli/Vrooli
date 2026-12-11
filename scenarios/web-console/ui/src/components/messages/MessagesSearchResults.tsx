@@ -48,8 +48,8 @@ function Highlight({ result }: { result: NavigatorResult }) {
 
 function StatusGlyph({ glyph }: { glyph: ReturnType<typeof statusGlyphFor>["glyph"] }) {
   if (glyph === "playing") return <span aria-hidden className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-wc-accent" />;
-  if (glyph === "played") return <span aria-hidden className="shrink-0 text-emerald-400">✓</span>;
-  if (glyph === "failed") return <span aria-hidden className="shrink-0 text-red-400">✗</span>;
+  if (glyph === "played") return <span aria-hidden className="shrink-0 text-wc-success">✓</span>;
+  if (glyph === "failed") return <span aria-hidden className="shrink-0 text-wc-error-detail">✗</span>;
   return <span aria-hidden className="shrink-0 text-wc-text-faint/70">○</span>;
 }
 
@@ -201,7 +201,7 @@ export function MessagesSearchResults({
       </div>
 
       {error ? (
-        <div role="alert" data-testid="messages-search-error" className="px-4 py-6 text-center text-xs text-red-300">
+        <div role="alert" data-testid="messages-search-error" className="px-4 py-6 text-center text-xs text-wc-error-text">
           {error}
         </div>
       ) : loading ? (

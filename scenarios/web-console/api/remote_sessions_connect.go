@@ -218,9 +218,17 @@ func (s *Server) List(ctx context.Context) ([]sessionsH.Session, error) {
 	if s.sessions == nil {
 		return items, nil
 	}
-	for _, current := range s.sessions.List() {
-		if current.Backend == backend.Remote {
-			items = append(items, s.managerRemoteSession(ctx, current))
+	currentSessions := s.sessions.List()
+	var targetsByID map[string]targetConnection
+	for _, current := range currentSessions {
+		if current != nil && current.Backend == backend.Remote {
+			targetsByID = s.remoteTargetIndex()
+			break
+		}
+	}
+	for _, current := range currentSessions {
+		if current != nil && current.Backend == backend.Remote {
+			items = append(items, s.managerRemoteSession(ctx, current, targetsByID))
 		}
 	}
 	return items, nil
@@ -234,23 +242,40 @@ func (s *Server) Get(ctx context.Context, id string) (sessionsH.Session, error) 
 	if !ok || current.Backend != backend.Remote {
 		return sessionsH.Session{}, fmt.Errorf("%w: %s", sessionsH.ErrNotFound, id)
 	}
-	return s.managerRemoteSession(ctx, current), nil
+	return s.managerRemoteSession(ctx, current, s.remoteTargetIndex()), nil
 }
 
-func (s *Server) managerRemoteSession(ctx context.Context, current *session.Session) sessionsH.Session {
+// remoteTargetIndex snapshots the live target catalog once per session-list
+// request. Resolving a target through targetByID for every row performs a
+// Bridge registry request per remote session; on an unavailable Bridge that
+// turned a normal list into N sequential three-second waits.
+func (s *Server) remoteTargetIndex() map[string]targetConnection {
+	index := make(map[string]targetConnection)
+	for _, target := range s.remoteTargets() {
+		index[target.ID] = target
+	}
+	return index
+}
+
+func (s *Server) managerRemoteSession(ctx context.Context, current *session.Session, targets map[string]targetConnection) sessionsH.Session {
 	response := intSessions.FromSession(current)
 	owner, label := "target:", "Remote target"
 	if s.sessionStore != nil {
 		if metadata, err := s.sessionStore.Get(ctx, current.ID); err == nil {
-			owner, label = metadata.Owner, metadata.DisplayLabel
+			if strings.TrimSpace(metadata.Owner) != "" {
+				owner = metadata.Owner
+			}
+			if strings.TrimSpace(metadata.DisplayLabel) != "" {
+				label = metadata.DisplayLabel
+			}
 		}
 	}
 	var target *sharedv1.Target
 	if strings.HasPrefix(owner, "target:") {
 		targetID := strings.TrimPrefix(owner, "target:")
-		if candidate, ok := s.targetByID(targetID); ok {
+		if candidate, ok := targets[targetID]; ok {
 			target = targetToProto(candidate)
-		} else {
+		} else if targetID != "" {
 			// Keep the persisted session's target identity visible when the live
 			// Bridge catalog cannot currently resolve it. The manager still owns
 			// the session and its transcript; this projection makes the missing
@@ -263,6 +288,16 @@ func (s *Server) managerRemoteSession(ctx context.Context, current *session.Sess
 				NextAction: "Refresh the target catalog; the existing session remains available when its owner returns",
 			}})
 		}
+	}
+	// Remote is a backend fact even when old or damaged provenance has no
+	// target owner. Keep it visibly remote instead of letting clients infer the
+	// local target from a missing target field.
+	if target == nil {
+		target = targetToProto(targetConnection{Target: targetmodel.Target{
+			ID: "remote-unknown", Label: label, DeviceKind: "bridge-node",
+			Available: false, Mode: "unavailable",
+			Reason: "remote target identity is unavailable",
+		}})
 	}
 	return sessionsH.Session{
 		ID: response.ID, Shell: response.Shell, CreatedAt: response.CreatedAt,

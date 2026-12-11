@@ -16,45 +16,22 @@
 // small authenticated fetch helper that mirrors the Authorization + device
 // headers the shared Connect transport attaches in ./client.
 
-import { buildApiUrl } from "@vrooli/api-base";
 import {
   createNotificationPreferencesClient,
   notificationPreferenceControlGroups,
-  NotificationPreferencesError,
-  NotificationPreferencesUnavailableError,
   type NotificationCatalog,
   type NotificationCategory,
   type NotificationPreference,
   type NotificationSource,
 } from "@vrooli/api-base/notifications";
-import { deviceIdentity } from "../lib/deviceIdentity";
-import { getAccessToken } from "../lib/auth";
-import { API_BASE, makeApiError } from "./client";
+import { authenticatedRestRequest } from "./client";
 
 export type NotificationUrgency = string;
 export type { NotificationCatalog, NotificationCategory, NotificationPreference, NotificationSource };
-export { NotificationPreferencesError, NotificationPreferencesUnavailableError as NotificationsUnavailableError };
 export { notificationPreferenceControlGroups };
 
 async function authedFetch(path: string, init?: RequestInit): Promise<Response> {
-  const headers = new Headers(init?.headers);
-  headers.set("X-Vrooli-Device-Id", deviceIdentity().id);
-  const token = await getAccessToken();
-  if (token && !headers.has("Authorization")) {
-    headers.set("Authorization", `Bearer ${token}`);
-  }
-  const res = await fetch(buildApiUrl(path, { baseUrl: API_BASE }), {
-    ...init,
-    headers,
-    cache: "no-store",
-  });
-  if (res.status === 503) {
-    throw new NotificationPreferencesUnavailableError();
-  }
-  if (!res.ok) {
-    throw makeApiError("notifications_error", `notifications request failed (${String(res.status)})`, res.status);
-  }
-  return res;
+  return authenticatedRestRequest(path, init, "Notifications request failed");
 }
 
 /** This scenario's own source slug — the source web-console sessions notify under. */

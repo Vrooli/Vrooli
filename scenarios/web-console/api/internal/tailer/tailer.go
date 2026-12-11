@@ -107,6 +107,10 @@ type Config struct {
 	PollInterval time.Duration
 	TailInterval time.Duration
 	StaleTimeout time.Duration
+	// OneShotPerFile scans a file from its durable checkpoint and releases its
+	// reader when that pass reaches the current end. The source poller will pick
+	// up later appends on a future scan without retaining one goroutine per file.
+	OneShotPerFile bool
 	// StopUndiscovered makes each successful discovery result authoritative
 	// for reader lifetime. Use only for sources that return a complete snapshot.
 	// Discovery errors retain existing readers; checkpoints are never removed.
@@ -126,6 +130,7 @@ type Engine struct {
 	pollInterval     time.Duration
 	tailInterval     time.Duration
 	staleTimeout     time.Duration
+	oneShotPerFile   bool
 	stopUndiscovered bool
 	dispatch         func(Event, string) bool
 	logger           *log.Logger
@@ -171,6 +176,7 @@ func New(cfg Config) *Engine {
 		pollInterval:     cfg.PollInterval,
 		tailInterval:     cfg.TailInterval,
 		staleTimeout:     cfg.StaleTimeout,
+		oneShotPerFile:   cfg.OneShotPerFile,
 		stopUndiscovered: cfg.StopUndiscovered,
 		dispatch:         cfg.Dispatch,
 		logger:           cfg.Logger,
@@ -450,6 +456,9 @@ func (e *Engine) tail(ref FileRef, key string, current *watcher, ready chan stru
 	}
 	process()
 	signalReady()
+	if e.oneShotPerFile {
+		return
+	}
 
 	ticker := time.NewTicker(e.tailInterval)
 	defer ticker.Stop()
@@ -574,6 +583,9 @@ func (e *Engine) tailDocument(ref FileRef, key string, current *watcher, ready c
 	}
 	process()
 	signalReady()
+	if e.oneShotPerFile {
+		return
+	}
 	ticker := time.NewTicker(e.tailInterval)
 	defer ticker.Stop()
 	stale := time.NewTimer(e.staleTimeout)

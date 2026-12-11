@@ -1,8 +1,10 @@
 import type { InstallOutcome } from "../../api/capabilities";
 import type { Machine } from "../../api/machines";
+import type { SessionInfo } from "../../api/sessions";
 import FleetPanel from "../fleet/FleetPanel";
 
 interface DevicesSectionProps {
+  sessions: Array<{ session: SessionInfo }>;
   /** True while the settings modal (and this tab) is on screen. */
   open: boolean;
   onRequestClose: () => void;
@@ -18,6 +20,7 @@ interface DevicesSectionProps {
  * body is {@link FleetPanel}, shared with the launcher's drawer entrance.
  */
 export default function DevicesSection({
+  sessions,
   open,
   onRequestClose,
   onStartSessionForMachine,
@@ -27,6 +30,7 @@ export default function DevicesSection({
     <div className="h-full min-h-0">
       <FleetPanel
         open={open}
+        sessions={sessions.map(({ session }) => session)}
         onStartSession={onStartSessionForMachine
           ? (machine) => { onRequestClose(); onStartSessionForMachine(machine); }
           : undefined}

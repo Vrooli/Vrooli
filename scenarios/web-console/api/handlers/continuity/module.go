@@ -10,14 +10,16 @@ import (
 	"strings"
 	"time"
 
+	model "web-console/internal/continuity"
+	"web-console/internal/errorcontract"
+	"web-console/internal/module"
+
 	"connectrpc.com/connect"
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/authn"
 	"github.com/vrooli/api-core/connectx"
 	continuityv1 "github.com/vrooli/vrooli/packages/proto/gen/go/web-console/v1/continuity"
 	continuityconnect "github.com/vrooli/vrooli/packages/proto/gen/go/web-console/v1/continuity/continuity_v1connect"
-	model "web-console/internal/continuity"
-	"web-console/internal/module"
 )
 
 type Service interface {
@@ -113,7 +115,7 @@ func Module(deps ModuleDeps) module.Module {
 	if deps.Logger == nil {
 		deps.Logger = log.Default()
 	}
-	path, h := continuityconnect.NewContinuityServiceHandler(&handler{service: deps.Service, logger: deps.Logger})
+	path, h := continuityconnect.NewContinuityServiceHandler(&handler{service: deps.Service, logger: deps.Logger}, connect.WithInterceptors(errorcontract.ConnectFailureInterceptor(deps.Logger)))
 	return module.Module{
 		Name: "continuity",
 		Mount: func(r *mux.Router) {

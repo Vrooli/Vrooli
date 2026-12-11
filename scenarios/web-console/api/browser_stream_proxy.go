@@ -14,10 +14,15 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vrooli/api-core/apihttp"
+	"web-console/internal/errorcontract"
+
 	"github.com/gorilla/websocket"
 )
 
 const browserStreamAttachLimit = 4096
+
+var errBrowserStreamMessageNotAllowed = errors.New("browser stream message outside session allowlist")
 
 type browserStreamProxy struct {
 	resolve  desktopURLResolver
@@ -76,8 +81,16 @@ func webSocketSameOrigin(r *http.Request) bool {
 }
 
 func (p *browserStreamProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if p == nil || p.resolve == nil || r.Method != http.MethodGet {
-		http.Error(w, "browser stream unavailable", http.StatusServiceUnavailable)
+	if r.Method != http.MethodGet {
+		writeBrowserStreamHTTPFailure(w, r, "method_not_allowed", "Browser streams require a GET request", false, nil)
+		return
+	}
+	if p == nil || p.resolve == nil {
+		writeBrowserStreamHTTPFailure(w, r, "dependency_unavailable", "Browser stream is unavailable", true, errors.New("browser session owner resolver is unavailable"))
+		return
+	}
+	if !webSocketSameOrigin(r) {
+		writeBrowserStreamHTTPFailure(w, r, "permission_denied", "A same-origin browser stream request is required", false, errors.New("browser stream origin validation failed"))
 		return
 	}
 	// Keep the opaque selector out of the WebSocket URL. URLs commonly reach
@@ -86,50 +99,81 @@ func (p *browserStreamProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	sessionID := ""
 	base, err := p.resolve(r.Context())
 	if err != nil {
-		http.Error(w, "browser session owner unavailable", http.StatusServiceUnavailable)
+		writeBrowserStreamHTTPFailure(w, r, "dependency_unavailable", "Browser session owner is unavailable", true, err)
 		return
 	}
 	baseURL, err := url.Parse(strings.TrimRight(base, "/"))
 	if err != nil || (baseURL.Scheme != "http" && baseURL.Scheme != "https") || baseURL.Host == "" || baseURL.User != nil {
-		http.Error(w, "browser session owner unavailable", http.StatusServiceUnavailable)
+		writeBrowserStreamHTTPFailure(w, r, "dependency_unavailable", "Browser session owner is unavailable", true, errors.New("browser session owner returned an invalid base URL"))
 		return
 	}
-	downstream, err := p.upgrader.Upgrade(w, r, nil)
+	upgrader := p.upgrader
+	upgrader.Error = func(w http.ResponseWriter, r *http.Request, status int, cause error) {
+		code := "invalid_argument"
+		message := "The browser stream handshake is invalid"
+		if status == http.StatusForbidden {
+			code = "permission_denied"
+			message = "A same-origin browser stream request is required"
+		} else if status >= http.StatusInternalServerError {
+			code = "internal_error"
+			message = "Browser stream could not be started"
+		}
+		writeBrowserStreamHTTPFailure(w, r, code, message, false, cause)
+	}
+	downstream, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		return
 	}
 	defer downstream.Close()
 	downstream.SetReadLimit(browserStreamAttachLimit)
 	messageType, payload, err := downstream.ReadMessage()
-	if err != nil || messageType != websocket.TextMessage {
-		writeBrowserProxyError(downstream, "attach_required")
+	if err != nil {
+		if isBrowserStreamDisconnect(err) {
+			return
+		}
+		writeBrowserProxyError(r, downstream, "attach_required", "dependency_unavailable")
+		logBrowserStreamFailure(r, "dependency_unavailable", err)
+		return
+	}
+	if messageType != websocket.TextMessage {
+		err := errors.New("browser stream attach message must be text")
+		writeBrowserProxyError(r, downstream, "attach_required", "invalid_argument")
+		logBrowserStreamFailure(r, "invalid_argument", err)
 		return
 	}
 	var attach browserStreamAttach
 	decoder := json.NewDecoder(bytes.NewReader(payload))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&attach); err != nil || attach.Type != "attach" || (attach.Role != "observe" && attach.Role != "control") || !validBrowserPaneHandle(attach.PaneHandle) {
-		writeBrowserProxyError(downstream, "attach_invalid")
+		writeBrowserProxyError(r, downstream, "attach_invalid", "invalid_argument")
+		if err == nil {
+			err = errors.New("browser stream attach message is invalid")
+		}
+		logBrowserStreamFailure(r, "invalid_argument", err)
 		return
 	}
 	if decoder.Decode(new(any)) != io.EOF {
-		writeBrowserProxyError(downstream, "attach_invalid")
+		writeBrowserProxyError(r, downstream, "attach_invalid", "invalid_argument")
+		logBrowserStreamFailure(r, "invalid_argument", errors.New("browser stream attach message contains trailing data"))
 		return
 	}
 	if p.receipts == nil {
-		writeBrowserProxyError(downstream, "owner_denied")
+		writeBrowserProxyError(r, downstream, "owner_denied", "permission_denied")
+		logBrowserStreamFailure(r, "permission_denied", errors.New("browser pane receipt resolver is unavailable"))
 		return
 	}
 	sessionID = attach.PaneHandle
 	grant, err := p.receipts.IssueHandle(r.Context(), sessionID, attach.Role)
 	if err != nil {
-		writeBrowserProxyError(downstream, "owner_denied")
+		writeBrowserProxyError(r, downstream, "owner_denied", "permission_denied")
+		logBrowserStreamFailure(r, "permission_denied", err)
 		return
 	}
 	ownerSessionID := grant.SessionID
 	ownerCookie, err := p.issueOwnerCookie(r.Context(), baseURL, ownerSessionID, grant.Receipt, attach.Role)
 	if err != nil {
-		writeBrowserProxyError(downstream, "owner_denied")
+		writeBrowserProxyError(r, downstream, "owner_denied", "permission_denied")
+		logBrowserStreamFailure(r, "permission_denied", err)
 		return
 	}
 	streamURL := *baseURL
@@ -145,13 +189,22 @@ func (p *browserStreamProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if response != nil && response.Body != nil {
 			_ = response.Body.Close()
 		}
-		writeBrowserProxyError(downstream, "owner_stream_unavailable")
+		writeBrowserProxyError(r, downstream, "owner_stream_unavailable", "dependency_unavailable")
+		logBrowserStreamFailure(r, "dependency_unavailable", err)
 		return
 	}
 	defer upstream.Close()
 	downstream.SetReadLimit(1 << 20)
 	upstream.SetReadLimit(9 << 20)
-	proxyBrowserWebSockets(downstream, upstream, ownerSessionID, sessionID)
+	proxyBrowserWebSockets(r, downstream, upstream, ownerSessionID, sessionID)
+}
+
+func writeBrowserStreamHTTPFailure(w http.ResponseWriter, r *http.Request, code, message string, retry bool, cause error) {
+	errorcontract.WriteRequestFailure(w, r, "browser.stream", code, message, retry, nil, cause)
+}
+
+func logBrowserStreamFailure(r *http.Request, code string, cause error) {
+	logCatalogFailure(getRequestID(r), "browser.stream", code, apihttp.FailureTransportWebSocket, http.StatusSwitchingProtocols, code == "dependency_unavailable", cause)
 }
 
 func validBrowserPaneHandle(value string) bool {
@@ -217,11 +270,26 @@ func (p *browserStreamProxy) issueOwnerCookie(ctx context.Context, base *url.URL
 	return "", errors.New("owner did not issue the expected path-scoped stream cookie")
 }
 
-func writeBrowserProxyError(conn *websocket.Conn, reason string) {
-	_ = conn.WriteJSON(map[string]string{"type": "browser_stream_error", "reason": reason})
+func writeBrowserProxyError(r *http.Request, conn *websocket.Conn, reason, code string) {
+	definition, ok := errorcontract.Lookup(code)
+	if !ok {
+		code = "internal_error"
+		definition, _ = errorcontract.Lookup(code)
+	}
+	// Error-frame delivery is best effort. The caller logs the primary failure
+	// once, avoiding a second, misleading internal_error record.
+	_ = conn.WriteJSON(map[string]any{
+		"type": "browser_stream_error", "reason": reason, "code": code,
+		"category": definition.Category, "recovery": definition.Recovery,
+		"retry": code == "dependency_unavailable", "request_id": getRequestID(r),
+	})
 }
 
-func proxyBrowserWebSockets(downstream, upstream *websocket.Conn, sessionID, paneHandle string) {
+func isBrowserStreamDisconnect(err error) bool {
+	return errors.Is(err, io.EOF) || websocket.IsCloseError(err, websocket.CloseNormalClosure, websocket.CloseGoingAway, websocket.CloseNoStatusReceived)
+}
+
+func proxyBrowserWebSockets(r *http.Request, downstream, upstream *websocket.Conn, sessionID, paneHandle string) {
 	results := make(chan error, 2)
 	copyMessages := func(destination, source *websocket.Conn, inbound bool) {
 		for {
@@ -233,8 +301,8 @@ func proxyBrowserWebSockets(downstream, upstream *websocket.Conn, sessionID, pan
 			if inbound {
 				mapped, mapErr := rewriteBrowserHubSessionID(messageType, payload, paneHandle, sessionID)
 				if mapErr != nil || messageType != websocket.TextMessage || !allowedBrowserHubInput(mapped, sessionID) {
-					_ = downstream.WriteJSON(map[string]string{"type": "browser_stream_error", "reason": "message_not_allowed"})
-					results <- errors.New("browser stream message outside session allowlist")
+					writeBrowserProxyError(r, downstream, "message_not_allowed", "permission_denied")
+					results <- errBrowserStreamMessageNotAllowed
 					return
 				}
 				payload = mapped
@@ -267,7 +335,14 @@ func proxyBrowserWebSockets(downstream, upstream *websocket.Conn, sessionID, pan
 	}
 	go copyMessages(upstream, downstream, true)
 	go copyMessages(downstream, upstream, false)
-	<-results
+	if err := <-results; err != nil {
+		switch {
+		case errors.Is(err, errBrowserStreamMessageNotAllowed):
+			logBrowserStreamFailure(r, "permission_denied", err)
+		case !isBrowserStreamDisconnect(err):
+			logBrowserStreamFailure(r, "dependency_unavailable", err)
+		}
+	}
 	_ = downstream.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, ""), time.Now().Add(time.Second))
 	_ = upstream.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, ""), time.Now().Add(time.Second))
 }

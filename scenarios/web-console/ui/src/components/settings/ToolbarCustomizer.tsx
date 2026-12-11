@@ -10,7 +10,7 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { TriangleAlert } from "lucide-react";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.17";
 import { ButtonGroup } from "@vrooli/react-component-library/ButtonGroup/1";
 import { strings } from "../../consts/strings";
 import { cn } from "../../lib/classnames";
@@ -151,7 +151,7 @@ export default function ToolbarCustomizer() {
         </div>
         <Button
           data-testid="toolbar-customize-toggle"
-          variant="outline"
+          variant="secondary"
           size="sm"
           className="h-8 px-3"
           aria-expanded={open}

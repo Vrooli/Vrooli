@@ -4,10 +4,9 @@
   "component": {
     "id": "generation-routed",
     "title": "Routed generation provenance",
-    "purpose": "Draft coverage contract for the AI resolution order and routed-provider provenance surfaced by the routed generation BAS case.",
-    "storyRef": "../../../react-component-library/library/components/VoiceInputButton/versions/4.3.1/story.json"
+    "purpose": "Draft coverage contract for the AI resolution order and routed-provider provenance surfaced by the routed generation BAS case."
   },
-  "states": [{ "id": "response", "example": "idle", "description": "A generated command identifies the routed provider." }],
+  "states": [{ "id": "response", "description": "A generated command identifies the routed provider." }],
   "elements": [
     { "id": "resolution-strip", "role": "status", "description": "Ordered provider resolution strip." },
     { "id": "provider-provenance", "role": "status", "description": "Provider used for the generated response." }

@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import { AlertTriangle, CheckCircle2, MoreHorizontal } from "lucide-react";
 import type { StatusTone } from "@vrooli/react-component-library/StatusBadge/1";
 import { IconButton } from "@vrooli/react-component-library/IconButton/3";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.17";
 import type { JoinRequest, Machine } from "../../api/machines";
 import { strings } from "../../consts/strings";
 import { humanAge } from "../machines/age";
@@ -107,7 +107,7 @@ export function MachineCard({
             ) : (
               <Button
                 size="sm"
-                variant="outline"
+                variant="secondary"
                 className="flex-1"
                 data-testid={`machines-reconnect-${machineTestID(machine.target.id)}`}
                 disabled={!machine.manageable}
@@ -119,7 +119,7 @@ export function MachineCard({
             {onOpen && (
               <Button
                 size="sm"
-                variant="outline"
+                variant="secondary"
                 data-testid={`machines-details-${machineTestID(machine.target.id)}`}
                 onClick={() => { onOpen(machine); }}
               >

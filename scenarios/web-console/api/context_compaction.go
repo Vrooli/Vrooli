@@ -1083,21 +1083,26 @@ func (s *Server) mountContextCompaction() {
 }
 
 func (s *Server) handleCompactionCandidates(w http.ResponseWriter, r *http.Request) {
-	writeUsageModeJSON(w, http.StatusOK, map[string]any{"candidates": s.compactionMgr().Candidates(r.Context())})
+	writeNoStoreJSON(w, http.StatusOK, map[string]any{"candidates": s.compactionMgr().Candidates(r.Context())})
 }
 
 func (s *Server) handleCompactIdle(w http.ResponseWriter, r *http.Request) {
-	if _, ok := requireUsageModeOperator(w, r); !ok {
+	const operation = "context_compaction.compact_idle"
+	if _, ok := requireUsageModeOperator(w, r, operation); !ok {
 		return
 	}
 	var req struct {
 		SessionIDs []string `json:"sessionIds"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&req); err != nil || len(req.SessionIDs) == 0 || len(req.SessionIDs) > compactBulkMax {
-		writeUsageModeError(w, http.StatusBadRequest, fmt.Sprintf("name 1 to %d sessions to compact, taken from the candidate list", compactBulkMax))
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&req); err != nil {
+		writeRequestBodyError(w, r, operation, err)
 		return
 	}
-	writeUsageModeJSON(w, http.StatusOK, map[string]any{"results": s.compactionMgr().CompactIdle(r.Context(), req.SessionIDs)})
+	if len(req.SessionIDs) == 0 || len(req.SessionIDs) > compactBulkMax {
+		writeRequestCatalogError(w, r, operation, "invalid_argument", fmt.Sprintf("Name between 1 and %d sessions from the candidate list", compactBulkMax))
+		return
+	}
+	writeNoStoreJSON(w, http.StatusOK, map[string]any{"results": s.compactionMgr().CompactIdle(r.Context(), req.SessionIDs)})
 }
 
 func (s *Server) handleSessionCompactionGet(w http.ResponseWriter, r *http.Request) {
@@ -1105,11 +1110,12 @@ func (s *Server) handleSessionCompactionGet(w http.ResponseWriter, r *http.Reque
 	mgr := s.compactionMgr()
 	watch, history := mgr.Status(id)
 	stance, pinned := mgr.PinnedStance(id)
-	writeUsageModeJSON(w, http.StatusOK, map[string]any{"watch": watch, "history": history, "pinnedStance": pinned, "pinnedStanceText": stance, "pinnedStanceMaxBytes": maxPinnedStanceBytes})
+	writeNoStoreJSON(w, http.StatusOK, map[string]any{"watch": watch, "history": history, "pinnedStance": pinned, "pinnedStanceText": stance, "pinnedStanceMaxBytes": maxPinnedStanceBytes})
 }
 
 func (s *Server) handleSessionCompactionPost(w http.ResponseWriter, r *http.Request) {
-	if _, ok := requireUsageModeOperator(w, r); !ok {
+	const operation = "context_compaction.session_action"
+	if _, ok := requireUsageModeOperator(w, r, operation); !ok {
 		return
 	}
 	id := mux.Vars(r)["id"]
@@ -1121,7 +1127,7 @@ func (s *Server) handleSessionCompactionPost(w http.ResponseWriter, r *http.Requ
 	// JSON escaping can expand quotes and backslashes in a valid max-size
 	// stance, so bound the envelope above the decoded UTF-8 payload limit.
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2*maxPinnedStanceBytes+1024)).Decode(&req); err != nil {
-		writeUsageModeError(w, http.StatusBadRequest, "invalid request")
+		writeRequestBodyError(w, r, operation, err)
 		return
 	}
 	mgr := s.compactionMgr()
@@ -1132,7 +1138,7 @@ func (s *Server) handleSessionCompactionPost(w http.ResponseWriter, r *http.Requ
 		response["result"], response["armed"] = event, armed
 	case "set_threshold":
 		if req.ThresholdTokens != 0 && req.ThresholdTokens < compactMinTokens {
-			writeUsageModeError(w, http.StatusBadRequest, fmt.Sprintf("a threshold under %d tokens would compact sessions that gain nothing", compactMinTokens))
+			writeRequestCatalogError(w, r, operation, "invalid_argument", fmt.Sprintf("Threshold must be at least %d tokens", compactMinTokens))
 			return
 		}
 		mgr.SetThreshold(id, req.ThresholdTokens)
@@ -1140,18 +1146,18 @@ func (s *Server) handleSessionCompactionPost(w http.ResponseWriter, r *http.Requ
 		mgr.Cancel(id)
 	case "pin_stance":
 		if _, ok := mgr.find(r.Context(), id); !ok {
-			writeUsageModeError(w, http.StatusNotFound, "session not found or not live")
+			writeRequestCatalogError(w, r, operation, "session_not_found", "Session not found or not live")
 			return
 		}
 		if strings.TrimSpace(req.Stance) == "" || len(req.Stance) > maxPinnedStanceBytes || strings.ContainsAny(req.Stance, "\r\n") {
-			writeUsageModeError(w, http.StatusBadRequest, "pin one non-empty line of stance text up to 4096 bytes")
+			writeRequestCatalogError(w, r, operation, "invalid_argument", "Stance must be one non-empty line within the size limit")
 			return
 		}
 		mgr.SetPinnedStance(id, req.Stance)
 	case "unpin_stance":
 		mgr.SetPinnedStance(id, "")
 	default:
-		writeUsageModeError(w, http.StatusBadRequest, "unknown action")
+		writeRequestCatalogError(w, r, operation, "invalid_argument", "Unknown context compaction action")
 		return
 	}
 	watch, history := mgr.Status(id)
@@ -1159,5 +1165,5 @@ func (s *Server) handleSessionCompactionPost(w http.ResponseWriter, r *http.Requ
 	stance, pinned := mgr.PinnedStance(id)
 	response["pinnedStance"], response["pinnedStanceText"] = pinned, stance
 	response["pinnedStanceMaxBytes"] = maxPinnedStanceBytes
-	writeUsageModeJSON(w, http.StatusOK, response)
+	writeNoStoreJSON(w, http.StatusOK, response)
 }

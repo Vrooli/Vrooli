@@ -4,10 +4,9 @@
   "component": {
     "id": "generation-byok",
     "title": "BYOK generation provenance",
-    "purpose": "Draft coverage contract for the AI resolution order and provider provenance surfaced by the BYOK BAS case.",
-    "storyRef": "../../../react-component-library/library/components/VoiceInputButton/versions/4.3.1/story.json"
+    "purpose": "Draft coverage contract for the AI resolution order and provider provenance surfaced by the BYOK BAS case."
   },
-  "states": [{ "id": "response", "example": "idle", "description": "A generated command identifies OpenRouter as its provider." }],
+  "states": [{ "id": "response", "description": "A generated command identifies OpenRouter as its provider." }],
   "elements": [
     { "id": "resolution-strip", "role": "status", "description": "Ordered provider resolution strip." },
     { "id": "provider-provenance", "role": "status", "description": "Provider used for the generated response." }

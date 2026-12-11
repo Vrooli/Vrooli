@@ -33,10 +33,10 @@ type workspaceConnectTestHarness struct {
 func newWorkspaceConnectHandler(t *testing.T) (*workspaceConnectTestHarness, *Server) {
 	t.Helper()
 	srv := newFakeTestServer()
-	h := workspaceH.NewConnectHandler(workspaceH.Deps{Service: &workspaceH.Adapter{
+	h := workspaceH.NewConnectHandler(&workspaceH.Adapter{
 		Store:  srv.workspace,
 		Events: srv.events,
-	}})
+	})
 	return &workspaceConnectTestHarness{h: h}, srv
 }
 

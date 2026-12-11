@@ -1,7 +1,7 @@
 package main
 
 import (
-	"log"
+	"fmt"
 	"net/http"
 	"strings"
 	"sync"
@@ -33,6 +33,7 @@ func (s *Server) handleManagedCodexWS(w http.ResponseWriter, r *http.Request, se
 		return writeTerminalJSON(conn, &writeMu, message)
 	}
 	if err := write(TerminalMessage{Type: wireproto.MsgTypeSessionReady, ProtocolVersion: wireproto.ProtocolVersion, Gen: time.Now().UnixNano()}); err != nil {
+		logTerminalWSFailure(r, sessionID, fmt.Errorf("write session_ready: %w", err))
 		return
 	}
 	var pending strings.Builder
@@ -78,7 +79,7 @@ func (s *Server) handleManagedCodexWS(w http.ResponseWriter, r *http.Request, se
 			}
 			if text := strings.TrimSpace(pending.String() + message.Data); text != "" {
 				if _, err := owner.StartTurn(r.Context(), text); err != nil {
-					log.Printf("managed Codex turn[%s]: %v", sessionID, err)
+					logTerminalWSFailure(r, sessionID, fmt.Errorf("start managed Codex turn: %w", err))
 					_ = write(TerminalMessage{Type: wireproto.MsgTypeStdinAck, Reason: err.Error(), AcceptedThrough: acceptedThrough})
 					continue
 				}

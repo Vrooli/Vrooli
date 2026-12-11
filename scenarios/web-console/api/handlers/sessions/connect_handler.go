@@ -20,6 +20,7 @@ import (
 
 	sessionsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/web-console/v1/sessions"
 
+	"web-console/internal/errorcontract"
 	"web-console/internal/sessionstore"
 )
 
@@ -113,7 +114,7 @@ func humanOwnerCredentialCandidates(headers http.Header) []string {
 func (h *connectHandler) Create(ctx context.Context, req *connect.Request[sessionsv1.CreateRequest]) (*connect.Response[sessionsv1.CreateResponse], error) {
 	raw, err := proto.MarshalOptions{Deterministic: true}.Marshal(req.Msg)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		return nil, h.classifyWithRequestID(fmt.Errorf("marshal create request: %v: %w", err, ErrInvalidArgument), "sessions.Create", req.Header().Get("X-Request-ID"))
 	}
 	digest := sha256.Sum256(raw)
 	var managedToolProfile string
@@ -122,7 +123,7 @@ func (h *connectHandler) Create(ctx context.Context, req *connect.Request[sessio
 	case sessionsv1.ManagedToolProfile_MANAGED_TOOL_PROFILE_RESEARCH_REVIEW_REGISTRATION:
 		managedToolProfile = sessionstore.ManagedToolProfileResearchReview
 	default:
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("unsupported managed tool profile"))
+		return nil, h.classifyWithRequestID(fmt.Errorf("unsupported managed tool profile: %w", ErrInvalidArgument), "sessions.Create", req.Header().Get("X-Request-ID"))
 	}
 	var agentLaunch *AgentLaunch
 	if intent := req.Msg.GetAgentLaunch(); intent != nil {
@@ -171,7 +172,7 @@ func (h *connectHandler) Create(ctx context.Context, req *connect.Request[sessio
 	}
 	sess, err := h.deps.Service.Create(ctx, in)
 	if err != nil {
-		return nil, h.classify(err, "sessions.Create")
+		return nil, h.classifyWithRequestMetadata(err, "sessions.Create", req.Header().Get("X-Request-ID"), in.IdempotencyKey)
 	}
 	return connect.NewResponse(&sessionsv1.CreateResponse{Session: sessionToProto(sess)}), nil
 }
@@ -179,7 +180,7 @@ func (h *connectHandler) Create(ctx context.Context, req *connect.Request[sessio
 func (h *connectHandler) List(ctx context.Context, req *connect.Request[sessionsv1.ListRequest]) (*connect.Response[sessionsv1.ListResponse], error) {
 	out, err := h.deps.Service.List(ctx)
 	if err != nil {
-		return nil, h.classify(err, "sessions.List")
+		return nil, h.classifyWithRequestID(err, "sessions.List", req.Header().Get("X-Request-ID"))
 	}
 	rs := h.deps.Service.RecoveryStatus(ctx)
 	stable := false
@@ -220,10 +221,10 @@ func (h *connectHandler) List(ctx context.Context, req *connect.Request[sessions
 	}), nil
 }
 
-func (h *connectHandler) ListArchived(ctx context.Context, _ *connect.Request[sessionsv1.ListArchivedRequest]) (*connect.Response[sessionsv1.ListArchivedResponse], error) {
+func (h *connectHandler) ListArchived(ctx context.Context, req *connect.Request[sessionsv1.ListArchivedRequest]) (*connect.Response[sessionsv1.ListArchivedResponse], error) {
 	rows, err := h.deps.Service.ListArchived(ctx)
 	if err != nil {
-		return nil, h.classify(err, "sessions.ListArchived")
+		return nil, h.classifyWithRequestID(err, "sessions.ListArchived", req.Header().Get("X-Request-ID"))
 	}
 	out := make([]*sessionsv1.ArchivedSession, 0, len(rows))
 	for _, row := range rows {
@@ -235,11 +236,11 @@ func (h *connectHandler) ListArchived(ctx context.Context, _ *connect.Request[se
 func (h *connectHandler) Get(ctx context.Context, req *connect.Request[sessionsv1.GetRequest]) (*connect.Response[sessionsv1.GetResponse], error) {
 	id := strings.TrimSpace(req.Msg.GetId())
 	if id == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("id is required"))
+		return nil, h.classifyWithRequestID(fmt.Errorf("id is required: %w", ErrInvalidArgument), "sessions.Get", req.Header().Get("X-Request-ID"))
 	}
 	sess, err := h.deps.Service.Get(ctx, id)
 	if err != nil {
-		return nil, h.classify(err, "sessions.Get")
+		return nil, h.classifyWithRequestID(err, "sessions.Get", req.Header().Get("X-Request-ID"))
 	}
 	return connect.NewResponse(&sessionsv1.GetResponse{Session: sessionToProto(sess)}), nil
 }
@@ -247,17 +248,17 @@ func (h *connectHandler) Get(ctx context.Context, req *connect.Request[sessionsv
 func (h *connectHandler) Delete(ctx context.Context, req *connect.Request[sessionsv1.DeleteRequest]) (*connect.Response[sessionsv1.DeleteResponse], error) {
 	id := strings.TrimSpace(req.Msg.GetId())
 	if id == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("id is required"))
+		return nil, h.classifyWithRequestID(fmt.Errorf("id is required: %w", ErrInvalidArgument), "sessions.Delete", req.Header().Get("X-Request-ID"))
 	}
 	if got, want := strings.TrimSpace(req.Msg.GetConfirmation()), "DELETE:"+id; got != want {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("permanent deletion requires confirmation %q", want))
+		return nil, h.classifyWithRequestID(fmt.Errorf("permanent deletion requires confirmation %q: %w", want, ErrFailedPrecondition), "sessions.Delete", req.Header().Get("X-Request-ID"))
 	}
 	if err := h.authorizeNativeWrite(ctx); err != nil {
 		return nil, err
 	}
 	ctx = WithOperationID(ctx, req.Header().Get(idempotencyHeader))
 	if err := h.deps.Service.Delete(ctx, id); err != nil {
-		return nil, h.classify(err, "sessions.Delete")
+		return nil, h.classifyWithRequestMetadata(err, "sessions.Delete", req.Header().Get("X-Request-ID"), OperationID(ctx))
 	}
 	return connect.NewResponse(&sessionsv1.DeleteResponse{}), nil
 }
@@ -265,7 +266,7 @@ func (h *connectHandler) Delete(ctx context.Context, req *connect.Request[sessio
 func (h *connectHandler) Archive(ctx context.Context, req *connect.Request[sessionsv1.ArchiveRequest]) (*connect.Response[sessionsv1.ArchiveResponse], error) {
 	id := strings.TrimSpace(req.Msg.GetId())
 	if id == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("id is required"))
+		return nil, h.classifyWithRequestID(fmt.Errorf("id is required: %w", ErrInvalidArgument), "sessions.Archive", req.Header().Get("X-Request-ID"))
 	}
 	// Archive is the UI's ordinary Close action. Keep it independent of optional
 	// identity providers and scenario-scope setup so a verification gap cannot
@@ -273,7 +274,7 @@ func (h *connectHandler) Archive(ctx context.Context, req *connect.Request[sessi
 	// separately by Delete and its explicit confirmation.
 	ctx = WithOperationID(ctx, req.Header().Get(idempotencyHeader))
 	if err := h.deps.Service.Archive(ctx, id); err != nil {
-		return nil, h.classify(err, "sessions.Archive")
+		return nil, h.classifyWithRequestMetadata(err, "sessions.Archive", req.Header().Get("X-Request-ID"), OperationID(ctx))
 	}
 	return connect.NewResponse(&sessionsv1.ArchiveResponse{Id: id}), nil
 }
@@ -281,19 +282,19 @@ func (h *connectHandler) Archive(ctx context.Context, req *connect.Request[sessi
 func (h *connectHandler) Unarchive(ctx context.Context, req *connect.Request[sessionsv1.UnarchiveRequest]) (*connect.Response[sessionsv1.UnarchiveResponse], error) {
 	id := strings.TrimSpace(req.Msg.GetId())
 	if id == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("id is required"))
+		return nil, h.classifyWithRequestID(fmt.Errorf("id is required: %w", ErrInvalidArgument), "sessions.Unarchive", req.Header().Get("X-Request-ID"))
 	}
 	ctx = WithOperationID(ctx, req.Header().Get(idempotencyHeader))
 	if err := h.deps.Service.Unarchive(ctx, id); err != nil {
-		return nil, h.classify(err, "sessions.Unarchive")
+		return nil, h.classifyWithRequestMetadata(err, "sessions.Unarchive", req.Header().Get("X-Request-ID"), OperationID(ctx))
 	}
 	return connect.NewResponse(&sessionsv1.UnarchiveResponse{Id: id}), nil
 }
 
-func (h *connectHandler) ListRecoverable(ctx context.Context, _ *connect.Request[sessionsv1.ListRecoverableRequest]) (*connect.Response[sessionsv1.ListRecoverableResponse], error) {
+func (h *connectHandler) ListRecoverable(ctx context.Context, req *connect.Request[sessionsv1.ListRecoverableRequest]) (*connect.Response[sessionsv1.ListRecoverableResponse], error) {
 	rows, err := h.deps.Service.ListRecoverable(ctx)
 	if err != nil {
-		return nil, h.classify(err, "sessions.ListRecoverable")
+		return nil, h.classifyWithRequestID(err, "sessions.ListRecoverable", req.Header().Get("X-Request-ID"))
 	}
 	out := make([]*sessionsv1.RecoverableSession, 0, len(rows))
 	for _, r := range rows {
@@ -305,11 +306,11 @@ func (h *connectHandler) ListRecoverable(ctx context.Context, _ *connect.Request
 func (h *connectHandler) DismissRecoverable(ctx context.Context, req *connect.Request[sessionsv1.DismissRecoverableRequest]) (*connect.Response[sessionsv1.DismissRecoverableResponse], error) {
 	id := strings.TrimSpace(req.Msg.GetId())
 	if id == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("id is required"))
+		return nil, h.classifyWithRequestID(fmt.Errorf("id is required: %w", ErrInvalidArgument), "sessions.DismissRecoverable", req.Header().Get("X-Request-ID"))
 	}
 	ctx = WithOperationID(ctx, req.Header().Get(idempotencyHeader))
 	if err := h.deps.Service.DismissRecoverable(ctx, id); err != nil {
-		return nil, h.classify(err, "sessions.DismissRecoverable")
+		return nil, h.classifyWithRequestMetadata(err, "sessions.DismissRecoverable", req.Header().Get("X-Request-ID"), OperationID(ctx))
 	}
 	return connect.NewResponse(&sessionsv1.DismissRecoverableResponse{Id: id}), nil
 }
@@ -317,7 +318,7 @@ func (h *connectHandler) DismissRecoverable(ctx context.Context, req *connect.Re
 func (h *connectHandler) Recover(ctx context.Context, req *connect.Request[sessionsv1.RecoverRequest]) (*connect.Response[sessionsv1.RecoverResponse], error) {
 	id := strings.TrimSpace(req.Msg.GetId())
 	if id == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("id is required"))
+		return nil, h.classifyWithRequestID(fmt.Errorf("id is required: %w", ErrInvalidArgument), "sessions.Recover", req.Header().Get("X-Request-ID"))
 	}
 	ctx = WithOperationID(ctx, req.Header().Get(idempotencyHeader))
 	res, err := h.deps.Service.Recover(ctx, RecoverInput{
@@ -326,7 +327,7 @@ func (h *connectHandler) Recover(ctx context.Context, req *connect.Request[sessi
 		HumanOwnerCredentials: humanOwnerCredentialCandidates(req.Header()),
 	})
 	if err != nil {
-		return nil, h.classify(err, "sessions.Recover")
+		return nil, h.classifyWithRequestMetadata(err, "sessions.Recover", req.Header().Get("X-Request-ID"), OperationID(ctx))
 	}
 	return connect.NewResponse(&sessionsv1.RecoverResponse{
 		OldSessionId:    res.OldSessionID,
@@ -340,7 +341,7 @@ func (h *connectHandler) Recover(ctx context.Context, req *connect.Request[sessi
 func (h *connectHandler) Reopen(ctx context.Context, req *connect.Request[sessionsv1.ReopenRequest]) (*connect.Response[sessionsv1.ReopenResponse], error) {
 	id := strings.TrimSpace(req.Msg.GetId())
 	if id == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("id is required"))
+		return nil, h.classifyWithRequestID(fmt.Errorf("id is required: %w", ErrInvalidArgument), "sessions.Reopen", req.Header().Get("X-Request-ID"))
 	}
 	ctx = WithOperationID(ctx, req.Header().Get(idempotencyHeader))
 	res, err := h.deps.Service.Recover(ctx, RecoverInput{
@@ -349,7 +350,7 @@ func (h *connectHandler) Reopen(ctx context.Context, req *connect.Request[sessio
 		HumanOwnerCredentials: humanOwnerCredentialCandidates(req.Header()),
 	})
 	if err != nil {
-		return nil, h.classify(err, "sessions.Reopen")
+		return nil, h.classifyWithRequestMetadata(err, "sessions.Reopen", req.Header().Get("X-Request-ID"), OperationID(ctx))
 	}
 	return connect.NewResponse(&sessionsv1.ReopenResponse{
 		OldSessionId:    res.OldSessionID,
@@ -360,10 +361,10 @@ func (h *connectHandler) Reopen(ctx context.Context, req *connect.Request[sessio
 	}), nil
 }
 
-func (h *connectHandler) GetArchiveRetention(ctx context.Context, _ *connect.Request[sessionsv1.GetArchiveRetentionRequest]) (*connect.Response[sessionsv1.GetArchiveRetentionResponse], error) {
+func (h *connectHandler) GetArchiveRetention(ctx context.Context, req *connect.Request[sessionsv1.GetArchiveRetentionRequest]) (*connect.Response[sessionsv1.GetArchiveRetentionResponse], error) {
 	snapshot, err := h.deps.Service.GetArchiveRetention(ctx)
 	if err != nil {
-		return nil, h.classify(err, "sessions.GetArchiveRetention")
+		return nil, h.classifyWithRequestID(err, "sessions.GetArchiveRetention", req.Header().Get("X-Request-ID"))
 	}
 	return connect.NewResponse(&sessionsv1.GetArchiveRetentionResponse{
 		Policy: &sessionsv1.ArchiveRetentionPolicy{
@@ -378,7 +379,7 @@ func (h *connectHandler) GetArchiveRetention(ctx context.Context, _ *connect.Req
 func (h *connectHandler) PruneArchive(ctx context.Context, req *connect.Request[sessionsv1.PruneArchiveRequest]) (*connect.Response[sessionsv1.PruneArchiveResponse], error) {
 	result, err := h.deps.Service.PruneArchive(ctx, req.Msg.GetApply())
 	if err != nil {
-		return nil, h.classify(err, "sessions.PruneArchive")
+		return nil, h.classifyWithRequestID(err, "sessions.PruneArchive", req.Header().Get("X-Request-ID"))
 	}
 	actions := make([]*sessionsv1.ArchivePruneAction, 0, len(result.Actions))
 	for _, action := range result.Actions {
@@ -411,11 +412,11 @@ func archiveRetentionStatsToProto(stats ArchiveRetentionStats) *sessionsv1.Archi
 func (h *connectHandler) GetPolicy(ctx context.Context, req *connect.Request[sessionsv1.GetPolicyRequest]) (*connect.Response[sessionsv1.GetPolicyResponse], error) {
 	id := strings.TrimSpace(req.Msg.GetId())
 	if id == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("id is required"))
+		return nil, h.classifyWithRequestID(fmt.Errorf("id is required: %w", ErrInvalidArgument), "sessions.GetPolicy", req.Header().Get("X-Request-ID"))
 	}
 	view, err := h.deps.Service.GetPolicy(ctx, id)
 	if err != nil {
-		return nil, h.classify(err, "sessions.GetPolicy")
+		return nil, h.classifyWithRequestID(err, "sessions.GetPolicy", req.Header().Get("X-Request-ID"))
 	}
 	return connect.NewResponse(&sessionsv1.GetPolicyResponse{Policy: policyViewToProto(view)}), nil
 }
@@ -423,48 +424,57 @@ func (h *connectHandler) GetPolicy(ctx context.Context, req *connect.Request[ses
 func (h *connectHandler) UpdatePolicy(ctx context.Context, req *connect.Request[sessionsv1.UpdatePolicyRequest]) (*connect.Response[sessionsv1.UpdatePolicyResponse], error) {
 	id := strings.TrimSpace(req.Msg.GetId())
 	if id == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("id is required"))
+		return nil, h.classifyWithRequestID(fmt.Errorf("id is required: %w", ErrInvalidArgument), "sessions.UpdatePolicy", req.Header().Get("X-Request-ID"))
 	}
 	if req.Msg.GetPolicy() == nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("policy is required"))
+		return nil, h.classifyWithRequestID(fmt.Errorf("policy is required: %w", ErrInvalidArgument), "sessions.UpdatePolicy", req.Header().Get("X-Request-ID"))
 	}
 	view, err := h.deps.Service.UpdatePolicy(ctx, id, Policy{
 		Mode:     req.Msg.GetPolicy().GetMode(),
 		Duration: req.Msg.GetPolicy().GetDuration(),
 	})
 	if err != nil {
-		return nil, h.classify(err, "sessions.UpdatePolicy")
+		return nil, h.classifyWithRequestID(err, "sessions.UpdatePolicy", req.Header().Get("X-Request-ID"))
 	}
 	return connect.NewResponse(&sessionsv1.UpdatePolicyResponse{Policy: policyViewToProto(view)}), nil
 }
 
 func (h *connectHandler) classify(err error, op string) error {
-	switch {
-	case errors.Is(err, ErrNotFound):
-		return connect.NewError(connect.CodeNotFound, err)
-	case errors.Is(err, ErrInvalidArgument):
-		return connect.NewError(connect.CodeInvalidArgument, err)
-	case errors.Is(err, ErrFailedPrecondition):
-		return connect.NewError(connect.CodeFailedPrecondition, err)
-	case errors.Is(err, ErrTargetUnavailable):
-		return connect.NewError(connect.CodeFailedPrecondition, err)
-	case errors.Is(err, ErrTargetNotFound):
-		return connect.NewError(connect.CodeNotFound, err)
-	case errors.Is(err, ErrIdempotencyConflict):
-		return connect.NewError(connect.CodeAlreadyExists, err)
-	case errors.Is(err, ErrRemoteUnavailable):
-		return connect.NewError(connect.CodeUnavailable, err)
-	case errors.Is(err, ErrResourceExhausted):
-		return connect.NewError(connect.CodeResourceExhausted, err)
-	case errors.Is(err, ErrUnavailable):
-		return connect.NewError(connect.CodeUnavailable, err)
-	case errors.Is(err, ErrInternal):
-		h.deps.Logger.Printf("%s: %v", op, err)
-		return connect.NewError(connect.CodeInternal, err)
-	default:
-		h.deps.Logger.Printf("%s: %v", op, err)
-		return connect.NewError(connect.CodeInternal, err)
-	}
+	return h.classifyWithRequestID(err, op, "")
+}
+
+func (h *connectHandler) classifyWithRequestID(err error, op, requestID string) error {
+	return h.classifyWithRequestMetadata(err, op, requestID, "")
+}
+
+func (h *connectHandler) classifyWithRequestMetadata(err error, op, requestID, operationID string) error {
+	contract := failureContract(err, op, operationID != "")
+	// Log every refused operation, including expected categories such as a
+	// missing session or an unavailable runtime. The HTTP access log carries the
+	// request ID and status; this line carries the operation's typed cause.
+	return errorcontract.NewConnectError(errorcontract.ConnectFailure{
+		Logger: h.deps.Logger, Operation: op, OperationID: operationID, RequestID: requestID,
+		Code: contract.Code, ConnectCode: contract.ConnectCode, Retry: contract.Retry,
+		Message: contract.Message, Cause: err,
+	})
+}
+
+func (h *connectHandler) failureInterceptor() connect.Interceptor {
+	return connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
+		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
+			response, err := next(ctx, req)
+			if err == nil {
+				return response, nil
+			}
+			var connectErr *connect.Error
+			if errors.As(err, &connectErr) && connectErr.Meta().Get("X-Web-Console-Error-Code") != "" {
+				return response, err
+			}
+			procedure := req.Spec().Procedure
+			method := procedure[strings.LastIndex(procedure, "/")+1:]
+			return nil, h.classifyWithRequestMetadata(err, "sessions."+method, req.Header().Get("X-Request-ID"), req.Header().Get(idempotencyHeader))
+		}
+	})
 }
 
 // -----------------------------------------------------------------------------
@@ -678,7 +688,7 @@ func (h *connectHandler) DeliverNativePrompt(ctx context.Context, req *connect.R
 	}
 	result, err := deliverer.DeliverNativePrompt(ctx, req.Msg)
 	if err != nil {
-		return nil, h.classify(err, "sessions.DeliverNativePrompt")
+		return nil, h.classifyWithRequestID(err, "sessions.DeliverNativePrompt", req.Header().Get("X-Request-ID"))
 	}
 	return connect.NewResponse(result), nil
 }
@@ -710,7 +720,7 @@ func (h *connectHandler) SetNativeGoal(ctx context.Context, req *connect.Request
 	}
 	result, err := setter.SetNativeGoal(ctx, req.Msg)
 	if err != nil {
-		return nil, h.classify(err, "sessions.SetNativeGoal")
+		return nil, h.classifyWithRequestID(err, "sessions.SetNativeGoal", req.Header().Get("X-Request-ID"))
 	}
 	return connect.NewResponse(result), nil
 }

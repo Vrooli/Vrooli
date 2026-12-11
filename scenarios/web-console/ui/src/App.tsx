@@ -1,6 +1,7 @@
 // DOC: docs/concepts/ARCHITECTURE.md#system-layers
 import { lazy, Profiler, Suspense, useEffect, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
+import { useActionQuery } from "./lib/actionQueries";
 import { useTranslation } from "react-i18next";
 import { fetchHealth } from "./api/health";
 import { HEALTH_RETRY_COUNT, HEALTH_RETRY_DELAY_MS } from "./consts/config";
@@ -60,15 +61,16 @@ export default function App() {
   const [dismissed, setDismissed] = useState(false);
   const [pageIdentityMode, setPageIdentityMode] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("ux") === "page-identity");
   useEffect(() => {
-    const syncMode = () => setPageIdentityMode(new URLSearchParams(window.location.search).get("ux") === "page-identity");
+    const syncMode = () => { setPageIdentityMode(new URLSearchParams(window.location.search).get("ux") === "page-identity"); };
     window.addEventListener("popstate", syncMode);
-    return () => window.removeEventListener("popstate", syncMode);
+    return () => { window.removeEventListener("popstate", syncMode); };
   }, []);
-  const healthQuery = useQuery({
+  const healthQuery = useActionQuery({
     queryKey: ["health"],
     queryFn: fetchHealth,
     retry: HEALTH_RETRY_COUNT,
     retryDelay: HEALTH_RETRY_DELAY_MS,
+    meta: { operation: "web_console.health.check" },
     // Keep polling so banner auto-clears when connection recovers
 	refetchInterval: (query) => query.state.status === "error" ? 10 * 1000 : false,
   });

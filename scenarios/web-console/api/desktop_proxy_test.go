@@ -110,7 +110,7 @@ func TestDesktopBridgeRejectsUnrelatedAndCrossSiteRequestsBeforeResolvingCredent
 		path, method, site string
 		status             int
 	}{
-		{signal, http.MethodGet, "", http.StatusMethodNotAllowed},
+		{signal, http.MethodGet, "", http.StatusBadRequest},
 		{signal, http.MethodPost, "cross-site", http.StatusForbidden},
 		{"/api/v1/desktop-bridge/unrelated.BridgeService/Write", http.MethodPost, "", http.StatusNotFound},
 	} {

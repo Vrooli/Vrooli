@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"crypto/rand"
 	"database/sql"
@@ -16,6 +17,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -29,6 +31,7 @@ import (
 	"web-console/internal/capabilities"
 	"web-console/internal/config"
 	"web-console/internal/dbx"
+	"web-console/internal/errorcontract"
 	"web-console/internal/events"
 	"web-console/internal/filepreview"
 	"web-console/internal/legacymigrate"
@@ -111,6 +114,7 @@ type Server struct {
 	sweeper                *session.ExpirationSweeper
 	conversationRetention  *conversationRetentionSweeper
 	conversationControlMu  sync.Mutex
+	clientFailureEvents    clientFailureEventCache
 	catalogApplyMu         sync.Mutex
 	conversationControl    *conversationControlState
 	managedCodex           *managedCodexRegistry
@@ -744,13 +748,30 @@ func (s *Server) Handler() http.Handler {
 	// database or storage roots. It mounts on the root mux because gorilla's
 	// Handle returns *mux.Route and so does not satisfy devrouting.Mux.
 	rootMux := http.NewServeMux()
-	devrouting.RegisterWithFileRoots(rootMux, s.db, s.roots)
-	rootMux.Handle("/", securityHeadersMiddleware(handlers.RecoveryHandler()(cors(webConsoleUIAvailabilityFallback(s.router)))))
+	devrouting.RegisterWithFileRoots(operationCapturingServeMux{mux: rootMux}, s.db, s.roots)
+	rootMux.Handle("/", webConsoleUIAvailabilityFallback(s.router))
 
-	// TestModeMiddleware marks requests carrying X-Vrooli-Test-Mode: 1 so
-	// RoutedDB and RoutedRoots send them to the leased test pool/roots. It is
-	// a no-op pass-through in production mode.
-	return apihttp.TestModeMiddleware(rootMux)
+	// Request identity and completion logging wrap the root mux so unmatched
+	// routes and root-mounted control endpoints receive the same diagnostics.
+	// TestModeMiddleware marks isolated requests for RoutedDB and RoutedRoots;
+	// in production mode it is a no-op pass-through.
+	return requestIDMiddleware(loggingMiddleware(apiRecoveryMiddleware(securityHeadersMiddleware(cors(apihttp.TestModeMiddleware(rootMux))))))
+}
+
+func apiRecoveryMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			if recovered := recover(); recovered != nil {
+				cause := fmt.Errorf("handler panic (%T): %v\n%s", recovered, recovered, debug.Stack())
+				if observed, ok := w.(*observedResponseWriter); ok && observed.status != 0 {
+					logRequestCatalogFailure(r, "api.panic", "internal_error", observed.status, false, cause)
+					return
+				}
+				errorcontract.WriteRequestFailure(w, r, "api.panic", "internal_error", "The request could not be completed", false, nil, cause)
+			}
+		}()
+		next.ServeHTTP(w, r)
+	})
 }
 
 // securityHeadersMiddleware stamps the baseline browser protections on every
@@ -805,11 +826,34 @@ const requestIDKey contextKey = "request_id"
 func requestIDMiddleware(next http.Handler) http.Handler {
 	var counter uint64
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		id := fmt.Sprintf("req-%d-%d", time.Now().UnixMilli()%(100*1000), atomic.AddUint64(&counter, 1))
+		id := strings.TrimSpace(r.Header.Get("X-Request-ID"))
+		if !validRequestID(id) {
+			id = fmt.Sprintf("req-%d-%d", time.Now().UnixMilli()%(100*1000), atomic.AddUint64(&counter, 1))
+		}
 		ctx := context.WithValue(r.Context(), requestIDKey, id)
 		w.Header().Set("X-Request-ID", id)
+		// Carry the server-assigned ID into Connect request metadata as well as
+		// the response so domain failure logs can name the same reference.
+		r.Header.Set("X-Request-ID", id)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
+}
+
+func validRequestID(value string) bool {
+	if len(value) == 0 || len(value) > 80 || !isASCIIAlphaNumeric(value[0]) {
+		return false
+	}
+	for i := 1; i < len(value); i++ {
+		b := value[i]
+		if !isASCIIAlphaNumeric(b) && b != '.' && b != '_' && b != '-' {
+			return false
+		}
+	}
+	return true
+}
+
+func isASCIIAlphaNumeric(value byte) bool {
+	return value >= 'a' && value <= 'z' || value >= 'A' && value <= 'Z' || value >= '0' && value <= '9'
 }
 
 // getRequestID returns the request ID from context, or "" if not set.
@@ -824,15 +868,166 @@ func getRequestID(r *http.Request) string {
 func loggingMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
-		next.ServeHTTP(w, r)
+		observed := &observedResponseWriter{ResponseWriter: w, requestID: getRequestID(r)}
+		ctx := context.WithValue(r.Context(), responseObservationKey{}, observed)
+		next.ServeHTTP(observed, r.WithContext(ctx))
 		reqID := getRequestID(r)
-		if reqID != "" {
-			log.Printf("[%s] %s %s [%s]", r.Method, r.RequestURI, time.Since(start), reqID)
-		} else {
-			log.Printf("[%s] %s %s", r.Method, r.RequestURI, time.Since(start))
+		status := observed.status
+		if status == 0 {
+			status = http.StatusOK
 		}
+		code := observed.Header().Get("X-Web-Console-Error-Code")
+		category := observed.Header().Get("X-Web-Console-Error-Category")
+		retry := observed.Header().Get("X-Web-Console-Retry")
+		log.Printf("request_complete method=%q path=%q status=%d duration_ms=%d request_id=%q error_code=%q category=%q retry=%q", r.Method, r.URL.Path, status, time.Since(start).Milliseconds(), reqID, code, category, retry)
 	})
 }
+
+// observedResponseWriter adds outcome capture without hiding the streaming
+// interfaces used by SSE and WebSocket routes.
+type observedResponseWriter struct {
+	http.ResponseWriter
+	status                     int
+	requestID                  string
+	operation                  string
+	logged                     bool
+	responseWriteFailureLogged bool
+}
+
+func (w *observedResponseWriter) MarkFailureLogged() { w.logged = true }
+
+func (w *observedResponseWriter) ReportAPIResponseWriteFailure(failure apihttp.APIResponseWriteFailure) bool {
+	if w.responseWriteFailureLogged {
+		return true
+	}
+	if failure.Operation == "" {
+		failure.Operation = w.operation
+		if failure.Operation == "" {
+			failure.Operation = "http.unclassified"
+		}
+	}
+	if failure.RequestID == "" {
+		failure.RequestID = w.requestID
+	}
+	if failure.Status == 0 {
+		failure.Status = w.status
+	}
+	apihttp.LogAPIResponseWriteFailure(log.Default(), failure)
+	w.responseWriteFailureLogged = true
+	return true
+}
+
+type responseObservationKey struct{}
+
+// captureRouteOperation runs inside the matched mux route, so legacy HTTP
+// failures can be logged under a stable path template without resource IDs.
+func captureRouteOperation(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if observed, ok := r.Context().Value(responseObservationKey{}).(*observedResponseWriter); ok {
+			observed.operation = requestCatalogOperation(r)
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// operationCapturingServeMux gives root-mounted control services a stable
+// operation label. These handlers bypass Gorilla's route middleware, so
+// without this adapter their failures fall through to http.unclassified.
+type operationCapturingServeMux struct {
+	mux *http.ServeMux
+}
+
+func (m operationCapturingServeMux) Handle(pattern string, handler http.Handler) {
+	m.mux.Handle(pattern, captureServeMuxOperation(pattern, handler))
+}
+
+func captureServeMuxOperation(pattern string, next http.Handler) http.Handler {
+	operation := "root." + strings.ToLower(strings.Trim(strings.ReplaceAll(pattern, "/", "."), "."))
+	if operation == "root." {
+		operation = "root.handler"
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if observed, ok := r.Context().Value(responseObservationKey{}).(*observedResponseWriter); ok {
+			observed.operation = operation
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (w *observedResponseWriter) WriteHeader(status int) {
+	if w.status != 0 {
+		return
+	}
+	w.status = status
+	failureLogged := w.logged || w.Header().Get(errorcontract.FailureLoggedHeader) == "true"
+	w.Header().Del(errorcontract.FailureLoggedHeader)
+	if status >= http.StatusBadRequest {
+		code := w.Header().Get("X-Web-Console-Error-Code")
+		definition, known := errorcontract.Lookup(code)
+		if !known {
+			code = errorcontract.FallbackCodeForHTTPStatus(status)
+			definition, _ = errorcontract.Lookup(code)
+		}
+		// Keep middleware-generated failures on the same catalog-backed header
+		// path as explicit REST failures (including no-store).
+		errorcontract.SetFailureHeaders(w, code, definition, w.Header().Get("X-Web-Console-Retry") == "true")
+		if !failureLogged {
+			operation := w.operation
+			if operation == "" {
+				operation = "http.unclassified"
+			}
+			errorcontract.LogFailure(w, nil, apihttp.APIFailure{
+				Operation: operation, RequestID: w.requestID, Code: code,
+				Retry:          w.Header().Get("X-Web-Console-Retry") == "true",
+				ResponseStatus: status, Transport: apihttp.FailureTransportHTTP,
+			})
+		}
+	}
+	w.ResponseWriter.WriteHeader(status)
+}
+
+func (w *observedResponseWriter) Write(p []byte) (int, error) {
+	if w.status == 0 {
+		w.WriteHeader(http.StatusOK)
+	}
+	n, err := w.ResponseWriter.Write(p)
+	if err != nil {
+		apihttp.ReportAPIResponseWriteFailure(log.Default(), w, apihttp.APIResponseWriteFailure{
+			Status: w.status, Cause: err,
+		})
+	}
+	return n, err
+}
+
+func (w *observedResponseWriter) Flush() {
+	if w.status == 0 {
+		w.WriteHeader(http.StatusOK)
+	}
+	if flusher, ok := w.ResponseWriter.(http.Flusher); ok {
+		flusher.Flush()
+	}
+}
+
+func (w *observedResponseWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	hijacker, ok := w.ResponseWriter.(http.Hijacker)
+	if !ok {
+		return nil, nil, fmt.Errorf("underlying response writer does not support hijacking")
+	}
+	conn, rw, err := hijacker.Hijack()
+	if err == nil && w.status == 0 {
+		w.status = http.StatusSwitchingProtocols
+	}
+	return conn, rw, err
+}
+
+func (w *observedResponseWriter) Push(target string, opts *http.PushOptions) error {
+	if pusher, ok := w.ResponseWriter.(http.Pusher); ok {
+		return pusher.Push(target, opts)
+	}
+	return http.ErrNotSupported
+}
+
+func (w *observedResponseWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 // getEnvOrDefault returns the value of the named environment variable, or
 // fallback if the variable is empty or unset.
@@ -1253,13 +1448,9 @@ func main() {
 	// Clear web-console identity and agent markers a long-lived tmux server
 	// inherited, before any pane is created or recovered.
 	reconcileTmuxGlobalEnvironment()
-	boot := "unverified"
-	if runtime.GOOS == "linux" {
-		rawBoot, err := os.ReadFile("/proc/sys/kernel/random/boot_id")
-		if err != nil {
-			log.Fatalf("read kernel boot ID: %v", err)
-		}
-		boot = strings.TrimSpace(string(rawBoot))
+	boot, err := currentBootID()
+	if err != nil {
+		log.Fatalf("read kernel boot ID: %v", err)
 	}
 	srv := newServer(db, boot)
 	srv.StartNativeArchiveIndex()

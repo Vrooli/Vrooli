@@ -1,52 +1,25 @@
-/**
- * i18n initialization
- *
- * Wires i18next + react-i18next with bundled JSON resources. Components
- * consume strings through `useTranslation()` and the typed key registry
- * in `src/consts/strings.ts`. Non-component code can use the exported
- * `i18n` singleton directly (`i18n.t(strings.x.y)`).
- *
- * Locale resolution order on first load:
- *   1. localStorage (returning visitor's last choice)
- *   2. navigator.language primary subtag (browser preference)
- *   3. "en" (fallback)
- *
- * On every `languageChanged` event we mirror the choice into `<html lang>`,
- * `<html dir>`, and localStorage so SSR-style consumers, RTL CSS, and
- * returning visits all stay in sync.
- *
- * Adding a locale:
- *   1. Drop `./locales/<code>.json` next to en.json (same shape).
- *   2. Append the code to `LOCALE_CODES` in `./locales.ts`.
- *   3. Add the matching entry to `LOCALE_CONFIG` below (TypeScript will fail
- *      the build if you forget — the Record is keyed by `Locale`).
- *   4. Import + register the JSON in the `resources` block below.
- *   5. The language switcher reads `LOCALE_CONFIG` directly — no UI changes.
- *      The locales-parity test (`./locales/locales.test.ts`) verifies that
- *      `LOCALE_CODES`, `LOCALE_CONFIG`, and the catalog files all agree.
- */
 import i18n from "i18next";
 import { initReactI18next, useTranslation } from "react-i18next";
 import { LOCALE_CODES, type Locale } from "./locales";
-import ar from "./locales/ar.json";
 import en from "./locales/en.json";
-import ja from "./locales/ja.json";
+import { logActionFailure } from "../lib/errors";
 
 interface LocaleConfig {
   /** Native-language label shown in switchers; never translated. */
   nativeLabel: string;
   /** HTML text direction. Set up now so adding RTL locales is a config change, not a code change. */
   dir: "ltr" | "rtl";
+  load?: () => Promise<{ default: Record<string, unknown> }>;
 }
 
 // `LOCALE_CODES` (in ./locales) is the canonical list of supported locales.
 // `LOCALE_CONFIG` is keyed against it so adding a code without an entry — or
 // vice versa — is a TypeScript error.
-const LOCALE_CONFIG = {
+const LOCALE_CONFIG: Record<Locale, LocaleConfig> = {
   en: { nativeLabel: "English", dir: "ltr" },
-  ja: { nativeLabel: "日本語", dir: "ltr" },
-  ar: { nativeLabel: "العربية", dir: "rtl" },
-} as const satisfies Record<Locale, LocaleConfig>;
+  ja: { nativeLabel: "日本語", dir: "ltr", load: () => import("./locales/ja.json") },
+  ar: { nativeLabel: "العربية", dir: "rtl", load: () => import("./locales/ar.json") },
+};
 
 // Re-export so callers that already import { Locale } from "./i18n" keep working.
 export { LOCALE_CODES, type Locale };
@@ -72,13 +45,10 @@ const applyDocumentLocale = (lng: string) => {
   document.documentElement.dir = config.dir;
 };
 
-void i18n.use(initReactI18next).init({
-  resources: {
-    en: { translation: en },
-    ja: { translation: ja },
-    ar: { translation: ar },
-  },
-  lng: detectInitialLocale(),
+const initialLocale = detectInitialLocale();
+const initialized = i18n.use(initReactI18next).init({
+  resources: { en: { translation: en } },
+  lng: "en",
   fallbackLng: "en",
   // React already escapes interpolated values; double-escaping mangles output.
   interpolation: { escapeValue: false },
@@ -94,8 +64,30 @@ i18n.on("languageChanged", (lng) => {
 
 applyDocumentLocale(i18n.language);
 
-export const setLocale = (lng: Locale): Promise<void> =>
-  i18n.changeLanguage(lng).then(() => undefined);
+let latestLocaleRequest = 0;
+
+export async function setLocale(lng: Locale): Promise<void> {
+  const request = ++latestLocaleRequest;
+  try {
+    const { load } = LOCALE_CONFIG[lng];
+    if (load && !i18n.hasResourceBundle(lng, "translation")) {
+      const catalog = await load();
+      i18n.addResourceBundle(lng, "translation", catalog.default);
+    }
+    if (request === latestLocaleRequest) await i18n.changeLanguage(lng);
+  } catch (error) {
+    if (request === latestLocaleRequest) {
+      logActionFailure("web_console.locale.set", error, { locale: lng });
+      throw error;
+    }
+  }
+}
+
+// Keep the launch screen up until the first render has the chosen language and
+// direction. A failed chunk leaves English usable and the stored choice intact.
+export const localeReady = initialized.then(() =>
+  initialLocale === "en" ? undefined : setLocale(initialLocale).catch(() => {}),
+);
 
 export const getLocaleConfig = (lng: Locale): LocaleConfig => LOCALE_CONFIG[lng];
 

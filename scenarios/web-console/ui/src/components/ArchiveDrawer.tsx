@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Archive, RotateCcw } from "lucide-react";
 import { SwipeActions } from "@vrooli/react-component-library/SwipeActions";
-import { useMediaQuery } from "../hooks/useMediaQuery";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -27,6 +27,8 @@ import {
 import { getContinuityHealth } from "../api/continuity";
 import { strings } from "../consts/strings";
 import { cn } from "../lib/classnames";
+import { errorReference, logActionFailure, type ErrorInfo } from "../lib/errors";
+import ErrorBanner from "./ErrorBanner";
 import { formatRelativeTime } from "./MessageJumpList.helpers";
 import { AlertDialog } from "@vrooli/react-component-library/AlertDialog/2";
 import { FullPageDrawer } from "@vrooli/react-component-library/FullPageDrawer/1";
@@ -101,7 +103,7 @@ function highlightedExcerpt(text: string, query: string) {
   const matcher = new RegExp(`(${escaped.join("|")})`, "gi");
   return text.split(matcher).map((part, index) =>
     terms.some((term) => term.toLocaleLowerCase() === part.toLocaleLowerCase())
-      ? <mark key={`${part}-${index}`} className="rounded bg-wc-accent/25 text-wc-text-primary">{part}</mark>
+      ? <mark key={`${part}-${String(index)}`} className="rounded bg-wc-accent/25 text-wc-text-primary">{part}</mark>
       : part,
   );
 }
@@ -127,6 +129,7 @@ export default function ArchiveDrawer({ open, initialSessionId = null, onClose, 
   const [remoteMatches, setRemoteMatches] = useState<RemoteArchiveMatch[]>([]);
   const [selectedRemote, setSelectedRemote] = useState<RemoteArchiveMatch | null>(null);
   const [searchNotice, setSearchNotice] = useState<string | null>(null);
+  const [searchFailure, setSearchFailure] = useState<ErrorInfo | null>(null);
   const [allStates, setAllStates] = useState(false);
   const [matches, setMatches] = useState<ArchiveMatch[]>([]);
   const [totalMatches, setTotalMatches] = useState(0);
@@ -134,10 +137,11 @@ export default function ArchiveDrawer({ open, initialSessionId = null, onClose, 
   const [selected, setSelected] = useState<ArchivedConversationSearchMatch | null>(null);
   const [selectedArchiveId, setSelectedArchiveId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ErrorInfo | null>(null);
   const [exportEvents, setExportEvents] = useState<ConversationEvent[]>([]);
   const [exportOpen, setExportOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<ArchivedSession | null>(null);
+  const [deleteFailure, setDeleteFailure] = useState<ErrorInfo | null>(null);
   const [reopeningId, setReopeningId] = useState<string | null>(null);
   const [continuityWarning, setContinuityWarning] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<ContinuityReceipt | null>(null);
@@ -153,7 +157,7 @@ export default function ArchiveDrawer({ open, initialSessionId = null, onClose, 
       .filter((row) => agentType === "all" || row.agent_type === agentType)
       .filter((row) => Date.parse(row.archived_at) >= afterTimestamp);
   }, [agentType, archive, timeRange]);
-  const selectedSession = archiveById.get(selected?.sessionId ?? selectedArchiveId ?? "") ?? (selected ? {
+  const selectedSession = useMemo(() => archiveById.get(selected?.sessionId ?? selectedArchiveId ?? "") ?? (selected ? {
     id: selected.sessionId,
     archived_at: selected.createdAt,
     created_at: selected.createdAt,
@@ -162,7 +166,7 @@ export default function ArchiveDrawer({ open, initialSessionId = null, onClose, 
     message_count: 1,
     restore_state: "read_only" as const,
     awaiting_recovery: false,
-  } : undefined);
+  } : undefined), [archiveById, selected, selectedArchiveId]);
   const selectedIsArchived = selectedSession ? archiveById.has(selectedSession.id) : false;
   const selectedNativeHarness = selectedSession && !selectedIsArchived ? nativeArchiveHarness(selectedSession.id) : undefined;
 
@@ -193,7 +197,7 @@ export default function ArchiveDrawer({ open, initialSessionId = null, onClose, 
     setError(null);
     setContinuityWarning(null);
     setReceipt(null);
-    void refreshArchive().catch((cause) => setError(cause instanceof Error ? cause.message : String(cause)));
+    void refreshArchive().catch((cause: unknown) => { setError(logActionFailure("sessions.archive.list", cause)); });
     let cancelled = false;
     // Health answers from indexes; the full integrity audit hashes every
     // message body and is an explicit operator action, not a drawer probe.
@@ -204,7 +208,9 @@ export default function ArchiveDrawer({ open, initialSessionId = null, onClose, 
       // conversation count.
       const orphanCount = Math.max(report.orphanConversations, report.uncatalogedConversations) + report.orphanCheckpoints + report.orphanWorkspacePanes;
       if (orphanCount > 0) setContinuityWarning(t(strings.archiveDrawer.continuityWarning, { count: orphanCount }));
-    }).catch(() => undefined);
+    }).catch((cause: unknown) => {
+      if (!cancelled) logActionFailure("sessions.continuity.health", cause);
+    });
     const frame = requestAnimationFrame(() => searchRef.current?.focus());
     return () => { cancelled = true; cancelAnimationFrame(frame); };
   }, [open, refreshArchive, t]);
@@ -227,6 +233,7 @@ export default function ArchiveDrawer({ open, initialSessionId = null, onClose, 
     const timer = window.setTimeout(() => {
       setLoading(true);
       setError(null);
+      setSearchFailure(null);
       // Local continuity search is the archive authority too. The legacy
       // archive endpoint joins through the live session projection and can
       // therefore hide catalog-only orphan evidence. Keep the role filter in
@@ -244,11 +251,11 @@ export default function ArchiveDrawer({ open, initialSessionId = null, onClose, 
         setTotalMatches(result.totalMatches);
         setDistinctSessions(result.distinctSessions);
         setSelected((current) => visible.find((match) => match.eventId === current?.eventId) ?? visible[0] ?? null);
-      }).catch((cause) => {
+      }).catch((cause: unknown) => {
         if (!cancelled) {
           setMatches([]);
           setSelected(null);
-          setError(cause instanceof Error ? cause.message : String(cause));
+          setError(logActionFailure("conversation.archive.search.local", cause));
         }
       }).finally(() => {
         if (!cancelled) setLoading(false);
@@ -266,6 +273,7 @@ export default function ArchiveDrawer({ open, initialSessionId = null, onClose, 
       setRemoteMatches([]);
       setSelectedRemote(null);
       setSearchNotice(null);
+      setSearchFailure(null);
       if (searchMode !== "text" && !trimmed) {
         setMatches([]);
         setSelected(null);
@@ -278,6 +286,7 @@ export default function ArchiveDrawer({ open, initialSessionId = null, onClose, 
     const timer = window.setTimeout(() => {
       setLoading(true);
       setError(null);
+      setSearchFailure(null);
       setSearchNotice(null);
       const role = myMessages ? "user" : undefined;
       const filters = { agentType: agentType === "all" ? undefined : agentType, role };
@@ -323,10 +332,14 @@ export default function ArchiveDrawer({ open, initialSessionId = null, onClose, 
             setRemoteMatches(result.search.matches.map((match) => ({ ...match, source: "node" as const, nodeId: result.nodeId })));
             setSearchNotice(result.available ? t(strings.archiveDrawer.nodeResults, { node: result.nodeId, count: result.search.totalMatches }) : result.degradation || t(strings.archiveDrawer.nodeUnavailable));
           }));
-      void search.catch((cause) => {
+      void search.catch((cause: unknown) => {
         if (!cancelled) {
           setRemoteMatches([]);
-          setSearchNotice(cause instanceof Error ? cause.message : String(cause));
+          const failure = logActionFailure(`conversation.archive.search.${searchMode}`, cause, {
+            ...(searchMode === "node" && nodeId.trim() ? { node_id: nodeId.trim() } : {}),
+          });
+          setSearchFailure(failure);
+          setSearchNotice(failure.message);
         }
       }).finally(() => { if (!cancelled) setLoading(false); });
     }, 250);
@@ -347,24 +360,32 @@ export default function ArchiveDrawer({ open, initialSessionId = null, onClose, 
       setExportEvents(response.events.filter(isConversationRow));
       setExportOpen(true);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      setError(logActionFailure("conversation.archive.export", cause, { session_id: selectedSession.id }));
     }
   }, [selectedSession]);
 
   const confirmDelete = useCallback(async () => {
     if (!deleteTarget) return;
     const id = deleteTarget.id;
-    setDeleteTarget(null);
-    setError(null);
     try {
       await deleteSession(id);
-      await refreshArchive();
-      setMatches((current) => current.filter((match) => match.sessionId !== id));
-      setSelected((current) => current?.sessionId === id ? null : current);
-      setSelectedArchiveId((current) => current === id ? null : current);
-      window.dispatchEvent(new CustomEvent("web-console:archive-changed"));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      setDeleteFailure(logActionFailure("sessions.delete", cause, { session_id: id }));
+      return;
+    }
+    setDeleteTarget(null);
+    setDeleteFailure(null);
+    setError(null);
+    setArchive((current) => current.filter((row) => row.id !== id));
+    setRecoverable((current) => current.filter((row) => row.id !== id));
+    setMatches((current) => current.filter((match) => match.sessionId !== id));
+    setSelected((current) => current?.sessionId === id ? null : current);
+    setSelectedArchiveId((current) => current === id ? null : current);
+    window.dispatchEvent(new CustomEvent("web-console:archive-changed"));
+    try {
+      await refreshArchive();
+    } catch (cause) {
+      setError(logActionFailure("sessions.archive.list", cause));
     }
   }, [deleteTarget, refreshArchive]);
 
@@ -379,7 +400,7 @@ export default function ArchiveDrawer({ open, initialSessionId = null, onClose, 
       window.dispatchEvent(new CustomEvent("web-console:archive-changed"));
       onClose();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      setError(logActionFailure("sessions.reopen", cause, { session_id: id }));
     } finally {
       setReopeningId(null);
     }
@@ -395,16 +416,24 @@ export default function ArchiveDrawer({ open, initialSessionId = null, onClose, 
     recoveryKeys.current.set(id, key);
     setReopeningId(id);
     setError(null);
+    let result: RecoverResult;
     try {
-      const result = await recoverSession(id, key);
-      onReopened(result);
-      await refreshArchive();
-      window.dispatchEvent(new CustomEvent("web-console:archive-changed"));
-      window.dispatchEvent(new CustomEvent("web-console:recoverable-changed"));
+      result = await recoverSession(id, key);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      setError(logActionFailure("sessions.recover", cause, { session_id: id }));
+      return;
     } finally {
       setReopeningId(null);
+    }
+    onReopened(result);
+    setArchive((current) => current.filter((row) => row.id !== id));
+    setRecoverable((current) => current.filter((row) => row.id !== id));
+    window.dispatchEvent(new CustomEvent("web-console:archive-changed"));
+    window.dispatchEvent(new CustomEvent("web-console:recoverable-changed"));
+    try {
+      await refreshArchive();
+    } catch (cause) {
+      setError(logActionFailure("sessions.archive.list", cause));
     }
   }, [onReopened, refreshArchive]);
 
@@ -413,14 +442,20 @@ export default function ArchiveDrawer({ open, initialSessionId = null, onClose, 
     setError(null);
     try {
       await dismissRecoverableSession(id);
-      await refreshArchive();
-      setSelectedArchiveId((current) => current === id ? null : current);
-      window.dispatchEvent(new CustomEvent("web-console:archive-changed"));
-      window.dispatchEvent(new CustomEvent("web-console:recoverable-changed"));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      setError(logActionFailure("sessions.recoverable.dismiss", cause, { session_id: id }));
+      return;
     } finally {
       setReopeningId(null);
+    }
+    setRecoverable((current) => current.filter((row) => row.id !== id));
+    setSelectedArchiveId((current) => current === id ? null : current);
+    window.dispatchEvent(new CustomEvent("web-console:archive-changed"));
+    window.dispatchEvent(new CustomEvent("web-console:recoverable-changed"));
+    try {
+      await refreshArchive();
+    } catch (cause) {
+      setError(logActionFailure("sessions.archive.list", cause));
     }
   }, [refreshArchive]);
 
@@ -441,7 +476,8 @@ export default function ArchiveDrawer({ open, initialSessionId = null, onClose, 
       setReceipt(await getContinuityReceipt(`${command}:${selectedSession.id}`));
     } catch (cause) {
       setReceipt(null);
-      setError(cause instanceof Error ? cause.message : t(strings.archiveDrawer.receiptNotFound));
+      const failure = logActionFailure("sessions.continuity.receipt.get", cause, { session_id: selectedSession.id });
+      setError({ ...failure, message: failure.message || t(strings.archiveDrawer.receiptNotFound) });
     } finally {
       setReceiptLoading(false);
     }
@@ -475,7 +511,7 @@ export default function ArchiveDrawer({ open, initialSessionId = null, onClose, 
       id: "delete",
       label: GermanContractShowcase ? "Sitzung dauerhaft löschen" : t(strings.archiveDrawer.delete),
       disabled: !selectedIsArchived,
-      onSelect: () => setDeleteTarget(selectedSession),
+      onSelect: () => { setDeleteFailure(null); setDeleteTarget(selectedSession); },
     };
     // Closing is not a bar action: the drawer header already carries the
     // close control (`closeLabel`), and the contract caps the bar at four.
@@ -519,22 +555,24 @@ export default function ArchiveDrawer({ open, initialSessionId = null, onClose, 
                   {t(mode === "text" ? strings.archiveDrawer.textSearch : mode === "semantic" ? strings.archiveDrawer.semanticSearch : strings.archiveDrawer.nodeSearch)}
                 </button>
               ))}
-              {searchMode === "node" && <input data-testid="archive-node-id" aria-label={t(strings.archiveDrawer.nodeIdLabel)} value={nodeId} onChange={(event) => setNodeId(event.target.value)} placeholder={t(strings.archiveDrawer.nodeIdPlaceholder)} className="min-w-32 max-w-48 rounded-full border border-wc-default bg-wc-surface-input px-3 py-1 text-wc-text-secondary" />}
-              <select data-testid="archive-agent-filter" value={agentType} onChange={(event) => setAgentType(event.target.value as "all" | AgentType)} className="rounded-full border border-wc-default bg-wc-surface-input px-3 py-1 text-wc-text-secondary">
+              {searchMode === "node" && <input data-testid="archive-node-id" aria-label={t(strings.archiveDrawer.nodeIdLabel)} value={nodeId} onChange={(event) => { setNodeId(event.target.value); }} placeholder={t(strings.archiveDrawer.nodeIdPlaceholder)} className="min-w-32 max-w-48 rounded-full border border-wc-default bg-wc-surface-input px-3 py-1 text-wc-text-secondary" />}
+              <select data-testid="archive-agent-filter" value={agentType} onChange={(event) => { setAgentType(event.target.value as "all" | AgentType); }} className="rounded-full border border-wc-default bg-wc-surface-input px-3 py-1 text-wc-text-secondary">
                 <option value="all">{t(strings.archiveDrawer.allAgents)}</option>
                 <option value="claude">Claude</option><option value="codex">Codex</option><option value="opencode">OpenCode</option><option value="grok">Grok</option><option value="none">{t(strings.archiveDrawer.shell)}</option>
               </select>
-              <select data-testid="archive-time-filter" value={timeRange} disabled={searchMode !== "text"} onChange={(event) => setTimeRange(event.target.value)} className="rounded-full border border-wc-default bg-wc-surface-input px-3 py-1 text-wc-text-secondary disabled:opacity-50">
+              <select data-testid="archive-time-filter" value={timeRange} disabled={searchMode !== "text"} onChange={(event) => { setTimeRange(event.target.value); }} className="rounded-full border border-wc-default bg-wc-surface-input px-3 py-1 text-wc-text-secondary disabled:opacity-50">
                 <option value="any">{t(strings.archiveDrawer.anyTime)}</option><option value="7d">{t(strings.archiveDrawer.last7Days)}</option><option value="30d">{t(strings.archiveDrawer.last30Days)}</option><option value="365d">{t(strings.archiveDrawer.lastYear)}</option>
               </select>
-              <label className="inline-flex items-center gap-1.5 rounded-full border border-wc-default px-3 py-1 text-wc-text-secondary"><input data-testid="archive-my-messages" type="checkbox" checked={myMessages} disabled={allStates} onChange={(event) => setMyMessages(event.target.checked)} />{t(strings.archiveDrawer.myMessages)}</label>
+              <label className="inline-flex items-center gap-1.5 rounded-full border border-wc-default px-3 py-1 text-wc-text-secondary"><input data-testid="archive-my-messages" type="checkbox" checked={myMessages} disabled={allStates} onChange={(event) => { setMyMessages(event.target.checked); }} />{t(strings.archiveDrawer.myMessages)}</label>
               <label className="inline-flex items-center gap-1.5 rounded-full border border-wc-default px-3 py-1 text-wc-text-secondary"><input data-testid="archive-all-states" type="checkbox" checked={allStates} onChange={(event) => { setAllStates(event.target.checked); if (event.target.checked) setMyMessages(false); }} />{t(strings.archiveDrawer.allStates)}</label>
-              {orphanRows.length > 0 && <button type="button" data-testid="archive-orphans-filter" aria-pressed={orphansOnly} onClick={() => { setOrphansOnly((value) => !value); setSelected(null); setSelectedArchiveId(orphanRows[0]?.id ?? null); }} className={cn("rounded-full border px-3 py-1", orphansOnly ? "border-amber-400/60 bg-amber-500/15 text-amber-100" : "border-wc-default text-wc-text-secondary")}>{t(strings.archiveDrawer.crashOrphans, { count: orphanRows.length })}</button>}
+              {orphanRows.length > 0 && <button type="button" data-testid="archive-orphans-filter" aria-pressed={orphansOnly} onClick={() => { setOrphansOnly((value) => !value); setSelected(null); setSelectedArchiveId(orphanRows[0]?.id ?? null); }} className={cn("rounded-full border px-3 py-1", orphansOnly ? "border-wc-warning/60 bg-wc-warning/15 text-wc-warning" : "border-wc-default text-wc-text-secondary")}>{t(strings.archiveDrawer.crashOrphans, { count: orphanRows.length })}</button>}
             </div>
-            {searchNotice && <div role="status" data-testid="archive-search-notice" className="rounded bg-wc-surface-input px-2 py-1.5 text-xs text-wc-text-muted">{searchNotice}</div>}
+            {searchFailure
+              ? <ErrorBanner error={searchFailure} className="text-xs" onDismiss={() => { setSearchFailure(null); }} />
+              : searchNotice && <div role="status" data-testid="archive-search-notice" className="rounded bg-wc-surface-input px-2 py-1.5 text-xs text-wc-text-muted">{searchNotice}</div>}
             {searchMode === "text" && timeRange !== "any" && <div role="note" data-testid="archive-source-time-note" className="rounded bg-wc-surface-input px-2 py-1.5 text-xs text-wc-text-muted">{t(strings.archiveDrawer.nativeTimeFilterNotice)}</div>}
-            {error && <div role="alert" className="rounded bg-red-500/10 px-3 py-1.5 text-xs text-red-300">{error}</div>}
-            {continuityWarning && <div role="status" data-testid="archive-continuity-warning" className="rounded bg-amber-500/10 px-3 py-1.5 text-xs text-amber-200">{continuityWarning}</div>}
+            {error && <ErrorBanner error={error} className="text-xs" onDismiss={() => { setError(null); }} />}
+            {continuityWarning && <div role="status" data-testid="archive-continuity-warning" className="rounded bg-wc-warning/10 px-3 py-1.5 text-xs text-wc-warning">{continuityWarning}</div>}
           </div>
         }
       >
@@ -543,7 +581,7 @@ export default function ArchiveDrawer({ open, initialSessionId = null, onClose, 
             {orphansOnly && !query.trim() ? (
               <div data-testid="archive-orphan-results">
                 <div className="flex flex-wrap gap-2 border-b border-wc-default p-3">
-                  <button type="button" onClick={() => void recoverAll()} disabled={reopeningId !== null || !recoverable.some((row) => row.recoverable)} className="rounded border border-amber-400/50 px-2 py-1 text-xs text-amber-100 disabled:opacity-50">{t(strings.recoverableSessions.reattachAll)}</button>
+                  <button type="button" onClick={() => void recoverAll()} disabled={reopeningId !== null || !recoverable.some((row) => row.recoverable)} className="rounded border border-wc-warning/50 px-2 py-1 text-xs text-wc-warning disabled:opacity-50">{t(strings.recoverableSessions.reattachAll)}</button>
                   <button type="button" onClick={() => void dismissAll()} disabled={reopeningId !== null} className="rounded border border-wc-default px-2 py-1 text-xs text-wc-text-secondary disabled:opacity-50">{t(strings.recoverableSessions.dismissAll)}</button>
                 </div>
                 {orphanRows.map((row) => {
@@ -575,9 +613,9 @@ export default function ArchiveDrawer({ open, initialSessionId = null, onClose, 
                     <span className="mt-0.5 h-3 w-3 shrink-0 rounded-full border border-white/20" style={{ backgroundColor: row.header_color || "transparent" }} aria-hidden="true" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-xs font-semibold text-wc-text-primary">{row.agent_type} · {row.pane_name}</span>
-                      {row.cwd && <span className="mt-1 block truncate text-[11px] text-wc-text-muted">{row.cwd}</span>}
-                      {row.archive_note && <span data-testid={`archive-note-${row.id}`} className="mt-1 block line-clamp-2 text-[11px] text-wc-text-secondary">{row.archive_note}</span>}
-                      <span className="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-[10px] text-wc-text-faint">
+                      {row.cwd && <span className="mt-1 block truncate text-xs text-wc-text-muted">{row.cwd}</span>}
+                      {row.archive_note && <span data-testid={`archive-note-${row.id}`} className="mt-1 block line-clamp-2 text-xs text-wc-text-secondary">{row.archive_note}</span>}
+                      <span className="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-xs text-wc-text-muted">
                         <span>{formatRelativeTime(row.archived_at)}</span><span aria-hidden="true">·</span>
                         <span>{t(strings.archiveDrawer.messageCount, { count: row.message_count })}</span><span aria-hidden="true">·</span>
                         <span>{t(RESTORE_STATE_LABEL[row.restore_state])}</span>
@@ -601,7 +639,7 @@ export default function ArchiveDrawer({ open, initialSessionId = null, onClose, 
                     testId={`archive-swipe-${row.id}`}
                     label={t(strings.archiveDrawer.swipeActionsAria, { name: row.pane_name })}
                     open={swipeOpenArchiveId === row.id}
-                    onOpenChange={(next) => { setSwipeOpenArchiveId(next ? row.id : null); }}
+                    onOpenChange={(next: boolean) => { setSwipeOpenArchiveId(next ? row.id : null); }}
                     actions={[
                       {
                         id: "reopen",
@@ -632,16 +670,16 @@ export default function ArchiveDrawer({ open, initialSessionId = null, onClose, 
                 >
                   <div className="truncate text-xs font-semibold text-wc-text-primary">{row?.agent_type ?? "agent"} · {row?.pane_name ?? match.sessionId.slice(0, 8)}</div>
                   <div className="mt-1 line-clamp-3 text-xs leading-relaxed text-wc-text-secondary">{highlightedExcerpt(match.excerpt, query)}</div>
-                  <div className="mt-1 text-[10px] text-wc-text-faint">{match.occurredAt ? `Message · ${formatRelativeTime(match.occurredAt)}` : nativeArchiveHarness(match.sessionId) ? `Indexed · ${formatRelativeTime(match.createdAt)}` : formatRelativeTime(match.createdAt)} · {match.role === "user" ? t(strings.archiveDrawer.you) : row?.agent_type ?? match.role}</div>
+                  <div className="mt-1 text-xs text-wc-text-muted">{match.occurredAt ? `${t(strings.archiveDrawer.messageKind)} · ${formatRelativeTime(match.occurredAt)}` : nativeArchiveHarness(match.sessionId) ? `${t(strings.archiveDrawer.indexedKind)} · ${formatRelativeTime(match.createdAt)}` : formatRelativeTime(match.createdAt)} · {match.role === "user" ? t(strings.archiveDrawer.you) : row?.agent_type ?? match.role}</div>
                 </button>
               );
             })}{remoteMatches.map((match) => (
               <button key={`${match.source}:${match.eventId}`} type="button" data-testid={`archive-remote-hit-${match.source}-${match.eventId}`}
                 onClick={() => { setSelected(null); setSelectedArchiveId(null); setSelectedRemote(match); }}
                 className={cn("block w-full border-b border-wc-default/60 p-3 text-start transition", selectedRemote?.eventId === match.eventId ? "bg-wc-accent/10" : "hover:bg-wc-surface-raised")}>
-                <div className="truncate text-xs font-semibold text-wc-text-primary">{match.source === "node" ? `${match.nodeId} · ${match.harness || "agent"}` : `${match.harness || "agent"} · ${t(strings.archiveDrawer.semanticSearch)}`}</div>
+                <div className="truncate text-xs font-semibold text-wc-text-primary">{match.source === "node" ? `${match.nodeId ?? ""} · ${match.harness || "agent"}` : `${match.harness || "agent"} · ${t(strings.archiveDrawer.semanticSearch)}`}</div>
                 <div className="mt-1 line-clamp-3 text-xs leading-relaxed text-wc-text-secondary">{highlightedExcerpt(match.excerpt, query)}</div>
-                <div className="mt-1 text-[10px] text-wc-text-faint">{match.occurredAt ? `Message · ${formatRelativeTime(match.occurredAt)}` : match.source === "node" ? `Indexed · ${formatRelativeTime(match.createdAt)}` : formatRelativeTime(match.createdAt)} · {match.role === "user" ? t(strings.archiveDrawer.you) : match.role} · {match.sessionId.slice(0, 8)}</div>
+                <div className="mt-1 text-xs text-wc-text-muted">{match.occurredAt ? `${t(strings.archiveDrawer.messageKind)} · ${formatRelativeTime(match.occurredAt)}` : match.source === "node" ? `${t(strings.archiveDrawer.indexedKind)} · ${formatRelativeTime(match.createdAt)}` : formatRelativeTime(match.createdAt)} · {match.role === "user" ? t(strings.archiveDrawer.you) : match.role} · {match.sessionId.slice(0, 8)}</div>
               </button>
             ))}</>}
           </section>
@@ -659,13 +697,13 @@ export default function ArchiveDrawer({ open, initialSessionId = null, onClose, 
                       <div className="truncate text-xs text-wc-text-muted">
                         {selectedIsArchived
                           ? <>{t(strings.archiveDrawer.archivedAt, { time: formatRelativeTime(selectedSession.archived_at) })} · {t(strings.archiveDrawer.messageCount, { count: selectedSession.message_count })}{selectedSession.cwd ? ` · ${selectedSession.cwd}` : ""}</>
-                          : selectedNativeHarness ? `${selected?.occurredAt ? "Message" : "Indexed"} · ${formatRelativeTime(selected?.occurredAt || selected?.createdAt || selectedSession.created_at)}` : null}
+                          : selectedNativeHarness ? `${t(selected?.occurredAt ? strings.archiveDrawer.messageKind : strings.archiveDrawer.indexedKind)} · ${formatRelativeTime(selected?.occurredAt || selected?.createdAt || selectedSession.created_at)}` : null}
                       </div>
                       <div className="mt-1 text-xs text-wc-text-secondary">{t(RESTORE_STATE_LABEL[selectedSession.restore_state])}{selectedSession.restore_state_reason ? ` — ${selectedSession.restore_state_reason}` : ""}</div>
                       {selectedSession.archive_note && <div data-testid="archive-note" className="mt-1 whitespace-pre-wrap text-xs text-wc-text-secondary">{selectedSession.archive_note}</div>}
                     </div>
                   </div>
-                  {receipt && <div data-testid="archive-receipt" className="mt-2 rounded border border-wc-default/70 bg-wc-surface-input px-2 py-1.5 text-[11px] text-wc-text-muted">
+                  {receipt && <div data-testid="archive-receipt" className="mt-2 rounded border border-wc-default/70 bg-wc-surface-input px-2 py-1.5 text-xs text-wc-text-muted">
                     <span className="font-medium text-wc-text-secondary">{receipt.status}</span> · {receipt.command} · {receipt.fromState} → {receipt.toState}
                     {receipt.errorCode && ` · ${receipt.errorCode}`}
                   </div>}
@@ -696,7 +734,7 @@ export default function ArchiveDrawer({ open, initialSessionId = null, onClose, 
             ) : selectedRemote ? (
               <article data-testid="archive-remote-preview" data-source={selectedRemote.source} data-node-id={selectedRemote.nodeId} className="space-y-3 p-5">
                 <div className="text-xs font-semibold uppercase tracking-wide text-wc-text-muted">{selectedRemote.source === "node" ? t(strings.archiveDrawer.nodePreview, { node: selectedRemote.nodeId ?? "" }) : t(strings.archiveDrawer.semanticPreview)}</div>
-                <div className="text-xs text-wc-text-faint">{selectedRemote.harness ?? "agent"} · {selectedRemote.sessionId} · {selectedRemote.eventId}</div>
+                <div className="text-xs text-wc-text-muted">{selectedRemote.harness ?? "agent"} · {selectedRemote.sessionId} · {selectedRemote.eventId}</div>
                 <p className="whitespace-pre-wrap text-sm leading-relaxed text-wc-text-primary">{selectedRemote.excerpt}</p>
                 <p className="text-xs text-wc-text-muted">{t(strings.archiveDrawer.remotePreviewOnly)}</p>
               </article>
@@ -707,7 +745,7 @@ export default function ArchiveDrawer({ open, initialSessionId = null, onClose, 
         </div>
       </FullPageDrawer>
 
-      <MessageExportDrawer open={exportOpen} events={exportEvents} onClose={() => setExportOpen(false)} />
+      <MessageExportDrawer open={exportOpen} events={exportEvents} onClose={() => { setExportOpen(false); }} />
       <AlertDialog
         open={deleteTarget !== null}
         title={t(strings.archiveDrawer.deleteTitle)}
@@ -715,8 +753,12 @@ export default function ArchiveDrawer({ open, initialSessionId = null, onClose, 
         cancelLabel={t(strings.confirmDelete.cancel)}
         confirmLabel={t(strings.archiveDrawer.deleteConfirm)}
         destructive
-        onCancel={() => setDeleteTarget(null)}
-        onConfirm={() => void confirmDelete()}
+        status={deleteFailure ? "error" : "default"}
+        errorMessage={deleteFailure
+          ? [deleteFailure.message, deleteFailure.recovery, errorReference(deleteFailure)].filter(Boolean).join(" · ")
+          : undefined}
+        onCancel={() => { setDeleteTarget(null); setDeleteFailure(null); }}
+        onConfirm={confirmDelete}
         testIdPrefix="archive-delete"
       />
     </>

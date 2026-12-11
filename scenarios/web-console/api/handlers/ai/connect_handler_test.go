@@ -31,7 +31,7 @@ func TestRESTGenerateCreditsRefusalUsesPaymentRequired(t *testing.T) {
 	if recorder.Code != http.StatusPaymentRequired {
 		t.Fatalf("status = %d, want 402; body=%s", recorder.Code, recorder.Body.String())
 	}
-	if !strings.Contains(recorder.Body.String(), `"error_type":"`+monetization.ErrorCreditsRequired+`"`) {
+	if !strings.Contains(recorder.Body.String(), `"code":"`+monetization.ErrorCreditsRequired+`"`) {
 		t.Fatalf("body = %s, want typed credits error", recorder.Body.String())
 	}
 }
@@ -45,7 +45,7 @@ func TestRESTGenerateInvalidOrBlankPromptUsesSameBadRequest(t *testing.T) {
 			if recorder.Code != http.StatusBadRequest {
 				t.Fatalf("status = %d, want 400; body=%s", recorder.Code, recorder.Body.String())
 			}
-			if !strings.Contains(recorder.Body.String(), `"error_type":"invalid_argument"`) {
+			if !strings.Contains(recorder.Body.String(), `"code":"invalid_argument"`) {
 				t.Fatalf("body = %s, want invalid_argument", recorder.Body.String())
 			}
 		})
@@ -80,8 +80,8 @@ func TestConnectCreditsRefusalsPreserveCanonicalCodeAndMessage(t *testing.T) {
 			if refusal.Code() != connect.CodeResourceExhausted {
 				t.Fatalf("code = %s, want %s", refusal.Code(), connect.CodeResourceExhausted)
 			}
-			if refusal.Message() != "credits required" {
-				t.Fatalf("message = %q, want credits required", refusal.Message())
+			if refusal.Message() != "Credits are required for routed inference" {
+				t.Fatalf("message = %q, want catalog-backed credits message", refusal.Message())
 			}
 			if got := refusal.Meta().Get("X-Vrooli-Error-Type"); got != monetization.ErrorCreditsRequired {
 				t.Fatalf("error type = %q, want %q", got, monetization.ErrorCreditsRequired)

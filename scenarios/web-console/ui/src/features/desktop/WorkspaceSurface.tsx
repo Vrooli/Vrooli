@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, type FocusEvent, type KeyboardEvent, type ReactNode } from "react";
 import { WorkspaceHeader } from "@vrooli/react-component-library/WorkspaceHeader/1";
+import { useTranslation } from "react-i18next";
 import type { DesktopReadiness, DesktopSession, ReadinessState } from "@vrooli/proto-types/device-control/v1/desktop/desktop_pb";
 
 import type { RemoteSurfaceState } from "./remoteSurface";
@@ -7,44 +8,6 @@ import { workspaceSurfacePresentationAttributes, type WorkspaceSurfaceOwner, typ
 
 /** One operator-visible state vocabulary for file, browser and device panes. */
 export type WorkspacePaneState = WorkspaceSurfacePaneState;
-
-const stateLabels: Record<WorkspacePaneState, string> = {
-  loading: "Loading",
-  ready: "Ready",
-  observe: "Observe",
-  controlling: "Controlling",
-  "permission-blocked": "Blocked",
-  offline: "Offline",
-  revoked: "Revoked",
-  choosing: "Choose target",
-  unsupported: "Unsupported",
-  reconnecting: "Reconnecting",
-  failed: "Failed",
-  closed: "Closed",
-};
-
-const stateAnnouncements: Record<WorkspacePaneState, string> = {
-  loading: "Surface is loading or connecting. Content will appear when ready.",
-  ready: "Surface is ready.",
-  observe: "Observe mode. Changes are not being sent to the remote surface.",
-  controlling: "Control is active for this surface.",
-  "permission-blocked": "Access is blocked by this surface's permission.",
-  offline: "The surface is offline.",
-  revoked: "Access to this surface was revoked. Close and reopen it to check whether access is available.",
-  choosing: "Choose an item to continue. The preview is waiting for a selection.",
-  unsupported: "This preview format is not supported.",
-  reconnecting: "The connection was lost. Reconnect is available if the owner is still online.",
-  failed: "The surface connection failed. Review the message and retry if available.",
-  closed: "Surface is closed.",
-};
-
-export function workspacePaneStateLabel(state: WorkspacePaneState): string {
-  return stateLabels[state];
-}
-
-export function workspacePaneAnnouncement(state: WorkspacePaneState): string {
-  return stateAnnouncements[state];
-}
 
 export function projectRemoteSurfaceState(state: RemoteSurfaceState, authorized = true): WorkspacePaneState {
   if (!authorized || state === "blocked") return "permission-blocked";
@@ -127,18 +90,18 @@ export function workspaceSurfaceTouchAction(controller: boolean): "none" | "auto
 }
 
 const paneStateTone: Record<WorkspacePaneState, string> = {
-  loading: "bg-amber-400 motion-safe:animate-pulse",
-  ready: "bg-emerald-400",
-  observe: "bg-sky-400",
-  controlling: "bg-emerald-400",
-  "permission-blocked": "bg-amber-400",
-  choosing: "bg-cyan-400",
-  offline: "bg-red-400",
-  revoked: "bg-red-400",
-  reconnecting: "bg-amber-400 motion-safe:animate-pulse",
-  failed: "bg-red-400",
-  closed: "bg-slate-400",
-  unsupported: "bg-slate-400",
+  loading: "bg-wc-warning motion-safe:animate-pulse",
+  ready: "bg-wc-success",
+  observe: "bg-wc-accent",
+  controlling: "bg-wc-success",
+  "permission-blocked": "bg-wc-warning",
+  choosing: "bg-wc-accent",
+  offline: "bg-wc-error-detail",
+  revoked: "bg-wc-error-detail",
+  reconnecting: "bg-wc-warning motion-safe:animate-pulse",
+  failed: "bg-wc-error-detail",
+  closed: "bg-wc-text-muted",
+  unsupported: "bg-wc-text-muted",
 };
 
 /**
@@ -148,10 +111,14 @@ const paneStateTone: Record<WorkspacePaneState, string> = {
  * reader, and the state is announced only when it changes.
  */
 export function WorkspacePaneStateStatus({ state, label }: { state: WorkspacePaneState; label: string }) {
-  return <span data-testid="workspace-pane-state" data-pane-state={state} className="inline-flex h-6 w-3 shrink-0 items-center justify-center" title={`${label}: ${workspacePaneStateLabel(state)}`} aria-label={`${label}: ${workspacePaneStateLabel(state)}`}>
+  const { t: translateRaw } = useTranslation();
+  const t = translateRaw as (key: string) => string;
+  const stateLabel = t(`workspaceSurface.state.${state}`);
+  const announcement = t(`workspaceSurface.announcement.${state}`);
+  return <span data-testid="workspace-pane-state" data-pane-state={state} className="inline-flex h-6 w-3 shrink-0 items-center justify-center" title={`${label}: ${stateLabel}`} aria-label={`${label}: ${stateLabel}`}>
     <span aria-hidden="true" className={`h-2 w-2 rounded-full ${paneStateTone[state]}`} />
-    <span className="sr-only">{workspacePaneStateLabel(state)}</span>
-    <span className="sr-only" role="status" aria-live="polite">{label}: {workspacePaneAnnouncement(state)}</span>
+    <span className="sr-only">{stateLabel}</span>
+    <span className="sr-only" role="status" aria-live="polite">{label}: {announcement}</span>
   </span>;
 }
 
@@ -205,14 +172,16 @@ export function WorkspaceSurfacePane({ label, title, state, summary, stats, stat
   children: ReactNode;
   className?: string;
 }) {
+  const { t: translateRaw } = useTranslation();
+  const t = translateRaw as (key: string) => string;
   const contractAttributes = workspaceSurfacePresentationAttributes(owner, state, false, canControl);
   return <section {...contractAttributes} aria-label={label} data-testid="workspace-surface-pane" data-state={state} data-surface-focused={state === "failed" || state === "revoked" || state === "closed" ? "false" : undefined} tabIndex={-1} onFocusCapture={(event) => { event.currentTarget.dataset.surfaceFocused = "true"; onFocusChange?.(true); }} onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) { event.currentTarget.dataset.surfaceFocused = "false"; onFocusChange?.(false); } }} className={[compact ? "flex w-full min-w-0 flex-col gap-2" : "flex min-h-64 min-w-0 w-full flex-col gap-3 rounded-lg border border-app-border bg-app-surface p-3", className].filter(Boolean).join(" ")}>
-    {showHeader && (compact ? <div className="flex min-w-0 items-center justify-between gap-2 px-1"><h2 className="text-sm font-semibold">{title}</h2><span className="flex items-center gap-1 text-xs text-app-muted"><WorkspacePaneStateStatus state={state} label={title} />{workspacePaneStateLabel(state)}</span></div> : <WorkspaceHeader as="div" title={title} primaryAction={<WorkspacePaneStateStatus state={state} label={title} />} />)}
+    {showHeader && (compact ? <div className="flex min-w-0 items-center justify-between gap-2 px-1"><h2 className="text-sm font-semibold">{title}</h2><span className="flex items-center gap-1 text-xs text-app-muted"><WorkspacePaneStateStatus state={state} label={title} />{t(`workspaceSurface.state.${state}`)}</span></div> : <WorkspaceHeader as="div" title={title} primaryAction={<WorkspacePaneStateStatus state={state} label={title} />} />)}
     {summary && <p className="min-w-0 break-words text-sm leading-relaxed text-app-muted">{summary}</p>}
-    {!compact && stats && <p aria-label={statsLabel ?? `${title} transport statistics`} data-testid="workspace-pane-telemetry" className="min-w-0 break-words border-y border-app-border py-1 text-xs text-app-muted">{stats}</p>}
+    {!compact && stats && <p aria-label={statsLabel ?? `${title} ${t("workspaceSurface.transportStatistics")}`} data-testid="workspace-pane-telemetry" className="min-w-0 break-words border-y border-app-border py-1 text-xs text-app-muted">{stats}</p>}
     {children}
     {compact && stats && <details className="px-1 text-xs text-app-muted">
-      <summary className="min-h-9 cursor-pointer leading-9">Connection details</summary>
+      <summary className="min-h-9 cursor-pointer leading-9">{t("workspaceSurface.connectionDetails")}</summary>
       <p aria-label={statsLabel} data-testid="workspace-pane-telemetry">{stats}</p>
     </details>}
   </section>;

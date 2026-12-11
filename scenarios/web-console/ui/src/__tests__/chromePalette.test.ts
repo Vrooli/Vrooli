@@ -69,7 +69,7 @@ describe("deriveChromePalette", () => {
       expectContrast(triple(token(palette, "--wc-text-primary")), base, 4.5);
       expectContrast(triple(token(palette, "--wc-text-secondary")), base, 4.5);
       expectContrast(triple(token(palette, "--wc-text-muted")), raised, 3);
-      expectContrast(triple(token(palette, "--wc-text-faint")), input, 3);
+      expectContrast(triple(token(palette, "--wc-text-faint")), input, 4.5);
       expectContrast(triple(token(palette, "--wc-accent")), raised, 3);
       expectContrast(triple(token(palette, "--wc-accent-fg")), triple(token(palette, "--wc-accent")), 4.5);
     }

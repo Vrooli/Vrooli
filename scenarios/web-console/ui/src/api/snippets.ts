@@ -1,7 +1,7 @@
 // Snippets domain: typed Connect-RPC client and snake-case UI DTOs for
 // sender-owned reusable message text.
 
-import { Code, ConnectError, createClient } from "@connectrpc/connect";
+import { createClient } from "@connectrpc/connect";
 import { SnippetsService } from "@vrooli/proto-types/web-console/v1/snippets/snippets_pb";
 
 import { transport } from "./client";
@@ -78,17 +78,9 @@ export async function touchSnippet(id: string): Promise<SnippetDTO> {
 }
 
 export async function promoteSnippet(id: string): Promise<string> {
-  try {
-    const response = await snippetsClient.promoteSnippet({ id });
-    if (!response.identifier) {
-      throw new Error("snippets.promoteSnippet: missing skill identifier in response");
-    }
-    return response.identifier;
-  } catch (error) {
-    const connectError = ConnectError.from(error);
-    if (connectError.code === Code.Unavailable) {
-      throw new Error("prompt-manager is not available on this host");
-    }
-    throw new Error(connectError.rawMessage || connectError.message);
+  const response = await snippetsClient.promoteSnippet({ id });
+  if (!response.identifier) {
+    throw new Error("snippets.promoteSnippet: missing skill identifier in response");
   }
+  return response.identifier;
 }

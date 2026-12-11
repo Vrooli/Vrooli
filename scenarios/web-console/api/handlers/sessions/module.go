@@ -8,6 +8,7 @@ import (
 	"log"
 	"time"
 
+	"connectrpc.com/connect"
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/connectx"
 
@@ -15,6 +16,7 @@ import (
 	sessionsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/web-console/v1/sessions/sessions_v1connect"
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/web-console/v1/shared"
 
+	"web-console/internal/errorcontract"
 	"web-console/internal/module"
 )
 
@@ -347,10 +349,11 @@ func Module(svc Service, logger *log.Logger, delegationMinter DelegationMinter) 
 			adapter.DelegationMinter = delegationMinter
 		}
 	}
-	connectPath, connectHandler := sessionsconnect.NewSessionsServiceHandler(NewConnectHandler(Deps{
+	handler := NewConnectHandler(Deps{
 		Service: svc,
 		Logger:  logger,
-	}))
+	})
+	connectPath, connectHandler := sessionsconnect.NewSessionsServiceHandler(handler, connect.WithInterceptors(errorcontract.ConnectFailureInterceptor(logger), handler.failureInterceptor()))
 	return module.Module{
 		Name: "sessions",
 		Mount: func(r *mux.Router) {

@@ -1,10 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useTranslation } from "react-i18next";
 import { ArrowLeft, House, Loader2, Smartphone, Tv } from "lucide-react";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { IconButton } from "@vrooli/react-component-library/IconButton";
 import { mapSurfacePoint, type SurfaceBounds, type SurfaceSize } from "./remoteSurface";
 import { deviceScreenBlocked, type DeviceControllerAction, type DeviceTarget } from "./workspaceTargetAPI";
 import { FloatingTVRemote } from "./FloatingTVRemote";
+import { strings } from "../../consts/strings";
+import { createFailureSequenceReporter } from "../../lib/errors";
 
 interface DeviceFramePoint extends SurfaceSize {
   x: number;
@@ -61,10 +64,13 @@ interface NativeDeviceWorkspacePaneProps {
 export function NativeDeviceWorkspacePane({
   canvasRef, target, size, viewport = size, controller, busy, frameError, error, onRelease, onActivateSurface, onActivateTVKey, onRetry, onPrepare, onInput,
 }: NativeDeviceWorkspacePaneProps) {
+  const { t: translateRaw } = useTranslation();
+  const t = translateRaw as (key: string) => string;
   const down = useRef<DeviceGesture>();
   const sending = useRef(false);
   const queued = useRef<{ send: () => void; at: number }>();
   const inputGeneration = useRef(0);
+  const inputFailureReporter = useRef(createFailureSequenceReporter("device.input.send"));
   const [inputError, setInputError] = useState("");
   const connected = target.availability === "ready";
   const tv = target.device_class === "tv";
@@ -83,19 +89,19 @@ export function NativeDeviceWorkspacePane({
   const canActivateRemote = canUseRemote && target.driver === "idle" && Boolean(onActivateTVKey);
   const canActivate = canInteract && !controller && target.driver === "idle" && Boolean(onActivateSurface);
   const recoveringEmulator = connected && target.kind === "emulator" && (blocked || screenUnavailable) && target.driver === "idle";
-  const status = offlineEmulator ? "Emulator offline. Start its profile to resume Live." :
-    !connected ? (target.connection_issue === "authorization_required"
-    ? "Approve the debugging prompt on Android, then check again."
-    : "Device offline. Reconnect it to Device Control to resume.") :
-    target.screen_state === "off" ? tv ? "TV connected. In standby." :
-      prepare ? "Device connected. Screen is off." : "Device connected. Wake its screen to continue." :
-    target.lock_state === "locked" ? prepare ? "Android is locked." : "Android is locked. Unlock the device to resume Live." :
-    screenUnavailable ? "Live screen unavailable." : size ? undefined : "Opening the live device screen…";
-  const recoveryLabel = prepare ? busy ? "Preparing device…" :
-    target.screen_state === "off" ? target.lock_state === "locked" ? "Wake and unlock" : tv ? "Wake TV" : "Wake device" : "Unlock device" :
-    offlineEmulator ? "Start an emulator" : recoveringEmulator ? blocked ? "Wake emulator" : "Reconnect emulator" :
-    !connected && !target.connection_issue ? "Reconnect device" :
-    screenUnavailable && !blocked ? "Retry live view" : "Check device";
+  const statusKey = offlineEmulator ? "emulatorOffline" : !connected ? (target.connection_issue === "authorization_required"
+    ? "approveDebugging" : "deviceOffline") :
+    target.screen_state === "off" ? tv ? "tvStandby" : prepare ? "deviceScreenOff" : "wakeDeviceToContinue" :
+    target.lock_state === "locked" ? prepare ? "androidLocked" : "unlockToResume" :
+    screenUnavailable ? "liveUnavailable" : size ? undefined : "openingLive";
+  const status = statusKey ? t(`nativeDeviceWorkspace.status.${statusKey}`) : undefined;
+  const recoveryKey = prepare ? busy ? "preparingDevice" :
+    target.screen_state === "off" ? target.lock_state === "locked" ? "wakeUnlock" : tv ? "wakeTV" : "wakeDevice" : "unlockDevice" :
+    offlineEmulator ? "startEmulator" : recoveringEmulator ? blocked ? "wakeEmulator" : "reconnectEmulator" :
+    !connected && !target.connection_issue ? "reconnectDevice" :
+    screenUnavailable && !blocked ? "retryLiveView" : "checkDevice";
+  const recoveryLabel = t(`nativeDeviceWorkspace.action.${recoveryKey}`);
+  useEffect(() => { inputFailureReporter.current.reset(); }, [target.id]);
   useLayoutEffect(() => {
     down.current = undefined;
     return () => {
@@ -113,10 +119,12 @@ export function NativeDeviceWorkspacePane({
     setInputError("");
     try {
       await onInput(input);
+      inputFailureReporter.current.reset();
     } catch (failure) {
       if (generation === inputGeneration.current) {
+        inputFailureReporter.current.report(failure, { target_id: target.id });
         queued.current = undefined;
-        setInputError(failure instanceof Error ? failure.message : "The device rejected the input.");
+        setInputError(failure instanceof Error ? failure.message : t(strings.nativeDeviceWorkspace.inputRejected));
       }
     } finally {
       sending.current = false;
@@ -126,7 +134,7 @@ export function NativeDeviceWorkspacePane({
     if (next && performance.now() - next.at <= maxQueuedInputAgeMs) next.send();
   };
 
-  const sendInput = (input: DeviceInput) => {
+  const queueDeviceInput = (input: DeviceInput) => {
     if (!sending.current) void dispatchInput(input);
     // Preserve a quick follow-up gesture without replaying a backlog of old taps.
     else queued.current ??= { send: () => { void dispatchInput(input); }, at: performance.now() };
@@ -136,17 +144,17 @@ export function NativeDeviceWorkspacePane({
     if (canSendRemote) {
       if (physical) {
         if (!sending.current) void dispatchInput({ kind });
-      } else sendInput({ kind });
+      } else queueDeviceInput({ kind });
     } else if (canActivateRemote) onActivateTVKey?.({ kind });
   };
 
   return (
-    <section aria-label="Live device" className="flex h-full min-h-0 flex-col">
+    <section aria-label={t(strings.nativeDeviceWorkspace.liveDevice)} className="flex h-full min-h-0 flex-col">
       {controller && onRelease && <div className="flex shrink-0 justify-end px-2 py-1">
-        <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={onRelease}>Release control</Button>
+        <Button type="button" variant="secondary" size="sm" disabled={busy} onClick={onRelease}>{t(strings.nativeDeviceWorkspace.releaseControl)}</Button>
       </div>}
       <div data-preview-status={status ? true : undefined} className={`wc-device-screen relative grid min-h-0 flex-1 place-items-center overflow-hidden [container-type:size] ${status ? "bg-wc-surface-base" : "bg-black"}`}>
-        <canvas ref={canvasRef} aria-label="Live device frame" hidden={Boolean(status)}
+        <canvas ref={canvasRef} aria-label={t(strings.nativeDeviceWorkspace.liveFrame)} hidden={Boolean(status)}
           role={canActivate ? "button" : undefined} tabIndex={canActivate ? 0 : undefined}
           className={`block h-auto w-full object-contain focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-wc-accent ${canActivate ? "cursor-pointer" : ""}`}
           style={{
@@ -194,7 +202,7 @@ export function NativeDeviceWorkspacePane({
               if (!mapSurfacePoint(event.clientX, event.clientY, bounds, size, viewport)) return;
               const tap = { kind: "tap", ...start.point } as const;
               if (canActivate) onActivateSurface?.(tap, viewport);
-              else sendInput(tap);
+              else queueDeviceInput(tap);
               return;
             }
             const end = mapSurfacePoint(event.clientX, event.clientY, bounds, size, viewport, true);
@@ -202,7 +210,7 @@ export function NativeDeviceWorkspacePane({
             const duration = Math.max(100, Math.min(1_000, Math.round(event.timeStamp - start.at)));
             const swipe = { kind: "swipe", ...start.point, end_x: end.x, end_y: end.y, duration_ms: duration } as const;
             if (canActivate) onActivateSurface?.(swipe, viewport);
-            else sendInput(swipe);
+            else queueDeviceInput(swipe);
           }} />
         {status && <div className="wc-device-screen-status flex flex-col items-center justify-center gap-3 px-4 py-3 text-center">
           <span className="wc-device-status-icon grid size-9 place-items-center rounded-lg bg-wc-accent/10 text-wc-accent">
@@ -219,11 +227,11 @@ export function NativeDeviceWorkspacePane({
         {remote && <FloatingTVRemote key={remote.id} targetKey={target.id} profile={remote}
           available={canSendRemote || canActivateRemote} onAction={sendTVKey} />}
       </div>
-      {!tv && !remote && !status && <nav aria-label="Android navigation" className="flex shrink-0 justify-center gap-1 border-t border-wc-default bg-wc-surface-raised">
-        <IconButton type="button" size="sm" disabled={!canInput} title="Android Back" aria-label="Android Back"
-          onClick={() => sendInput({ kind: "back" })}><ArrowLeft aria-hidden="true" /></IconButton>
-        <IconButton type="button" size="sm" disabled={!canInput} title="Android Home" aria-label="Android Home"
-          onClick={() => sendInput({ kind: "home" })}><House aria-hidden="true" /></IconButton>
+      {!tv && !remote && !status && <nav aria-label={t(strings.nativeDeviceWorkspace.navigation)} className="flex shrink-0 justify-center gap-1 border-t border-wc-default bg-wc-surface-raised">
+        <IconButton type="button" size="sm" disabled={!canInput} title={t(strings.nativeDeviceWorkspace.back)} aria-label={t(strings.nativeDeviceWorkspace.back)}
+          onClick={() => queueDeviceInput({ kind: "back" })}><ArrowLeft aria-hidden="true" /></IconButton>
+        <IconButton type="button" size="sm" disabled={!canInput} title={t(strings.nativeDeviceWorkspace.home)} aria-label={t(strings.nativeDeviceWorkspace.home)}
+          onClick={() => queueDeviceInput({ kind: "home" })}><House aria-hidden="true" /></IconButton>
       </nav>}
       {(error || inputError) && <p role="alert" className="shrink-0 px-2 py-1 text-sm text-wc-text-primary">{error || inputError}</p>}
     </section>

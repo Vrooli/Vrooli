@@ -1,3 +1,4 @@
+import { strings } from "../consts/strings";
 import { renderWithProviders as render } from "../test-utils";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -211,8 +212,8 @@ describe("ArchiveDrawer", () => {
     expect(reader).toHaveAttribute("data-session", "wc-archive-cursor-workspace-123");
     expect(reader).toHaveAttribute("data-read-only", "true");
     expect(screen.getByTestId("native-archive-heading")).toHaveTextContent("Cursor · Native archive");
-    expect(screen.getAllByText(/Indexed ·/).length).toBeGreaterThan(0);
-    expect(screen.queryByText(/Message ·/)).toBeNull();
+    expect(screen.getAllByText((text) => text.startsWith(`${strings.archiveDrawer.indexedKind} ·`)).length).toBeGreaterThan(0);
+    expect(screen.queryByText((text) => text.startsWith(`${strings.archiveDrawer.messageKind} ·`))).toBeNull();
     expect(screen.queryByText(/messageCount/)).toBeNull();
     expect(screen.queryByRole("button", { name: "archiveDrawer.receipt" })).toBeNull();
     expect(mocks.getContinuityReceipt).not.toHaveBeenCalled();
@@ -230,7 +231,7 @@ describe("ArchiveDrawer", () => {
     fireEvent.click(await screen.findByTestId("archive-hit-qwen-event"));
 
     expect(await screen.findByTestId("native-archive-heading")).toHaveTextContent("Qwen Code · Native archive");
-    expect(screen.getAllByText(/Message ·/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText((text) => text.startsWith(`${strings.archiveDrawer.messageKind} ·`)).length).toBeGreaterThan(0);
   });
 
   it("runs optional semantic search, keeps local results, and previews Agent Manager provenance", async () => {
@@ -259,7 +260,7 @@ describe("ArchiveDrawer", () => {
     fireEvent.change(screen.getByTestId("archive-node-id"), { target: { value: "node-lab" } });
     const hit = await screen.findByTestId("archive-remote-hit-node-node-event-1");
     expect(mocks.searchNodeArchive).toHaveBeenCalledWith("node-lab", "node-only", { agentType: undefined, role: undefined }, 100);
-    expect(hit).toHaveTextContent("Message ·");
+    expect(hit).toHaveTextContent(`${strings.archiveDrawer.messageKind} ·`);
     fireEvent.click(hit);
     expect(await screen.findByTestId("archive-remote-preview")).toHaveAttribute("data-node-id", "node-lab");
     expect(screen.getByTestId("archive-remote-preview")).toHaveTextContent("node-only phrase");

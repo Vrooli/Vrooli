@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Check, KeyRound, ShieldCheck } from "lucide-react";
 import { Alert } from "@vrooli/react-component-library/Alert/1";
 import { BoundedMeter } from "@vrooli/react-component-library/BoundedMeter/1";
@@ -10,7 +11,6 @@ import { PasswordInput } from "@vrooli/react-component-library/PasswordInput/2";
 import { MonetizationAccountPanel, type PlanTier } from "@vrooli/react-component-library/MonetizationAccount/2";
 import BusinessAccountUsageCard from "./BusinessAccountUsageCard";
 import {
-  deleteSubscriptionSession,
   getSubscriptionSession,
   getSubscriptionSummary,
   provisionOpenRouterKey,
@@ -21,6 +21,8 @@ import {
 } from "../../api/monetization";
 import { useAuthStore } from "../../stores/authStore";
 import { LANDING_PAGE_URL } from "../../shared/upgradeDestination";
+import { errorReference, logActionFailure, type ErrorInfo } from "../../lib/errors";
+import { clearBusinessAccountData, invalidateBusinessAccountData } from "../../hooks/useBusinessAccountData";
 
 interface CreditSnapshot { balance: number | null; limit: number | null; }
 
@@ -60,7 +62,14 @@ function openAccountPage(path: string) {
   window.open(destination, "_blank", "noopener,noreferrer");
 }
 
+function accountErrorMessage(operation: string, error: unknown, fallback: string): string {
+  const info = logActionFailure(operation, error);
+  const reference = errorReference(info);
+  return `${info.message || fallback}${reference ? ` (${reference})` : ""}`;
+}
+
 export default function AccountSection() {
+  const queryClient = useQueryClient();
   const [status, setStatus] = useState({ configured: false });
   const [summary, setSummary] = useState<SubscriptionSummary>({ configured: false });
   const [token, setToken] = useState("");
@@ -81,7 +90,8 @@ export default function AccountSection() {
     try {
       const [session, account] = await Promise.all([getSubscriptionSession(), getSubscriptionSummary()]);
       setStatus(session); setSummary(account); setMessage(""); setAccountError("");
-    } catch {
+    } catch (error) {
+      logActionFailure("account.refresh", error);
       setAccountError("Account status is temporarily unavailable. Your local workspace remains available.");
     } finally { setBusy(null); }
   };
@@ -95,17 +105,24 @@ export default function AccountSection() {
     setBusy("sign-in"); setAccountError("");
     try {
       if (token.trim()) {
-        await provisionSubscriptionSession(token.trim()); setToken(""); await refresh(); setMessage("Subscription connected securely on this machine.");
-      } else { await auth.signIn(); if (auth.error) setAccountError(auth.error); }
-    } catch (error) { setAccountError(error instanceof Error ? error.message : "Sign-in failed. Please try again."); }
+        await provisionSubscriptionSession(token.trim());
+        await invalidateBusinessAccountData(queryClient);
+        setToken(""); await refresh(); setMessage("Subscription connected securely on this machine.");
+      } else {
+        await auth.signIn();
+      }
+    } catch (error) { setAccountError(accountErrorMessage("account.sign_in", error, "Sign-in failed. Please try again.")); }
     finally { setBusy(null); }
   };
 
   const signOut = async () => {
     setBusy("sign-out"); setAccountError("");
     try {
-      await auth.signOut(); await deleteSubscriptionSession(); setStatus({ configured: false }); setSummary({ configured: false }); setMessage("Signed out. Local terminal use remains available.");
-    } catch (error) { setAccountError(error instanceof Error ? error.message : "Sign-out failed. Please try again."); }
+      const error = await auth.signOut();
+      clearBusinessAccountData(queryClient);
+      if (error) return;
+      setStatus({ configured: false }); setSummary({ configured: false }); setMessage("Signed out. Local terminal use remains available.");
+    } catch (error) { setAccountError(accountErrorMessage("account.sign_out", error, "Sign-out failed. Please try again.")); }
     finally { setBusy(null); }
   };
 
@@ -113,21 +130,21 @@ export default function AccountSection() {
     if (!key.trim()) return;
     setBusy("key-save");
     try { await provisionOpenRouterKey(key.trim()); setKey(""); setMessage("OpenRouter key saved securely. The secret is never returned to this browser."); }
-    catch (error) { setMessage(error instanceof Error ? error.message : "Could not save the OpenRouter key."); }
+    catch (error) { setMessage(accountErrorMessage("account.openrouter_key.save", error, "Could not save the OpenRouter key.")); }
     finally { setBusy(null); }
   };
 
   const removeKey = async () => {
     setBusy("key-remove");
     try { await removeOpenRouterKey(); setMessage("OpenRouter key removed. The next available source will be used."); }
-    catch (error) { setMessage(error instanceof Error ? error.message : "Could not remove the OpenRouter key."); }
+    catch (error) { setMessage(accountErrorMessage("account.openrouter_key.remove", error, "Could not remove the OpenRouter key.")); }
     finally { setBusy(null); }
   };
 
   const testKey = async () => {
     setBusy("key-test");
     try { const result = await testOpenRouterKey(); setKeyCheck(`${result.valid ? "Verified" : "Rejected"} · checked ${new Date(result.checked_at).toLocaleString()}`); }
-    catch (error) { setKeyCheck(error instanceof Error ? error.message : "Key verification failed"); }
+    catch (error) { setKeyCheck(accountErrorMessage("account.openrouter_key.test", error, "Key verification failed")); }
     finally { setBusy(null); }
   };
 
@@ -147,9 +164,14 @@ export default function AccountSection() {
       onSignIn={() => void signIn()}
       onSignOut={() => void signOut()}
       onRefresh={() => void refresh()}
-      onManageAccount={() => openAccountPage("/account")}
-      onComparePlans={() => openAccountPage("/pricing")}
+      onManageAccount={() => { openAccountPage("/account"); }}
+      onComparePlans={() => { openAccountPage("/pricing"); }}
     >
+      {auth.error && (
+        <div role="alert" data-testid="account-auth-error">
+          <Alert tone="danger" title="Account authentication issue" description={formatAuthError(auth.error)} />
+        </div>
+      )}
       {credits.balance !== null && credits.limit !== null && credits.limit > 0 && <BoundedMeter label="AI credits" value={credits.balance} min={0} max={credits.limit} valueText={`${formatNumber(credits.balance)} remaining`} description="Credits are used only when Vrooli provides the inference service. Local Ollama and your own key stay outside this balance." tone={credits.balance / credits.limit < 0.1 ? "warning" : "success"} testId="account-credits-meter" />}
       <BusinessAccountUsageCard enabled={configured} />
 
@@ -180,4 +202,9 @@ export default function AccountSection() {
       {message && <div role="status"><Alert tone="info" title="Account update" description={message} /></div>}
     </MonetizationAccountPanel>
   );
+}
+
+function formatAuthError(error: ErrorInfo): string {
+  const reference = errorReference(error);
+  return `${error.message}${reference ? ` (${reference})` : ""}`;
 }

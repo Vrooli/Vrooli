@@ -4,10 +4,12 @@ import { Check, ChevronDown, Clock, GripVertical, Pencil, Play, Plus, Trash2 } f
 import { useTranslation } from "react-i18next";
 import { useEscapeKey } from "@vrooli/react-component-library/useEscapeKey/1";
 
-import { listGroupTemplates, type GroupTemplateDTO, type StartMode, type TemplateRoleDTO } from "../../api/grouptemplates";
+import type { GroupTemplateDTO, StartMode, TemplateRoleDTO } from "../../api/grouptemplates";
 import { strings } from "../../consts/strings";
 import { cn } from "../../lib/classnames";
+import { useGroupTemplates } from "../../hooks/useGroupTemplates";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
+import ErrorBanner from "../ErrorBanner";
 import { LaunchFooter } from "./LaunchFooter";
 
 // [REQ:P0-014g] Group Templates
@@ -191,7 +193,7 @@ export default function GroupModePanel({
   onEditTemplates,
 }: GroupModePanelProps) {
   const { t } = useTranslation();
-  const [templates, setTemplates] = useState<GroupTemplateDTO[]>([]);
+  const { templates, status, failure, refresh } = useGroupTemplates(open);
   const [templateId, setTemplateId] = useState<string>("");
   const [name, setName] = useState("");
   const [roles, setRoles] = useState<TemplateRoleDTO[]>([]);
@@ -202,27 +204,14 @@ export default function GroupModePanel({
   const restoredRef = useRef(false);
 
   useEffect(() => {
-    if (!open) return;
-    let cancelled = false;
-    listGroupTemplates()
-      .then((next) => {
-        if (cancelled) return;
-        setTemplates(next);
-        // Offer the template chosen last, but only if it still exists — a
-        // deleted template must not preselect a name that resolves to
-        // nothing. Whichever the operator picks next replaces it.
-        if (restoredRef.current) return;
-        restoredRef.current = true;
-        if (lastGroupTemplateId && next.some((tpl) => tpl.id === lastGroupTemplateId)) {
-          setTemplateId(lastGroupTemplateId);
-        }
-      })
-      .catch((error: unknown) => { console.error("Failed to load group templates:", error); });
-    return () => { cancelled = true; };
-    // lastGroupTemplateId is read once per open, deliberately: this effect
-    // restores a preference, it does not track it.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+    if (!open || status !== "ready" || restoredRef.current) return;
+    // Offer the template chosen last, but only if it still exists — a deleted
+    // template must not preselect a name that resolves to nothing.
+    restoredRef.current = true;
+    if (lastGroupTemplateId && templates.some((tpl) => tpl.id === lastGroupTemplateId)) {
+      setTemplateId(lastGroupTemplateId);
+    }
+  }, [lastGroupTemplateId, open, status, templates]);
 
   const chooseTemplate = (id: string) => {
     setTemplateId(id);
@@ -268,6 +257,18 @@ export default function GroupModePanel({
 
   return (
     <div className="space-y-4">
+      {failure && (
+        <div className="space-y-2">
+          <ErrorBanner error={failure} />
+          <button
+            type="button"
+            onClick={() => { void refresh(); }}
+            className="min-h-10 rounded-lg border border-wc-default px-3 text-sm text-wc-text-secondary hover:bg-wc-surface-input"
+          >
+            {t(strings.app.connectionBanner.retry)}
+          </button>
+        </div>
+      )}
       <TemplatePicker templates={templates} templateId={templateId} onSelect={chooseTemplate} />
 
       {/* The name is the one thing an operator must type, so it gets the

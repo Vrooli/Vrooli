@@ -1,9 +1,11 @@
 import { renderWithProviders as render } from "../../test-utils";
 import { beforeEach, describe, expect, it } from "vitest";
-import { screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import { ComposerStateChip } from "./ComposerStateChip";
 import { strings } from "../../consts/strings";
 import { useSessionActivityStore } from "../../stores/useSessionActivityStore";
+import { useConversationStore } from "../../stores/useConversationStore";
+import { UNKNOWN_CAPTURE } from "../../api/messageCapture";
 import type { SessionActivityView } from "../../api/sessionActivity";
 
 function activity(overrides: Partial<SessionActivityView>): SessionActivityView {
@@ -13,17 +15,26 @@ function activity(overrides: Partial<SessionActivityView>): SessionActivityView 
 describe("ComposerStateChip", () => {
   beforeEach(() => {
     useSessionActivityStore.setState({ activities: {} });
+    useConversationStore.setState({ sessions: {} });
   });
 
   it.each([
-    ["idle", strings.composerState.idle],
-    ["working", strings.composerState.working],
-    ["waiting", strings.composerState.waiting],
-  ] as const)("[REQ:P0-017f] names the %s state", (state, label) => {
-    useSessionActivityStore.setState({ activities: { s1: activity({ state }) } });
+    ["idle", 0, "idle", strings.sessionAttention.idle],
+    ["idle", 1, "done", strings.sessionAttention.done],
+    ["working", 0, "working", strings.sessionAttention.working],
+    ["waiting", 0, "needs-you", strings.sessionAttention.needsYou],
+    ["unknown", 0, "unknown", strings.sessionAttention.unknown],
+  ] as const)("[REQ:P0-017f] names %s with %i unread as %s", (activityState, unreadCount, expected, label) => {
+    useSessionActivityStore.setState({ activities: { s1: activity({ state: activityState }) } });
+    if (unreadCount > 0) {
+      useConversationStore.setState({ sessions: { s1: {
+        events: [], cursor: { lastSeenSequence: 0, lastListenedSequence: 0 }, hydrated: true,
+        capture: UNKNOWN_CAPTURE, status: "loaded", unreadCount,
+      } } });
+    }
     render(<ComposerStateChip sessionId="s1" />);
     const chip = screen.getByTestId("composer-state-chip");
-    expect(chip).toHaveAttribute("data-state", state);
+    expect(chip).toHaveAttribute("data-state", expected);
     expect(chip).toHaveTextContent(label);
   });
 
@@ -31,10 +42,12 @@ describe("ComposerStateChip", () => {
     const { rerender } = render(<ComposerStateChip sessionId="s1" />);
     expect(screen.getByTestId("composer-state-chip")).toHaveAttribute("data-state", "unknown");
 
-    useSessionActivityStore.setState({ activities: { s1: activity({ state: "working", confidence: 0.4 }) } });
+    act(() => {
+      useSessionActivityStore.setState({ activities: { s1: activity({ state: "working", confidence: 0.4 }) } });
+    });
     rerender(<ComposerStateChip sessionId="s1" />);
     expect(screen.getByTestId("composer-state-chip")).toHaveAttribute("data-state", "unknown");
-    expect(screen.getByTestId("composer-state-chip")).toHaveTextContent(strings.composerState.unknown);
+    expect(screen.getByTestId("composer-state-chip")).toHaveTextContent(strings.sessionAttention.unknown);
   });
 
   it("[REQ:P0-017f] renders nothing without a session", () => {

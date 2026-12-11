@@ -12,6 +12,11 @@ import { decodeActivityProto, type SessionActivityView } from "./sessionActivity
 // shapes the UI components and stores expect.
 export const sessionsClient = createClient(SessionsService, transport);
 
+/** Stable key format for one UI create intent; retries must reuse the key. */
+export function newSessionIdempotencyKey(): string {
+  return `ui-session-${globalThis.crypto.randomUUID()}`;
+}
+
 // ---------------------------------------------------------------------------
 // Domain types
 // ---------------------------------------------------------------------------
@@ -553,8 +558,14 @@ export function buildSessionWsUrl(sessionId: string, device?: { id: string; labe
       ? `ws://${apiBase.slice("http://".length)}`
       : apiBase;
   const url = buildWsUrl(`/sessions/${sessionId}/ws`, { baseUrl: wsBase });
-  if (!device) return url;
-  const query = new URLSearchParams({ deviceId: device.id, deviceLabel: device.label });
-  if (device.deviceClass) query.set("deviceClass", device.deviceClass);
+  // Browser WebSocket does not allow custom request headers. Carry the
+  // correlation ID in the URL so the UI proxy can return it on pre-upgrade
+  // failures and forward it as X-Request-ID to the API.
+  const query = new URLSearchParams({ request_id: globalThis.crypto.randomUUID() });
+  if (device) {
+    query.set("deviceId", device.id);
+    query.set("deviceLabel", device.label);
+  }
+  if (device?.deviceClass) query.set("deviceClass", device.deviceClass);
   return `${url}${url.includes("?") ? "&" : "?"}${query}`;
 }

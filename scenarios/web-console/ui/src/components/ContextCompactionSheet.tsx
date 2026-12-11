@@ -6,7 +6,7 @@
  * whether a session may be typed into, and every outcome, including each skip
  * and its reason, is shown here.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { BottomSheet } from "@vrooli/react-component-library/BottomSheet/1";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { useTranslation } from "react-i18next";
@@ -16,6 +16,10 @@ import { useContextCompactionStore } from "../stores/useContextCompactionStore";
 import { useHandoffRequestStore } from "../stores/useHandoffRequestStore";
 import { pinnedStanceError } from "@vrooli/goal-brief";
 import { ContextBudgetSummary } from "./ContextBudgetSummary";
+import ErrorBanner from "./ErrorBanner";
+import { logActionFailure, type ErrorInfo } from "../lib/errors";
+
+interface ActionFailure { error: ErrorInfo; retry: () => void; }
 
 const THRESHOLDS = [0, 150_000, 200_000, 300_000];
 
@@ -48,21 +52,30 @@ function EventRow({ event }: { event: CompactEvent }) {
 function SessionView({ sessionId }: { sessionId: string }) {
   const { t } = useTranslation();
   const [state, setState] = useState<SessionCompaction | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<ActionFailure | null>(null);
   const [busy, setBusy] = useState(false);
   const [stance, setStance] = useState("");
+  const loadFailureLogged = useRef(false);
   const apply = useCallback(async (body: Parameters<typeof setSessionCompaction>[1]) => {
-    setBusy(true); setFailed(false);
-    try { setState(await setSessionCompaction(sessionId, body)); } catch { setFailed(true); } finally { setBusy(false); }
+    setBusy(true); setFailed(null);
+    try { setState(await setSessionCompaction(sessionId, body)); } catch (error) { setFailed({ error: logActionFailure("sessions.compaction.update", error, { session_id: sessionId }), retry: () => { void apply(body); } }); } finally { setBusy(false); }
   }, [sessionId]);
   useEffect(() => {
     let stopped = false;
     let current: AbortController | null = null;
+    loadFailureLogged.current = false;
     const refresh = () => {
       current?.abort();
       const controller = new AbortController();
       current = controller;
-      getSessionCompaction(sessionId, controller.signal).then((next) => { if (!stopped && !controller.signal.aborted) setState(next); }).catch(() => { if (!stopped && !controller.signal.aborted) setFailed(true); });
+      getSessionCompaction(sessionId, controller.signal).then((next) => { if (!stopped && !controller.signal.aborted) { loadFailureLogged.current = false; setState(next); setFailed(null); } }).catch((error: unknown) => {
+        if (stopped || controller.signal.aborted || loadFailureLogged.current) return;
+        loadFailureLogged.current = true;
+        setFailed({
+          error: logActionFailure("sessions.compaction.load", error, { session_id: sessionId }, { retrySafeWhenUnclassified: true }),
+          retry: refresh,
+        });
+      });
     };
     refresh();
     const timer = window.setInterval(refresh, 5000);
@@ -120,7 +133,7 @@ function SessionView({ sessionId }: { sessionId: string }) {
           ? <ul className="m-0 list-none space-y-2 p-0">{[...state.history].reverse().map((event) => <EventRow key={`${event.at}-${event.trigger}`} event={event} />)}</ul>
           : <p className="text-sm text-wc-text-muted">{t(strings.contextCompaction.noHistory)}</p>}
       </section>
-      {failed ? <p role="alert" data-testid="compaction-error" className="text-sm text-wc-error-text">{t(strings.contextCompaction.error)}</p> : null}
+      {failed ? <div data-testid="compaction-error"><ErrorBanner error={failed.error} onDismiss={() => { setFailed(null); }} onRetry={failed.error.retry ? failed.retry : undefined} /></div> : null}
     </div>
   );
 }
@@ -130,7 +143,7 @@ function AllView() {
   const [candidates, setCandidates] = useState<CompactCandidate[] | null>(null);
   const [selected, setSelected] = useState<Record<string, boolean>>({});
   const [results, setResults] = useState<CompactResult[] | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<ActionFailure | null>(null);
   const [busy, setBusy] = useState(false);
   const load = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -138,7 +151,15 @@ function AllView() {
       if (signal?.aborted) return;
       setCandidates(rows);
       setSelected(Object.fromEntries(rows.filter((row) => row.eligible).map((row) => [row.sessionId, true])));
-    } catch { if (!signal?.aborted) setFailed(true); }
+      setFailed(null);
+    } catch (error) {
+      if (!signal?.aborted) {
+        setFailed({
+          error: logActionFailure("sessions.compaction.load", error, {}, { retrySafeWhenUnclassified: true }),
+          retry: () => { void load(); },
+        });
+      }
+    }
   }, []);
   useEffect(() => {
     const abort = new AbortController();
@@ -147,8 +168,8 @@ function AllView() {
   }, [load]);
   const chosen = (candidates ?? []).filter((row) => selected[row.sessionId]).map((row) => row.sessionId);
   const run = async () => {
-    setBusy(true); setFailed(false);
-    try { setResults(await compactIdleSessions(chosen)); } catch { setFailed(true); } finally { setBusy(false); }
+    setBusy(true); setFailed(null);
+    try { setResults(await compactIdleSessions(chosen)); } catch (error) { setFailed({ error: logActionFailure("sessions.compaction.run", error, { session_count: chosen.length }), retry: () => { void run(); } }); } finally { setBusy(false); }
   };
   const label = (id: string) => candidates?.find((row) => row.sessionId === id)?.label ?? id.slice(0, 8);
   return (
@@ -181,7 +202,7 @@ function AllView() {
           <Button type="button" variant="primary" size="md" className="min-h-11 w-full" disabled={busy || chosen.length === 0} data-testid="compaction-run" onClick={() => { void run(); }}>{t(strings.contextCompaction.compactSelected, { count: chosen.length })}</Button>
         </>
       )}
-      {failed ? <p role="alert" data-testid="compaction-error" className="text-sm text-wc-error-text">{t(strings.contextCompaction.error)}</p> : null}
+      {failed ? <div data-testid="compaction-error"><ErrorBanner error={failed.error} onDismiss={() => { setFailed(null); }} onRetry={failed.error.retry ? failed.retry : undefined} /></div> : null}
     </div>
   );
 }

@@ -1,10 +1,10 @@
 import { SpatialNavProvider } from "@vrooli/iframe-bridge/react";
-import { i18n } from "./i18n";
+import { i18n, localeReady } from "./i18n";
 import { LibraryStringsProvider } from "@vrooli/react-component-library/useLocale/1";
 import { BaseStyles } from "@vrooli/react-component-library/BaseStyles/1";
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { installChunkReloadGuard } from "@vrooli/api-base";
 import { initIframeBridgeChild } from "@vrooli/iframe-bridge";
 import { initSpatialNav } from "@vrooli/iframe-bridge/spatial";
@@ -13,13 +13,22 @@ import { FileViewerHost } from "./components/FileViewerHost";
 import { initAppNotifications } from "@vrooli/react-component-library/AppNotificationSettings/1";
 import { registerVoiceTransport } from "./audio-integration";
 import { installTouchHtmlFrameOrigin } from "./lib/touchHtmlFrameOrigin";
-import "./i18n";
 import "./design-tokens.css";
 import "@vrooli/file-viewer/styles.css";
 import "./styles.css";
 import { onProfilerRender } from "./lib/profiler";
+import { initializeActionFailureReporting, logActionFailure, reportFailureMeta } from "./lib/errors";
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  queryCache: new QueryCache({
+    onError: (error, query) => { reportFailureMeta(error, query.meta, "query"); },
+  }),
+  mutationCache: new MutationCache({
+    onError: (error, _variables, _result, mutation) => { reportFailureMeta(error, mutation.meta, "mutation"); },
+  }),
+});
+
+initializeActionFailureReporting();
 
 registerVoiceTransport();
 
@@ -55,22 +64,32 @@ initAppNotifications();
 const rootEl = document.getElementById("root");
 if (!rootEl) throw new Error("Missing #root element in index.html");
 
-ReactDOM.createRoot(rootEl).render(
+const renderApp = () => {
+  ReactDOM.createRoot(rootEl).render(
     // vrooli:library-strings-provider start
     <LibraryStringsProvider translate={(key, fallback) => i18n.t(key, { defaultValue: fallback })}>
       <BaseStyles />
-  <React.StrictMode>
-    <SpatialNavProvider controller={spatialNav}>
-      <QueryClientProvider client={queryClient}>
-        <FileViewerHost>
-          <React.Profiler id="App" onRender={onProfilerRender}>
-            <App />
-          </React.Profiler>
-        </FileViewerHost>
-      </QueryClientProvider>
-    </SpatialNavProvider>
-  </React.StrictMode>
-
+      <React.StrictMode>
+        <SpatialNavProvider controller={spatialNav}>
+          <QueryClientProvider client={queryClient}>
+            <FileViewerHost>
+              <React.Profiler id="App" onRender={onProfilerRender}>
+                <App />
+              </React.Profiler>
+            </FileViewerHost>
+          </QueryClientProvider>
+        </SpatialNavProvider>
+      </React.StrictMode>
     </LibraryStringsProvider>
     // vrooli:library-strings-provider end
-);
+  );
+};
+
+void localeReady.then(renderApp).catch((error: unknown) => {
+  logActionFailure("web_console.locale.initialize", error);
+  ReactDOM.createRoot(rootEl).render(
+    <div role="alert" className="m-4 rounded-lg border border-wc-error bg-wc-error-surface p-4 text-sm text-wc-error-text">
+      Web Console could not initialize its language resources. Reload the page to try again.
+    </div>,
+  );
+});

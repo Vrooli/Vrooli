@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { uploadFile } from "../api/uploads";
 import type { GateResult, InputIntent } from "../components/terminal/inputGate";
+import { errorReference, logActionFailure } from "../lib/errors";
 
 interface UseImageUploadResult {
   uploadAndInject: (file: File | Blob) => Promise<void>;
@@ -23,8 +24,8 @@ export function useImageUpload(
         const path = await uploadFile(sessionId, file);
         submitInput(path + "\n", "bulk_text");
       } catch (err) {
-        const msg = err instanceof Error ? err.message : "Upload failed";
-        setError(msg);
+        const info = logActionFailure("sessions.attachment.upload", err, { session_id: sessionId });
+        setError([info.message, info.recovery, errorReference(info)].filter(Boolean).join(" · "));
       } finally {
         setUploading(false);
       }

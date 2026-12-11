@@ -5,7 +5,7 @@ import { IconButton } from "@vrooli/react-component-library/IconButton";
 import type { ConversationEvent } from "../../api/conversation";
 import { strings } from "../../consts/strings";
 import { usePlaybackTransport } from "../../domains/tts-playback/transport";
-import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { cn } from "../../lib/classnames";
 import { speakerKey, speakerParams, timeLabel } from "../messages/speaker";
 import type { PlaybackModeControlProps } from "./PlaybackModeControl";

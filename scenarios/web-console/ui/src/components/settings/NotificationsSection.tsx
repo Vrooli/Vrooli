@@ -1,19 +1,20 @@
 import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useActionQuery } from "../../lib/actionQueries";
 import { useTranslation } from "react-i18next";
 import { Bell, BellOff, ExternalLink, RefreshCw } from "lucide-react";
 import { strings } from "../../consts/strings";
+import { toErrorInfo, toQueryErrorInfo } from "../../lib/errors";
 import {
   fetchScenarioLink,
   notificationPreferenceControlGroups,
   notificationPreferencesClient,
-  NotificationsUnavailableError,
   WEB_CONSOLE_SOURCE,
 } from "../../api/notifications";
 import { useNotificationPreferences } from "@vrooli/api-base/notifications/react";
 import { SettingsList } from "@vrooli/react-component-library/SettingsList/1";
 import { Skeleton } from "@vrooli/react-component-library/Skeleton/1";
 import { SettingsIntro } from "./primitives";
+import ErrorBanner from "../ErrorBanner";
 import { AppNotificationSettings, type AppNotificationStrings } from "@vrooli/react-component-library/AppNotificationSettings/1";
 import { NotificationPreferencesPanel } from "@vrooli/react-component-library/AppNotificationSettings/1";
 
@@ -113,29 +114,35 @@ function SecondaryButton({
 
 export default function NotificationsSection({ open }: { open: boolean }) {
   const { t } = useTranslation();
-  const { catalog, save } = useNotificationPreferences(notificationPreferencesClient, [WEB_CONSOLE_SOURCE], open);
+  const { catalog, save } = useNotificationPreferences(notificationPreferencesClient, [WEB_CONSOLE_SOURCE], { enabled: open });
 
   // The link to Notification Hub is resolved server-side so it carries the
   // right shape for the operator's current origin (tunnel subdomain on mobile,
   // localhost on the same machine). A sibling subdomain is also a distinct
   // origin, which is what lets an installed Notification Hub PWA open instead of
   // a bare browser tab.
-  const hubLink = useQuery({
+  const hubLink = useActionQuery({
     queryKey: HUB_LINK_QUERY_KEY,
     queryFn: () => fetchScenarioLink("notification-hub"),
     enabled: open,
     staleTime: 5 * 60_000,
     retry: false,
+    meta: { operation: "notifications.hub_link.get" },
   });
 
   const preferences = useMemo(() => catalog.data?.preferences ?? [], [catalog.data]);
   const sources = catalog.data?.sources ?? [];
+  const catalogFailure = catalog.error ? toQueryErrorInfo(catalog.error) : null;
+  const saveFailure = save.error ? toErrorInfo(save.error) : null;
 
-  const unavailable = catalog.error instanceof NotificationsUnavailableError;
+  const unavailable = catalogFailure?.status === 503;
   const allLabel = t(strings.settings.notificationsSection.allCategory);
 
   const refetch = () => {
     void catalog.refetch();
+  };
+  const retrySave = () => {
+    if (save.variables) save.mutate(save.variables);
   };
 
   return (
@@ -148,12 +155,16 @@ export default function NotificationsSection({ open }: { open: boolean }) {
 
       <AppNotificationsGroup />
 
-      {unavailable ? (
+      {catalog.error ? (
         <NotificationsMessage
           testId="notifications-error"
           icon={<BellOff className="h-6 w-6" aria-hidden="true" />}
-          title={t(strings.settings.notificationsSection.error.title)}
-          body={t(strings.settings.notificationsSection.error.body)}
+          title={t(unavailable
+            ? strings.settings.notificationsSection.error.title
+            : strings.settings.notificationsSection.appNotifications.loadError)}
+          body={unavailable
+            ? t(strings.settings.notificationsSection.error.body)
+            : catalogFailure?.message ?? t(strings.settings.notificationsSection.appNotifications.loadError)}
         >
           <SecondaryButton
             testId="notifications-retry"
@@ -207,20 +218,23 @@ export default function NotificationsSection({ open }: { open: boolean }) {
           )}
         </NotificationsMessage>
       ) : (
-        <NotificationPreferencesPanel
-          groups={notificationPreferenceControlGroups(sources, preferences, allLabel, (preference) => save.mutate(preference))}
-          disabled={save.isPending}
-          strings={{
-            minimumUrgency: t(strings.settings.notificationsSection.minUrgencyLabel),
-            urgency: {
-              low: t(strings.settings.notificationsSection.urgency.low),
-              normal: t(strings.settings.notificationsSection.urgency.normal),
-              high: t(strings.settings.notificationsSection.urgency.high),
-              critical: t(strings.settings.notificationsSection.urgency.critical),
-            },
-          }}
-        />
+        <>
+          <NotificationPreferencesPanel
+            groups={notificationPreferenceControlGroups(sources, preferences, allLabel, (preference) => { save.mutate(preference); })}
+            disabled={save.isPending}
+            strings={{
+              minimumUrgency: t(strings.settings.notificationsSection.minUrgencyLabel),
+              urgency: {
+                low: t(strings.settings.notificationsSection.urgency.low),
+                normal: t(strings.settings.notificationsSection.urgency.normal),
+                high: t(strings.settings.notificationsSection.urgency.high),
+                critical: t(strings.settings.notificationsSection.urgency.critical),
+              },
+            }}
+          />
+        </>
       )}
+      {saveFailure && <SettingsList.Group><ErrorBanner error={saveFailure} onRetry={saveFailure.retry ? retrySave : undefined} /></SettingsList.Group>}
       {sources.length > 0 && hubLink.data ? (
         <div className="flex justify-center">
           <a

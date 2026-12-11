@@ -39,6 +39,7 @@
   },
   "description": "React + Vite front-end for Aquila",
   "devDependencies": {
+    "@eslint/js": "9.39.2",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.1.0",
     "@testing-library/user-event": "^14.5.2",
@@ -83,11 +84,11 @@
     "selector:manifest": "node scripts/generate-selector-manifest.mjs",
     "strings:check": "node scripts/gen-strings.mjs --check",
     "strings:gen": "node scripts/gen-strings.mjs",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:device-standin": "node scripts/test-device-standin.mjs",
     "tokens:check": "node scripts/project-design-tokens.mjs --check",
     "tokens:gen": "node scripts/project-design-tokens.mjs",
-    "test": "vitest run",
-    "test:device-standin": "node scripts/test-device-standin.mjs",
-    "test:coverage": "vitest run --coverage",
     "type-check": "pnpm run strings:check && pnpm run tokens:check && tsc --noEmit"
   },
   "type": "module",

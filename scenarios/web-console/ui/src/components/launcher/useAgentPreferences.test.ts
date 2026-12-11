@@ -8,7 +8,13 @@ import { useAgentPreferences } from "./useAgentPreferences";
 const value = { profileId: "workspace", profileInstance: "instance-1", orderedAgentIds: ["codex", "claude"], hiddenAgentIds: [], revision: 2n, orderMode: "custom", lastLaunchedAt: {} };
 
 describe("useAgentPreferences", () => {
-  beforeEach(() => { vi.resetAllMocks(); api.getAgentPreferences.mockResolvedValue({ preferences: value }); });
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    vi.resetAllMocks();
+    api.getAgentPreferences.mockResolvedValue({ preferences: value });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
+    vi.spyOn(console, "error").mockImplementation(() => { /* expected */ });
+  });
 
   it("saves the owner revision and profile instance without touching shortcut commands", async () => {
     api.updateAgentPreferences.mockResolvedValue({ preferences: { ...value, hiddenAgentIds: ["codex"], revision: 3n } });
@@ -25,7 +31,7 @@ describe("useAgentPreferences", () => {
     const { result } = renderHook(() => useAgentPreferences(true, "workspace"));
     await waitFor(() => { expect(result.current.preferences?.revision).toBe(2n); });
     await act(async () => { await result.current.update({ orderedAgentIds: ["codex"], hiddenAgentIds: [] }); });
-    expect(result.current.error).toBe(true);
+    expect(result.current.error).toMatchObject({ message: "conflict", category: "internal", retry: false });
     expect(result.current.preferences?.orderedAgentIds).toEqual(["claude", "codex"]);
     expect(result.current.preferences?.revision).toBe(3n);
   });
@@ -47,13 +53,13 @@ describe("useAgentPreferences", () => {
     act(() => { result.current.recordLaunch("codex"); });
     await waitFor(() => { expect(api.updateAgentPreferences).toHaveBeenCalledTimes(2); });
     expect(api.updateAgentPreferences).toHaveBeenLastCalledWith(expect.objectContaining({ expectedRevision: 9n, launchedAgentId: "codex" }));
-    expect(result.current.error).toBe(false);
+    expect(result.current.error).toBeNull();
   });
 
   it("does not apply preferences from a different effective profile", async () => {
     api.getAgentPreferences.mockResolvedValue({ preferences: { ...value, profileId: "other" } });
     const { result } = renderHook(() => useAgentPreferences(true, "workspace"));
-    await waitFor(() => { expect(result.current.error).toBe(true); });
+    await waitFor(() => { expect(result.current.error).toMatchObject({ message: "Agent preferences profile changed" }); });
     expect(result.current.preferences).toBeNull();
   });
 });

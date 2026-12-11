@@ -27,6 +27,7 @@ import (
 	audioAdminH "web-console/handlers/audio_admin"
 	audioRuntimeH "web-console/handlers/audio_runtime"
 	capabilitiesH "web-console/handlers/capabilities"
+	codingBackupH "web-console/handlers/codingbackup"
 	continuityH "web-console/handlers/continuity"
 	conversationH "web-console/handlers/conversation"
 	devicesH "web-console/handlers/devices"
@@ -44,6 +45,7 @@ import (
 	snippetsH "web-console/handlers/snippets"
 	targetsH "web-console/handlers/targets"
 	terminalH "web-console/handlers/terminal"
+	usageModeH "web-console/handlers/usagemode"
 	workspaceH "web-console/handlers/workspace"
 )
 
@@ -58,6 +60,7 @@ func AllEndpoints() []module.EndpointDescriptor {
 	out = append(out, audioAdminH.Endpoints...)
 	out = append(out, audioRuntimeH.Endpoints...)
 	out = append(out, capabilitiesH.Endpoints...)
+	out = append(out, codingBackupH.Endpoints...)
 	out = append(out, conversationH.Endpoints...)
 	out = append(out, continuityH.Endpoints...)
 	out = append(out, devicesH.Endpoints...)
@@ -74,6 +77,7 @@ func AllEndpoints() []module.EndpointDescriptor {
 	out = append(out, shortcutsH.Endpoints...)
 	out = append(out, targetsH.Endpoints...)
 	out = append(out, terminalH.Endpoints...)
+	out = append(out, usageModeH.Endpoints...)
 	out = append(out, workspaceH.Endpoints...)
 	return out
 }

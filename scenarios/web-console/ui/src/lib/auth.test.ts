@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { completeWebAuthCallback, getAccessToken, getWebAccessToken, signOut, startSignIn } from "./auth";
 
 const { authRequest } = vi.hoisted(() => ({ authRequest: vi.fn() }));
-vi.mock("@vrooli/react-component-library/AuthClient/1.0.0", () => ({
+vi.mock("@vrooli/react-component-library/AuthClient/1", () => ({
   AuthClient: class {
     request = authRequest;
   },

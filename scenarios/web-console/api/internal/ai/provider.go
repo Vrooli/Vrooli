@@ -12,13 +12,29 @@ import (
 
 type consumerTokenContextKey struct{}
 type rootOperationIDContextKey struct{}
+type callerPaidRootContextKey struct{}
 type privacyConsentGrantContextKey struct{}
 type privacyConsentSourceContextKey struct{}
+type paidCommandContextKey struct{}
 
 // ErrCreditsRequired is preserved through the provider chain so transports
 // can expose a typed wallet refusal instead of flattening it into a generic
 // provider outage.
 var ErrCreditsRequired = errors.New("credits required")
+var ErrOutcomeUncertain = errors.New("paid command outcome is uncertain")
+
+func WithPaidCommand(ctx context.Context) context.Context {
+	return context.WithValue(ctx, paidCommandContextKey{}, true)
+}
+
+func paidCommandRequested(ctx context.Context) bool {
+	requested, _ := ctx.Value(paidCommandContextKey{}).(bool)
+	return requested
+}
+
+func ValidPaidCommandRoot(id string) bool {
+	return len(id) >= 32 && len(id) <= 128 && !strings.ContainsAny(id, " \t\r\n")
+}
 
 func WithConsumerToken(ctx context.Context, token string) context.Context {
 	token = strings.TrimSpace(token)
@@ -53,6 +69,7 @@ func privacyConsentGrant(ctx context.Context, selectedSource string) string {
 // source fallback and into AI Gateway's accounting ledger. A caller may reuse
 // the same ID when it retries an uncertain request.
 func WithRootOperationID(ctx context.Context, id string) context.Context {
+	ctx = context.WithValue(ctx, callerPaidRootContextKey{}, ValidPaidCommandRoot(id))
 	id = strings.TrimSpace(id)
 	if id == "" {
 		id = uuid.NewString()

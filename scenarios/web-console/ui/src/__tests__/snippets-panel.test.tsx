@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderWithProviders as render } from "../test-utils";
@@ -26,7 +27,7 @@ vi.mock("../api/snippets", async (loadOriginal) => {
 });
 
 import SnippetsPanel from "../components/settings/SnippetsPanel";
-import { SETTINGS_TAB_IDS } from "../components/settings/tabs";
+import { SETTINGS_TAB_GROUPS } from "../components/settings/tabs";
 import { resetSnippetsCacheForTests } from "../hooks/useSnippets";
 
 function row(id: string, overrides: Partial<SnippetDTO> = {}): SnippetDTO {
@@ -79,8 +80,8 @@ describe("SnippetsPanel", () => {
   });
 
   it("places snippets between templates and handoff rules in the settings tabs", () => {
-    expect(SETTINGS_TAB_IDS).toHaveLength(13);
-    expect(SETTINGS_TAB_IDS.slice(8, 11)).toEqual(["templates", "snippets", "handoff-rules"]);
+    expect(SETTINGS_TAB_GROUPS.find(group => group.id === "workflows")?.tabIds)
+      .toEqual(["templates", "snippets", "handoff-rules"]);
   });
 
   it("creates a snippet through the New sheet and adds its row", async () => {
@@ -115,6 +116,26 @@ describe("SnippetsPanel", () => {
     expect(controls(seed, "seed")).toEqual(controls(owned, "owned"));
   });
 
+  it("opens the editor by keyboard and preserves edits when pinning the open snippet", async () => {
+    const user = userEvent.setup();
+    render(<SnippetsPanel />);
+    const row = await screen.findByTestId("snippet-settings-row-seed");
+    const edit = within(row).getByRole("button", { name: "Example" });
+    expect(edit.querySelector("button, [role=button]")).toBeNull();
+    edit.focus();
+    await user.keyboard("{Enter}");
+    const name = within(row).getByTestId("snippet-settings-name");
+    fireEvent.change(name, { target: { value: "Unsaved edit" } });
+
+    const pin = within(row).getByTestId("snippet-settings-pin-seed");
+    pin.focus();
+    await user.keyboard(" ");
+    expect(pin).toHaveAttribute("aria-pressed", "true");
+    expect(name).toHaveValue("Unsaved edit");
+    await user.click(within(row).getByTestId("snippet-settings-save"));
+    expect(api.rows.find((item) => item.id === "seed")).toMatchObject({ name: "Unsaved edit", pinned: true });
+  });
+
   it("confirms deletion in a governed dialog and leaves a stated empty state", async () => {
     api.rows = [row("only", { name: "Only" })];
     render(<SnippetsPanel />);
@@ -125,7 +146,9 @@ describe("SnippetsPanel", () => {
     expect(api.deleteSnippet).not.toHaveBeenCalled();
     expect(window.confirm).not.toHaveBeenCalled();
     expect(await screen.findByTestId("snippet-delete-dialog")).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId("snippet-delete-confirm"));
+    const confirm = screen.getByTestId("snippet-delete-confirm");
+    expect(confirm).toHaveAttribute("data-tone", "destructive");
+    fireEvent.click(confirm);
     expect(await screen.findByTestId("snippets-empty")).toBeInTheDocument();
     await waitFor(() => { expect(screen.queryByTestId("snippet-delete-dialog")).toBeNull(); });
   });

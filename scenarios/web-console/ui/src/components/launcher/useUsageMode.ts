@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { endUsageMode, getUsageMode, startUsageMode, type UsageModeStart, type UsageModeState } from "../../api/usageMode";
+import { logActionFailure, type ErrorInfo } from "../../lib/errors";
 
 const EMPTY: UsageModeState = { modes: [], agents: [], canControl: false };
 
@@ -10,7 +11,7 @@ const EMPTY: UsageModeState = { modes: [], agents: [], canControl: false };
 export function useUsageMode(enabled: boolean) {
   const [state, setState] = useState<UsageModeState>(EMPTY);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<ErrorInfo | null>(null);
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     if (!enabled) { setState(EMPTY); return; }
@@ -18,12 +19,13 @@ export function useUsageMode(enabled: boolean) {
     let retry: number | undefined;
     const read = (attempt = 0) => {
       getUsageMode(abort.signal).then((next) => { if (!abort.signal.aborted) setState(next); })
-        .catch(() => {
+        .catch((cause: unknown) => {
           if (abort.signal.aborted) return;
           setState(EMPTY);
           // A brief connection change must not hide supported controls until
           // the minute refresh. Retry this read only, with a bounded budget.
           if (attempt < 2) retry = window.setTimeout(() => { read(attempt + 1); }, 1000 * (attempt + 1));
+          else logActionFailure("launcher.usage_mode.get", cause);
         });
     };
     read();
@@ -31,14 +33,17 @@ export function useUsageMode(enabled: boolean) {
     const timer = window.setInterval(() => { setRevision((value) => value + 1); }, 60_000);
     return () => { abort.abort(); window.clearTimeout(retry); window.clearInterval(timer); };
   }, [enabled, revision]);
-  const run = useCallback(async (action: () => Promise<UsageModeState>) => {
-    setBusy(true); setError(false);
-    try { setState(await action()); return true; } catch { setError(true); return false; } finally { setBusy(false); }
+  const run = useCallback(async (operation: string, action: () => Promise<UsageModeState>) => {
+    setBusy(true); setError(null);
+    try { setState(await action()); return true; } catch (cause: unknown) {
+      setError(logActionFailure(operation, cause));
+      return false;
+    } finally { setBusy(false); }
   }, []);
   return {
     state, busy, error,
-    start: useCallback((body: UsageModeStart) => run(() => startUsageMode(body)), [run]),
-    end: useCallback((id: string) => run(() => endUsageMode(id)), [run]),
+    start: useCallback((body: UsageModeStart) => run("launcher.usage_mode.start", () => startUsageMode(body)), [run]),
+    end: useCallback((id: string) => run("launcher.usage_mode.end", () => endUsageMode(id)), [run]),
   };
 }
 

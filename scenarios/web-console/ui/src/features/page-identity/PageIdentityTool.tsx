@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { FilePath } from "@vrooli/react-component-library/FilePath/1.0.6";
+import { FilePath } from "@vrooli/react-component-library/FilePath/1";
 
 export type IdentityState = "known" | "partial" | "stale" | "unknown";
 type IdentityReport = {

@@ -17,16 +17,15 @@ import {
   type Response as HealthResponse,
 } from "@vrooli/proto-types/web-console/v1/health/health_pb";
 
-import { API_BASE, PROTO_READ_OPTIONS, decodeApiError } from "./client";
+import { requireSuccessfulResponse } from "../lib/errors";
+import { API_BASE, PROTO_READ_OPTIONS } from "./client";
 
 export async function fetchHealth(): Promise<HealthResponse> {
-  const res = await fetch(buildApiUrl("/health", { baseUrl: API_BASE }), {
+  const response = await fetch(buildApiUrl("/health", { baseUrl: API_BASE }), {
     method: "GET",
     cache: "no-store",
   });
-  if (!res.ok) {
-    throw await decodeApiError(res);
-  }
+  const res = await requireSuccessfulResponse(response, "Health request failed");
   return fromJson(ResponseSchema, (await res.json()) as JsonValue, PROTO_READ_OPTIONS);
 }
 

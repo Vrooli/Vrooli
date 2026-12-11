@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  NotificationsUnavailableError,
   fetchNotificationCatalog,
   updateNotificationPreference,
   type NotificationPreference,
 } from "./notifications";
+import { APIError } from "../lib/errors";
 
 vi.mock("../lib/auth", () => ({
   getAccessToken: vi.fn().mockResolvedValue("test-token"),
@@ -118,20 +118,18 @@ describe("api/notifications", () => {
       await expect(fetchNotificationCatalog()).rejects.toThrow("invalid catalog");
     });
 
-    it("raises NotificationsUnavailableError when the facade returns 503", async () => {
-      fetchSpy.mockResolvedValueOnce(new Response("", { status: 503 }));
+    it("preserves the structured dependency failure when the facade returns 503", async () => {
+      fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify({ code: "notifications_unavailable", message: "Notification services are temporarily unavailable", category: "dependency", recovery: "Retry shortly" }), { status: 503 }));
 
-      await expect(fetchNotificationCatalog()).rejects.toBeInstanceOf(
-        NotificationsUnavailableError,
-      );
+      await expect(fetchNotificationCatalog()).rejects.toMatchObject({
+        status: 503, code: "notifications_unavailable", category: "dependency",
+      });
     });
 
     it("raises a general API error for other non-ok statuses", async () => {
       fetchSpy.mockResolvedValueOnce(new Response("", { status: 500 }));
 
-      await expect(fetchNotificationCatalog()).rejects.toThrow(
-        /notifications request failed \(500\)/,
-      );
+      await expect(fetchNotificationCatalog()).rejects.toMatchObject({ status: 500, code: "http_error" });
     });
   });
 
@@ -163,12 +161,10 @@ describe("api/notifications", () => {
       expect(JSON.parse(String(init.body))).toEqual(preference);
     });
 
-    it("propagates NotificationsUnavailableError from a 503", async () => {
-      fetchSpy.mockResolvedValueOnce(new Response("", { status: 503 }));
+    it("propagates the structured dependency failure from a 503", async () => {
+      fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify({ code: "notifications_unavailable", message: "Notification services are temporarily unavailable", category: "dependency", recovery: "Retry shortly" }), { status: 503 }));
 
-      await expect(updateNotificationPreference(preference)).rejects.toBeInstanceOf(
-        NotificationsUnavailableError,
-      );
+      await expect(updateNotificationPreference(preference)).rejects.toBeInstanceOf(APIError);
     });
   });
 });

@@ -3,7 +3,9 @@ package main
 import (
 	"context"
 	"errors"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"web-console/integrations/audiotools"
 	"web-console/internal/audioports"
@@ -18,6 +20,17 @@ func (s testSummarizer) Summarize(context.Context, audioports.SummarizeInput) (a
 	return s.out, s.err
 }
 
+type recordingSummarizer struct {
+	calls atomic.Int32
+	input chan audioports.SummarizeInput
+}
+
+func (s *recordingSummarizer) Summarize(_ context.Context, input audioports.SummarizeInput) (audioports.SummarizeOutput, error) {
+	s.calls.Add(1)
+	s.input <- input
+	return audioports.SummarizeOutput{Text: "A concise reply."}, nil
+}
+
 // conversation_router_test.go: post-audio-tools-adoption.
 //
 // The pre-adoption tests in this file (TestAsyncSummarizeAndNotify_*,
@@ -26,10 +39,8 @@ func (s testSummarizer) Summarize(context.Context, audioports.SummarizeInput) (a
 // summarizer + cache-invalidation-on-summarize sequence are all owned
 // by the audio-tools scenario now (see scenarios/audio-tools/api/...).
 //
-// The remaining tests here lock in the conversation-routing failure modes
-// that ARE still web-console's job: refusing to publish events when the
-// owning terminal session is missing or unknown. Cache + summarize
-// behaviour is tested end-to-end via audio-tools' own test suite.
+// These tests cover web-console's routing boundary: the session must exist,
+// and long spoken replies must reach audio-tools under the cached policy.
 
 func TestAppendConversationEvent_MissingSession(t *testing.T) {
 	srv := newFakeTestServer()
@@ -82,15 +93,77 @@ func TestSummarizeHelpersAndAsyncPaths(t *testing.T) {
 		t.Fatal("nil summary error was not empty")
 	}
 
-	srv := newFakeTestServer()
-	event := ConversationEvent{ID: "event-1", Text: "this is long enough"}
-	srv.summarizer = testSummarizer{out: audioports.SummarizeOutput{Text: "first\n\nsecond", Latency: 5}}
-	srv.asyncSummarizeAndNotify(context.Background(), event, "missing-session", SummarizeAutoPolicy{Enabled: false, CharThreshold: 1})
-	srv.asyncSummarizeAndNotify(context.Background(), event, "missing-session", SummarizeAutoPolicy{Enabled: true, CharThreshold: 100})
-	srv.asyncSummarizeAndNotify(context.Background(), event, "missing-session", SummarizeAutoPolicy{Enabled: true, CharThreshold: 1})
-	srv.summarizer = testSummarizer{err: audiotools.ErrTimeout}
-	srv.asyncSummarizeAndNotify(context.Background(), event, "missing-session", SummarizeAutoPolicy{Enabled: true, CharThreshold: 1})
 	if result := conversationAppendFailure("code", "reason", "source", "session"); result.Appended || result.Code != "code" {
 		t.Fatalf("failure result = %#v", result)
+	}
+}
+
+func TestAppendAssistantAutoSummarizesSpokenReplyAtThreshold(t *testing.T) {
+	srv := newFakeTestServer()
+	sess, err := srv.sessions.Create(context.Background(), "", 80, 24, "", nil)
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	t.Cleanup(func() { _ = srv.sessions.Delete(context.Background(), sess.ID) })
+
+	summarizer := &recordingSummarizer{input: make(chan audioports.SummarizeInput, 1)}
+	srv.summarizer = summarizer
+	text := "This assistant response is exactly at the trigger threshold."
+	srv.SetSummarizeAutoPolicy(SummarizeAutoPolicy{Enabled: true, CharThreshold: len(text), Level: "moderate", TimeoutSeconds: 2})
+	result := srv.AppendAssistant(context.Background(), text, sess.ID, "codex")
+	if !result.Appended {
+		t.Fatalf("append assistant reply: %+v", result)
+	}
+
+	select {
+	case input := <-summarizer.input:
+		if input.Text != text || input.Level != "moderate" || input.TimeoutSeconds != 2 {
+			t.Fatalf("summarizer input = %+v", input)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("spoken assistant reply at threshold did not trigger summarization")
+	}
+
+	deadline := time.Now().Add(time.Second)
+	for time.Now().Before(deadline) {
+		if event, ok := srv.conversations.GetEvent(context.Background(), sess.ID, result.EventID); ok && event.Summarized {
+			if len(event.SpeechParagraphs) != 1 || event.SpeechParagraphs[0] != "A concise reply." {
+				t.Fatalf("updated speech paragraphs = %#v", event.SpeechParagraphs)
+			}
+			if got := summarizer.calls.Load(); got != 1 {
+				t.Fatalf("summarizer calls = %d, want exactly one", got)
+			}
+			return
+		}
+		time.Sleep(time.Millisecond)
+	}
+	t.Fatal("summarized event update was not persisted")
+}
+
+func TestAppendAssistantAutoSummarizePolicySkipsShortOrDisabledReplies(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		policy SummarizeAutoPolicy
+		text   string
+	}{
+		{name: "below threshold", policy: SummarizeAutoPolicy{Enabled: true, CharThreshold: 20}, text: "short reply"},
+		{name: "disabled", policy: SummarizeAutoPolicy{Enabled: false, CharThreshold: 1}, text: "long enough assistant reply"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := newFakeTestServer()
+			sess, err := srv.sessions.Create(context.Background(), "", 80, 24, "", nil)
+			if err != nil {
+				t.Fatalf("create session: %v", err)
+			}
+			t.Cleanup(func() { _ = srv.sessions.Delete(context.Background(), sess.ID) })
+			summarizer := &recordingSummarizer{input: make(chan audioports.SummarizeInput, 1)}
+			srv.summarizer = summarizer
+			srv.SetSummarizeAutoPolicy(tc.policy)
+			srv.AppendAssistant(context.Background(), tc.text, sess.ID, "codex")
+			time.Sleep(20 * time.Millisecond)
+			if got := summarizer.calls.Load(); got != 0 {
+				t.Fatalf("summarizer calls = %d, want 0", got)
+			}
+		})
 	}
 }

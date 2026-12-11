@@ -1,6 +1,6 @@
 import { renderWithProviders as render } from "../test-utils";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen, fireEvent, waitFor } from "@testing-library/react";
+import { screen, fireEvent, waitFor, within } from "@testing-library/react";
 
 import GroupModePanel from "../components/launcher/GroupModePanel";
 import GroupTemplatesPanel from "../components/settings/GroupTemplatesPanel";
@@ -230,6 +230,20 @@ describe("GroupTemplatesPanel", () => {
   it("lists saved templates", async () => {
     render(<GroupTemplatesPanel />);
     await waitFor(() => { expect(screen.getByTestId("group-template-t1")).toBeInTheDocument(); });
+  });
+
+  it("places the editor inside the open row and can start a new template from there", async () => {
+    render(<GroupTemplatesPanel />);
+    const row = await screen.findByTestId("group-template-t1");
+    const edit = within(row).getByRole("button", { name: threeRoles.name });
+    expect(edit.querySelector("button, [role=button]")).toBeNull();
+    fireEvent.click(edit);
+    expect(edit).toHaveAttribute("aria-expanded", "true");
+    expect(within(row).getByTestId("group-template-name")).toHaveValue(threeRoles.name);
+
+    fireEvent.click(screen.getByTestId("group-templates-create"));
+    expect(edit).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByTestId("group-template-name")).toHaveValue("");
   });
 
   // Prohibition 5, as a test: the delete control on a shipped example is the

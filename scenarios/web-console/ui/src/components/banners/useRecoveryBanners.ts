@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { listRecoverableSessions } from "../../api/sessions";
+import { createFailureSequenceReporter } from "../../lib/errors";
 import { useSessionRecovery } from "../../hooks/useSessionRecovery";
 import { crashRecoveryBanner, sessionRecoveryBanner } from "./descriptors";
 import type { MaybeBanner } from "./types";
@@ -15,9 +16,9 @@ import type { MaybeBanner } from "./types";
  */
 export function useSessionRecoveryBanner(): MaybeBanner {
   const { t } = useTranslation();
-  const { inProgress, total, recovered, adopted, justCompleted } = useSessionRecovery();
-  if (!inProgress && !justCompleted) return null;
-  return sessionRecoveryBanner(t, { inProgress, total, recovered, adopted });
+  const { inProgress, total, recovered, adopted, justCompleted, statusUnavailable } = useSessionRecovery();
+  if (!inProgress && !justCompleted && !statusUnavailable) return null;
+  return sessionRecoveryBanner(t, { inProgress, total, recovered, adopted, statusUnavailable });
 }
 
 /**
@@ -27,6 +28,7 @@ export function useSessionRecoveryBanner(): MaybeBanner {
 export function useCrashRecoveryBanner(onOpenArchive: () => void): MaybeBanner {
   const { t } = useTranslation();
   const [count, setCount] = useState(0);
+  const failureReporter = useRef(createFailureSequenceReporter("sessions.recoverable.list"));
 
   useEffect(() => {
     let generation = 0;
@@ -34,8 +36,16 @@ export function useCrashRecoveryBanner(onOpenArchive: () => void): MaybeBanner {
     const refresh = () => {
       const request = ++generation;
       void listRecoverableSessions()
-        .then((rows) => { if (active && request === generation) setCount(rows.length); })
-        .catch(() => { if (active && request === generation) setCount(0); });
+        .then((rows) => {
+          if (!active || request !== generation) return;
+          failureReporter.current.reset();
+          setCount(rows.length);
+        })
+        .catch((cause: unknown) => {
+          if (!active || request !== generation) return;
+          failureReporter.current.report(cause);
+          setCount(0);
+        });
     };
     refresh();
     window.addEventListener("web-console:recoverable-changed", refresh);

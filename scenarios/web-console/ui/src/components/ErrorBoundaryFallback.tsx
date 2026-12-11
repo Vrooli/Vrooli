@@ -1,7 +1,7 @@
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { strings } from "../consts/strings";
-import { Button } from "./ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.17";
 
 interface ErrorBoundaryFallbackProps {
   region: string;
@@ -23,7 +23,7 @@ export default function ErrorBoundaryFallback({
       <AlertTriangle className="h-6 w-6 text-wc-error-detail" />
       <p className="font-medium">{t(strings.errorBoundary.somethingWentWrong, { region })}</p>
       <p className="max-w-md text-center text-xs text-wc-error-detail/70">{message}</p>
-      <Button variant="outline" size="sm" onClick={onReset} className="mt-2">
+      <Button variant="secondary" size="sm" onClick={onReset} className="mt-2">
         <RefreshCw className="me-1.5 h-3.5 w-3.5" />
         {t(strings.errorBoundary.tryAgain)}
       </Button>

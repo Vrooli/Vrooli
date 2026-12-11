@@ -6,7 +6,7 @@
 import { useState } from "react";
 import { ChevronDown, ChevronRight, Info } from "lucide-react";
 import { Input } from "@vrooli/react-component-library/Input";
-import { Select } from "@vrooli/react-component-library/Select";
+import { Select } from "@vrooli/react-component-library/Select/2";
 import { useTranslation } from "react-i18next";
 
 import type { BackendID } from "../../api/sessions";
@@ -17,7 +17,7 @@ import { parseDurationMs } from "../../lib/format";
 import { formatLongDuration } from "../../lib/localeFormat";
 import type { TabGroupMeta } from "../../stores/useWorkspaceStore";
 import GroupDestinationTrigger from "./GroupPicker";
-import { FOCUS_RING, SELECT_TEXT } from "./controls";
+import { FOCUS_RING } from "./controls";
 
 const DISCLOSURE = cn("flex min-h-11 w-full items-center justify-between gap-3 rounded text-start text-[13px] text-wc-text-muted transition hover:text-wc-text-secondary", FOCUS_RING);
 const LABEL = "text-xs font-medium text-wc-text-secondary";
@@ -89,13 +89,13 @@ export function LaunchExtras({ groups, destinationGroupId, onDestination, onCrea
           {backends.length > 1 && (
             <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-x-3">
               <span className={LABEL}>{t(strings.terminalLauncher.backendLabel)}</span>
-              <Select className={SELECT_TEXT} aria-label={t(strings.terminalLauncher.backendLabel)} data-testid="launcher-backend-select" value={backend}
+              <Select aria-label={t(strings.terminalLauncher.backendLabel)} data-testid="launcher-backend-select" value={backend}
                 options={backends.map((option) => ({ value: option.id, label: option.label }))} onValueChange={(value) => { onBackend(value as BackendID); }} />
             </div>
           )}
           <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-x-3">
             <span className={LABEL}>{t(strings.terminalLauncher.timeoutLabel)}</span>
-            <Select className={SELECT_TEXT} aria-label={t(strings.terminalLauncher.timeoutLabel)} data-testid="launcher-timeout-select" value={selectedPolicy} options={policyOptions} onValueChange={onPolicyKey} />
+            <Select aria-label={t(strings.terminalLauncher.timeoutLabel)} data-testid="launcher-timeout-select" value={selectedPolicy} options={policyOptions} onValueChange={onPolicyKey} />
           </div>
           <p className="flex items-start gap-2 text-xs text-wc-text-faint">
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />

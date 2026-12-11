@@ -1,17 +1,31 @@
+
 /* ── Canonical brand design tokens ──
- * The brand-identity SSOT for web-console, in the canonical `--color-*` /
- * `--font-*` contract that the Vrooli branding ecosystem (brand-manager) reads
- * and projects into. These mirror the operational `--wc-*` palette in
- * styles.css (which carries the `R G B` triples Tailwind needs for alpha); this
- * file is the human/brand-facing source of truth for the core identity colors
- * and typography. Keep the two in sync when the brand changes.
+ * The brand-identity source for web-console, in the canonical `--color-*` /
+ * `--font-*` contract read by brand-manager. The small dark identity subset
+ * consumed as Tailwind RGB triples in styles.css is generated from these
+ * values by scripts/project-design-tokens.mjs.
  */
 :root {
   /* Core identity colors (hex SSOT). */
   --color-background: #020617; /* slate-950 — app base */
   --color-foreground: #f8fafc; /* slate-50  — primary text */
+  --color-surface-input: #1e293b;
+  /* Muted metadata must still meet normal-text contrast on dark surfaces;
+   * hierarchy comes from role size and weight, not low-contrast colour. */
+  --color-text-secondary: #e2e8f0;
+  --color-text-faint: #94a3b8;
   --color-primary: #22d3ee;    /* cyan-400  — brand accent */
-  --color-secondary: #0ea5b7;  /* cyan-600-ish */
+  --color-primary-foreground: #0f172a; /* slate-900 — text on primary */
+  /* Stable dark chrome uses explicit semantic alpha tokens. Adaptive chrome
+   * still derives its own border tones from the active terminal palette. */
+  --color-border-default: #ffffff;
+  --color-border-default-alpha: 0.1;
+  --color-border-hover: #ffffff;
+  --color-border-hover-alpha: 0.3;
+  --color-accent-border: #06b6d2;
+  --color-accent-border-alpha: 0.4;
+  --color-accent-active: #0e7490;
+  --color-accent-active-alpha: 0.4;
   --color-surface: #0f172a;    /* slate-900 — raised surface */
   --color-accent: #22d3ee;     /* cyan-400 */
   /* ── Follower device frame ──
@@ -25,7 +39,6 @@
   --wc-device-frame-surface: color-mix(in srgb, var(--color-surface) 88%, transparent);
   --wc-device-frame-line: color-mix(in srgb, var(--color-foreground) 36%, transparent);
   --wc-device-frame-text: var(--color-foreground);
-  --wc-device-frame-radius: 20px;
   --wc-device-frame-caption-radius: 4px;
   /* Enclosure body, and the shaded variant used for stands and side buttons. */
   --wc-device-body: color-mix(in srgb, var(--wc-device-theme-surface, var(--color-surface)) 72%, #8fa6c4 28%);
@@ -95,7 +108,6 @@
   --color-field: rgb(var(--wc-surface-input));
   --color-muted-foreground: rgb(var(--wc-text-muted));
   --color-surface-muted: rgb(var(--wc-surface-input));
-  --color-primary-foreground: rgb(var(--wc-accent-fg));
   --color-focus: rgb(var(--wc-accent));
   --color-danger: rgb(var(--wc-error-detail));
   --color-warning: #f59e0b;
@@ -186,9 +198,12 @@
   --color-danger-foreground: color-mix(in srgb, var(--color-danger) 78%, var(--color-foreground));
   --color-danger-foreground-inverse: var(--color-primary-foreground);
   --color-danger-subtle: color-mix(in srgb, var(--color-danger) 12%, var(--color-surface));
+  --color-info-foreground: color-mix(in srgb, var(--color-info) 68%, var(--color-foreground));
   --color-primary-strong: var(--color-primary);
+  --color-primary-text: color-mix(in srgb, var(--color-primary) 76%, var(--color-foreground));
   --color-scrim: rgba(15, 23, 42, 0.72);
   --color-shell: #020617;
+  --color-success-foreground: color-mix(in srgb, var(--color-success) 68%, var(--color-foreground));
   --color-surface-raised: #172033;
   --color-warning-foreground: color-mix(in srgb, var(--color-warning) 72%, var(--color-foreground));
   --color-warning-subtle: color-mix(in srgb, var(--color-warning) 16%, var(--color-surface));
@@ -231,7 +246,6 @@
   --radius-sheet: 1rem;
   --radius-sm: 0.25rem;
   --radius-xl: 1.25rem;
-  --rcl-sheet-progress: initial;
   --space-4xl: 80px;
   --space-4xs: 4px;
   --spring-subtle: cubic-bezier(0.2, 0.8, 0.2, 1.05);

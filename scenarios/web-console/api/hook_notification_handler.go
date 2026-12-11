@@ -51,11 +51,11 @@ func notificationHookKind(req hookNotificationRequest) string {
 func (s *Server) handleHookNotification(w http.ResponseWriter, r *http.Request) {
 	token := r.Header.Get("X-Hook-Token")
 	if token == "" || token != s.hookAuthToken {
-		writeCatalogError(w, "unauthorized", "Invalid or missing hook token")
+		writeRequestCatalogError(w, r, "hooks.notification", "unauthorized", "Invalid or missing hook token")
 		return
 	}
 	var req hookNotificationRequest
-	if !decodeJSON(w, r, &req) {
+	if !decodeJSON(w, r, "hooks.notification", &req) {
 		return
 	}
 	kind := notificationHookKind(req)

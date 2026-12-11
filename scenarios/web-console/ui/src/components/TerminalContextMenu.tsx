@@ -127,8 +127,8 @@ export default function TerminalContextMenu({
     <ContextMenu
       open
       position={position}
-      title={t(strings.terminalContextMenu.selectAll)}
-      closeLabel={t(strings.terminalContextMenu.selectAll)}
+      title={t(strings.terminalContextMenu.title)}
+      closeLabel={t(strings.terminalContextMenu.close)}
       testId="terminal-context-menu"
       onOpenChange={(next) => {
         if (!next) onClose();
@@ -165,7 +165,7 @@ export default function TerminalContextMenu({
           : []),
         { id: "select-all", label: t(strings.terminalContextMenu.selectAll), icon: <TextSelect className="h-4 w-4 shrink-0" />, testId: "ctx-select-all", onSelect: onSelectAll },
         { id: "clear", label: t(strings.terminalContextMenu.clearTerminal), icon: <Trash2 className="h-4 w-4 shrink-0" />, testId: "ctx-clear", destructive: true, onSelect: onClear },
-      ]}
+      ] as const}
     />
   );
 }

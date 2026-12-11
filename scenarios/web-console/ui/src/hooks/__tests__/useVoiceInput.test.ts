@@ -14,13 +14,13 @@ vi.mock("@vrooli/api-base", () => apiBaseMock());
 beforeEach(() => forgetUnfinishedSession());
 
 vi.mock("../../audio-integration/hooks/voice/PcmVoiceStreamProvider", async () => {
-  const { MemoryTurnJournalStore, PcmVoiceStreamProvider, TurnJournal, loadUnfinishedSession } = await import("@vrooli/audio-capture-browser");
+  const { MemoryTurnJournalStore, PcmVoiceStreamProvider, TurnJournal } = await import("@vrooli/audio-capture-browser");
   const journalStore = new MemoryTurnJournalStore();
   return {
     PcmVoiceStreamProvider: class extends PcmVoiceStreamProvider {
       constructor() {
         super({
-          journalFactory: () => new TurnJournal(journalStore, loadUnfinishedSession()?.sessionId ?? "voice-input-test", 0n, 64 * 1024, "persistent"),
+          journalFactory: (sessionId) => new TurnJournal(journalStore, sessionId, 0n, 64 * 1024, "persistent"),
           captureFactory: (_stream, onFrame) => {
             const timer = setTimeout(() => onFrame(new Float32Array(1600).fill(0.2), 16000), 0);
             return { stop: () => clearTimeout(timer) };

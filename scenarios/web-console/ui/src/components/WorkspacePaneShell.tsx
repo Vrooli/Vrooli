@@ -1,5 +1,7 @@
 import { CodingBackup } from "./CodingBackup";
-import { memo, Profiler, useCallback, useEffect, useRef, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { lazy, memo, Profiler, Suspense, useCallback, useEffect, useRef, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { strings } from "../consts/strings";
 import { useConversationStore, getSessionUnreadCount } from "../stores/useConversationStore";
 import { useMessagesViewStore, type PaneViewMode } from "../stores/useMessagesViewStore";
 import type { PaneMetadata } from "../stores/useWorkspaceStore";
@@ -12,7 +14,7 @@ import { onProfilerRender } from "../lib/profiler";
 import ErrorBoundary from "./ErrorBoundary";
 import TerminalPane from "./TerminalPane";
 import TerminalHeader from "./TerminalHeader";
-import MessagesPane from "./MessagesPane";
+const MessagesPane = lazy(() => import("./MessagesPane"));
 import type { PreviewSourceContext } from "@vrooli/file-viewer";
 import type { SummarizationLevel } from "./tts/PlaybackModeControl";
 
@@ -117,6 +119,7 @@ function WorkspacePaneShell({
   onOpenFilePreview,
   onRunCommand,
 }: WorkspacePaneShellProps) {
+  const { t } = useTranslation();
   const { sessionId, name, headerColor, supportsMessagesView } = paneMeta;
 
   const viewMode = useMessagesViewStore(
@@ -245,6 +248,7 @@ function WorkspacePaneShell({
         </ErrorBoundary>
         {supportsMessagesView && isVisible && viewMode === "messages" && (
           <div className="absolute inset-0">
+            <Suspense fallback={<div role="status" className="grid h-full place-items-center text-sm text-wc-text-muted">{t(strings.messagesPane.state.loading)}</div>}>
             <Profiler id="MessagesPane" onRender={onProfilerRender}>
             <MessagesPane
               sessionId={sessionId}
@@ -269,6 +273,7 @@ function WorkspacePaneShell({
               onOpenFilePreview={(path, source) => { onOpenFilePreview?.(sessionId, path, source); }}
             />
             </Profiler>
+            </Suspense>
           </div>
         )}
       </div>

@@ -7,13 +7,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"log"
 	"net/http"
 	"strings"
 	"time"
 
+	"connectrpc.com/connect"
+
 	"github.com/gorilla/mux"
+	"github.com/vrooli/api-core/apihttp"
 	"github.com/vrooli/api-core/connectx"
 	"github.com/vrooli/api-core/discovery"
 	monetization "github.com/vrooli/vrooli/packages/monetization-go"
@@ -21,7 +23,9 @@ import (
 	aiconnect "github.com/vrooli/vrooli/packages/proto/gen/go/web-console/v1/ai/ai_v1connect"
 
 	aidomain "web-console/internal/ai"
+	"web-console/internal/errorcontract"
 	"web-console/internal/module"
+	"web-console/internal/proxyresponse"
 )
 
 // ProviderConfig and ProviderHealth re-export the canonical types from
@@ -71,7 +75,7 @@ func Module(svc Service, logger *log.Logger) module.Module {
 	connectPath, connectHandler := aiconnect.NewAIServiceHandler(NewConnectHandler(Deps{
 		Service: svc,
 		Logger:  logger,
-	}))
+	}), connect.WithInterceptors(errorcontract.ConnectFailureInterceptor(logger)))
 	return module.Module{
 		Name: "ai",
 		Mount: func(r *mux.Router) {
@@ -91,23 +95,27 @@ func privacyConsentProxy() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		base, err := discovery.ResolveScenarioURLDefault(r.Context(), "ai-gateway")
 		if err != nil {
-			http.Error(w, "AI consent authority is unavailable", http.StatusServiceUnavailable)
+			errorcontract.WriteRequestFailure(w, r, "ai.privacy_consent", "dependency_unavailable", "AI consent authority is unavailable", true, nil, err)
 			return
 		}
 		url := strings.TrimRight(base, "/") + r.URL.RequestURI()
 		request, err := http.NewRequestWithContext(r.Context(), r.Method, url, r.Body)
 		if err != nil {
-			http.Error(w, "AI consent request could not be prepared", http.StatusBadGateway)
+			errorcontract.WriteRequestFailure(w, r, "ai.privacy_consent", "internal_error", "AI consent request could not be prepared", false, nil, err)
 			return
 		}
-		for _, name := range []string{"Authorization", "Cookie", "Content-Type"} {
+		for _, name := range []string{"Authorization", "Cookie", "Content-Type", "X-Request-ID"} {
 			for _, value := range r.Header.Values(name) {
 				request.Header.Add(name, value)
 			}
 		}
 		response, err := (&http.Client{Timeout: 15 * time.Second}).Do(request)
 		if err != nil {
-			http.Error(w, "AI consent authority is unavailable", http.StatusServiceUnavailable)
+			// Do can fail after the authority has accepted a mutation but before
+			// its response reaches us. Only GET is safe to replay without an
+			// operation-specific idempotency contract.
+			retrySafe := r.Method == http.MethodGet
+			errorcontract.WriteRequestFailure(w, r, "ai.privacy_consent", "dependency_unavailable", "AI consent authority is unavailable", retrySafe, nil, err)
 			return
 		}
 		defer response.Body.Close()
@@ -115,7 +123,7 @@ func privacyConsentProxy() http.Handler {
 			w.Header().Add("Content-Type", value)
 		}
 		w.WriteHeader(response.StatusCode)
-		_, _ = io.Copy(w, response.Body)
+		proxyresponse.CopyBody(w, r, response, "ai.privacy_consent", "upstream_failed", proxyresponse.DefaultMaxBodyBytes)
 	})
 }
 
@@ -129,34 +137,85 @@ type restGenerateRequest struct {
 // this explicit feature endpoint preserves the paid-surface 402 contract.
 func restGenerateHandler(svc Service) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var request restGenerateRequest
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&request); err != nil || strings.TrimSpace(request.Prompt) == "" {
-			writeRESTError(w, http.StatusBadRequest, "invalid_argument", "prompt is required", "")
+		request, ok := decodeAIRestRequest(w, r, "ai.generate")
+		if !ok {
 			return
 		}
-		request.Prompt = strings.TrimSpace(request.Prompt)
-		ctx := aidomain.WithConsumerToken(r.Context(), r.Header.Get("Authorization"))
-		ctx = aidomain.WithPrivacyConsentGrant(ctx, r.Header.Get("X-Vrooli-AI-Consent-Grant"), r.Header.Get("X-Vrooli-AI-Consent-Source"))
-		ctx = aidomain.WithRootOperationID(ctx, r.Header.Get("X-Idempotency-Key"))
+		ctx, root, paidRequest, ok := aiRESTContext(w, r)
+		if !ok {
+			return
+		}
 		command, provider, err := svc.Generate(ctx, request.Prompt, request.Context)
 		if err != nil {
-			if errors.Is(err, aidomain.ErrCreditsRequired) {
-				upgradePath, _ := discovery.ResolveExternalURL(r.Context(), "landing-page-business-suite", discovery.ExternalHost(r))
-				writeRESTError(w, http.StatusPaymentRequired, monetization.ErrorCreditsRequired, "credits are required for routed inference", upgradePath)
+			if errors.Is(err, aidomain.ErrOutcomeUncertain) {
+				writeAIRestError(w, r, "ai.generate", "outcome_uncertain", "The command result is unavailable. Credit usage may remain unresolved.", true, aiOperationDetails(root, paidRequest), err)
 				return
 			}
-			writeRESTError(w, http.StatusServiceUnavailable, "unavailable", "AI provider unavailable", "")
+			if errors.Is(err, aidomain.ErrCreditsRequired) {
+				writeAICreditsRequired(w, r, "ai.generate", err)
+				return
+			}
+			writeAIRestError(w, r, "ai.generate", "ai_provider_unavailable", "AI provider is unavailable", paidRequest, aiOperationDetails(root, paidRequest), err)
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]string{"command": command, "provider": provider})
+		if err := apihttp.WriteJSONResponse(w, http.StatusOK, map[string]string{"command": command, "provider": provider}); err != nil {
+			apihttp.ReportAPIResponseWriteFailure(log.Default(), w, apihttp.APIResponseWriteFailure{
+				Operation: "ai.generate", RequestID: r.Header.Get("X-Request-ID"), Status: http.StatusOK, Cause: err,
+			})
+		}
 	})
 }
 
-func writeRESTError(w http.ResponseWriter, status int, errorType, message, upgradePath string) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(map[string]any{
-		"error": message, "error_type": errorType, "retryable": status >= 500, "upgrade_path": upgradePath,
-	})
+func decodeAIRestRequest(w http.ResponseWriter, r *http.Request, operation string) (restGenerateRequest, bool) {
+	var request restGenerateRequest
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&request); err != nil {
+		code, message := "invalid_argument", "Request body is not valid JSON"
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			code, message = "request_too_large", "Request body exceeds the allowed size"
+		}
+		writeAIRestError(w, r, operation, code, message, false, nil, nil)
+		return restGenerateRequest{}, false
+	}
+	request.Prompt = strings.TrimSpace(request.Prompt)
+	if request.Prompt == "" {
+		writeAIRestError(w, r, operation, "invalid_argument", "Prompt is required", false, nil, nil)
+		return restGenerateRequest{}, false
+	}
+	return request, true
+}
+
+func aiRESTContext(w http.ResponseWriter, r *http.Request) (context.Context, string, bool, bool) {
+	ctx := aidomain.WithConsumerToken(r.Context(), r.Header.Get("Authorization"))
+	ctx = aidomain.WithPrivacyConsentGrant(ctx, r.Header.Get("X-Vrooli-AI-Consent-Grant"), r.Header.Get("X-Vrooli-AI-Consent-Source"))
+	root := r.Header.Get("X-Idempotency-Key")
+	paidRequest := r.Header.Get("X-Vrooli-AI-Source") == "vrooli-credits"
+	if paidRequest {
+		if !aidomain.ValidPaidCommandRoot(root) {
+			writeAIRestError(w, r, "ai.generate", "invalid_argument", "A valid operation ID is required for credit-backed generation", false, nil, nil)
+			return nil, "", false, false
+		}
+		ctx = aidomain.WithPaidCommand(ctx)
+	}
+	return aidomain.WithRootOperationID(ctx, root), root, paidRequest, true
+}
+
+func writeAICreditsRequired(w http.ResponseWriter, r *http.Request, operation string, cause error) {
+	upgradePath, _ := discovery.ResolveExternalURL(r.Context(), "landing-page-business-suite", discovery.ExternalHost(r))
+	details := map[string]string{}
+	if upgradePath != "" {
+		details["upgrade_path"] = upgradePath
+	}
+	writeAIRestError(w, r, operation, monetization.ErrorCreditsRequired, "Credits are required for routed inference", false, details, cause)
+}
+
+func writeAIRestError(w http.ResponseWriter, r *http.Request, operation, code, message string, retry bool, details map[string]string, cause error) {
+	errorcontract.WriteRequestFailure(w, r, operation, code, message, retry, details, cause)
+}
+
+func aiOperationDetails(operationID string, paidRequest bool) map[string]string {
+	if !paidRequest || operationID == "" {
+		return nil
+	}
+	return map[string]string{"operation_id": operationID}
 }

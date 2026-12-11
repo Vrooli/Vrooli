@@ -1,10 +1,7 @@
 // Usage mode client. Talks only to Web Console's own API; it reads the shared
 // mode file on the server and has no Agent Manager dependency.
 
-import { buildApiUrl } from "@vrooli/api-base";
-import { deviceIdentity } from "../lib/deviceIdentity";
-import { getAccessToken } from "../lib/auth";
-import { API_BASE, makeApiError } from "./client";
+import { authenticatedRestRequest } from "./client";
 
 export interface UsageModeView {
   id: string;
@@ -94,14 +91,13 @@ export function contextLimitRecord(input: {
   };
 }
 
+async function requestJSON<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await authenticatedRestRequest(path, init, "Usage mode request failed");
+  return (await response.json()) as T;
+}
+
 async function request(path: string, init?: RequestInit): Promise<UsageModeState> {
-  const headers = new Headers(init?.headers);
-  headers.set("X-Vrooli-Device-Id", deviceIdentity().id);
-  const token = await getAccessToken();
-  if (token && !headers.has("Authorization")) headers.set("Authorization", `Bearer ${token}`);
-  const res = await fetch(buildApiUrl(path, { baseUrl: API_BASE }), { ...init, headers, cache: "no-store" });
-  if (!res.ok) throw makeApiError("usage_mode_error", `usage mode request failed (${String(res.status)})`, res.status);
-  const body = (await res.json()) as Partial<UsageModeState>;
+  const body = await requestJSON<Partial<UsageModeState>>(path, init);
   return { modes: (body.modes ?? []).map((mode) => ({ ...mode, kind: mode.kind === "learn" ? "learn" as const : "save" as const })), agents: body.agents ?? [], canControl: Boolean(body.canControl) };
 }
 
@@ -166,13 +162,7 @@ export interface SessionCompaction {
 }
 
 async function compactionRequest<T>(path: string, init?: RequestInit): Promise<T> {
-  const headers = new Headers(init?.headers);
-  headers.set("X-Vrooli-Device-Id", deviceIdentity().id);
-  const token = await getAccessToken();
-  if (token && !headers.has("Authorization")) headers.set("Authorization", `Bearer ${token}`);
-  const res = await fetch(buildApiUrl(path, { baseUrl: API_BASE }), { ...init, headers, cache: "no-store" });
-  if (!res.ok) throw makeApiError("context_compaction_error", `context compaction request failed (${String(res.status)})`, res.status);
-  return (await res.json()) as T;
+  return requestJSON<T>(path, init);
 }
 
 const jsonPost = (body: unknown): RequestInit => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });

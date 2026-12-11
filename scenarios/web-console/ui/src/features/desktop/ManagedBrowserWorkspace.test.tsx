@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders as render } from "../../test-utils";
+import { strings } from "../../consts/strings";
 import { getAccessToken } from "../../lib/auth";
 import { listFleet, type Fleet } from "../../api/machines";
 import { ManagedBrowserWorkspace } from "./ManagedBrowserWorkspace";
@@ -24,21 +25,21 @@ afterEach(() => {
 
 async function openAddOptions(target = "Default browser") {
   fireEvent.click(await screen.findByRole("button", { name: target }));
-  const add = await screen.findByRole("button", { name: "Add or connect" });
+  const add = await screen.findByRole("button", { name: strings.workspaceTargetPicker.title.add });
   await waitFor(() => expect(add).toBeEnabled());
   fireEvent.click(add);
 }
 
 async function idleSurface(device = false) {
   const surface = device
-    ? await screen.findByRole("button", { name: "Live device frame" })
+    ? await screen.findByRole("button", { name: strings.nativeDeviceWorkspace.liveFrame })
     : await screen.findByRole("group", { name: "Live browser surface" });
   await waitFor(() => expect(surface).toHaveAttribute("tabindex", "0"));
   return surface;
 }
 
 async function selectTargetCommand(name: string) {
-  fireEvent.click(screen.getByRole("button", { name: "Target options" }));
+  fireEvent.click(screen.getByRole("button", { name: strings.workspaceTargetHeader.options }));
   fireEvent.click(await screen.findByRole("menuitem", { name }));
 }
 
@@ -64,12 +65,12 @@ it("accepts a website during startup and opens it once the default target is con
   vi.stubGlobal("createImageBitmap", vi.fn(async () => ({ width: 800, height: 600, close() {} })));
   try {
     render(<ManagedBrowserWorkspace onClose={() => undefined} />);
-    const address = screen.getByRole("textbox", { name: "Browser URL" });
+    const address = screen.getByRole("textbox", { name: strings.workspaceBrowserNavigation.url });
     fireEvent.change(address, { target: { value: "example.com" } });
-    fireEvent.click(screen.getByRole("button", { name: "Go to website" }));
+    fireEvent.click(screen.getByRole("button", { name: strings.workspaceBrowserNavigation.go }));
     expect(fetch.mock.calls.some(([url]) => url.endsWith("/open-address"))).toBe(false);
     finishOpening(Response.json(blank));
-    await waitFor(() => expect(screen.getByRole("textbox", { name: "Browser URL" })).toHaveValue("https://example.com/"));
+    await waitFor(() => expect(screen.getByRole("textbox", { name: strings.workspaceBrowserNavigation.url })).toHaveValue("https://example.com/"));
     expect(fetch.mock.calls.filter(([url]) => url.endsWith("/open-address"))).toHaveLength(1);
     expect(fetch.mock.calls.filter(([url]) => url.endsWith("/claim") || url.endsWith("/navigate")).map(([url, opts]) => [url,opts.body])).toEqual([]);
   } finally {
@@ -100,23 +101,23 @@ it("opens a website from the blank BAS start page using a confirmed browser leas
   vi.stubGlobal("createImageBitmap", vi.fn(async () => ({ width: 800, height: 600, close() {} })));
   try {
     render(<ManagedBrowserWorkspace onClose={() => undefined} />);
-    expect(await screen.findByRole("heading", { name: "Open a website" })).toBeVisible();
-    expect(screen.getByRole("heading", { name: "Open a website" }).parentElement).toHaveTextContent("Browser Automation Studio · Default profile");
+    expect(await screen.findByRole("heading", { name: strings.workspaceBrowserNavigation.openTitle })).toBeVisible();
+    expect(screen.getByRole("heading", { name: strings.workspaceBrowserNavigation.openTitle }).parentElement).toHaveTextContent("Browser Automation Studio · Default profile");
     expect(screen.queryByRole("img", { name: "Live browser frame" })).not.toBeInTheDocument();
-    const address = screen.getByRole("textbox", { name: "Browser URL" });
+    const address = screen.getByRole("textbox", { name: strings.workspaceBrowserNavigation.url });
     fireEvent.change(address, { target: { value: "javascript:alert(1)" } });
-    expect(screen.getByRole("button", { name: "Go to website" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: strings.workspaceBrowserNavigation.go })).toBeDisabled();
     fireEvent.change(address, { target: { value: "example.com" } });
-    fireEvent.click(screen.getByRole("button", { name: "Go to website" }));
-    await waitFor(() => expect(screen.getByRole("textbox", { name: "Browser URL" })).toHaveValue("https://example.com/"));
+    fireEvent.click(screen.getByRole("button", { name: strings.workspaceBrowserNavigation.go }));
+    await waitFor(() => expect(screen.getByRole("textbox", { name: strings.workspaceBrowserNavigation.url })).toHaveValue("https://example.com/"));
     expect(await screen.findByRole("img", { name: "Live browser frame" })).toBeVisible();
     const header = screen.getByTestId("managed-browser-workspace").querySelector("header")!;
-    expect(within(header).getByRole("textbox", { name: "Browser URL" })).toBeVisible();
-    expect(within(header).getByRole("button", { name: "Agent activity" })).toBeVisible();
+    expect(within(header).getByRole("textbox", { name: strings.workspaceBrowserNavigation.url })).toBeVisible();
+    expect(within(header).getByRole("button", { name: strings.workspaceTargetCommand.agentActivity })).toBeVisible();
     expect(screen.queryByRole("button", { name: "Live" })).not.toBeInTheDocument();
-    await selectTargetCommand("Page back");
-    expect(await screen.findByRole("heading", { name: "Open a website" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Forward" })).toBeVisible();
+    await selectTargetCommand(strings.workspaceTargetCommand.pageBack);
+    expect(await screen.findByRole("heading", { name: strings.workspaceBrowserNavigation.openTitle })).toBeVisible();
+    expect(screen.getByRole("button", { name: strings.workspaceTargetCommand.forward })).toBeVisible();
     expect(fetch.mock.calls.filter(([url]) => url.endsWith("/claim"))).toHaveLength(1);
   } finally {
     canvas.mockRestore();
@@ -141,11 +142,11 @@ it("creates a distinct browser from a saved workspace profile and shows its orig
   vi.stubGlobal("fetch", fetch);
   render(<ManagedBrowserWorkspace onClose={() => undefined} />);
   await openAddOptions();
-  fireEvent.click(screen.getByRole("button", { name: "Use a saved browser profile" }));
-  const profiles = await screen.findByRole("dialog", { name: "Saved browser profiles" });
+  fireEvent.click(screen.getByRole("button", { name: strings.workspaceTargetPicker.add.savedProfile }));
+  const profiles = await screen.findByRole("dialog", { name: strings.workspaceTargetPicker.title.browserProfiles });
   fireEvent.click(await within(profiles).findByRole("button", { name: profile.name }));
   await screen.findByRole("button", { name: "Profile copy" });
-  expect(screen.getByRole("heading", { name: "Open a website" }).parentElement).toHaveTextContent("Browser Automation Studio · From QA browser");
+  expect(screen.getByRole("heading", { name: strings.workspaceBrowserNavigation.openTitle }).parentElement).toHaveTextContent("Browser Automation Studio · From QA browser");
 });
 
 it("offers paired machine desktops and waits for the browser lease to release before opening one", async () => {
@@ -188,10 +189,10 @@ it("offers paired machine desktops and waits for the browser lease to release be
   const result = render(<ManagedBrowserWorkspace onClose={vi.fn()} onOpenMachineDesktop={open} />);
   try {
     fireEvent.keyDown(await idleSurface(), { key: "Enter" });
-    await screen.findByRole("button", { name: "Browser keyboard" });
+    await screen.findByRole("button", { name: strings.workspaceTargetCommand.browserKeyboard });
     await openAddOptions();
-    fireEvent.click(screen.getByRole("button", { name: "Connect to a machine", description: "Open the desktop of a paired computer." }));
-    const dialog = screen.getByRole("dialog", { name: "Connect to a machine" });
+    fireEvent.click(screen.getByRole("button", { name: strings.workspaceTargetPicker.title.machine, description: strings.workspaceTargetPicker.add.machineDescription }));
+    const dialog = screen.getByRole("dialog", { name: strings.workspaceTargetPicker.title.machine });
     const machine = await within(dialog).findByRole("button", { name: "Studio PC" });
     expect(within(dialog).queryByRole("button", { name: "This computer" })).not.toBeInTheDocument();
     fireEvent.click(machine);
@@ -201,7 +202,7 @@ it("offers paired machine desktops and waits for the browser lease to release be
     finishRelease(new Response(null, { status: 204 }));
     const workspace = screen.getByTestId("managed-browser-workspace");
     await waitFor(() => expect(open).toHaveBeenCalledWith("bridge-node:studio", workspace));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Connect to a machine" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: strings.workspaceTargetPicker.title.machine })).not.toBeInTheDocument());
     expect(within(workspace).getByRole("button", { name: "Default browser" })).toBeVisible();
   } finally {
     result.unmount();
@@ -219,10 +220,10 @@ it("keeps Android setup instructions hidden when Device Control is unavailable",
   }));
   render(<ManagedBrowserWorkspace onClose={() => undefined} />);
   await openAddOptions();
-  fireEvent.click(await screen.findByRole("button", { name: "Connect a device" }));
-  expect(await screen.findByText("Device Control could not check for Android devices. Check again to retry.")).toBeVisible();
+  fireEvent.click(await screen.findByRole("button", { name: strings.workspaceTargetPicker.title.physical }));
+  expect(await screen.findByText(strings.workspaceTargetError.physicalDiscoveryFailed)).toBeVisible();
   expect(screen.queryByRole("region", { name: "Set up a new Android device" })).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Back" })).toBeEnabled();
+  expect(screen.getByRole("button", { name: strings.workspaceTargetPicker.action.back })).toBeEnabled();
 });
 
 it("starts a configured emulator, keeps the picker open on refusal and opens the confirmed device on retry", async () => {
@@ -251,18 +252,18 @@ it("starts a configured emulator, keeps the picker open on refusal and opens the
   const result = render(<ManagedBrowserWorkspace onClose={() => undefined} />);
   try {
     await openAddOptions();
-    const add = await screen.findByRole("button", { name: "Start an emulator" });
+    const add = await screen.findByRole("button", { name: strings.workspaceTargetPicker.title.emulator });
     await waitFor(() => expect(add).toBeEnabled());
     fireEvent.click(add);
-    const start = await screen.findByRole("button", { name: "Start Aquila Android" });
+    const start = await screen.findByRole("button", { name: `${strings.workspaceTargetPicker.action.start} Aquila Android` });
     await waitFor(() => expect(start).toBeEnabled());
     fireEvent.click(start);
-    expect(await screen.findByText("The emulator did not become ready. You can retry from this list.")).toBeVisible();
+    expect(await screen.findByText(strings.workspaceTargetError.emulatorNotReady)).toBeVisible();
     fireEvent.click(start);
-    expect(await screen.findByText("Waiting for Aquila Android to boot…")).toBeVisible();
+    expect(await screen.findByText(strings.workspaceTargetPicker.loading.waitingForEmulator)).toBeVisible();
     expect(start).toBeDisabled();
     complete(Response.json({ state: "ready", target: emulator }));
-    expect(await screen.findByRole("region", { name: "Live device" })).toBeVisible();
+    expect(await screen.findByRole("region", { name: strings.nativeDeviceWorkspace.liveDevice })).toBeVisible();
     expect(screen.getByRole("button", { name: "Aquila Android" })).toBeVisible();
     expect(calls.mock.calls.some(([url]) => url.endsWith("/claim"))).toBe(false);
   } finally {
@@ -286,13 +287,13 @@ it("leaves the browser selected when an emulator finishes booting after the pick
   vi.stubGlobal("fetch", calls);
   render(<ManagedBrowserWorkspace onClose={() => undefined} />);
   await openAddOptions();
-  const add = await screen.findByRole("button", { name: "Start an emulator" });
+  const add = await screen.findByRole("button", { name: strings.workspaceTargetPicker.title.emulator });
   await waitFor(() => expect(add).toBeEnabled());
   fireEvent.click(add);
-  const start = await screen.findByRole("button", { name: "Start Aquila Android" });
+  const start = await screen.findByRole("button", { name: `${strings.workspaceTargetPicker.action.start} Aquila Android` });
   await waitFor(() => expect(start).toBeEnabled());
   fireEvent.click(start);
-  expect(await screen.findByText("Waiting for Aquila Android to boot…")).toBeVisible();
+  expect(await screen.findByText(strings.workspaceTargetPicker.loading.waitingForEmulator)).toBeVisible();
   await userEvent.setup().click(screen.getByTestId("workspace-target-picker.backdrop"));
   await waitFor(() => expect(screen.queryByTestId("workspace-target-picker")).not.toBeInTheDocument());
   expect(screen.getByRole("button", { name: "Default browser" })).toBeVisible();
@@ -322,12 +323,12 @@ it("opens emulator setup directly from an offline emulator", async () => {
   });
   vi.stubGlobal("fetch", calls);
   render(<ManagedBrowserWorkspace onClose={() => undefined} />);
-  expect(await screen.findByText("Emulator offline. Start its profile to resume Live.")).toBeVisible();
-  const recover = await screen.findByRole("button", { name: "Start an emulator" });
+  expect(await screen.findByText(strings.nativeDeviceWorkspace.status.emulatorOffline)).toBeVisible();
+  const recover = await screen.findByRole("button", { name: strings.nativeDeviceWorkspace.action.startEmulator });
   await waitFor(() => expect(recover).toBeEnabled());
   fireEvent.click(recover);
-  const picker = await screen.findByRole("dialog", { name: "Start an emulator" });
-  const start = await within(picker).findByRole("button", { name: "Start Aquila Android" });
+  const picker = await screen.findByRole("dialog", { name: strings.workspaceTargetPicker.title.emulator });
+  const start = await within(picker).findByRole("button", { name: `${strings.workspaceTargetPicker.action.start} Aquila Android` });
   await waitFor(() => expect(start).toBeEnabled());
   fireEvent.click(start);
   await waitFor(() => expect(picker).not.toBeInTheDocument());
@@ -351,9 +352,9 @@ it("lets the user choose a browser while the shared target and Android inventory
   vi.stubGlobal("fetch", calls);
   render(<ManagedBrowserWorkspace onClose={() => undefined} conversation={{ id: "thread" }} />);
 
-  fireEvent.click(await screen.findByRole("button", { name: "Browse targets" }));
-  const picker = await screen.findByRole("dialog", { name: "Browser & devices" });
-  expect(await within(picker).findByText("Checking for more targets…")).toBeVisible();
+  fireEvent.click(await screen.findByRole("button", { name: strings.workspaceTargetPicker.emptyState.browse }));
+  const picker = await screen.findByRole("dialog", { name: strings.workspaceTargetPicker.title.targets });
+  expect(await within(picker).findByText(strings.workspaceTargetPicker.loading.more)).toBeVisible();
   const browser = within(picker).getByRole("button", { name: "Default browser" });
   expect(browser).toBeEnabled();
   fireEvent.click(browser);
@@ -389,9 +390,9 @@ it("shows known devices while discovery reconciles and adds newly found devices 
 
   await waitFor(() => expect(deviceReads).toBe(1));
   await act(async () => finishRunLookup(Response.json({ sessions: [] })));
-  const picker = await screen.findByRole("dialog", { name: "Browser & devices" });
+  const picker = await screen.findByRole("dialog", { name: strings.workspaceTargetPicker.title.targets });
   expect(await within(picker).findByRole("button", { name: tv.name })).toBeEnabled();
-  expect(within(picker).queryByText("Checking for more targets…")).not.toBeInTheDocument();
+  expect(within(picker).queryByText(strings.workspaceTargetPicker.loading.more)).not.toBeInTheDocument();
   expect(within(picker).queryByRole("button", { name: phone.name })).not.toBeInTheDocument();
 
   await act(async () => finishScan(Response.json({ targets: [tv, phone] })));
@@ -420,7 +421,7 @@ it("checks an existing boot after a reload without starting a second emulator", 
   vi.stubGlobal("fetch", calls);
   render(<ManagedBrowserWorkspace onClose={() => undefined} />);
   await openAddOptions();
-  fireEvent.click(screen.getByRole("button", { name: "Start an emulator" }));
+  fireEvent.click(screen.getByRole("button", { name: strings.workspaceTargetPicker.title.emulator }));
   await waitFor(() => expect(screen.getByRole("button", { name: profile.name })).toBeVisible());
   expect(calls.mock.calls.filter(([url]) => url.endsWith("/boot"))).toHaveLength(1);
   expect(sessionStorage.getItem("web-console.browser-workspace.emulator-boot")).toBeNull();
@@ -440,7 +441,7 @@ it("opens the default without a conversation and creates and reopens a distinct 
   }));
   const first = render(<ManagedBrowserWorkspace onClose={() => undefined} />);
   await openAddOptions();
-  const create = await screen.findByRole("button", { name: "New browser" });
+  const create = await screen.findByRole("button", { name: strings.workspaceTargetPicker.add.newBrowser });
   await waitFor(() => expect(create).toBeEnabled());
   fireEvent.click(create);
   await waitFor(() => expect(screen.getByRole("region", { name: "Browser & devices" })).toBeInTheDocument());
@@ -485,7 +486,7 @@ it("restores each conversation's shared target with a fresh signed-in client", a
 
   render(<ManagedBrowserWorkspace onClose={() => undefined} conversation={{ id: "device-thread" }} />);
   expect(await screen.findByRole("button", { name: emulator.name })).toBeEnabled();
-  expect(screen.getByText("Emulator offline. Start its profile to resume Live.")).toBeVisible();
+  expect(screen.getByText(strings.nativeDeviceWorkspace.status.emulatorOffline)).toBeVisible();
   expect(fetch.mock.calls.filter(([url]) => url.endsWith("/browser-second/open"))).toHaveLength(1);
   expect(fetch.mock.calls.some(([url]) => url.endsWith("/default/open"))).toBe(false);
 });
@@ -512,11 +513,11 @@ it.each([
   vi.stubGlobal("fetch", fetch);
   render(<ManagedBrowserWorkspace onClose={() => undefined} conversation={{ id: "wc-session" }} />);
 
-  const picker = await screen.findByRole("dialog", { name: "Browser & devices" });
+  const picker = await screen.findByRole("dialog", { name: strings.workspaceTargetPicker.title.targets });
   expect(await within(picker).findByRole("button", { name: /Default browser/ })).toBeEnabled();
   expect(within(picker).queryByRole("button", { name: /run browser/i })).not.toBeInTheDocument();
-  fireEvent.click(within(picker).getByRole("button", { name: "Close target picker" }));
-  expect(await screen.findByText("Choose a target to view in this conversation.")).toBeVisible();
+  fireEvent.click(within(picker).getByRole("button", { name: strings.workspaceTargetPicker.action.closePicker }));
+  expect(await screen.findByText(strings.workspaceTargetPicker.emptyState.conversationDescription)).toBeVisible();
   expect(fetch.mock.calls.filter(([url]) => url.endsWith("/open")).map(([url]) => url.split("/").at(-2))).toEqual(
     targetStatus ? ["formerly-shared"] : [],
   );
@@ -535,7 +536,7 @@ it("retries a failed association lookup without opening a target until the servi
   }));
   render(<ManagedBrowserWorkspace onClose={() => undefined} conversation={{ id: "wc-session" }} />);
   expect(await screen.findByText("Could not check the target shared with this conversation.")).toBeVisible();
-  fireEvent.click(screen.getByRole("button", { name: "Check shared target again" }));
+  fireEvent.click(screen.getByRole("button", { name: strings.workspaceTargetPicker.emptyState.retryShared }));
   expect(await screen.findByRole("button", { name: secondBrowser.name })).toBeEnabled();
 });
 
@@ -556,7 +557,7 @@ it("keeps a finished, unjoined run in the normal target picker", async () => {
   const onClose = vi.fn();
   render(<ManagedBrowserWorkspace onClose={onClose} conversation={{ id: "wc-session" }} />);
 
-  const picker = await screen.findByRole("dialog", { name: "Browser & devices" });
+  const picker = await screen.findByRole("dialog", { name: strings.workspaceTargetPicker.title.targets });
   expect(within(picker).queryByRole("button", { name: /run browser/i })).not.toBeInTheDocument();
   fireEvent.click(within(picker).getByRole("button", { name: "Default browser" }));
   expect(await screen.findByRole("button", { name: "Default browser" })).toBeVisible();
@@ -590,20 +591,20 @@ it("opens an owner-confirmed live run browser inside the same viewer and switche
     canOpenSourceConversation={(id) => id === "another-session"} />);
   const workspace = screen.getByRole("region", { name: "Browser & devices" });
   expect(await within(workspace).findByLabelText("Live browser surface")).toBeInTheDocument();
-  const options = within(workspace).getByRole("button", { name: "Target options" });
+  const options = within(workspace).getByRole("button", { name: strings.workspaceTargetHeader.options });
   fireEvent.click(options);
-  expect(await screen.findByRole("menuitem", { name: "Attached to Current conversation" })).toBeVisible();
+  expect(await screen.findByRole("menuitem", { name: strings.workspaceTargetCommand.attachedTo })).toBeVisible();
   fireEvent.click(options);
   expect(localStorage.getItem("web-console.browser-workspace.last-target")).toBeNull();
   fireEvent.click(within(workspace).getByRole("button", { name: "Run browser" }));
-  const picker = await screen.findByRole("dialog", { name: "Switch target" });
-  const run = await within(picker).findByRole("button", { name: "Run browser", description: "Browser Active run Attached to Current conversation" });
+  const picker = await screen.findByRole("dialog", { name: strings.workspaceTargetPicker.title.switch });
+  const run = await within(picker).findByRole("button", { name: "Run browser", description: `${strings.workspaceTargetPicker.kind.browser} ${strings.workspaceTargetPicker.status.activeRun} ${strings.workspaceTargetPicker.attachment.activeRun} Current conversation` });
   expect(run).toHaveAttribute("aria-current", "true");
-  const target = within(picker).getByRole("button", { name: "Default browser", description: "Browser Offline Shared with Planning session" });
+  const target = within(picker).getByRole("button", { name: "Default browser", description: `${strings.workspaceTargetPicker.kind.browser} ${strings.workspaceTargetPicker.status.offline} ${strings.workspaceTargetPicker.attachment.shared} Planning session` });
   await waitFor(() => expect(target).toBeEnabled());
   fireEvent.click(target);
   expect(await within(workspace).findByRole("button", { name: "Default browser" })).toBeVisible();
-  await selectTargetCommand("Shared with Planning session");
+  await selectTargetCommand(strings.workspaceTargetCommand.sharedWith);
   expect(onClose).toHaveBeenCalledWith({ mode: "messages", sessionId: "another-session" });
 });
 
@@ -641,23 +642,23 @@ it("guides physical Android discovery and preserves the target while the operato
   const result = render(<ManagedBrowserWorkspace onClose={() => undefined} conversation={{ id: "owned-thread" }} />);
   try {
     await openAddOptions();
-    fireEvent.click(screen.getByRole("button", { name: "Connect a device" }));
-    expect(await screen.findByText("No physical Android devices found.")).toBeVisible();
-    expect(screen.getByText("Turn on USB debugging in Android Developer options.")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: strings.workspaceTargetPicker.title.physical }));
+    expect(await screen.findByText(strings.workspaceTargetPicker.physical.empty)).toBeVisible();
+    expect(screen.getByText(strings.workspaceTargetPicker.physical.setupStep1)).toBeVisible();
     connected = true;
-    fireEvent.click(screen.getByRole("button", { name: "Check for devices" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Check Desk phone" }));
-    expect(await screen.findByText("Unlock Android and approve the debugging prompt, then check again.")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: strings.workspaceTargetPicker.physical.checkForDevices }));
+    fireEvent.click(await screen.findByRole("button", { name: `${strings.workspaceTargetPicker.action.check} Desk phone` }));
+    expect(await screen.findByText(strings.workspaceTargetError.androidApprovalRequired)).toBeVisible();
     expect(localStorage.getItem("web-console.browser-workspace.last-target")).toBe(defaultBrowser.id);
-    fireEvent.click(screen.getByRole("button", { name: "Check Desk phone" }));
-    expect(await screen.findByText("Device connected. Wake its screen to continue.")).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Wake and unlock" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Live · screen off" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: `${strings.workspaceTargetPicker.action.check} Desk phone` }));
+    expect(await screen.findByText(strings.nativeDeviceWorkspace.status.wakeDeviceToContinue)).toBeVisible();
+    expect(screen.queryByRole("button", { name: strings.nativeDeviceWorkspace.action.wakeUnlock })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: strings.targetScreenshotHistory.liveWithStatus })).toBeVisible();
     expect(screen.queryByRole("button", { name: "Control device" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Share with Device test" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: strings.workspaceTargetCommand.shareWithName })).not.toBeInTheDocument();
     expect(fetch.mock.calls.some(([url]) => url.endsWith("/frame"))).toBe(false);
     unlocked = true;
-    fireEvent.click(screen.getByRole("button", { name: "Check device" }));
+    fireEvent.click(screen.getByRole("button", { name: strings.nativeDeviceWorkspace.action.checkDevice }));
     await idleSurface(true);
     expect(localStorage.getItem("web-console.browser-workspace.last-target")).toBe("native:android-stable-phone");
     expect(fetch.mock.calls.some(([url]) => url.endsWith("/claim"))).toBe(false);
@@ -668,8 +669,8 @@ it("guides physical Android discovery and preserves the target while the operato
 });
 
 it.each([
-  { name: "Desk phone", lockState: "locked", wakeLabel: "Wake and unlock", deviceClass: undefined },
-  { name: "Living room TV", lockState: "unlocked", wakeLabel: "Wake TV", deviceClass: "tv" },
+  { name: "Desk phone", lockState: "locked", wakeLabel: strings.nativeDeviceWorkspace.action.wakeUnlock, deviceClass: undefined },
+  { name: "Living room TV", lockState: "unlocked", wakeLabel: strings.nativeDeviceWorkspace.action.wakeTV, deviceClass: "tv" },
 ])("prepares the selected $name and waits for a verified frame before offering control", async ({ name, lockState, wakeLabel, deviceClass }) => {
   const device = { id: "android-prepare-test", name, kind: "device", driver: "idle", availability: "ready", device_class: deviceClass };
   const asleep = { ...device, screen_state: "off", lock_state: lockState, can_prepare: true, can_observe: false, can_control: false };
@@ -695,21 +696,21 @@ it.each([
   const result = render(<ManagedBrowserWorkspace onClose={() => undefined} />);
   try {
     const wake = await screen.findByRole("button", { name: wakeLabel });
-    if (deviceClass === "tv") expect(screen.getByText("TV connected. In standby.")).toBeVisible();
+    if (deviceClass === "tv") expect(screen.getByText(strings.nativeDeviceWorkspace.status.tvStandby)).toBeVisible();
     expect(fetch.mock.calls.every(([url]) => !/\/(ready|frame|claim)$/.test(url))).toBe(true);
     fireEvent.click(wake);
-    expect(screen.getByRole("button", { name: "Preparing device…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: strings.nativeDeviceWorkspace.action.preparingDevice })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Control device" })).not.toBeInTheDocument();
     await waitFor(() => expect(fetch.mock.calls.filter(([url]) => url.endsWith("/ready"))).toHaveLength(1));
     await act(async () => { complete(new Response(null, { status: 409 })); });
     expect(await screen.findByText("Another session is using this device.")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Live · screen off" })).toBeVisible();
+    expect(screen.getByRole("button", { name: strings.targetScreenshotHistory.liveWithStatus })).toBeVisible();
     fireEvent.click(await screen.findByRole("button", { name: wakeLabel }));
     await waitFor(() => expect(fetch.mock.calls.filter(([url]) => url.endsWith("/ready"))).toHaveLength(2));
     current = { ...awake, can_prepare: false };
     await act(async () => { complete(Response.json(current)); });
     await idleSurface(true);
-    expect(screen.getByLabelText("Live device frame")).toBeVisible();
+    expect(screen.getByLabelText(strings.nativeDeviceWorkspace.liveFrame)).toBeVisible();
     expect(fetch.mock.calls.some(([url]) => url.endsWith("/claim"))).toBe(false);
   } finally {
     result.unmount();
@@ -772,14 +773,14 @@ it("hides stale browser pixels and control during an outage until a new live fra
     const frame = screen.getByLabelText("Live browser frame");
     expect(frame).toBeVisible();
     fireEvent.keyDown(take, { key: "Enter" });
-    const keyboard = await screen.findByRole("button", { name: "Browser keyboard" });
-    expect(screen.getByText("You have control")).toBeVisible();
+    const keyboard = await screen.findByRole("button", { name: strings.workspaceTargetCommand.browserKeyboard });
+    expect(screen.getByText(strings.workspaceTargetPicker.status.youHaveControl)).toBeVisible();
     online = false;
     const reconnect = await screen.findByRole("button", { name: "Reconnect" });
-    expect(screen.getByText("Browser unavailable")).toBeVisible();
-    expect(screen.queryByText("Ready")).not.toBeInTheDocument();
+    expect(screen.getByText(strings.workspaceTargetPicker.status.browserUnavailable)).toBeVisible();
+    expect(screen.queryByText(strings.workspaceTargetPicker.status.ready)).not.toBeInTheDocument();
     expect(keyboard).not.toBeInTheDocument();
-    expect(screen.queryByText("You have control")).not.toBeInTheDocument();
+    expect(screen.queryByText(strings.workspaceTargetPicker.status.youHaveControl)).not.toBeInTheDocument();
     expect(frame).not.toBeVisible();
     fireEvent.click(reconnect);
     await idleSurface();
@@ -808,13 +809,13 @@ it("shows an unavailable device while its provider cannot confirm live frames", 
   const result = render(<ManagedBrowserWorkspace onClose={() => undefined} />);
   try {
     fireEvent.keyDown(await idleSurface(true), { key: "Enter" });
-    await screen.findByText("You have control");
-    expect(screen.getByText("You have control")).toBeVisible();
+    await screen.findByText(strings.workspaceTargetPicker.status.youHaveControl);
+    expect(screen.getByText(strings.workspaceTargetPicker.status.youHaveControl)).toBeVisible();
     online = false;
-    expect(await screen.findByText("Device unavailable")).toBeVisible();
-    expect(screen.queryByText("You have control")).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Live device frame")).not.toBeVisible();
-    expect(screen.getByRole("button", { name: "Live · unavailable" })).toBeVisible();
+    expect(await screen.findByText(strings.workspaceTargetPicker.status.deviceUnavailable)).toBeVisible();
+    expect(screen.queryByText(strings.workspaceTargetPicker.status.youHaveControl)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(strings.nativeDeviceWorkspace.liveFrame)).not.toBeVisible();
+    expect(screen.getByRole("button", { name: strings.targetScreenshotHistory.liveWithStatus })).toBeVisible();
   } finally {
     result.unmount();
     canvas.mockRestore();
@@ -848,7 +849,7 @@ it("reopens a stalled TV preview with a fresh stream on retry", async () => {
   const result = render(<ManagedBrowserWorkspace onClose={() => undefined} />);
   try {
     expect(streamAttempts).toBe(0);
-    fireEvent.click(await screen.findByRole("button", { name: "Retry live view" }, { timeout: 2_500 }));
+    fireEvent.click(await screen.findByRole("button", { name: strings.nativeDeviceWorkspace.action.retryLiveView }, { timeout: 2_500 }));
     await idleSurface(true);
     expect(streamAttempts).toBe(2);
   } finally {
@@ -882,13 +883,13 @@ it("shares from Sessions and returns to the confirmed interrupted conversation",
   }));
   const result = render(<ManagedBrowserWorkspace onClose={() => undefined} handoffConversation={{ id: "owned-thread", name: "Aquila test" }} />);
   try {
-    fireEvent.click(await screen.findByRole("button", { name: "Share with Aquila test" }));
-    expect(await screen.findByText("Agent has control")).toBeVisible();
-    fireEvent.click(await screen.findByRole("button", { name: "Take control" }));
-    expect(await screen.findByText("You have control")).toBeVisible();
+    fireEvent.click(await screen.findByRole("button", { name: strings.workspaceTargetCommand.shareWithName }));
+    expect(await screen.findByText(strings.workspaceTargetPicker.status.agentDriving)).toBeVisible();
+    fireEvent.click(await screen.findByRole("button", { name: strings.workspaceTargetCommand.takeControl }));
+    expect(await screen.findByText(strings.workspaceTargetPicker.status.youHaveControl)).toBeVisible();
     result.rerender(<ManagedBrowserWorkspace onClose={() => undefined} handoffConversation={{ id: "another-thread", name: "Another agent" }} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Return to Aquila test" }));
-    expect(await screen.findByText("Agent has control")).toBeVisible();
+    fireEvent.click(await screen.findByRole("button", { name: strings.workspaceTargetCommand.returnToName }));
+    expect(await screen.findByText(strings.workspaceTargetPicker.status.agentDriving)).toBeVisible();
     expect(calls).toEqual([
       { action: "share", selection: { control_id: "idle-turn", web_console_session_id: "owned-thread" }, lease: null },
       { action: "take-control", selection: { control_id: "agent-turn" }, lease: null },
@@ -906,9 +907,9 @@ it.each(["browser", "emulator"])("reviews the %s checkpoint with compact agent a
   const target = native ? { id: "emulator-avd-test", name: "Android", kind } : defaultBrowser;
   if (native) localStorage.setItem("web-console.browser-workspace.last-target", `native:${target.id}`);
   const liveRole = native ? "region" : "group";
-  const liveName = native ? "Live device" : "Live browser surface";
-  const firstLabel = native ? /Agent connected/ : /Navigation/;
-  const secondLabel = native ? /Tap · Withheld/ : /Click · Withheld/;
+  const liveName = native ? strings.nativeDeviceWorkspace.liveDevice : "Live browser surface";
+  const firstLabel = new RegExp(native ? strings.targetScreenshotHistory.action.agentConnected : strings.targetScreenshotHistory.action.navigation);
+  const secondLabel = new RegExp(`${native ? strings.targetScreenshotHistory.action.tap : strings.targetScreenshotHistory.action.click} · ${strings.targetScreenshotHistory.status.withheld}`);
   const runId = "12345678-1234-4321-8123-123456789abc";
   const laterRunId = "87654321-1234-4321-8123-123456789abc";
   const agent = { ...target, availability: "ready", control_id: "agent-turn", driver: "agent", agent_run_id: runId };
@@ -934,22 +935,22 @@ it.each(["browser", "emulator"])("reviews the %s checkpoint with compact agent a
   vi.stubGlobal("fetch", fetch);
   const result = render(<ManagedBrowserWorkspace onClose={() => undefined} />);
   try {
-    const activity = await screen.findByRole("button", { name: /^Agent activity/ });
+    const activity = await screen.findByRole("button", { name: native ? strings.targetScreenshotHistory.title : strings.workspaceTargetCommand.agentActivity });
     fireEvent.click(activity);
     fireEvent.click(await screen.findByRole("button", { name: firstLabel }));
-    expect(await screen.findByRole("img", { name: "Saved target screen" })).toHaveAttribute("src", "blob:owned-checkpoint");
-    expect(screen.getByText("Agent has control")).toBeVisible();
-    const review = within(screen.getByRole("figure", { name: "Screenshot review" }));
+    expect(await screen.findByRole("img", { name: strings.targetScreenshotHistory.review.savedTargetScreen })).toHaveAttribute("src", "blob:owned-checkpoint");
+    expect(screen.getByText(strings.workspaceTargetPicker.status.agentDriving)).toBeVisible();
+    const review = within(screen.getByRole("figure", { name: strings.targetScreenshotHistory.review.figure }));
     expect(review.getByText(firstLabel)).toBeVisible();
     expect(review.getByRole("time")).toHaveAttribute("datetime", first.captured_at);
-    const runDisclosure = review.getByText("Agent run 12345678…");
+    const runDisclosure = review.getByText(strings.targetScreenshotHistory.actor.agentRun);
     expect(runDisclosure).toBeVisible();
     expect(review.getByText(runId)).not.toBeVisible();
     runDisclosure.focus();
     expect(runDisclosure).toHaveFocus();
     await user.click(runDisclosure);
     expect(review.getByText(runId)).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Take control" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: strings.workspaceTargetCommand.takeControl })).not.toBeInTheDocument();
     expect(screen.queryByRole(liveRole, { name: liveName })).not.toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Android navigation" })).not.toBeInTheDocument();
 
@@ -958,29 +959,29 @@ it.each(["browser", "emulator"])("reviews the %s checkpoint with compact agent a
     expect(screen.getByRole("button", { name: firstLabel })).toHaveAttribute("aria-pressed", "true");
     expect(create).toHaveBeenCalledTimes(1);
     fireEvent.click(unavailable);
-    expect(await screen.findByText("This screenshot was withheld by the capture policy.")).toBeVisible();
-    expect(review.getByText("Agent run 87654321…")).toBeVisible();
+    expect(await screen.findByText(strings.targetScreenshotHistory.error.withheldByPolicy)).toBeVisible();
+    expect(review.getByText(strings.targetScreenshotHistory.actor.agentRun)).toBeVisible();
     expect(review.queryByText(runId)).not.toBeInTheDocument();
     expect(review.getByText(laterRunId)).not.toBeVisible();
     expect(fetch.mock.calls.some(([url]) => url.endsWith("/history/second"))).toBe(false);
     fireEvent.keyDown(unavailable, { key: "End" });
-    if (native) expect(screen.getByRole("button", { name: "Live" })).toHaveFocus();
+    if (native) expect(screen.getByRole("button", { name: strings.targetScreenshotHistory.live })).toHaveFocus();
     else {
-      await waitFor(() => expect(screen.queryByRole("dialog", { name: "Agent activity" })).not.toBeInTheDocument());
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: strings.targetScreenshotHistory.title })).not.toBeInTheDocument());
       await waitFor(() => expect(activity).toHaveFocus());
     }
     expect(screen.getByRole(liveRole, { name: liveName })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Take control" })).toBeVisible();
+    expect(screen.getByRole("button", { name: strings.workspaceTargetCommand.takeControl })).toBeVisible();
     expect(revoke).toHaveBeenCalledWith("blob:owned-checkpoint");
 
     if (!native) fireEvent.click(activity);
     fireEvent.click(await screen.findByRole("button", { name: secondLabel }));
-    const reselected = within(screen.getByRole("figure", { name: "Screenshot review" }));
-    await user.click(reselected.getByText("Agent run 87654321…"));
+    const reselected = within(screen.getByRole("figure", { name: strings.targetScreenshotHistory.review.figure }));
+    await user.click(reselected.getByText(strings.targetScreenshotHistory.actor.agentRun));
     expect(reselected.getByText(laterRunId)).toBeVisible();
     historyDenied = true;
-    await waitFor(() => expect(reselected.getByRole("status")).toHaveTextContent("Screenshot history is unavailable."), { timeout: 3_000 });
-    expect(reselected.queryByText(/Agent run/)).not.toBeInTheDocument();
+    await waitFor(() => expect(reselected.getByRole("status")).toHaveTextContent(strings.targetScreenshotHistory.empty.historyUnavailable), { timeout: 3_000 });
+    expect(reselected.queryByText(strings.targetScreenshotHistory.actor.agentRun)).not.toBeInTheDocument();
     expect(reselected.queryByText(laterRunId)).not.toBeInTheDocument();
     expect(reselected.queryByRole("time")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: firstLabel })).not.toBeInTheDocument();
@@ -1002,24 +1003,24 @@ it("distinguishes a missing screenshot image from an expired entry and keeps key
   }));
   render(<ManagedBrowserWorkspace onClose={() => undefined} />);
 
-  const activity = await screen.findByRole("button", { name: /^Agent activity/ });
+  const activity = await screen.findByRole("button", { name: strings.workspaceTargetCommand.agentActivity });
   await user.click(activity);
-  const saved = await screen.findByRole("button", { name: /^Click/ });
+  const saved = await screen.findByRole("button", { name: new RegExp(strings.targetScreenshotHistory.action.click) });
   await user.click(saved);
-  expect(await screen.findByText("This screenshot is unavailable.")).toBeVisible();
+  expect(await screen.findByText(strings.targetScreenshotHistory.error.screenshotUnavailable)).toBeVisible();
   expect(saved).toHaveFocus();
-  expect(screen.queryByRole("img", { name: "Saved target screen" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("img", { name: strings.targetScreenshotHistory.review.savedTargetScreen })).not.toBeInTheDocument();
 
   checkpoints = [];
-  expect(await screen.findByText("This screenshot has expired.", {}, { timeout: 3_000 })).toBeVisible();
+  expect(await screen.findByText(strings.targetScreenshotHistory.error.expired, {}, { timeout: 3_000 })).toBeVisible();
   expect(saved).not.toBeInTheDocument();
-  const live = screen.getByRole("button", { name: /^Live/ });
+  const live = screen.getByRole("button", { name: new RegExp(strings.targetScreenshotHistory.live) });
   expect(live).toHaveFocus();
   expect(live).toHaveAttribute("aria-pressed", "false");
   await user.keyboard("{Enter}");
-  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Agent activity" })).not.toBeInTheDocument());
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: strings.targetScreenshotHistory.title })).not.toBeInTheDocument());
   await waitFor(() => expect(activity).toHaveFocus());
-  expect(screen.queryByRole("figure", { name: "Screenshot review" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("figure", { name: strings.targetScreenshotHistory.review.figure })).not.toBeInTheDocument();
 });
 
 it("opens the selected emulator, uses the owner lease and remembers it across viewer openings", async () => {
@@ -1061,10 +1062,10 @@ it("opens the selected emulator, uses the owner lease and remembers it across vi
   const first = render(<ManagedBrowserWorkspace onClose={close} />);
   try {
     fireEvent.click(await screen.findByRole("button", { name: "Default browser" }));
-    const choice = await screen.findByRole("button", { name: "Aquila Android", description: "Emulator Connected" });
+    const choice = await screen.findByRole("button", { name: "Aquila Android", description: `${strings.workspaceTargetPicker.kind.emulator} ${strings.workspaceTargetPicker.status.connected}` });
     fireEvent.click(choice);
     const control = await idleSurface(true);
-    expect(screen.getByRole("region", { name: "Live device" })).toBeVisible();
+    expect(screen.getByRole("region", { name: strings.nativeDeviceWorkspace.liveDevice })).toBeVisible();
     vi.spyOn(control, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 108, 240));
     for (const type of ["pointerdown", "pointerup"]) {
       const event = new MouseEvent(type, { bubbles: true, clientX: 36, clientY: 84, button: 0 });
@@ -1075,14 +1076,14 @@ it("opens the selected emulator, uses the owner lease and remembers it across vi
     expect(taps).toEqual([]);
     await act(async () => { finishClaim(Response.json(claimed)); });
     await waitFor(() => expect(taps).toEqual([{ kind: "tap", x: 360, y: 840, width: 1080, height: 2400 }]));
-    expect(await screen.findByText("You have control")).toBeVisible();
-    await selectTargetCommand("Release control");
+    expect(await screen.findByText(strings.workspaceTargetPicker.status.youHaveControl)).toBeVisible();
+    await selectTargetCommand(strings.workspaceTargetCommand.releaseControl);
     await waitFor(() => expect(releases).toEqual(["owner-lease-token"]));
     await idleSurface(true);
     first.unmount();
 
     render(<ManagedBrowserWorkspace onClose={close} />);
-    expect(await screen.findByRole("region", { name: "Live device" })).toBeVisible();
+    expect(await screen.findByRole("region", { name: strings.nativeDeviceWorkspace.liveDevice })).toBeVisible();
     expect(calls.mock.calls.filter(([url]) => url.endsWith("/browser/targets/default/open"))).toHaveLength(1);
   } finally {
     canvas.mockRestore();
@@ -1126,21 +1127,21 @@ it("shares Android with the selected conversation, takes it back, and returns th
   const result = render(<ManagedBrowserWorkspace onClose={() => undefined}
     conversation={{ id: "owned-session" }} handoffConversation={{ id: "owned-session", name: "Aquila test" }} />);
   try {
-    fireEvent.click(await screen.findByRole("button", { name: "Share with Aquila test" }));
-    const take = await screen.findByRole("button", { name: "Take control" });
+    fireEvent.click(await screen.findByRole("button", { name: strings.workspaceTargetCommand.shareWithName }));
+    const take = await screen.findByRole("button", { name: strings.workspaceTargetCommand.takeControl });
     await waitFor(() => expect(take).toBeEnabled());
-    expect(screen.getByText("Agent has control")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Android Back" })).toBeDisabled();
+    expect(screen.getByText(strings.workspaceTargetPicker.status.agentDriving)).toBeVisible();
+    expect(screen.getByRole("button", { name: strings.nativeDeviceWorkspace.back })).toBeDisabled();
     fireEvent.click(take);
-    expect(await screen.findByText("You have control")).toBeVisible();
-    const back = screen.getByRole("button", { name: "Android Back" });
-    const home = screen.getByRole("button", { name: "Android Home" });
+    expect(await screen.findByText(strings.workspaceTargetPicker.status.youHaveControl)).toBeVisible();
+    const back = screen.getByRole("button", { name: strings.nativeDeviceWorkspace.back });
+    const home = screen.getByRole("button", { name: strings.nativeDeviceWorkspace.home });
     await waitFor(() => expect(back).toBeEnabled());
     fireEvent.click(back);
     await waitFor(() => expect(home).toBeEnabled());
     fireEvent.click(home);
     await waitFor(() => expect(home).toBeEnabled());
-    const frame = screen.getByLabelText("Live device frame");
+    const frame = screen.getByLabelText(strings.nativeDeviceWorkspace.liveFrame);
     vi.spyOn(frame, "getBoundingClientRect").mockReturnValue({ left: 0, top: 0, width: 160, height: 320 } as DOMRect);
     const pointer = (type: string, x: number, y: number) => {
       const event = new MouseEvent(type, { bubbles: true, clientX: x, clientY: y, button: 0 });
@@ -1151,8 +1152,8 @@ it("shares Android with the selected conversation, takes it back, and returns th
     pointer("pointerup", 40, 70);
     await waitFor(() => expect(calls.filter(({ action }) => action === "input")).toHaveLength(3));
     expect(fetch.mock.calls.some(([url]) => url.endsWith("/frame"))).toBe(false);
-    fireEvent.click(await screen.findByRole("button", { name: "Return to agent" }));
-    expect(await screen.findByText("Agent has control")).toBeVisible();
+    fireEvent.click(await screen.findByRole("button", { name: strings.workspaceTargetCommand.returnToAgent }));
+    expect(await screen.findByText(strings.workspaceTargetPicker.status.agentDriving)).toBeVisible();
     expect(back).toBeDisabled();
     expect(localStorage.getItem("web-console.browser-workspace.last-target.owned-session")).toBeNull();
     expect(calls).toEqual([
@@ -1195,19 +1196,19 @@ it.each(["browser", "emulator"])("magnifies the observed %s frame without reques
   const result = render(<ManagedBrowserWorkspace onClose={leaveWorkspace} />);
   try {
     await waitFor(() => {
-      expect(screen.getByLabelText(native ? "Live device frame" : "Live browser frame")).toBeVisible();
+      expect(screen.getByLabelText(native ? strings.nativeDeviceWorkspace.liveFrame : "Live browser frame")).toBeVisible();
     });
-    const trigger = screen.getByRole("button", { name: "Target options" });
-    await selectTargetCommand("Inspect Live");
-    const inspection = within(await screen.findByRole("dialog", { name: "Inspect Live" }));
-    expect(inspection.getByText("Navigation agent is driving")).toBeVisible();
-    expect(inspection.getByText("Read-only")).toBeVisible();
-    const mirror = inspection.getByLabelText("Magnified live frame");
+    const trigger = screen.getByRole("button", { name: strings.workspaceTargetHeader.options });
+    await selectTargetCommand(strings.workspaceTargetCommand.inspectLive);
+    const inspection = within(await screen.findByRole("dialog", { name: strings.liveScreenInspection.title }));
+    expect(inspection.getByText(strings.workspaceTargetPicker.status.agentDrivingNamed)).toBeVisible();
+    expect(inspection.getByText(strings.liveScreenInspection.readOnly)).toBeVisible();
+    const mirror = inspection.getByLabelText(strings.liveScreenInspection.magnifiedLiveFrame);
     expect(mirror).toHaveAttribute("width", String(initialFrame.width));
-    await user.click(inspection.getByRole("button", { name: "Zoom in" }));
+    await user.click(inspection.getByRole("button", { name: strings.liveScreenInspection.zoomIn }));
     expect(inspection.getByLabelText("Live zoom")).toHaveTextContent("150%");
-    await user.click(inspection.getByRole("button", { name: "Fit screen" }));
-    expect(inspection.getByLabelText("Live zoom")).toHaveTextContent("Fit");
+    await user.click(inspection.getByRole("button", { name: strings.liveScreenInspection.fitScreen }));
+    expect(inspection.getByLabelText("Live zoom")).toHaveTextContent(strings.liveScreenInspection.fit);
 
     displayedFrame = nextFrame;
     await waitFor(() => expect(mirror).toHaveAttribute("width", String(nextFrame.width)));
@@ -1215,16 +1216,16 @@ it.each(["browser", "emulator"])("magnifies the observed %s frame without reques
     fireEvent.pointerDown(mirror, { pointerId: 1, pointerType: "touch" });
     fireEvent.pointerUp(mirror, { pointerId: 1, pointerType: "touch" });
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Inspect Live" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: strings.liveScreenInspection.title })).not.toBeInTheDocument());
     expect(trigger).toHaveFocus();
-    expect(screen.getByText("Navigation agent is driving")).toBeVisible();
-    await selectTargetCommand("Inspect Live");
+    expect(screen.getByText(strings.workspaceTargetPicker.status.agentDrivingNamed)).toBeVisible();
+    await selectTargetCommand(strings.workspaceTargetCommand.inspectLive);
     frameUnavailable = true;
-    const unavailable = within(await screen.findByRole("dialog", { name: "Inspect Live" }));
-    expect(await unavailable.findByText("Live screen unavailable.")).toBeVisible();
-    expect(unavailable.queryByLabelText("Magnified live frame")).not.toBeInTheDocument();
+    const unavailable = within(await screen.findByRole("dialog", { name: strings.liveScreenInspection.title }));
+    expect(await unavailable.findByText(strings.liveScreenInspection.unavailable)).toBeVisible();
+    expect(unavailable.queryByLabelText(strings.liveScreenInspection.magnifiedLiveFrame)).not.toBeInTheDocument();
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Inspect Live" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: strings.liveScreenInspection.title })).not.toBeInTheDocument());
     expect(screen.getByRole("region", { name: "Browser & devices" })).toHaveFocus();
     expect(leaveWorkspace).not.toHaveBeenCalled();
     expect(fetch.mock.calls.filter(([, options]) => options.method === "POST").map(([url]) => url))
@@ -1270,13 +1271,13 @@ it("waits for owner-confirmed portrait geometry before sending browser input", a
   vi.stubGlobal("fetch", calls);
   const result = render(<ManagedBrowserWorkspace onClose={() => undefined} />);
   try {
-    const address = await screen.findByRole("textbox", { name: "Browser URL" });
+    const address = await screen.findByRole("textbox", { name: strings.workspaceBrowserNavigation.url });
     expect(address).not.toHaveAttribute("readonly");
-    expect(screen.queryByRole("button", { name: "Fit to phone" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: strings.workspaceTargetCommand.fitToPhone })).not.toBeInTheDocument();
     fireEvent.keyDown(await idleSurface(), { key: "Enter" });
     const surface = screen.getByRole("group", { name: "Live browser surface" });
     await waitFor(() => expect(surface).toHaveAttribute("aria-disabled", "false"));
-    await selectTargetCommand("Fit to phone");
+    await selectTargetCommand(strings.workspaceTargetCommand.fitToPhone);
     expect(await screen.findByText("Resizing browser…")).toBeVisible();
     expect(surface).toHaveAttribute("aria-disabled", "true");
     fireEvent.keyDown(surface, { key: "A" });
@@ -1284,8 +1285,8 @@ it("waits for owner-confirmed portrait geometry before sending browser input", a
 
     nextFrameIsPortrait = true;
     await waitFor(() => expect(surface).toHaveAttribute("aria-disabled", "false"));
-    fireEvent.click(screen.getByRole("button", { name: "Target options" }));
-    expect(await screen.findByRole("menuitem", { name: "Desktop view" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: strings.workspaceTargetHeader.options }));
+    expect(await screen.findByRole("menuitem", { name: strings.workspaceTargetCommand.desktopView })).toBeEnabled();
     expect(address).not.toHaveAttribute("readonly");
   } finally {
     result.unmount();

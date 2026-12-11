@@ -36,6 +36,9 @@ func (f *fakeWorkspaceService) UpdateGroup(context.Context, UpdateGroupRequest) 
 	return f.group, f.err
 }
 func (f *fakeWorkspaceService) DeleteGroup(context.Context, string) error { return f.err }
+func (f *fakeWorkspaceService) RestoreGroup(context.Context, RestoreGroupRequest) (RestoredGroup, error) {
+	return RestoredGroup{}, f.err
+}
 
 func (f *fakeWorkspaceService) ListRoles(context.Context, string) ([]Role, error) {
 	return []Role{f.role}, f.roleErr
@@ -56,7 +59,7 @@ func TestConnectHandlerWorkspaceOperations(t *testing.T) {
 		layout: Layout{ActivePane: "s1", Panes: []Pane{{SessionID: "s1", Name: "main", FontSize: 14, SupportsMessagesView: true}}, Groups: []Group{{ID: "g1", Name: "Group", IsCollapsed: true}}},
 		pane:   Pane{SessionID: "s1", Name: "edited", FontSize: 16}, group: Group{ID: "g1", Name: "Group"},
 	}
-	h := NewConnectHandler(Deps{Service: svc})
+	h := NewConnectHandler(svc)
 	ctx := context.Background()
 	if resp, err := h.GetLayout(ctx, connect.NewRequest(&workspacev1.GetLayoutRequest{})); err != nil || resp.Msg.ActivePane != "s1" || len(resp.Msg.Panes) != 1 || len(resp.Msg.Groups) != 1 {
 		t.Fatalf("layout: %#v %v", resp, err)
@@ -82,7 +85,7 @@ func TestConnectHandlerWorkspaceOperations(t *testing.T) {
 }
 
 func TestConnectHandlerWorkspaceErrors(t *testing.T) {
-	h := NewConnectHandler(Deps{Service: &fakeWorkspaceService{err: errors.New("store")}})
+	h := NewConnectHandler(&fakeWorkspaceService{err: errors.New("store")})
 	ctx := context.Background()
 	for _, call := range []func() error{
 		func() error { _, e := h.GetLayout(ctx, connect.NewRequest(&workspacev1.GetLayoutRequest{})); return e },
@@ -115,7 +118,7 @@ func TestConnectHandlerWorkspaceErrors(t *testing.T) {
 			t.Errorf("got %v", err)
 		}
 	}
-	missing := NewConnectHandler(Deps{Service: &fakeWorkspaceService{err: ErrGroupNotFound}})
+	missing := NewConnectHandler(&fakeWorkspaceService{err: ErrGroupNotFound})
 	if _, err := missing.UpdateGroup(ctx, connect.NewRequest(&workspacev1.UpdateGroupRequest{})); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("missing group: %v", err)
 	}
@@ -127,7 +130,7 @@ func TestConnectHandlerWorkspaceErrors(t *testing.T) {
 func TestConnectHandlerRoleOperations(t *testing.T) {
 	ctx := context.Background()
 	svc := &fakeWorkspaceService{role: Role{ID: "r1", GroupID: "g1", Label: "Implementer", Command: "codex --yolo"}}
-	h := NewConnectHandler(Deps{Service: svc})
+	h := NewConnectHandler(svc)
 
 	if resp, err := h.ListRoles(ctx, connect.NewRequest(&workspacev1.ListRolesRequest{GroupId: "g1"})); err != nil || len(resp.Msg.GetRoles()) != 1 || resp.Msg.GetRoles()[0].GetId() != "r1" {
 		t.Fatalf("list roles: %#v %v", resp, err)
@@ -146,7 +149,7 @@ func TestConnectHandlerRoleOperations(t *testing.T) {
 	// session id: an encoder that substituted a placeholder would make every
 	// waiting role look running to the client.
 	waiting := &fakeWorkspaceService{role: Role{ID: "r2", GroupID: "g1", Label: "Critic"}}
-	waitingHandler := NewConnectHandler(Deps{Service: waiting})
+	waitingHandler := NewConnectHandler(waiting)
 	resp, err := waitingHandler.ListRoles(ctx, connect.NewRequest(&workspacev1.ListRolesRequest{}))
 	if err != nil {
 		t.Fatalf("list waiting roles: %v", err)
@@ -156,12 +159,12 @@ func TestConnectHandlerRoleOperations(t *testing.T) {
 	}
 
 	notFound := &fakeWorkspaceService{roleErr: wsdomain.ErrRoleNotFound}
-	if _, err := NewConnectHandler(Deps{Service: notFound}).UpdateRole(ctx, connect.NewRequest(&workspacev1.UpdateRoleRequest{Id: "missing"})); connect.CodeOf(err) != connect.CodeNotFound {
+	if _, err := NewConnectHandler(notFound).UpdateRole(ctx, connect.NewRequest(&workspacev1.UpdateRoleRequest{Id: "missing"})); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("missing role code = %v, want not_found", connect.CodeOf(err))
 	}
 
 	invalid := &fakeWorkspaceService{roleErr: wsdomain.ErrInvalidRole}
-	if _, err := NewConnectHandler(Deps{Service: invalid}).CreateRole(ctx, connect.NewRequest(&workspacev1.CreateRoleRequest{})); connect.CodeOf(err) != connect.CodeInvalidArgument {
+	if _, err := NewConnectHandler(invalid).CreateRole(ctx, connect.NewRequest(&workspacev1.CreateRoleRequest{})); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Fatalf("invalid role code = %v, want invalid_argument", connect.CodeOf(err))
 	}
 }
@@ -175,7 +178,7 @@ func TestGetLayoutReturnsRolesInOneResponse(t *testing.T) {
 		Groups:     []Group{{ID: "g1", Name: "Ship it"}},
 		Roles:      []Role{{ID: "r1", GroupID: "g1", Label: "Implementer"}},
 	}}
-	resp, err := NewConnectHandler(Deps{Service: svc}).GetLayout(context.Background(), connect.NewRequest(&workspacev1.GetLayoutRequest{}))
+	resp, err := NewConnectHandler(svc).GetLayout(context.Background(), connect.NewRequest(&workspacev1.GetLayoutRequest{}))
 	if err != nil {
 		t.Fatal(err)
 	}

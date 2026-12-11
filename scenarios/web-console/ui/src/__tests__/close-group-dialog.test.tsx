@@ -1,6 +1,6 @@
 import { renderWithProviders as render } from "../test-utils";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen, fireEvent } from "@testing-library/react";
+import { screen, fireEvent, waitFor } from "@testing-library/react";
 
 import CloseGroupDialog from "../components/CloseGroupDialog";
 import { useWorkspaceStore, type PaneMetadata, type RoleMeta, type TabGroupMeta } from "../stores/useWorkspaceStore";
@@ -51,7 +51,7 @@ describe("CloseGroupDialog", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    onCloseGroup = vi.fn();
+    onCloseGroup = vi.fn().mockResolvedValue(true);
     onCloseSession = vi.fn();
     setStore();
   });
@@ -74,21 +74,23 @@ describe("CloseGroupDialog", () => {
   });
 
   // The safe path is the default: the group goes, the sessions survive.
-  it("closes only the group when the box is left unchecked", () => {
+  it("closes only the group when the box is left unchecked", async () => {
     renderDialog();
     fireEvent.click(screen.getByTestId("close-group-confirm"));
-    expect(onCloseGroup).toHaveBeenCalledWith("g1");
+    await waitFor(() => expect(onCloseGroup).toHaveBeenCalledWith("g1"));
+    await waitFor(() => expect(useWorkspaceStore.getState().closeGroupTarget).toBeNull());
     expect(onCloseSession).not.toHaveBeenCalled();
     expect(useWorkspaceStore.getState().closeGroupTarget).toBeNull();
   });
 
   // The whole point of the feature: not having to close each session by hand.
-  it("closes every member session when the box is checked", () => {
+  it("closes every member session when the box is checked", async () => {
     renderDialog();
     fireEvent.click(screen.getByLabelText(strings.groupContextMenu.closeSessionsLabel));
     fireEvent.click(screen.getByTestId("close-group-confirm"));
 
-    expect(onCloseGroup).toHaveBeenCalledWith("g1");
+    await waitFor(() => expect(onCloseGroup).toHaveBeenCalledWith("g1"));
+    await waitFor(() => expect(onCloseSession).toHaveBeenCalledTimes(2));
     expect(onCloseSession.mock.calls.map((call) => call[0] as string)).toEqual(["s1", "s2"]);
     // A session outside the group is never touched.
     expect(onCloseSession).not.toHaveBeenCalledWith("s3");

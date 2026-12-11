@@ -12,7 +12,7 @@
  * fails here.
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { setLocale } from "./index";
+import { i18n, setLocale } from "./index";
 
 const STORAGE_KEY = "vrooli.locale";
 
@@ -51,6 +51,15 @@ describe("i18n RTL pipeline", () => {
     await setLocale("ar");
     expect(window.localStorage.getItem(STORAGE_KEY)).toBe("ar");
     await setLocale("ja");
+    expect(window.localStorage.getItem(STORAGE_KEY)).toBe("ja");
+  });
+
+  it("keeps the latest selection when a cold catalog finishes loading afterward", async () => {
+    i18n.removeResourceBundle("ar", "translation");
+    i18n.removeResourceBundle("ja", "translation");
+    await Promise.all([setLocale("ar"), setLocale("ja")]);
+    expect(document.documentElement.lang).toBe("ja");
+    expect(document.documentElement.dir).toBe("ltr");
     expect(window.localStorage.getItem(STORAGE_KEY)).toBe("ja");
   });
 });

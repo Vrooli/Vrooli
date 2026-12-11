@@ -125,6 +125,16 @@ describe("sortPanesForView", () => {
     expect(result.map((p) => p.sessionId)).toEqual(["b", "c", "a"]); // alpha, Bravo, Charlie
   });
 
+  it("keeps equally named panes in the same order across workspace refreshes", () => {
+    const names = new Map([
+      ["a", { name: "Codex", activityMs: 5, unread: 1, flagged: true }],
+      ["b", { name: "Codex", activityMs: 10, unread: 0, flagged: false }],
+    ]);
+    for (const panes of [[pane("a"), pane("b")], [pane("b"), pane("a")]]) {
+      expect(sortPanesForView(panes, "name", names).map((p) => p.sessionId)).toEqual(["a", "b"]);
+    }
+  });
+
   it("activity mode sorts most-recent first", () => {
     const result = sortPanesForView([pane("a"), pane("b"), pane("c")], "activity", metrics);
     expect(result.map((p) => p.sessionId)).toEqual(["b", "c", "a"]); // 300, 200, 100

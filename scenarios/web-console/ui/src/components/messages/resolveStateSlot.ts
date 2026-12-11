@@ -1,9 +1,6 @@
-import type { ActivitySource, PendingPromptView, SessionActivityView } from "../../api/sessionActivity";
+import { SESSION_ACTIVITY_CONFIDENCE_FLOOR, type ActivitySource, type PendingPromptView, type SessionActivityView } from "../../api/sessionActivity";
 
 // DOC: docs/internal/MESSAGES-VIEW-PROJECTION-UX.md#the-state-slot
-
-/** Below this the server's reading is a guess, and a guess is not shown. */
-export const STATE_SLOT_CONFIDENCE_FLOOR = 0.6;
 
 interface WaitingSlotBase {
   harness: string;
@@ -19,13 +16,22 @@ export type StateSlot =
   | ({ kind: "waiting-rendered"; prompt: PendingPromptView } & WaitingSlotBase)
   | ({ kind: "waiting-answerable"; prompt: PendingPromptView } & WaitingSlotBase);
 
+/** The prompt kinds that can accept an inline response. */
+export function inlineAnswerPrompt(slot: StateSlot | null): PendingPromptView | undefined {
+  if (slot?.kind === "waiting-answerable") return slot.prompt;
+  if (slot?.kind === "interruption" && slot.prompt.kind === "resumable_interruption" && slot.prompt.answerable) {
+    return slot.prompt;
+  }
+  return undefined;
+}
+
 /**
  * Maps a session's activity to the slot: a working strip, a waiting card at
  * the level the prompt could be read, or nothing (idle, unknown, a reading
  * below the confidence floor, or no activity).
  */
 export function resolveStateSlot(activity: SessionActivityView | undefined): StateSlot | null {
-  if (!activity || activity.confidence < STATE_SLOT_CONFIDENCE_FLOOR) return null;
+  if (!activity || activity.confidence < SESSION_ACTIVITY_CONFIDENCE_FLOOR) return null;
   if (activity.state === "working") {
     return {
       kind: "working",

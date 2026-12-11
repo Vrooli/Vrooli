@@ -44,12 +44,17 @@ import (
 // own their request semantics; this file owns only mounting and the small set
 // of deliberate REST exceptions (WebSocket, SSE, uploads, and blob streaming).
 func (s *Server) setupRoutes() {
-	s.router.Use(requestIDMiddleware)
+	s.router.Use(captureRouteOperation)
+	s.router.NotFoundHandler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		writeRequestCatalogError(w, r, "api.route.not_found", "endpoint_not_found", "The requested endpoint was not found")
+	})
+	s.router.MethodNotAllowedHandler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		writeRequestCatalogError(w, r, "api.route.method_not_allowed", "method_not_allowed", "The request method is not supported for this endpoint")
+	})
 	// Keep the same shared paid-surface bearer context as BAS. Web Console is
 	// meter-only, so AI Gateway remains the authorization and spend boundary;
 	// this middleware only carries the signed session token to trusted handlers.
 	installMonetizationRequestContext(s.router)
-	s.router.Use(loggingMiddleware)
 	// Cross-scenario links are resolved against the origin the browser used, so
 	// the host has to survive the hop into a Connect handler. Go moves the Host
 	// header onto Request.Host, where connect.Request.Header() cannot see it.
@@ -80,6 +85,7 @@ func (s *Server) setupRoutes() {
 	healthHandler := healthBuilder.Handler()
 	s.router.HandleFunc("/health", healthHandler).Methods("GET")
 	s.router.HandleFunc("/api/v1/health", healthHandler).Methods("GET")
+	registerClientFailureRoute(s.router, s)
 	// Read-only continuity audit. Reconciliation and permanent deletion are
 	// separate explicit workflows and are never triggered by this endpoint.
 	s.router.HandleFunc("/api/v1/conversations/integrity", s.handleConversationIntegrity).Methods(http.MethodGet)
@@ -97,7 +103,7 @@ func (s *Server) setupRoutes() {
 				return
 			}
 			if err := session.Remove(r.Context()); err != nil {
-				http.Error(w, "subscription session could not be removed", http.StatusBadGateway)
+				writeRequestCatalogFailure(w, r, "auth.subscription_session.remove", "upstream_failed", "Subscription session could not be removed", err)
 				return
 			}
 			s.backupGrant(r.Context(), "codex")
@@ -249,6 +255,8 @@ func (s *Server) setupRoutes() {
 	}, func(ctx context.Context) (string, error) {
 		return discovery.ResolveScenarioURLDefault(ctx, "scenario-to-cloud")
 	})
+	stagingPath, stagingHandler := mountStagingConnect(staging)
+	s.router.PathPrefix(stagingPath).Handler(stagingHandler)
 	s.router.HandleFunc("/api/v1/deployments/staging", staging.handleProfile).Methods(http.MethodGet)
 	s.router.HandleFunc("/api/v1/deployments/staging/start", staging.handleStart).Methods(http.MethodPost)
 	s.router.HandleFunc("/api/v1/deployments/staging/operations", staging.handleOperations).Methods(http.MethodGet)
@@ -289,8 +297,8 @@ func (s *Server) setupRoutes() {
 	handoffRulesH.Module(s.handoffRules, nil).Mount(s.router)
 	snippetsH.Module(s.snippets, nil).Mount(s.router)
 	conversationH.Module(newConversationAdapter(s), nil).Mount(s.router)
-	s.router.HandleFunc("/api/v1/sessions/{id}/conversation/control/preflight", s.handleConversationControlPreflight).Methods(http.MethodPost)
-	s.router.HandleFunc("/api/v1/sessions/{id}/conversation/control/execute", s.handleConversationControlExecute).Methods(http.MethodPost)
+	s.router.HandleFunc("/api/v1/sessions/{id}/conversation/control/preflight", conversationControlRESTHandler("conversation.control.preflight", s.handleConversationControlPreflight)).Methods(http.MethodPost)
+	s.router.HandleFunc("/api/v1/sessions/{id}/conversation/control/execute", conversationControlRESTHandler("conversation.control.execute", s.handleConversationControlExecute)).Methods(http.MethodPost)
 	filePreviewH.Module(newFilePreviewAdapter(s), nil).Mount(s.router)
 	s.router.HandleFunc("/api/v1/sessions/{id}/file-previews/{previewId}/blob", s.handleFilePreviewBlob).Methods("GET", "HEAD")
 	s.router.HandleFunc("/api/v1/sessions/{id}/file-previews/{previewId}/thumbnail", s.handleFilePreviewThumbnail).Methods("GET", "HEAD")

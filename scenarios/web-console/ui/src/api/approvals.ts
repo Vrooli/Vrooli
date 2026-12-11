@@ -26,10 +26,7 @@
 // here. See docs/internal/SEAMS.md and the ratified mockups in
 // docs/mockups/approvals/.
 
-import { buildApiUrl } from "@vrooli/api-base";
-import { deviceIdentity } from "../lib/deviceIdentity";
-import { getAccessToken } from "../lib/auth";
-import { API_BASE, makeApiError } from "./client";
+import { authenticatedRestRequest } from "./client";
 
 /** The scenarios that raise asks. Drives the per-source context panel + icon. */
 export type ApprovalSource =
@@ -200,78 +197,13 @@ function toDecision(row: ApprovalRowJSON): ApprovalDecision {
   };
 }
 
-/** Raised when notification-hub is unreachable (facade returns 503). */
-export class ApprovalsUnavailableError extends Error {
-  constructor(message = "Approvals service is unavailable") {
-    super(message);
-    this.name = "ApprovalsUnavailableError";
-  }
-}
-
-/**
- * Raised when the facade reports the decision was already resolved (409) —
- * someone else (or the deadline default) answered it first. The caller shows a
- * friendly "already resolved" message AND still refetches so the stale row
- * drops out of the list, rather than letting the operator keep hitting 409.
- */
-export class ApprovalAlreadyResolvedError extends Error {
-  constructor(message = "This decision was already resolved") {
-    super(message);
-    this.name = "ApprovalAlreadyResolvedError";
-  }
-}
-
-/**
- * Raised when the operator's session is no longer valid (401). The caller shows
- * a "session expired — sign in" state wired to the real sign-in affordance
- * instead of a dead retry.
- */
-export class ApprovalsUnauthorizedError extends Error {
-  constructor(message = "Your session expired") {
-    super(message);
-    this.name = "ApprovalsUnauthorizedError";
-  }
-}
-
-async function authedFetch(path: string, init?: RequestInit): Promise<Response> {
-  const headers = new Headers(init?.headers);
-  headers.set("X-Vrooli-Device-Id", deviceIdentity().id);
-  const token = await getAccessToken();
-  if (token && !headers.has("Authorization")) {
-    headers.set("Authorization", `Bearer ${token}`);
-  }
-  const res = await fetch(buildApiUrl(path, { baseUrl: API_BASE }), {
-    ...init,
-    headers,
-    cache: "no-store",
-  });
-  if (res.status === 503) {
-    throw new ApprovalsUnavailableError();
-  }
-  // A session that lapsed mid-session: the generic error branch would render a
-  // dead Retry. Surface a typed error so the inbox offers sign-in instead.
-  if (res.status === 401 || res.status === 403) {
-    throw new ApprovalsUnauthorizedError();
-  }
-  // The decision was answered by someone else (or the deadline default) between
-  // this operator loading the list and acting. Typed so the caller can show a
-  // friendly message and refetch, rather than echo a raw 409.
-  if (res.status === 409) {
-    throw new ApprovalAlreadyResolvedError();
-  }
-  if (!res.ok) {
-    throw makeApiError("approvals_error", `approvals request failed (${String(res.status)})`, res.status);
-  }
-  return res;
-}
-
 /**
  * List the operator's asks. `openOnly` restricts to still-pending decisions
  * (the inbox default); pass false for the resolved/history view.
  */
 export async function listApprovals(openOnly = true, limit = 100): Promise<ApprovalDecision[]> {
   const params = new URLSearchParams({ open_only: String(openOnly), limit: String(limit) });
-  const res = await authedFetch(`/api/v1/approvals?${params.toString()}`, { method: "GET" });
+  const res = await authenticatedRestRequest(`/api/v1/approvals?${params.toString()}`, { method: "GET" }, "Approvals request failed");
   const body = (await res.json()) as { approvals?: ApprovalRowJSON[] };
   return Array.isArray(body.approvals) ? body.approvals.map(toDecision) : [];
 }
@@ -281,7 +213,7 @@ export async function listApprovals(openOnly = true, limit = 100): Promise<Appro
  * be resolved or outside the current list filter.
  */
 export async function getApproval(askId: string): Promise<ApprovalDecision> {
-  const res = await authedFetch(`/api/v1/approvals/${encodeURIComponent(askId)}`, { method: "GET" });
+  const res = await authenticatedRestRequest(`/api/v1/approvals/${encodeURIComponent(askId)}`, { method: "GET" }, "Approvals request failed");
   const body = (await res.json()) as { approval?: ApprovalRowJSON };
   if (!body.approval) throw new Error("decision not found");
   return toDecision(body.approval);
@@ -294,11 +226,11 @@ export async function getApproval(askId: string): Promise<ApprovalDecision> {
  * notification-hub's Answer RPC with the operator's verified identity.
  */
 export async function answerApproval(askId: string, answer: string, note = ""): Promise<void> {
-  await authedFetch("/api/v1/approvals/answer", {
+  await authenticatedRestRequest("/api/v1/approvals/answer", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ask_id: askId, answer, note }),
-  });
+  }, "Approvals request failed");
 }
 
 /** Count of still-pending decisions — the badge / banner source. */

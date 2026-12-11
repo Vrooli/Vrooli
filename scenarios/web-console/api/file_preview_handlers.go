@@ -225,7 +225,7 @@ func (s *Server) handleFilePreviewBlob(w http.ResponseWriter, r *http.Request) {
 	entry, release, err := s.filePreviews.AcquireBlob(sessionID, previewID)
 	if err != nil {
 		// Unknown, expired, or session-mismatched id — never disclose which.
-		http.Error(w, "preview not found", http.StatusNotFound)
+		writeRequestCatalogError(w, r, "file_preview.blob", "resource_not_found", "Preview not found")
 		return
 	}
 
@@ -238,7 +238,7 @@ func (s *Server) handleFilePreviewBlob(w http.ResponseWriter, r *http.Request) {
 
 	if entry.RootID != "" {
 		if err := s.filePreviews.Fresh(entry); err != nil {
-			http.Error(w, "archive preview expired or changed; reopen the original archive", http.StatusConflict)
+			writeRequestCatalogFailure(w, r, "file_preview.blob", "conflict", "Archive preview expired or changed; reopen the original archive", err)
 			return
 		}
 		h := w.Header()
@@ -254,30 +254,30 @@ func (s *Server) handleFilePreviewBlob(w http.ResponseWriter, r *http.Request) {
 	info, statErr := os.Stat(entry.ResolvedPath)
 	if statErr != nil {
 		if os.IsNotExist(statErr) {
-			http.Error(w, "file no longer exists", http.StatusNotFound)
+			writeRequestCatalogError(w, r, "file_preview.blob", "file_reference_not_found", "Preview file no longer exists")
 			return
 		}
-		http.Error(w, "failed to stat file", http.StatusInternalServerError)
+		writeRequestCatalogFailure(w, r, "file_preview.blob", "internal_error", "Preview file could not be checked", statErr)
 		return
 	}
 	if info.IsDir() {
-		http.Error(w, "preview target is a directory", http.StatusConflict)
+		writeRequestCatalogError(w, r, "file_preview.blob", "conflict", "Preview target is a directory")
 		return
 	}
 	// Reject if the file changed since resolve — a swapped file must not be
 	// served under a stale id. Force a reopen/refresh.
 	if info.Size() != entry.SizeBytes || info.ModTime().UnixNano() != entry.ModTimeUnixNano {
-		http.Error(w, "file changed since preview was opened; reopen to refresh", http.StatusConflict)
+		writeRequestCatalogError(w, r, "file_preview.blob", "conflict", "File changed since preview was opened; reopen to refresh")
 		return
 	}
 
 	file, openErr := os.Open(entry.ResolvedPath)
 	if openErr != nil {
 		if os.IsNotExist(openErr) {
-			http.Error(w, "file no longer exists", http.StatusNotFound)
+			writeRequestCatalogError(w, r, "file_preview.blob", "file_reference_not_found", "Preview file no longer exists")
 			return
 		}
-		http.Error(w, "failed to open file", http.StatusInternalServerError)
+		writeRequestCatalogFailure(w, r, "file_preview.blob", "internal_error", "Preview file could not be opened", openErr)
 		return
 	}
 	defer file.Close()
@@ -312,7 +312,7 @@ func (s *Server) handleFilePreviewThumbnail(w http.ResponseWriter, r *http.Reque
 	vars := mux.Vars(r)
 	entry, err := s.filePreviews.Lookup(vars["id"], vars["previewId"])
 	if err != nil || entry.RootID != "" {
-		http.Error(w, "preview not found", http.StatusNotFound)
+		writeRequestCatalogError(w, r, "file_preview.thumbnail", "resource_not_found", "Preview not found")
 		return
 	}
 	target := entry.ResolvedPath
@@ -320,18 +320,26 @@ func (s *Server) handleFilePreviewThumbnail(w http.ResponseWriter, r *http.Reque
 	switch {
 	case entry.Kind == filepreview.KindDirectory:
 		if name == "" || name == "." || name == ".." || strings.ContainsAny(name, "/\\\x00") {
-			http.Error(w, "entry must name one child of the directory", http.StatusBadRequest)
+			writeRequestCatalogError(w, r, "file_preview.thumbnail", "invalid_argument", "Entry must name one child of the directory")
 			return
 		}
 		target = filepath.Join(entry.ResolvedPath, name)
 	case name != "":
-		http.Error(w, "entry is only valid for a directory preview", http.StatusBadRequest)
+		writeRequestCatalogError(w, r, "file_preview.thumbnail", "invalid_argument", "Entry is only valid for a directory preview")
 		return
 	}
 
 	info, statErr := os.Stat(target)
-	if statErr != nil || !info.Mode().IsRegular() {
-		http.Error(w, "file not found", http.StatusNotFound)
+	if statErr != nil {
+		if os.IsNotExist(statErr) {
+			writeRequestCatalogError(w, r, "file_preview.thumbnail", "file_reference_not_found", "Thumbnail file not found")
+			return
+		}
+		writeRequestCatalogFailure(w, r, "file_preview.thumbnail", "internal_error", "Thumbnail file could not be checked", statErr)
+		return
+	}
+	if !info.Mode().IsRegular() {
+		writeRequestCatalogError(w, r, "file_preview.thumbnail", "file_reference_not_found", "Thumbnail file not found")
 		return
 	}
 	// The thumbnail is a pure function of the file's identity and the size, so
@@ -339,7 +347,7 @@ func (s *Server) handleFilePreviewThumbnail(w http.ResponseWriter, r *http.Reque
 	edge := filepreview.ThumbnailDefaultEdge
 	if v := r.URL.Query().Get("size"); v != "" {
 		if _, scanErr := fmt.Sscanf(v, "%d", &edge); scanErr != nil {
-			http.Error(w, "size must be an integer", http.StatusBadRequest)
+			writeRequestCatalogError(w, r, "file_preview.thumbnail", "invalid_argument", "Size must be an integer")
 			return
 		}
 	}
@@ -364,10 +372,10 @@ func (s *Server) handleFilePreviewThumbnail(w http.ResponseWriter, r *http.Reque
 		h.Del("ETag")
 		h.Set("Cache-Control", "no-store")
 		if errors.Is(thumbErr, filepreview.ErrThumbnailUnsupported) {
-			http.Error(w, "thumbnail not available for this file", http.StatusUnsupportedMediaType)
+			writeRequestCatalogError(w, r, "file_preview.thumbnail", "file_reference_not_previewable", "Thumbnail is not available for this file")
 			return
 		}
-		http.Error(w, "failed to read file", http.StatusInternalServerError)
+		writeRequestCatalogFailure(w, r, "file_preview.thumbnail", "internal_error", "Thumbnail could not be generated", thumbErr)
 		return
 	}
 	h.Set("Content-Type", contentType)
@@ -390,36 +398,36 @@ func (s *Server) handleFilePreviewRuntime(w http.ResponseWriter, r *http.Request
 
 	entry, err := s.filePreviews.Lookup(sessionID, previewID)
 	if err != nil || entry.RootID != "" || !isHTMLPreviewEntry(entry) {
-		http.NotFound(w, r)
+		writeRequestCatalogError(w, r, "file_preview.runtime", "resource_not_found", "Preview not found")
 		return
 	}
 
 	root, err := filepath.Abs(filepath.Dir(entry.ResolvedPath))
 	if err != nil {
-		http.Error(w, "preview root unavailable", http.StatusInternalServerError)
+		writeRequestCatalogFailure(w, r, "file_preview.runtime", "internal_error", "Preview resource could not be resolved", err)
 		return
 	}
 	resourcePath, status := previewRuntimePath(root, entry.ResolvedPath, resource)
 	if status != http.StatusOK {
-		http.Error(w, http.StatusText(status), status)
+		writeRequestCatalogError(w, r, "file_preview.runtime", "invalid_argument", "Preview resource path is invalid")
 		return
 	}
 
 	info, statErr := os.Stat(resourcePath)
 	if statErr != nil {
 		if os.IsNotExist(statErr) {
-			http.NotFound(w, r)
+			writeRequestCatalogError(w, r, "file_preview.runtime", "file_reference_not_found", "Preview resource not found")
 			return
 		}
-		http.Error(w, "failed to stat preview resource", http.StatusInternalServerError)
+		writeRequestCatalogFailure(w, r, "file_preview.runtime", "internal_error", "Preview resource could not be checked", statErr)
 		return
 	}
 	if !info.Mode().IsRegular() || (resource != "" && !previewRuntimeResourceAllowed(resourcePath)) {
-		http.Error(w, "preview resource type is not allowed", http.StatusForbidden)
+		writeRequestCatalogError(w, r, "file_preview.runtime", "permission_denied", "Preview resource type is not allowed")
 		return
 	}
 	if resource == "" && (info.Size() != entry.SizeBytes || info.ModTime().UnixNano() != entry.ModTimeUnixNano) {
-		http.Error(w, "file changed since preview was opened; reopen to refresh", http.StatusConflict)
+		writeRequestCatalogError(w, r, "file_preview.runtime", "conflict", "File changed since preview was opened; reopen to refresh")
 		return
 	}
 
@@ -428,24 +436,30 @@ func (s *Server) handleFilePreviewRuntime(w http.ResponseWriter, r *http.Request
 	resolvedRoot, rootErr := filepath.EvalSymlinks(root)
 	resolvedResource, resourceErr := filepath.EvalSymlinks(resourcePath)
 	if rootErr != nil || resourceErr != nil || !pathWithinRoot(resolvedRoot, resolvedResource) {
-		http.Error(w, "preview resource is outside the presentation directory", http.StatusForbidden)
+		var cause error
+		if rootErr != nil {
+			cause = rootErr
+		} else if resourceErr != nil {
+			cause = resourceErr
+		}
+		writeRequestCatalogFailure(w, r, "file_preview.runtime", "permission_denied", "Preview resource is outside the presentation directory", cause)
 		return
 	}
 	// Media is streamed from disk by ServeContent, including native HEAD and
 	// byte-range requests. Its total length does not determine memory use; a
 	// presentation-asset limit must not reject multi-gigabyte video or audio.
 	if info.Size() > previewRuntimeMaxResourceBytes && !previewRuntimeMedia(resourcePath) {
-		http.Error(w, "preview resource is too large", http.StatusRequestEntityTooLarge)
+		writeRequestCatalogError(w, r, "file_preview.runtime", "file_reference_too_large", "Preview resource is too large")
 		return
 	}
 
 	file, openErr := os.Open(resolvedResource)
 	if openErr != nil {
 		if os.IsNotExist(openErr) {
-			http.NotFound(w, r)
+			writeRequestCatalogError(w, r, "file_preview.runtime", "file_reference_not_found", "Preview resource not found")
 			return
 		}
-		http.Error(w, "failed to open preview resource", http.StatusInternalServerError)
+		writeRequestCatalogFailure(w, r, "file_preview.runtime", "internal_error", "Preview resource could not be opened", openErr)
 		return
 	}
 	defer file.Close()

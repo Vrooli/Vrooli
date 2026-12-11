@@ -2,6 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useTerminalTransport } from "./useTerminalTransport";
+import type { TerminalMessage } from "../../types/terminal";
 
 class FakeWebSocket {
   static readonly OPEN = 1;
@@ -37,7 +38,7 @@ describe("useTerminalTransport", () => {
       sockets.push(socket);
       return socket as unknown as WebSocket;
     };
-    const { unmount } = renderHook(() => useTerminalTransport({ url: "ws://example.test/terminal", createSocket }));
+    const { unmount } = renderHook(() => useTerminalTransport({ sessionId: "session-1", url: "ws://example.test/terminal", createSocket }));
 
     act(() => sockets[0]?.onclose?.({ code, wasClean: true } as CloseEvent));
     await act(async () => { await vi.advanceTimersByTimeAsync(400); });
@@ -51,6 +52,7 @@ describe("useTerminalTransport", () => {
   it("reconnects a blackholed open socket without waiting for its close event", () => {
     const sockets: FakeWebSocket[] = [];
     const { unmount } = renderHook(() => useTerminalTransport({
+      sessionId: "session-1",
       url: "ws://example.test/heartbeat",
       createSocket: () => {
         const socket = new FakeWebSocket();
@@ -60,12 +62,14 @@ describe("useTerminalTransport", () => {
         return socket as unknown as WebSocket;
       },
     }));
+    const socket = sockets[0];
+    if (!socket) throw new Error("socket was not created");
     act(() => {
-      sockets[0]!.readyState = FakeWebSocket.OPEN;
-      sockets[0]!.onopen?.(new Event("open"));
+      socket.readyState = FakeWebSocket.OPEN;
+      socket.onopen?.(new Event("open"));
       vi.advanceTimersByTime(45_400);
     });
-    expect(JSON.parse(sockets[0]!.sent[0]!)).toEqual({ type: "ping" });
+    expect(socket.sent[0]).toBe(JSON.stringify({ type: "ping" }));
     expect(sockets).toHaveLength(2);
     unmount();
   });
@@ -74,6 +78,7 @@ describe("useTerminalTransport", () => {
     const sockets: FakeWebSocket[] = [];
     const onClose = vi.fn();
     const { result, unmount } = renderHook(() => useTerminalTransport({
+      sessionId: "session-1",
       url: "ws://example.test/resync", onClose,
       createSocket: () => {
         const socket = new FakeWebSocket();
@@ -82,9 +87,11 @@ describe("useTerminalTransport", () => {
         return socket as unknown as WebSocket;
       },
     }));
+    const firstSocket = sockets[0];
+    if (!firstSocket) throw new Error("socket was not created");
     act(() => {
-      sockets[0]!.readyState = FakeWebSocket.OPEN;
-      sockets[0]!.onopen?.(new Event("open"));
+      firstSocket.readyState = FakeWebSocket.OPEN;
+      firstSocket.onopen?.(new Event("open"));
       expect(result.current.reconnect()).toBe(true);
       expect(result.current.reconnect()).toBe(false);
       vi.advanceTimersByTime(400);
@@ -92,7 +99,7 @@ describe("useTerminalTransport", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(sockets).toHaveLength(2);
     // A late close from the retired connection must not close the new one.
-    act(() => sockets[0]!.onclose?.({ code: 4000 } as CloseEvent));
+    act(() => firstSocket.onclose?.({ code: 4000 } as CloseEvent));
     expect(result.current.state()).toBe("connecting");
     unmount();
   });
@@ -101,6 +108,7 @@ describe("useTerminalTransport", () => {
     const socket = new FakeWebSocket();
     const visibility = Object.getOwnPropertyDescriptor(document, "visibilityState");
     const { unmount } = renderHook(() => useTerminalTransport({
+      sessionId: "session-1",
       url: "ws://example.test/heartbeat", createSocket: () => socket as unknown as WebSocket,
     }));
     try {
@@ -125,9 +133,10 @@ describe("useTerminalTransport", () => {
     }
   });
 
-  it("allows delayed event-loop work to drain and stops the watchdog on disposal", () => {
+  it("allows delayed event-loop work to drain and stops the watchdog on disposal", async () => {
     const socket = new FakeWebSocket();
     const { unmount } = renderHook(() => useTerminalTransport({
+      sessionId: "session-1",
       url: "ws://example.test/stalled", createSocket: () => socket as unknown as WebSocket,
     }));
     act(() => {
@@ -139,7 +148,7 @@ describe("useTerminalTransport", () => {
     expect(socket.readyState).toBe(FakeWebSocket.OPEN);
     unmount();
     const sent = socket.sent.length;
-    act(() => vi.advanceTimersByTime(120_000));
+    await act(async () => { await vi.advanceTimersByTimeAsync(120_000); });
     expect(socket.sent).toHaveLength(sent);
   });
 
@@ -147,7 +156,7 @@ describe("useTerminalTransport", () => {
     const socket = new FakeWebSocket();
     const createSocket = () => socket as unknown as WebSocket;
     const { result, rerender } = renderHook(
-      ({ url }: { url: string }) => useTerminalTransport({ url, createSocket }),
+      ({ url }: { url: string }) => useTerminalTransport({ sessionId: "session-1", url, createSocket }),
       { initialProps: { url: "ws://example.test/stable" } },
     );
     const first = result.current;
@@ -160,6 +169,7 @@ describe("useTerminalTransport", () => {
   it("keeps retrying after a long server restart", async () => {
     const sockets: FakeWebSocket[] = [];
     renderHook(() => useTerminalTransport({
+      sessionId: "session-1",
       url: "ws://example.test/terminal",
       createSocket: () => {
         const socket = new FakeWebSocket();
@@ -179,9 +189,146 @@ describe("useTerminalTransport", () => {
     expect(sockets).toHaveLength(7);
   });
 
+  it("reports and retries a socket-construction failure", async () => {
+    const online = Object.getOwnPropertyDescriptor(navigator, "onLine");
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const socket = new FakeWebSocket();
+    let attempts = 0;
+    const { unmount } = renderHook(() => useTerminalTransport({
+      sessionId: "session-1",
+      url: "ws://example.test/retry-construction",
+      createSocket: () => {
+        attempts += 1;
+        if (attempts === 1) throw new Error("constructor secret");
+        return socket as unknown as WebSocket;
+      },
+    }));
+
+    try {
+      expect(attempts).toBe(1);
+      await act(async () => { await vi.advanceTimersByTimeAsync(400); });
+      expect(attempts).toBe(2);
+      const events = consoleError.mock.calls.flatMap(([entry]) => {
+        try { return [JSON.parse(String(entry)) as Record<string, unknown>]; } catch { return []; }
+      }).filter((entry) => entry.event === "web_console_action_failure");
+      expect(events).toHaveLength(1);
+      expect(events[0]).toMatchObject({
+        operation: "terminal.transport.connect",
+        code: "dependency_unavailable",
+        category: "dependency",
+        retry: true,
+      });
+      expect(JSON.stringify(events)).not.toContain("constructor secret");
+    } finally {
+      unmount();
+      consoleError.mockRestore();
+      vi.unstubAllGlobals();
+      if (online) Object.defineProperty(navigator, "onLine", online);
+      else Reflect.deleteProperty(navigator, "onLine");
+    }
+  });
+
+  it("times out a stalled handshake and retries with a fresh request ID", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const sockets: FakeWebSocket[] = [];
+    const attemptURLs: string[] = [];
+    let attempts = 0;
+    const { unmount } = renderHook(() => useTerminalTransport({
+      sessionId: "session-timeout",
+      url: "ws://example.test/stalled-handshake",
+      createSocket: (url) => {
+        attemptURLs.push(url);
+        attempts += 1;
+        const socket = new FakeWebSocket();
+        sockets.push(socket);
+        if (attempts === 2) {
+          setTimeout(() => {
+            socket.readyState = FakeWebSocket.OPEN;
+            socket.onopen?.(new Event("open"));
+          }, 0);
+        }
+        return socket as unknown as WebSocket;
+      },
+    }));
+
+    try {
+      await act(async () => { await vi.advanceTimersByTimeAsync(15_400); });
+      expect(sockets).toHaveLength(2);
+      const events = consoleError.mock.calls.flatMap(([entry]) => {
+        try { return [JSON.parse(String(entry)) as Record<string, unknown>]; } catch { return []; }
+      }).filter((entry) => entry.event === "web_console_action_failure");
+      expect(events).toHaveLength(1);
+      expect(events[0]).toMatchObject({
+        operation: "terminal.transport.connection",
+        resource_id: "session-timeout",
+        code: "dependency_unavailable",
+        category: "dependency",
+        retry: true,
+      });
+      const requestIDs = attemptURLs
+        .map((attemptURL) => new URL(attemptURL).searchParams.get("request_id"))
+        .filter((requestID): requestID is string => requestID !== null);
+      expect(requestIDs).toHaveLength(2);
+      expect(new Set(requestIDs).size).toBe(2);
+    } finally {
+      unmount();
+      consoleError.mockRestore();
+    }
+  });
+
+  it("reports one correlated failure per connection outage and rearms after recovery", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    const sockets: FakeWebSocket[] = [];
+    const attemptURLs: string[] = [];
+    const { unmount } = renderHook(() => useTerminalTransport({
+      sessionId: "session-42",
+      url: "ws://example.test/session?deviceId=device-1",
+      createSocket: (url) => {
+        attemptURLs.push(url);
+        const socket = new FakeWebSocket();
+        sockets.push(socket);
+        return socket as unknown as WebSocket;
+      },
+    }));
+
+    try {
+      sockets[0]?.closeWithFailure();
+      await act(async () => { await vi.advanceTimersByTimeAsync(400); });
+      sockets[1]?.closeWithFailure();
+      await act(async () => { await vi.advanceTimersByTimeAsync(800); });
+      sockets[2]?.onopen?.(new Event("open"));
+      sockets[2]?.closeWithFailure();
+
+      const events = consoleError.mock.calls.flatMap(([entry]) => {
+        try { return [JSON.parse(String(entry)) as Record<string, unknown>]; } catch { return []; }
+      }).filter((entry) => entry.event === "web_console_action_failure");
+      expect(events).toHaveLength(2);
+      expect(events).toEqual(expect.arrayContaining([
+        expect.objectContaining({
+          operation: "terminal.transport.connection",
+          resource_id: "session-42",
+          code: "dependency_unavailable",
+          category: "dependency",
+          retry: true,
+        }),
+      ]));
+      expect(events[0]?.request_id).toBeTruthy();
+      expect(attemptURLs.map((attemptURL) => new URL(attemptURL).searchParams.get("request_id")))
+        .toEqual(expect.arrayContaining([expect.any(String)]));
+      expect(new Set(attemptURLs.map((attemptURL) => new URL(attemptURL).searchParams.get("request_id"))).size)
+        .toBe(attemptURLs.length);
+    } finally {
+      unmount();
+      consoleError.mockRestore();
+    }
+  });
+
   it("keeps reliable input on the open socket above the control-lane high-water mark", () => {
     const sockets: FakeWebSocket[] = [];
     const { result } = renderHook(() => useTerminalTransport({
+      sessionId: "session-1",
       url: "ws://example.test/terminal",
       createSocket: () => {
         const socket = new FakeWebSocket();
@@ -214,6 +361,7 @@ describe("useTerminalTransport", () => {
     vi.stubGlobal("WebSocket", BrowserWebSocket);
 
     const { unmount } = renderHook(() => useTerminalTransport({
+      sessionId: "session-1",
       url: "ws://example.test/default",
     }));
 
@@ -222,12 +370,13 @@ describe("useTerminalTransport", () => {
     vi.unstubAllGlobals();
   });
 
-  it("waits for visibility before reconnecting a hidden page", () => {
+  it("waits for visibility before reconnecting a hidden page", async () => {
     const sockets: FakeWebSocket[] = [];
     const visibility = Object.getOwnPropertyDescriptor(document, "visibilityState");
     Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
     try {
       renderHook(() => useTerminalTransport({
+        sessionId: "session-1",
         url: "ws://example.test/visibility",
         createSocket: () => {
           const socket = new FakeWebSocket();
@@ -241,42 +390,94 @@ describe("useTerminalTransport", () => {
       expect(sockets).toHaveLength(1);
 
       Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
-      act(() => document.dispatchEvent(new Event("visibilitychange")));
+      await act(async () => {
+        await Promise.resolve();
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
       expect(sockets).toHaveLength(2);
     } finally {
       if (visibility) Object.defineProperty(document, "visibilityState", visibility);
     }
   });
 
-  it("delivers valid messages, ignores malformed frames, and isolates subscriber failures", () => {
+  it("reports terminal transport failures once without logging frame contents", async () => {
+    const online = Object.getOwnPropertyDescriptor(navigator, "onLine");
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
     const sockets: FakeWebSocket[] = [];
     const message = vi.fn();
     const state = vi.fn();
-    const { result } = renderHook(() => useTerminalTransport({
-      url: "ws://example.test/messages",
-      createSocket: () => {
-        const socket = new FakeWebSocket();
-        sockets.push(socket);
-        return socket as unknown as WebSocket;
-      },
-    }));
-    const unsubscribeMessage = result.current.subscribe(() => { throw new Error("subscriber failure"); });
-    result.current.subscribe(message);
-    const unsubscribeState = result.current.onStateChange(() => { throw new Error("state failure"); });
-    result.current.onStateChange(state);
+    try {
+      const { result } = renderHook(() => useTerminalTransport({
+        sessionId: "session-1",
+        url: "ws://example.test/messages",
+        createSocket: () => {
+          const socket = new FakeWebSocket();
+          sockets.push(socket);
+          return socket as unknown as WebSocket;
+        },
+      }));
+      const unsubscribeMessage = result.current.subscribe(() => { throw new Error("subscriber secret"); });
+      result.current.subscribe(message);
+      const unsubscribeState = result.current.onStateChange(() => { throw new Error("state secret"); });
+      result.current.onStateChange(state);
 
-    act(() => {
-      const socket = sockets[0];
-      if (!socket) throw new Error("socket was not created");
-      socket.readyState = FakeWebSocket.OPEN;
-      socket.onopen?.(new Event("open"));
-      socket.onmessage?.({ data: "not-json" } as MessageEvent<string>);
-      socket.onmessage?.({ data: JSON.stringify({ type: "stdout", data: "ok" }) } as MessageEvent<string>);
-    });
-    expect(message).toHaveBeenCalledWith({ type: "stdout", data: "ok" });
-    expect(state).toHaveBeenCalledWith("open");
-    expect(result.current.sendJson({ type: "control", data: "ok" })).toBe(true);
-    unsubscribeMessage();
-    unsubscribeState();
+      act(() => {
+        const socket = sockets[0];
+        if (!socket) throw new Error("socket was not created");
+        socket.readyState = FakeWebSocket.OPEN;
+        socket.onopen?.(new Event("open"));
+        socket.onmessage?.({ data: "not-json-secret" } as MessageEvent<string>);
+        socket.onmessage?.({ data: "another-bad-frame" } as MessageEvent<string>);
+        socket.onmessage?.({ data: JSON.stringify({ type: "stdout", data: "ok" }) } as MessageEvent<string>);
+        socket.onmessage?.({ data: JSON.stringify({ type: "stdout", data: "still ok" }) } as MessageEvent<string>);
+        const circular: { type: string; data?: unknown } = { type: "control" };
+        circular.data = circular;
+        expect(result.current.sendJson(circular as unknown as TerminalMessage)).toBe(false);
+        socket.send = () => { throw new Error("socket send secret"); };
+        expect(result.current.sendJson({ type: "control", data: "ok" })).toBe(false);
+        expect(result.current.sendJson({ type: "control", data: "again" })).toBe(false);
+      });
+      await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
+      expect(message).toHaveBeenCalledTimes(2);
+      expect(message).toHaveBeenNthCalledWith(1, { type: "stdout", data: "ok" });
+      expect(message).toHaveBeenNthCalledWith(2, { type: "stdout", data: "still ok" });
+      expect(state).toHaveBeenCalledWith("open");
+
+      const events = consoleError.mock.calls.flatMap(([entry]) => {
+        try { return [JSON.parse(String(entry)) as Record<string, unknown>]; } catch { return []; }
+      }).filter((entry) => entry.event === "web_console_action_failure");
+      const operations = events.map((entry) => entry.operation);
+      expect(operations).toEqual(expect.arrayContaining([
+        "terminal.transport.state_subscriber",
+        "terminal.transport.message_decode",
+        "terminal.transport.message_subscriber",
+        "terminal.transport.message_encode",
+        "terminal.transport.send",
+        "terminal.transport.heartbeat",
+      ]));
+      expect(operations.filter((operation) => operation === "terminal.transport.message_decode")).toHaveLength(1);
+      expect(operations.filter((operation) => operation === "terminal.transport.message_subscriber")).toHaveLength(1);
+      expect(operations.filter((operation) => operation === "terminal.transport.send")).toHaveLength(1);
+      expect(operations.filter((operation) => operation === "terminal.transport.heartbeat")).toHaveLength(1);
+      const sendFailure = events.find((entry) => entry.operation === "terminal.transport.send");
+      expect(sendFailure).toMatchObject({ code: "dependency_unavailable", category: "dependency", retry: false });
+      const decodeFailure = events.find((entry) => entry.operation === "terminal.transport.message_decode");
+      expect(decodeFailure).toMatchObject({ code: "internal_error", category: "internal", retry: false });
+      const encodeFailure = events.find((entry) => entry.operation === "terminal.transport.message_encode");
+      expect(encodeFailure).toMatchObject({ code: "internal_error", category: "internal", retry: false });
+      const heartbeatFailure = events.find((entry) => entry.operation === "terminal.transport.heartbeat");
+      expect(heartbeatFailure).toMatchObject({ code: "dependency_unavailable", category: "dependency", retry: false });
+      expect(JSON.stringify(events)).not.toContain("secret");
+      expect(JSON.stringify(events)).not.toContain("another-bad-frame");
+      unsubscribeMessage();
+      unsubscribeState();
+    } finally {
+      consoleError.mockRestore();
+      vi.unstubAllGlobals();
+      if (online) Object.defineProperty(navigator, "onLine", online);
+      else Reflect.deleteProperty(navigator, "onLine");
+    }
   });
 });

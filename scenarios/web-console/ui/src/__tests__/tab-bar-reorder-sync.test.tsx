@@ -3,6 +3,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { screen, fireEvent, act } from "@testing-library/react";
 import TabBar from "../components/TabBar";
 import { useWorkspaceStore, type PaneMetadata, type TabGroupMeta } from "../stores/useWorkspaceStore";
+import { useSessionActivityStore } from "../stores/useSessionActivityStore";
+import { strings } from "../consts/strings";
 
 // [REQ:P0-001a] Tab reorder persistence — regression test for drag-drop sync
 
@@ -47,6 +49,29 @@ describe("TabBar reorder sync", () => {
       displayMode: "tabs",
       tabContextMenu: null,
     });
+    useSessionActivityStore.setState({ activities: {} });
+  });
+
+  it("shows the shared needs-you state in the matching tab", () => {
+    useSessionActivityStore.setState({ activities: { a: {
+      state: "waiting", source: "hook", confidence: 1, since: "2026-12-08T12:00:00Z", harness: "test",
+      prompt: { kind: "question", text: "Choose an option", options: [], answerable: true },
+    } } });
+    render(
+      <TabBar
+        panes={makePanes("a")}
+        activePane="a"
+        onNewTerminal={vi.fn()}
+        onOpenLauncher={vi.fn()}
+        onClosePane={vi.fn()}
+        onDeletePanePermanently={vi.fn()}
+        onStartRole={vi.fn()}
+        onOpenRoleMenu={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId("session-attention-a")).toHaveAttribute("data-attention-state", "needs-you");
+    expect(screen.getByTestId("session-attention-a")).toHaveTextContent(strings.sessionAttention.needsYou);
   });
 
   afterEach(() => {

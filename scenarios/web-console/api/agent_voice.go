@@ -3,8 +3,10 @@ package main
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/url"
@@ -15,11 +17,14 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/vrooli/api-core/apihttp"
+	"web-console/backends/codex"
+	"web-console/internal/sessionstore"
+
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 	"github.com/gorilla/websocket"
-	"web-console/backends/codex"
-	"web-console/internal/sessionstore"
+	"web-console/internal/errorcontract"
 )
 
 // agentVoiceLease grants one connection control of a session's audio, not of
@@ -52,6 +57,10 @@ type agentVoiceBinding struct {
 }
 
 func (s *Server) resolveAgentVoice(ctx context.Context, id string) (agentVoiceCapability, *agentVoiceBinding, error) {
+	return s.resolveAgentVoiceWithRequestID(ctx, id, "")
+}
+
+func (s *Server) resolveAgentVoiceWithRequestID(ctx context.Context, id, requestID string) (agentVoiceCapability, *agentVoiceBinding, error) {
 	cap := agentVoiceCapability{Reason: "Agent voice is unavailable; use Dictation."}
 	if id == "" || filepath.Base(id) != id || s.sessionStore == nil {
 		return cap, nil, errors.New("session not found")
@@ -104,6 +113,7 @@ func (s *Server) resolveAgentVoice(ctx context.Context, id string) (agentVoiceCa
 	client, err := codex.DialSessionDaemon(ctx, socket)
 	if err != nil {
 		cap.Reason = "Codex voice connection is unavailable; use Dictation."
+		logCatalogFailure(requestID, "agent_voice.resolve", "dependency_unavailable", apihttp.FailureTransportWebSocket, http.StatusSwitchingProtocols, true, err)
 		return cap, nil, nil
 	}
 	binding := &agentVoiceBinding{client: client, subscribe: true, close: func() { _ = client.Close() }}
@@ -125,7 +135,8 @@ func (s *Server) resolveAgentVoice(ctx context.Context, id string) (agentVoiceCa
 	var loaded struct {
 		Data []string `json:"data"`
 	}
-	if client.Call(ctx, "thread/loaded/list", map[string]any{}, &loaded) != nil {
+	if err := client.Call(ctx, "thread/loaded/list", map[string]any{}, &loaded); err != nil {
+		logCatalogFailure(requestID, "agent_voice.resolve", "dependency_unavailable", apihttp.FailureTransportWebSocket, http.StatusSwitchingProtocols, true, err)
 		return fail()
 	}
 	threadID = loadedVoiceThread(threadID, loaded.Data)
@@ -138,7 +149,12 @@ func (s *Server) resolveAgentVoice(ctx context.Context, id string) (agentVoiceCa
 			CWD string `json:"cwd"`
 		} `json:"thread"`
 	}
-	if client.Call(ctx, "thread/read", map[string]any{"threadId": threadID}, &read) != nil || read.Thread.ID != threadID || (meta.CWD != "" && filepath.Clean(read.Thread.CWD) != filepath.Clean(meta.CWD)) {
+	if err := client.Call(ctx, "thread/read", map[string]any{"threadId": threadID}, &read); err != nil {
+		logCatalogFailure(requestID, "agent_voice.resolve", "dependency_unavailable", apihttp.FailureTransportWebSocket, http.StatusSwitchingProtocols, true, err)
+		return fail()
+	}
+	if read.Thread.ID != threadID || (meta.CWD != "" && filepath.Clean(read.Thread.CWD) != filepath.Clean(meta.CWD)) {
+		logCatalogFailure(requestID, "agent_voice.resolve", "session_state_conflict", apihttp.FailureTransportWebSocket, http.StatusSwitchingProtocols, false, fmt.Errorf("loaded thread identity or working directory did not match session metadata"))
 		return fail()
 	}
 	binding.threadID = threadID
@@ -239,10 +255,10 @@ func validateAgentVoiceAudio(a *codex.RealtimeAudio) error {
 func (s *Server) handleAgentVoiceWS(w http.ResponseWriter, r *http.Request) {
 	id := mux.Vars(r)["id"]
 	ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
-	cap, binding, err := s.resolveAgentVoice(ctx, id)
+	cap, binding, err := s.resolveAgentVoiceWithRequestID(ctx, id, getRequestID(r))
 	cancel()
 	if err != nil {
-		http.Error(w, "session not found", http.StatusNotFound)
+		writeRequestCatalogFailure(w, r, "agent_voice.connect", "session_not_found", "Session not found", err)
 		return
 	}
 	if binding != nil {
@@ -266,8 +282,33 @@ func (s *Server) handleAgentVoiceWS(w http.ResponseWriter, r *http.Request) {
 		_ = conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
 		return conn.WriteJSON(value)
 	}
-	failure := func(code, message string) {
-		_ = write(map[string]any{"type": "error", "code": code, "message": message})
+	failure := func(code, message string, cause error) {
+		contractCode := "dependency_unavailable"
+		switch code {
+		case "invalid_transport", "invalid_sdp", "not_controller", "invalid_audio", "unsupported_command", "invalid_command":
+			contractCode = "invalid_body"
+		case "already_connected", "voice_in_use", "native_closed":
+			contractCode = "session_state_conflict"
+		case "native_auth_required":
+			contractCode = "permission_denied"
+		}
+		definition, ok := errorcontract.Lookup(contractCode)
+		if !ok {
+			contractCode = "internal_error"
+			definition, _ = errorcontract.Lookup(contractCode)
+		}
+		recovery := definition.Recovery
+		if code == "native_auth_required" {
+			// The message contains the transport-specific recovery. A generic
+			// permission hint would contradict it.
+			recovery = ""
+		}
+		logCatalogFailure(getRequestID(r), "agent_voice.websocket", contractCode, apihttp.FailureTransportWebSocket, http.StatusSwitchingProtocols, contractCode == "dependency_unavailable", cause)
+		_ = write(map[string]any{
+			"type": "error", "code": contractCode, "reason": code, "message": message,
+			"category": definition.Category, "recovery": recovery,
+			"retry": contractCode == "dependency_unavailable", "requestId": getRequestID(r),
+		})
 	}
 	if write(map[string]any{"type": "capability", "capability": cap}) != nil {
 		return
@@ -295,7 +336,7 @@ func (s *Server) handleAgentVoiceWS(w http.ResponseWriter, r *http.Request) {
 		err = binding.client.Call(subCtx, "thread/resume", map[string]any{"threadId": binding.threadID, "excludeTurns": true}, nil)
 		done()
 		if err != nil && !strings.Contains(err.Error(), "no rollout found for thread id") {
-			failure("subscription_failed", "Could not observe Codex voice; use Dictation.")
+			failure("subscription_failed", "Could not observe Codex voice; use Dictation.", err)
 			return
 		}
 		// Codex 0.161 cannot resume an unsaved, already-running thread. Keep
@@ -344,10 +385,11 @@ func (s *Server) handleAgentVoiceWS(w http.ResponseWriter, r *http.Request) {
 					_ = write(map[string]string{"type": "stopped"})
 				}
 				if message.Method == "thread/realtime/error" {
+					cause := fmt.Errorf("Codex realtime voice error: %q", n.Message)
 					if strings.Contains(n.Message, "requires API key auth") {
-						failure("native_auth_required", "This Codex transport requires API-key authentication. Select WebRTC or Dictation.")
+						failure("native_auth_required", "This Codex transport requires API-key authentication. Select WebRTC or Dictation.", cause)
 					} else {
-						failure("native_voice_failed", "Codex voice encountered an error. Reconnect or use Dictation.")
+						failure("native_voice_failed", "Codex voice encountered an error. Reconnect or use Dictation.", cause)
 					}
 					continue
 				}
@@ -367,7 +409,16 @@ func (s *Server) handleAgentVoiceWS(w http.ResponseWriter, r *http.Request) {
 	for {
 		_ = conn.SetReadDeadline(time.Now().Add(45 * time.Second))
 		var command agentVoiceCommand
-		if conn.ReadJSON(&command) != nil {
+		if err := conn.ReadJSON(&command); err != nil {
+			if r.Context().Err() == nil && !isAgentVoiceDisconnect(err) {
+				code, message := "connection_failed", "Agent voice connection ended unexpectedly."
+				var syntaxError *json.SyntaxError
+				var typeError *json.UnmarshalTypeError
+				if errors.As(err, &syntaxError) || errors.As(err, &typeError) {
+					code, message = "invalid_command", "Agent voice received an invalid command."
+				}
+				failure(code, message, err)
+			}
 			return
 		}
 		if command.Type == "ping" {
@@ -378,19 +429,19 @@ func (s *Server) handleAgentVoiceWS(w http.ResponseWriter, r *http.Request) {
 		}
 		if command.Type == "start" {
 			if lease.owned.Load() {
-				failure("already_connected", "Agent voice is already connected.")
+				failure("already_connected", "Agent voice is already connected.", nil)
 				continue
 			}
 			if command.Transport != "webrtc" && command.Transport != "websocket" {
-				failure("invalid_transport", "Unsupported voice transport.")
+				failure("invalid_transport", "Unsupported voice transport.", nil)
 				continue
 			}
 			if command.Transport == "webrtc" && (len(command.SDP) < 5 || len(command.SDP) > 96000) {
-				failure("invalid_sdp", "Missing or invalid voice offer.")
+				failure("invalid_sdp", "Missing or invalid voice offer.", nil)
 				continue
 			}
 			if !s.acquireAgentVoice(id, lease) {
-				failure("voice_in_use", "Another browser controls this session's voice.")
+				failure("voice_in_use", "Another browser controls this session's voice.", nil)
 				continue
 			}
 			callCtx, done := context.WithTimeout(r.Context(), 25*time.Second)
@@ -425,24 +476,26 @@ func (s *Server) handleAgentVoiceWS(w http.ResponseWriter, r *http.Request) {
 					cleanupDone()
 				}
 				s.releaseAgentVoice(id, lease)
-				failure("native_start_failed", "Codex voice could not start. Use Dictation or retry.")
+				failure("native_start_failed", "Codex voice could not start. Use Dictation or retry.", err)
 				continue
 			}
 			if !lease.owned.Load() {
-				failure("native_closed", "Codex voice ended before the media connection was ready. Reconnect or use Dictation.")
+				failure("native_closed", "Codex voice ended before the media connection was ready. Reconnect or use Dictation.", nil)
 				continue
 			}
 			_ = write(map[string]string{"type": "accepted"})
 			continue
 		}
 		if !lease.owned.Load() {
-			failure("not_controller", "Connect agent voice before sending audio or control.")
+			failure("not_controller", "Connect agent voice before sending audio or control.", nil)
 			continue
 		}
 		callCtx, done := context.WithTimeout(r.Context(), 8*time.Second)
+		clientInputError := false
 		switch command.Type {
 		case "audio":
 			err = validateAgentVoiceAudio(command.Audio)
+			clientInputError = err != nil
 			if err == nil {
 				err = binding.client.Call(callCtx, "thread/realtime/appendAudio", map[string]any{"threadId": binding.threadID, "audio": command.Audio}, nil)
 			}
@@ -455,13 +508,27 @@ func (s *Server) handleAgentVoiceWS(w http.ResponseWriter, r *http.Request) {
 			}
 		default:
 			err = fmt.Errorf("unsupported voice command")
+			clientInputError = true
 		}
 		done()
 		if err != nil {
-			failure("native_voice_failed", "Agent voice stopped because its media connection failed.")
+			code := "native_voice_failed"
+			if clientInputError && command.Type == "audio" {
+				code = "invalid_audio"
+			} else if clientInputError {
+				code = "unsupported_command"
+			}
+			failure(code, "Agent voice stopped because its media connection failed.", err)
 			return
 		}
 	}
+}
+
+func isAgentVoiceDisconnect(err error) bool {
+	if errors.Is(err, io.EOF) || errors.Is(err, net.ErrClosed) {
+		return true
+	}
+	return websocket.IsCloseError(err, websocket.CloseNormalClosure, websocket.CloseGoingAway, websocket.CloseNoStatusReceived)
 }
 
 func (s *Server) captureAgentVoiceItem(sessionID, threadID string, item codex.RealtimeItem) {

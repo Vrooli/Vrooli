@@ -45,7 +45,7 @@ if [[ "${BAS_ROUTED_TEST_MODE:-}" == 1 || -n "${PLAYBOOKS_SQLITE_DSN:-}" ]]; the
     "${TARGET_API_BASE}/vrooli.dev_routing.v1.routing.RoutingService/InstallTestPool" \
     -H 'Content-Type: application/json' \
     -d "$(jq -cn --arg lease "${lease_id}" --arg dsn "${PLAYBOOKS_SQLITE_DSN}" \
-      '{leaseId:$lease,dsn:$dsn,leaseTtlMs:"180000"}')")"
+      '{leaseId:$lease,dsn:$dsn,leaseTtlMs:"1800000"}')")"
   jq -e --arg lease "${lease_id}" '.activeLeaseId == $lease and .fileRootsInstalled == true' <<< "${routing}" >/dev/null
 fi
 
@@ -93,9 +93,9 @@ create_session() {
   created_sessions+=("${session_id}")
   printf '%s\n' "${session_id}" >> "${fixture_dir}/sessions.txt"
   # Persist as each operation succeeds; cleanup can address only these IDs.
-  jq -cn --arg target "${TARGET_API_BASE}" --arg files "${fixture_dir}" \
+  jq -cn --arg target "${TARGET_API_BASE}" --arg files "${fixture_dir}" --arg lease "${lease_id:-}" \
     --slurpfile ids <(jq -R . "${fixture_dir}/sessions.txt") \
-    '{version:1,target_api:$target,fixture_dir:$files,session_ids:$ids,status:"seeding",proof_scope:"authored messages through real API; no agent execution"}' \
+    '{version:1,target_api:$target,fixture_dir:$files,session_ids:$ids,lease_id:$lease,status:"seeding",proof_scope:"authored messages through real API; no agent execution"}' \
     > "${fixture_dir}/seed-receipt.json"
   CREATED_SESSION_ID="${session_id}"
 }

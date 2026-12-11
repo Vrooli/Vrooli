@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { READER_FONT_DEFAULT } from "@vrooli/file-viewer";
 import { persist } from "zustand/middleware";
+import type { MessageFilterState } from "../components/MessageJumpList.helpers";
 
 /** The conversation view beneath any workspace tool. */
 export type PaneViewMode = "terminal" | "messages";
@@ -17,6 +18,7 @@ export interface MessagesPosition {
   offsetPx: number;
   follow: boolean;
   savedAt: number;
+  filters?: MessageFilterState;
 }
 
 /** Positions older than this are dropped when the store hydrates. */
@@ -31,6 +33,10 @@ export interface OpenReader {
   seenThrough: number;
 }
 
+export type AttentionTarget =
+  | { sessionId: string; kind: "reply"; eventId: string; sequence: number }
+  | { sessionId: string; kind: "prompt" };
+
 interface MessagesViewState {
   viewModes: Record<string, PaneViewMode>;
   positions: Record<string, MessagesPosition>;
@@ -39,22 +45,27 @@ interface MessagesViewState {
   /** Open readers by session. Kept while the page lives (a tab switch
    *  remounts the pane), never across a reload. */
   readers: Record<string, OpenReader>;
+  attentionTarget: AttentionTarget | null;
+  attentionReturns: Record<string, MessagesPosition>;
 }
 
 interface MessagesViewActions {
   setViewMode: (sessionId: string, mode: PaneViewMode) => void;
   savePosition: (sessionId: string, position: Omit<MessagesPosition, "savedAt">) => void;
   setMessagesFontSize: (size: number) => void;
+  setAttentionReturn: (sessionId: string, position: MessagesPosition | null) => void;
+  completeAttentionReturn: (sessionId: string, expected: MessagesPosition, filters?: MessageFilterState) => void;
+  setAttentionTarget: (target: AttentionTarget | null) => void;
   /** Opens (or moves) a session's reader; null closes it. */
   setReader: (sessionId: string, reader: OpenReader | null) => void;
   /** Drops everything remembered for a session; called when it is deleted. */
   forget: (sessionId: string) => void;
 }
 
-export function pruneStalePositions(
-  positions: Record<string, MessagesPosition>,
+export function pruneStalePositions<T extends MessagesPosition>(
+  positions: Record<string, T>,
   now: number,
-): Record<string, MessagesPosition> {
+): Record<string, T> {
   return Object.fromEntries(
     Object.entries(positions).filter(([, position]) => now - position.savedAt <= MESSAGES_POSITION_TTL_MS),
   );
@@ -73,6 +84,27 @@ export const useMessagesViewStore = create<MessagesViewState & MessagesViewActio
       positions: {},
       messagesFontSize: READER_FONT_DEFAULT,
       readers: {},
+      attentionTarget: null,
+      attentionReturns: {},
+      setAttentionReturn: (sessionId, position) => set(state => {
+        const attentionReturns = { ...state.attentionReturns };
+        if (position) attentionReturns[sessionId] = position;
+        else delete attentionReturns[sessionId];
+        return { attentionReturns };
+      }),
+      completeAttentionReturn: (sessionId, expected, filters = expected.filters) => set(state => {
+        if (state.attentionReturns[sessionId] !== expected) return state;
+        const attentionReturns = { ...state.attentionReturns };
+        delete attentionReturns[sessionId];
+        return {
+          attentionReturns,
+          positions: {
+            ...state.positions,
+            [sessionId]: { ...expected, filters, follow: false, savedAt: Date.now() },
+          },
+        };
+      }),
+      setAttentionTarget: (target) => set({ attentionTarget: target }),
       setViewMode: (sessionId, mode) => { set((state) => ({ viewModes: { ...state.viewModes, [sessionId]: mode } })); },
       savePosition: (sessionId, position) => {
         set((state) => ({ positions: { ...state.positions, [sessionId]: { ...position, savedAt: Date.now() } } }));
@@ -88,7 +120,9 @@ export const useMessagesViewStore = create<MessagesViewState & MessagesViewActio
         set((state) => ({
           viewModes: Object.fromEntries(Object.entries(state.viewModes).filter(([id]) => id !== sessionId)),
           positions: Object.fromEntries(Object.entries(state.positions).filter(([id]) => id !== sessionId)),
+          attentionReturns: Object.fromEntries(Object.entries(state.attentionReturns).filter(([id]) => id !== sessionId)),
           readers: Object.fromEntries(Object.entries(state.readers).filter(([id]) => id !== sessionId)),
+          attentionTarget: state.attentionTarget?.sessionId === sessionId ? null : state.attentionTarget,
         }));
       },
     }),
@@ -114,13 +148,18 @@ export const useMessagesViewStore = create<MessagesViewState & MessagesViewActio
         }
         return state as unknown as MessagesViewState & MessagesViewActions;
       },
-      partialize: (state) => ({ viewModes: state.viewModes, positions: state.positions, messagesFontSize: state.messagesFontSize }),
+      partialize: (state) => ({
+        viewModes: state.viewModes, positions: state.positions,
+        attentionReturns: state.attentionReturns, messagesFontSize: state.messagesFontSize,
+      }),
       merge: (persisted, current) => {
         const state = (persisted ?? {}) as Partial<MessagesViewState>;
+        const now = Date.now();
         return {
           ...current,
           viewModes: state.viewModes ?? current.viewModes,
-          positions: pruneStalePositions(state.positions ?? {}, Date.now()),
+          positions: pruneStalePositions(state.positions ?? {}, now),
+          attentionReturns: pruneStalePositions(state.attentionReturns ?? {}, now),
           messagesFontSize: typeof state.messagesFontSize === "number" ? state.messagesFontSize : current.messagesFontSize,
         };
       },

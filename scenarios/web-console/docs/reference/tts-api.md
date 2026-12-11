@@ -338,18 +338,8 @@ Conversation events are semantic side-channel messages. They are not written to 
 
 ### Error Codes Reference
 
-All error responses use the standard `ErrorResponse` shape:
-```json
-{
-  "error": "Human-readable message",
-  "code": "machine_readable_code",
-  "category": "validation|resource_limit|dependency|internal",
-  "recovery": "Suggested next step",
-  "retry": false
-}
-```
-
-[CODE: api/errors.go] — Error catalog with all codes, categories, and recovery hints.
+TTS REST failures use the canonical [web-console error contract](../internal/ERROR_SEMANTICS.md).
+[CODE: api/internal/errorcontract/catalog.go] — Canonical codes, categories, and recovery hints.
 [CODE: api/tts_router.go] — Backend routing pipeline with dedup cache.
 [CODE: api/tts_hook_handler.go] — Hook endpoint handler.
 [CODE: api/tts_synthesize.go] — Synthesis endpoint and `TTSSynthesizer` interface.

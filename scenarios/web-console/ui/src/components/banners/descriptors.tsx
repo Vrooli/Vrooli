@@ -1,10 +1,10 @@
 import { AlertTriangle, History, Loader2, Mic, RefreshCw, RotateCcw, ShieldCheck, Volume2, VolumeX } from "lucide-react";
 import type { TFunction } from "i18next";
 import type { VoiceRejection } from "../../audio-integration";
-import type { ErrorInfo } from "../../lib/errors";
+import { errorReference, type ErrorInfo } from "../../lib/errors";
 import { strings } from "../../consts/strings";
 import type { SummarizeErrorState } from "../../types/summarize";
-import { BANNER_PRIORITY, type BannerDescriptor } from "./types";
+import { BANNER_PRIORITY, type BannerDescriptor, type BannerPriority } from "./types";
 
 /**
  * Every top-chrome notice, as data.
@@ -142,13 +142,14 @@ export function createErrorBanner(
   error: ErrorInfo,
   opts: { onDismiss: () => void; onRetry?: () => void },
 ): BannerDescriptor {
+  const reference = errorReference(error);
   return {
     id: "create-error",
     testId: "create-error-banner",
     tone: "danger",
     priority: BANNER_PRIORITY.fileLinkFailure,
     title: error.message,
-    description: error.recovery,
+    description: [error.recovery, reference].filter(Boolean).join(" · ") || undefined,
     actions: opts.onRetry
       ? [
           {
@@ -177,27 +178,79 @@ export function closeErrorBanner(
   error: ErrorInfo,
   opts: { onDismiss: () => void; onRetry?: () => void },
 ): BannerDescriptor {
-  return {
+  return actionFailureBanner(t, error, {
     id: "close-error",
-    testId: "close-error-banner",
-    tone: "danger",
     priority: BANNER_PRIORITY.closeError,
     title: t(strings.banners.closeError.title),
     description: error.recovery ? `${error.message} — ${error.recovery}` : error.message,
-    actions: opts.onRetry
-      ? [
-          {
-            id: "retry-button",
-            label: t(strings.errorBanner.retry),
-            onSelect: opts.onRetry,
-            primary: true,
-            icon: RotateCcw,
-          },
-        ]
+    onDismiss: opts.onDismiss,
+    onRetry: opts.onRetry,
+  });
+}
+
+/** Shared presentation for retryable action failures in the top banner region. */
+export function actionFailureBanner(
+  t: TFunction,
+  error: ErrorInfo,
+  opts: {
+    id: string;
+    priority: BannerPriority;
+    title: string;
+    description?: string;
+    onDismiss: () => void;
+    onRetry?: () => void;
+    retryAvailable?: boolean;
+  },
+): BannerDescriptor {
+  const reference = errorReference(error);
+  return {
+    id: opts.id,
+    testId: `${opts.id}-banner`,
+    tone: "danger",
+    priority: opts.priority,
+    title: opts.title,
+    description: [opts.description, reference].filter(Boolean).join(" · ") || undefined,
+    actions: (opts.retryAvailable ?? error.retry) && opts.onRetry
+      ? [{ id: "retry-button", label: t(strings.errorBanner.retry), onSelect: opts.onRetry, primary: true, icon: RotateCcw }]
       : undefined,
     onDismiss: opts.onDismiss,
     dismissLabel: t(strings.errorBanner.dismiss),
   };
+}
+
+export function reportedActionFailureBanner(
+  t: TFunction,
+  error: ErrorInfo,
+  opts: { onDismiss: () => void; onRetry?: () => void },
+): BannerDescriptor | null {
+  // A bare Connect Unavailable is transport noise, not a useful workspace
+  // interruption. The failure remains in structured logs and in the surface
+  // that owns the operation; do not raise a global banner saying only
+  // "unavailable · dependency".
+  if (error.code === "unavailable" && error.category === "dependency") return null;
+  return actionFailureBanner(t, error, {
+    id: "action-failure-error",
+    priority: BANNER_PRIORITY.actionFailure,
+    title: error.message,
+    description: error.recovery,
+    onDismiss: opts.onDismiss,
+    onRetry: opts.onRetry,
+    retryAvailable: true,
+  });
+}
+
+export function roleActionFailureBanner(
+  t: TFunction,
+  error: ErrorInfo,
+  onDismiss: () => void,
+): BannerDescriptor {
+  return actionFailureBanner(t, error, {
+    id: "role-action-error",
+    priority: BANNER_PRIORITY.roleActionFailure,
+    title: error.message,
+    description: error.recovery,
+    onDismiss,
+  });
 }
 
 export function summarizeErrorBanner(
@@ -382,16 +435,24 @@ export function voiceRejectionBanner(
     onDismiss: opts.onDismiss,
     dismissLabel: t(strings.voiceRejection.dismissAriaLabel),
   };
+  const matchDetails = (
+    <details>
+      <summary className="min-h-11 cursor-pointer py-3 underline underline-offset-2">
+        {t(strings.voiceRejection.matchDetails)}
+      </summary>
+      <p>{t(strings.voiceRejection.matchScores, {
+        score: rejection.score.toFixed(2),
+        threshold: rejection.threshold.toFixed(2),
+      })}</p>
+    </details>
+  );
 
   if (rejection.kind === "explanatory") {
     return {
       ...base,
       title: t(strings.voiceRejection.title),
-      description: t(strings.voiceRejection.explanatoryDetail, {
-        reason: rejection.reason,
-        score: rejection.score.toFixed(2),
-        threshold: rejection.threshold.toFixed(2),
-      }),
+      description: rejection.reason,
+      detail: matchDetails,
       data: { "data-audio-state": "rejection", "data-kind": "explanatory" },
     };
   }
@@ -408,11 +469,9 @@ export function voiceRejectionBanner(
           duration: formatDurationMs(rejection.durationMs),
         })
       : t(strings.voiceRejection.retryableDetail, {
-          score: rejection.score.toFixed(2),
-          threshold: rejection.threshold.toFixed(2),
           duration: formatDurationMs(rejection.durationMs),
         }),
-    detail: failed && rejection.errorMessage ? rejection.errorMessage : undefined,
+    detail: failed && rejection.errorMessage ? rejection.errorMessage : empty ? undefined : matchDetails,
     data: {
       "data-audio-state": "rejection",
       "data-kind": "retryable",
@@ -446,8 +505,18 @@ export function voiceRejectionBanner(
 
 export function sessionRecoveryBanner(
   t: TFunction,
-  state: { inProgress: boolean; total: number; recovered: number; adopted: number },
+  state: { inProgress: boolean; total: number; recovered: number; adopted: number; statusUnavailable?: boolean },
 ): BannerDescriptor {
+  if (state.statusUnavailable) {
+    return {
+      id: "session-recovery",
+      testId: "session-recovery-banner",
+      tone: "warning",
+      priority: BANNER_PRIORITY.sessionRecovery,
+      icon: AlertTriangle,
+      title: t(strings.sessionRecovery.statusUnavailable),
+    };
+  }
   if (state.inProgress) {
     return {
       id: "session-recovery",

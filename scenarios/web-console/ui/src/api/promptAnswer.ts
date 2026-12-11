@@ -1,4 +1,4 @@
-import { ConnectError, createClient } from "@connectrpc/connect";
+import { Code, ConnectError, createClient } from "@connectrpc/connect";
 import { TerminalService } from "@vrooli/proto-types/web-console/v1/terminal/terminal_pb";
 import { transport } from "./client";
 
@@ -15,15 +15,15 @@ export interface PromptAnswerRequest {
 }
 
 export interface PromptAnswerResult {
-  /** "keystrokes" (typed into the terminal) or "harness_api" (the harness's reply API). */
+  /** Delivery route, or "unconfirmed" if activity disappeared after the option was typed. */
   delivery: string;
   /** The chosen option's label; empty for a cancel. */
   answer: string;
 }
 
 /**
- * Answer the prompt a session's agent is showing. Rejects with the server's
- * reason when it refuses (the prompt changed, answering is off, ...).
+ * Answer the prompt a session's agent is showing. Explicit refusals expose
+ * the server's reason. A lost acknowledgement requires terminal inspection.
  */
 export async function answerPrompt(sessionId: string, request: PromptAnswerRequest): Promise<PromptAnswerResult> {
   try {
@@ -35,6 +35,10 @@ export async function answerPrompt(sessionId: string, request: PromptAnswerReque
     });
     return { delivery: response.delivery, answer: response.answer };
   } catch (error) {
-    throw new Error(error instanceof ConnectError ? error.rawMessage : String(error));
+    if (error instanceof ConnectError && [Code.InvalidArgument, Code.NotFound, Code.FailedPrecondition,
+      Code.Unauthenticated, Code.PermissionDenied].includes(error.code)) {
+      throw new Error(error.rawMessage);
+    }
+    return { delivery: "unconfirmed", answer: "" };
   }
 }

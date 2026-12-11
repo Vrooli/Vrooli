@@ -15,6 +15,11 @@ describe("selectors registry", () => {
     expect(selectors.workspace.newTerminalButton).toBe("new-terminal-button");
   });
 
+  it("exposes the first-run journey root used by the experience contract", () => {
+    expect(selectors.firstRun.root).toBe("first-run-journey");
+    expect(selectorsManifest.selectors["firstRun.root"]?.selector).toBe('[data-testid="first-run-journey"]');
+  });
+
   it("exposes terminal pane selector", () => {
     expect(selectors.terminal.pane).toBe("terminal-pane");
   });

@@ -108,7 +108,7 @@ Answering is off unless the host turns it on: `WEB_CONSOLE_PROMPT_ANSWERING` lis
 - Claude Code prompts are answerable only on a verified version (`api/backends/claude/answerable_versions.go`, read against the host's `claude --version`): versions whose prompt boxes are captured in `testdata/prompts` and whose answers were checked live. An answer types the option's key; Enter follows only if the same prompt is still up about 600 ms later, so a box that resolves on the digit never receives a stray Enter. Cancel (Escape) is offered only when the box's hint says "Esc to cancel".
 - OpenCode permissions are answered through its reply API (`POST /permission/{requestID}/reply` with `once`, `always`, or `reject`); OpenCode questions stay at level 2.
 - Every answer carries the hash of the prompt it answers (kind, text, and options; not the selection). The server refuses, and sends nothing, when the session is no longer waiting, the prompt changed, answering is off, or the option is not on it.
-- The chosen option's label shows as an echo row. The card's buttons stay disabled after an answer until the next activity arrives; a refusal shows its reason and leaves the buttons usable.
+- The chosen option’s label shows as a submitted echo row, separate from composer text awaiting Enter. The card announces sending and acknowledgement, and its buttons stay disabled after an answer until the next activity arrives; a refusal shows its reason and leaves the buttons usable. If the activity disappears after typing, the card reports uncertainty and offers the terminal without adding a submitted echo.
 
 ## The state slot
 
@@ -120,6 +120,9 @@ Messages renders exactly one presentation under the last row (`data-testid="mess
 | `waiting`, no prompt text | Level-1 card: "<Speaker> is asking you something", age and source, "Open terminal" |
 | `waiting`, prompt text, not answerable | Level-2 card: prompt text, read-only options, "Answer in terminal" |
 | `waiting`, answerable | Level-3 card: option buttons that send, Cancel when the prompt allows Escape, plus "Open terminal" |
+
+The conversation archive presents live prompt choices as context. Answer, Cancel, and staged-message Press Enter controls belong to the live workspace.
+Resumable interruptions with an answerable, hash-bound prompt offer their recovery choices inline. Other interruptions point to the terminal for inspection.
 | `idle`, `unknown`, confidence < 0.6 | Nothing |
 
 ## The row and action reveal
@@ -182,6 +185,8 @@ Playback is one floating pill over the list that takes no layout height. It read
 - Neither anchor writes scrollTop while the user scrolls; the rows carry the correction until the scroll ends (a write would stop an iOS fling).
 - The jump-to-bottom button and the new-messages pill are centred by a full-width row, never by a transform.
 - Position restore loads the page containing the saved message before it scrolls, once, with no retries.
+- Opening an unread session from Attention or the unread shortcut takes the reader to the earliest unread agent reply in the loaded window. The one-use target is scoped to that session and takes precedence over its ordinary saved place. Opening a session without a loaded unread reply uses the usual Messages view.
+- Reopening Attention restores the list scroll position after a session handoff.
 
 ## Design target: Flight Log (2026-11-30)
 
@@ -308,5 +313,5 @@ see `docs/guides/CONVERSATION_TRACKING.md`). The reproducible served-browser saf
 ## Mockups
 
 - **Flight Log target (2026-11-30):** [`docs/mockups/messages-20261130/index.html`](../../mockups/messages-20261130/index.html) — current desktop and phone mockups, light/dark, state atlas (waiting, search, actions, filters, reader, selection/export), and the full capability map plus scope boundary in `BRIEF.md`. The sessions rail, phone top bar and composer are context only; see `BRIEF.md` §0.
-- Round-two mockup page: `/home/matthalloran8/.vrooli/plan-artifacts/web-console-messages-view-honest-projection-calm-scrolling/messages-view-redesign-round2.html` (published at https://claude.ai/code/artifact/5be808f9-9665-47e0-8d64-338e3bb7e468).
-- Operator decisions: `/home/matthalloran8/.vrooli/plan-artifacts/web-console-messages-view-honest-projection-calm-scrolling/operator-decisions-2026-09-11.md`.
+- Round-two mockup page: `~/.vrooli/plan-artifacts/web-console-messages-view-honest-projection-calm-scrolling/messages-view-redesign-round2.html` (published at https://claude.ai/code/artifact/5be808f9-9665-47e0-8d64-338e3bb7e468).
+- Operator decisions: `~/.vrooli/plan-artifacts/web-console-messages-view-honest-projection-calm-scrolling/operator-decisions-2026-09-11.md`.

@@ -1,5 +1,6 @@
+import { setLocale } from "../../i18n";
 import { useEffect, useState } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, screen, waitFor } from "@testing-library/react";
 import { renderWithProviders as render } from "../../test-utils";
 import { discoverRunBrowser, RunBrowserTarget } from "./RunBrowserTarget";
@@ -25,6 +26,9 @@ function ActiveRunBrowser({ onUnavailable = () => undefined }: { onUnavailable?:
     onClose={() => undefined} onCloseFailed={() => undefined}
     onUnavailable={() => { setSession(undefined); onUnavailable(); }} />;
 }
+
+// These tests assert the user-facing English labels and announcements.
+beforeEach(async () => { await setLocale("en"); });
 
 describe("RunBrowserTarget", () => {
   it.each([
@@ -94,7 +98,7 @@ describe("RunBrowserTarget", () => {
     const onUnavailable=vi.fn();
     const {unmount}=render(<ActiveRunBrowser onUnavailable={onUnavailable} />);
     await waitFor(()=>expect(screen.getByLabelText("Live browser surface")).toBeInTheDocument());
-    const telemetryAtAttach=screen.getByLabelText("Browser viewer telemetry").textContent ?? "";
+    const telemetryAtAttach=screen.getByTestId("workspace-pane-telemetry").textContent ?? "";
     await waitFor(()=>expect(PaneSocket.instances).toHaveLength(1));
     act(()=>PaneSocket.instances[0]!.close());
     await waitFor(()=>expect(PaneSocket.instances).toHaveLength(2));
@@ -108,7 +112,7 @@ describe("RunBrowserTarget", () => {
     const stored=[...storageWrites.mock.calls.flatMap((call)=>call.map(String))];
     for(const storage of [localStorage,sessionStorage]) for(const key of Object.keys(storage)) stored.push(key,storage.getItem(key) ?? "");
     const logged=consoleSinks.flatMap((sink)=>sink.mock.calls.flatMap((call)=>call.map(String))).join(" ");
-    const telemetry=`${telemetryAtAttach} ${screen.queryByLabelText("Browser viewer telemetry")?.textContent ?? ""}`;
+    const telemetry=`${telemetryAtAttach} ${screen.queryByTestId("workspace-pane-telemetry")?.textContent ?? ""}`;
     const durable=[stored.join(" "),window.location.href,logged,telemetry,PaneSocket.urls.join(" ")].join(" ");
     for(const secret of secrets) expect(durable).not.toContain(secret);
     expect(window.location.href).toBe(initialURL);

@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { authenticatedRestFetch } from "../api/client";
+import { logActionFailure, requireSuccessfulResponse } from "../lib/errors";
 
 type ActivationStatus = {
   first_command_run: boolean;
@@ -18,13 +20,18 @@ export default function ActivationSetupCard() {
   useEffect(() => {
     if (dismissed) return;
     let current = true;
-    fetch("/api/v1/activation/status", { credentials: "same-origin" })
-      .then((response) => {
-        if (!response.ok) throw new Error("activation status unavailable");
-        return response.json() as Promise<ActivationStatus>;
+    authenticatedRestFetch("/api/v1/activation/status")
+      .then(async (response) => {
+        return (await requireSuccessfulResponse(response, "Activation status is unavailable.")).json() as Promise<ActivationStatus>;
       })
       .then((value) => { if (current) { setStatus(value); setFailed(false); } })
-      .catch(() => { if (current) { setStatus(null); setFailed(true); } });
+      .catch((cause: unknown) => {
+        if (current) {
+          logActionFailure("activation.status.get", cause);
+          setStatus(null);
+          setFailed(true);
+        }
+      });
     return () => { current = false; };
   }, [attempt, dismissed]);
 
@@ -46,7 +53,7 @@ export default function ActivationSetupCard() {
       {failed ? (
         <div role="status" className="mt-3 text-sm">
           <p>Setup progress is temporarily unavailable.</p>
-          <button type="button" className="mt-2 underline" onClick={() => setAttempt((value) => value + 1)}>Retry</button>
+          <button type="button" className="mt-2 underline" onClick={() => { setAttempt((value) => value + 1); }}>Retry</button>
         </div>
       ) : status ? (
         <ul className="mt-3 space-y-1 text-sm" aria-label="Aquila setup steps">

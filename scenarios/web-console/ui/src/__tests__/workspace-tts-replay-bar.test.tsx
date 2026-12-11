@@ -152,7 +152,7 @@ vi.mock("../stores/useConversationStore", () => {
   };
   useConversationStore.getState = () => store;
   useConversationStore.setState = (partial: Partial<typeof store>) => Object.assign(store, partial);
-  return { useConversationStore };
+  return { useConversationStore, getSessionUnreadCount: () => 0 };
 });
 
 vi.mock("../components/TerminalPane", () => ({

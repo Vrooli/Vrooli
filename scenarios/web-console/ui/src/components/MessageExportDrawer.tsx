@@ -6,6 +6,7 @@ import { strings } from "../consts/strings";
 import { cn } from "../lib/classnames";
 import { writeText } from "../lib/clipboard";
 import { FullPageDrawer } from "@vrooli/react-component-library/FullPageDrawer/1";
+import type { OverlayActionList } from "@vrooli/react-component-library/OverlayActionBar/1";
 import {
   buildMessageExport,
   DEFAULT_MESSAGE_EXPORT_FORMAT,
@@ -57,6 +58,28 @@ export default function MessageExportDrawer({ open, events, error, onClose, onHa
   const previewText =
     result.text.length > PREVIEW_CHAR_LIMIT ? result.text.slice(0, PREVIEW_CHAR_LIMIT) : result.text;
   const previewTruncated = result.text.length > PREVIEW_CHAR_LIMIT;
+  const primaryAction: OverlayActionList[0] = {
+    id: "copy-export",
+    label: t(copyState === "copied" ? strings.messageExport.copiedFeedback : strings.messageExport.copyAction),
+    onSelect: () => void handleCopy(),
+    disabled: result.text.length === 0 || !!error || events.length === 0,
+    primary: true,
+    testId: "msg-export-copy",
+    icon: copyState === "copied"
+      ? <Check className="h-3.5 w-3.5 text-wc-success" aria-hidden="true" />
+      : <ClipboardCopy className="h-3.5 w-3.5" aria-hidden="true" />,
+  };
+  const footerActions: OverlayActionList = onHandoff
+    ? [primaryAction, {
+        id: "handoff-export",
+        label: t(strings.messageExport.handoffAction),
+        onSelect: () => onHandoff(result.text),
+        disabled: result.text.length === 0 || !!error || events.length === 0,
+        primary: false,
+        testId: "msg-export-handoff",
+        icon: <Share className="h-3.5 w-3.5" aria-hidden="true" />,
+      }]
+    : [primaryAction];
 
   const handleCopy = useCallback(async () => {
     try {
@@ -83,18 +106,19 @@ export default function MessageExportDrawer({ open, events, error, onClose, onHa
       title={t(strings.messageExport.drawerTitle)}
       testId="msg-export-drawer"
       headerExtra={
-        <div data-testid="msg-export-drawer-summary" className="mt-1 text-[11px] text-wc-text-faint">
+        <div data-testid="msg-export-drawer-summary" className="mt-1 text-xs text-wc-text-muted">
           {t(strings.messageExport.messageSummary, { count: result.messageCount })}
           {" · "}
           {t(strings.messageExport.approxTokens, { count: result.tokenEstimate })}
         </div>
       }
+      actions={footerActions}
     >
       <div className="flex h-full min-h-0 flex-col md:flex-row">
-        {error && <div role="alert" data-testid="msg-export-resolution-error" className="absolute inset-x-4 top-16 z-10 rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-400">{error}</div>}
+        {error && <div role="alert" data-testid="msg-export-resolution-error" className="absolute inset-x-4 top-16 z-10 rounded-lg bg-wc-error-surface px-3 py-2 text-sm text-wc-error-text">{error}</div>}
         {/* Format picker */}
         <div className="shrink-0 border-b border-wc-default/60 p-3 md:w-64 md:border-b-0 md:border-e md:overflow-y-auto">
-          <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-wc-text-faint">
+          <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-wc-text-muted">
             {t(strings.messageExport.formatHeading)}
           </div>
           <div
@@ -121,7 +145,7 @@ export default function MessageExportDrawer({ open, events, error, onClose, onHa
                   )}
                 >
                   <span className="block text-xs font-medium">{t(descriptor.labelKey)}</span>
-                  <span className="mt-0.5 hidden text-[10px] text-wc-text-faint md:block">
+                  <span className="mt-0.5 hidden text-xs text-wc-text-muted md:block">
                     {t(descriptor.descriptionKey)}
                   </span>
                 </button>
@@ -132,19 +156,19 @@ export default function MessageExportDrawer({ open, events, error, onClose, onHa
 
         {/* Preview + copy */}
         <div className="flex min-h-0 flex-1 flex-col p-3">
-          <div className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-wc-text-faint">
+          <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-wc-text-muted">
             {t(strings.messageExport.previewHeading)}
           </div>
           <pre
             data-testid="msg-export-preview"
             aria-label={t(strings.messageExport.previewAriaLabel)}
             tabIndex={0}
-            className="min-h-0 flex-1 select-text overflow-auto whitespace-pre-wrap break-words rounded-lg border border-wc-default/60 bg-wc-surface-base p-3 font-mono text-[11px] leading-relaxed text-wc-text-secondary"
+            className="min-h-0 flex-1 select-text overflow-auto whitespace-pre-wrap break-words rounded-lg border border-wc-default/60 bg-wc-surface-base p-3 font-mono text-xs leading-relaxed text-wc-text-secondary"
           >
             {previewText}
           </pre>
           {previewTruncated && (
-            <div data-testid="msg-export-preview-truncated" className="mt-1 text-[10px] text-wc-text-faint">
+            <div data-testid="msg-export-preview-truncated" className="mt-1 text-xs text-wc-text-muted">
               {t(strings.messageExport.previewTruncated)}
             </div>
           )}
@@ -153,51 +177,12 @@ export default function MessageExportDrawer({ open, events, error, onClose, onHa
             <div
               data-testid="msg-export-copy-error"
               role="alert"
-              className="mt-2 rounded-lg bg-red-500/10 px-3 py-2 text-[11px] text-red-400"
+              className="mt-2 rounded-lg bg-wc-error-surface px-3 py-2 text-xs text-wc-error-text"
             >
               {t(strings.messageExport.copyFailed)}
             </div>
           )}
 
-          <div className="mt-3 flex shrink-0 items-center justify-end gap-2">
-            {onHandoff && (
-              <button
-                type="button"
-                data-testid="msg-export-handoff"
-                onClick={() => onHandoff(result.text)}
-                disabled={result.text.length === 0 || !!error || events.length === 0}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-wc-default/70 px-4 py-2 text-xs font-semibold text-wc-text-primary transition hover:bg-wc-surface-input/70 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <Share className="h-3.5 w-3.5" aria-hidden="true" />
-                {t(strings.messageExport.handoffAction)}
-              </button>
-            )}
-            <button
-              type="button"
-              data-testid="msg-export-copy"
-              onClick={() => void handleCopy()}
-              disabled={result.text.length === 0 || !!error || events.length === 0}
-              className={cn(
-                "inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition",
-                copyState === "copied"
-                  ? "bg-emerald-500/20 text-emerald-300"
-                  : "bg-wc-accent/25 text-wc-text-primary hover:bg-wc-accent/35",
-                "disabled:cursor-not-allowed disabled:opacity-40",
-              )}
-            >
-              {copyState === "copied" ? (
-                <>
-                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                  {t(strings.messageExport.copiedFeedback)}
-                </>
-              ) : (
-                <>
-                  <ClipboardCopy className="h-3.5 w-3.5" aria-hidden="true" />
-                  {t(strings.messageExport.copyAction)}
-                </>
-              )}
-            </button>
-          </div>
         </div>
       </div>
     </FullPageDrawer>

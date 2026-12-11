@@ -14,7 +14,7 @@
 import { transcribeAudioWithRetry } from "../../api/voice";
 import { acquireMicStream, releaseMicLease, type MicLease, type MicReleaseReason } from "./micOwnership";
 import type { LastTurnAudio, TranscriptionProvider } from "./types";
-import { AUDIO_BITRATE, WHISPER_FAILED_SENTINEL, classifyMicError } from "./types";
+import { AUDIO_BITRATE, classifyMicFailure, createVoiceProviderFailure } from "./types";
 
 export class WhisperProvider implements TranscriptionProvider {
   private mediaRecorder: MediaRecorder | null = null;
@@ -26,7 +26,7 @@ export class WhisperProvider implements TranscriptionProvider {
   private lastTurn: LastTurnAudio | null = null;
   language = "en";
   onResult: ((text: string) => void) | null = null;
-  onError: ((error: string) => void) | null = null;
+  onError: TranscriptionProvider["onError"] = null;
 
   getStream(): MediaStream | null {
     return this.stream;
@@ -68,7 +68,7 @@ export class WhisperProvider implements TranscriptionProvider {
       this.lease = await acquireMicStream("whisper", { audio: true });
       this.stream = this.lease.stream;
     } catch (err) {
-      this.onError?.(classifyMicError(err));
+      this.onError?.(classifyMicFailure(err));
       return;
     }
     this.micAcquireTime = Date.now() - micStart;
@@ -116,8 +116,7 @@ export class WhisperProvider implements TranscriptionProvider {
         // See TranscriptionProvider.onResult contract.
         this.onResult?.(trimmed);
       } catch {
-        console.warn("[voice] WhisperHTTP: transcription failed after %dms", Date.now() - transcribeStart);
-        this.onError?.(WHISPER_FAILED_SENTINEL);
+        this.onError?.(createVoiceProviderFailure("transcription_failed"));
       }
     };
     this.mediaRecorder.start();

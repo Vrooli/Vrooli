@@ -4,6 +4,7 @@ package devices
 import (
 	"context"
 	"errors"
+	"log"
 	"time"
 
 	"connectrpc.com/connect"
@@ -14,6 +15,7 @@ import (
 	devicesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/web-console/v1/devices"
 	devicesconnect "github.com/vrooli/vrooli/packages/proto/gen/go/web-console/v1/devices/devices_v1connect"
 
+	"web-console/internal/errorcontract"
 	"web-console/internal/module"
 )
 
@@ -52,7 +54,8 @@ func unixTimestamp(unix int64) *timestamppb.Timestamp {
 func NewConnectHandler(d Deps) *connectHandler { return &connectHandler{service: d.Service} }
 
 func Module(service Service) module.Module {
-	path, handler := devicesconnect.NewDeviceServiceHandler(NewConnectHandler(Deps{Service: service}))
+	logger := log.Default()
+	path, handler := devicesconnect.NewDeviceServiceHandler(NewConnectHandler(Deps{Service: service}), connect.WithInterceptors(errorcontract.ConnectFailureInterceptor(logger)))
 	return module.Module{
 		Name:      "devices",
 		Mount:     func(r *mux.Router) { connectx.RegisterServices(r, connectx.ServiceMount{Path: path, Handler: handler}) },

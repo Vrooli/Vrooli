@@ -5,12 +5,14 @@ import (
 	"context"
 	"log"
 
+	"web-console/internal/errorcontract"
+	"web-console/internal/module"
+
 	"connectrpc.com/connect"
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/connectx"
 	modelselectionv1 "github.com/vrooli/vrooli/packages/proto/gen/go/web-console/v1/modelselection"
 	modelselectionconnect "github.com/vrooli/vrooli/packages/proto/gen/go/web-console/v1/modelselection/modelselection_v1connect"
-	"web-console/internal/module"
 )
 
 type RouteKind string
@@ -150,7 +152,7 @@ func Module(service Service, logger *log.Logger) module.Module {
 	if logger == nil {
 		logger = log.Default()
 	}
-	path, endpoint := modelselectionconnect.NewModelSelectionServiceHandler(&handler{service: service})
+	path, endpoint := modelselectionconnect.NewModelSelectionServiceHandler(&handler{service: service}, connect.WithInterceptors(errorcontract.ConnectFailureInterceptor(logger)))
 	return module.Module{
 		Name: "modelselection",
 		Mount: func(router *mux.Router) {

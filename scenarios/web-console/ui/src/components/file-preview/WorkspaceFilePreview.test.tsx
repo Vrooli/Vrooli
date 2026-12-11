@@ -1,6 +1,7 @@
 import { ARTIFACT_VIEWER_MIN_WIDTH, type FileViewerProps, type PreviewState } from "@vrooli/file-viewer";
 import { fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { setLocale } from "../../i18n";
 import { renderWithProviders as render } from "../../test-utils";
 import WorkspaceFilePreview from "./WorkspaceFilePreview";
 
@@ -29,7 +30,6 @@ vi.mock("@vrooli/file-viewer", async (original) => ({
       <button type="button" onClick={() => props.onFocus?.()}>focus</button>
       <button type="button" onClick={() => props.onRestore?.()}>restore</button>
       <button type="button" onClick={props.onClose}>close</button>
-      <div role="separator" onPointerDown={props.onResizeStart} />
     </div>
   ),
 }));
@@ -51,7 +51,8 @@ function renderPreview(overrides: Partial<React.ComponentProps<typeof WorkspaceF
 }
 
 describe("WorkspaceFilePreview", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    await setLocale("en");
     mocks.controller.openPreview.mockClear();
     mocks.viewerContext = { path: "/resolved/file.md", model: { kind: "markdown", archiveMember: false }, text: null };
   });
@@ -84,39 +85,12 @@ describe("WorkspaceFilePreview", () => {
     expect(mocks.controller.openPreview).toHaveBeenCalledWith("/workspace/file.md", "message_link");
   });
 
-  it("opens authoring accessibly, explains missing source recovery, and returns to the same preview", () => {
+  it("keeps session actions in the viewer toolbar", () => {
     renderPreview();
-    const action = screen.getByRole("button", { name: "Open design packet authoring" });
-    expect(screen.getByRole("toolbar", { name: "File preview controls" })).toContainElement(action);
-    expect(action).toHaveAttribute("tabindex", "0");
-    action.focus();
-    fireEvent.keyDown(action, { key: "ArrowRight" });
-    expect(screen.getByTestId("handoff-file-viewer")).toHaveFocus();
-    action.focus();
-    fireEvent.click(action);
-    const dialog = screen.getByRole("dialog", { name: "Author from retained evidence" });
-    expect(dialog).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Close authoring workflow" })).toHaveFocus();
-    expect(screen.getByRole("navigation", { name: "Design packet steps" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Inputs & lineage/ })).toHaveAttribute("aria-current", "step");
-    expect(screen.getByRole("button", { name: /Mappings & omissions/ })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Validate and build packet" })).toBeDisabled();
-    expect(screen.getByRole("toolbar", { name: "File preview controls" })).not.toContainElement(dialog);
-    expect(screen.getByLabelText(/Design brief, source map/)).toBeEnabled();
-    expect(screen.getByText("The current preview is not a readable HTML source. In Step 1, choose the retained brief, source map, selected-image manifest, referenced images and editable HTML source to continue.")).toHaveAttribute("role", "status");
-
-    fireEvent.keyDown(dialog, { key: "Escape" });
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(action).toHaveFocus();
-    expect(screen.getByTestId("mock-file-viewer")).toHaveAttribute("data-scope", "session-1");
-    expect(screen.getByRole("toolbar", { name: "File preview controls" })).toHaveAttribute("data-pane-state", "loading");
-    expect(mocks.controller.openPreview).toHaveBeenCalledTimes(1);
-
-    fireEvent.click(action);
-    fireEvent.click(screen.getByRole("button", { name: "Close authoring workflow" }));
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(action).toHaveFocus();
-    expect(mocks.controller.openPreview).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("toolbar", { name: "File preview controls" })).toContainElement(
+      screen.getByTestId("handoff-file-viewer"),
+    );
+    expect(screen.queryByTestId("open-design-authoring")).not.toBeInTheDocument();
   });
 
   it("uses the drawer presentation on mobile and forwards handoff and close", () => {
@@ -137,13 +111,11 @@ describe("WorkspaceFilePreview", () => {
     renderPreview({ width: 480, onWidthChange });
     const separator = screen.getByRole("separator");
 
-    fireEvent.pointerDown(separator, { clientX: 100 });
-    fireEvent.pointerMove(window, { clientX: 700 });
+    expect(separator).toHaveAttribute("data-rcl-resize-handle");
+    fireEvent.keyDown(separator, { key: "Home" });
     expect(onWidthChange).toHaveBeenCalledWith(ARTIFACT_VIEWER_MIN_WIDTH);
-
-    fireEvent.pointerMove(window, { clientX: -600 });
+    fireEvent.keyDown(separator, { key: "End" });
     expect(onWidthChange).toHaveBeenLastCalledWith(900);
-    fireEvent.pointerUp(window);
   });
 
   it("routes focus controls through the desktop viewer", () => {

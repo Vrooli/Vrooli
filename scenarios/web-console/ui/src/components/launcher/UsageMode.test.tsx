@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders as render, setDesktopViewport, setMobileViewport } from "../../test-utils";
 import type { UsageModeAgent, UsageModeState, UsageModeView } from "../../api/usageMode";
 import TerminalLauncher from "../TerminalLauncher";
@@ -24,6 +24,11 @@ const mode: UsageModeView = { id: "um-1", label: "Save usage", runner: "codex", 
 const target = { id: "local", kind: "local" as const, label: "This machine", available: true, state: "dispatchable" as const, readiness: [{ key: "capability:codex", label: "Codex", passed: true, state: "ready" as const, detail: "" }] };
 
 const launchButton = () => screen.getByTestId("launcher-submit-selection");
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 async function renderDrawer(agents: UsageModeAgent[], modes: UsageModeView[], command = "codex --yolo") {
   api.getUsageMode.mockResolvedValue({ modes, agents, canControl: true });
@@ -109,7 +114,12 @@ describe("a Learn comparison in the launcher", () => {
 });
 
 describe("usage mode sheet", () => {
-  beforeEach(() => { vi.resetAllMocks(); usage.windows = []; setDesktopViewport(); });
+  beforeEach(() => {
+    vi.resetAllMocks();
+    usage.windows = [];
+    setDesktopViewport();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
+  });
 
   it("submits the harness and duration selected by keyboard and pointer", async () => {
     const claude = { ...codex, agentId: "claude", runner: "claude", label: "Claude Code" };
@@ -147,6 +157,18 @@ describe("usage mode sheet", () => {
     render(<Sheet />);
     fireEvent.click(await screen.findByTestId("usage-mode-end"));
     await waitFor(() => { expect(api.endUsageMode).toHaveBeenCalledWith("um-1"); });
+  });
+
+  it("shows and reports structured mode failures", async () => {
+    api.getUsageMode.mockResolvedValue(state({}));
+    api.startUsageMode.mockRejectedValue(new Error("provider unavailable"));
+    const browserLog = vi.spyOn(console, "error").mockImplementation(() => { /* expected */ });
+    render(<Sheet />);
+    fireEvent.click(await screen.findByTestId("usage-mode-start"));
+
+    expect(await screen.findByTestId("create-error-banner")).toHaveTextContent("provider unavailable");
+    expect(browserLog).toHaveBeenCalledOnce();
+    expect(browserLog.mock.calls[0]?.[0]).toContain('"operation":"launcher.usage_mode.start"');
   });
 
   it("offers until-reset only when the quota reading supplies a reset, never a guess", async () => {

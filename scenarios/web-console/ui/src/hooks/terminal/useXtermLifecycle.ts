@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal, type ITheme } from "@xterm/xterm";
-import { TERMINAL_FONT_FAMILY } from "../../consts/config";
+import { TERMINAL_FONT_FAMILY, TERMINAL_LINE_HEIGHT, TERMINAL_MINIMUM_CONTRAST_RATIO } from "../../consts/config";
 import { TERMINAL_SCROLLBACK_LINES } from "../../lib/terminalConfig";
 import { scrollTerminalLines } from "../../lib/terminalScroll";
 import type { FollowerMode } from "../../lib/terminalProtocol";
@@ -14,8 +14,6 @@ export interface XtermLifecycleOptions {
   sendResize: (cols: number, rows: number) => void;
   getServerSize: () => { cols: number; rows: number } | null;
 	followerMode: FollowerMode;
-  renamePaneById: (sessionId: string, name: string) => void;
-  syncPaneUpdate: (sessionId: string, patch: { name?: string }) => void;
 }
 
 function maybeSendResize(
@@ -34,9 +32,6 @@ function maybeSendResize(
   }
 }
 
-/** Window a burst of terminal title changes collapses into one pane write. */
-const TITLE_SYNC_DEBOUNCE_MS = 750;
-
 export async function waitForTerminalFont(fontSize: number): Promise<void> {
   if (typeof document !== "undefined" && "fonts" in document) {
     await document.fonts.load(`${String(fontSize)}px ${TERMINAL_FONT_FAMILY}`);
@@ -52,16 +47,11 @@ export function useXtermLifecycle(options: XtermLifecycleOptions) {
     sendResize,
     getServerSize,
 		followerMode,
-    renamePaneById,
-    syncPaneUpdate,
   } = options;
   const containerRef = useRef<HTMLDivElement>(null);
   const terminalHostRef = useRef<HTMLDivElement>(null);
   const fitRef = useRef<FitAddon | null>(null);
   const lastSentSizeRef = useRef<{ cols: number; rows: number } | null>(null);
-  const pendingTitleRef = useRef<string | null>(null);
-  const syncedTitleRef = useRef<string | null>(null);
-  const titleFlushRef = useRef<number | null>(null);
   const [terminal, setTerminal] = useState<Terminal | null>(null);
   const [paneSize, setPaneSize] = useState({ width: 0, height: 0 });
 
@@ -72,6 +62,8 @@ export function useXtermLifecycle(options: XtermLifecycleOptions) {
       cursorBlink: true,
       fontSize: paneFontSize,
       fontFamily: TERMINAL_FONT_FAMILY,
+      lineHeight: TERMINAL_LINE_HEIGHT,
+      minimumContrastRatio: TERMINAL_MINIMUM_CONTRAST_RATIO,
       theme: paneTheme,
       allowProposedApi: true,
       scrollback: TERMINAL_SCROLLBACK_LINES,
@@ -98,36 +90,13 @@ export function useXtermLifecycle(options: XtermLifecycleOptions) {
       if (xtermTextarea) xtermTextarea.inputMode = "none";
     };
     if (isTouchDevice && xtermTextarea) xtermTextarea.addEventListener("blur", handleXtermBlur);
-    // The title is a stream, not an event: a shell rewrites it on every
-    // prompt and a working agent rewrites it continuously, which turned one
-    // idle pane into a steady run of pane writes — each a network round trip.
-    // The local rename stays immediate so the tab label keeps up; only the
-    // persisted copy is coalesced, and an unchanged title never travels.
-    const flushTitle = () => {
-      titleFlushRef.current = null;
-      const next = pendingTitleRef.current;
-      if (next === null || next === syncedTitleRef.current) return;
-      syncedTitleRef.current = next;
-      syncPaneUpdate(sessionId, { name: next });
-    };
-    const titleDisposable = term.onTitleChange((title) => {
-      renamePaneById(sessionId, title);
-      pendingTitleRef.current = title;
-      // Trailing-edge only: while titles keep arriving the window keeps the
-      // pending value and one write lands after they stop.
-      if (titleFlushRef.current !== null) return;
-      titleFlushRef.current = window.setTimeout(flushTitle, TITLE_SYNC_DEBOUNCE_MS);
-    });
+    // Terminal titles can change with every progress frame. Pane names
+    // belong to the workspace and change through its rename actions.
     fitRef.current = fitAddon;
     setTerminal(term);
     return () => {
       disposed = true;
       if (isTouchDevice && xtermTextarea) xtermTextarea.removeEventListener("blur", handleXtermBlur);
-      titleDisposable.dispose();
-      if (titleFlushRef.current !== null) {
-        window.clearTimeout(titleFlushRef.current);
-        titleFlushRef.current = null;
-      }
       term.dispose();
       fitRef.current = null;
       setTerminal(null);

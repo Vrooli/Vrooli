@@ -39,11 +39,13 @@ export function emptyGroups(
  * Everything needed to put a closed group back.
  *
  * The snapshot is captured BEFORE anything is deleted, and it is kept until
- * the replay confirms. A restore that half-succeeded and then dropped its
- * source would leave a group with some of its roles and no way to recover the
- * rest, which is worse than not offering undo at all.
+ * the aggregate restore returns canonical persisted state. The stable group
+ * and role IDs are reused on retries, including after a committed response
+ * was lost.
  */
 export interface ClosedGroupSnapshot {
+  /** Stable key derived from the group's stable ID; reused for every retry. */
+  operationKey: string;
   group: TabGroupMeta;
   /** Every role the group held, including running ones. */
   roles: RoleMeta[];
@@ -64,6 +66,7 @@ export function captureGroupSnapshot(
   const group = groups[sortIndex];
   if (!group) return null;
   return {
+    operationKey: group.id,
     group: { ...group },
     roles: roles.filter((r) => r.groupId === groupId).map((r) => ({ ...r })),
     memberSessionIds: panes.filter((p) => p.groupId === groupId).map((p) => p.sessionId),

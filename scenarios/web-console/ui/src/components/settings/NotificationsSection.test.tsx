@@ -218,9 +218,9 @@ describe("NotificationsSection", () => {
   });
 
   it("renders the error state with a retry action when the hub is unreachable (503)", async () => {
-    const { NotificationsUnavailableError } = await import("../../api/notifications");
+    const { APIError } = await import("../../lib/errors");
     notificationMocks.fetchNotificationCatalog.mockRejectedValue(
-      new NotificationsUnavailableError(),
+      new APIError(503, { code: "notifications_unavailable", message: "Notification services are temporarily unavailable", category: "dependency" }),
     );
 
     renderWithProviders(<NotificationsSection open />);

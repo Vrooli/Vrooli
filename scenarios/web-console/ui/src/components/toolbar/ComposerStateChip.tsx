@@ -2,22 +2,24 @@ import { useTranslation } from "react-i18next";
 import { strings } from "../../consts/strings";
 import { cn } from "../../lib/classnames";
 import { useSessionActivityStore } from "../../stores/useSessionActivityStore";
-import { STATE_SLOT_CONFIDENCE_FLOOR } from "../messages/resolveStateSlot";
-import type { ActivityState } from "../../api/sessionActivity";
+import { sessionAttentionState, type SessionAttentionState } from "../../lib/sessionAttention";
+import { getSessionUnreadCount, useConversationStore } from "../../stores/useConversationStore";
 
 // DOC: docs/internal/MESSAGES-VIEW-PROJECTION-UX.md#echo-rows-and-history
 
-const LABEL: Readonly<Record<ActivityState, string>> = {
-  idle: strings.composerState.idle,
-  working: strings.composerState.working,
-  waiting: strings.composerState.waiting,
-  unknown: strings.composerState.unknown,
-};
+const LABEL = {
+  idle: strings.sessionAttention.idle,
+  done: strings.sessionAttention.done,
+  working: strings.sessionAttention.working,
+  "needs-you": strings.sessionAttention.needsYou,
+  unknown: strings.sessionAttention.unknown,
+} as const satisfies Readonly<Record<SessionAttentionState, string>>;
 
-const DOT: Readonly<Record<ActivityState, string>> = {
-  idle: "bg-emerald-400",
+const DOT: Readonly<Record<SessionAttentionState, string>> = {
+  idle: "bg-wc-text-muted",
+  done: "bg-wc-success",
   working: "animate-pulse bg-wc-accent",
-  waiting: "bg-amber-400",
+  "needs-you": "bg-wc-warning",
   unknown: "border border-wc-text-muted",
 };
 
@@ -28,17 +30,19 @@ const DOT: Readonly<Record<ActivityState, string>> = {
 export function ComposerStateChip({ sessionId, className }: { sessionId: string | null; className?: string }) {
   const { t } = useTranslation();
   const activity = useSessionActivityStore((state) => (sessionId ? state.activities[sessionId] : undefined));
+  const unreadCount = useConversationStore((state) => sessionId ? getSessionUnreadCount(state, sessionId) : 0);
   if (!sessionId) return null;
-  const state: ActivityState = activity && activity.confidence >= STATE_SLOT_CONFIDENCE_FLOOR ? activity.state : "unknown";
+  const state = sessionAttentionState(activity?.state, unreadCount, activity?.confidence);
+  const label = t(LABEL[state]);
   return (
     <span
       data-testid="composer-state-chip"
       data-state={state}
-      title={t(strings.composerState.label)}
+      title={label}
       className={cn("inline-flex shrink-0 items-center gap-1.5 text-[11px] leading-4 text-wc-text-secondary", className)}
     >
       <span aria-hidden className={cn("h-1.5 w-1.5 rounded-full", DOT[state])} />
-      {t(LABEL[state] as never)}
+      {label}
     </span>
   );
 }

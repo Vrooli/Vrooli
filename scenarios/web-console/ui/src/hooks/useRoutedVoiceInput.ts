@@ -48,7 +48,7 @@ export function useRoutedVoiceInput(onTranscript: (text: string) => void) {
     audioLevel: native.audioLevel,
     error: native.error,
     partialTranscript: native.partialTranscript,
-    prepareRecording: async () => {},
+    prepareRecording: () => {},
     startRecording: async () => { dictation.exitPassiveMode(); dictation.stopRecording(); await native.start(); },
     stopRecording: native.stop,
     cancelTranscription: native.stop,

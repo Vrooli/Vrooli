@@ -37,6 +37,7 @@ import {
   type PlaybackTransportState,
 } from "./flow/transition";
 import { isAgentReply, isSpeakable } from "../../lib/conversationRows";
+import { logActionFailure } from "../../lib/errors";
 
 // AI_CHECK: web_console_tts_playback_unification=3 | LAST: 2026-05-13
 //
@@ -181,7 +182,9 @@ export function useTtsPlaybackController({
       if (!cancelled) {
         setAux((prev) => ({ ...prev, summarizeLevel: cfg.level }));
       }
-    }).catch(() => {});
+    }).catch((cause: unknown) => {
+      if (!cancelled) logActionFailure("tts.summarize_config.load", cause, { region: "audio.tts_playback" });
+    });
     return () => {
       cancelled = true;
     };
@@ -240,6 +243,7 @@ export function useTtsPlaybackController({
           summarizeErrors: { ...prev.summarizeErrors, [event.id]: message },
         }));
       } catch (error: unknown) {
+        logActionFailure("sessions.tts.summarize", error, { session_id: sessionId, operation_id: event.id });
         const message = summarizeFailureMessage(error);
         onSummarizeFailed?.(sessionId, event.id, message);
         setAux((prev) => ({
@@ -262,7 +266,8 @@ export function useTtsPlaybackController({
       .then((updated) => {
         useConversationStore.getState().updateCursor(sessionId, updated);
       })
-      .catch(() => {
+      .catch((error: unknown) => {
+        logActionFailure("sessions.conversation_cursor.update", error, { session_id: sessionId });
         // Best effort: retain the optimistic local cursor.
       });
   }, []);

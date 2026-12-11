@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { API_BASE_WITH_SUFFIX } from "../../api/client";
+import { strings } from "../../consts/strings";
+import { errorReference, logActionFailure, requireSuccessfulResponse, type ErrorInfo } from "../../lib/errors";
 
 const targets = {
   "source-ledger": "Source Ledger",
@@ -20,15 +23,17 @@ function privateLaunchURL(value: unknown): URL {
 }
 
 export function PrivateBrowserLaunch({ open }: { open: boolean }) {
+  const { t: translateRaw } = useTranslation();
+  const t = translateRaw as (key: string, options?: Record<string, unknown>) => string;
   const [available, setAvailable] = useState(false);
   const [pending, setPending] = useState<Target>();
   const [link, setLink] = useState<{ url: string; target: Target }>();
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<ErrorInfo>();
 
   useEffect(() => {
     let active = true;
     setLink(undefined);
-    setError(false);
+    setError(undefined);
     const auth = window.desktop?.auth;
     if (open && auth?.getLocalSessionToken) {
       void auth.getLocalSessionToken().then((token) => {
@@ -51,7 +56,7 @@ export function PrivateBrowserLaunch({ open }: { open: boolean }) {
   async function launch(target: Target) {
     setPending(target);
     setLink(undefined);
-    setError(false);
+    setError(undefined);
     try {
       const endpoint = new URL(`${API_BASE_WITH_SUFFIX}/private-browser/${target}`, window.location.href);
       if (endpoint.origin !== window.location.origin) throw new Error("Same-origin desktop endpoint required.");
@@ -60,27 +65,28 @@ export function PrivateBrowserLaunch({ open }: { open: boolean }) {
       const response = await fetch(endpoint.href, {
         method: "POST", headers: { "X-Vrooli-Local-Session": token }, credentials: "omit", cache: "no-store", redirect: "error",
       });
-      if (!response.ok) throw new Error("Private link unavailable.");
-      const result = await response.json() as { url?: unknown };
+      const result = await (await requireSuccessfulResponse(response, "Private browser link request failed")).json() as { url?: unknown };
       setLink({ url: privateLaunchURL(result.url).href, target });
-    } catch {
-      setError(true);
+    } catch (failure) {
+      setError(logActionFailure("browser.private_launch.create", failure));
     } finally {
       setPending(undefined);
     }
   }
 
-  return <section aria-label="Private browser sessions" className="mt-4 rounded-xl border border-wc-border p-4">
-    <h3 className="m-0 text-base font-semibold">Private browser sessions</h3>
+  return <section aria-label={t(strings.privateBrowserLaunch.title)} className="mt-4 rounded-xl border border-wc-border p-4">
+    <h3 className="m-0 text-base font-semibold">{t(strings.privateBrowserLaunch.title)}</h3>
     <div className="mt-2 flex flex-wrap gap-2">
       {(Object.keys(targets) as Target[]).map((target) => <Button key={target} type="button" size="sm" disabled={Boolean(pending)} onClick={() => { void launch(target); }}>
-        {pending === target ? "Creating link…" : targets[target]}
+        {pending === target ? t(strings.privateBrowserLaunch.creatingLink) : targets[target]}
       </Button>)}
     </div>
     {link && <p role="status" className="mb-0 text-sm">
-      <a href={link.url} target="_blank" rel="noopener noreferrer" className="text-wc-accent underline underline-offset-4">Open {targets[link.target]} in your browser</a>
-      {" · Use this link within two minutes."}
+      <a href={link.url} target="_blank" rel="noopener noreferrer" className="text-wc-accent underline underline-offset-4">
+        {t(strings.privateBrowserLaunch.openInBrowser, { target: targets[link.target] })}
+      </a>
+      {` · ${t(strings.privateBrowserLaunch.linkExpiry)}`}
     </p>}
-    {error && <p role="alert" className="mb-0 text-sm">Unable to create a private link. Check that the scenario is running on this device.</p>}
+    {error && <p role="alert" className="mb-0 text-sm">{t(strings.privateBrowserLaunch.createFailed)}{errorReference(error) ? ` (${errorReference(error)})` : ""}</p>}
   </section>;
 }

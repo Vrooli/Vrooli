@@ -9,11 +9,14 @@ import (
 	"context"
 	"log"
 
+	"connectrpc.com/connect"
+
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/connectx"
 
 	workspaceconnect "github.com/vrooli/vrooli/packages/proto/gen/go/web-console/v1/workspace/workspace_v1connect"
 
+	"web-console/internal/errorcontract"
 	"web-console/internal/module"
 	wsdomain "web-console/internal/workspace"
 )
@@ -28,6 +31,7 @@ type Service interface {
 	CreateGroup(ctx context.Context, name, color string) (Group, error)
 	UpdateGroup(ctx context.Context, req UpdateGroupRequest) (Group, error)
 	DeleteGroup(ctx context.Context, id string) error
+	RestoreGroup(ctx context.Context, req RestoreGroupRequest) (RestoredGroup, error)
 
 	// Roles are named positions inside a group. They are additive: a group
 	// with no roles behaves exactly as it did before roles existed, so a
@@ -41,14 +45,16 @@ type Service interface {
 // Transport types are aliases to the domain types so handlers and internal
 // share one shape. No conversion code lives in this package.
 type (
-	Pane               = wsdomain.Pane
-	Group              = wsdomain.Group
-	Layout             = wsdomain.Layout
-	UpdatePaneRequest  = wsdomain.UpdatePaneRequest
-	UpdateGroupRequest = wsdomain.UpdateGroupRequest
-	Role               = wsdomain.Role
-	CreateRoleRequest  = wsdomain.CreateRoleRequest
-	UpdateRoleRequest  = wsdomain.UpdateRoleRequest
+	Pane                = wsdomain.Pane
+	Group               = wsdomain.Group
+	Layout              = wsdomain.Layout
+	UpdatePaneRequest   = wsdomain.UpdatePaneRequest
+	UpdateGroupRequest  = wsdomain.UpdateGroupRequest
+	RestoreGroupRequest = wsdomain.RestoreGroupRequest
+	RestoredGroup       = wsdomain.RestoredGroup
+	Role                = wsdomain.Role
+	CreateRoleRequest   = wsdomain.CreateRoleRequest
+	UpdateRoleRequest   = wsdomain.UpdateRoleRequest
 )
 
 // Module wires the workspace domain into the API server.
@@ -56,10 +62,10 @@ func Module(svc Service, logger *log.Logger) module.Module {
 	if logger == nil {
 		logger = log.Default()
 	}
-	connectPath, connectHandler := workspaceconnect.NewWorkspaceServiceHandler(NewConnectHandler(Deps{
-		Service: svc,
-		Logger:  logger,
-	}))
+	connectPath, connectHandler := workspaceconnect.NewWorkspaceServiceHandler(
+		NewConnectHandler(svc),
+		connect.WithInterceptors(errorcontract.ConnectFailureInterceptor(logger)),
+	)
 	return module.Module{
 		Name: "workspace",
 		Mount: func(r *mux.Router) {

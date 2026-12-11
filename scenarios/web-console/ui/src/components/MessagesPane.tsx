@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { strings } from "../consts/strings";
+import { APIError, errorReference, logActionFailure } from "../lib/errors";
 import { ArrowDown, CheckSquare, SlidersHorizontal } from "lucide-react";
-import { useConversationStore, getSessionConversationEvents, getSessionSlice, resolveConversationView } from "../stores/useConversationStore";
+import { useConversationStore, getFirstUnreadReply, getPendingOutbox, getSessionUnreadCount, getSessionConversationEvents, getSessionSlice, resolveConversationView } from "../stores/useConversationStore";
 import { loadConversationPageContaining, loadOlderConversationPage, refreshConversationSession } from "../hooks/useConversationSession";
 import { useWorkspaceStore } from "../stores/useWorkspaceStore";
 import { useMessagesViewStore, type OpenReader } from "../stores/useMessagesViewStore";
@@ -11,7 +12,7 @@ import { useTrailingThrottle } from "../hooks/useTrailingThrottle";
 import { captureTopPosition } from "./messages/scrollPosition";
 import { useLiveStreamNotice } from "../hooks/useLiveStreamNotice";
 import { writeText } from "../lib/clipboard";
-import { CONVERSATION_SEARCH_KINDS, executeConversationControl, getAllConversationEvents, getConversationRange, preflightConversationControl, resolveConversationEvents, searchConversation, type ConversationControlPreflight, type ConversationEvent, type ConversationSearchMatch, type ConversationThreadSummary } from "../api/conversation";
+import { CONVERSATION_SEARCH_KINDS, executeConversationControl, getAllConversationEvents, getConversationRange, preflightConversationControl, resolveConversationEvents, searchConversation, updateConversationCursor, type ConversationControlExecuteRequest, type ConversationControlPreflight, type ConversationEvent, type ConversationSearchMatch, type ConversationThreadSummary } from "../api/conversation";
 import { coversSequence, isAgentReply, isConversationRow, isEmptyWork, isHumanMessage, isWorkRow } from "../lib/conversationRows";
 import { cn } from "../lib/classnames";
 import { IconButton } from "@vrooli/react-component-library/IconButton";
@@ -62,7 +63,7 @@ import type { ActionsOrigin } from "./messages/MessageActionList";
 import { usePressGesture } from "../hooks/usePressGesture";
 import { useTouchControls } from "../hooks/useTouchControls";
 import { SessionStateSlot } from "./messages/SessionStateSlot";
-import { resolveStateSlot } from "./messages/resolveStateSlot";
+import { inlineAnswerPrompt, resolveStateSlot } from "./messages/resolveStateSlot";
 import { answerPrompt } from "../api/promptAnswer";
 import { useSessionActivityStore } from "../stores/useSessionActivityStore";
 import { EchoRow } from "./messages/EchoRow";
@@ -185,6 +186,9 @@ export default function MessagesPane({
   // faster than the sentence can be read.
   const liveInterrupted = useLiveStreamNotice();
 
+  const attentionTarget = useMessagesViewStore((state) =>
+    !readOnly && state.attentionTarget?.sessionId === sessionId ? state.attentionTarget : null,
+  );
   const messagesFontSize = clampReaderFontSize(useMessagesViewStore((state) => state.messagesFontSize));
   const setMessagesFontSize = useCallback((size: number) => {
     useMessagesViewStore.getState().setMessagesFontSize(clampReaderFontSize(size));
@@ -199,6 +203,7 @@ export default function MessagesPane({
   const [rewindNotice, setRewindNotice] = useState<string | null>(null);
   const [rewindBusy, setRewindBusy] = useState(false);
   const [rewindPreserveDraft, setRewindPreserveDraft] = useState(true);
+  const [rewindRetryRequest, setRewindRetryRequest] = useState<ConversationControlExecuteRequest | null>(null);
   const handleCopy = useCallback((eventId: string, text: string) => {
     void writeText(text);
     setCopiedEventId(eventId);
@@ -225,7 +230,16 @@ export default function MessagesPane({
   const [exportResolutionError, setExportResolutionError] = useState<string | undefined>(undefined);
   const exportResolutionRequest = useRef(0);
   const [searchOptions, setSearchOptions] = useState<SearchOptionsState>({ mode: "text", caseSensitive: false, wholeWord: false });
-  const [filters, setFilters] = useState<MessageFilterState>(DEFAULT_MESSAGE_FILTER_STATE);
+  // Where this session's list was left (persisted across reloads). An archive
+  // hit being revealed takes precedence over it.
+  const [savedPosition] = useState(() => (
+    focusEventId || attentionTarget ? null : useMessagesViewStore.getState().positions[sessionId] ?? null
+  ));
+  const [filters, setFilters] = useState<MessageFilterState>(
+    (savedPosition?.follow && savedPosition.filters) || DEFAULT_MESSAGE_FILTER_STATE,
+  );
+  const filtersRef = useRef(filters);
+  filtersRef.current = filters;
   const filterActiveCount = activeMessageFilterCount(filters)
     + (searchOptions.mode !== "text" ? 1 : 0)
     + (searchOptions.caseSensitive ? 1 : 0)
@@ -283,15 +297,10 @@ export default function MessagesPane({
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const listPinchSize = useTypographyPinch(scrollContainerRef, messagesFontSize, setMessagesFontSize);
   const renderedMessagesFontSize = listPinchSize ?? messagesFontSize;
-  // Where this session's list was left (persisted across reloads). An archive
-  // hit being revealed takes precedence over it.
-  const [savedPosition] = useState(() => (
-    focusEventId ? null : useMessagesViewStore.getState().positions[sessionId] ?? null
-  ));
   // True while the user is within FOLLOW_THRESHOLD_PX of the end. Only user
   // intent writes it: the user's own scrolling, jump-to-bottom, and explicit
   // jumps to a message. `following` mirrors it for rendering.
-  const followRef = useRef(savedPosition ? savedPosition.follow : true);
+  const followRef = useRef(attentionTarget ? false : savedPosition ? savedPosition.follow : true);
   const [following, setFollowing] = useState(followRef.current);
   // A saved place still to be shown. Restore pages it in, scrolls to it once,
   // and clears it.
@@ -312,12 +321,14 @@ export default function MessagesPane({
   const stateSlot = useMemo(() => resolveStateSlot(activity), [activity]);
   // Answers the prompt the state slot shows, by its hash; the chosen option
   // shows as an echo row until the transcript or the screen confirms it.
-  const answerSlotPrompt = useCallback(async (optionKey: string | null) => {
-    if (stateSlot?.kind !== "waiting-answerable") return;
-    const promptHash = stateSlot.prompt.hash ?? "";
+  const answerSlotPrompt = useCallback(async (optionKey: string | null): Promise<void | "unconfirmed"> => {
+    const prompt = readOnly ? undefined : inlineAnswerPrompt(stateSlot);
+    if (!prompt?.hash) return;
+    const promptHash = prompt.hash;
     const result = await answerPrompt(sessionId, optionKey === null ? { promptHash, cancel: true } : { optionKey, promptHash, cancel: false });
-    if (result.answer) useConversationStore.getState().addEcho(sessionId, { text: result.answer });
-  }, [sessionId, stateSlot]);
+    if (result.delivery === "unconfirmed") return "unconfirmed";
+    if (result.answer) useConversationStore.getState().addEcho(sessionId, { kind: "prompt-answer", text: result.answer });
+  }, [readOnly, sessionId, stateSlot]);
   // Changes when the slot appears, goes, or changes shape — the follow rule
   // treats that like new content.
   const stateSlotKey = stateSlot
@@ -336,7 +347,7 @@ export default function MessagesPane({
     onPressEnter?.();
   }, [sessionId, activity?.state, onPressEnter]);
   // The newest unrecorded send drives the reader's pending pill.
-  const pendingOutbox = echoes.length > 0 ? echoes[echoes.length - 1] : null;
+  const pendingOutbox = getPendingOutbox(echoes);
 
   const setFollow = useCallback((next: boolean) => {
     followRef.current = next;
@@ -348,10 +359,10 @@ export default function MessagesPane({
   // follow. Never mid programmatic scroll, which would record a transit row.
   const persistPosition = useCallback(() => {
     const el = scrollContainerRef.current;
-    if (!el || programmaticScrollRef.current) return;
+    if (readOnly || !el || programmaticScrollRef.current) return;
     const top = captureTopPosition(el);
-    if (top) useMessagesViewStore.getState().savePosition(sessionId, { ...top, follow: followRef.current });
-  }, [sessionId]);
+    if (top) useMessagesViewStore.getState().savePosition(sessionId, { ...top, follow: followRef.current, filters: filtersRef.current });
+  }, [readOnly, sessionId]);
   const schedulePositionSave = useTrailingThrottle(persistPosition, POSITION_SAVE_THROTTLE_MS);
 
   // Marks the list as positioned by code. Only a user gesture (wheel, touch,
@@ -436,6 +447,64 @@ export default function MessagesPane({
     scrollElementRef: scrollContainerRef,
     enabled: visibleEvents.length > 40,
   });
+  const hasOpenReader = useMessagesViewStore((state) => Boolean(state.readers[sessionId]));
+  const activeSession = useWorkspaceStore((state) => state.activePane === sessionId);
+  const nextUnreadReply = useMemo(() => {
+    if (readOnly || hasOpenReader || !activeSession || viewState.kind !== "messages" || !sessionSlice) return undefined;
+    return getFirstUnreadReply(sessionSlice);
+  }, [activeSession, hasOpenReader, readOnly, sessionSlice, viewState.kind]);
+  const nextUnreadVisible = nextUnreadReply && virtualItems.some(({ index }) => visibleEvents[index]?.id === nextUnreadReply.id);
+  useEffect(() => {
+    const root = scrollContainerRef.current;
+    const marker = root?.querySelector("[data-next-unread-reply]");
+    if (!root || !marker || !nextUnreadReply || !nextUnreadVisible || typeof IntersectionObserver === "undefined") return;
+    let settleTimer: number | undefined;
+    const markVisibleReply = () => {
+      const bounds = root.getBoundingClientRect();
+      const position = marker.getBoundingClientRect();
+      const viewportTop = window.visualViewport?.offsetTop ?? 0;
+      const viewportBottom = viewportTop + (window.visualViewport?.height ?? window.innerHeight);
+      if (document.hidden || !marker.isConnected || position.top < Math.max(bounds.top, viewportTop) ||
+          position.bottom > Math.min(bounds.bottom, viewportBottom) ||
+          useWorkspaceStore.getState().activePane !== sessionId || useMessagesViewStore.getState().readers[sessionId]) return;
+      const store = useConversationStore.getState();
+      const session = store.sessions[sessionId];
+      const firstUnread = getFirstUnreadReply(session);
+      if (firstUnread?.id !== nextUnreadReply.id || firstUnread.sequence !== nextUnreadReply.sequence) return;
+      const cursor = { lastSeenSequence: nextUnreadReply.sequence };
+      observer.disconnect();
+      store.updateCursor(sessionId, cursor);
+      void updateConversationCursor(sessionId, cursor).then(() => {
+        const current = useConversationStore.getState();
+        if (getSessionUnreadCount(current, sessionId) > 0 && !getFirstUnreadReply(current.sessions[sessionId])) {
+          void refreshConversationSession(sessionId);
+        }
+      }).catch((cause: unknown) => {
+        // Like playback, preserve the locally observed cursor during a disconnect.
+        logActionFailure("conversation.cursor.update", cause, { session_id: sessionId });
+      });
+    };
+    const observer = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.target === marker)) return;
+      window.clearTimeout(settleTimer);
+      if (entries.some(entry => entry.target === marker && entry.isIntersecting)) {
+        // Page swaps and virtual measurements can expose a reply for one frame.
+        settleTimer = window.setTimeout(markVisibleReply, 280);
+      }
+    }, { root });
+    const observe = () => {
+      window.clearTimeout(settleTimer);
+      observer.disconnect();
+      if (!document.hidden) observer.observe(marker);
+    };
+    observe();
+    document.addEventListener("visibilitychange", observe);
+    return () => {
+      document.removeEventListener("visibilitychange", observe);
+      window.clearTimeout(settleTimer);
+      observer.disconnect();
+    };
+  }, [nextUnreadReply, nextUnreadVisible, sessionId]);
   const isMeasuredRef = useRef(isMeasured);
   isMeasuredRef.current = isMeasured;
   const scrollToIndexRef = useRef(scrollToIndex);
@@ -518,10 +587,18 @@ export default function MessagesPane({
     runProgrammaticScroll(() => {
       scrollContainerRef.current?.scrollTo({
         top: scrollContainerRef.current.scrollHeight,
-        behavior: "smooth",
+        behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
       });
     });
   }, [runProgrammaticScroll, setFollow]);
+
+  const showNewMessages = useCallback(() => {
+    // The arrival count covers the transcript, including rows hidden by a
+    // role filter, and latest is always the chronological end.
+    setFilters(DEFAULT_MESSAGE_FILTER_STATE);
+    scrollContainerRef.current?.focus({ preventScroll: true });
+    scrollToBottom();
+  }, [scrollToBottom]);
 
   // Search the entire session, rather than only the currently loaded window.
   // Highlighting still uses the returned ids against the bounded local window.
@@ -552,8 +629,9 @@ export default function MessagesPane({
           setSearchError(response.error);
           setServerSearchReady(true);
         }
-      }).catch(() => {
+      }).catch((cause: unknown) => {
         if (!cancelled && requestId === searchRequestId.current) {
+          logActionFailure("conversation.search", cause, { session_id: sessionId });
           setServerSearchMatches([]);
           setSearchTruncated(false);
           setSearchError("Search couldn't reach the conversation history. Check the connection and try again.");
@@ -585,8 +663,11 @@ export default function MessagesPane({
       const nextAfterSequence = response.nextAfterSequence ?? 0;
       setSearchHasMore((response.hasMore ?? false) && nextAfterSequence > searchNextAfterSequence);
       setSearchNextAfterSequence(nextAfterSequence);
-    } catch {
-      if (requestId === searchRequestId.current) setSearchError("More search results couldn't be loaded. Check the connection and try again.");
+    } catch (cause) {
+      if (requestId === searchRequestId.current) {
+        logActionFailure("conversation.search", cause, { session_id: sessionId });
+        setSearchError("More search results couldn't be loaded. Check the connection and try again.");
+      }
     } finally {
       if (requestId === searchRequestId.current) setSearchContinueLoading(false);
     }
@@ -679,9 +760,20 @@ export default function MessagesPane({
     prependScrollAnchorRef.current = null;
   }, [anchorItem, visibleEvents]);
 
+  const attentionReturn = useMessagesViewStore(state => !readOnly ? state.attentionReturns[sessionId] : undefined);
+  const [failedAttentionReturn, setFailedAttentionReturn] = useState<typeof attentionReturn>();
+  const attentionReturnErrorId = useId();
+  const attentionReturnButtonRef = useRef<HTMLButtonElement>(null);
+  const attentionReturnFailed = attentionReturn !== undefined && attentionReturn === failedAttentionReturn;
+  useLayoutEffect(() => {
+    if (attentionReturnFailed && document.activeElement === scrollContainerRef.current) {
+      attentionReturnButtonRef.current?.focus({ preventScroll: true });
+    }
+  }, [attentionReturnFailed]);
+
   // Restore, step 1: a saved place outside the loaded window is paged in
-  // before anything scrolls. A place that cannot be found is reported and the
-  // list goes to the end once — never silently.
+  // before anything scrolls. Failed attention returns stay retryable at the
+  // current place. Ordinary mount restore falls back to the end.
   useEffect(() => {
     if (!restoreTarget || viewState.kind !== "messages") return;
     const isLoaded = () => useConversationStore.getState().sessions[sessionId]?.events
@@ -691,6 +783,11 @@ export default function MessagesPane({
     void loadConversationPageContaining(sessionId, restoreTarget.topSequence).then((loaded) => {
       if (cancelled || (loaded && isLoaded())) return;
       setRestoreTarget(null);
+      const savedReturn = useMessagesViewStore.getState().attentionReturns[sessionId];
+      if (savedReturn === restoreTarget) {
+        setFailedAttentionReturn(savedReturn);
+        return;
+      }
       showTransientNotice(t(strings.messagesPane.restoreFailed));
       setFollow(true);
       const el = scrollContainerRef.current;
@@ -708,6 +805,19 @@ export default function MessagesPane({
   // place stays pending until all of that holds, or the user takes over.
   useLayoutEffect(() => {
     if (!restoreTarget) return;
+    if (restoreTarget.filters !== undefined || restoreTarget === attentionReturn) {
+      const anchorIndex = allEventIndexById.get(restoreTarget.topEventId);
+      if (anchorIndex == null) return;
+      const anchor = events[anchorIndex];
+      if (!anchor) return;
+      const savedFilters = restoreTarget.filters ?? DEFAULT_MESSAGE_FILTER_STATE;
+      const restoreFilters = filterAndSortEvents([anchor], savedFilters).length > 0
+        ? savedFilters : DEFAULT_MESSAGE_FILTER_STATE;
+      if (filters !== restoreFilters) {
+        setFilters(restoreFilters);
+        return;
+      }
+    }
     const index = eventIndexById.get(restoreTarget.topEventId);
     const el = scrollContainerRef.current;
     if (index == null || !el) return;
@@ -716,8 +826,11 @@ export default function MessagesPane({
       ? el.scrollTop + (row.getBoundingClientRect().top - el.getBoundingClientRect().top) + restoreTarget.offsetPx
       : itemStart(index) + restoreTarget.offsetPx;
     if (Math.abs(el.scrollTop - wanted) > 1) runProgrammaticScroll(() => { el.scrollTop = wanted; });
-    if (row && isMeasured(index) && el.scrollTop >= wanted - 1) setRestoreTarget(null);
-  }, [eventIndexById, isMeasured, itemStart, restoreTarget, runProgrammaticScroll, totalSize, virtualItems]);
+    if (row && isMeasured(index) && el.scrollTop >= wanted - 1) {
+      if (attentionReturn === restoreTarget) useMessagesViewStore.getState().completeAttentionReturn(sessionId, restoreTarget, filters);
+      setRestoreTarget(null);
+    }
+  }, [allEventIndexById, attentionReturn, eventIndexById, events, filters, isMeasured, itemStart, restoreTarget, runProgrammaticScroll, sessionId, totalSize, virtualItems]);
 
   // The follow rule. New content — an appended event, rows measuring taller,
   // or the state slot appearing or changing — moves the viewport only while
@@ -744,7 +857,9 @@ export default function MessagesPane({
     }
   }, [events, allEventIndexById, totalSize, stateSlotKey, echoes.length, runProgrammaticScroll]);
 
+  const scrollRequest = useRef(0);
   const scrollToEvent = useCallback(async (selectedEventId: string) => {
+    const request = ++scrollRequest.current;
     let eventId = selectedEventId;
     const fail = (message: string) => {
       setSearchError(message);
@@ -772,6 +887,7 @@ export default function MessagesPane({
         fail("That message couldn't be loaded. Check the connection and try again.");
         return;
       }
+      if (request !== scrollRequest.current) return;
       const target = listed();
       // A hit inside collapsed work opens the work row that holds it.
       if (target && isWorkRow(target)) {
@@ -791,10 +907,12 @@ export default function MessagesPane({
     // is rendered (and its size measured by the virtual list), align it again.
     for (let frame = 0; frame < 12; frame += 1) {
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      if (request !== scrollRequest.current || !scrollContainerRef.current) return;
       const row = scrollContainerRef.current?.querySelector<HTMLElement>(`[data-testid="msg-card-${eventId}"]`);
       if (!row) continue;
-      const currentIndex = eventIndexById.get(eventId) ?? -1;
-      if (currentIndex < 0 || (visibleEvents.length > 40 && !isMeasuredRef.current(currentIndex))) continue;
+      const currentEvents = visibleEventsRef.current;
+      const currentIndex = currentEvents.findIndex(event => event.id === eventId);
+      if (currentIndex < 0 || (currentEvents.length > 40 && !isMeasuredRef.current(currentIndex))) continue;
       if (currentIndex >= 0) runProgrammaticScroll(() => { scrollToIndexRef.current(currentIndex, "auto", "center"); });
       return;
     }
@@ -811,8 +929,11 @@ export default function MessagesPane({
       if (requestId !== exportResolutionRequest.current) return;
       setExportEventsById((prev) => new Map([...prev, ...result.events.map((event) => [event.id, event] as const)]));
       setExportResolutionError(result.missingEventIds.length ? `${result.missingEventIds.length} selected message(s) no longer exist. Clear the selection and choose again.` : undefined);
-    }).catch(() => {
-      if (requestId === exportResolutionRequest.current) setExportResolutionError("Selected messages couldn't be loaded. Check the connection and try again.");
+    }).catch((cause: unknown) => {
+      if (requestId === exportResolutionRequest.current) {
+        logActionFailure("conversation.export.resolve_events", cause, { session_id: sessionId });
+        setExportResolutionError("Selected messages couldn't be loaded. Check the connection and try again.");
+      }
     });
     return () => { exportResolutionRequest.current += 1; };
   }, [allEventIndexById, exportEventsById, exportSelectedIds, sessionId]);
@@ -858,8 +979,9 @@ export default function MessagesPane({
           ...range.events.map((event) => event.id),
         ]));
       })
-      .catch(() => {
+      .catch((cause: unknown) => {
         if (requestId === exportResolutionRequest.current) {
+          logActionFailure("conversation.export.range", cause, { session_id: sessionId });
           setExportResolutionError(t(strings.messageExport.rangeLoadFailed));
         }
       });
@@ -884,8 +1006,11 @@ export default function MessagesPane({
           if (requestId !== exportResolutionRequest.current) return;
           setExportEventsById(new Map(allEvents.map((event) => [event.id, event])));
           setExportSelectedIds(new Set(allEvents.map((event) => event.id)));
-        }).catch(() => {
-          if (requestId === exportResolutionRequest.current) setExportResolutionError("Conversation history couldn't be fully loaded. Check the connection and try again.");
+        }).catch((cause: unknown) => {
+          if (requestId === exportResolutionRequest.current) {
+            logActionFailure("conversation.export.all", cause, { session_id: sessionId });
+            setExportResolutionError("Conversation history couldn't be fully loaded. Check the connection and try again.");
+          }
         });
       },
       onSelectVisible: (visibleIds) => { setExportSelectedIds(new Set(visibleIds)); },
@@ -978,6 +1103,88 @@ export default function MessagesPane({
     void reveal();
     return () => { cancelled = true; };
   }, [focusEventId, focusSequence, focusAndScroll, sessionId]);
+
+  const mountedAttention = useRef(attentionTarget);
+  useLayoutEffect(() => {
+    if (!attentionTarget) {
+      mountedAttention.current = null;
+      return;
+    }
+    const messages = useMessagesViewStore.getState();
+    if (messages.attentionReturns[sessionId]) return;
+    const previous = messages.positions[sessionId];
+    const el = scrollContainerRef.current;
+    const visible = el && mountedAttention.current !== attentionTarget ? captureTopPosition(el) : undefined;
+    const position = visible ? {
+      ...visible, follow: followRef.current, savedAt: Date.now(), filters: filtersRef.current,
+    } : previous;
+    if (position && (attentionTarget.kind === "prompt" || position.topEventId !== attentionTarget.eventId)) messages.setAttentionReturn(sessionId, position);
+  }, [attentionTarget, sessionId]);
+
+  const returnFromAttention = useCallback(() => {
+    if (!attentionReturn || attentionReturn === restoreTarget) return;
+    setFailedAttentionReturn(undefined);
+    setFocusedEventId(null);
+    setFollow(false);
+    setRestoreTarget(attentionReturn);
+    scrollContainerRef.current?.focus({ preventScroll: true });
+  }, [attentionReturn, restoreTarget, setFollow]);
+
+  const promptSpot = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (attentionTarget?.kind !== "prompt") return;
+    // Let the drawer finish releasing focus before handing it to the prompt.
+    const frame = requestAnimationFrame(() => {
+      const messages = useMessagesViewStore.getState();
+      if (messages.attentionTarget !== attentionTarget) return;
+      const spot = promptSpot.current;
+      const list = scrollContainerRef.current;
+      if (spot && list) {
+        setRestoreTarget(null);
+        setFollow(false);
+        runProgrammaticScroll(() => {
+          list.scrollTop += spot.getBoundingClientRect().top - list.getBoundingClientRect().top;
+        });
+        spot.focus({ preventScroll: true });
+      } else {
+        showTransientNotice(t(strings.sessionAttention.promptNoLongerWaiting));
+        setFollow(true);
+      }
+      messages.setAttentionTarget(null);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [attentionTarget, runProgrammaticScroll, setFollow, showTransientNotice, t]);
+
+  const attentionReply = attentionTarget?.kind === "reply" ? attentionTarget : null;
+  const [failedReply, setFailedReply] = useState<typeof attentionReply>(null);
+  const attentionInWindow = attentionReply ? allEventIndexById.has(attentionReply.eventId) : false;
+  useEffect(() => {
+    if (!attentionReply || viewState.kind !== "messages" || attentionInWindow) return;
+    let cancelled = false;
+    void loadConversationPageContaining(sessionId, attentionReply.sequence).then(loaded => {
+      const messages = useMessagesViewStore.getState();
+      if (cancelled || messages.attentionTarget !== attentionReply) return;
+      const retained = useConversationStore.getState().sessions[sessionId]?.events.some(event => event.id === attentionReply.eventId);
+      if (loaded && retained) return;
+      setFailedReply(attentionReply);
+      messages.setAttentionTarget(null);
+    });
+    return () => { cancelled = true; };
+  }, [attentionInWindow, attentionReply, sessionId, viewState.kind]);
+
+  useLayoutEffect(() => {
+    if (!attentionReply || viewState.kind !== "messages" || !attentionInWindow) return;
+    if (!eventIndexById.has(attentionReply.eventId)) {
+      setFilters(DEFAULT_MESSAGE_FILTER_STATE);
+      return;
+    }
+    setRestoreTarget(null);
+    setFailedReply(null);
+    focusAndScroll(attentionReply.eventId);
+    if (useMessagesViewStore.getState().attentionTarget === attentionReply) {
+      useMessagesViewStore.getState().setAttentionTarget(null);
+    }
+  }, [attentionInWindow, attentionReply, eventIndexById, focusAndScroll, viewState.kind]);
 
   useEffect(() => {
     if (!playbackFocusRequest) return;
@@ -1112,6 +1319,7 @@ export default function MessagesPane({
       closeActions();
       return;
     }
+    if (target.closest("button, a[href], [role=button]")) return;
     if (keyEvent.key === "Enter" && focusedEventId) {
       const row = scrollContainerRef.current?.querySelector<HTMLElement>(`[data-testid="msg-card-${focusedEventId}"]`);
       const rect = row?.getBoundingClientRect();
@@ -1144,13 +1352,43 @@ export default function MessagesPane({
     setRewindError(null);
     setRewindNotice(null);
     setRewindPreserveDraft(true);
+    setRewindRetryRequest(null);
     void preflightConversationControl(sessionId, eventId).then((preflight) => {
       setRewindOperation(preflight.operation || preflight.capability.options?.find((option) => option.default)?.id || "restore_conversation");
       setRewindPreflight(preflight);
     }).catch((error: unknown) => {
-      setRewindError(error instanceof Error ? error.message : t(strings.messagesPane.rewindSafetyCheckFailed));
+      const info = logActionFailure("conversation.control.preflight", error, { session_id: sessionId, event_id: eventId });
+      const reference = errorReference(info);
+      setRewindError(`${info.message || t(strings.messagesPane.rewindSafetyCheckFailed)}${reference ? ` (${reference})` : ""}`);
     });
   }, [sessionId, t]);
+
+  const handleRewindConfirm = useCallback(() => {
+    if (!rewindPreflight) return;
+    const request = rewindRetryRequest ?? {
+      operationId: rewindPreflight.operationId,
+      eventId: rewindPreflight.eventId,
+      operation: rewindOperation,
+      confirmationKey: rewindPreflight.confirmationKey ?? "",
+      preserveDraft: rewindPreserveDraft,
+    };
+    let outcomeUnknown = false;
+    setRewindBusy(true);
+    void executeConversationControl(sessionId, request).then((outcome) => {
+      setRewindRetryRequest(null);
+      if (outcome.state === "succeeded") setRewindNotice(outcome.detail);
+      else setRewindError(outcome.detail);
+    }).catch((error: unknown) => {
+      const info = logActionFailure("conversation.control.execute", error, { session_id: sessionId, event_id: request.eventId });
+      const reference = errorReference(info);
+      setRewindError(`${info.message || t(strings.messagesPane.rewindSafetyCheckFailed)}${reference ? ` (${reference})` : ""}`);
+      outcomeUnknown = !(error instanceof APIError && error.status < 500);
+      setRewindRetryRequest(outcomeUnknown ? request : null);
+    }).finally(() => {
+      setRewindBusy(false);
+      if (!outcomeUnknown) setRewindPreflight(null);
+    });
+  }, [rewindPreflight, rewindRetryRequest, rewindOperation, rewindPreserveDraft, sessionId, t]);
 
   const handleSaveAsSnippet = useCallback((event: ConversationEvent) => {
     setSnippetSaveSource({
@@ -1194,7 +1432,6 @@ export default function MessagesPane({
       data-messages-loaded={String(events.length)}
       data-messages-visible={String(visibleEvents.length)}
       data-messages-total={String(totalCount)}
-      aria-readonly={readOnly}
       onKeyDown={handleListKeyDown}
       className="relative flex h-full flex-col bg-wc-surface-base px-2 select-text"
     >
@@ -1248,8 +1485,8 @@ export default function MessagesPane({
         />
         <IconButton
           data-testid="messages-select-toggle"
-          aria-label={selectionMode ? "Cancel message selection" : "Select messages"}
-          title={selectionMode ? "Cancel selection" : "Select messages"}
+          aria-label={t(selectionMode ? strings.messagesPane.cancelMessageSelection : strings.messagesPane.selectMessages)}
+          title={t(selectionMode ? strings.messagesPane.cancelMessageSelection : strings.messagesPane.selectMessages)}
           surface="soft"
           size="xs"
           shape="circle"
@@ -1311,6 +1548,27 @@ export default function MessagesPane({
         })}
       />
 
+      {!readOnly && !attentionTarget && failedReply?.sessionId === sessionId && (
+        <div className="flex shrink-0 flex-wrap items-center gap-x-3 border-b border-wc-default px-3 py-1">
+          <p role="status" className="flex-1 text-sm text-wc-text-secondary">
+            {t(strings.messagesPane.openUnreadReplyFailed)}
+          </p>
+          <Button type="button" variant="secondary" size="sm" className="min-h-11" onClick={() => {
+            setFailedReply(null);
+            scrollContainerRef.current?.focus({ preventScroll: true });
+            useMessagesViewStore.getState().setAttentionTarget(failedReply);
+          }}>
+            {t(strings.messagesPane.state.retry)}
+          </Button>
+          <Button type="button" variant="ghost" size="sm" className="min-h-11" onClick={() => {
+            setFailedReply(null);
+            scrollContainerRef.current?.focus({ preventScroll: true });
+          }}>
+            {t(strings.messagesPane.dismissError)}
+          </Button>
+        </div>
+      )}
+
         <div
           ref={scrollContainerRef}
         data-testid="messages-scroll"
@@ -1366,6 +1624,9 @@ export default function MessagesPane({
                   className="wc-timeline-row absolute left-1/2 w-full max-w-[960px] -translate-x-1/2 md:-translate-x-[calc(50%+14px)]"
                   style={{ top: `${String(start)}px` }}
                 >
+                  {event.id === nextUnreadReply?.id && (
+                    <span data-next-unread-reply aria-hidden="true" className="pointer-events-none absolute start-0 top-2 size-px" />
+                  )}
                   {isWorkRow(event) ? (
                     <WorkSpanRow
                       sessionId={sessionId}
@@ -1427,28 +1688,59 @@ export default function MessagesPane({
         )}
         {/* Outside the virtual list: the slot is live state, not a message,
             and it never takes part in row measurement or compensation. */}
+        {stateSlot && stateSlot.kind !== "working" && (
+          <div ref={promptSpot} tabIndex={-1} data-testid="messages-attention-prompt" className="wc-timeline-row relative mx-auto w-full max-w-[960px]" data-timeline-kind="notice" data-timeline-first={visibleEvents.length === 0 || undefined}>
+            <SessionStateSlot slot={stateSlot} onOpenTerminal={onOpenTerminal} onAnswer={readOnly ? undefined : answerSlotPrompt} />
+          </div>
+        )}
         {echoes.map((echo, index) => (
-          <div key={echo.id} className="wc-timeline-row relative mx-auto w-full max-w-[960px]" data-timeline-kind="echo" data-timeline-first={visibleEvents.length === 0 && index === 0 || undefined}>
+          <div key={echo.id} className="wc-timeline-row relative mx-auto w-full max-w-[960px]" data-timeline-kind="echo" data-timeline-first={visibleEvents.length === 0 && index === 0 && (!stateSlot || stateSlot.kind === "working") || undefined}>
             <EchoRow
               echo={echo}
-              onPressEnter={handlePressEnter}
+              onPressEnter={readOnly ? undefined : handlePressEnter}
               onOpenTerminal={onOpenTerminal}
               onExpire={expireEcho}
             />
           </div>
         ))}
-        {stateSlot && stateSlot.kind !== "working" && (
-          <div className="wc-timeline-row relative mx-auto w-full max-w-[960px]" data-timeline-kind="notice" data-timeline-first={visibleEvents.length === 0 && echoes.length === 0 || undefined}>
-            <SessionStateSlot slot={stateSlot} onOpenTerminal={onOpenTerminal} onAnswer={answerSlotPrompt} />
-          </div>
-        )}
-        <SessionStateSlot
-          slot={stateSlot}
-          onOpenTerminal={onOpenTerminal}
-          onAnswer={answerSlotPrompt}
-          variant="strip"
-        />
+        <SessionStateSlot slot={stateSlot} variant="strip" />
       </div>
+
+      {!readerShown && !selectionMode && attentionReturn && (
+        <div className="flex shrink-0 flex-wrap justify-center gap-1 border-t border-wc-default bg-wc-surface-base px-2 py-1">
+          {attentionReturnFailed && (
+            <p id={attentionReturnErrorId} role="status" className="basis-full px-2 pt-1 text-center text-sm text-wc-text-secondary">
+              {t(strings.messagesPane.restoreFailed)}
+            </p>
+          )}
+          <Button
+            data-testid="msg-return-from-attention"
+            ref={attentionReturnButtonRef}
+            variant="secondary"
+            size="sm"
+            className="min-h-11"
+            disabled={Boolean(attentionTarget)}
+            aria-busy={restoreTarget === attentionReturn}
+            aria-disabled={restoreTarget === attentionReturn}
+            aria-describedby={attentionReturnFailed ? attentionReturnErrorId : undefined}
+            onClick={returnFromAttention}
+          >
+            {t(strings.messagesPane.returnToReadingPlace)}
+          </Button>
+          {newMessageCount > 0 && (
+            <Button
+              data-testid="msg-attention-new-replies"
+              variant="ghost"
+              size="sm"
+              className="min-h-11"
+              disabled={Boolean(attentionTarget) || restoreTarget === attentionReturn}
+              onClick={showNewMessages}
+            >
+              {t(strings.messagesPane.newMessages, { count: newMessageCount })}
+            </Button>
+          )}
+        </div>
+      )}
 
       {selectionMode && (
         <div
@@ -1512,13 +1804,13 @@ export default function MessagesPane({
           data-testid="messages-selection-error"
           className="pointer-events-none absolute inset-x-3 bottom-24 z-wc-chrome-raised flex justify-center"
         >
-          <div className="pointer-events-auto rounded-lg bg-red-500/10 px-3 py-2 text-[11px] text-red-300">{exportResolutionError}</div>
+          <div className="pointer-events-auto rounded-lg bg-wc-error-surface px-3 py-2 text-[11px] text-wc-error-text">{exportResolutionError}</div>
         </div>
       )}
 
       {/* Centred by a full-width row, not a transform: the library button
           resets `transform` on hover and press, which slid it sideways. */}
-      {!readerShown && (newMessageCount > 0 || (!following && visibleEvents.length > 0)) && (
+      {!readerShown && !attentionReturn && (newMessageCount > 0 || (!following && visibleEvents.length > 0)) && (
         <div
           data-testid="msg-bottom-actions"
           className="pointer-events-none absolute inset-x-0 bottom-[max(1rem,var(--wc-safe-bottom,0px))] z-wc-chrome-raised flex justify-center"
@@ -1527,7 +1819,7 @@ export default function MessagesPane({
             <button
               data-testid="msg-new-pill"
               data-count={newMessageCount}
-              onClick={scrollToBottom}
+              onClick={showNewMessages}
               className="pointer-events-auto rounded-full border border-wc-default bg-wc-surface-raised px-4 py-2 text-xs font-medium text-wc-text-primary shadow-lg backdrop-blur-sm transition-colors hover:bg-wc-surface-input"
               type="button"
             >
@@ -1559,15 +1851,18 @@ export default function MessagesPane({
           {(rewindPreflight.capability.options?.filter((option) => option.supported).length ?? 0) > 0 && (
             <label className="mt-3 block text-sm text-wc-text-secondary">
               <span className="mb-1 block font-medium text-wc-text-primary">{t(strings.messagesPane.rewindOperationLabel)}</span>
-              <select value={rewindOperation} disabled={rewindBusy} className="w-full rounded border border-wc-default bg-wc-surface px-2 py-2" onChange={(event) => {
+              <select value={rewindOperation} disabled={rewindBusy || rewindRetryRequest !== null} className="w-full rounded border border-wc-default bg-wc-surface px-2 py-2" onChange={(event) => {
                 const operation = event.target.value;
                 setRewindOperation(operation);
                 setRewindError(null);
+                setRewindRetryRequest(null);
                 void preflightConversationControl(sessionId, rewindPreflight.eventId, operation).then((preflight) => {
                   setRewindOperation(preflight.operation || operation);
                   setRewindPreflight(preflight);
                 }).catch((error: unknown) => {
-                  setRewindError(error instanceof Error ? error.message : t(strings.messagesPane.rewindSafetyCheckFailed));
+                  const info = logActionFailure("conversation.control.preflight", error, { session_id: sessionId, event_id: rewindPreflight.eventId });
+                  const reference = errorReference(info);
+                  setRewindError(`${info.message || t(strings.messagesPane.rewindSafetyCheckFailed)}${reference ? ` (${reference})` : ""}`);
                 });
               }}>
                 {rewindPreflight.capability.options?.filter((option) => option.supported).map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
@@ -1582,28 +1877,25 @@ export default function MessagesPane({
           )}
           {rewindPreflight.capability.available && (
             <label className="mb-3 flex items-center gap-2 text-sm text-wc-text-secondary">
-              <input type="checkbox" checked={rewindPreserveDraft} onChange={(event) => { setRewindPreserveDraft(event.target.checked); }} />
+              <input type="checkbox" checked={rewindPreserveDraft} disabled={rewindBusy || rewindRetryRequest !== null} onChange={(event) => { setRewindPreserveDraft(event.target.checked); }} />
               {t(strings.messagesPane.rewindPreserveDraft)}
             </label>
           )}
           {rewindBusy && <p role="status" aria-live="polite" className="mb-3 text-sm text-wc-text-secondary">{t(strings.messagesPane.rewindBusy)}</p>}
+          {rewindRetryRequest && rewindError && <p role="alert" className="mb-3 rounded border border-wc-error-border bg-wc-error-surface p-2 text-sm text-wc-error-text">{rewindError}</p>}
           <div className="flex justify-end gap-2">
-            <button type="button" disabled={rewindBusy} className="rounded border border-wc-default px-3 py-2 text-sm disabled:opacity-50" onClick={() => { setRewindPreflight(null); }}>{t(strings.messagesPane.rewindCancel)}</button>
-            <button type="button" disabled={rewindBusy} className="rounded bg-wc-accent px-3 py-2 text-sm text-wc-accent-fg disabled:opacity-50" onClick={() => { onOpenTerminal?.(); setRewindPreflight(null); }}>{t(strings.messagesPane.rewindOpenTerminal)}</button>
+            <button type="button" disabled={rewindBusy || rewindRetryRequest !== null} className="rounded border border-wc-default px-3 py-2 text-sm disabled:opacity-50" onClick={() => { setRewindPreflight(null); }}>{t(strings.messagesPane.rewindCancel)}</button>
+            <button type="button" disabled={rewindBusy || rewindRetryRequest !== null} className="rounded bg-wc-accent px-3 py-2 text-sm text-wc-accent-fg disabled:opacity-50" onClick={() => { onOpenTerminal?.(); setRewindPreflight(null); }}>{t(strings.messagesPane.rewindOpenTerminal)}</button>
             {rewindPreflight.capability.available && rewindPreflight.confirmationKey && (
-              <button type="button" disabled={rewindBusy} className="rounded bg-wc-danger px-3 py-2 text-sm text-white disabled:opacity-50" onClick={() => {
-                setRewindBusy(true);
-                void executeConversationControl(sessionId, { operationId: rewindPreflight.operationId, eventId: rewindPreflight.eventId, operation: rewindOperation, confirmationKey: rewindPreflight.confirmationKey ?? "", preserveDraft: rewindPreserveDraft }).then((outcome) => {
-                  if (outcome.state === "succeeded") setRewindNotice(outcome.detail);
-                  else setRewindError(outcome.detail);
-                }).catch((error: unknown) => { setRewindError(error instanceof Error ? error.message : "Native rewind failed safely"); }).finally(() => { setRewindBusy(false); setRewindPreflight(null); });
-              }}>{t(strings.messagesPane.rewindConfirm)}</button>
+              <button type="button" disabled={rewindBusy} className="rounded bg-wc-danger px-3 py-2 text-sm text-white disabled:opacity-50" onClick={handleRewindConfirm}>
+                {rewindRetryRequest ? t(strings.workspaceTargetPicker.action.retry) : t(strings.messagesPane.rewindConfirm)}
+              </button>
             )}
           </div>
         </div>
       )}
-      {rewindError && <div role="alert" className="absolute inset-x-3 bottom-3 z-wc-chrome-raised rounded border border-red-500/50 bg-wc-surface-raised p-3 text-sm text-red-300">{rewindError}</div>}
-      {rewindNotice && <div role="status" aria-live="polite" className="absolute inset-x-3 bottom-3 z-wc-chrome-raised rounded border border-emerald-500/50 bg-wc-surface-raised p-3 text-sm text-emerald-300">{rewindNotice}</div>}
+      {rewindError && !rewindPreflight && <div role="alert" className="absolute inset-x-3 bottom-3 z-wc-chrome-raised rounded border border-wc-error-border bg-wc-surface-raised p-3 text-sm text-wc-error-text">{rewindError}</div>}
+      {rewindNotice && <div role="status" aria-live="polite" className="absolute inset-x-3 bottom-3 z-wc-chrome-raised rounded border border-wc-success/30 bg-wc-surface-raised p-3 text-sm text-wc-success">{rewindNotice}</div>}
 
       {readerEvent && (
         <MessagesReader
@@ -1623,7 +1915,7 @@ export default function MessagesPane({
           onFileReferenceClick={handleInlineCodeFileClick}
           onMermaidOpen={handleMermaidOpen}
           pendingOutbox={pendingOutbox}
-          onPressEnter={pendingOutbox ? handlePressEnter : undefined}
+          onPressEnter={!readOnly && pendingOutbox ? handlePressEnter : undefined}
         />
       )}
 

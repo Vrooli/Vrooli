@@ -71,11 +71,12 @@ describe("AlertDialog consumer contract", () => {
   });
 
   it("marks the confirm action destructive only when requested", () => {
-    renderConfirm({ destructive: true });
-    expect(screen.getByTestId("test-confirm-confirm").getAttribute("data-destructive")).toBe("true");
-    document.body.innerHTML = "";
+    const destructive = renderConfirm({ destructive: true });
+    expect(screen.getByTestId("test-confirm-confirm")).toHaveAttribute("data-tone", "destructive");
+    expect(screen.getByTestId("test-confirm-cancel")).toHaveAttribute("data-tone", "default");
+    destructive.unmount();
     renderConfirm();
-    expect(screen.getByTestId("test-confirm-confirm").getAttribute("data-destructive")).toBe("false");
+    expect(screen.getByTestId("test-confirm-confirm")).toHaveAttribute("data-tone", "default");
   });
 
   it("traps focus inside the card", () => {

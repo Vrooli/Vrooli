@@ -2,7 +2,7 @@
 // DOC: docs/internal/SEAMS.md#axis-3-error-codes-recovery-api-ui
 import { AlertTriangle, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { ErrorInfo } from "../lib/errors";
+import { errorReference, type ErrorInfo } from "../lib/errors";
 import { cn } from "../lib/classnames";
 import { strings } from "../consts/strings";
 import { IconButton } from "@vrooli/react-component-library/IconButton";
@@ -19,7 +19,7 @@ export type { ErrorInfo } from "../lib/errors";
 
 interface ErrorBannerProps {
   error: ErrorInfo;
-  onDismiss: () => void;
+  onDismiss?: () => void;
   onRetry?: () => void;
   /** Additional CSS classes for the container. */
   className?: string;
@@ -33,6 +33,7 @@ export default function ErrorBanner({
   className = "",
 }: ErrorBannerProps) {
   const { t } = useTranslation();
+  const reference = errorReference(error);
   return (
     <div
       data-testid="create-error-banner"
@@ -41,6 +42,7 @@ export default function ErrorBanner({
       <div className="flex items-center gap-2">
         <AlertTriangle className="h-4 w-4 shrink-0" />
         <span className="flex-1">{error.message}</span>
+        {reference && <span className="text-[11px] text-wc-error-detail/70">{reference}</span>}
         {error.retry && onRetry && (
           <button
             data-testid="error-retry-button"
@@ -50,14 +52,14 @@ export default function ErrorBanner({
             {t(strings.errorBanner.retry)}
           </button>
         )}
-        <IconButton
+        {onDismiss && <IconButton
           onClick={onDismiss}
           aria-label={t(strings.errorBanner.dismiss)}
           size="sm"
           className="shrink-0"
         >
           <X />
-        </IconButton>
+        </IconButton>}
       </div>
       {error.recovery && (
         <p data-testid="error-recovery-hint" className="mt-1 text-xs text-wc-error-detail/70 ps-6">

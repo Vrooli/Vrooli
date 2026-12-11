@@ -24,6 +24,22 @@ describe("stripTerminalResponses", () => {
     expect(stripTerminalResponses("before\x1b]10;rgb:ffff/ffff/ffff\x07after")).toBe("beforeafter");
   });
 
+  it("keeps the socket URL stable across renders for one session", () => {
+    const socket = new SessionSocket();
+    const createSocket = vi.fn(() => socket as unknown as WebSocket);
+    const terminal = createTerminalStub();
+    const { rerender, unmount } = renderHook(() => useTerminalSession({
+      sessionId: "session-stable-url",
+      terminal: terminal as never,
+      createSocket,
+    }));
+
+    rerender();
+
+    expect(createSocket).toHaveBeenCalledOnce();
+    unmount();
+  });
+
   it("routes the session protocol through one socket and reports state transitions", async () => {
     const socket = new SessionSocket();
     const terminal = createTerminalStub();

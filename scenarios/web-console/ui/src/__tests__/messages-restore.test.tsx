@@ -1,7 +1,8 @@
 import { renderWithProviders as render } from "../test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import MessagesPane from "../components/MessagesPane";
+import { DEFAULT_MESSAGE_FILTER_STATE } from "../components/MessageJumpList.helpers";
 import { strings } from "../consts/strings";
 import { useConversationStore, createConversationSessionState } from "../stores/useConversationStore";
 import { useMessagesViewStore } from "../stores/useMessagesViewStore";
@@ -83,7 +84,7 @@ describe("Messages position restore", () => {
     vi.clearAllMocks();
     installScrollGeometry();
     localStorage.clear();
-    useMessagesViewStore.setState({ viewModes: {}, positions: {} });
+    useMessagesViewStore.setState({ viewModes: {}, positions: {}, attentionReturns: {}, attentionTarget: null });
     useConversationStore.setState({ sessions: {} });
     globalThis.fetch = vi.fn() as typeof fetch;
   });
@@ -183,6 +184,156 @@ describe("Messages position restore", () => {
     expect(screen.getByText(strings.messagesPane.restoreFailed)).toBeInTheDocument();
     expect(geo.writes).toEqual([maxScrollTop()]);
     expect(container()).toHaveAttribute("data-follow", "true");
+  });
+
+  it("retains an attention return after a failed page fetch and restores on retry", async () => {
+    const position = { topEventId: "fixture-100", topSequence: 100, offsetPx: 40, follow: false, savedAt: Date.now(),
+      filters: { ...DEFAULT_MESSAGE_FILTER_STATE, role: "user" as const },
+    };
+    useMessagesViewStore.getState().setAttentionReturn("sess-1", position);
+    seed(ALL.slice(2000));
+    mockLoadConversationPageContaining.mockResolvedValueOnce(false).mockImplementationOnce(() => {
+      seed(ALL.slice(0, 500).map(event => ({ ...event, role: "user" })));
+      return Promise.resolve(true);
+    });
+    render(<MessagesPane {...props} />);
+    await settle();
+    const before = geo.scrollTop;
+    const returnButton = screen.getByTestId("msg-return-from-attention");
+
+    fireEvent.click(returnButton);
+    await settle();
+    expect(returnButton).toHaveAccessibleDescription(strings.messagesPane.restoreFailed);
+    expect(returnButton).toHaveFocus();
+    expect(geo.scrollTop).toBe(before);
+    expect(screen.getByTestId("messages-filter-toggle")).toHaveAttribute("aria-pressed", "false");
+    expect(useMessagesViewStore.getState().attentionReturns["sess-1"]).toEqual(position);
+
+    fireEvent.click(returnButton);
+    await settle();
+    expect(mockLoadConversationPageContaining).toHaveBeenCalledTimes(2);
+    growRow("fixture-100", 800);
+    await settle();
+    expect(geo.scrollTop).toBe(rowTop("fixture-100") + 40);
+    expect(screen.getByTestId("messages-filter-toggle")).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByText(strings.messagesPane.restoreFailed)).not.toBeInTheDocument();
+    expect(screen.queryByTestId("msg-return-from-attention")).not.toBeInTheDocument();
+  });
+
+  it("retries the exact unavailable unread reply without jumping to the live end", async () => {
+    const target = { kind: "reply", sessionId: "sess-1", eventId: "fixture-100", sequence: 100 } as const;
+    seed(ALL.slice(2000));
+    useMessagesViewStore.getState().setAttentionTarget(target);
+    mockLoadConversationPageContaining.mockResolvedValueOnce(false).mockImplementationOnce(() => {
+      seed(ALL.slice(0, 500));
+      return Promise.resolve(true);
+    });
+    render(<MessagesPane {...props} />);
+    await settle();
+
+    expect(container()).toHaveAttribute("data-follow", "false");
+    expect(screen.getByText(strings.messagesPane.openUnreadReplyFailed)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: strings.messagesPane.state.retry }));
+    await settle();
+
+    expect(mockLoadConversationPageContaining.mock.calls).toEqual([["sess-1", 100], ["sess-1", 100]]);
+    expect(screen.queryByText(strings.messagesPane.openUnreadReplyFailed)).not.toBeInTheDocument();
+    expect(useMessagesViewStore.getState().attentionTarget).toBeNull();
+  });
+
+  it("offers newer replies without discarding the original attention return", async () => {
+    const position = { topEventId: "fixture-2100", topSequence: 2100, offsetPx: 12, follow: false, savedAt: Date.now() };
+    useMessagesViewStore.getState().setAttentionReturn("sess-1", position);
+    useMessagesViewStore.getState().setAttentionTarget({ kind: "reply", sessionId: "sess-1", eventId: "fixture-2450", sequence: 2450 });
+    seed(ALL.slice(2000));
+    render(<MessagesPane {...props} />);
+    await settle();
+
+    act(() => { useConversationStore.getState().appendEvent(liveEvent(2501)); });
+    await settle();
+    const newer = screen.getByTestId("msg-attention-new-replies");
+    fireEvent.click(newer);
+    await settle();
+    expect(container()).toHaveAttribute("data-follow", "true");
+    expect(container()).toHaveFocus();
+    expect(useMessagesViewStore.getState().attentionReturns["sess-1"]).toEqual(position);
+
+    fireEvent.click(screen.getByTestId("msg-return-from-attention"));
+    await settle();
+    expect(container()).toHaveAttribute("data-follow", "false");
+    expect(geo.scrollTop).toBe(rowTop("fixture-2100") + 12);
+  });
+
+  it("captures the active reading order before an attention jump in the open pane", async () => {
+    seed(ALL.slice(2000));
+    render(<MessagesPane {...props} />);
+    await settle();
+    fireEvent.click(screen.getByTestId("messages-filter-toggle"));
+    const newest = await screen.findByRole("button", { name: strings.messageJumpList.sortNewest });
+    fireEvent.click(newest);
+    fireEvent.keyDown(newest, { key: "Escape" });
+    userScrollTo(8_000);
+    await settle();
+    act(() => useMessagesViewStore.getState().setAttentionTarget({
+      kind: "reply", sessionId: "sess-1", eventId: "fixture-2090", sequence: 2090,
+    }));
+    await settle();
+    expect(useMessagesViewStore.getState().attentionReturns["sess-1"]).toMatchObject({
+      filters: { sort: "newest" },
+    });
+  });
+
+  it.each(["newest", "unavailable role"])("restores the attention anchor with its reading filters (%s)", async (view) => {
+    useMessagesViewStore.getState().setAttentionReturn("sess-1", {
+      topEventId: "fixture-2300", topSequence: 2300, offsetPx: 12, follow: false, savedAt: Date.now(),
+      filters: view === "newest" ? { ...DEFAULT_MESSAGE_FILTER_STATE, sort: "newest" }
+        : { ...DEFAULT_MESSAGE_FILTER_STATE, role: "user" },
+    });
+    seed(ALL.slice(2000).map(event => event.sequence === 2300 ? { ...event, role: "assistant" } : event));
+    render(<MessagesPane {...props} />);
+    await settle();
+    fireEvent.click(screen.getByTestId("msg-return-from-attention"));
+    await settle();
+    expect(geo.scrollTop).toBe(rowTop("fixture-2300") + 12);
+    expect(screen.getByTestId("messages-filter-toggle")).toHaveAttribute("aria-pressed", view === "newest" ? "true" : "false");
+  });
+
+  it("keeps the restored attention anchor and filters after switching away and remounting", async () => {
+    const filters = { ...DEFAULT_MESSAGE_FILTER_STATE, sort: "newest" as const };
+    const position = {
+      topEventId: "fixture-2100", topSequence: 2100, offsetPx: 12, follow: false, savedAt: Date.now(), filters,
+    };
+    useMessagesViewStore.getState().setAttentionReturn("sess-1", position);
+    useMessagesViewStore.getState().savePosition("sess-1", { topEventId: "fixture-2400", topSequence: 2400, offsetPx: 0, follow: false });
+    seed(ALL.slice(2000));
+    const view = render(<MessagesPane {...props} />);
+    await settle();
+
+    fireEvent.click(screen.getByTestId("msg-return-from-attention"));
+    await settle();
+    growRow(position.topEventId, 800);
+    await settle();
+    expect(useMessagesViewStore.getState().positions["sess-1"]).toMatchObject({
+      topEventId: position.topEventId, offsetPx: 12, follow: false, filters,
+    });
+    view.unmount();
+
+    render(<MessagesPane {...props} />);
+    await settle();
+    expect(geo.scrollTop).toBe(rowTop(position.topEventId) + 12);
+    expect(screen.getByTestId("messages-filter-toggle")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("does not overwrite the live reading place while scrolling the archive", async () => {
+    const position = { topEventId: "fixture-2100", topSequence: 2100, offsetPx: 12, follow: false };
+    useMessagesViewStore.getState().savePosition("sess-1", position);
+    seed(ALL.slice(2000));
+    const archive = render(<MessagesPane {...props} readOnly />);
+    await settle();
+    userScrollTo(8_000);
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 300)); });
+    archive.unmount();
+    expect(useMessagesViewStore.getState().positions["sess-1"]).toMatchObject(position);
   });
 
   it("[REQ:P0-017b] opens at the end when nothing was saved or the list was following", async () => {

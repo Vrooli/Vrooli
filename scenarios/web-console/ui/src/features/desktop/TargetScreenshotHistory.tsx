@@ -4,6 +4,9 @@ import { Button } from "@vrooli/react-component-library/Button/2";
 import { Pressable } from "@vrooli/react-component-library/Pressable";
 import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog";
 import { Slider } from "@vrooli/react-component-library/Slider";
+import { useTranslation } from "react-i18next";
+import { strings } from "../../consts/strings";
+import { requireSuccessfulResponse } from "../../lib/errors";
 
 export interface ScreenshotCheckpoint {
   id: string;
@@ -36,26 +39,34 @@ interface TargetScreenshotHistoryProps {
   };
 }
 
-const time = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
-const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "medium" });
 const actions: Record<string, string> = {
-  attach: "Agent connected", attached: "Agent connected", navigate: "Navigation",
-  click: "Click", input: "Text entry", scroll: "Scroll", tap: "Tap",
+  attach: strings.targetScreenshotHistory.action.agentConnected,
+  attached: strings.targetScreenshotHistory.action.agentConnected,
+  navigate: strings.targetScreenshotHistory.action.navigation,
+  click: strings.targetScreenshotHistory.action.click,
+  input: strings.targetScreenshotHistory.action.textEntry,
+  scroll: strings.targetScreenshotHistory.action.scroll,
+  tap: strings.targetScreenshotHistory.action.tap,
 };
-const actionLabel = (action: string) => actions[action] ?? "Screenshot";
-const activityTime = (value: string, formatter = time) => {
+const actionLabel = (action: string, t: (key: string, options?: Record<string, unknown>) => string) =>
+  t(actions[action] ?? strings.targetScreenshotHistory.action.screenshot);
+const activityTime = (value: string, t: (key: string) => string, formatter: Intl.DateTimeFormat) => {
   const stamp = new Date(value);
-  return Number.isNaN(stamp.getTime()) ? "Time unknown" : formatter.format(stamp);
+  return Number.isNaN(stamp.getTime()) ? t(strings.targetScreenshotHistory.timeUnknown) : formatter.format(stamp);
 };
 const agentRun = (id: string) => id.length > 8 ? `${id.slice(0, 8)}…` : id;
-const actorLabel = (checkpoint: ScreenshotCheckpoint) =>
-  checkpoint.actor_label || (checkpoint.agent_run_id ? `Agent run ${agentRun(checkpoint.agent_run_id)}` : "Agent");
-const availabilityLabel = (checkpoint: ScreenshotCheckpoint) =>
-  checkpoint.availability === "withheld" ? "Withheld" : checkpoint.availability === "unavailable" ? "Unavailable" : "";
-const describeCheckpoint = (checkpoint: ScreenshotCheckpoint, status: string) => [
-  actionLabel(checkpoint.action), status,
-  actorLabel(checkpoint),
-  activityTime(checkpoint.captured_at, dateTime),
+const actorLabel = (checkpoint: ScreenshotCheckpoint, t: (key: string, options?: Record<string, unknown>) => string) =>
+  checkpoint.actor_label || (checkpoint.agent_run_id
+    ? t(strings.targetScreenshotHistory.actor.agentRun, { id: agentRun(checkpoint.agent_run_id) })
+    : t(strings.targetScreenshotHistory.actor.agent));
+const availabilityLabel = (checkpoint: ScreenshotCheckpoint, t: (key: string) => string) =>
+  checkpoint.availability === "withheld" ? t(strings.targetScreenshotHistory.status.withheld) :
+  checkpoint.availability === "unavailable" ? t(strings.targetScreenshotHistory.status.unavailable) : "";
+const describeCheckpoint = (checkpoint: ScreenshotCheckpoint, status: string,
+  t: (key: string, options?: Record<string, unknown>) => string, formatter: Intl.DateTimeFormat) => [
+  actionLabel(checkpoint.action, t), status,
+  actorLabel(checkpoint, t),
+  activityTime(checkpoint.captured_at, t, formatter),
 ].filter(Boolean).join(" · ");
 
 type ScreenshotTurn = [ScreenshotCheckpoint, ...ScreenshotCheckpoint[]];
@@ -139,14 +150,14 @@ function useCheckpointImages(targetId: string, request: TargetScreenshotHistoryP
         try {
           const response = await request(targetId, id, controller.signal);
           if (controller.signal.aborted) return;
-          if (!response.ok) {
-            finish({ error: response.status === 404 ? "This screenshot is unavailable." : "This screenshot could not be opened." });
+          if (response.status === 404) {
+            finish({ error: strings.targetScreenshotHistory.error.screenshotUnavailable });
             return;
           }
-          const blob = await response.blob();
+          const blob = await (await requireSuccessfulResponse(response, "Screenshot history image is unavailable")).blob();
           if (!controller.signal.aborted) finish({ src: URL.createObjectURL(blob) });
         } catch {
-          if (!controller.signal.aborted) finish({ error: "This screenshot could not be opened." });
+          if (!controller.signal.aborted) finish({ error: strings.targetScreenshotHistory.error.screenshotCouldNotOpen });
         }
       })();
     }
@@ -157,7 +168,7 @@ function useCheckpointImages(targetId: string, request: TargetScreenshotHistoryP
     const image = active.get(id);
     if (!image || image.src !== src) return;
     URL.revokeObjectURL(src);
-    active.set(id, { controller: image.controller, error: "This screenshot could not be displayed." });
+    active.set(id, { controller: image.controller, error: strings.targetScreenshotHistory.error.screenshotCouldNotDisplay });
     setImages(new Map(active));
   }
 
@@ -168,6 +179,15 @@ export function TargetScreenshotHistory({
   targetId, selected, onSelect, request, liveStatus, activeRunId,
   canOpenConversation, onOpenConversation, conversationNavigationDisabled, compact = false, overlay,
 }: TargetScreenshotHistoryProps) {
+  const { t: translateRaw, i18n } = useTranslation();
+  const t = translateRaw as (key: string, options?: Record<string, unknown>) => string;
+  const [timeFormatter, dateTimeFormatter] = useMemo(() => {
+    const locale = i18n.resolvedLanguage || undefined;
+    return [
+      new Intl.DateTimeFormat(locale, { timeStyle: "short" }),
+      new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "medium" }),
+    ];
+  }, [i18n.resolvedLanguage]);
   const [checkpoints, setCheckpoints] = useState<ScreenshotCheckpoint[]>();
   const [historyOpen, setHistoryOpen] = useState(false);
   const [expandedCheckpoint, setExpandedCheckpoint] = useState<string>();
@@ -193,11 +213,17 @@ export function TargetScreenshotHistory({
   const turns = useMemo(() => groupCheckpoints(checkpoints ?? []), [checkpoints]);
   const turnOptions = useMemo(() => turns.map(([first]) => ({
     value: first.id,
-    label: `${actorLabel(first)} · ${activityTime(first.captured_at, dateTime)}`,
-  })), [turns]);
+    label: `${actorLabel(first, t)} · ${activityTime(first.captured_at, t, dateTimeFormatter)}`,
+  })), [turns, t, dateTimeFormatter]);
   const showTurns = turns.length > 1;
   const expired = Boolean(selectedId && checkpoints && !retained);
-  const liveLabel = liveStatus ? `Live · ${liveStatus}` : "Live";
+  const liveStatusLabel = liveStatus === "offline" ? t(strings.workspaceTargetPicker.status.offline) :
+    liveStatus === "screen off" ? t(strings.workspaceTargetPicker.status.screenOff) :
+    liveStatus === "locked" ? t(strings.targetScreenshotHistory.status.locked) :
+    liveStatus === "unavailable" ? t(strings.targetScreenshotHistory.status.unavailable) : undefined;
+  const liveLabel = liveStatusLabel
+    ? t(strings.targetScreenshotHistory.liveWithStatus, { status: liveStatusLabel })
+    : t(strings.targetScreenshotHistory.live);
   const wanted = useMemo(() => {
     const ids = new Set<string>();
     if (denied || !timelineVisible) return ids;
@@ -261,8 +287,7 @@ export function TargetScreenshotHistory({
           }
           return;
         }
-        if (!response.ok) throw new Error("Screenshot history unavailable");
-        const index = await response.text();
+        const index = await (await requireSuccessfulResponse(response, "Screenshot history is unavailable")).text();
         if (controller.signal.aborted) return;
         setIndexError(false);
         if (index === previousIndex) return;
@@ -288,13 +313,13 @@ export function TargetScreenshotHistory({
 
   const selectedIndex = checkpoints?.findIndex((entry) => entry.id === selectedId) ?? -1;
   const historySize = checkpoints?.length ?? 0;
-  const emptyMessage = denied || indexError ? "Screenshot history is unavailable." : checkpoints ?
-    "Screenshots appear here when an agent works on this target." : "Loading screenshots…";
+  const emptyMessage = denied || indexError ? strings.targetScreenshotHistory.empty.historyUnavailable : checkpoints ?
+    strings.targetScreenshotHistory.empty.agentScreenshots : strings.targetScreenshotHistory.empty.loading;
   const latestCapture = activeRunId && !liveStatus && !denied ? checkpoints?.filter(
     (entry) => entry.agent_run_id === activeRunId && entry.availability === "available",
   ).at(-1) : undefined;
   const lastCapture = latestCapture && <span className="text-xs font-normal text-wc-text-secondary">
-    Last capture <time dateTime={latestCapture.captured_at}>{activityTime(latestCapture.captured_at)}</time>
+    {t(strings.targetScreenshotHistory.lastCapture)} <time dateTime={latestCapture.captured_at}>{activityTime(latestCapture.captured_at, t, timeFormatter)}</time>
   </span>;
 
   function returnToLive() {
@@ -317,42 +342,42 @@ export function TargetScreenshotHistory({
         returnToLive();
       } : undefined}>
       <span className="flex flex-col items-start gap-0.5 leading-none">
-        Live
+        {t(strings.targetScreenshotHistory.live)}
         {liveStatus && <span className="text-[10px] font-normal capitalize">{liveStatus}</span>}
       </span>
     </Button>
   );
   const savedActivity = (
     <>
-      {reviewed && <figure ref={review} aria-label="Screenshot review"
+      {reviewed && <figure ref={review} aria-label={t(strings.targetScreenshotHistory.review.figure)}
         className={`m-0 flex flex-1 flex-col overflow-hidden bg-wc-surface-input ${overlay ?
           "min-h-24" : "min-h-0 sm:mx-4 sm:my-2 sm:rounded-lg sm:border sm:border-wc-default"}`}>
         <figcaption className={`shrink-0 border-b border-wc-default bg-wc-surface-raised px-2.5 py-2 sm:px-3 ${overlay ?
           "[@media(max-height:32rem)]:flex [@media(max-height:32rem)]:flex-row-reverse [@media(max-height:32rem)]:items-center [@media(max-height:32rem)]:gap-3 [@media(max-height:32rem)]:py-0.5" : ""}`}>
           <div className="flex items-baseline justify-between gap-2">
-            <p className={`text-sm font-semibold text-wc-text-primary ${overlay ? "[@media(max-height:32rem)]:sr-only" : ""}`}>Reviewing screenshot</p>
-            <span className="shrink-0 rounded-full border border-wc-default px-2 py-0.5 text-[11px] text-wc-text-secondary">Read-only</span>
+            <p className={`text-sm font-semibold text-wc-text-primary ${overlay ? "[@media(max-height:32rem)]:sr-only" : ""}`}>{t(strings.targetScreenshotHistory.review.title)}</p>
+            <span className="shrink-0 rounded-full border border-wc-default px-2 py-0.5 text-[11px] text-wc-text-secondary">{t(strings.targetScreenshotHistory.review.readOnly)}</span>
           </div>
           <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3">
             {!denied && <div className="mt-0.5 flex min-w-0 flex-wrap items-baseline gap-x-2 text-xs text-wc-text-secondary">
-              <p>{actionLabel(reviewed.action)} · <time dateTime={reviewed.captured_at} title={activityTime(reviewed.captured_at, dateTime)}>{activityTime(reviewed.captured_at)}</time></p>
+              <p>{actionLabel(reviewed.action, t)} · <time dateTime={reviewed.captured_at} title={activityTime(reviewed.captured_at, t, dateTimeFormatter)}>{activityTime(reviewed.captured_at, t, timeFormatter)}</time></p>
               {reviewed.actor_label ? <p className="min-w-0 break-words">{reviewed.actor_label}</p> :
                 reviewed.agent_run_id && (agentRun(reviewed.agent_run_id) === reviewed.agent_run_id ?
-                <p>Agent run {reviewed.agent_run_id}</p> : (
+                <p>{t(strings.targetScreenshotHistory.actor.agentRun, { id: reviewed.agent_run_id })}</p> : (
                   <details key={reviewed.id}>
-                    <summary className="cursor-pointer">Agent run {agentRun(reviewed.agent_run_id)}</summary>
-                    <p>Run ID <code className="select-all break-all">{reviewed.agent_run_id}</code></p>
+                    <summary className="cursor-pointer">{t(strings.targetScreenshotHistory.actor.agentRun, { id: agentRun(reviewed.agent_run_id) })}</summary>
+                    <p>{t(strings.targetScreenshotHistory.review.runID)} <code className="select-all break-all">{reviewed.agent_run_id}</code></p>
                   </details>
                 ))}
             </div>}
             <div className="flex flex-wrap items-center gap-x-2 text-xs font-semibold text-wc-accent">
               {!denied && openSource && <button type="button" disabled={conversationNavigationDisabled}
                 className="min-h-8 rounded px-1 hover:bg-wc-surface-input disabled:opacity-50"
-                onClick={openSource}>Open source conversation</button>}
+                onClick={openSource}>{t(strings.targetScreenshotHistory.review.openSourceConversation)}</button>}
               {currentPreview?.src && reviewed.width > 0 && reviewed.height > 0 && <button type="button"
                 className="min-h-8 rounded px-1 hover:bg-wc-surface-input focus-visible:outline focus-visible:outline-wc-accent"
                 onClick={() => setExpandedCheckpoint(expandedCheckpoint === reviewed.id ? undefined : reviewed.id)}>
-                {expandedCheckpoint === reviewed.id ? "Fit image" : "Zoom image"}
+                {t(expandedCheckpoint === reviewed.id ? strings.targetScreenshotHistory.review.fitImage : strings.targetScreenshotHistory.review.zoomImage)}
               </button>}
             </div>
           </div>
@@ -360,26 +385,26 @@ export function TargetScreenshotHistory({
         {currentPreview?.src ? <div key={reviewed.id}
           className={expandedCheckpoint === reviewed.id ? "min-h-0 flex-1 overflow-auto" : "min-h-0 flex-1"}
           tabIndex={expandedCheckpoint === reviewed.id ? 0 : undefined}
-          aria-label={expandedCheckpoint === reviewed.id ? "Zoomed screenshot, scroll to inspect" : undefined}>
-          <img src={currentPreview.src} alt="Saved target screen" width={reviewed.width} height={reviewed.height}
+          aria-label={expandedCheckpoint === reviewed.id ? t(strings.targetScreenshotHistory.review.zoomedScrollRegion) : undefined}>
+          <img src={currentPreview.src} alt={t(strings.targetScreenshotHistory.review.savedTargetScreen)} width={reviewed.width} height={reviewed.height}
             className={expandedCheckpoint === reviewed.id ? "block h-auto min-w-full max-w-none" : "block h-full w-full object-contain"}
             style={expandedCheckpoint === reviewed.id ? { width: Math.min(reviewed.width, 1280) } : undefined}
             onError={(event) => handleImageError(reviewed.id, event.currentTarget.src)} />
         </div> : (
           <p role="status" className="grid flex-1 place-content-center px-4 text-center text-sm text-wc-text-secondary">
-            {denied ? "Screenshot history is unavailable." : expired ? "This screenshot has expired." :
-              reviewed.availability === "available" ? currentPreview?.error || "Loading screenshot…" :
-              reviewed.availability === "withheld" ? "This screenshot was withheld by the capture policy." : "This screenshot is unavailable."}
+            {denied ? t(strings.targetScreenshotHistory.empty.historyUnavailable) : expired ? t(strings.targetScreenshotHistory.error.expired) :
+              reviewed.availability === "available" ? (currentPreview?.error ? t(currentPreview.error) : t(strings.targetScreenshotHistory.error.loadingScreenshot)) :
+              reviewed.availability === "withheld" ? t(strings.targetScreenshotHistory.error.withheldByPolicy) : t(strings.targetScreenshotHistory.error.screenshotUnavailable)}
           </p>
         )}
       </figure>}
       {overlay && !reviewed && <div className="grid min-h-24 flex-1 place-items-center bg-wc-surface-input p-4 text-center text-wc-text-secondary">
         <div className="grid justify-items-center gap-2">
           <Images size={24} aria-hidden="true" />
-          <p className="text-sm">{historySize > 0 ? "Choose a screenshot to review." : emptyMessage}</p>
+          <p className="text-sm">{historySize > 0 ? t(strings.targetScreenshotHistory.empty.chooseToReview) : t(emptyMessage)}</p>
         </div>
       </div>}
-      {(!overlay || historySize > 0) && <section ref={timeline} aria-label="Screenshot timeline" className={`min-w-0 shrink-0 border-t border-wc-default bg-wc-surface-base px-2 sm:px-4 ${collapsed ? "" : "pb-2 pt-1.5 sm:pb-2.5"}`}
+      {(!overlay || historySize > 0) && <section ref={timeline} aria-label={t(strings.targetScreenshotHistory.timeline)} className={`min-w-0 shrink-0 border-t border-wc-default bg-wc-surface-base px-2 sm:px-4 ${collapsed ? "" : "pb-2 pt-1.5 sm:pb-2.5"}`}
         onKeyDown={(event) => {
           if (event.key !== "End" || !(event.target instanceof Element) ||
               (event.target !== live.current && !event.target.matches("input[type=range], [data-checkpoint-id]"))) return;
@@ -394,10 +419,10 @@ export function TargetScreenshotHistory({
               if (!collapsed && selected) onSelect(undefined);
               setHistoryOpen(collapsed);
             }}>
-            Agent activity{historySize > 0 && <span className="ms-1.5 tabular-nums text-wc-text-secondary">{historySize}</span>}
+            {t(strings.targetScreenshotHistory.title)}{historySize > 0 && <span className="ms-1.5 tabular-nums text-wc-text-secondary">{historySize}</span>}
           </Button> : <h2 className="flex items-center gap-2 text-sm font-semibold text-wc-text-primary">
             <Clock3 size={15} className="text-wc-text-secondary" aria-hidden="true" />
-            Agent activity
+            {t(strings.targetScreenshotHistory.title)}
           </h2>}
           {collapsed ? <Button ref={live} type="button" variant="ghost" size="sm" aria-pressed aria-label={liveLabel}
             aria-keyshortcuts="End" title={liveLabel}
@@ -409,7 +434,7 @@ export function TargetScreenshotHistory({
         {historySize > 0 && (
           <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             {showTurns && <div ref={turnPicker} className="w-36 shrink-0">
-              <select aria-label="Jump to turn" value=""
+              <select aria-label={t(strings.targetScreenshotHistory.jumpToTurn)} value=""
                 className="min-h-11 w-full rounded-md border border-wc-default bg-wc-surface-raised px-2 text-sm text-wc-text-secondary focus-visible:outline focus-visible:outline-wc-accent [@media(pointer:coarse)]:text-base"
                 onChange={(event) => {
                   const id = event.currentTarget.value;
@@ -417,17 +442,17 @@ export function TargetScreenshotHistory({
                   const first = turns.find(([entry]) => entry.id === id)?.[0];
                   if (first) onSelect(first);
                 }}>
-                <option value="" disabled>Jump to turn</option>
+                <option value="" disabled>{t(strings.targetScreenshotHistory.jumpToTurn)}</option>
                 {turnOptions.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
               </select>
             </div>}
             <div className="min-w-0 flex-1 rounded focus-within:ring-1 focus-within:ring-wc-accent [&_[data-rcl-slider-area]]:cursor-ew-resize [@media(pointer:fine)]:[&_[data-rcl-slider-area]]:min-h-6">
-              <Slider aria-label="Review agent activity" min={expired ? -1 : 0} max={historySize} step={1} showValue="none"
+              <Slider aria-label={t(strings.targetScreenshotHistory.reviewActivity)} min={expired ? -1 : 0} max={historySize} step={1} showValue="none"
                 value={selected ? selectedIndex : historySize}
                 formatValue={(index: number) => {
-                  if (index < 0) return "Selected screenshot expired";
+                  if (index < 0) return t(strings.targetScreenshotHistory.error.selectedExpired);
                   const entry = checkpoints?.[index];
-                  return entry ? describeCheckpoint(entry, availabilityLabel(entry)) : liveLabel;
+                  return entry ? describeCheckpoint(entry, availabilityLabel(entry, t), t, dateTimeFormatter) : liveLabel;
                 }}
                 onChange={(index: number) => {
                   if (index < 0) return;
@@ -440,23 +465,23 @@ export function TargetScreenshotHistory({
           </div>
         )}
         <div className={`grid min-w-0 gap-1.5 sm:gap-2 ${overlay ? "grid-cols-1" : "grid-cols-[minmax(0,1fr)_auto]"}${historySize ? "" : " mt-1"}`}>
-          <div ref={setStrip} aria-label="Saved screenshots, oldest to newest" role="region"
+          <div ref={setStrip} aria-label={t(strings.targetScreenshotHistory.savedScreenshots)} role="region"
             className="relative flex min-w-0 items-stretch gap-2 overflow-x-auto [overflow-anchor:none] [scrollbar-width:thin] sm:gap-3">
             {turns.map((turn) => {
               const first = turn[0];
-              const actor = actorLabel(first);
+              const actor = actorLabel(first, t);
               return (
                 <div key={first.id} role={showTurns ? "group" : undefined}
-                  aria-label={showTurns ? `${actor}, ${activityTime(first.captured_at, dateTime)}` : undefined}
+                  aria-label={showTurns ? `${actor}, ${activityTime(first.captured_at, t, dateTimeFormatter)}` : undefined}
                   className={showTurns ? "shrink-0 rounded-t-md border-t-2 border-wc-default bg-wc-surface-input px-1.5 pb-1.5" : "min-w-0"}>
                   {showTurns && <p className="sticky left-0 w-fit max-w-44 truncate px-0.5 py-1 text-xs font-semibold text-wc-text-secondary sm:max-w-72" title={actor}>{actor}</p>}
                   <div className="flex gap-1.5 sm:gap-2">
                     {turn.map((checkpoint) => {
                       const image = wanted.has(checkpoint.id) ? images.get(checkpoint.id) : undefined;
-                      const stamp = activityTime(checkpoint.captured_at);
-                      const label = actionLabel(checkpoint.action);
-                      const status = availabilityLabel(checkpoint) || (image?.error ? "Unavailable" : "");
-                      const description = describeCheckpoint(checkpoint, status);
+                      const stamp = activityTime(checkpoint.captured_at, t, timeFormatter);
+                      const label = actionLabel(checkpoint.action, t);
+                      const status = availabilityLabel(checkpoint, t) || (image?.error ? t(strings.targetScreenshotHistory.status.unavailable) : "");
+                      const description = describeCheckpoint(checkpoint, status, t, dateTimeFormatter);
                       return (
                         <Pressable key={checkpoint.id} ref={checkpoint.id === selectedId ? selectedTile : undefined} type="button" tone="ghost" size="md"
                           className="!min-h-12 w-40 shrink-0 !justify-start !border !border-wc-default !bg-wc-surface-raised !p-1 text-start hover:!border-wc-hover focus-visible:!outline-offset-[-2px] aria-pressed:!border-wc-accent aria-pressed:!bg-wc-accent-active sm:w-48 sm:!px-1.5"
@@ -477,7 +502,7 @@ export function TargetScreenshotHistory({
                                 <time dateTime={checkpoint.captured_at}>{stamp}</time>
                               </span>
                               {status && <span className="block text-[11px] text-wc-text-secondary">{status}</span>}
-                              {!showTurns && <span className="block truncate text-[11px] text-wc-text-secondary">{actorLabel(checkpoint)}</span>}
+                              {!showTurns && <span className="block truncate text-[11px] text-wc-text-secondary">{actorLabel(checkpoint, t)}</span>}
                             </span>
                           </span>
                         </Pressable>
@@ -488,12 +513,12 @@ export function TargetScreenshotHistory({
               );
             })}
             {!historySize && <p className="self-center py-1 text-xs text-wc-text-secondary">
-              {emptyMessage}
+              {t(emptyMessage)}
             </p>}
           </div>
           {!overlay && liveButton}
         </div>
-        {indexError && historySize > 0 && <p role="status" className="mt-1 text-xs text-wc-text-secondary">Activity updates are temporarily unavailable.</p>}
+        {indexError && historySize > 0 && <p role="status" className="mt-1 text-xs text-wc-text-secondary">{t(strings.targetScreenshotHistory.activityUnavailable)}</p>}
         </div>
       </section>}
     </>
@@ -502,8 +527,8 @@ export function TargetScreenshotHistory({
   if (!overlay) return savedActivity;
   return (
     <ResponsiveDialog open={overlay.open} onClose={returnToLive} returnFocusRef={overlay.returnFocusRef}
-      title={<span className="grid gap-0.5"><span>Agent activity</span>{lastCapture}</span>}
-      ariaLabel="Agent activity" closeLabel="Close agent activity" dismissAffordance="close" size="lg" avoidKeyboard
+      title={<span className="grid gap-0.5"><span>{t(strings.targetScreenshotHistory.title)}</span>{lastCapture}</span>}
+      ariaLabel={t(strings.targetScreenshotHistory.title)} closeLabel={t(strings.targetScreenshotHistory.close)} dismissAffordance="close" size="lg" avoidKeyboard
       testId="target-screenshot-history" headerActions={liveButton}
       panelClassName="h-[92dvh] md:h-[min(92dvh,52rem)] [@media(max-height:32rem)]:!max-h-[calc(100dvh-1.5rem)] [&>header]:!items-center [&>header]:!px-3 [&>header]:!py-1.5"
       contentClassName="flex flex-col bg-wc-surface-base">

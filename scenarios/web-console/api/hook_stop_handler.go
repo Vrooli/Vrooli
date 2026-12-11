@@ -34,11 +34,11 @@ func (r hookStopRequest) assistantText() string {
 func (s *Server) handleHookStop(w http.ResponseWriter, r *http.Request) {
 	token := r.Header.Get("X-Hook-Token")
 	if token == "" || token != s.hookAuthToken {
-		writeCatalogError(w, "unauthorized", "Invalid or missing hook token")
+		writeRequestCatalogError(w, r, "hooks.stop", "unauthorized", "Invalid or missing hook token")
 		return
 	}
 	var req hookStopRequest
-	if !decodeJSON(w, r, &req) {
+	if !decodeJSON(w, r, "hooks.stop", &req) {
 		return
 	}
 	// Stop ends the turn whether or not it carried text: the agent is idle.
@@ -47,7 +47,7 @@ func (s *Server) handleHookStop(w http.ResponseWriter, r *http.Request) {
 	}
 	assistantText := req.assistantText()
 	if assistantText == "" {
-		writeCatalogError(w, "tts_input_required", "Hook payload did not include assistant response text")
+		writeRequestCatalogError(w, r, "hooks.stop", "tts_input_required", "Hook payload did not include assistant response text")
 		return
 	}
 	result := s.AppendAssistant(r.Context(), assistantText, req.WebConsoleSessionID, "claude_hook")

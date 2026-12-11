@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"web-console/internal/errorcontract"
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/connectx"
@@ -71,7 +72,7 @@ func (h *targetCatalogRPC) Doctor(ctx context.Context, req *connect.Request[targ
 }
 
 func (s *Server) mountTargetCatalog() {
-	path, handler := targetsconnect.NewTargetCatalogServiceHandler(&targetCatalogRPC{server: s})
+	path, handler := targetsconnect.NewTargetCatalogServiceHandler(&targetCatalogRPC{server: s}, connect.WithInterceptors(errorcontract.ConnectFailureInterceptor(nil)))
 	connectx.RegisterServices(s.router, connectx.ServiceMount{Path: path, Handler: handler})
 }
 

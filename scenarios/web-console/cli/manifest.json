@@ -2278,6 +2278,21 @@
   ],
   "omitted": [
     {
+      "service": "AudioRuntimeService",
+      "method": "TranscribeStream",
+      "reason": "Live microphone streaming and transcript events are owned by the Web Console voice UI; the CLI has no audio-streaming input surface."
+    },
+    {
+      "service": "CapabilitiesService",
+      "method": "ListHarnesses",
+      "reason": "Target-specific harness choices are launcher UI data; no standalone CLI command exposes these presentation options."
+    },
+    {
+      "service": "CapabilitiesService",
+      "method": "RunAgentUpdateAction",
+      "reason": "Target-scoped install and update actions use the Web Console's guarded launcher workflow; the CLI has no command for this surface."
+    },
+    {
       "service": "CapabilitiesService",
       "method": "AgentUpdate",
       "reason": "Target-scoped update status is presented in the launcher management view."

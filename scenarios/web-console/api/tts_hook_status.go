@@ -2,8 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
-	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -13,7 +11,7 @@ import (
 // endpoints. These cover the Claude-hook + Codex-tailer routing diagnostics
 // and the small auto/backend/startMuted preference triple. They are
 // intentionally NOT a proto/Connect service — see ttsHook.ts in the UI for
-// the matching RESTReasonHostHookGlue rationale.
+// the matching RESTReasonBrowserSurface rationale.
 //
 // All audio synthesis, voice listing, summarize knobs flow through audio-tools
 // via the audio-integration UI module; this file knows nothing about them.
@@ -122,10 +120,6 @@ func formatTimeRFC3339(t time.Time) string {
 }
 
 func (s *Server) handleTTSHookStatus(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
 	hookRegistered, hookCode, hookReason, hookSettingsPath := s.getClaudeHookStatus()
 
 	hookRouting, hookRoutingAt := s.getLastTTSRoutingBySource("claude_hook")
@@ -175,36 +169,25 @@ func (s *Server) handleTTSHookStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleTTSHookConfig(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPut {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
 	var patch TTSHookConfigPatch
-	if err := json.NewDecoder(r.Body).Decode(&patch); err != nil {
-		http.Error(w, "invalid request body: "+err.Error(), http.StatusBadRequest)
+	if !decodeJSON(w, r, "tts_hook.config", &patch) {
 		return
 	}
 	updated := patch.Apply(s.getTTSHookConfig())
 	if err := s.setTTSHookConfig(updated); err != nil {
-		log.Printf("tts-hook-config: persist failed: %v", err)
-		http.Error(w, "persist failed", http.StatusInternalServerError)
+		writeRequestCatalogFailure(w, r, "tts_hook.config", "internal_error", "TTS hook configuration could not be saved", err)
 		return
 	}
 	writeJSON(w, http.StatusOK, updated)
 }
 
 func (s *Server) handleTTSHookAck(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
 	var ack ttsClientAckDTO
-	if err := json.NewDecoder(r.Body).Decode(&ack); err != nil {
-		http.Error(w, "invalid request body: "+err.Error(), http.StatusBadRequest)
+	if !decodeJSON(w, r, "tts_hook.ack", &ack) {
 		return
 	}
 	if strings.TrimSpace(ack.Source) == "" || strings.TrimSpace(ack.Stage) == "" {
-		http.Error(w, "ack requires source + stage", http.StatusBadRequest)
+		writeRequestCatalogError(w, r, "tts_hook.ack", "invalid_argument", "Acknowledgements require source and stage")
 		return
 	}
 	s.recordTTSAck(TTSClientAck(ack))
@@ -212,17 +195,12 @@ func (s *Server) handleTTSHookAck(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleTTSHookPlayback(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
 	var ev ttsPlaybackEventDTO
-	if err := json.NewDecoder(r.Body).Decode(&ev); err != nil {
-		http.Error(w, "invalid request body: "+err.Error(), http.StatusBadRequest)
+	if !decodeJSON(w, r, "tts_hook.playback", &ev) {
 		return
 	}
 	if strings.TrimSpace(ev.Source) == "" || strings.TrimSpace(ev.Stage) == "" {
-		http.Error(w, "playback event requires source + stage", http.StatusBadRequest)
+		writeRequestCatalogError(w, r, "tts_hook.playback", "invalid_argument", "Playback events require source and stage")
 		return
 	}
 	s.recordTTSPlaybackEvent(TTSPlaybackEvent(ev))

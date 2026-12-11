@@ -11,16 +11,17 @@
 //   - voice-command parsing via the local commandParser
 
 import { useCallback, useEffect, useMemo } from "react";
-import type { CommandSuggestion } from "@vrooli/audio-capture-browser";
+import type { CommandSuggestion, VoiceProviderFailure } from "@vrooli/audio-capture-browser";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import { parseCommandDirect } from "../../hooks/voice/commandParser";
+import { logActionFailure } from "../../lib/errors";
 import { getVoiceStreamConfig } from "../api/voice";
 import { AUDIO_TOOLS_CAPABILITY_SLUG, featureSlug, AudioToolsFeature } from "../features";
 import { useScenarioVoiceCore, type VoiceCapabilityProbe } from "./useVoiceCore";
 
 // Re-export public types and utilities for consumers and tests
 export type { TranscriptionProvider, VoiceBackend, VoiceState, VoiceMode, VoiceInputState, VoiceSegment, VoiceRejection, LastTurnAudio, CommandSuggestion, StartRecordingOpts, VoiceActivitySnapshot, VoiceActivityPhase } from "@vrooli/audio-capture-browser";
-export { WHISPER_FAILED_SENTINEL, AUDIO_BITRATE, computeFinalTimeout } from "@vrooli/audio-capture-browser";
+export { AUDIO_BITRATE, computeFinalTimeout } from "@vrooli/audio-capture-browser";
 export { createAudioFilterChain } from "@vrooli/audio-capture-browser";
 export type { VadState, VadRefs, VadAction, CachedNoiseFloor } from "@vrooli/audio-capture-browser";
 export { VAD_FALLBACK_SILENCE_TIMEOUT_MS, VAD_FALLBACK_SEGMENT_SILENCE_MS, VAD_FLOOR_CACHE_MAX_AGE_MS, createVadRefs, createVadRefsFromCache, extractCacheableFloor, loadNoiseFloorCache, saveNoiseFloorCache, computeSlidingNoiseFloor, vadTick } from "@vrooli/audio-capture-browser";
@@ -37,6 +38,10 @@ export interface UseVoiceInputCallbacks {
 type CapabilitiesApi = typeof import("../../api/capabilities");
 
 let capabilitiesApiPromise: Promise<CapabilitiesApi> | undefined;
+const providerFailureOperations = {
+  capture: "voice.capture.failure",
+  transcription: "voice.transcription.failure",
+} as const;
 
 function loadCapabilitiesApi(): Promise<CapabilitiesApi> {
   capabilitiesApiPromise ??= import("../../api/capabilities");
@@ -110,7 +115,7 @@ function buildSuggestion(text: string): CommandSuggestion | null {
   const parsed = parseCommandDirect(text);
   if (!parsed) return null;
   return {
-    id: `cmd-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    id: `cmd-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
     commandId: parsed.command.id,
     description: parsed.command.description,
     confidence: parsed.confidence,
@@ -159,7 +164,9 @@ export function useScenarioVoiceInput(onTranscript: (text: string) => void) {
           if (serverSilenceMs !== store.vadSilenceTimeoutMs) store.setVadSilenceTimeoutMs(serverSilenceMs);
         }
       })
-      .catch(() => { /* Use store defaults */ });
+      .catch((cause: unknown) => {
+        if (!cancelled) logActionFailure("voice.stream_config.hydrate", cause, { region: "audio.voice_input" });
+      });
     return () => { cancelled = true; };
   }, [voiceEnabled, settingsModalOpen]);
 
@@ -167,6 +174,9 @@ export function useScenarioVoiceInput(onTranscript: (text: string) => void) {
   // every render would force the core to reinstall its capability refs.
   const capabilityCheck = useCallback(probeWhisperHealth, []);
   const parseCommand = useCallback(buildSuggestion, []);
+  const onProviderFailure = useCallback((failure: VoiceProviderFailure) => {
+    logActionFailure(providerFailureOperations[failure.source], failure, { region: "audio.voice_input" });
+  }, []);
 
   return useScenarioVoiceCore(useMemo(() => ({
     voiceEnabled,
@@ -178,6 +188,7 @@ export function useScenarioVoiceInput(onTranscript: (text: string) => void) {
     segmentSilenceMs,
     capabilityCheck,
     parseCommand,
+    onProviderFailure,
     onTranscript,
   }), [
     voiceEnabled,
@@ -189,6 +200,7 @@ export function useScenarioVoiceInput(onTranscript: (text: string) => void) {
     segmentSilenceMs,
     capabilityCheck,
     parseCommand,
+    onProviderFailure,
     onTranscript,
   ])) as ReturnType<typeof useScenarioVoiceCore> & {
     capabilityReason?: string;

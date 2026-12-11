@@ -1,6 +1,7 @@
-import { AuthClient } from "@vrooli/react-component-library/AuthClient/1.0.0";
+import { APIError } from "../lib/errors";
 import { getAccessToken } from "../lib/auth";
 import { LANDING_PAGE_URL } from "../shared/upgradeDestination";
+import { authenticatedRestRequest } from "./client";
 
 export interface SubscriptionSessionStatus {
   configured: boolean;
@@ -33,34 +34,16 @@ export interface BusinessAccountUsageSummary {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const accessToken = await getAccessToken();
-  const client = new AuthClient({
-    baseURL: window.location.origin,
-    getToken: () => accessToken ?? undefined,
-    fetchImpl: async (input, requestInit) => {
-      const response = await fetch(input, requestInit);
-      if (!response.ok) throw new HttpResponseError(response.status, await response.text());
-      return response;
-    },
-  });
-  return (await client.request<T>(path, {
-    ...init,
-    headers: new Headers({ "Content-Type": "application/json", ...(init?.headers ?? {}) }),
-  }) ?? {}) as T;
+  const headers = new Headers(init?.headers);
+  if (init?.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  const response = await authenticatedRestRequest(path, { ...init, headers }, "Account request failed");
+  if (response.status === 204) return {} as T;
+  return await response.json() as T;
 }
 
-
-/** HTTP status kept separate from the message so callers can render expected
- * unauthenticated states without parsing transport text. */
-export class HttpResponseError extends Error {
-  constructor(readonly status: number, detail: string) {
-    super(`Request failed (${status}): ${detail}`);
-    this.name = "HttpResponseError";
-  }
-}
 
 export function isUnauthenticatedResponse(error: unknown): boolean {
-  return error instanceof HttpResponseError && error.status === 401;
+  return error instanceof APIError && error.status === 401;
 }
 
 export const getSubscriptionSession = () => request<SubscriptionSessionStatus>("/api/v1/auth/subscription/session");
@@ -72,7 +55,7 @@ export const getSubscriptionSummary = async (): Promise<SubscriptionSummary> => 
     // surface still needs to render a truthful signed-out state, so only that
     // specific response is normalized; authority and transport failures stay
     // visible to the caller.
-    if (error instanceof Error && error.message.startsWith("Request failed (401)")) {
+    if (isUnauthenticatedResponse(error)) {
       return { configured: false, status: "signed_out", plan_tier: "free" };
     }
     throw error;

@@ -5,7 +5,7 @@
     "id": "voice-input-button",
     "title": "VoiceInputButton",
     "purpose": "Expose one fixed-footprint microphone control whose recording, timeout, transcription, and cancellation states remain perceivable.",
-    "storyRef": "../../../react-component-library/library/components/VoiceInputButton/versions/4.3.1/story.json"
+    "storyRef": "../../../react-component-library/library/components/VoiceInputButton/versions/4.3.5/story.json"
   },
   "states": [
     { "id": "idle", "example": "idle", "description": "Ready to start voice input." },
@@ -14,8 +14,8 @@
     { "id": "recovering", "example": "recovering", "description": "Capture is recovering without changing the control footprint." },
     { "id": "transcribing", "example": "transcribing", "description": "Transcription is active and can be cancelled inside the same control." },
     { "id": "unavailable", "example": "unavailable", "description": "Voice input is unavailable." },
-    { "id": "error", "example": "unavailable", "description": "Voice input ended in an error state; the unavailable story is the catalog's boundary specimen for this failure state." },
-    { "id": "timeout", "example": "recording", "description": "Recording approaches its timeout with an in-control progress ring; the catalog recording specimen covers the timeout mode axis." }
+    { "id": "error", "example": "error", "description": "Voice input ended in an error and explains why." },
+    { "id": "timeout", "example": "mode-timeout", "description": "Recording approaches its timeout with progress visible on the control." }
   ],
   "elements": [
     { "id": "voice-control", "role": "button", "description": "The only rendered voice-input control." }

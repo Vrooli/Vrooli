@@ -265,31 +265,31 @@ func newDeploymentStagingFacade(resolveDM func(context.Context) (string, error),
 	return facade
 }
 
-func (f *deploymentStagingFacade) dmClient(r *http.Request) (releasesconnect.ReleasesServiceClient, error) {
-	base, err := f.resolveDM(r.Context())
+func (f *deploymentStagingFacade) dmClientFor(ctx context.Context, headers http.Header) (releasesconnect.ReleasesServiceClient, error) {
+	base, err := f.resolveDM(ctx)
 	if err != nil || strings.TrimSpace(base) == "" {
 		return nil, fmt.Errorf("Deployment Manager is unavailable")
 	}
-	return releasesconnect.NewReleasesServiceClient(f.identityClient(r), strings.TrimRight(base, "/")), nil
+	return releasesconnect.NewReleasesServiceClient(f.identityClient(headers), strings.TrimRight(base, "/")), nil
 }
 
-func (f *deploymentStagingFacade) identityClient(r *http.Request) *http.Client {
+func (f *deploymentStagingFacade) identityClient(headers http.Header) *http.Client {
 	return &http.Client{Timeout: f.client.Timeout, Transport: &identityForwardingTransport{
-		base: http.DefaultTransport, authorization: r.Header.Get("Authorization"),
-		deviceID: r.Header.Get("X-Vrooli-Device-Id"), accessAssertion: r.Header.Get("Cf-Access-Jwt-Assertion"),
-		requestID: r.Header.Get("X-Request-ID"),
+		base: http.DefaultTransport, authorization: headers.Get("Authorization"),
+		deviceID: headers.Get("X-Vrooli-Device-Id"), accessAssertion: headers.Get("Cf-Access-Jwt-Assertion"),
+		requestID: headers.Get("X-Request-ID"),
 	}}
 }
 
-func (f *deploymentStagingFacade) s2cClient(r *http.Request) (s2cdeploymentsconnect.DeploymentsServiceClient, error) {
+func (f *deploymentStagingFacade) s2cClient(ctx context.Context, headers http.Header) (s2cdeploymentsconnect.DeploymentsServiceClient, error) {
 	if f.resolveS2C == nil {
 		return nil, fmt.Errorf("Scenario-to-Cloud is unavailable")
 	}
-	base, err := f.resolveS2C(r.Context())
+	base, err := f.resolveS2C(ctx)
 	if err != nil || strings.TrimSpace(base) == "" {
 		return nil, fmt.Errorf("Scenario-to-Cloud is unavailable")
 	}
-	return s2cdeploymentsconnect.NewDeploymentsServiceClient(f.identityClient(r), strings.TrimRight(base, "/")), nil
+	return s2cdeploymentsconnect.NewDeploymentsServiceClient(f.identityClient(headers), strings.TrimRight(base, "/")), nil
 }
 
 type stagingRecoveryIdentity struct {
@@ -300,22 +300,6 @@ type stagingRecoveryIdentity struct {
 	LastGoodReleaseDigest string
 	ReviewRef             string
 	IdempotencyKey        string
-}
-
-type stagingRecoveryPreview struct {
-	DeploymentID              string `json:"deployment_id"`
-	Action                    string `json:"action"`
-	CurrentBundleSHA256       string `json:"current_bundle_sha256"`
-	CurrentReleaseDigest      string `json:"current_release_digest"`
-	LastGoodReleaseDigest     string `json:"last_good_release_digest"`
-	RepairBundleSHA256        string `json:"repair_bundle_sha256"`
-	ReviewRef                 string `json:"review_ref"`
-	DataCompatibility         string `json:"data_compatibility"`
-	DataCompatibilityDeclared bool   `json:"data_compatibility_declared"`
-	RouteKind                 string `json:"route_kind"`
-	ImpactSummary             string `json:"impact_summary"`
-	PreviewRef                string `json:"preview_ref"`
-	IdempotencyKey            string `json:"idempotency_key"`
 }
 
 type stagingRecoveryView struct {
@@ -347,28 +331,19 @@ type stagingCompatibilityAcknowledgement struct {
 	CompatibilityConfirmed bool `json:"compatibility_confirmed"`
 }
 
-type stagingRecoveryOwner struct {
-	DeploymentID          string
-	OperationID           string
-	IdempotencyKey        string
-	Action                string
-	Status                string
-	ExpectedCurrentBundle string
-	LastGoodRelease       string
-	ReviewRef             string
-	PreviewRef            string
-	DataCompatibility     string
-	ReceiptJSON           string
-	Error                 string
+func hasStagingHuman(ctx context.Context) bool {
+	principal, err := authn.RequireIndependentHuman(ctx)
+	return err == nil && principal.IsVerified() && principal.IsHuman() && (principal.ExpiresAt.IsZero() || time.Now().Before(principal.ExpiresAt))
 }
 
+const stagingRecoveryHumanRequired = "a verified human session is required for staging recovery"
+
 func requireStagingHuman(w http.ResponseWriter, r *http.Request) bool {
-	principal, err := authn.RequireIndependentHuman(r.Context())
-	if err != nil || !principal.IsVerified() || !principal.IsHuman() || (!principal.ExpiresAt.IsZero() && !time.Now().Before(principal.ExpiresAt)) {
-		writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "a verified human session is required for staging recovery"})
-		return false
+	if hasStagingHuman(r.Context()) {
+		return true
 	}
-	return true
+	writeRequestCatalogError(w, r, "deployment.staging.recovery", "unauthorized", stagingRecoveryHumanRequired)
+	return false
 }
 
 func stagingRecoveryIdentityFromOperation(op *releasesv1.ReleaseOperation) (stagingRecoveryIdentity, error) {
@@ -435,12 +410,12 @@ func stagingRecoveryViewForIdentity(identity stagingRecoveryIdentity) stagingRec
 		LastGoodReleaseDigest: identity.LastGoodReleaseDigest, ReviewRef: identity.ReviewRef, DataCompatibility: "compatible"}
 }
 
-func (f *deploymentStagingFacade) loadRecoveryIdentity(r *http.Request, operationID string) (*releasesv1.ReleaseOperation, stagingRecoveryIdentity, error) {
-	dm, err := f.dmClient(r)
+func (f *deploymentStagingFacade) loadRecoveryIdentity(ctx context.Context, headers http.Header, operationID string) (*releasesv1.ReleaseOperation, stagingRecoveryIdentity, error) {
+	dm, err := f.dmClientFor(ctx, headers)
 	if err != nil {
 		return nil, stagingRecoveryIdentity{}, err
 	}
-	standing, err := dm.GetOperation(r.Context(), connect.NewRequest(&releasesv1.GetReleaseOperationRequest{OperationId: operationID}))
+	standing, err := dm.GetOperation(ctx, connect.NewRequest(&releasesv1.GetReleaseOperationRequest{OperationId: operationID}))
 	if err != nil {
 		return nil, stagingRecoveryIdentity{}, err
 	}
@@ -452,39 +427,12 @@ func (f *deploymentStagingFacade) loadRecoveryIdentity(r *http.Request, operatio
 	return op, identity, err
 }
 
-func (f *deploymentStagingFacade) findRecoveryOwner(r *http.Request, identity stagingRecoveryIdentity, step *releasesv1.ReleaseCloudStep) (*stagingRecoveryOwner, error) {
-	s2c, err := f.s2cClient(r)
+func (f *deploymentStagingFacade) canonicalRecoveryPreview(ctx context.Context, headers http.Header, identity stagingRecoveryIdentity) (*s2cdeploymentsv1.DeploymentRecoveryPreview, error) {
+	s2c, err := f.s2cClient(ctx, headers)
 	if err != nil {
 		return nil, err
 	}
-	var response *connect.Response[s2cdeploymentsv1.DeploymentRecoveryOperation]
-	if operationID := strings.TrimSpace(step.GetRecoveryOwnerOperationId()); operationID != "" {
-		response, err = s2c.GetDeploymentRecoveryOperation(r.Context(), connect.NewRequest(&s2cdeploymentsv1.GetDeploymentRecoveryOperationRequest{DeploymentId: identity.DeploymentID, OperationId: operationID}))
-	} else {
-		response, err = s2c.FindDeploymentRecoveryOperation(r.Context(), connect.NewRequest(&s2cdeploymentsv1.FindDeploymentRecoveryOperationRequest{DeploymentId: identity.DeploymentID, IdempotencyKey: identity.IdempotencyKey}))
-	}
-	if err != nil {
-		return nil, err
-	}
-	owner := response.Msg
-	if owner == nil {
-		return nil, connect.NewError(connect.CodeInternal, nil)
-	}
-	if owner.GetDeploymentId() != identity.DeploymentID || owner.GetIdempotencyKey() != identity.IdempotencyKey || owner.GetAction() != "rollback" || owner.GetExpectedCurrentBundleSha256() != identity.CurrentBundleSHA256 || owner.GetLastGoodReleaseDigest() != identity.LastGoodReleaseDigest || owner.GetReviewRef() != identity.ReviewRef || owner.GetDataCompatibility() != "compatible" || strings.TrimSpace(owner.GetOperationId()) == "" {
-		return nil, fmt.Errorf("Scenario-to-Cloud recovery readback does not match the stored DM release identity")
-	}
-	return &stagingRecoveryOwner{DeploymentID: owner.GetDeploymentId(), OperationID: owner.GetOperationId(), IdempotencyKey: owner.GetIdempotencyKey(),
-		Action: owner.GetAction(), Status: owner.GetStatus(), ExpectedCurrentBundle: owner.GetExpectedCurrentBundleSha256(),
-		LastGoodRelease: owner.GetLastGoodReleaseDigest(), ReviewRef: owner.GetReviewRef(), PreviewRef: owner.GetPreviewRef(),
-		DataCompatibility: owner.GetDataCompatibility(), ReceiptJSON: owner.GetReceiptJson(), Error: owner.GetError()}, nil
-}
-
-func (f *deploymentStagingFacade) canonicalRecoveryPreview(r *http.Request, identity stagingRecoveryIdentity) (stagingRecoveryPreview, error) {
-	s2c, err := f.s2cClient(r)
-	if err != nil {
-		return stagingRecoveryPreview{}, err
-	}
-	response, err := s2c.PreviewDeploymentRecovery(r.Context(), connect.NewRequest(&s2cdeploymentsv1.PreviewDeploymentRecoveryRequest{
+	response, err := s2c.PreviewDeploymentRecovery(ctx, connect.NewRequest(&s2cdeploymentsv1.PreviewDeploymentRecoveryRequest{
 		DeploymentId: identity.DeploymentID, Action: "rollback",
 		ExpectedCurrentBundleSha256:  identity.CurrentBundleSHA256,
 		ExpectedCurrentReleaseDigest: identity.CurrentReleaseDigest,
@@ -493,29 +441,25 @@ func (f *deploymentStagingFacade) canonicalRecoveryPreview(r *http.Request, iden
 		IdempotencyKey: identity.IdempotencyKey,
 	}))
 	if err != nil {
-		return stagingRecoveryPreview{}, fmt.Errorf("Scenario-to-Cloud refused the recovery preview: %w", err)
+		return nil, fmt.Errorf("Scenario-to-Cloud refused the recovery preview: %w", err)
 	}
-	msg := response.Msg
-	preview := stagingRecoveryPreview{DeploymentID: msg.GetDeploymentId(), Action: msg.GetAction(), CurrentBundleSHA256: msg.GetCurrentBundleSha256(),
-		CurrentReleaseDigest: msg.GetCurrentReleaseDigest(), LastGoodReleaseDigest: msg.GetLastGoodReleaseDigest(), RepairBundleSHA256: msg.GetRepairBundleSha256(),
-		ReviewRef: msg.GetReviewRef(), DataCompatibility: msg.GetDataCompatibility(), DataCompatibilityDeclared: msg.GetDataCompatibilityDeclared(),
-		RouteKind: msg.GetRouteKind(), ImpactSummary: msg.GetImpactSummary(), PreviewRef: msg.GetPreviewRef(), IdempotencyKey: msg.GetIdempotencyKey()}
-	if preview.DeploymentID != identity.DeploymentID || preview.Action != "rollback" || preview.CurrentBundleSHA256 != identity.CurrentBundleSHA256 || preview.CurrentReleaseDigest != identity.CurrentReleaseDigest || preview.LastGoodReleaseDigest != identity.LastGoodReleaseDigest || strings.TrimSpace(preview.RepairBundleSHA256) == "" || preview.ReviewRef != identity.ReviewRef || preview.DataCompatibility != "compatible" || !preview.DataCompatibilityDeclared || preview.IdempotencyKey != identity.IdempotencyKey || strings.TrimSpace(preview.PreviewRef) == "" || strings.TrimSpace(preview.RouteKind) == "" || strings.TrimSpace(preview.ImpactSummary) == "" {
-		return stagingRecoveryPreview{}, fmt.Errorf("Scenario-to-Cloud preview does not match the stored recovery identity")
+	preview := response.Msg
+	if preview.GetDeploymentId() != identity.DeploymentID || preview.GetAction() != "rollback" || preview.GetCurrentBundleSha256() != identity.CurrentBundleSHA256 || preview.GetCurrentReleaseDigest() != identity.CurrentReleaseDigest || preview.GetLastGoodReleaseDigest() != identity.LastGoodReleaseDigest || strings.TrimSpace(preview.GetRepairBundleSha256()) == "" || preview.GetReviewRef() != identity.ReviewRef || preview.GetDataCompatibility() != "compatible" || !preview.GetDataCompatibilityDeclared() || preview.GetIdempotencyKey() != identity.IdempotencyKey || strings.TrimSpace(preview.GetPreviewRef()) == "" || strings.TrimSpace(preview.GetRouteKind()) == "" || strings.TrimSpace(preview.GetImpactSummary()) == "" {
+		return nil, fmt.Errorf("Scenario-to-Cloud preview does not match the stored recovery identity")
 	}
 	return preview, nil
 }
 
-func stagingRecoveryViewForOwner(identity stagingRecoveryIdentity, owner *stagingRecoveryOwner) stagingRecoveryView {
+func stagingRecoveryViewForOwner(identity stagingRecoveryIdentity, owner *s2cdeploymentsv1.DeploymentRecoveryOperation) stagingRecoveryView {
 	state := "pending"
-	if owner.Status == "succeeded" || owner.Status == "failed" || owner.Status == "ambiguous" {
-		state = owner.Status
+	if owner.GetStatus() == "succeeded" || owner.GetStatus() == "failed" || owner.GetStatus() == "ambiguous" {
+		state = owner.GetStatus()
 	}
 	return stagingRecoveryView{State: state, OperationID: identity.OperationID, DeploymentID: identity.DeploymentID,
 		CurrentReleaseDigest: identity.CurrentReleaseDigest, CurrentBundleSHA256: identity.CurrentBundleSHA256,
-		LastGoodReleaseDigest: identity.LastGoodReleaseDigest, ReviewRef: identity.ReviewRef, DataCompatibility: owner.DataCompatibility,
-		PreviewRef: owner.PreviewRef, RecoveryOperationID: owner.OperationID, RecoveryStatus: owner.Status,
-		RecoveryError: owner.Error, RecoveryReceiptJSON: owner.ReceiptJSON}
+		LastGoodReleaseDigest: identity.LastGoodReleaseDigest, ReviewRef: identity.ReviewRef, DataCompatibility: owner.GetDataCompatibility(),
+		PreviewRef: owner.GetPreviewRef(), RecoveryOperationID: owner.GetOperationId(), RecoveryStatus: owner.GetStatus(),
+		RecoveryError: owner.GetError(), RecoveryReceiptJSON: owner.GetReceiptJson()}
 }
 
 func sameRecoveryDigest(left, right string) bool {
@@ -534,16 +478,16 @@ func recoveryOwnerMatchesIdentity(owner *s2cdeploymentsv1.DeploymentRecoveryOper
 		owner.GetDataCompatibility() == "compatible" && (previewRef == "" || owner.GetPreviewRef() == previewRef)
 }
 
-func (f *deploymentStagingFacade) readRecoveryOwner(r *http.Request, identity stagingRecoveryIdentity, step *releasesv1.ReleaseCloudStep) (*s2cdeploymentsv1.DeploymentRecoveryOperation, error) {
-	s2c, err := f.s2cClient(r)
+func (f *deploymentStagingFacade) readRecoveryOwner(ctx context.Context, headers http.Header, identity stagingRecoveryIdentity, step *releasesv1.ReleaseCloudStep) (*s2cdeploymentsv1.DeploymentRecoveryOperation, error) {
+	s2c, err := f.s2cClient(ctx, headers)
 	if err != nil {
 		return nil, err
 	}
 	var response *connect.Response[s2cdeploymentsv1.DeploymentRecoveryOperation]
 	if operationID := strings.TrimSpace(step.GetRecoveryOwnerOperationId()); operationID != "" {
-		response, err = s2c.GetDeploymentRecoveryOperation(r.Context(), connect.NewRequest(&s2cdeploymentsv1.GetDeploymentRecoveryOperationRequest{DeploymentId: identity.DeploymentID, OperationId: operationID}))
+		response, err = s2c.GetDeploymentRecoveryOperation(ctx, connect.NewRequest(&s2cdeploymentsv1.GetDeploymentRecoveryOperationRequest{DeploymentId: identity.DeploymentID, OperationId: operationID}))
 	} else {
-		response, err = s2c.FindDeploymentRecoveryOperation(r.Context(), connect.NewRequest(&s2cdeploymentsv1.FindDeploymentRecoveryOperationRequest{DeploymentId: identity.DeploymentID, IdempotencyKey: identity.IdempotencyKey}))
+		response, err = s2c.FindDeploymentRecoveryOperation(ctx, connect.NewRequest(&s2cdeploymentsv1.FindDeploymentRecoveryOperationRequest{DeploymentId: identity.DeploymentID, IdempotencyKey: identity.IdempotencyKey}))
 	}
 	if err != nil {
 		if strings.TrimSpace(step.GetRecoveryOwnerOperationId()) == "" && connect.CodeOf(err) == connect.CodeNotFound {
@@ -560,30 +504,34 @@ func (f *deploymentStagingFacade) readRecoveryOwner(r *http.Request, identity st
 func readStagingPathOperationID(w http.ResponseWriter, r *http.Request) string {
 	id := strings.TrimSpace(mux.Vars(r)["operation_id"])
 	if id == "" {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "operation_id is required"})
+		writeRequestCatalogError(w, r, "deployment.staging.operation", "invalid_argument", "operation_id is required")
 	}
 	return id
 }
 
 func decodeStagingRecoveryBody(w http.ResponseWriter, r *http.Request, destination any) bool {
 	if r.Body == nil {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "a recovery decision is required"})
+		writeRequestCatalogError(w, r, "deployment.staging.recovery", "invalid_body", "a recovery decision is required")
 		return false
 	}
 	body, err := io.ReadAll(io.LimitReader(r.Body, 8*1024+1))
-	if err != nil || len(body) > 8*1024 {
-		writeJSON(w, http.StatusRequestEntityTooLarge, map[string]any{"error": "recovery decision body is too large"})
+	if len(body) > 8*1024 {
+		writeRequestCatalogFailure(w, r, "deployment.staging.recovery", "request_too_large", "recovery decision body is too large", err)
+		return false
+	}
+	if err != nil {
+		writeRequestCatalogFailure(w, r, "deployment.staging.recovery", "invalid_body", "recovery decision body could not be read", err)
 		return false
 	}
 	decoder := json.NewDecoder(bytes.NewReader(body))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(destination); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "recovery decision fields are invalid"})
+		writeRequestCatalogFailure(w, r, "deployment.staging.recovery", "invalid_body", "recovery decision fields are invalid", err)
 		return false
 	}
 	var trailing any
 	if err := decoder.Decode(&trailing); err != io.EOF {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "recovery decision must contain one JSON object"})
+		writeRequestCatalogFailure(w, r, "deployment.staging.recovery", "invalid_body", "recovery decision must contain one JSON object", err)
 		return false
 	}
 	return true
@@ -597,7 +545,13 @@ func recoveryOperationNotFound(err error) bool {
 	return connect.CodeOf(err) == connect.CodeNotFound
 }
 
-func (f *deploymentStagingFacade) handleProfile(w http.ResponseWriter, _ *http.Request) {
+type stagingProfileStanding struct {
+	Profile                    stagingProfileView `json:"profile"`
+	Readiness                  stagingReadiness   `json:"readiness"`
+	DeploymentManagerProfileID string             `json:"deployment_manager_profile_id"`
+}
+
+func readStagingProfile() (stagingProfileStanding, error) {
 	var raw struct {
 		ID                         string `json:"id"`
 		Scenario                   string `json:"scenario"`
@@ -623,8 +577,7 @@ func (f *deploymentStagingFacade) handleProfile(w http.ResponseWriter, _ *http.R
 		} `json:"health"`
 	}
 	if err := json.Unmarshal(stagingProfileJSON, &raw); err != nil {
-		http.Error(w, `{"error":"staging profile is invalid"}`, http.StatusInternalServerError)
-		return
+		return stagingProfileStanding{}, fmt.Errorf("staging profile is invalid: %w", err)
 	}
 	facts := stagingAdmissionFacts{}
 	if raw.Target.QuoteReference != nil {
@@ -638,74 +591,98 @@ func (f *deploymentStagingFacade) handleProfile(w http.ResponseWriter, _ *http.R
 		Environment: raw.Environment, Domain: raw.Edge.Domain, Provider: raw.Target.Provider, Offer: raw.Target.Offer,
 		Regions: raw.Target.Regions, CapCurrency: raw.Target.MonthlyCap.Currency, CapMinorUnits: raw.Target.MonthlyCap.MinorUnits,
 		Approval: raw.Target.Approval, HealthPath: raw.Health.Path}
-	writeJSON(w, http.StatusOK, map[string]any{"profile": profile, "readiness": readiness,
-		"deployment_manager_profile_id": raw.DeploymentManagerProfileID})
+	return stagingProfileStanding{Profile: profile, Readiness: readiness, DeploymentManagerProfileID: raw.DeploymentManagerProfileID}, nil
 }
 
-// handleStart is intentionally fail-closed until the profile has a complete,
-// server-owned candidate/review/artifact contract in addition to the live
-// quote and target. The browser cannot provide these identities. Returning
-// the missing gates here avoids sending a partial request to DM or creating a
-// release that could later be mistaken for a live staging attempt.
-func (f *deploymentStagingFacade) handleStart(w http.ResponseWriter, r *http.Request) {
-	if !webConsoleSameOrigin(w, r) {
+func (f *deploymentStagingFacade) handleProfile(w http.ResponseWriter, r *http.Request) {
+	standing, err := readStagingProfile()
+	if err != nil {
+		writeRequestCatalogFailure(w, r, "deployment.staging.profile", "internal_error", "The staging profile is invalid", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"state":      "blocked",
-		"profile_id": "web-console/staging",
-		"reasons": []string{
+	writeJSON(w, http.StatusOK, standing)
+}
+
+type stagingStartStanding struct {
+	State                   string   `json:"state"`
+	ProfileID               string   `json:"profile_id"`
+	Reasons                 []string `json:"reasons"`
+	DeploymentManagerCalled bool     `json:"deployment_manager_called"`
+}
+
+// A check cannot start a release while server-owned admission and release
+// identities are missing. The client supplies none of those identities.
+func stagingStartPrerequisites() stagingStartStanding {
+	return stagingStartStanding{
+		State: "blocked", ProfileID: "web-console/staging",
+		Reasons: []string{
 			"Compute Manager quote and spend admission are not attached",
 			"running Compute Manager instance reference is not attached",
 			"approved candidate, artifact digest, destination revision, authorization epoch, and readiness review are not attached",
 			"release commit, version, cloud bundle, and complete deployment manifest are not attached",
 		},
-		"deployment_manager_called": false,
-	})
+	}
+}
+
+func (f *deploymentStagingFacade) handleStart(w http.ResponseWriter, r *http.Request) {
+	if !webConsoleSameOrigin(w, r) {
+		return
+	}
+	writeJSON(w, http.StatusOK, stagingStartPrerequisites())
+}
+
+func isStagingOperation(op *releasesv1.ReleaseOperation, id string) bool {
+	return op != nil && op.GetProfileId() == "web-console/staging" &&
+		op.GetOperationId() == id && op.GetReleaseId() != "" && id == "release-op-"+op.GetReleaseId()
+}
+
+func (f *deploymentStagingFacade) resumeOperation(ctx context.Context, headers http.Header, id string) (stagingOperationView, string, error) {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return stagingOperationView{}, "", connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("operation_id is required"))
+	}
+	client, err := f.dmClientFor(ctx, headers)
+	if err != nil {
+		return stagingOperationView{}, "", connect.NewError(connect.CodeUnavailable, err)
+	}
+	standing, err := client.GetOperation(ctx, connect.NewRequest(&releasesv1.GetReleaseOperationRequest{OperationId: id}))
+	if err != nil {
+		return stagingOperationView{}, "", stagingReadError(err)
+	}
+	op := standing.Msg.GetOperation()
+	if !isStagingOperation(op, id) {
+		return stagingOperationView{}, "", connect.NewError(connect.CodeNotFound, fmt.Errorf("staging operation was not found"))
+	}
+	if ok, reason := stagingResumeStanding(op); !ok {
+		return stagingOperationFromProto(op), reason, nil
+	}
+	resumed, err := client.ResumeCloudOperation(ctx, connect.NewRequest(&releasesv1.ResumeCloudOperationRequest{OperationId: id}))
+	if err != nil {
+		if connect.CodeOf(err) == connect.CodeFailedPrecondition || connect.CodeOf(err) == connect.CodeAlreadyExists {
+			return stagingOperationView{}, "", connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("Deployment Manager refused resume because the operation is no longer eligible"))
+		}
+		return stagingOperationView{}, "", stagingReadError(err)
+	}
+	if !isStagingOperation(resumed.Msg.GetOperation(), id) {
+		return stagingOperationView{}, "", connect.NewError(connect.CodeInternal, fmt.Errorf("Deployment Manager did not return the resumed staging operation"))
+	}
+	return stagingOperationFromProto(resumed.Msg.GetOperation()), "", nil
 }
 
 func (f *deploymentStagingFacade) handleResume(w http.ResponseWriter, r *http.Request) {
 	if !webConsoleSameOrigin(w, r) {
 		return
 	}
-	id := strings.TrimSpace(mux.Vars(r)["operation_id"])
-	if id == "" {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "operation_id is required"})
-		return
-	}
-	client, err := f.dmClient(r)
+	operation, blocked, err := f.resumeOperation(r.Context(), r.Header, mux.Vars(r)["operation_id"])
 	if err != nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "Deployment Manager is unavailable"})
+		writeDeploymentError(w, r, "deployment.staging.resume", err)
 		return
 	}
-	standing, err := client.GetOperation(r.Context(), connect.NewRequest(&releasesv1.GetReleaseOperationRequest{OperationId: id}))
-	if err != nil {
-		writeDeploymentError(w, err)
+	if blocked != "" {
+		writeJSON(w, http.StatusOK, map[string]any{"blocked_reason": blocked, "operation": operation})
 		return
 	}
-	op := standing.Msg.GetOperation()
-	if op == nil || op.GetProfileId() != "web-console/staging" {
-		writeJSON(w, http.StatusNotFound, map[string]any{"error": "staging operation was not found"})
-		return
-	}
-	if ok, reason := stagingResumeStanding(op); !ok {
-		writeJSON(w, http.StatusConflict, map[string]any{"state": "blocked", "reason": reason, "operation": stagingOperationFromProto(op)})
-		return
-	}
-	resumed, err := client.ResumeCloudOperation(r.Context(), connect.NewRequest(&releasesv1.ResumeCloudOperationRequest{OperationId: id}))
-	if err != nil {
-		if connect.CodeOf(err) == connect.CodeFailedPrecondition || connect.CodeOf(err) == connect.CodeAlreadyExists {
-			writeJSON(w, http.StatusConflict, map[string]any{"error": "Deployment Manager refused resume because the operation is no longer eligible"})
-			return
-		}
-		writeDeploymentError(w, err)
-		return
-	}
-	if resumed.Msg.GetOperation() == nil || resumed.Msg.GetOperation().GetProfileId() != "web-console/staging" {
-		writeJSON(w, http.StatusBadGateway, map[string]any{"error": "Deployment Manager did not return the resumed staging operation"})
-		return
-	}
-	writeJSON(w, http.StatusAccepted, map[string]any{"operation": stagingOperationFromProto(resumed.Msg.GetOperation())})
+	writeJSON(w, http.StatusAccepted, map[string]any{"operation": operation})
 }
 
 func (f *deploymentStagingFacade) handleRecoveryStatus(w http.ResponseWriter, r *http.Request) {
@@ -716,198 +693,186 @@ func (f *deploymentStagingFacade) handleRecoveryStatus(w http.ResponseWriter, r 
 	if operationID == "" {
 		return
 	}
-	op, identity, err := f.loadRecoveryIdentity(r, operationID)
-	if err != nil {
-		if recoveryOperationNotFound(err) {
-			writeJSON(w, http.StatusNotFound, map[string]any{"error": "staging deployment operation was not found"})
-			return
-		}
-		if _, ok := err.(*connect.Error); ok {
-			writeDeploymentError(w, err)
-			return
-		}
-		writeStagingRecoveryStanding(w, http.StatusConflict, stagingRecoveryView{State: "unavailable", OperationID: operationID, Reason: err.Error()})
-		return
-	}
-	owner, err := f.readRecoveryOwner(r, identity, op.GetCloudStep())
-	if err != nil {
-		writeS2CRecoveryError(w, err)
-		return
-	}
-	if owner == nil {
-		writeStagingRecoveryStanding(w, http.StatusOK, stagingRecoveryViewForIdentity(identity))
-		return
-	}
-	writeStagingRecoveryStanding(w, http.StatusOK, stagingRecoveryViewForOwner(identity, &stagingRecoveryOwner{
-		DeploymentID: owner.GetDeploymentId(), OperationID: owner.GetOperationId(), IdempotencyKey: owner.GetIdempotencyKey(),
-		Action: owner.GetAction(), Status: owner.GetStatus(), ExpectedCurrentBundle: owner.GetExpectedCurrentBundleSha256(),
-		LastGoodRelease: owner.GetLastGoodReleaseDigest(), ReviewRef: owner.GetReviewRef(), PreviewRef: owner.GetPreviewRef(),
-		DataCompatibility: owner.GetDataCompatibility(), ReceiptJSON: owner.GetReceiptJson(), Error: owner.GetError(),
-	}))
+	view, err := f.recoveryStatus(r.Context(), r.Header, operationID)
+	writeRecoveryResult(w, r, "deployment.staging.recovery_status", http.StatusOK, view, err)
 }
 
 func (f *deploymentStagingFacade) handleRecoveryPreview(w http.ResponseWriter, r *http.Request) {
 	if !webConsoleSameOrigin(w, r) || !requireStagingHuman(w, r) {
 		return
 	}
-	var acknowledgement stagingCompatibilityAcknowledgement
-	if !decodeStagingRecoveryBody(w, r, &acknowledgement) {
-		return
-	}
-	if !acknowledgement.CompatibilityConfirmed {
-		writeStagingRecoveryStanding(w, http.StatusPreconditionRequired, stagingRecoveryView{State: "blocked", Reason: "confirm the stored workload data is compatible before requesting rollback preview"})
+	var input stagingCompatibilityAcknowledgement
+	if !decodeStagingRecoveryBody(w, r, &input) {
 		return
 	}
 	operationID := readStagingPathOperationID(w, r)
 	if operationID == "" {
 		return
 	}
-	op, identity, err := f.loadRecoveryIdentity(r, operationID)
-	if err != nil {
-		writeRecoveryIdentityError(w, operationID, err)
-		return
-	}
-	owner, err := f.readRecoveryOwner(r, identity, op.GetCloudStep())
-	if err != nil {
-		writeS2CRecoveryError(w, err)
-		return
-	}
-	if owner != nil {
-		writeStagingRecoveryStanding(w, http.StatusOK, stagingRecoveryViewForOwner(identity, &stagingRecoveryOwner{
-			DeploymentID: owner.GetDeploymentId(), OperationID: owner.GetOperationId(), IdempotencyKey: owner.GetIdempotencyKey(),
-			Action: owner.GetAction(), Status: owner.GetStatus(), ExpectedCurrentBundle: owner.GetExpectedCurrentBundleSha256(),
-			LastGoodRelease: owner.GetLastGoodReleaseDigest(), ReviewRef: owner.GetReviewRef(), PreviewRef: owner.GetPreviewRef(),
-			DataCompatibility: owner.GetDataCompatibility(), ReceiptJSON: owner.GetReceiptJson(), Error: owner.GetError(),
-		}))
-		return
-	}
-	preview, err := f.canonicalRecoveryPreview(r, identity)
-	if err != nil {
-		writeJSON(w, http.StatusConflict, map[string]any{"error": "Scenario-to-Cloud could not verify a current rollback preview", "reason": err.Error()})
-		return
-	}
-	view := stagingRecoveryViewForIdentity(identity)
-	view.State, view.PreviewRef, view.RouteKind, view.LastGoodBundleSHA256, view.ImpactSummary = "preview_ready", preview.PreviewRef, preview.RouteKind, preview.RepairBundleSHA256, preview.ImpactSummary
-	writeStagingRecoveryStanding(w, http.StatusOK, view)
+	view, err := f.previewRecovery(r.Context(), r.Header, operationID, input.CompatibilityConfirmed)
+	writeRecoveryResult(w, r, "deployment.staging.recovery_preview", http.StatusOK, view, err)
 }
 
 func (f *deploymentStagingFacade) handleRecoveryConfirm(w http.ResponseWriter, r *http.Request) {
 	if !webConsoleSameOrigin(w, r) || !requireStagingHuman(w, r) {
 		return
 	}
-	var confirmation stagingRecoveryConfirmation
-	if !decodeStagingRecoveryBody(w, r, &confirmation) {
-		return
-	}
-	if !confirmation.Confirmed || strings.TrimSpace(confirmation.ConfirmedPreviewRef) == "" {
-		writeJSON(w, http.StatusPreconditionRequired, map[string]any{"error": "explicit confirmation of the reviewed recovery preview is required"})
+	var input stagingRecoveryConfirmation
+	if !decodeStagingRecoveryBody(w, r, &input) {
 		return
 	}
 	operationID := readStagingPathOperationID(w, r)
 	if operationID == "" {
 		return
 	}
-	op, identity, err := f.loadRecoveryIdentity(r, operationID)
-	if err != nil {
-		writeRecoveryIdentityError(w, operationID, err)
+	view, err := f.confirmRecovery(r.Context(), r.Header, operationID, input)
+	writeRecoveryResult(w, r, "deployment.staging.recovery_confirm", http.StatusAccepted, view, err)
+}
+
+type stagingRecoveryFault struct {
+	code    string
+	message string
+	cause   error
+}
+
+func (e *stagingRecoveryFault) Error() string { return e.message }
+
+func newStagingRecoveryFault(code, message string, cause error) *stagingRecoveryFault {
+	return &stagingRecoveryFault{code: code, message: message, cause: cause}
+}
+
+func writeRecoveryResult(w http.ResponseWriter, r *http.Request, operation string, status int, view stagingRecoveryView, err error) {
+	if fault, ok := err.(*stagingRecoveryFault); ok {
+		writeRequestCatalogFailure(w, r, operation, fault.code, fault.message, fault.cause)
 		return
 	}
-	owner, err := f.readRecoveryOwner(r, identity, op.GetCloudStep())
 	if err != nil {
-		writeS2CRecoveryError(w, err)
+		writeDeploymentError(w, r, operation, err)
 		return
+	}
+	switch view.State {
+	case "stale_preview":
+		status = http.StatusConflict
+		logRequestCatalogFailure(r, operation, "conflict", status, false, nil)
+	case "blocked":
+		status = http.StatusPreconditionRequired
+		logRequestCatalogFailure(r, operation, "precondition_required", status, false, nil)
+	}
+	writeStagingRecoveryStanding(w, status, view)
+}
+
+func (f *deploymentStagingFacade) recoveryStanding(ctx context.Context, headers http.Header, operationID string) (*releasesv1.ReleaseOperation, stagingRecoveryIdentity, *s2cdeploymentsv1.DeploymentRecoveryOperation, stagingRecoveryView, error) {
+	op, identity, err := f.loadRecoveryIdentity(ctx, headers, operationID)
+	if err != nil {
+		if recoveryOperationNotFound(err) {
+			err = newStagingRecoveryFault("resource_not_found", "staging deployment operation was not found", err)
+		} else if _, ok := err.(*connect.Error); !ok {
+			err = newStagingRecoveryFault("conflict", "the saved operation does not satisfy staging recovery requirements", err)
+		}
+		return nil, identity, nil, stagingRecoveryView{}, err
+	}
+	owner, err := f.readRecoveryOwner(ctx, headers, identity, op.GetCloudStep())
+	if err != nil {
+		return nil, identity, nil, stagingRecoveryView{}, recoveryOwnerError(err)
 	}
 	if owner != nil {
-		writeStagingRecoveryStanding(w, http.StatusAccepted, stagingRecoveryViewForOwner(identity, &stagingRecoveryOwner{
-			DeploymentID: owner.GetDeploymentId(), OperationID: owner.GetOperationId(), IdempotencyKey: owner.GetIdempotencyKey(),
-			Action: owner.GetAction(), Status: owner.GetStatus(), ExpectedCurrentBundle: owner.GetExpectedCurrentBundleSha256(),
-			LastGoodRelease: owner.GetLastGoodReleaseDigest(), ReviewRef: owner.GetReviewRef(), PreviewRef: owner.GetPreviewRef(),
-			DataCompatibility: owner.GetDataCompatibility(), ReceiptJSON: owner.GetReceiptJson(), Error: owner.GetError(),
-		}))
-		return
+		return op, identity, owner, stagingRecoveryViewForOwner(identity, owner), nil
 	}
-	preview, err := f.canonicalRecoveryPreview(r, identity)
+	return op, identity, nil, stagingRecoveryViewForIdentity(identity), nil
+}
+
+func (f *deploymentStagingFacade) recoveryStatus(ctx context.Context, headers http.Header, operationID string) (stagingRecoveryView, error) {
+	_, _, _, view, err := f.recoveryStanding(ctx, headers, operationID)
+	return view, err
+}
+
+func (f *deploymentStagingFacade) previewRecovery(ctx context.Context, headers http.Header, operationID string, acknowledged bool) (stagingRecoveryView, error) {
+	if !acknowledged {
+		return stagingRecoveryView{}, newStagingRecoveryFault("precondition_required", "confirm that stored workload data is compatible before requesting a rollback preview", nil)
+	}
+	op, identity, owner, view, err := f.recoveryStanding(ctx, headers, operationID)
+	if err != nil || op == nil || owner != nil {
+		return view, err
+	}
+	preview, err := f.canonicalRecoveryPreview(ctx, headers, identity)
 	if err != nil {
-		writeJSON(w, http.StatusConflict, map[string]any{"error": "Scenario-to-Cloud could not verify a current rollback preview", "reason": err.Error()})
-		return
+		return stagingRecoveryView{}, recoveryPreviewError(err)
 	}
-	if confirmation.ConfirmedPreviewRef != preview.PreviewRef {
-		view := stagingRecoveryViewForIdentity(identity)
-		view.State, view.Reason, view.PreviewRef, view.RouteKind, view.LastGoodBundleSHA256, view.ImpactSummary = "stale_preview", "the deployment or release changed; review this new canonical preview before confirming", preview.PreviewRef, preview.RouteKind, preview.RepairBundleSHA256, preview.ImpactSummary
-		writeStagingRecoveryStanding(w, http.StatusConflict, view)
-		return
+	view.State = "preview_ready"
+	view.PreviewRef, view.RouteKind, view.LastGoodBundleSHA256, view.ImpactSummary = preview.GetPreviewRef(), preview.GetRouteKind(), preview.GetRepairBundleSha256(), preview.GetImpactSummary()
+	return view, nil
+}
+
+func recoveryPreviewError(err error) error {
+	return newStagingRecoveryFault("conflict", "Scenario-to-Cloud could not verify a current rollback preview", err)
+}
+
+func (f *deploymentStagingFacade) confirmRecovery(ctx context.Context, headers http.Header, operationID string, confirmation stagingRecoveryConfirmation) (stagingRecoveryView, error) {
+	if !confirmation.Confirmed || strings.TrimSpace(confirmation.ConfirmedPreviewRef) == "" {
+		return stagingRecoveryView{}, newStagingRecoveryFault("precondition_required", "explicit confirmation of the reviewed recovery preview is required", nil)
 	}
-	s2c, err := f.s2cClient(r)
+	op, identity, owner, view, err := f.recoveryStanding(ctx, headers, operationID)
+	if err != nil || op == nil || owner != nil {
+		return view, err
+	}
+	preview, err := f.canonicalRecoveryPreview(ctx, headers, identity)
 	if err != nil {
-		writeS2CRecoveryError(w, err)
-		return
+		return stagingRecoveryView{}, recoveryPreviewError(err)
 	}
-	started, err := s2c.StartDeploymentRecovery(r.Context(), connect.NewRequest(&s2cdeploymentsv1.StartDeploymentRecoveryRequest{
+	if confirmation.ConfirmedPreviewRef != preview.GetPreviewRef() {
+		view.State = "stale_preview"
+		view.Reason = "the deployment or release changed; review this new canonical preview before confirming"
+		view.PreviewRef, view.RouteKind, view.LastGoodBundleSHA256, view.ImpactSummary = preview.GetPreviewRef(), preview.GetRouteKind(), preview.GetRepairBundleSha256(), preview.GetImpactSummary()
+		return view, nil
+	}
+	s2c, err := f.s2cClient(ctx, headers)
+	if err != nil {
+		return stagingRecoveryView{}, recoveryOwnerError(err)
+	}
+	started, err := s2c.StartDeploymentRecovery(ctx, connect.NewRequest(&s2cdeploymentsv1.StartDeploymentRecoveryRequest{
 		DeploymentId: identity.DeploymentID, Action: "rollback", ExpectedCurrentBundleSha256: identity.CurrentBundleSHA256,
 		LastGoodReleaseDigest: identity.LastGoodReleaseDigest, ReviewRef: identity.ReviewRef,
-		PreviewRef: preview.PreviewRef, DataCompatibility: "compatible", IdempotencyKey: identity.IdempotencyKey,
+		PreviewRef: preview.GetPreviewRef(), DataCompatibility: "compatible", IdempotencyKey: identity.IdempotencyKey,
 	}))
 	if err != nil {
 		// The owner's stable key reconciles a response lost after admission. A
 		// retry always reads first and never invents a second recovery identity.
-		owner, readErr := f.readRecoveryOwner(r, identity, op.GetCloudStep())
+		owner, readErr := f.readRecoveryOwner(ctx, headers, identity, op.GetCloudStep())
 		if readErr == nil && owner != nil {
-			writeStagingRecoveryStanding(w, http.StatusAccepted, stagingRecoveryViewForOwner(identity, &stagingRecoveryOwner{
-				DeploymentID: owner.GetDeploymentId(), OperationID: owner.GetOperationId(), IdempotencyKey: owner.GetIdempotencyKey(),
-				Action: owner.GetAction(), Status: owner.GetStatus(), ExpectedCurrentBundle: owner.GetExpectedCurrentBundleSha256(),
-				LastGoodRelease: owner.GetLastGoodReleaseDigest(), ReviewRef: owner.GetReviewRef(), PreviewRef: owner.GetPreviewRef(),
-				DataCompatibility: owner.GetDataCompatibility(), ReceiptJSON: owner.GetReceiptJson(), Error: owner.GetError(),
-			}))
-			return
+			return stagingRecoveryViewForOwner(identity, owner), nil
 		}
-		writeS2CRecoveryError(w, err)
-		return
+		return stagingRecoveryView{}, recoveryOwnerError(err)
 	}
-	if started == nil || !recoveryOwnerMatchesIdentity(started.Msg, identity, preview.PreviewRef) {
-		writeJSON(w, http.StatusBadGateway, map[string]any{"error": "Scenario-to-Cloud returned a recovery operation with mismatched identity; refresh durable recovery status"})
-		return
+	if started == nil || !recoveryOwnerMatchesIdentity(started.Msg, identity, preview.GetPreviewRef()) {
+		return stagingRecoveryView{}, newStagingRecoveryFault("upstream_failed", "Scenario-to-Cloud returned a recovery operation with mismatched identity; refresh durable recovery status", nil)
 	}
-	view := stagingRecoveryViewForIdentity(identity)
-	view.State, view.PreviewRef, view.RouteKind, view.LastGoodBundleSHA256 = "pending", started.Msg.GetPreviewRef(), preview.RouteKind, preview.RepairBundleSHA256
+	view = stagingRecoveryViewForIdentity(identity)
+	view.State, view.PreviewRef, view.RouteKind, view.LastGoodBundleSHA256 = "pending", started.Msg.GetPreviewRef(), preview.GetRouteKind(), preview.GetRepairBundleSha256()
 	view.RecoveryOperationID, view.RecoveryStatus, view.RecoveryError, view.RecoveryReceiptJSON = started.Msg.GetOperationId(), started.Msg.GetStatus(), started.Msg.GetError(), started.Msg.GetReceiptJson()
-	writeStagingRecoveryStanding(w, http.StatusAccepted, view)
+	return view, nil
 }
 
-func writeRecoveryIdentityError(w http.ResponseWriter, operationID string, err error) {
-	if recoveryOperationNotFound(err) {
-		writeJSON(w, http.StatusNotFound, map[string]any{"error": "staging deployment operation was not found"})
-		return
-	}
-	if _, ok := err.(*connect.Error); ok {
-		writeDeploymentError(w, err)
-		return
-	}
-	writeStagingRecoveryStanding(w, http.StatusConflict, stagingRecoveryView{State: "unavailable", OperationID: operationID, Reason: err.Error()})
-}
-
-func writeS2CRecoveryError(w http.ResponseWriter, err error) {
+func recoveryOwnerError(err error) error {
 	switch connect.CodeOf(err) {
 	case connect.CodeUnauthenticated, connect.CodePermissionDenied:
-		writeJSON(w, http.StatusForbidden, map[string]any{"error": "Scenario-to-Cloud did not authorize this human for the target recovery action"})
+		return newStagingRecoveryFault("permission_denied", "Scenario-to-Cloud did not authorize this human for the target recovery action", err)
 	case connect.CodeNotFound:
-		writeJSON(w, http.StatusConflict, map[string]any{"error": "Scenario-to-Cloud recovery identity could not be read back"})
+		return newStagingRecoveryFault("conflict", "Scenario-to-Cloud recovery identity could not be read back", err)
 	case connect.CodeUnavailable:
-		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "Scenario-to-Cloud is unavailable"})
+		return newStagingRecoveryFault("dependency_unavailable", "Scenario-to-Cloud is unavailable", err)
 	default:
-		writeJSON(w, http.StatusBadGateway, map[string]any{"error": "Scenario-to-Cloud recovery request was refused", "reason": err.Error()})
+		return newStagingRecoveryFault("upstream_failed", "Scenario-to-Cloud recovery request was refused", err)
 	}
 }
 
-func (f *deploymentStagingFacade) handleOperations(w http.ResponseWriter, r *http.Request) {
-	client, err := f.dmClient(r)
+func (f *deploymentStagingFacade) listOperations(ctx context.Context, headers http.Header) ([]stagingOperationView, error) {
+	client, err := f.dmClientFor(ctx, headers)
 	if err != nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "Deployment Manager is unavailable"})
-		return
+		return nil, connect.NewError(connect.CodeUnavailable, err)
 	}
-	list, err := client.List(r.Context(), connect.NewRequest(&releasesv1.ListReleasesRequest{ProfileId: "web-console/staging", Limit: 20}))
+	list, err := client.List(ctx, connect.NewRequest(&releasesv1.ListReleasesRequest{ProfileId: "web-console/staging", Limit: 20}))
 	if err != nil {
-		writeDeploymentError(w, err)
-		return
+		return nil, err
 	}
 	operations := make([]stagingOperationView, 0, len(list.Msg.GetReleases()))
 	for _, release := range list.Msg.GetReleases() {
@@ -915,53 +880,82 @@ func (f *deploymentStagingFacade) handleOperations(w http.ResponseWriter, r *htt
 			continue
 		}
 		operationID := "release-op-" + release.GetReleaseId()
-		response, getErr := client.GetOperation(r.Context(), connect.NewRequest(&releasesv1.GetReleaseOperationRequest{OperationId: operationID}))
+		response, getErr := client.GetOperation(ctx, connect.NewRequest(&releasesv1.GetReleaseOperationRequest{OperationId: operationID}))
 		if getErr != nil {
-			writeDeploymentError(w, getErr)
-			return
+			return nil, getErr
 		}
 		op := response.Msg.GetOperation()
-		if op == nil || op.GetProfileId() != "web-console/staging" || op.GetOperationId() != operationID || op.GetReleaseId() != release.GetReleaseId() {
+		if !isStagingOperation(op, operationID) {
 			continue
 		}
 		operations = append(operations, stagingOperationFromProto(op))
 	}
+	return operations, nil
+}
+
+func (f *deploymentStagingFacade) handleOperations(w http.ResponseWriter, r *http.Request) {
+	operations, err := f.listOperations(r.Context(), r.Header)
+	if err != nil {
+		writeDeploymentError(w, r, "deployment.staging.operations", err)
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"operations": operations})
+}
+
+func (f *deploymentStagingFacade) getOperation(ctx context.Context, headers http.Header, id string) (stagingOperationView, error) {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return stagingOperationView{}, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("operation_id is required"))
+	}
+	client, err := f.dmClientFor(ctx, headers)
+	if err != nil {
+		return stagingOperationView{}, connect.NewError(connect.CodeUnavailable, err)
+	}
+	response, err := client.GetOperation(ctx, connect.NewRequest(&releasesv1.GetReleaseOperationRequest{OperationId: id}))
+	if err != nil {
+		return stagingOperationView{}, err
+	}
+	op := response.Msg.GetOperation()
+	if !isStagingOperation(op, id) {
+		return stagingOperationView{}, connect.NewError(connect.CodeNotFound, fmt.Errorf("deployment operation not found"))
+	}
+	return stagingOperationFromProto(op), nil
 }
 
 func (f *deploymentStagingFacade) handleOperation(w http.ResponseWriter, r *http.Request) {
 	id := strings.TrimSpace(mux.Vars(r)["operation_id"])
 	if id == "" {
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "operation_id is required"})
+		writeRequestCatalogError(w, r, "deployment.staging.operation", "invalid_argument", "operation_id is required")
 		return
 	}
-	client, err := f.dmClient(r)
+	op, err := f.getOperation(r.Context(), r.Header, id)
 	if err != nil {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "Deployment Manager is unavailable"})
+		writeDeploymentError(w, r, "deployment.staging.operation", err)
 		return
 	}
-	response, err := client.GetOperation(r.Context(), connect.NewRequest(&releasesv1.GetReleaseOperationRequest{OperationId: id}))
-	if err != nil {
-		writeDeploymentError(w, err)
-		return
-	}
-	op := response.Msg.GetOperation()
-	if op == nil || op.GetProfileId() != "web-console/staging" || op.GetOperationId() != id || id != "release-op-"+op.GetReleaseId() {
-		writeJSON(w, http.StatusNotFound, map[string]any{"error": "deployment operation not found"})
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"operation": stagingOperationFromProto(op)})
+	writeJSON(w, http.StatusOK, map[string]any{"operation": op})
 }
 
-func writeDeploymentError(w http.ResponseWriter, err error) {
+func writeDeploymentError(w http.ResponseWriter, r *http.Request, operation string, err error) {
+	code := "upstream_failed"
+	message := "Could not read Deployment Manager status"
 	switch connect.CodeOf(err) {
 	case connect.CodeNotFound:
-		writeJSON(w, http.StatusNotFound, map[string]any{"error": "deployment operation or profile was not found"})
-	case connect.CodeUnauthenticated, connect.CodePermissionDenied:
-		writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "not authorized to read deployment status"})
+		code, message = "resource_not_found", "Deployment operation or profile was not found"
+	case connect.CodeInvalidArgument:
+		code, message = "invalid_argument", "The staging operation request is invalid"
+	case connect.CodeUnauthenticated:
+		code, message = "unauthorized", "Sign in with an authorized human account to continue"
+	case connect.CodePermissionDenied:
+		code, message = "permission_denied", "The caller is not authorized to read deployment status"
+	case connect.CodeFailedPrecondition:
+		code, message = "precondition_failed", "The staging operation is not eligible for this action"
 	case connect.CodeUnavailable:
-		writeJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "Deployment Manager is unavailable"})
-	default:
-		writeJSON(w, http.StatusBadGateway, map[string]any{"error": "could not read Deployment Manager status"})
+		code, message = "dependency_unavailable", "Deployment Manager is unavailable"
+	case connect.CodeDeadlineExceeded:
+		code, message = "dependency_timeout", "Deployment Manager did not respond before the request timed out"
+	case connect.CodeCanceled:
+		code, message = "dependency_unavailable", "Deployment Manager request was canceled"
 	}
+	writeRequestCatalogFailure(w, r, operation, code, message, err)
 }

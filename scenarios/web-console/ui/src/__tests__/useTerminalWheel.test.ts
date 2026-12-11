@@ -130,18 +130,15 @@ describe("terminal wheel ownership", () => {
     expect(scrollBy).not.toHaveBeenCalled();
   });
 
-  it("swallows a ctrl+wheel pinch-zoom instead of routing it as a scroll", () => {
-    // A trackpad pinch-zoom arrives as a wheel event with ctrlKey set. Routing
-    // it through the server scroll seam would make a desktop pinch enter tmux
-    // copy-mode and strand the pane — the desktop analogue of the mobile
-    // pinch-freeze. It must be swallowed: neither scrolled nor allowed to zoom
-    // the whole page.
+  it("allows ctrl+wheel page zoom without routing it into terminal scroll or input", () => {
+    // xterm must ignore the gesture, while the unprevented browser default
+    // remains available for trackpad pinch-zoom.
     const { fire, scrollBy } = render({ mouseTrackingMode: "none", onAltBuffer: true });
 
     const { result, preventDefault } = fire(-60, 0, { ctrlKey: true });
 
-    expect(result).toBe(false); // suppress the browser's page-zoom default
-    expect(preventDefault).toHaveBeenCalled();
+    expect(result).toBe(false); // suppress xterm's arrow-key/scroll path
+    expect(preventDefault).not.toHaveBeenCalled(); // preserve the browser zoom default
     expect(scrollBy).not.toHaveBeenCalled(); // never reaches the scroll seam
   });
 

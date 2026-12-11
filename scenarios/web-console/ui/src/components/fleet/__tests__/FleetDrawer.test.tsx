@@ -3,6 +3,9 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { setLocale } from "../../../i18n";
 import type { JoinRequest, Machine } from "../../../api/machines";
+import type { SessionInfo } from "../../../api/sessions";
+import { useSessionActivityStore } from "../../../stores/useSessionActivityStore";
+import { useWorkspaceStore } from "../../../stores/useWorkspaceStore";
 
 const fleetMock = vi.hoisted(() => ({
   data: { machines: [] as Machine[], joinRequests: [] as JoinRequest[], presets: [], controlPlane: { reachable: false, endpoint: "", consoleUrl: "" } },
@@ -22,11 +25,50 @@ vi.mock("../../../hooks/useDevices", () => ({
 vi.mock("../../../features/desktop/DesktopMachineTab", () => ({
   DesktopMachineTab: ({ nodeId }: { nodeId?: string }) => <div data-testid="desktop-owner" data-node={nodeId} />,
 }));
+vi.mock("../../../api/machines", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../api/machines")>()),
+  getConfiguration: vi.fn().mockResolvedValue({ targetId: "", questions: [], readiness: null, detail: null }),
+}));
 
 import FleetDrawer from "../FleetDrawer";
 
 describe("FleetDrawer", () => {
-  beforeEach(async () => { await setLocale("en"); });
+  beforeEach(async () => {
+    await setLocale("en");
+    fleetMock.data = { machines: [], joinRequests: [], presets: [], controlPlane: { reachable: false, endpoint: "", consoleUrl: "" } };
+    useSessionActivityStore.setState({ activities: {} });
+    useWorkspaceStore.setState({ panes: [] });
+  });
+
+  it("rolls live attention up under the matching machine in Fleet", () => {
+    const machine: Machine = {
+      target: { id: "bridge-node:studio", node_id: "studio", kind: "bridge-node", label: "Studio PC", available: true },
+      grant: { summary: "Read terminal", effects: ["read"], appCount: 1, coversAllApps: false, scopes: [], preset: "read" },
+      heartbeatAgeSeconds: 2, manageable: true, drift: [],
+    };
+    fleetMock.data = { ...fleetMock.data, machines: [machine] };
+    useSessionActivityStore.setState({ activities: {
+      waiting: { state: "waiting", source: "hook", confidence: 0.9, since: "2026-12-08T12:00:00Z", harness: "test" },
+      other: { state: "working", source: "hook", confidence: 0.9, since: "2026-12-08T12:00:00Z", harness: "test" },
+    } });
+    useWorkspaceStore.setState({ panes: [{
+      sessionId: "waiting", name: "Waiting", headerColor: "", themeId: "", fontSize: 14,
+      groupId: null, supportsMessagesView: true, manuallyUnread: true,
+    }] });
+    const session = (id: string, targetId: string): SessionInfo => ({
+      id, shell: "bash", created_at: "", cols: 80, rows: 24, backend: "standard",
+      survives_restart: false, policy: { mode: "never" }, origin: "ui", owner: "",
+      display_label: "", target: { id: targetId, kind: "bridge-node", label: targetId, available: true },
+    });
+    const sessions = [session("waiting", "bridge-node:studio"), session("other", "bridge-node:elsewhere")];
+
+    render(<FleetDrawer open onClose={vi.fn()} initialDesktopMachineId="bridge-node:studio" sessions={sessions} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Activity" }));
+
+    expect(screen.getByTestId("machine-session-attention")).toHaveTextContent("Agent sessions on this machine");
+    expect(screen.getByTestId("session-attention-rollup")).toHaveTextContent("!1");
+    expect(screen.getByTestId("session-attention-rollup")).not.toHaveTextContent("↻1");
+  });
 
   it("renders machine and screen populations on separate labelled rails", () => {
     render(<FleetDrawer open onClose={vi.fn()} />);

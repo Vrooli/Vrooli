@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ComponentType } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronLeft, Search } from "lucide-react";
-import { useMediaQuery } from "../hooks/useMediaQuery";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { useWorkspaceStore } from "../stores/useWorkspaceStore";
 import type { SessionInfo } from "../api/sessions";
 import { cn } from "../lib/classnames";
@@ -31,6 +31,7 @@ import type { InstallOutcome } from "../api/capabilities";
 import type { Machine } from "../api/machines";
 import {
   DEFAULT_SETTINGS_TAB,
+  SETTINGS_TAB_GROUPS,
   SETTINGS_TAB_IDS,
   useSettingsTabs,
   type SettingsTabId,
@@ -135,6 +136,17 @@ export default function SettingsModal({
   const [settingsQuery, setSettingsQuery] = useState("");
   const categoryNavigation = useRef(false);
   const settingsTabs = useSettingsTabs();
+  const settingsGroups = useMemo(
+    () => SETTINGS_TAB_GROUPS.map((group) => ({
+      ...group,
+      label: t(group.labelKey),
+      tabs: group.tabIds.flatMap((id) => {
+        const tab = settingsTabs.find((candidate) => candidate.id === id);
+        return tab ? [tab] : [];
+      }),
+    })),
+    [settingsTabs, t],
+  );
 
   const filteredTabs = useMemo(() => {
     const needle = settingsQuery.trim().toLowerCase();
@@ -143,6 +155,12 @@ export default function SettingsModal({
       `${tab.label} ${tab.shortLabel} ${tab.description} ${tab.keywords} ${tab.id}`.toLowerCase().includes(needle)
     ));
   }, [settingsQuery, settingsTabs]);
+  const filteredGroups = useMemo(() => {
+    const visibleIds = new Set(filteredTabs.map((tab) => tab.id));
+    return settingsGroups
+      .map((group) => ({ ...group, tabs: group.tabs.filter((tab) => visibleIds.has(tab.id)) }))
+      .filter((group) => group.tabs.length > 0);
+  }, [filteredTabs, settingsGroups]);
 
   const chooseTab = (tab: SettingsTabId) => {
     storeLocation(tab);
@@ -257,12 +275,19 @@ export default function SettingsModal({
                 />
               ) : (
                 <SettingsList variant="flush" data-testid="settings-categories">
-                  <SettingsList.Group>
-                    {filteredTabs.map((tab) => {
-                      const Icon = tab.icon;
-                      return <SettingsList.Row key={tab.id} testId={settingsTabTestId(tab.id)} label={tab.label} hint={tab.description} leading={<Icon aria-hidden="true" />} onSelect={() => { categoryNavigation.current = true; chooseTab(tab.id); }} />;
-                    })}
-                  </SettingsList.Group>
+                  {filteredGroups.map((group) => (
+                    <div key={group.id} data-testid={`settings-group-${group.id}`}>
+                    <SettingsList.Group
+                      label={<h3 className="m-0 text-xs font-semibold uppercase tracking-wider text-wc-text-faint">{group.label}</h3>}
+                      className="settings-category-group"
+                    >
+                        {group.tabs.map((tab) => {
+                          const Icon = tab.icon;
+                          return <SettingsList.Row key={tab.id} testId={settingsTabTestId(tab.id)} label={tab.label} hint={tab.description} leading={<Icon aria-hidden="true" />} onSelect={() => { categoryNavigation.current = true; chooseTab(tab.id); }} />;
+                        })}
+                      </SettingsList.Group>
+                    </div>
+                  ))}
                 </SettingsList>
               )}
             </>
@@ -306,29 +331,34 @@ export default function SettingsModal({
               </div>
             ) : (
               <nav className="space-y-1" role="tablist" aria-label={t(strings.settings.sidebarAria)}>
-                {filteredTabs.map((tab) => {
-                  const isActive = tab.id === activeTab;
-                  const Icon = tab.icon;
-                  return (
-                    <button
-                      key={tab.id}
-                      data-testid={settingsTabTestId(tab.id)}
-                      type="button"
-                      role="tab"
-                      aria-selected={isActive}
-                      className={cn(
-                        "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-start transition-colors",
-                        isActive
-                          ? "bg-wc-surface-input text-wc-text-primary shadow-sm"
-                          : "text-wc-text-muted hover:bg-wc-surface-input/60 hover:text-wc-text-secondary",
-                      )}
-                      onClick={() => { chooseTab(tab.id); }}
-                    >
-                      <Icon className={cn("mt-0.5 h-4 w-4 shrink-0", isActive && "text-wc-accent")} />
-                      <span className="min-w-0 text-sm font-medium">{tab.label}</span>
-                    </button>
-                  );
-                })}
+                {filteredGroups.map((group) => (
+                  <div key={group.id} role="group" aria-label={group.label} data-testid={`settings-group-${group.id}`}>
+                    <h3 className="mb-1 mt-3 px-3 text-xs font-semibold uppercase tracking-wider text-wc-text-faint first:mt-0">{group.label}</h3>
+                    {group.tabs.map((tab) => {
+                      const isActive = tab.id === activeTab;
+                      const Icon = tab.icon;
+                      return (
+                        <button
+                          key={tab.id}
+                          data-testid={settingsTabTestId(tab.id)}
+                          type="button"
+                          role="tab"
+                          aria-selected={isActive}
+                          className={cn(
+                            "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-start transition-colors",
+                            isActive
+                              ? "bg-wc-surface-input text-wc-text-primary shadow-sm"
+                              : "text-wc-text-muted hover:bg-wc-surface-input/60 hover:text-wc-text-secondary",
+                          )}
+                          onClick={() => { chooseTab(tab.id); }}
+                        >
+                          <Icon className={cn("mt-0.5 h-4 w-4 shrink-0", isActive && "text-wc-accent")} />
+                          <span className="min-w-0 text-sm font-medium">{tab.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ))}
               </nav>
             )}
           </aside>

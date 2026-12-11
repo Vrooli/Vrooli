@@ -29,7 +29,7 @@ var hubHeartbeatInterval = 15 * time.Second
 func (s *Server) handleEventStream(w http.ResponseWriter, r *http.Request) {
 	flusher, ok := w.(http.Flusher)
 	if !ok {
-		http.Error(w, "streaming unsupported", http.StatusInternalServerError)
+		writeRequestCatalogError(w, r, "events.stream", "internal_error", "The event stream is unavailable")
 		return
 	}
 
@@ -63,7 +63,9 @@ func (s *Server) handleEventStream(w http.ResponseWriter, r *http.Request) {
 			sessions = []string{""}
 		}
 		for _, sid := range sessions {
-			if !writeOutOfSyncFrame(w, sid) {
+			written, err := writeOutOfSyncFrame(w, sid)
+			logEventStreamWriteFailure(r, err)
+			if !written {
 				return
 			}
 		}
@@ -71,7 +73,9 @@ func (s *Server) handleEventStream(w http.ResponseWriter, r *http.Request) {
 	}
 
 	for _, env := range replay {
-		if !writeEnvelopeFrame(w, env) {
+		written, err := writeEnvelopeFrame(w, env)
+		logEventStreamWriteFailure(r, err)
+		if !written {
 			return
 		}
 	}
@@ -90,17 +94,22 @@ func (s *Server) handleEventStream(w http.ResponseWriter, r *http.Request) {
 		case <-sub.stop:
 			return
 		case env := <-sub.events:
-			if !writeEnvelopeFrame(w, env) {
+			written, err := writeEnvelopeFrame(w, env)
+			logEventStreamWriteFailure(r, err)
+			if !written {
 				return
 			}
 			flusher.Flush()
 		case sid := <-sub.resync:
-			if !writeOutOfSyncFrame(w, sid) {
+			written, err := writeOutOfSyncFrame(w, sid)
+			logEventStreamWriteFailure(r, err)
+			if !written {
 				return
 			}
 			flusher.Flush()
 		case <-heartbeat.C:
 			if _, err := w.Write([]byte(":hb\n\n")); err != nil {
+				logEventStreamWriteFailure(r, err)
 				return
 			}
 			flusher.Flush()
@@ -126,14 +135,12 @@ func parseLastEventID(r *http.Request) int64 {
 	return id
 }
 
-// writeEnvelopeFrame writes one SSE frame (id/event/data) for env. Returns
-// false on write error so the caller can tear down the stream.
-func writeEnvelopeFrame(w http.ResponseWriter, env HubEnvelope) bool {
+// writeEnvelopeFrame writes one SSE frame (id/event/data) for env. Marshal
+// failures are logged and skipped; write failures tear down the stream.
+func writeEnvelopeFrame(w http.ResponseWriter, env HubEnvelope) (bool, error) {
 	data, err := json.Marshal(env)
 	if err != nil {
-		// A marshal failure is a programmer error, not a client one; skip the
-		// frame rather than killing the stream.
-		return true
+		return true, err
 	}
 	var b strings.Builder
 	b.WriteString("id:")
@@ -143,14 +150,14 @@ func writeEnvelopeFrame(w http.ResponseWriter, env HubEnvelope) bool {
 	b.WriteString("\ndata:")
 	b.Write(data)
 	b.WriteString("\n\n")
-	_, werr := w.Write([]byte(b.String()))
-	return werr == nil
+	_, err = w.Write([]byte(b.String()))
+	return err == nil, err
 }
 
 // writeOutOfSyncFrame writes a conversation_out_of_sync frame for sessionID
 // (empty session id means "refetch all"). The id is 0 so it never advances the
 // client's Last-Event-ID cursor — it's an advisory nudge, not a stream entry.
-func writeOutOfSyncFrame(w http.ResponseWriter, sessionID string) bool {
+func writeOutOfSyncFrame(w http.ResponseWriter, sessionID string) (bool, error) {
 	env := HubEnvelope{
 		SessionID: sessionID,
 		Kind:      HubKindConversationOutOfSync,
@@ -158,9 +165,15 @@ func writeOutOfSyncFrame(w http.ResponseWriter, sessionID string) bool {
 	}
 	data, err := json.Marshal(env)
 	if err != nil {
-		return true
+		return true, err
 	}
 	frame := "id:0\nevent:" + HubKindConversationOutOfSync + "\ndata:" + string(data) + "\n\n"
-	_, werr := w.Write([]byte(frame))
-	return werr == nil
+	_, err = w.Write([]byte(frame))
+	return err == nil, err
+}
+
+func logEventStreamWriteFailure(r *http.Request, err error) {
+	if err != nil && r.Context().Err() == nil {
+		logRequestCatalogFailure(r, "events.stream", "internal_error", http.StatusOK, false, err)
+	}
 }

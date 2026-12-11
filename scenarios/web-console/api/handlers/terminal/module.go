@@ -16,11 +16,14 @@ import (
 	"log"
 	"net/http"
 
+	"connectrpc.com/connect"
+
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/connectx"
 
 	terminalconnect "github.com/vrooli/vrooli/packages/proto/gen/go/web-console/v1/terminal/terminal_v1connect"
 
+	"web-console/internal/errorcontract"
 	"web-console/internal/module"
 )
 
@@ -42,7 +45,7 @@ func Module(svc Service, legacy LegacyDeps, logger *log.Logger) module.Module {
 	connectPath, connectHandler := terminalconnect.NewTerminalServiceHandler(NewConnectHandler(Deps{
 		Service: svc,
 		Logger:  logger,
-	}))
+	}), connect.WithInterceptors(errorcontract.ConnectFailureInterceptor(logger)))
 	return module.Module{
 		Name: "terminal",
 		Mount: func(r *mux.Router) {

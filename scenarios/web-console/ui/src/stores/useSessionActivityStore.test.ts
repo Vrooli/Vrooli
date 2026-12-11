@@ -54,6 +54,13 @@ describe("useSessionActivityStore", () => {
     expect(activities.s3).toBeUndefined();
   });
 
+  it("retains a known push when a later list snapshot has no comparable timestamp", () => {
+    const { apply, hydrate } = useSessionActivityStore.getState();
+    apply("s1", activity({ state: "waiting", since: "2026-09-11T08:00:10Z" }));
+    hydrate([{ id: "s1", activity: activity({ state: "idle", since: "" }) }]);
+    expect(useSessionActivityStore.getState().activities.s1?.state).toBe("waiting");
+  });
+
   it("[REQ:P0-017e] forgets a session", () => {
     const { apply, forget } = useSessionActivityStore.getState();
     apply("s1", activity());

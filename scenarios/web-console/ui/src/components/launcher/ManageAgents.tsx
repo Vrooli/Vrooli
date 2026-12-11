@@ -17,6 +17,7 @@ import { useTranslation } from "react-i18next";
 import type { TerminalTarget } from "../../api/targets";
 import { strings } from "../../consts/strings";
 import { cn } from "../../lib/classnames";
+import ErrorBanner from "../ErrorBanner";
 import { formatAge } from "../../lib/localeFormat";
 import { slugify } from "../../lib/slugify";
 import AgentMark, { ReorderGrip } from "./AgentMark";
@@ -42,8 +43,6 @@ export interface ManageAgentsProps {
   /** Every catalogued agent on this machine, in the operator's order. */
   cards: readonly AgentCard[];
   preferences: AgentPreferencesController | null;
-  preferencesFailed: boolean;
-  onRetryPreferences?: () => void;
   onOrder: (agentIds: string[]) => void;
   onVisibility: (agentId: string, hidden: boolean) => void;
   updates: AgentUpdatesController;
@@ -56,7 +55,7 @@ export interface ManageAgentsProps {
 }
 
 export function ManageAgents(props: ManageAgentsProps) {
-  const { page, onPage, returnFocusRef, target, cards, preferences, preferencesFailed, onRetryPreferences, onOrder, onVisibility, updates, usages, usageLoading, declaredWindows, installs, canInstall, onEditShortcuts } = props;
+  const { page, onPage, returnFocusRef, target, cards, preferences, onOrder, onVisibility, updates, usages, usageLoading, declaredWindows, installs, canInstall, onEditShortcuts } = props;
   const { t, i18n } = useTranslation();
   const prefs = preferences?.preferences ?? null;
   const orderMode: AgentOrderMode = prefs?.orderMode ?? "custom";
@@ -110,10 +109,12 @@ export function ManageAgents(props: ManageAgentsProps) {
             )}
           </div>
           {busy && <p role="status" className="sr-only">{t(strings.launcher.preferencesLoading)}</p>}
-          {preferencesFailed && (
-            <div role="alert" className="rounded-lg border border-wc-error-text/30 p-3 text-sm text-wc-error-text">
-              {t(strings.launcher.preferencesError)}
-              {onRetryPreferences && <button type="button" className={cn("ms-2 min-h-11 font-semibold underline", FOCUS_RING)} onClick={onRetryPreferences}>{t(strings.launcher.installRetry)}</button>}
+          {preferences?.error && (
+            <div className="space-y-2">
+              <ErrorBanner error={preferences.error} />
+              <button type="button" className={cn("min-h-11 font-semibold underline", FOCUS_RING)} onClick={() => { void preferences.reload(); }}>
+                {t(strings.launcher.installRetry)}
+              </button>
             </div>
           )}
           <Card className="overflow-hidden">

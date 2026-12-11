@@ -136,7 +136,10 @@ export function deriveChromePalette(seedHex: string): ChromePalette {
   const primary = textTone(base, seed, 4.5, polarity, lightSeed ? 0.16 : 0.9);
   const secondary = textTone(base, seed, 4.5, polarity, lightSeed ? 0.22 : 0.82);
   const muted = textTone(raised, seed, 3, polarity, lightSeed ? 0.34 : 0.68);
-  const faint = textTone(input, seed, 3, polarity, lightSeed ? 0.42 : 0.58);
+  const faintPolarity = readableTextPair(input).r < 128 ? "dark" : "light";
+  // Small metadata remains normal text for WCAG contrast purposes. Its lower
+  // hierarchy comes from role sizing and weight, not a 3:1 colour exception.
+  const faint = textTone(input, seed, 4.5, faintPolarity, faintPolarity === "dark" ? 0.42 : 0.58);
   const accent = accentTone(raised, polarity);
   const accentActive = lightSeed
     ? oklchToRgb({ l: 0.76, c: 0.09, h: CYAN_HUE })

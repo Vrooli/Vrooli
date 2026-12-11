@@ -15,11 +15,14 @@ package settings
 import (
 	"log"
 
+	"connectrpc.com/connect"
+
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/connectx"
 
 	settingsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/web-console/v1/settings/settings_v1connect"
 
+	"web-console/internal/errorcontract"
 	"web-console/internal/module"
 )
 
@@ -63,7 +66,7 @@ func Module(svc Service, logger *log.Logger) module.Module {
 	connectPath, connectHandler := settingsconnect.NewSettingsServiceHandler(NewConnectHandler(Deps{
 		Service: svc,
 		Logger:  logger,
-	}))
+	}), connect.WithInterceptors(errorcontract.ConnectFailureInterceptor(logger)))
 	return module.Module{
 		Name: "settings",
 		Mount: func(r *mux.Router) {

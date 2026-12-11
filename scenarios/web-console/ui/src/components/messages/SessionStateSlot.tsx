@@ -5,7 +5,7 @@ import { Button } from "@vrooli/react-component-library/Button/2";
 import { strings } from "../../consts/strings";
 import { cn } from "../../lib/classnames";
 import type { ActivitySource } from "../../api/sessionActivity";
-import type { StateSlot } from "./resolveStateSlot";
+import { inlineAnswerPrompt, type StateSlot } from "./resolveStateSlot";
 
 // DOC: docs/internal/MESSAGES-VIEW-PROJECTION-UX.md#the-state-slot
 
@@ -59,7 +59,7 @@ interface SessionStateSlotProps {
   /** Switches the pane to its terminal. Absent when there is no terminal to go to. */
   onOpenTerminal?: () => void;
   /** Answers the answerable prompt with an option key, or dismisses it with null; rejects with the reason it could not. */
-  onAnswer?: (optionKey: string | null) => Promise<void>;
+  onAnswer?: (optionKey: string | null) => Promise<void | "unconfirmed">;
   /**
    * The working state has two compositions: the transcript card (legacy) and
    * the pane-level instrument strip above the composer. The pane renders the
@@ -79,9 +79,11 @@ export function SessionStateSlot({ slot, onOpenTerminal, onAnswer, variant = "ca
   // Computed keys (speaker, source, duration units) all name string entries.
   const say = t as unknown as Say;
   const now = useSecondTick(slot !== null);
-  // The prompt (by hash) an answer is in flight or done for, and why the last
-  // one failed; a new prompt has a new hash, which clears both.
-  const [answered, setAnswered] = useState<{ hash: string; error: string | null } | null>(null);
+  // The request (by hash) an answer is in flight or done for, and why the last
+  // one failed; a new request has a new hash, which clears both.
+  const [answered, setAnswered] = useState<(
+    { hash: string; status: "sending" | "sent" | "unconfirmed" } | { hash: string; status: "failed"; error: string }
+  ) | null>(null);
   if (!slot) return null;
   const labels = strings.messagesPane.stateSlot;
   const frame = "mx-3 mb-3 mt-1 [overflow-anchor:none]";
@@ -109,14 +111,18 @@ export function SessionStateSlot({ slot, onOpenTerminal, onAnswer, variant = "ca
 
   const promptHash = "prompt" in slot ? slot.prompt.hash ?? "" : "";
   const settled = answered?.hash === promptHash ? answered : null;
-  const busy = settled !== null && settled.error === null;
-  const answerError = settled?.error ?? null;
+  const busy = settled !== null && settled.status !== "failed";
+  const answerError = settled?.status === "failed" ? settled.error : null;
   const answer = (optionKey: string | null) => {
-    if (!onAnswer) return;
-    setAnswered({ hash: promptHash, error: null });
-    onAnswer(optionKey).catch((error: unknown) => {
-      setAnswered({ hash: promptHash, error: error instanceof Error ? error.message : String(error) });
-    });
+    if (!onAnswer || busy) return;
+    const sending = { hash: promptHash, status: "sending" } as const;
+    setAnswered(sending);
+    void onAnswer(optionKey).then(
+      outcome => setAnswered(current => current === sending ? { hash: promptHash, status: outcome ?? "sent" } : current),
+      (error: unknown) => setAnswered(current => current === sending
+        ? { hash: promptHash, status: "failed", error: error instanceof Error ? error.message : String(error) }
+        : current),
+    );
   };
 
   const speaker = t((SPEAKER_BY_HARNESS[slot.harness] ?? strings.messagesPane.speaker.agent) as never);
@@ -124,6 +130,7 @@ export function SessionStateSlot({ slot, onOpenTerminal, onAnswer, variant = "ca
     ago: formatDuration(secondsSince(slot.since, now) ?? 0, say),
     source: t(SOURCE_LABEL[slot.source] as never),
   });
+  const canAnswer = Boolean(onAnswer && inlineAnswerPrompt(slot)?.hash);
   const terminalLabel = slot.kind === "waiting-rendered" ? labels.answerInTerminal : labels.openTerminal;
 
   return (
@@ -139,16 +146,16 @@ export function SessionStateSlot({ slot, onOpenTerminal, onAnswer, variant = "ca
         <>
           <p className="text-xs font-medium text-wc-text-secondary">{slot.kind === "interruption" ? t(labels.interruption, { speaker }) : t(labels.asking, { speaker })}</p>
           <p className="mt-1 whitespace-pre-wrap break-words text-sm text-wc-text-primary">{slot.prompt.text}</p>
-          {slot.kind === "interruption" && <p className="mt-1 text-xs text-wc-text-secondary">{t(labels.interruptionHint)}</p>}
+          {slot.kind === "interruption" && !canAnswer && <p className="mt-1 text-xs text-wc-text-secondary">{t(labels.interruptionHint)}</p>}
           {slot.prompt.options.length > 0 && (
             <div role="group" aria-label={t(labels.options)} className="mt-2 flex flex-wrap gap-1.5">
-              {slot.prompt.options.map((option) => (slot.kind === "waiting-answerable" || slot.kind === "interruption" ? (
+              {slot.prompt.options.map((option) => (canAnswer ? (
                 <Button
                   key={option.key}
                   type="button"
                   size="sm"
                   variant={option.selected ? "secondary" : "ghost"}
-                  disabled={busy || !onAnswer}
+                  disabled={busy}
                   onClick={() => { answer(option.key); }}
                   data-testid={`state-slot-option-${option.key}`}
                   className="min-h-11 md:min-h-8"
@@ -172,12 +179,12 @@ export function SessionStateSlot({ slot, onOpenTerminal, onAnswer, variant = "ca
               )))}
             </div>
           )}
-          {slot.kind === "waiting-answerable" && slot.prompt.cancellable && (
+          {canAnswer && slot.kind === "waiting-answerable" && slot.prompt.cancellable && (
             <Button
               type="button"
               size="sm"
               variant="ghost"
-              disabled={busy || !onAnswer}
+              disabled={busy}
               onClick={() => { answer(null); }}
               data-testid="state-slot-cancel"
               className="mt-1.5 min-h-11 md:min-h-8"
@@ -185,8 +192,13 @@ export function SessionStateSlot({ slot, onOpenTerminal, onAnswer, variant = "ca
               {t(labels.cancel)}
             </Button>
           )}
+          <span role="status" className={busy ? "mt-2 block text-sm text-wc-text-secondary" : "sr-only"}>
+            {settled?.status === "sending" ? t(labels.answerSending)
+              : settled?.status === "sent" ? t(labels.answerSent)
+              : settled?.status === "unconfirmed" ? t(labels.answerUnconfirmed) : ""}
+          </span>
           {answerError && (
-            <p data-testid="state-slot-answer-error" role="alert" className="mt-1.5 text-xs text-red-400">
+            <p data-testid="state-slot-answer-error" role="alert" className="mt-1.5 text-xs text-wc-error-detail">
               {t(labels.answerFailed, { reason: answerError })}
             </p>
           )}

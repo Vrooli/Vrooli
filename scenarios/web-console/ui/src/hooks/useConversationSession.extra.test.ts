@@ -2,7 +2,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../api/conversation";
 import type { ConversationEvent } from "../api/conversation";
-import { useConversationStore } from "../stores/useConversationStore";
+import { getFirstUnreadReply, getSessionUnreadCount, useConversationStore } from "../stores/useConversationStore";
 import { loadConversationPageContaining, loadOlderConversationPage, refreshConversationSession, useConversationSession } from "./useConversationSession";
 
 const event: ConversationEvent = { id: "e1", sessionId: "s", source: "agent", role: "assistant", text: "hello", speechParagraphs: ["hello"], summarized: false, createdAt: "now", deliveryState: "received", ttsState: "idle", consumptionState: "new", sequence: 1 };
@@ -30,6 +30,34 @@ describe("conversation session orchestration", () => {
     act(() => { result.current.appendConversationEvent({ ...event, id: "e2", sequence: 2 } as never); });
     await act(async () => { await result.current.persistCursor({ lastSeenSequence: 2 }); });
     expect(update).toHaveBeenCalledWith("s", { lastSeenSequence: 2 });
+  });
+
+  it("shares duplicate target requests and discards a superseded page", async () => {
+    let completeFirst!: (value: api.ConversationSessionResponse) => void;
+    const newer = { ...page, events: [{ ...event, id: "e2", sequence: 2 }], hasMore: false };
+    const get = vi.spyOn(api, "getConversationSession")
+      .mockImplementationOnce(() => new Promise(resolve => { completeFirst = resolve; }))
+      .mockResolvedValue(newer as api.ConversationSessionResponse);
+    const first = loadConversationPageContaining("s", 1);
+    expect(loadConversationPageContaining("s", 1)).toBe(first);
+    const current = loadConversationPageContaining("s", 2);
+    await expect(current).resolves.toBe(true);
+    completeFirst(page as api.ConversationSessionResponse);
+    await expect(first).resolves.toBe(false);
+    expect(get).toHaveBeenCalledTimes(3);
+    expect(useConversationStore.getState().sessions.s?.events.map(row => row.id)).toEqual(["e2"]);
+  });
+
+  it.each([0, 1])("uses an off-window probe's unread summary only for the same read cursor (page cursor %s)", async (pageSeen) => {
+    const seen = { lastSeenSequence: 0, lastListenedSequence: 0 };
+    vi.spyOn(api, "getConversationSession")
+      .mockResolvedValueOnce({ ...page, cursor: seen,
+        unreadReplies: { count: 3, firstSequence: 1, firstEventId: "e1", throughSequence: 3 } } as api.ConversationSessionResponse)
+      .mockResolvedValueOnce({ ...page, cursor: { ...seen, lastSeenSequence: pageSeen } } as api.ConversationSessionResponse);
+    await expect(loadConversationPageContaining("s", 1)).resolves.toBe(true);
+    const state = useConversationStore.getState();
+    expect(getSessionUnreadCount(state, "s")).toBe(pageSeen === 0 ? 3 : 0);
+    expect(getFirstUnreadReply(state.sessions.s)).toEqual(pageSeen === 0 ? { id: "e1", sequence: 1 } : undefined);
   });
 
   it("reports a typed failure on failed fetches instead of an empty session", async () => {

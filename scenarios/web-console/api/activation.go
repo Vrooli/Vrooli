@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 
 	"web-console/internal/dbx"
@@ -47,12 +46,12 @@ func (s *Server) activationStatusHandler(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if s == nil || s.db == nil {
-		http.Error(w, "activation status unavailable", http.StatusServiceUnavailable)
+		writeRequestCatalogError(w, r, "activation.status", "dependency_unavailable", "Activation status is unavailable")
 		return
 	}
 	rows, err := s.db.Primary().QueryContext(r.Context(), `SELECT event_type FROM web_console_activation_events WHERE profile_key = ?`, activationProfileKey)
 	if err != nil {
-		http.Error(w, "activation status unavailable", http.StatusServiceUnavailable)
+		writeRequestCatalogFailure(w, r, "activation.status", "dependency_unavailable", "Activation status is unavailable", err)
 		return
 	}
 	defer rows.Close()
@@ -60,7 +59,7 @@ func (s *Server) activationStatusHandler(w http.ResponseWriter, r *http.Request)
 	for rows.Next() {
 		var eventType string
 		if err := rows.Scan(&eventType); err != nil {
-			http.Error(w, "activation status unavailable", http.StatusServiceUnavailable)
+			writeRequestCatalogFailure(w, r, "activation.status", "internal_error", "Activation status could not be read", err)
 			return
 		}
 		switch eventType {
@@ -71,9 +70,8 @@ func (s *Server) activationStatusHandler(w http.ResponseWriter, r *http.Request)
 		}
 	}
 	if err := rows.Err(); err != nil {
-		http.Error(w, "activation status unavailable", http.StatusServiceUnavailable)
+		writeRequestCatalogFailure(w, r, "activation.status", "dependency_unavailable", "Activation status is unavailable", err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(status)
+	writeJSON(w, http.StatusOK, status)
 }

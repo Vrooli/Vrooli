@@ -1,10 +1,11 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { strings } from "../../consts/strings";
 import { RemoteSurfaceViewport } from "./RemoteSurfaceViewport";
 
 const size = { width: 1920, height: 1080 };
 const viewport = () => screen.getByTestId("remote-desktop-screen");
-const zoom = () => screen.getByLabelText("Desktop zoom level");
+const zoom = () => screen.getByLabelText(strings.desktopViewport.zoomLevel);
 const pointer = (type: "pointerDown" | "pointerMove" | "pointerUp" | "pointerCancel", surface: HTMLElement, id: number, x: number, y: number, pointerType = "touch") => {
   fireEvent[type](surface, { pointerId: id, pointerType, clientX: x, clientY: y, button: 0 });
 };
@@ -71,12 +72,12 @@ describe("RemoteSurfaceViewport", () => {
     expect(input.mock.lastCall?.[0]).toMatchObject({ x: 880, y: 505 });
 
     input.mockClear();
-    fireEvent.click(screen.getByRole("button", { name: "Pan desktop view" }));
+    fireEvent.click(screen.getByRole("button", { name: strings.desktopViewport.panView }));
     pointer("pointerDown", viewport(), 5, 120, 100, "mouse");
     pointer("pointerMove", viewport(), 5, 160, 100, "mouse");
     pointer("pointerUp", viewport(), 5, 160, 100, "mouse");
     expect(input).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Pan desktop view" }));
+    fireEvent.click(screen.getByRole("button", { name: strings.desktopViewport.panView }));
     pointer("pointerDown", viewport(), 5, 120, 100, "mouse");
     expect(input.mock.lastCall?.[0]).toMatchObject({ phase: "down", x: 800, y: 505 });
   });

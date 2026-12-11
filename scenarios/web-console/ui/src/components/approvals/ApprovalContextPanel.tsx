@@ -1,5 +1,11 @@
 import { useTranslation } from "react-i18next";
 import { ExternalLink } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
+import { Cluster } from "@vrooli/react-component-library/Cluster/1";
+import { Link } from "@vrooli/react-component-library/Link/1";
+import { Stack } from "@vrooli/react-component-library/Stack/1";
+import { StatusBadge } from "@vrooli/react-component-library/StatusBadge/1";
+import { Text } from "@vrooli/react-component-library/Text/1";
 import type { ApprovalDecision } from "../../api/approvals";
 import { strings } from "../../consts/strings";
 import { safeContextUrl, sourceLabel } from "./approvalsFormat";
@@ -48,54 +54,53 @@ export default function ApprovalContextPanel({
   const linkHref = safeContextUrl(contextUrl);
 
   return (
-    <section
-      data-testid="approval-context-panel"
-      data-source={decision.source}
-      className="rounded-lg border border-wc-default bg-wc-surface-raised p-4"
-    >
-      <h3 className="mb-3 text-[11px] font-bold uppercase tracking-wide text-wc-text-faint">{label}</h3>
-      <dl className="grid grid-cols-[auto,1fr] gap-x-4 gap-y-1.5 text-[13px]">
-        {rows.map((row) => (
-          <div key={row.term} className="contents">
-            <dt className="text-wc-text-faint">{row.term}</dt>
-            <dd className="break-words text-wc-text-secondary">{row.detail}</dd>
-          </div>
-        ))}
-      </dl>
-      {decision.bigPicture && (
-        <details className="mt-3 rounded-md border border-wc-default p-3">
-          <summary className="cursor-pointer text-[13px] font-semibold text-wc-text-primary">
-            {t(strings.approvals.bigPicture)}
-          </summary>
-          <ApprovalLinkedText content={decision.bigPicture} className="mt-2 whitespace-pre-wrap break-words text-[13px] text-wc-text-secondary" />
-        </details>
-      )}
-      {decision.technicalDetails && (
-        <details className="mt-3 rounded-md border border-wc-default p-3">
-          <summary className="cursor-pointer text-[13px] font-semibold text-wc-text-primary">
-            {t(strings.approvals.technicalDetails)}
-          </summary>
-          <ApprovalLinkedText content={decision.technicalDetails} className="mt-2 whitespace-pre-wrap break-words text-[13px] text-wc-text-secondary" />
-        </details>
-      )}
-      {linkHref ? (
-        <a
-          data-testid="approval-context-link"
-          href={linkHref}
-          target="_blank"
-          rel="noreferrer"
-          className="mt-3 inline-flex items-center gap-1.5 text-[13px] text-wc-accent hover:underline"
-        >
-          {t(strings.approvals.openContext, { source: sourceLabel(decision.source) })}
-          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-        </a>
-      ) : contextUrl ? (
-        // A context_url that is not a safe http(s)/root-relative link is shown as
-        // inert text so the operator still sees it, but it is never clickable.
-        <p data-testid="approval-context-link-inert" className="mt-3 break-all text-[12px] text-wc-text-faint">
-          {contextUrl}
-        </p>
-      ) : null}
-    </section>
+    <Card variant="inset" data-testid="approval-context-panel" data-source={decision.source}>
+      <CardHeader><CardTitle>{label}</CardTitle></CardHeader>
+      <CardContent>
+        <Stack gap="sm">
+          <Cluster gap="xs">
+            <StatusBadge tone="info">{sourceLabel(decision.source)}</StatusBadge>
+            {decision.kind && <StatusBadge>{decision.kind}</StatusBadge>}
+          </Cluster>
+          {rows.length > 0 && (
+            <dl>
+              {rows.map((row) => (
+                <div key={row.term}>
+                  <Text as="dt" textStyle="label" tone="muted">{row.term}</Text>
+                  <Text as="dd" textStyle="body" balance>{row.detail}</Text>
+                </div>
+              ))}
+            </dl>
+          )}
+          {decision.bigPicture && (
+            <details>
+              <summary><Text as="span" textStyle="label">{t(strings.approvals.bigPicture)}</Text></summary>
+              <ApprovalLinkedText content={decision.bigPicture} />
+            </details>
+          )}
+          {decision.technicalDetails && (
+            <details>
+              <summary><Text as="span" textStyle="label">{t(strings.approvals.technicalDetails)}</Text></summary>
+              <ApprovalLinkedText content={decision.technicalDetails} />
+            </details>
+          )}
+          {linkHref ? (
+            <Link
+              data-testid="approval-context-link"
+              href={linkHref}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {t(strings.approvals.openContext, { source: sourceLabel(decision.source) })}
+              <ExternalLink aria-hidden="true" />
+            </Link>
+          ) : contextUrl ? (
+            // A context_url that is not a safe http(s)/root-relative link is shown as
+            // inert text so the operator still sees it, but it is never clickable.
+            <Text as="p" textStyle="caption" tone="muted" data-testid="approval-context-link-inert">{contextUrl}</Text>
+          ) : null}
+        </Stack>
+      </CardContent>
+    </Card>
   );
 }

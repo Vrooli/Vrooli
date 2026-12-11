@@ -294,6 +294,150 @@ func (s *SQLStore) DeleteGroup(ctx context.Context, id string) (bool, error) {
 	return n > 0, nil
 }
 
+func (s *SQLStore) RestoreGroup(ctx context.Context, req RestoreGroupRequest) (RestoredGroup, error) {
+	if err := validateRestoreGroup(req); err != nil {
+		return RestoredGroup{}, err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return RestoredGroup{}, fmt.Errorf("begin group restore: %w", err)
+	}
+	defer tx.Rollback() //nolint:errcheck // rollback after commit is a no-op
+
+	now := FormatTime(time.Now())
+	g := req.Group
+	if g.Name == "" {
+		g.Name = "Group"
+	}
+	if g.Color == "" {
+		g.Color = "#3b82f6"
+	}
+	if g.CreatedAt == "" {
+		g.CreatedAt = now
+	}
+	g.UpdatedAt = now
+	if _, err := tx.ExecContext(ctx, `
+		INSERT INTO tab_groups (id, name, color, sort_order, is_collapsed, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT(id) DO UPDATE SET
+			name = excluded.name, color = excluded.color,
+			sort_order = excluded.sort_order, is_collapsed = excluded.is_collapsed,
+			updated_at = excluded.updated_at`,
+		g.ID, g.Name, g.Color, g.SortOrder, boolToInt(g.IsCollapsed), g.CreatedAt, g.UpdatedAt); err != nil {
+		return RestoredGroup{}, fmt.Errorf("restore group %s: %w", g.ID, err)
+	}
+
+	roles := make([]Role, 0, len(req.Roles))
+	// Release current claims before upserting the final role set. This permits
+	// atomic swaps of session IDs among the restored stable role IDs while the
+	// unique index continues to reject claims held by roles outside the set.
+	for _, role := range req.Roles {
+		if _, err := tx.ExecContext(ctx, `UPDATE workspace_roles SET session_id = NULL WHERE id = ?`, role.ID); err != nil {
+			return RestoredGroup{}, fmt.Errorf("release role session for restore %s: %w", role.ID, err)
+		}
+	}
+	for _, role := range req.Roles {
+		if role.Label == "" {
+			role.Label = DefaultRoleLabel
+		}
+		if role.CreatedAt == "" {
+			role.CreatedAt = now
+		}
+		role.UpdatedAt = now
+		row := tx.QueryRowContext(ctx, `
+			INSERT INTO workspace_roles
+				(id, group_id, label, command, working_dir, incoming_prompt,
+				 backend, target_id, session_id, sort_order, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			ON CONFLICT(id) DO UPDATE SET
+				group_id = excluded.group_id, label = excluded.label, command = excluded.command,
+				working_dir = excluded.working_dir, incoming_prompt = excluded.incoming_prompt,
+				backend = excluded.backend, target_id = excluded.target_id,
+				session_id = excluded.session_id, sort_order = excluded.sort_order,
+				updated_at = excluded.updated_at
+			RETURNING `+roleColumns,
+			role.ID, g.ID, role.Label, role.Command, role.WorkingDir, role.IncomingPrompt,
+			role.Backend, role.TargetID, nullableSession(role.SessionID), role.SortOrder,
+			role.CreatedAt, role.UpdatedAt)
+		restored, err := scanRoleRow(row)
+		if err != nil {
+			if isRoleConstraintError(err) {
+				return RestoredGroup{}, ErrInvalidGroupRestore
+			}
+			return RestoredGroup{}, fmt.Errorf("restore role %s: %w", role.ID, err)
+		}
+		roles = append(roles, restored)
+	}
+
+	for _, sessionID := range req.MemberSessionIDs {
+		if _, err := tx.ExecContext(ctx, `
+			UPDATE workspace_panes SET group_id = ?, updated_at = ? WHERE session_id = ?`,
+			g.ID, now, sessionID); err != nil {
+			return RestoredGroup{}, fmt.Errorf("restore pane membership %s: %w", sessionID, err)
+		}
+	}
+
+	group, err := scanGroupRow(tx.QueryRowContext(ctx, `
+		SELECT id, name, color, sort_order, is_collapsed, created_at, updated_at
+		FROM tab_groups WHERE id = ?`, g.ID))
+	if err != nil {
+		return RestoredGroup{}, fmt.Errorf("read restored group: %w", err)
+	}
+	rows, err := tx.QueryContext(ctx, `
+		SELECT `+roleColumns+` FROM workspace_roles WHERE group_id = ? ORDER BY sort_order, id`, g.ID)
+	if err != nil {
+		return RestoredGroup{}, fmt.Errorf("read restored roles: %w", err)
+	}
+	roles = roles[:0]
+	for rows.Next() {
+		role, err := scanRole(rows)
+		if err != nil {
+			rows.Close()
+			return RestoredGroup{}, fmt.Errorf("scan restored role: %w", err)
+		}
+		roles = append(roles, role)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return RestoredGroup{}, fmt.Errorf("iterate restored roles: %w", err)
+	}
+	rows.Close()
+
+	rows, err = tx.QueryContext(ctx, `
+		SELECT session_id, name, header_color, theme_id, font_size, sort_order,
+		       COALESCE(group_id, ''), is_active, supports_messages_view, manually_unread,
+		       created_at, updated_at
+		FROM workspace_panes WHERE group_id = ? ORDER BY sort_order, created_at, session_id`, g.ID)
+	if err != nil {
+		return RestoredGroup{}, fmt.Errorf("read restored panes: %w", err)
+	}
+	panes := make([]Pane, 0)
+	for rows.Next() {
+		pane, err := scanPane(rows)
+		if err != nil {
+			rows.Close()
+			return RestoredGroup{}, fmt.Errorf("scan restored pane: %w", err)
+		}
+		panes = append(panes, pane)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return RestoredGroup{}, fmt.Errorf("iterate restored panes: %w", err)
+	}
+	rows.Close()
+	if err := tx.Commit(); err != nil {
+		return RestoredGroup{}, fmt.Errorf("commit group restore: %w", err)
+	}
+	return RestoredGroup{Group: group, Roles: roles, Panes: panes}, nil
+}
+
+func boolToInt(value bool) int {
+	if value {
+		return 1
+	}
+	return 0
+}
+
 func scanPane(rows *sql.Rows) (Pane, error) {
 	var p Pane
 	var isActive, supportsMessagesView, manuallyUnread int

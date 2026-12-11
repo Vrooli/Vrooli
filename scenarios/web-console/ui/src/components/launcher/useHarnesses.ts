@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { capabilitiesClient } from "../../api/capabilities";
+import { logActionFailure } from "../../lib/errors";
 
 export interface Harness {
   agentId: string;
@@ -44,8 +45,10 @@ export function useHarnesses(enabled: boolean, targetId: string): HarnessCatalog
       } satisfies Harness]));
       lastKnown.set(targetId, harnesses);
       setState({ harnesses, known: true });
-    }).catch(() => {
+    }).catch((cause: unknown) => {
+      if (abort.signal.aborted) return;
       // An older server. The launcher stays usable; descriptor-owned rows degrade.
+      logActionFailure("capabilities.harnesses.list", cause, { target_id: targetId });
     });
     return () => { abort.abort(); };
   }, [enabled, targetId]);

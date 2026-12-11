@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/vrooli/cli-core/agenttranscript"
 	"web-console/internal/tailer"
@@ -74,9 +75,17 @@ func (i *NativeArchiveIndexer) NewEngine(files []NativeArchiveFile) (*tailer.Eng
 
 func (i *NativeArchiveIndexer) engineForSource(source *nativeArchiveSource) *tailer.Engine {
 	return tailer.New(tailer.Config{
-		Name:             "native-archive-index",
-		Source:           source,
-		Checkpoints:      transcriptCheckpointAdapter{store: i.checkpoints},
+		Name:        "native-archive-index",
+		Source:      source,
+		Checkpoints: transcriptCheckpointAdapter{store: i.checkpoints},
+		// Native archives include years of immutable transcript files. The
+		// generic tailer defaults are tuned for a handful of active files; using
+		// them here rescanned every home root once a second and woke one reader
+		// per archive twice a second. New archives and appends are still picked
+		// up promptly without making the historical corpus a hot loop.
+		PollInterval:     time.Minute,
+		TailInterval:     5 * time.Second,
+		OneShotPerFile:   true,
 		StopUndiscovered: true,
 		Logger:           i.logger,
 		Dispatch: func(event tailer.Event, sessionID string) bool {

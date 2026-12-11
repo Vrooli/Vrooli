@@ -16,6 +16,7 @@ import { useTranslation } from "react-i18next";
 import { modelSelectionClient } from "../../api/modelSelection";
 import { strings } from "../../consts/strings";
 import { writeText } from "../../lib/clipboard";
+import { logActionFailure } from "../../lib/errors";
 import { cn } from "../../lib/classnames";
 import { formatDate, formatDateTime } from "../../lib/localeFormat";
 import { slugify } from "../../lib/slugify";
@@ -216,7 +217,11 @@ function ModelListSection({ agentId, targetId, updates }: { agentId: string; tar
   useEffect(() => {
     let cancelled = false;
     setPolicy(null);
-    modelSelectionClient.getRoleModelChoices({ agentId, targetId, launchCommand: "" }).then((value) => { if (!cancelled) setPolicy(value); }).catch(() => undefined);
+    modelSelectionClient.getRoleModelChoices({ agentId, targetId, launchCommand: "" })
+      .then((value) => { if (!cancelled) setPolicy(value); })
+      .catch((cause: unknown) => {
+        if (!cancelled) logActionFailure("launcher.model_choices.provenance", cause, { agent_id: agentId, target_id: targetId });
+      });
     return () => { cancelled = true; };
   }, [agentId, refreshed, targetId]);
   const stale = policy?.catalogStale || policy?.policyStatus === "stale";
@@ -280,7 +285,7 @@ export function ManageAgentDetail({ card, targetId, updates, usage, usageLoading
         <AgentMark mark={card.agentID} appearance={agentAppearance(card.agentID)} />
         <StatusPill state={state} testId={`launcher-agent-status-${testKey}`} />
       </div>
-      {update && <div data-testid="launcher-agent-three-facts" data-install-state={update.installState || "unknown"} data-sign-in-state={update.signInState || "unknown"} data-update-state={update.updateState || "unknown"} className="mx-4 grid grid-cols-3 gap-2 rounded-[var(--radius-card)] border border-wc-default bg-wc-surface-base px-3 py-2 text-[11px] leading-4 text-wc-text-muted">
+      {update && <div data-testid="launcher-agent-three-facts" data-install-state={update.installState || "unknown"} data-sign-in-state={update.signInState || "unknown"} data-update-state={update.updateState || "unknown"} className="mx-4 grid grid-cols-3 gap-2 rounded-[var(--radius-panel)] border border-wc-default bg-wc-surface-base px-3 py-2 text-[11px] leading-4 text-wc-text-muted">
         <span>{t(strings.launcher.factInstall, { state: update.installState || "unknown" })}</span>
         <span>{t(strings.launcher.factSignIn, { state: signInStateLabel })}</span>
         <span>{t(strings.launcher.factUpdate, { state: update.updateState || "unknown" })}</span>

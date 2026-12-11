@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import userEvent from "@testing-library/user-event";
 import { useRef, useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
+import { strings } from "../../consts/strings";
 import { TargetScreenshotHistory, type ScreenshotCheckpoint } from "./TargetScreenshotHistory";
 
 afterEach(() => {
@@ -41,14 +42,14 @@ it("loads authorized thumbnails in view, reuses the selected image, and scrubs t
   }
   const user = userEvent.setup();
   render(<History />);
-  const first = await screen.findByRole("button", { name: /^Agent connected/ });
-  const withheld = screen.getByRole("button", { name: /^Tap · Withheld/ });
-  const newest = screen.getByRole("button", { name: /^Navigation/ });
-  const scrubber = screen.getByRole("slider", { name: "Review agent activity" });
-  const live = screen.getByRole("button", { name: "Live" });
-  expect(screen.getByText(/Last capture/)).toBeVisible();
+  const first = await screen.findByRole("button", { name: new RegExp(strings.targetScreenshotHistory.action.agentConnected) });
+  const withheld = screen.getByRole("button", { name: new RegExp(strings.targetScreenshotHistory.action.tap) });
+  const newest = screen.getByRole("button", { name: new RegExp(strings.targetScreenshotHistory.action.navigation) });
+  const scrubber = screen.getByRole("slider", { name: strings.targetScreenshotHistory.reviewActivity });
+  const live = screen.getByRole("button", { name: strings.targetScreenshotHistory.live });
+  expect(screen.getByText(strings.targetScreenshotHistory.lastCapture)).toBeVisible();
   expect(scrubber).toHaveValue("3");
-  expect(scrubber).toHaveAttribute("aria-valuetext", "Live");
+  expect(scrubber).toHaveAttribute("aria-valuetext", strings.targetScreenshotHistory.live);
 
   await waitFor(() => expect(observe).toHaveBeenCalledWith(first));
   act(() => reportVisibility([
@@ -58,7 +59,7 @@ it("loads authorized thumbnails in view, reuses the selected image, and scrubs t
   ]));
   await waitFor(() => expect(first.querySelector("img")).toHaveAttribute("src", "blob:protected"));
   expect(request.mock.calls.map(([, id]) => id)).toEqual([undefined, "oldest"]);
-  expect(first).toHaveAccessibleName(/Agent run 12345678…/);
+  expect(first).toHaveAccessibleName(new RegExp(strings.targetScreenshotHistory.actor.agentRun));
   expect(first.querySelector("time")).toHaveAttribute("datetime", checkpoint.captured_at);
   expect(withheld.querySelector("img")).not.toBeInTheDocument();
 
@@ -66,11 +67,11 @@ it("loads authorized thumbnails in view, reuses the selected image, and scrubs t
   const review = within(screen.getByRole("figure"));
   const image = review.getByRole("img");
   expect(image).toHaveAttribute("src", "blob:protected");
-  await user.click(review.getByRole("button", { name: "Zoom image" }));
-  expect(review.getByLabelText("Zoomed screenshot, scroll to inspect")).toContainElement(image);
+  await user.click(review.getByRole("button", { name: strings.targetScreenshotHistory.review.zoomImage }));
+  expect(review.getByLabelText(strings.targetScreenshotHistory.review.zoomedScrollRegion)).toContainElement(image);
   expect(image.style.width).toBe("1080px");
-  await user.click(review.getByRole("button", { name: "Fit image" }));
-  expect(review.queryByLabelText("Zoomed screenshot, scroll to inspect")).not.toBeInTheDocument();
+  await user.click(review.getByRole("button", { name: strings.targetScreenshotHistory.review.fitImage }));
+  expect(review.queryByLabelText(strings.targetScreenshotHistory.review.zoomedScrollRegion)).not.toBeInTheDocument();
   expect(scrubber).toHaveValue("0");
   expect(create).toHaveBeenCalledTimes(1);
   act(() => reportVisibility([{ target: first, isIntersecting: false }]));
@@ -78,7 +79,7 @@ it("loads authorized thumbnails in view, reuses the selected image, and scrubs t
 
   fireEvent.change(scrubber, { target: { value: "1" } });
   expect(withheld).toHaveAttribute("aria-pressed", "true");
-  expect(screen.getByText("This screenshot was withheld by the capture policy.")).toBeVisible();
+  expect(screen.getByText(strings.targetScreenshotHistory.error.withheldByPolicy)).toBeVisible();
   expect(revoke).toHaveBeenCalledWith("blob:protected");
   act(() => scrubber.focus());
   await user.keyboard("{End}");
@@ -98,11 +99,11 @@ it("shows a verified actor and opens the source only when that conversation is a
   const open = vi.fn();
   const props = { targetId: "browser", request, selected: checkpoint, onSelect: vi.fn(), onOpenConversation: open };
   const view = render(<TargetScreenshotHistory {...props} canOpenConversation={() => false} />);
-  expect(await screen.findByRole("button", { name: /Navigation.*Catalog review/ })).toBeVisible();
+  expect(await screen.findByRole("button", { name: new RegExp(`${strings.targetScreenshotHistory.action.navigation}.*Catalog review`) })).toBeVisible();
   expect(within(screen.getByRole("figure")).getByText("Catalog review")).toBeVisible();
-  expect(screen.queryByRole("button", { name: "Open source conversation" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: strings.targetScreenshotHistory.review.openSourceConversation })).not.toBeInTheDocument();
   view.rerender(<TargetScreenshotHistory {...props} canOpenConversation={(id) => id === "source"} />);
-  fireEvent.click(screen.getByRole("button", { name: "Open source conversation" }));
+  fireEvent.click(screen.getByRole("button", { name: strings.targetScreenshotHistory.review.openSourceConversation }));
   expect(open).toHaveBeenCalledWith("source");
 });
 
@@ -139,12 +140,12 @@ it("polls while closed and restores the browser toolbar focus when leaving revie
   expect(observe).not.toHaveBeenCalled();
 
   await user.click(trigger);
-  const dialog = within(await screen.findByRole("dialog", { name: "Agent activity" }));
-  const screenshot = dialog.getByRole("button", { name: /^Navigation/ });
+  const dialog = within(await screen.findByRole("dialog", { name: strings.targetScreenshotHistory.title }));
+  const screenshot = dialog.getByRole("button", { name: new RegExp(strings.targetScreenshotHistory.action.navigation) });
   await waitFor(() => expect(observe).toHaveBeenCalledWith(screenshot));
   await user.click(screenshot);
-  expect(dialog.getByRole("figure", { name: "Screenshot review" })).toBeVisible();
-  const scrubber = dialog.getByRole("slider", { name: "Review agent activity" });
+  expect(dialog.getByRole("figure", { name: strings.targetScreenshotHistory.review.figure })).toBeVisible();
+  const scrubber = dialog.getByRole("slider", { name: strings.targetScreenshotHistory.reviewActivity });
   expect(scrubber).toHaveValue("0");
   act(() => scrubber.focus());
   await user.keyboard("{End}");
@@ -152,7 +153,7 @@ it("polls while closed and restores the browser toolbar focus when leaving revie
   expect(trigger).toHaveFocus();
 
   await user.click(trigger);
-  expect(await screen.findByRole("dialog", { name: "Agent activity" })).toBeVisible();
+  expect(await screen.findByRole("dialog", { name: strings.targetScreenshotHistory.title })).toBeVisible();
   expect(screen.queryByRole("figure")).not.toBeInTheDocument();
   await user.keyboard("{Escape}");
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -182,13 +183,13 @@ it("jumps across a populated timeline and preserves review when a new capture ar
 
   const user = userEvent.setup();
   render(<History />);
-  const picker = await screen.findByRole("combobox", { name: "Jump to turn" });
-  const strip = screen.getByRole("region", { name: "Saved screenshots, oldest to newest" });
+  const picker = await screen.findByRole("combobox", { name: strings.targetScreenshotHistory.jumpToTurn });
+  const strip = screen.getByRole("region", { name: strings.targetScreenshotHistory.savedScreenshots });
   const groups = within(strip).getAllByRole("group");
   expect(groups.map((group) => within(group).getAllByRole("button").map((tile) => tile.dataset.checkpointId).at(0)))
     .toEqual(["0-0", "1-0", "2-0", "3-0"]);
-  const scrub = screen.getByRole("slider", { name: "Review agent activity" });
-  const live = screen.getByRole("button", { name: "Live" });
+  const scrub = screen.getByRole("slider", { name: strings.targetScreenshotHistory.reviewActivity });
+  const live = screen.getByRole("button", { name: strings.targetScreenshotHistory.live });
   expect(strip).not.toContainElement(live);
   expect(scrub).toHaveValue("32");
   expect(screen.queryByText(/Last capture/)).not.toBeInTheDocument();
@@ -199,7 +200,7 @@ it("jumps across a populated timeline and preserves review when a new capture ar
   expect(scrub).toHaveValue("24");
   expect(picker).toHaveFocus();
   await user.selectOptions(picker, "0-0");
-  const first = within(strip).getByRole("button", { name: /Agent connected.*Catalog review/ });
+  const first = within(strip).getByRole("button", { name: new RegExp(`${strings.targetScreenshotHistory.action.agentConnected}.*Catalog review`) });
   expect(first).toHaveAttribute("aria-pressed", "true");
   expect(scrub).toHaveValue("0");
 
@@ -208,7 +209,7 @@ it("jumps across a populated timeline and preserves review when a new capture ar
     captured_at: "2026-11-28T16:32:00Z", width: 800, height: 600, availability: "available",
   });
   await waitFor(() => expect(scrub).toHaveAttribute("max", "33"), { timeout: 3_000 });
-  expect(screen.getByText(/Last capture/).querySelector("time")).toHaveAttribute("datetime", "2026-11-28T16:32:00Z");
+  expect(screen.getByText(strings.targetScreenshotHistory.lastCapture).querySelector("time")).toHaveAttribute("datetime", "2026-11-28T16:32:00Z");
   expect(first).toHaveAttribute("aria-pressed", "true");
   expect(within(screen.getByRole("figure")).getByText("Catalog review")).toBeVisible();
   expect(scrub).toHaveValue("0");

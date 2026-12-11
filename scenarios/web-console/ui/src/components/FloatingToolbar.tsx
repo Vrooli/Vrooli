@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { Settings, Sparkles, Plus, ChevronLeft, ChevronRight, Maximize2, ShieldCheck } from "lucide-react";
+import { Settings, Sparkles, Plus, ChevronLeft, ChevronRight, Maximize2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useDraggablePosition } from "../hooks/useDraggablePosition";
 import type { DragEndInfo } from "../hooks/useDraggablePosition";
@@ -7,7 +7,8 @@ import { useLongPress } from "../hooks/useLongPress";
 import { useFloatingPosition } from "../hooks/useFloatingPosition";
 import { strings } from "../consts/strings";
 import { useWorkspaceStore } from "../stores/useWorkspaceStore";
-import { Button } from "./ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.17";
+import { AttentionInboxButton } from "./AttentionInboxButton";
 import VoiceMicButton from "./VoiceMicButton";
 import type { StartRecordingOpts, VoiceActivitySnapshot } from "../audio-integration";
 import { readSafeAreaInsets } from "../lib/safeArea";
@@ -48,6 +49,7 @@ function saveDockedEdge(edge: DockedEdge) {
 interface FloatingToolbarProps {
   /** Bottom of reserved navigation chrome, in viewport coordinates. */
   topInset?: number;
+  reservedInlineEnd?: number;
   onOpenSettings: () => void;
   /** Opens the approvals inbox (the desktop persistent entry). */
   onOpenApprovals?: () => void;
@@ -101,6 +103,7 @@ interface FloatingToolbarProps {
 
 export default function FloatingToolbar({
   topInset = 48,
+  reservedInlineEnd = 0,
   onOpenSettings,
   onOpenApprovals,
   approvalsPendingCount = 0,
@@ -134,7 +137,9 @@ export default function FloatingToolbar({
 }: FloatingToolbarProps) {
   const { t } = useTranslation();
   const plusButtonBehavior = useWorkspaceStore((s) => s.plusButtonBehavior);
-  const [docked, setDocked] = useState<DockedEdge>(loadDockedEdge);
+  const [savedDock, setDocked] = useState<DockedEdge>(loadDockedEdge);
+  const reservedEdge = typeof document !== "undefined" && document.documentElement.dir === "rtl" ? "left" : "right";
+  const docked = reservedInlineEnd > 0 && savedDock === reservedEdge ? null : savedDock;
   const [animating, setAnimating] = useState(false);
   /** Measured full width of toolbar, for computing dock offset */
   // Use a conservative pre-measure width so the first paint is safe even when
@@ -236,6 +241,11 @@ export default function FloatingToolbar({
   // Right dock: toolbar slides right, left edge is visible → tab renders at left end
   const computedStyle = useMemo(() => {
     const safePosition = clampPosition(position.x, position.y, { width: toolbarWidth, height: 54 }, viewport);
+    if (reservedInlineEnd > 0) {
+      safePosition.x = reservedEdge === "left"
+        ? Math.max(safePosition.x, reservedInlineEnd + 8)
+        : Math.min(safePosition.x, Math.max(8, viewport.width - reservedInlineEnd - toolbarWidth - 8));
+    }
     if (!docked) {
       // Clamp the rendered transform as well as the stored state. Layout
       // effects repair the persisted coordinate, but the first paint must not
@@ -254,7 +264,7 @@ export default function FloatingToolbar({
     // Slide right so only the leftmost DOCK_TAB_WIDTH pixels are visible
     const safe = readSafeAreaInsets();
     return { transform: `translate3d(${String(viewport.width - safe.right - DOCK_TAB_WIDTH)}px, ${String(y)}px, 0)` };
-  }, [clampPosition, docked, floatingStyle, position.x, position.y, toolbarWidth, viewport]);
+  }, [clampPosition, docked, floatingStyle, position.x, position.y, toolbarWidth, viewport, reservedEdge, reservedInlineEnd]);
 
   const plusHandlers = useLongPress({
     onPress: plusButtonBehavior === "launcher" ? onOpenLauncher : onNewTerminal,
@@ -302,27 +312,12 @@ export default function FloatingToolbar({
           decisions. The badge is driven by the pending count (TabUnreadBadge
           pattern). Rendered only when the host wires onOpenApprovals. */}
       {onOpenApprovals && showApprovals && (
-        <div className="relative inline-flex">
-          <Button
-            data-testid="toolbar-approvals"
-            variant="ghost"
-            size="icon"
-            className={`h-11 w-11 md:h-8 md:w-8 ${approvalsPendingCount > 0 ? "text-wc-accent" : "text-wc-text-muted"}`}
-            onClick={onOpenApprovals}
-            aria-label={approvalsPendingCount > 0 ? t(strings.approvals.badgeAria, { count: approvalsPendingCount }) : t(strings.approvals.toolbarTitle)}
-            title={t(strings.approvals.toolbarTitle)}
-          >
-            <ShieldCheck className="h-4 w-4" />
-          </Button>
-          {approvalsPendingCount > 0 && (
-            <span
-              data-testid="toolbar-approvals-badge"
-              className="pointer-events-none absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-wc-accent px-1 text-[10px] font-semibold text-wc-accent-fg"
-            >
-              {approvalsPendingCount > 99 ? "99+" : approvalsPendingCount}
-            </span>
-          )}
-        </div>
+        <AttentionInboxButton
+          testId="toolbar-approvals"
+          approvalsPendingCount={approvalsPendingCount}
+          onOpen={onOpenApprovals}
+          className="h-11 w-11 md:h-8 md:w-8"
+        />
       )}
       {/* AI and mic buttons stay out of the narrow toolbar breakpoint because
        * the bottom touch toolbar already provides both there. Wider touch

@@ -7,7 +7,13 @@ import {
   type TTSSummarizeConfig,
   type TTSSummarizeModel,
 } from "../../audio-integration";
-import { toErrorInfo } from "../../lib/errors";
+import { errorReference, logActionFailure } from "../../lib/errors";
+
+function actionFailureMessage(operation: string, cause: unknown): string {
+  const failure = logActionFailure(operation, cause);
+  const reference = errorReference(failure);
+  return [failure.message, reference ? `(${reference})` : ""].filter(Boolean).join(" ");
+}
 
 export function useSummarizeSettings() {
   const [config, setConfig] = useState<TTSSummarizeConfig | null>(null);
@@ -32,7 +38,7 @@ export function useSummarizeSettings() {
       setConfig(nextConfig);
       setModels(nextModels);
     } catch (loadError) {
-      setError(toErrorInfo(loadError).message);
+      setError(actionFailureMessage("tts.summarize_settings.load", loadError));
     } finally {
       setLoading(false);
     }
@@ -51,8 +57,11 @@ export function useSummarizeSettings() {
       setConfig(updated);
       return updated;
     } catch (saveError) {
-      setError(toErrorInfo(saveError).message);
+      const failureMessage = actionFailureMessage("tts.summarize_settings.save", saveError);
       await load();
+      setError((refreshError) => refreshError
+        ? `${failureMessage}; settings refresh also failed: ${refreshError}`
+        : failureMessage);
       return null;
     } finally {
       setSaving(false);

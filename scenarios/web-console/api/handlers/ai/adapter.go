@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"web-console/internal/ai"
 )
 
 // knownCodeFences lists the markdown code fence prefixes that AI providers
@@ -85,6 +87,9 @@ func (a *Adapter) Generate(ctx context.Context, prompt, terminalContext string) 
 		return "", "", err
 	}
 	command := ExtractCommand(raw)
+	if command == "" && provider == "vrooli" {
+		return "", "", ai.ErrOutcomeUncertain
+	}
 	a.Backend.EmitGenerate(provider, prompt)
 	a.Backend.IncrGenerations()
 	return command, provider, nil

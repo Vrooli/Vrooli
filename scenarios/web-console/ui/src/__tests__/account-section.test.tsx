@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders as render } from "../test-utils";
 
 vi.mock("../api/monetization", () => ({
-  deleteSubscriptionSession: vi.fn(),
   getBusinessAccountUsage: vi.fn(),
   getBusinessAccounts: vi.fn(),
   getSubscriptionSession: vi.fn(),
@@ -24,7 +23,6 @@ vi.mock("../stores/authStore", () => ({
 }));
 
 import {
-  deleteSubscriptionSession,
   getBusinessAccountUsage,
   getBusinessAccounts,
   getSubscriptionSession,
@@ -42,7 +40,6 @@ const summaryMock = vi.mocked(getSubscriptionSummary);
 const saveKeyMock = vi.mocked(provisionOpenRouterKey);
 const testKeyMock = vi.mocked(testOpenRouterKey);
 const removeKeyMock = vi.mocked(removeOpenRouterKey);
-const deleteSessionMock = vi.mocked(deleteSubscriptionSession);
 const provisionSessionMock = vi.mocked(provisionSubscriptionSession);
 const businessAccountsMock = vi.mocked(getBusinessAccounts);
 const businessAccountUsageMock = vi.mocked(getBusinessAccountUsage);
@@ -81,7 +78,7 @@ describe("AccountSection", () => {
       { id: "acct-one", display_name: "Studio", role: "owner", created_at: "now" },
       { id: "acct-two", display_name: "Research", role: "member", created_at: "now" },
     ] });
-    businessAccountUsageMock.mockImplementation(async (accountID) => ({
+    businessAccountUsageMock.mockImplementation((accountID) => Promise.resolve({
       business_account_id: accountID, billing_period: "2026-10", tier: "pro", limits: { ai_credits: 100 },
       usage: { ai_credits: accountID === "acct-one" ? 20 : 5 }, reserved: { ai_credits: 10 },
       remaining: { ai_credits: accountID === "acct-one" ? 70 : 85 }, display_credits: {},
@@ -93,8 +90,8 @@ describe("AccountSection", () => {
     expect(businessAccountUsageMock).toHaveBeenCalledWith("acct-one");
 
     fireEvent.change(screen.getByTestId("business-account-select"), { target: { value: "acct-two" } });
-    await waitFor(() => expect(businessAccountUsageMock).toHaveBeenLastCalledWith("acct-two"));
-    await waitFor(() => expect(within(screen.getByTestId("business-account-usage-summary")).getByText("Research")).toBeInTheDocument());
+    await waitFor(() => { expect(businessAccountUsageMock).toHaveBeenLastCalledWith("acct-two"); });
+    await waitFor(() => { expect(within(screen.getByTestId("business-account-usage-summary")).getByText("Research")).toBeInTheDocument(); });
   });
 
   it("renders connected plan and credits", async () => {
@@ -146,9 +143,9 @@ describe("AccountSection", () => {
       fireEvent.click(screen.getByText("Manage billing"));
       fireEvent.click(screen.getByText("Compare plans"));
       expect(openSpy).toHaveBeenCalledTimes(2);
-      expect(String(openSpy.mock.calls[0]![0])).toContain("/account");
-      expect(String(openSpy.mock.calls[1]![0])).toContain("/pricing");
-      expect(openSpy.mock.calls[0]![1]).toBe("_blank");
+      expect(String(openSpy.mock.calls[0]?.[0] ?? "")).toContain("/account");
+      expect(String(openSpy.mock.calls[1]?.[0] ?? "")).toContain("/pricing");
+      expect(openSpy.mock.calls[0]?.[1]).toBe("_blank");
     } finally {
       vi.unstubAllGlobals();
     }
@@ -164,7 +161,28 @@ describe("AccountSection", () => {
     await waitFor(() => { expect(screen.getByText(/Subscription connected securely/)).toBeInTheDocument(); });
   });
 
-  it("signs out of a connected account and clears the subscription session", async () => {
+  it("shows structured sign-in failure details and its request reference", async () => {
+    authStoreMock.mockReturnValue({
+      error: null,
+      initialize: vi.fn().mockResolvedValue(undefined),
+      signIn: vi.fn().mockResolvedValue({
+        message: "Identity provider is unavailable",
+        code: "oauth_unavailable",
+        category: "dependency",
+        requestId: "request-auth-12",
+      }),
+      signOut: vi.fn().mockResolvedValue(undefined),
+    } as never);
+
+    render(<AccountSection />);
+    await waitFor(() => { expect(screen.getByText("Sign in")).toBeInTheDocument(); });
+    fireEvent.click(screen.getByText("Sign in"));
+
+    expect(await screen.findByText(/Identity provider is unavailable/)).toBeInTheDocument();
+    expect(screen.getByText(/request request-auth-12/)).toBeInTheDocument();
+  });
+
+  it("delegates successful sign-out to the auth store", async () => {
     const authSignOut = vi.fn().mockResolvedValue(undefined);
     authStoreMock.mockReturnValue({
       error: null,
@@ -174,14 +192,31 @@ describe("AccountSection", () => {
     } as never);
     sessionMock.mockResolvedValue({ configured: true });
     summaryMock.mockResolvedValue({ configured: true, status: "active", plan_tier: "pro" });
-    deleteSessionMock.mockResolvedValue(undefined as never);
-
     render(<AccountSection />);
     await waitFor(() => { expect(screen.getByText("Sign out")).toBeInTheDocument(); });
     fireEvent.click(screen.getByText("Sign out"));
     await waitFor(() => { expect(authSignOut).toHaveBeenCalledTimes(1); });
-    expect(deleteSessionMock).toHaveBeenCalledTimes(1);
     await waitFor(() => { expect(screen.getByText(/Signed out/)).toBeInTheDocument(); });
+  });
+
+  it("keeps a refused sign-out visible instead of showing success", async () => {
+    const error = { message: "Sign-out could not be confirmed", code: "dependency_unavailable", category: "dependency", requestId: "request-auth-28" };
+    authStoreMock.mockReturnValue({
+      error: null,
+      initialize: vi.fn().mockResolvedValue(undefined),
+      signIn: vi.fn().mockResolvedValue(undefined),
+      signOut: vi.fn().mockResolvedValue(error),
+    } as never);
+    sessionMock.mockResolvedValue({ configured: true });
+    summaryMock.mockResolvedValue({ configured: true, status: "active", plan_tier: "pro" });
+
+    render(<AccountSection />);
+    await waitFor(() => { expect(screen.getByText("Sign out")).toBeInTheDocument(); });
+    fireEvent.click(screen.getByText("Sign out"));
+
+    expect(await screen.findByText(/Sign-out could not be confirmed/)).toBeInTheDocument();
+    expect(screen.getByText(/request-auth-28/)).toBeInTheDocument();
+    expect(screen.queryByText(/Signed out/)).toBeNull();
   });
 });
 

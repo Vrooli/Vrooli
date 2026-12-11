@@ -122,6 +122,7 @@ CREATE TABLE IF NOT EXISTS conversation_control_receipts (
     operation_id TEXT PRIMARY KEY,
     session_id TEXT NOT NULL,
     event_id TEXT NOT NULL,
+    request_fingerprint TEXT NOT NULL DEFAULT '',
     state TEXT NOT NULL,
     reason_code TEXT NOT NULL,
     detail TEXT NOT NULL,

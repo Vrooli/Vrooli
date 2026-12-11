@@ -18,8 +18,8 @@ import (
 // commentary and a final answer; a Claude task notification delivered on the
 // user channel; and a Codex subagent thread.
 const (
-	liveAgentsPreamble = "# AGENTS.md instructions for /home/matthalloran8/Vrooli\n\n<INSTRUCTIONS>\n# Working in Vrooli\n\nDeliver the operator’s requested outcome at the stated scale."
-	livePrompt         = "/goal please fully implement and validate the plan at /home/matthalloran8/.vrooli/plans/desktop-release"
+	liveAgentsPreamble = "# AGENTS.md instructions for /repo\n\n<INSTRUCTIONS>\n# Working in Vrooli\n\nDeliver the operator’s requested outcome at the stated scale."
+	livePrompt         = "/goal please fully implement and validate the plan at /repo/.vrooli/plans/desktop-release"
 	liveToolCall       = "[Tool call: exec]\n\"await tools.exec_command({ cmd: \\\"sed -n '1,220p' README.md\\\" })\"\nCall ID: call_KZ0x"
 	liveToolResult     = "[Tool result: tool]\n[\n  {\n    \"type\": \"input_text\",\n    \"text\": \"Script completed\"\n  }\n]\nCall ID: call_KZ0x"
 	liveCommentary     = "I’m continuing from the current plan state. I’ll read the checkpoint first."
@@ -248,7 +248,7 @@ func TestClassificationBackfillIsIdempotentAndAttributesLaunchPrompts(t *testing
 	repo := NewSQLConversationRepository(handle)
 	legacy := []struct{ session, source, role, text string }{
 		{"launched", codexTailerSource, "user", liveAgentsPreamble},
-		{"launched", codexTailerSource, "user", "You are the portfolio steward. Read /home/matthalloran8/.vrooli/portfolio/steward/CHARTER.md and follow it."},
+		{"launched", codexTailerSource, "user", "You are the portfolio steward. Read /repo/.vrooli/portfolio/steward/CHARTER.md and follow it."},
 		{"launched", codexTailerSource, "assistant", liveToolCall},
 		{"launched", codexTailerSource, "assistant", liveToolResult},
 		{"launched", codexTailerSource, "user", "Thanks, keep going."},
@@ -346,5 +346,47 @@ func TestCodexSubagentRolloutRowsLandInTheirThread(t *testing.T) {
 	class := events[0].Class
 	if class == nil || class.Thread.Key() != "01a217a4-8fcd-7b60-b228-fc99db6fc8d8" || class.Thread.Name != "Hilbert" || class.Author != agenttranscript.AuthorPeer {
 		t.Fatalf("subagent brief classification = %+v", class)
+	}
+}
+
+func TestMessagesUnreadStandingSpansPagesAndExcludesWork(t *testing.T) {
+	ctx := t.Context()
+	for name, repo := range map[string]ConversationRepository{
+		"sqlite": NewSQLConversationRepository(setupTestDB(t)),
+		"memory": NewInMemoryConversationRepository(),
+	} {
+		t.Run(name, func(t *testing.T) {
+			store := NewConversationStoreWithRepository(repo)
+			at := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
+			first := appendLive(t, store, "s1", codexTailerSource, ConversationRoleAssistant, "First answer", at, nil)
+			appendLive(t, store, "s1", codexTailerSource, ConversationRoleAssistant, liveToolCall, at.Add(time.Second), nil)
+			latest := appendLive(t, store, "s1", codexTailerSource, ConversationRoleAssistant, "Second answer", at.Add(2*time.Second), nil)
+			projector := repo.(conversationProjector)
+			page, err := projector.ListProjectionPage(ctx, "s1", ConversationProjectionQuery{Limit: 1})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !page.HasMore || page.Unread == nil || *page.Unread != (ConversationUnreadReplies{
+				Count: 2, FirstSequence: first.Sequence, FirstEventID: first.ID, ThroughSequence: latest.Sequence,
+			}) {
+				t.Fatalf("unread standing = %+v across bounded page", page.Unread)
+			}
+			for _, event := range page.State.Events {
+				if event.ID == first.ID {
+					t.Fatal("the fixture must leave the first unread reply outside the loaded page")
+				}
+			}
+			store.UpdateCursor(ctx, "s1", conversationCursorPatch{seenSequence: &first.Sequence})
+			page, err = projector.ListProjectionPage(ctx, "s1", ConversationProjectionQuery{Limit: 1})
+			if err != nil || page.Unread == nil || *page.Unread != (ConversationUnreadReplies{
+				Count: 1, FirstSequence: latest.Sequence, FirstEventID: latest.ID, ThroughSequence: latest.Sequence,
+			}) {
+				t.Fatalf("unread standing after first reply = %+v, %v", page.Unread, err)
+			}
+			history, err := projector.ListProjectionPage(ctx, "s1", ConversationProjectionQuery{Limit: 1, BeforeSequence: latest.Sequence})
+			if err != nil || history.Unread != nil {
+				t.Fatalf("history page supplied live unread standing: %+v, %v", history.Unread, err)
+			}
+		})
 	}
 }

@@ -10,14 +10,11 @@ import { useWorkspaceSync } from "../hooks/useWorkspaceSync";
 import { DEFAULT_THEME_ID } from "../consts/config";
 import { cn } from "../lib/classnames";
 import { strings } from "../consts/strings";
-import { Button } from "./ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.17";
 import { AlertDialog } from "@vrooli/react-component-library/AlertDialog/2";
 import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
 import { SettingsList } from "@vrooli/react-component-library/SettingsList/1";
-import AppearancePreview from "./appearance/AppearancePreview";
-import HeaderColorPicker from "./appearance/HeaderColorPicker";
-import ThemePicker from "./appearance/ThemePicker";
-import FontSizeStepper from "./appearance/FontSizeStepper";
+import TerminalAppearanceEditor from "./appearance/TerminalAppearanceEditor";
 
 /** Transient success feedback lifetime. Errors stay until the next action. */
 const FEEDBACK_TTL_MS = 4000;
@@ -180,56 +177,39 @@ export default function AppearanceModal() {
       testId="appearance-modal"
     >
       <SettingsList className="p-4">
-        <section>
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-wc-text-muted mb-2">
-            {t(strings.appearance.previewHeading)}
-          </h3>
-          <AppearancePreview
-            headerColor={currentColor}
-            themeId={currentThemeId}
-            fontSize={currentFontSize}
-            sessionName={pane.name}
-          />
-        </section>
-
-        <SettingsList.Group>
-          <HeaderColorPicker
-            currentColor={currentColor}
-            onSelectColor={(color) => {
-              setPaneColor(paneSessionId, color);
-              syncPaneUpdate(paneSessionId, { header_color: color });
-            }}
-            testIdPrefix="appearance"
-          />
-          <ThemePicker
-            currentThemeId={currentThemeId}
-            onSelectTheme={(themeId) => {
-              setPaneTheme(paneSessionId, themeId);
-              syncPaneUpdate(paneSessionId, { theme_id: themeId });
-            }}
-            testIdPrefix="appearance"
-          />
-          <FontSizeStepper
-            currentSize={currentFontSize}
-            onChangeSize={(size) => {
-              setDeviceFontSize(paneSessionId, size);
-              syncPaneUpdate(paneSessionId, { font_size: size });
-            }}
-            testIdPrefix="appearance"
-          />
-          <div className="border-t border-wc-default pt-3">
-            <button
-              type="button"
-              data-testid="appearance-reset-defaults"
-              className="flex items-center gap-1.5 text-xs font-medium text-wc-text-muted hover:text-wc-text-primary"
-              onClick={handleResetToDefaults}
-              title={t(strings.appearance.resetToDefaultsHint)}
-            >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              {t(strings.appearance.resetToDefaults)}
-            </button>
-          </div>
-        </SettingsList.Group>
+        <TerminalAppearanceEditor
+          headerColor={currentColor}
+          themeId={currentThemeId}
+          fontSize={currentFontSize}
+          onChangeHeaderColor={(color) => {
+            setPaneColor(paneSessionId, color);
+            syncPaneUpdate(paneSessionId, { header_color: color });
+          }}
+          onChangeTheme={(themeId) => {
+            setPaneTheme(paneSessionId, themeId);
+            syncPaneUpdate(paneSessionId, { theme_id: themeId });
+          }}
+          onChangeFontSize={(size) => {
+            setDeviceFontSize(paneSessionId, size);
+            syncPaneUpdate(paneSessionId, { font_size: size });
+          }}
+          testIdPrefix="appearance"
+          sessionName={pane.name}
+          afterFields={(
+            <div className="border-t border-wc-default pt-3">
+              <button
+                type="button"
+                data-testid="appearance-reset-defaults"
+                className="flex items-center gap-1.5 text-xs font-medium text-wc-text-muted hover:text-wc-text-primary"
+                onClick={handleResetToDefaults}
+                title={t(strings.appearance.resetToDefaultsHint)}
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                {t(strings.appearance.resetToDefaults)}
+              </button>
+            </div>
+          )}
+        />
 
         <SettingsList.Group className="text-[11px] text-wc-text-faint">
           <div>
@@ -252,7 +232,7 @@ export default function AppearanceModal() {
             {otherPaneIds.length > 0 && (
               <Button
                 data-testid="appearance-apply-open"
-                variant="outline"
+                variant="secondary"
                 className="w-full"
                 disabled={noneSelected}
                 onClick={() => setConfirmOpen(true)}
@@ -265,7 +245,7 @@ export default function AppearanceModal() {
             )}
             <Button
               data-testid="appearance-set-default"
-              variant="outline"
+              variant="secondary"
               className="w-full"
               disabled={noneSelected}
               onClick={handleSetDefault}

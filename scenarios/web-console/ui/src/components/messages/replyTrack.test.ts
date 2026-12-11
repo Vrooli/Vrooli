@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { replyIndices, replyPosition, seekReply } from "./replyTrack";
 
 // a = reply, u = the operator's own message
-const list = (shape: string) => [...shape].map((char) => ({ role: char === "u" ? "user" : "assistant" }));
+const list = (shape: string) => [...shape].map<{ role: "user" | "assistant" }>((char) => ({ role: char === "u" ? "user" : "assistant" }));
 
 describe("reply track", () => {
   const track = replyIndices(list("aauaua")); // replies at 0, 1, 3, 5

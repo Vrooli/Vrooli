@@ -1,21 +1,20 @@
 import { useState, useCallback, useRef, useEffect } from "react";
-import { toErrorInfo, type ErrorInfo } from "../lib/errors";
+import { logActionFailure, type ErrorInfo } from "../lib/errors";
 import { getWorkspaceLayout, updateWorkspacePane } from "../api/workspace";
 import { roleFromDTO } from "./useRoleActions";
-import { archiveSession, createSession, deleteSession, listSessions, unarchiveSession, type SessionInfo, type BackendID, type PolicyMode, type AgentType, type AgentLaunchIntent } from "../api/sessions";
+import { archiveSession, createSession, deleteSession, listSessions, newSessionIdempotencyKey, unarchiveSession, type SessionInfo, type BackendID, type PolicyMode, type AgentType, type AgentLaunchIntent } from "../api/sessions";
 import type { TerminalTarget } from "../api/targets";
 import { useWorkspaceStore } from "../stores/useWorkspaceStore";
 import { useSessionActivityStore } from "../stores/useSessionActivityStore";
 import { orderPanesByGroupBlocks } from "../lib/workspaceNavigation";
-import { DEFAULT_COLS, DEFAULT_ROWS, ERROR_AUTO_DISMISS_MS } from "../consts/config";
+import { DEFAULT_COLS, DEFAULT_ROWS } from "../consts/config";
 import type { TerminalPaneHandle } from "../components/TerminalPane";
 import type { GateResult, InputIntent } from "../components/terminal/inputGate";
 import type { InputSettlementCallback, InputSettledListener } from "./terminal/useStdinStream";
 import { ttsPlaybackRegistry } from "../audio-integration";
 
-function newLaunchIdempotencyKey(): string {
-	return `ui-session-${globalThis.crypto.randomUUID()}`;
-}
+/** How long an archived session can be restored from its undo notice. */
+export const ARCHIVE_UNDO_WINDOW_MS = 8_000;
 
 // DOC: docs/concepts/ARCHITECTURE.md#session-creation
 // DOC: docs/internal/SEAMS.md#1b-session-orchestration
@@ -74,13 +73,14 @@ function clearDeepLinkSessionParam(): void {
   }
 }
 
-// A pane with no saved name shows the session's own label when it has one.
-// Falling straight through to the shell basename meant every programmatically
-// created session rendered as "bash", hiding a label the API already carried
-// and making a fully labelled workspace read as a list of identical shells.
-export function defaultPaneName(session: Pick<SessionInfo, "shell" | "display_label">): string {
+// A pane with no saved name may use a session's explicit title. Older UI
+// versions stored the selected target label in display_label, though, which
+// turned every local session into "This machine" when layout data was late or
+// unavailable. Target identity is shown by the target affordance; it is not a
+// session title.
+export function defaultPaneName(session: Pick<SessionInfo, "shell" | "display_label" | "target">): string {
   const label = session.display_label.trim();
-  if (label) return label;
+  if (label && label !== session.target?.label && label !== "This machine" && label !== "Remote target") return label;
   // `"".split("/").pop()` is "", not undefined, so `??` alone would render an
   // empty pane name for a session with no shell recorded.
   return session.shell.split("/").pop() || "terminal";
@@ -131,11 +131,11 @@ export function useSessionManager() {
   // A close the server refused. Kept separate from createError so a stale
   // launch failure and a live close failure can never overwrite each other.
   const [closeError, setCloseError] = useState<ErrorInfo | null>(null);
+  const [archiveUndoFailure, setArchiveUndoFailure] = useState<{ sessionId: string; error: ErrorInfo } | null>(null);
   const [hydrationError, setHydrationError] = useState<ErrorInfo | null>(null);
   const [isHydrated, setIsHydrated] = useState(false);
   const terminalRefs = useRef<Map<string, TerminalPaneHandle>>(new Map());
   const archivedUndoRef = useRef<Map<string, PaneState>>(new Map());
-  const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Mirror panes/isHydrated into refs so the SSE-driven merge callbacks below
   // can stay identity-stable (empty deps — see the wiring in Workspace) while
@@ -186,17 +186,14 @@ export function useSessionManager() {
         // means a degraded surface rather than a totally broken hydration
         // (e.g. layout fetch fails but sessions still render via the
         // fallback path below).
-        if (sessionsResult.status === "rejected") {
-          console.error("hydratePanes: listSessions failed", sessionsResult.reason);
-        }
+        const sessionListError = sessionsResult.status === "rejected"
+          ? logActionFailure("sessions.list", sessionsResult.reason, {}, { retrySafeWhenUnclassified: true })
+          : null;
         if (layoutResult.status === "rejected") {
-          console.error("hydratePanes: getWorkspaceLayout failed", layoutResult.reason);
+          logActionFailure("workspace.layout.load", layoutResult.reason, {}, { retrySafeWhenUnclassified: true });
         }
-        if (sessionsResult.status === "rejected" && layoutResult.status === "rejected") {
-          setHydrationError({
-            ...toErrorInfo(sessionsResult.reason),
-            retry: true,
-          });
+        if (sessionListError && layoutResult.status === "rejected") {
+          setHydrationError(sessionListError);
         }
 
         if (sessions.length > 0) {
@@ -254,7 +251,9 @@ export function useSessionManager() {
                 theme_id: newPane.themeId,
                 font_size: newPane.fontSize,
                 sort_order: paneMetadata.length - 1,
-              }).catch(() => {});
+              }).catch((error: unknown) => {
+                logActionFailure("workspace.layout.pane.initialize", error, { session_id: session.id });
+              });
             }
           }
 
@@ -328,8 +327,7 @@ export function useSessionManager() {
         // above already cover network failures; reaching this catch means
         // something is structurally wrong, so surface it.
         if (!canceled) {
-          console.error("hydratePanes: unexpected failure", err);
-          setHydrationError({ ...toErrorInfo(err), retry: true });
+          setHydrationError(logActionFailure("sessions.hydrate", err, {}, { retrySafeWhenUnclassified: true }));
         }
       } finally {
         if (!canceled) setIsHydrated(true);
@@ -342,20 +340,7 @@ export function useSessionManager() {
     };
   }, []);
 
-  // Clear the auto-dismiss timer on unmount to prevent setState on dead component
-  useEffect(() => {
-    return () => {
-      if (dismissTimerRef.current !== null) {
-        clearTimeout(dismissTimerRef.current);
-      }
-    };
-  }, []);
-
   const clearError = useCallback(() => {
-    if (dismissTimerRef.current !== null) {
-      clearTimeout(dismissTimerRef.current);
-      dismissTimerRef.current = null;
-    }
     setCreateError(null);
   }, []);
 
@@ -383,6 +368,8 @@ export function useSessionManager() {
 	agentLaunch?: AgentLaunchIntent;
 	 tmuxMouseMode?: boolean;
     ephemeral?: boolean;
+    /** Reused only when retrying the same pending create operation. */
+    idempotencyKey?: string;
   }) => {
     const command = opts?.command;
     // Replay guard: if a creation is already in-flight, skip silently.
@@ -407,8 +394,7 @@ export function useSessionManager() {
 			agent_launch: opts?.agentLaunch,
 			tmux_mouse_mode: opts?.tmuxMouseMode ?? useWorkspaceStore.getState().tmuxMouseMode,
 			owner: opts?.target && opts.target.kind !== "local" ? `target:${opts.target.id}` : undefined,
-			display_label: opts?.target?.label,
-			idempotency_key: newLaunchIdempotencyKey(),
+			idempotency_key: opts?.idempotencyKey ?? newSessionIdempotencyKey(),
 		});
       if (opts?.ephemeral) {
         try { sessionStorage.setItem(scratchKey(session.id), "1"); } catch { /* storage is optional */ }
@@ -416,16 +402,7 @@ export function useSessionManager() {
       setPanes((prev) => [...prev, { session, supportsMessagesView: supportsMessagesViewForCommand(command), ephemeral: opts?.ephemeral }]);
       return session;
     } catch (err) {
-      console.error("Failed to create session:", err);
-      setCreateError(toErrorInfo(err));
-      // Auto-dismiss error; timer is cleaned up on unmount via dismissTimerRef
-      if (dismissTimerRef.current !== null) {
-        clearTimeout(dismissTimerRef.current);
-      }
-      dismissTimerRef.current = setTimeout(() => {
-        dismissTimerRef.current = null;
-        setCreateError(null);
-      }, ERROR_AUTO_DISMISS_MS);
+      setCreateError(logActionFailure("sessions.create", err));
       return null;
     } finally {
       createInFlight.current = false;
@@ -457,8 +434,10 @@ export function useSessionManager() {
       archivedUndoRef.current.set(sessionId, pane);
       return "undoable";
     } catch (err) {
-      console.error("Failed to close session:", err);
-      setCloseError(toErrorInfo(err));
+      // Archive uses the stable archive:<session> operation key, so a lost
+      // response is safe to retry even when the transport could not classify
+      // the failure. Other action callers keep the conservative default.
+      setCloseError(logActionFailure("sessions.archive", err, { session_id: sessionId }, { retrySafeWhenUnclassified: true }));
       return "failed";
     }
   }, [releasePaneLocally]);
@@ -470,21 +449,34 @@ export function useSessionManager() {
       await unarchiveSession(sessionId);
       setPanes((prev) => prev.some((candidate) => candidate.session.id === sessionId) ? prev : [...prev, pane]);
       archivedUndoRef.current.delete(sessionId);
+      setArchiveUndoFailure((current) => current?.sessionId === sessionId ? null : current);
       return true;
-    } catch {
-      archivedUndoRef.current.delete(sessionId);
+    } catch (cause) {
+      // Unarchive uses the stable unarchive:<session> operation key, so a lost
+      // response remains safe to retry even when the transport is unclassified.
+      setArchiveUndoFailure({
+        sessionId,
+        error: logActionFailure("sessions.unarchive", cause, { session_id: sessionId }, { retrySafeWhenUnclassified: true }),
+      });
       return false;
     }
   }, []);
 
-  const deletePanePermanently = useCallback(async (sessionId: string) => {
+  const discardUndoArchive = useCallback((sessionId: string) => {
+    archivedUndoRef.current.delete(sessionId);
+    setArchiveUndoFailure((current) => current?.sessionId === sessionId ? null : current);
+  }, []);
+
+  const deletePanePermanently = useCallback(async (sessionId: string): Promise<ErrorInfo | null> => {
     try {
       await deleteSession(sessionId);
-    } finally {
-      archivedUndoRef.current.delete(sessionId);
+      discardUndoArchive(sessionId);
       releasePaneLocally(sessionId);
+      return null;
+    } catch (error) {
+      return logActionFailure("sessions.delete", error, { session_id: sessionId });
     }
-  }, [releasePaneLocally]);
+  }, [discardUndoArchive, releasePaneLocally]);
 
   const handleExit = useCallback((sessionId: string) => {
     console.log(`Session ${sessionId} exited`);
@@ -718,12 +710,14 @@ export function useSessionManager() {
     createError,
     hydrationError,
     closeError,
+    archiveUndoFailure,
     clearError,
     clearHydrationError,
     clearCloseError,
     launchSession,
     removePane,
     undoArchive,
+    discardUndoArchive,
     deletePanePermanently,
     mergeExternalSession,
     endExternalSession,

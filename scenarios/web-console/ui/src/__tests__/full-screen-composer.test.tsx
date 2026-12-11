@@ -100,12 +100,10 @@ describe("FullScreenComposer", () => {
   });
 
   it("preserves draft when the backdrop is clicked", async () => {
-    const { container } = render(<Harness />);
+    render(<Harness />);
     const input = screen.getByTestId("composer-input") as HTMLTextAreaElement;
     fireEvent.change(input, { target: { value: "keep me" } });
-    const backdrop = screen.getByTestId("full-screen-composer.backdrop");
-    expect(backdrop).toBeTruthy();
-    act(() => fireEvent.pointerDown(backdrop));
+    fireEvent.click(screen.getByTestId("full-screen-composer.backdrop"));
     await waitFor(() => expect(screen.queryByTestId("full-screen-composer")).toBeNull());
     fireEvent.click(screen.getByTestId("ext-open"));
     expect((screen.getByTestId("composer-input") as HTMLTextAreaElement).value).toBe("keep me");

@@ -9,6 +9,9 @@ import {
 /** What a session's agent is doing between messages, as the server reads it. */
 export type ActivityState = "working" | "idle" | "waiting" | "unknown";
 
+/** Below this confidence the activity reading is treated as unknown. */
+export const SESSION_ACTIVITY_CONFIDENCE_FLOOR = 0.6;
+
 /** The evidence behind an activity. */
 export type ActivitySource = "screen" | "output_clock" | "hook" | "harness_event";
 

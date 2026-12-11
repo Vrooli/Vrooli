@@ -4,6 +4,7 @@ import { clampFontSize } from "../lib/fontSizeUtils";
 import { parsePaneColor } from "../lib/paneColor";
 import { groupIdForDropPosition, orderPanesByGroupBlocks } from "../lib/workspaceNavigation";
 import type { ClosedGroupSnapshot } from "../lib/groupLifecycle";
+import type { ErrorInfo } from "../lib/errors";
 import { DEFAULT_THEME_ID, TERMINAL_FONT_SIZE } from "../consts/config";
 import { DEFAULT_WAKE_WORD_THRESHOLD } from "../audio-integration/hooks/voice/wakeword/types";
 import type { AnchorEdge } from "@vrooli/react-component-library/useHandedness";
@@ -67,6 +68,16 @@ export interface TabGroupMeta {
   name: string;
   color: string;
   isCollapsed: boolean;
+}
+
+export interface GroupCloseFailure {
+  groupId: string;
+  error: ErrorInfo;
+}
+
+export interface GroupRestoreFailure {
+  operationKey: string;
+  error: ErrorInfo;
 }
 
 /**
@@ -253,6 +264,10 @@ interface WorkspaceState {
    * are unaffected either way.
    */
   closedGroupUndo: ClosedGroupSnapshot | null;
+  /** Latest failed group deletion, kept in memory for retry and feedback. */
+  groupCloseFailure: GroupCloseFailure | null;
+  /** Latest failed group restore, retained with its replayable snapshot. */
+  groupRestoreFailure: GroupRestoreFailure | null;
   /** Close a group on its own once it holds no panes and no waiting roles. */
   autoCloseEmptyGroups: boolean;
   tabContextMenu: TabContextMenuState | null;
@@ -371,6 +386,10 @@ interface WorkspaceActions {
   setRoleSession: (roleId: string, sessionId: string | null) => void;
   /** Hold the state a close destroyed, so it can be replayed. */
   setClosedGroupUndo: (snapshot: ClosedGroupSnapshot | null) => void;
+  setGroupCloseFailure: (failure: GroupCloseFailure | null) => void;
+  setGroupRestoreFailure: (failure: GroupRestoreFailure | null) => void;
+  /** Apply the canonical result of the aggregate restore in one state update. */
+  applyRestoredGroup: (group: TabGroupMeta, roles: RoleMeta[], memberSessionIds: string[], sortIndex: number) => void;
   setAutoCloseEmptyGroups: (enabled: boolean) => void;
   setGroups: (groups: TabGroupMeta[]) => void;
   addGroup: (group: TabGroupMeta) => void;
@@ -535,6 +554,8 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
       groups: [],
       roles: [],
       closedGroupUndo: null,
+      groupCloseFailure: null,
+      groupRestoreFailure: null,
       autoCloseEmptyGroups: true,
       tabContextMenu: null,
       manageGroupsOpen: false,
@@ -829,6 +850,24 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
         roles: state.roles.map((r) => (r.id === roleId ? { ...r, sessionId } : r)),
       })),
       setClosedGroupUndo: (snapshot) => set({ closedGroupUndo: snapshot }),
+      setGroupCloseFailure: (failure) => set({ groupCloseFailure: failure }),
+      setGroupRestoreFailure: (failure) => set({ groupRestoreFailure: failure }),
+      applyRestoredGroup: (group, roles, memberSessionIds, sortIndex) => set((state) => {
+        const groups = state.groups.filter((item) => item.id !== group.id);
+        groups.splice(Math.min(Math.max(sortIndex, 0), groups.length), 0, group);
+        const members = new Set(memberSessionIds);
+        const panes = state.panes.map((pane) => {
+          if (!members.has(pane.sessionId)) return pane;
+          return { ...pane, groupId: group.id };
+        });
+        return {
+          groups,
+          roles: [...state.roles.filter((role) => role.groupId !== group.id), ...roles],
+          panes: orderPanesByGroupBlocks(panes),
+          closedGroupUndo: null,
+          groupRestoreFailure: null,
+        };
+      }),
       setAutoCloseEmptyGroups: (enabled) => set({ autoCloseEmptyGroups: enabled }),
       addGroup: (group) => set((state) => ({ groups: [...state.groups, group] })),
       removeGroup: (groupId) => set((state) => ({
@@ -1016,10 +1055,9 @@ export const useWorkspaceStore = create<WorkspaceStore>()(
         tmuxMouseMode: state.tmuxMouseMode,
         predictionLatencyThresholdMs: state.predictionLatencyThresholdMs,
         keepScreenAwake: state.keepScreenAwake,
-        // A preference, so it persists. closedGroupUndo deliberately does
-        // NOT: it backs a ten-second banner, and a snapshot restored from a
-        // previous session would offer to undo something the operator has
-        // long forgotten. `roles` is server-hydrated like panes and groups.
+        // Preferences persist; undo and failure feedback deliberately do
+        // not. Both belong to the current interaction, and roles are
+        // server-hydrated like panes and groups.
         autoCloseEmptyGroups: state.autoCloseEmptyGroups,
       }),
     },

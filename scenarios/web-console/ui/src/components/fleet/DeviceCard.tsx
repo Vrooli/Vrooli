@@ -1,4 +1,4 @@
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.17";
 import { DeviceSilhouette } from "../terminal/device/DeviceSilhouette";
 import type { DeviceArchetype } from "../../lib/deviceArchetype";
 import FleetCard from "./FleetCard";
@@ -58,8 +58,8 @@ export function DeviceCard({ device, onGiveControl, onRename, onDropOld, onForge
       actions={(
         <>
           {state === "following" && onGiveControl && <Button size="sm" className="min-h-11" onClick={() => { onGiveControl(device); }}>{t(strings.fleet.giveControl)}</Button>}
-          {state === "reconnecting" && onDropOld && <Button size="sm" variant="outline" className="min-h-11" onClick={() => { onDropOld(device); }}>{t(strings.fleet.dropOld)}</Button>}
-          {state === "not-connected" && onForget && <Button size="sm" variant="outline" className="min-h-11" onClick={() => { onForget(device); }}>{t(strings.fleet.forgetScreen)}</Button>}
+          {state === "reconnecting" && onDropOld && <Button size="sm" variant="secondary" className="min-h-11" onClick={() => { onDropOld(device); }}>{t(strings.fleet.dropOld)}</Button>}
+          {state === "not-connected" && onForget && <Button size="sm" variant="secondary" className="min-h-11" onClick={() => { onForget(device); }}>{t(strings.fleet.forgetScreen)}</Button>}
           {onRename && <Button size="sm" variant="ghost" className="min-h-11" onClick={() => { onRename(device); }}>{t(strings.fleet.rename)}</Button>}
         </>
       )}

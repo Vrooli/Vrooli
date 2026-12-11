@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { Archive, ArrowDownUp, ArrowLeft, ChevronRight, Circle, Globe, GripVertical, MessageSquareText, Pencil, Plus, Settings, ShieldCheck, TerminalSquare, X } from "lucide-react";
+import { Archive, ArrowLeft, ChevronRight, Circle, Globe, GripVertical, MessageSquareText, Pencil, Plus, Settings, TerminalSquare, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { strings } from "../consts/strings";
 import { cn } from "../lib/classnames";
@@ -9,25 +9,30 @@ import { useActivityTime, useConversationNavigation } from "../hooks/useConversa
 import type { OriginBucketNavigation } from "../lib/workspaceNavigation";
 import type { PaneMetadata, RoleMeta, SidebarOriginTab } from "../stores/useWorkspaceStore";
 import { SwipeActions, type SwipeAction } from "@vrooli/react-component-library/SwipeActions";
+import { Select } from "@vrooli/react-component-library/Select/2";
 import { Tabs } from "@vrooli/react-component-library/Tabs/1";
 import { useLongPress } from "../hooks/useLongPress";
 import { usePressGesture } from "../hooks/usePressGesture";
 import { useWorkspaceStore } from "../stores/useWorkspaceStore";
 import { useWorkspaceSync } from "../hooks/useWorkspaceSync";
 import { useGroupActions } from "../hooks/useGroupActions";
+import { createFailureSequenceReporter } from "../lib/errors";
 // Unversioned import: this scenario tracks the library's latest release of
 // the shell rather than pinning a major. web-console is the shell's primary
 // consumer and is still greenfield, so taking each release as it lands is
 // cheaper than discovering the drift at the next deliberate upgrade.
 import { SidebarShell } from "@vrooli/react-component-library/SidebarShell";
 import { SearchField } from "./SearchField";
-import { Button } from "./ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.17";
 import TabContextMenu from "./TabContextMenu";
 import GroupContextMenu from "./GroupContextMenu";
 import RoleRow from "./RoleRow";
 import { GroupPickerOverlay } from "./launcher/GroupPicker";
 import { listArchivedSessions, type ArchivedSession } from "../api/sessions";
 import { formatRelativeTime } from "./MessageJumpList.helpers";
+import { SessionAttentionIndicator } from "./SessionAttentionIndicator";
+import { SessionAttentionRollup } from "./SessionAttentionRollup";
+import { AttentionInboxButton } from "./AttentionInboxButton";
 
 const SIDEBAR_LONG_PRESS_MS = 500;
 const SIDEBAR_PRESS_MOVE_THRESHOLD = 8;
@@ -198,6 +203,7 @@ export default function SessionSidebar({
   const editingInputRef = useRef<HTMLInputElement>(null);
   // Group context menu state.
   const [groupMenu, setGroupMenu] = useState<{ groupId: string; position: { x: number; y: number } } | null>(null);
+  const [clipboardFeedback, setClipboardFeedback] = useState("");
   // Manual-mode drag-reorder (driven by an explicit grip handle so it never
   // collides with the row tap / long-press gestures).
   const [dragState, setDragState] = useState<{ paneId: string; dropIndex: number } | null>(null);
@@ -205,14 +211,21 @@ export default function SessionSidebar({
   const [archivedTotal, setArchivedTotal] = useState(0);
   const [archiveFilter, setArchiveFilter] = useState("");
   const [archiveLoading, setArchiveLoading] = useState(true);
+  const archiveFailureReporter = useRef(createFailureSequenceReporter("sessions.archive.list"));
+  const archiveRequestGeneration = useRef(0);
   const isManualSort = sidebarSortMode === "manual";
 
   const refreshArchive = useCallback(async () => {
+    const request = ++archiveRequestGeneration.current;
     try {
       const result = await listArchivedSessions();
+      if (request !== archiveRequestGeneration.current) return;
+      archiveFailureReporter.current.reset();
       setArchivedSessions(result.sessions);
       setArchivedTotal(result.total);
-    } catch {
+    } catch (cause) {
+      if (request !== archiveRequestGeneration.current) return;
+      archiveFailureReporter.current.report(cause);
       // The live session list remains usable when the archive endpoint is
       // temporarily unavailable (startup/reconnect). A later archive event or
       // remount retries without turning sidebar navigation into an error state.
@@ -225,7 +238,10 @@ export default function SessionSidebar({
     void refreshArchive();
     const onArchiveChanged = () => { void refreshArchive(); };
     window.addEventListener("web-console:archive-changed", onArchiveChanged);
-    return () => { window.removeEventListener("web-console:archive-changed", onArchiveChanged); };
+    return () => {
+      archiveRequestGeneration.current++;
+      window.removeEventListener("web-console:archive-changed", onArchiveChanged);
+    };
   }, [refreshArchive]);
 
   const visibleArchived = archivedSessions
@@ -260,6 +276,11 @@ export default function SessionSidebar({
 
   const paneItems = items.filter((item) => item.kind === "pane");
   const totalUnread = paneItems.reduce((sum, item) => sum + item.unreadCount, 0);
+  const workspaceAttentionSessions = Array.from(new Map(buckets.flatMap((bucket) => bucket.items.flatMap((item) => {
+    if (item.kind === "group-label") return item.attentionSessions.map((session) => [session.sessionId, session] as const);
+    if (item.kind === "pane") return [[item.pane.sessionId, { sessionId: item.pane.sessionId, manuallyUnread: item.pane.manuallyUnread }] as const];
+    return [];
+  }))).values());
 
   useEffect(() => {
     if (!editingPaneId) return;
@@ -365,6 +386,7 @@ export default function SessionSidebar({
             {totalUnread > 0
               ? t(strings.sessionSidebar.unreadSummary, { count: totalUnread })
               : t(strings.sessionSidebar.sessionCount, { count: paneItems.length })}
+            {workspaceAttentionSessions.length > 0 && <span className="ms-2"><SessionAttentionRollup sessions={workspaceAttentionSessions} /></span>}
           </div>
         </div>
         <Button
@@ -390,25 +412,13 @@ export default function SessionSidebar({
           </Button>
         )}
         {!isMobile && onOpenApprovals && (
-          <div className="relative inline-flex">
-            <Button
-              data-testid="sidebar-approvals"
-              variant="ghost"
-              size="icon"
-              shape="square"
-              className={cn("h-8 w-8", approvalsPendingCount > 0 ? "text-wc-accent" : "text-wc-text-muted")}
-              onClick={onOpenApprovals}
-              aria-label={approvalsPendingCount > 0 ? t(strings.approvals.badgeAria, { count: approvalsPendingCount }) : t(strings.approvals.toolbarTitle)}
-              title={t(strings.approvals.toolbarTitle)}
-            >
-              <ShieldCheck className="h-4 w-4" />
-            </Button>
-            {approvalsPendingCount > 0 && (
-              <span data-testid="sidebar-approvals-badge" className="pointer-events-none absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-wc-accent px-1 text-[10px] font-semibold text-wc-accent-fg">
-                {approvalsPendingCount > 99 ? "99+" : approvalsPendingCount}
-              </span>
-            )}
-          </div>
+          <AttentionInboxButton
+            testId="sidebar-approvals"
+            approvalsPendingCount={approvalsPendingCount}
+            onOpen={onOpenApprovals}
+            className="h-8 w-8"
+            shape="square"
+          />
         )}
         {isMobile && (
           <Button
@@ -425,23 +435,6 @@ export default function SessionSidebar({
         )}
       </div>
 
-      {/* The library's strip, not a local copy of one. This was a hand-rolled
-          role="tablist" with its own buttons, so it carried none of what the
-          shared component already settles — roving focus and arrow-key
-          selection, scrolling the selected tab back into view, and the badge's
-          own token pair.
-
-          Compact underline is the fleet's idiom for a strip like this;
-          git-control-tower's view-mode, changes-filter and search-mode strips
-          are all the same shape. At compact density the indicator and the
-          strip's own border drop away, leaving muted text that turns
-          accent-coloured when selected. The segmented variant would box it,
-          which is what the hand-rolled strip did — a reason to replace it
-          rather than a reason to imitate it.
-
-          The wrapper carries the sidebar's section chrome only: the rule under
-          the strip, its inset, and `select-none` because the row's press
-          gestures start here. */}
       {sidebarView === "list" && showOriginTabs && (
         <div className="select-none border-b border-wc-default px-2">
           <Tabs
@@ -461,35 +454,34 @@ export default function SessionSidebar({
         </div>
       )}
 
-      {sidebarView === "list" && <div className="flex select-none items-center gap-1.5 border-b border-wc-default px-3 py-1.5 text-[11px] text-wc-text-muted">
-        <ArrowDownUp className="h-3 w-3 shrink-0" />
-        <label htmlFor="sidebar-sort-select" className="shrink-0">
-          {t(strings.sessionSidebar.sortLabel)}
-        </label>
-        <select
-          id="sidebar-sort-select"
-          data-testid="sidebar-sort-select"
-          className="min-w-0 flex-1 rounded bg-wc-surface-input px-1 py-0.5 text-[11px] text-wc-text-secondary outline-none focus:ring-1 focus:ring-wc-accent"
-          value={sidebarSortMode}
-          onChange={(event) => { setSidebarSortMode(event.target.value as typeof sidebarSortMode); }}
-        >
-          <option value="manual">{t(strings.sessionSidebar.sortManual)}</option>
-          <option value="name">{t(strings.sessionSidebar.sortName)}</option>
-          <option value="activity">{t(strings.sessionSidebar.sortActivity)}</option>
-          <option value="unread">{t(strings.sessionSidebar.sortUnread)}</option>
-        </select>
-      </div>}
-
       {sidebarView === "list" ? <div className="flex-1 select-none overflow-y-auto p-2">
+        <div className="mb-1 flex items-center justify-between gap-2 ps-2">
+          <label htmlFor="sidebar-sort-select" className="shrink-0 text-xs text-wc-text-muted">
+            {t(strings.sessionSidebar.sortLabel)}
+          </label>
+          <Select
+            id="sidebar-sort-select"
+            data-testid="sidebar-sort-select"
+            variant="toolbar"
+            value={sidebarSortMode}
+            options={[
+              { value: "manual", label: t(strings.sessionSidebar.sortManual) },
+              { value: "name", label: t(strings.sessionSidebar.sortName) },
+              { value: "activity", label: t(strings.sessionSidebar.sortActivity) },
+              { value: "unread", label: t(strings.sessionSidebar.sortUnread) },
+            ]}
+            onValueChange={(value) => setSidebarSortMode(value as typeof sidebarSortMode)}
+          />
+        </div>
         {items.map((item) => {
           if (item.kind === "group-label") {
-            const { group, tabCount, waitingCount } = item;
+            const { group, tabCount, waitingCount, attentionSessions } = item;
             return (
               <div
                 key={`group-${group.id}`}
                 data-testid={`sidebar-group-header-${group.id}`}
                 className={cn(
-                  "mt-1 flex w-full items-center gap-2 border border-wc-default border-b-0 bg-wc-surface-base/70 px-2 py-1.5 text-xs text-wc-text-secondary hover:bg-wc-surface-raised",
+                  "mt-1 flex min-h-11 w-full items-center gap-2 border border-wc-default border-b-0 bg-wc-surface-base/70 px-2 py-0 text-xs text-wc-text-secondary hover:bg-wc-surface-raised",
                   group.isCollapsed ? "mb-1 rounded" : "rounded-t",
                 )}
                 style={{ borderLeftColor: group.color }}
@@ -502,7 +494,8 @@ export default function SessionSidebar({
                 <button
                   type="button"
                   data-testid={`sidebar-group-${group.id}`}
-                  className="flex min-w-0 flex-1 items-center gap-2 text-start"
+                  aria-expanded={!group.isCollapsed}
+                  className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-start"
                   {...groupPressGesture.getGestureHandlers(group.id)}
                   onClick={() => {
                     if (groupPressGesture.shouldSuppressClick(group.id)) return;
@@ -512,6 +505,7 @@ export default function SessionSidebar({
                 >
                   <span className="min-w-0 flex-1 truncate font-medium">{group.name}</span>
                 </button>
+                <SessionAttentionRollup sessions={attentionSessions} />
                 {waitingCount > 0 && (
                   <span
                     data-testid={`sidebar-group-waiting-${group.id}`}
@@ -584,6 +578,7 @@ export default function SessionSidebar({
                       {unreadCount}
                     </span>
                   )}
+                  <SessionAttentionIndicator sessionId={pane.sessionId} unreadCount={unreadCount} />
                   {/* Manual flag. Suppressed when real unread messages are
                       already shown — the count is strictly more informative,
                       and two badges on one row reads as two separate alerts. */}
@@ -603,11 +598,9 @@ export default function SessionSidebar({
                     {[activityLabel, modeLabel(viewMode)].filter(Boolean).join(" · ")}
                   </span>
                 </span>
-                {previewText && (
-                  <span className="mt-1 block truncate text-[11px] text-wc-text-faint">
-                    {previewText}
-                  </span>
-                )}
+                <span className="mt-1 block h-4 truncate text-[11px] leading-4 text-wc-text-muted" aria-hidden={!previewText || undefined}>
+                  {previewText || " "}
+                </span>
               </span>
             </>
           );
@@ -715,7 +708,7 @@ export default function SessionSidebar({
               actionLabels="hidden"
               label={t(strings.sessionSidebar.swipeActionsAria, { name: pane.name })}
               open={swipeOpenPaneId === pane.sessionId}
-              onOpenChange={(next) => {
+              onOpenChange={(next: boolean) => {
                 setSwipeOpenPaneId(next ? pane.sessionId : null);
               }}
               className={cn(
@@ -903,6 +896,7 @@ export default function SessionSidebar({
             onMoveDown={canMoveDown ? () => { moveTo(orderIdx + 1); } : undefined}
             onClose={onClosePane}
             onDeletePermanently={onDeletePanePermanently}
+            onClipboardFeedback={setClipboardFeedback}
             onDismiss={() => { setTabContextMenu(null); }}
           />
         );
@@ -931,6 +925,8 @@ export default function SessionSidebar({
               void createNamedGroup(name).then((group) => {
                 assignPaneToGroup(assignPicker.sessionId, group.id);
                 setAssignPicker(null);
+              }).catch(() => {
+                // createNamedGroup publishes the structured failure notice.
               });
             }}
           />
@@ -952,6 +948,7 @@ export default function SessionSidebar({
           />
         );
       })()}
+      <div role="status" aria-live="polite" className="sr-only">{clipboardFeedback}</div>
     </>
   );
 }
@@ -981,5 +978,5 @@ export function WorkspaceUnreadBadge({ panes, activeSessionId, flagged = false }
   if (!count) return flagged ? <span data-testid="workspace-sidebar-toggle-flagged" className="absolute -end-0.5 -top-0.5 h-2 w-2 rounded-full bg-wc-accent" /> : null;
   return activeSessionId
     ? <span className="rounded-full bg-wc-accent px-1.5 py-0.5 text-[10px] font-semibold text-wc-accent-fg">{count}</span>
-    : <span data-testid="workspace-sidebar-toggle-unread" className="absolute -end-1 -top-1 min-w-4 rounded-full bg-wc-accent px-1 text-[10px] font-semibold leading-4 text-wc-accent-fg">{count > 99 ? "99+" : count}</span>;
+    : <span data-testid="workspace-sidebar-toggle-unread" className="absolute end-0 top-1 min-w-4 rounded-full bg-wc-accent px-1 text-center text-[10px] font-semibold leading-4 text-wc-accent-fg">{count > 99 ? "99+" : count}</span>;
 }

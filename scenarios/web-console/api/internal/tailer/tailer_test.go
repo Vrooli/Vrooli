@@ -299,6 +299,58 @@ func (singleFileSource) DecodeLine(_ string, line []byte) ([]Event, error) {
 }
 func (singleFileSource) CaptureAgentInfo(string, string) {}
 
+func TestOneShotPerFileRescansCheckpointWithoutRetainingReaders(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "archive.jsonl")
+	if err := os.WriteFile(path, []byte("first\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store := &testCheckpointStore{cp: make(map[string]Checkpoint)}
+	var got []string
+	e := New(Config{
+		Name: "archive", Source: singleFileSource{ref: FileRef{Path: path, SessionID: "session"}},
+		Checkpoints: store, OneShotPerFile: true,
+		Dispatch: func(event Event, _ string) bool { got = append(got, event.Text); return true },
+	})
+	defer e.Stop()
+
+	for _, want := range []struct {
+		line string
+		text string
+	}{{line: "first\n", text: "first"}, {line: "second\n", text: "second"}} {
+		if want.text == "second" {
+			f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o600)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := f.WriteString(want.line); err != nil {
+				_ = f.Close()
+				t.Fatal(err)
+			}
+			if err := f.Close(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		e.Scan(ctx)
+		deadline := time.Now().Add(time.Second)
+		for {
+			e.mu.Lock()
+			readers := len(e.watchers)
+			e.mu.Unlock()
+			if readers == 0 {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("one-shot scan retained %d readers", readers)
+			}
+			time.Sleep(time.Millisecond)
+		}
+	}
+	if len(got) != 2 || got[0] != "first" || got[1] != "second" {
+		t.Fatalf("events after checkpointed scans = %v, want [first second]", got)
+	}
+}
+
 func TestEngineStopsIdempotently(t *testing.T) {
 	e := New(Config{Source: singleFileSource{ref: FileRef{Path: t.TempDir(), SessionID: "s"}}, PollInterval: time.Millisecond})
 	e.Stop()

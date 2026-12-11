@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { logActionFailure, type ErrorInfo } from "../lib/errors";
 
 import {
   deleteSnippet,
@@ -10,15 +11,12 @@ import {
   type UpsertSnippetInput,
 } from "../api/snippets";
 
-export type SnippetsStatus = "loading" | "ready" | "request-error";
-
-interface CacheSnapshot {
-  snippets: SnippetDTO[];
-  status: SnippetsStatus;
-}
+type CacheSnapshot =
+  | { snippets: SnippetDTO[]; status: "loading" | "ready"; loadError: null }
+  | { snippets: SnippetDTO[]; status: "request-error"; loadError: ErrorInfo };
 
 const listeners = new Set<() => void>();
-let snapshot: CacheSnapshot = { snippets: [], status: "loading" };
+let snapshot: CacheSnapshot = { snippets: [], status: "loading", loadError: null };
 let loaded = false;
 let loadPromise: Promise<void> | null = null;
 
@@ -48,14 +46,18 @@ export function sortSnippets(items: readonly SnippetDTO[]): SnippetDTO[] {
 async function load(force = false): Promise<void> {
   if (loadPromise) return loadPromise;
   if (loaded && !force) return;
-  publish({ ...snapshot, status: "loading" });
+  publish({ ...snapshot, status: "loading", loadError: null });
   loadPromise = listSnippets()
     .then((snippets) => {
       loaded = true;
-      publish({ snippets: sortSnippets(snippets), status: "ready" });
+      publish({ snippets: sortSnippets(snippets), status: "ready", loadError: null });
     })
-    .catch(() => {
-      publish({ ...snapshot, status: "request-error" });
+    .catch((cause: unknown) => {
+      publish({
+        ...snapshot,
+        status: "request-error",
+        loadError: logActionFailure("snippets.list", cause, {}, { retrySafeWhenUnclassified: true }),
+      });
     })
     .finally(() => {
       loadPromise = null;
@@ -68,13 +70,13 @@ function replaceSnippet(items: readonly SnippetDTO[], next: SnippetDTO): Snippet
   return sortSnippets(found ? items.map((item) => item.id === next.id ? next : item) : [...items, next]);
 }
 
-export interface UseSnippetsResult extends CacheSnapshot {
+export type UseSnippetsResult = CacheSnapshot & {
   reload: () => Promise<void>;
   save: (input: UpsertSnippetInput) => Promise<SnippetDTO>;
   remove: (id: string) => Promise<boolean>;
   touch: (id: string) => Promise<void>;
   promote: (id: string) => Promise<string>;
-}
+};
 
 export function useSnippets(): UseSnippetsResult {
   const current = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
@@ -86,13 +88,13 @@ export function useSnippets(): UseSnippetsResult {
   const reload = useCallback(() => load(true), []);
   const save = useCallback(async (input: UpsertSnippetInput) => {
     const saved = await upsertSnippet(input);
-    publish({ snippets: replaceSnippet(snapshot.snippets, saved), status: "ready" });
+    publish({ snippets: replaceSnippet(snapshot.snippets, saved), status: "ready", loadError: null });
     return saved;
   }, []);
   const remove = useCallback(async (id: string) => {
     const deleted = await deleteSnippet(id);
     if (deleted) {
-      publish({ snippets: snapshot.snippets.filter((item) => item.id !== id), status: "ready" });
+      publish({ snippets: snapshot.snippets.filter((item) => item.id !== id), status: "ready", loadError: null });
     }
     return deleted;
   }, []);
@@ -104,12 +106,13 @@ export function useSnippets(): UseSnippetsResult {
       use_count: previous.use_count + 1,
       last_used_at: new Date().toISOString(),
     };
-    publish({ snippets: replaceSnippet(snapshot.snippets, optimistic), status: "ready" });
+    publish({ snippets: replaceSnippet(snapshot.snippets, optimistic), status: "ready", loadError: null });
     try {
       const touched = await touchSnippet(id);
-      publish({ snippets: replaceSnippet(snapshot.snippets, touched), status: "ready" });
-    } catch {
-      publish({ snippets: replaceSnippet(snapshot.snippets, previous), status: "ready" });
+      publish({ snippets: replaceSnippet(snapshot.snippets, touched), status: "ready", loadError: null });
+    } catch (cause: unknown) {
+      logActionFailure("snippets.touch", cause, { snippet_id: id });
+      publish({ snippets: replaceSnippet(snapshot.snippets, previous), status: "ready", loadError: null });
     }
   }, []);
 
@@ -122,6 +125,6 @@ export function useSnippets(): UseSnippetsResult {
 export function resetSnippetsCacheForTests(): void {
   loaded = false;
   loadPromise = null;
-  snapshot = { snippets: [], status: "loading" };
+  snapshot = { snippets: [], status: "loading", loadError: null };
   listeners.clear();
 }

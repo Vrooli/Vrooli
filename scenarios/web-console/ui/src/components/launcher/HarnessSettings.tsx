@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 import { Card } from "@vrooli/react-component-library/Card";
 import { Progress } from "@vrooli/react-component-library/Progress/1";
 import { Switch } from "@vrooli/react-component-library/Switch";
-import { Select } from "@vrooli/react-component-library/Select";
+import { Select } from "@vrooli/react-component-library/Select/2";
 import { LimitKind, RouteKind, type RoleModelChoice } from "@vrooli/proto-types/web-console/v1/modelselection/model_selection_pb";
 import { TriangleAlert } from "lucide-react";
 import type { TFunction } from "i18next";
@@ -18,11 +18,13 @@ import { useTranslation } from "react-i18next";
 import { contextLimitRecord, type UsageModeAgent, type UsageModeView } from "../../api/usageMode";
 import { strings } from "../../consts/strings";
 import { cn } from "../../lib/classnames";
+import ErrorBanner from "../ErrorBanner";
+import type { ErrorInfo } from "../../lib/errors";
 import { formatClockTime, formatLongDuration, formatTokens } from "../../lib/localeFormat";
 import { slugify } from "../../lib/slugify";
 import { LANDING_PAGE_URL } from "../../shared/upgradeDestination";
 import type { AgentCard } from "./agentGrid";
-import { FOCUS_RING, SELECT_TEXT } from "./controls";
+import { FOCUS_RING } from "./controls";
 import type { AgentActionRun } from "./useAgentUpdates";
 import type { BillingAccountController } from "./useBillingAccount";
 import type { Harness } from "./useHarnesses";
@@ -108,7 +110,7 @@ function ModelRows({ card, model, effectiveChoice, canChoose, saveAgent, fullPow
   if (model.loading) control = <Value testId="launcher-model-loading">{t(strings.terminalLauncher.modelChoicesLoading)}</Value>;
   else if (selectable && !fullPower) {
     control = (
-      <Select className={SELECT_TEXT} aria-label={t(strings.terminalLauncher.modelChoice)} data-testid="launcher-model-choice" value={currentValue} options={modelOptions}
+      <Select aria-label={t(strings.terminalLauncher.modelChoice)} data-testid="launcher-model-choice" value={currentValue} options={modelOptions}
         onValueChange={(value) => {
           if (value === LOWERED_VALUE || value === currentValue) return;
           // Choosing the default with no mode lowering it needs no override. Under
@@ -152,7 +154,7 @@ function ModelRows({ card, model, effectiveChoice, canChoose, saveAgent, fullPow
         <Row>
           <Field label={t(strings.terminalLauncher.modelSource)}>
             {selectable && !fullPower && sources.length > 1 ? (
-              <Select className={SELECT_TEXT} aria-label={t(strings.terminalLauncher.modelSource)} data-testid="launcher-model-source" value={providerSource}
+              <Select aria-label={t(strings.terminalLauncher.modelSource)} data-testid="launcher-model-source" value={providerSource}
                 options={sources.map((source) => {
                   const inSource = choices.filter((choice) => choice.source === source);
                   return { value: source, label: inSource[0]?.sourceLabel || source, disabled: inSource.every((choice) => choiceBlocked(choice, stale)) };
@@ -241,7 +243,7 @@ function CompactRow({ card, choice, modelName, limit, onLimit, saveAgent }: {
     <Row testId="launcher-context-limit">
       <Field label={t(strings.launcher.contextLimitLabel)}>
         {options.length > 0 ? (
-          <Select className={SELECT_TEXT} aria-label={t(strings.launcher.contextLimitLabel)} data-testid="launcher-context-limit-select" value={limit === null ? "default" : String(limit)}
+          <Select aria-label={t(strings.launcher.contextLimitLabel)} data-testid="launcher-context-limit-select" value={limit === null ? "default" : String(limit)}
             onValueChange={(value) => { onLimit(value === "default" ? null : Number(value)); }}
             options={[{ value: "default", label: t(strings.launcher.contextLimitDefaultOption) }, ...options.map((tokens) => ({ value: String(tokens), label: fmt(tokens) }))]} />
         ) : <Value>{t(strings.launcher.contextLimitDefaultOption)}</Value>}
@@ -270,7 +272,7 @@ function SaveUsageRow({ card, agent, model, mode, canControl, busy, error, onSta
   mode?: UsageModeView;
   canControl: boolean;
   busy: boolean;
-  error: boolean;
+  error: ErrorInfo | null;
   onStart: () => void;
   onEnd: (modeId: string) => void;
 }) {
@@ -298,7 +300,11 @@ function SaveUsageRow({ card, agent, model, mode, canControl, busy, error, onSta
           : t(defaultStays ? strings.launcher.usageModeOffHintDefaultStays : strings.launcher.usageModeOffHint, { lower, usual })}
       </span>
       {!canControl && <span className={HINT}>{t(strings.launcher.usageModeOperatorOnly)}</span>}
-      {error && <span role="alert" className="text-xs text-wc-error-text">{t(strings.launcher.usageModeError)}</span>}
+      {error && <ErrorBanner
+        error={error}
+        onRetry={error.retry ? () => { if (mode) onEnd(mode.id); else onStart(); } : undefined}
+        className="text-xs"
+      />}
     </Row>
   );
 }
@@ -317,13 +323,13 @@ function BillingRow({ billing, harness, model, creditLimit, onBackup }: { billin
       <Field label={label}>
         {billing.accountsLoading ? <Value testId="launcher-business-account-loading">{t(strings.terminalLauncher.billingLoading)}</Value>
           : usable ? (
-            <Select className={SELECT_TEXT} aria-label={label} data-testid="launcher-business-account" value={billing.accountId}
+            <Select aria-label={label} data-testid="launcher-business-account" value={billing.accountId}
               options={billing.accounts.map((account) => ({ value: account.id, label: account.display_name }))} onValueChange={billing.setAccountId} />
           ) : null}
       </Field>
       <Field label="Session spending cap">
         {creditLimit?.kind === LimitKind.SELECTABLE_CREDITS_CAP && creditLimit.options.length > 0 ? (
-          <Select className={SELECT_TEXT} aria-label="Session spending cap" value={String(billing.maxCredits)}
+          <Select aria-label="Session spending cap" value={String(billing.maxCredits)}
             options={creditLimit.options.map((value) => ({ value: String(value), label: `${credits(value)} credits` }))}
             onValueChange={(value) => { billing.setMaxCredits(Number(value)); }} />
         ) : <Value testId="launcher-credit-limit-unknown">{t(strings.terminalLauncher.routeLimitNotReported)}</Value>}
@@ -369,7 +375,7 @@ export interface HarnessSettingsProps {
   saveMode?: UsageModeView;
   canControlUsage: boolean;
   usageBusy: boolean;
-  usageError: boolean;
+  usageError: ErrorInfo | null;
   onStartSave: () => void;
   onEndSave: (modeId: string) => void;
   fullPower: boolean;
@@ -386,7 +392,7 @@ export function HarnessSettings({ card, harness, harnessKnown, model, effectiveC
   return (
     <Card aria-label={card.label} role="group" data-testid="launcher-settings" className="overflow-hidden">
       <ModelRows card={card} model={model} effectiveChoice={effectiveChoice} canChoose={!harnessKnown || Boolean(harness?.supportsModelSelection)} saveAgent={saveAgent} fullPower={fullPower} onFullPower={onFullPower} onOpenDetail={onOpenDetail} refresh={refresh} />
-      {model.usesVrooliCredits && <BillingRow billing={billing} harness={card.agentID} model={effectiveChoice?.model ?? ""} creditLimit={effectiveChoice?.applicableLimit} onBackup={() => model.choose(null)} />}
+      {model.usesVrooliCredits && <BillingRow billing={billing} harness={card.agentID} model={effectiveChoice?.model ?? ""} creditLimit={effectiveChoice?.applicableLimit} onBackup={() => { model.choose(null); }} />}
       {showLimit && <CompactRow card={card} choice={effectiveChoice} modelName={effectiveModelName} limit={limit} onLimit={onLimit} saveAgent={fullPower || model.explicitChoice ? undefined : saveAgent} />}
       {showSave && saveAgent && <SaveUsageRow card={card} agent={saveAgent} model={model} mode={saveMode} canControl={canControlUsage} busy={usageBusy} error={usageError} onStart={onStartSave} onEnd={onEndSave} />}
     </Card>

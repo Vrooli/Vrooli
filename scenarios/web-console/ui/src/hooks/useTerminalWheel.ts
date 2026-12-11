@@ -60,14 +60,12 @@ export function useTerminalWheel({
 
     const handleWheel = (event: WheelEvent): boolean => {
       // A trackpad pinch-zoom arrives as a wheel event with ctrlKey set (the
-      // browser's convention). Routing it through the scroll seam would make a
-      // pinch enter tmux copy-mode and strand the pane — the desktop analogue
-      // of the mobile pinch-freeze. Swallow it here: neither scroll nor let the
-      // browser zoom the whole page. Font size is changed through the explicit
-      // stepper / touch pinch, never through a ctrl+wheel gesture.
+      // browser's convention). Returning false stops xterm from turning it
+      // into scrollback or terminal input, while leaving the browser default
+      // untouched so the page can zoom. In particular, do not call
+      // preventDefault here: people must be able to magnify the workspace.
       if (event.ctrlKey) {
         accumulator.reset();
-        event.preventDefault();
         return false;
       }
       if (scrollTransportFor(term) !== "server-scroll") {

@@ -9,8 +9,9 @@ import (
 
 	"web-console/internal/backend"
 
-	capreg "github.com/vrooli/vrooli/packages/capability-registry-go"
 	caps "web-console/internal/capabilities"
+
+	capreg "github.com/vrooli/vrooli/packages/capability-registry-go"
 )
 
 // Adapter is the production Service implementation: it bridges the
@@ -70,7 +71,7 @@ func (a *Adapter) AgentUpdate(ctx context.Context, targetID, agentID string) (Ag
 // GuardAgentUpdateAction applies the configured admission rule.
 func (a *Adapter) GuardAgentUpdateAction(w http.ResponseWriter, r *http.Request, action string) bool {
 	if a.GuardUpdateAction == nil {
-		http.Error(w, "agent update actions are not available", http.StatusForbidden)
+		writeAgentUpdateUnavailable(w, r)
 		return false
 	}
 	return a.GuardUpdateAction(w, r, action)

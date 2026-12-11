@@ -10,13 +10,15 @@ import (
 	"sync"
 	"time"
 
+	"web-console/internal/dbx"
+	"web-console/internal/errorcontract"
+
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
 	"github.com/vrooli/api-core/lifecycle"
 	common "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
-	"web-console/internal/dbx"
 )
 
 const hostReasonPrefix = "coordinated host reboot on boot "
@@ -132,16 +134,23 @@ func (h *hostMaintenance) Mount(app http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/common.v1.LifecycleMaintenanceService/") {
 			if !h.mu.TryLock() {
-				http.Error(w, "lifecycle transition in progress", http.StatusServiceUnavailable)
+				writeHostAdmissionFailure(w, r, "host lifecycle transition is already active")
 				return
 			}
 			defer h.mu.Unlock()
 			if h.active != "" {
-				http.Error(w, "host lifecycle owns admission", http.StatusServiceUnavailable)
+				writeHostAdmissionFailure(w, r, "host lifecycle owns admission")
 				return
 			}
 		}
 		mounted.ServeHTTP(w, r)
+	})
+}
+
+func writeHostAdmissionFailure(w http.ResponseWriter, r *http.Request, message string) {
+	errorcontract.WriteConnectFailure(w, r, errorcontract.ConnectFailure{
+		Operation: "host.lifecycle_admission", Code: "dependency_unavailable",
+		ConnectCode: connect.CodeUnavailable, Cause: errors.New(message),
 	})
 }
 

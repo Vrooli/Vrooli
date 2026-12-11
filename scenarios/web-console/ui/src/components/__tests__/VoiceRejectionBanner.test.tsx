@@ -136,11 +136,12 @@ describe("voice rejection banner", () => {
       await i18n.changeLanguage("en");
     });
 
-    it("includes the score, threshold, and duration in the retryable variant", () => {
+    it("shows retained audio and keeps speaker-match scores in a disclosure", () => {
       renderRejection(retryable({ score: 0.42, threshold: 0.85, durationMs: 5_500 }));
-      expect(screen.getByText(/0\.42/)).toBeInTheDocument();
-      expect(screen.getByText(/0\.85/)).toBeInTheDocument();
-      expect(screen.getByText(/5\.5s retained/)).toBeInTheDocument();
+      expect(screen.getByText(/Audio kept for 5\.5s/)).toBeVisible();
+      const details = screen.getByText("Speaker match details").closest("details");
+      expect(details).not.toHaveAttribute("open");
+      expect(details).toHaveTextContent("Score 0.42 · required 0.85");
     });
   });
 });

@@ -14,11 +14,14 @@ import (
 	"context"
 	"log"
 
+	"connectrpc.com/connect"
+
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/connectx"
 
 	shortcutsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/web-console/v1/shortcuts/shortcuts_v1connect"
 
+	"web-console/internal/errorcontract"
 	"web-console/internal/module"
 )
 
@@ -97,7 +100,7 @@ func Module(svc Service, logger *log.Logger) module.Module {
 	connectPath, connectHandler := shortcutsconnect.NewShortcutsServiceHandler(NewConnectHandler(Deps{
 		Service: svc,
 		Logger:  logger,
-	}))
+	}), connect.WithInterceptors(errorcontract.ConnectFailureInterceptor(logger)))
 	return module.Module{
 		Name: "shortcuts",
 		Mount: func(r *mux.Router) {

@@ -217,6 +217,23 @@ describe("Messages scroll follow", () => {
     expect(geo.scrollTop).toBe(held);
   });
 
+  it("reveals a new reply hidden by the active role filter", async () => {
+    mount();
+    userScrollTo(0);
+    act(() => { flushFrames(); });
+    fireEvent.click(screen.getByTestId("messages-filter-toggle"));
+    fireEvent.click(await screen.findByRole("button", { name: "messageJumpList.filterUser" }));
+    fireEvent.keyDown(screen.getByRole("button", { name: "messageJumpList.filterUser" }), { key: "Escape" });
+    act(() => { append(2501); flushFrames(); });
+    expect(screen.queryByTestId("msg-card-live-2501")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId("msg-new-pill"));
+    act(() => { flushFrames(); });
+    expect(screen.getByTestId("msg-card-live-2501")).toBeInTheDocument();
+    expect(container()).toHaveFocus();
+    expect(container()).toHaveAttribute("data-follow", "true");
+  });
+
   it("[REQ:P0-017a] jump to bottom resumes following", () => {
     mount();
     userScrollTo(0);

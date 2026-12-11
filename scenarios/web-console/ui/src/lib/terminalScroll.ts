@@ -41,6 +41,8 @@ export interface TerminalScrollControllerOptions {
   now?: () => number;
   /** Watchdog duration for a missing output acknowledgement. */
   acknowledgementTimeoutMs?: number;
+  /** Called once when acknowledgements stall, then again after progress resumes. */
+  onAcknowledgementTimeout?: () => void;
   /**
    * Ask the server to scroll the backend's own history. Required for the
    * `server-scroll` transport: when the pane is a tmux client there is no
@@ -236,7 +238,7 @@ export function createScrollController(
       unacknowledgedFrames = 0;
       if (!watchdogWarned) {
         watchdogWarned = true;
-        console.warn("terminal scroll acknowledgements stalled; resetting the control-frame gate");
+        options.onAcknowledgementTimeout?.();
       }
       if (pendingLines !== 0) schedule();
     }, acknowledgementTimeoutMs);

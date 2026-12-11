@@ -5,6 +5,7 @@ import { canSendDesktopInput, desktopLeaseExpiresAt } from "./WorkspaceSurface";
 import type { DesktopKeyKind, DesktopModifier } from "./DesktopControlDeck";
 import type { DesktopViewportInput } from "./RemoteSurfaceViewport";
 import { createBridgeInteractiveTransport, createDesktopPeer, desktopJSON, createDesktopSessionTransport, DesktopLeaseRejectedError, DesktopPreviewPrivacyError, type DesktopPeer } from "./desktopTransport";
+import { createFailureSequenceReporter, errorReference, logActionFailure } from "../../lib/errors";
 import { boundedClipboardText, OrderedLeaseInput, SingleFlightSurfaceOperation } from "./remoteSurface";
 import { WorkspaceSurfaceHandoff } from "./workspaceSurfaceContract";
 
@@ -85,6 +86,18 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
   const [latency, setLatency] = useState<number>();
   const [lastAction, setLastAction] = useState<string>();
   const [clipboardGranted, setClipboardGranted] = useState(false);
+  const readinessFailureReporter = useRef(createFailureSequenceReporter("desktop.readiness.load"));
+  const inputFailureReporter = useRef(createFailureSequenceReporter("desktop.input.send"));
+  const clipboardSendFailureReporter = useRef(createFailureSequenceReporter("desktop.clipboard.send"));
+  const clipboardReadFailureReporter = useRef(createFailureSequenceReporter("desktop.clipboard.read"));
+  const transportFailureReporter = useRef(createFailureSequenceReporter("desktop.transport.failure", { ensureClientReport: true }));
+  useEffect(() => {
+    readinessFailureReporter.current.reset();
+    inputFailureReporter.current.reset();
+    clipboardSendFailureReporter.current.reset();
+    clipboardReadFailureReporter.current.reset();
+    transportFailureReporter.current.reset();
+  }, [nodeId, session?.ref?.sessionId, session?.leaseEpoch, session?.leaseId]);
   const peerRef = useRef<DesktopPeer>();
   const channelGrantRef = useRef<JsonRecord>();
   const sessionRef = useRef<DesktopSession>();
@@ -176,7 +189,10 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
     } catch (cause) {
       if (previewChangeRef.current !== change) return;
       if (cause instanceof DesktopLeaseRejectedError) rejectCurrentLease({ id: active.leaseId, epoch: active.leaseEpoch }, cause);
-      else updatePreviewChange({ paused, pending: false });
+      else {
+        logActionFailure("desktop.preview_privacy.update", cause, { target_id: nodeId ?? "unselected" });
+        updatePreviewChange({ paused, pending: false });
+      }
     }
   };
 
@@ -190,7 +206,9 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
     try {
       setError("");
       setReadiness(await transport.readiness({ surface: SURFACE(nodeId), displayId }));
+      readinessFailureReporter.current.reset();
     } catch (cause) {
+      readinessFailureReporter.current.report(cause, { target_id: nodeId });
       setError(cause instanceof Error ? cause.message : "Desktop readiness is unavailable.");
     }
   }, [bridgeTransport, nodeId, transport]);
@@ -207,17 +225,17 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
     const peer = peerRef.current;
     peerRef.current = undefined;
     peer?.close();
-    const cleanupErrors: string[] = [];
+    let cleanupFailure: unknown;
     const bridge = bridgeTransport;
     if (bridge && channelGrantRef.current) {
       try { await bridge.close({ grant: channelGrantRef.current, reason }); channelGrantRef.current = undefined; }
-      catch (cause) { cleanupErrors.push(cause instanceof Error ? cause.message : "Bridge channel close failed."); }
+      catch (cause) { cleanupFailure ??= cause; }
     }
     const activeSession = sessionRef.current;
     if (transport && activeSession) {
-      try { await transport.close({ session: activeSession.ref, reason }); } catch (cause) { cleanupErrors.push(cause instanceof Error ? cause.message : "Device Control close failed."); }
+      try { await transport.close({ session: activeSession.ref, reason }); } catch (cause) { cleanupFailure ??= cause; }
     }
-    if (cleanupErrors.length) throw new Error(cleanupErrors.join("; "));
+    if (cleanupFailure !== undefined) throw cleanupFailure;
     dataWaitersRef.current.clear();
     setSessionState(undefined);
     setClipboardGranted(false);
@@ -235,14 +253,16 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
         handoffRef.dispatch({ type: "owner-closed", owner: "device-control" });
       } catch (cause) {
         denyLocalLeaseInput();
-        handoffRef.dispatch({ type: "owner-failed", owner: "device-control", message: cause instanceof Error ? cause.message : "Device Control close failed." });
-        setError(cause instanceof Error ? cause.message : "Device Control close failed.");
+        const failure = logActionFailure("desktop.session.close", cause, { target_id: nodeId ?? "unselected" });
+        const message = [failure.message, errorReference(failure)].filter(Boolean).join(" · ");
+        handoffRef.dispatch({ type: "owner-failed", owner: "device-control", message });
+        setError(message);
       } finally {
         sessionOperationRef.current = false;
         setOperation("");
       }
     });
-  }, [closeOwner, handoffRef]);
+  }, [closeOwner, handoffRef, nodeId]);
 
   const handleDataResponse = (payload: string) => {
     try {
@@ -392,8 +412,19 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
         // Only the currently owned peer may update the pane's session state.
         if (peerRef.current !== peer) return;
         const current = sessionRef.current;
-        if (!current || connectionState === "connected" || connectionState === "connecting") return;
+        if (!current) return;
+        if (connectionState === "connected") {
+          transportFailureReporter.current.reset();
+          return;
+        }
+        if (connectionState === "connecting") return;
         const sessionState = connectionState === "failed" ? "failed" : "disconnected";
+        transportFailureReporter.current.report({
+          message: connectionState === "failed" ? "Desktop transport failed." : "Desktop transport disconnected.",
+          code: `desktop_transport_${connectionState}`,
+          category: "dependency",
+          retry: true,
+        }, current.ref?.sessionId ? { session_id: current.ref.sessionId } : {});
         setSessionState({ ...current, connectionState: sessionState });
         handoffRef.dispatch({ type: "owner-failed", owner: "device-control", message: connectionState === "failed" ? "Desktop transport failed." : "Desktop transport disconnected." });
       }, handleDataResponse);
@@ -421,6 +452,7 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
       setMediaStream(undefined);
       setSessionState(undefined);
       setClipboardGranted(false);
+      logActionFailure("desktop.session.open", cause, { target_id: nodeId ?? "unselected" });
       setError(cause instanceof Error ? cause.message : "Desktop connection failed.");
     }
   };
@@ -473,14 +505,23 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
     });
   };
 
-  const queueInput = async (lease: DesktopLease, send: () => Promise<void>, release = false): Promise<boolean> => {
+  const queueInput = async (
+    lease: DesktopLease,
+    send: () => Promise<void>,
+    release = false,
+    failureReporter = inputFailureReporter.current,
+  ): Promise<boolean> => {
     try {
       const accepted = await inputQueueRef.current.enqueue(lease, send, release);
+      if (accepted) failureReporter.reset();
       if (!accepted) setError(release ? "A held input could not be released. Release control or close the session." : "Desktop input is busy or the controller lease changed.");
       return accepted;
     } catch (cause) {
       if (cause instanceof DesktopLeaseRejectedError) rejectCurrentLease(lease, cause);
-      else setError(cause instanceof Error ? cause.message : "The desktop rejected the request.");
+      else {
+        failureReporter.report(cause, { target_id: nodeId ?? "unselected" });
+        setError(cause instanceof Error ? cause.message : "The desktop rejected the request.");
+      }
       return false;
     }
   };
@@ -671,6 +712,7 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
         }
         handoffRef.dispatch({ type: "owner-control-granted", owner: "device-control", leaseHeld: granted.controller });
       } catch (cause) {
+        logActionFailure("desktop.control.takeover", cause, { target_id: nodeId ?? "unselected" });
         handoffRef.dispatch({ type: "owner-operation-failed", owner: "device-control", operation: "takeover", message: cause instanceof Error ? cause.message : "Control lease was not granted." });
         setError(cause instanceof Error ? cause.message : "Control lease was not granted.");
       } finally {
@@ -700,6 +742,7 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
         applyLeaseReceipt(released);
         handoffRef.dispatch({ type: "owner-handback-complete", owner: "device-control", leaseHeld: released.controller });
       } catch (cause) {
+        logActionFailure("desktop.control.handback", cause, { target_id: nodeId ?? "unselected" });
         handoffRef.dispatch({ type: "owner-operation-failed", owner: "device-control", operation: "handback", message: cause instanceof Error ? cause.message : "Control could not be released safely." });
         denyLocalLeaseInput();
         setError(cause instanceof Error ? cause.message : "Control could not be released safely.");
@@ -719,8 +762,9 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
       await queueInput(lease, async () => {
         await clipboardRequest(lease, TO_DESKTOP, text);
         noteAction(lease, "Sent to desktop clipboard");
-      });
-    } catch {
+      }, false, clipboardSendFailureReporter.current);
+    } catch (cause) {
+      clipboardSendFailureReporter.current.report(cause, { target_id: nodeId ?? "unselected" });
       setError("The clipboard could not be read. Paste into the desktop text field instead.");
     }
   };
@@ -734,7 +778,7 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
       if (typeof receipt.text !== "string") throw new Error("The desktop did not return clipboard text.");
       await navigator.clipboard.writeText(boundedClipboardText(receipt.text));
       noteAction(lease, "Copied from desktop clipboard");
-    });
+    }, false, clipboardReadFailureReporter.current);
   };
 
   const reconnect = async (control?: boolean, displayId = sessionRef.current?.selectedDisplayId) => {
@@ -763,6 +807,7 @@ export function DesktopMachineTab({ nodeId, targetName }: { nodeId?: string; tar
         else handoffRef.dispatch({ type: "owner-failed", owner: "device-control", message: "Desktop reconnect did not establish a session." });
       } catch (cause) {
         denyLocalLeaseInput();
+        logActionFailure("desktop.session.reconnect", cause, { target_id: nodeId ?? "unselected" });
         handoffRef.dispatch({ type: "owner-failed", owner: "device-control", message: cause instanceof Error ? cause.message : "Desktop reconnect failed." });
         setError(cause instanceof Error ? cause.message : "Desktop reconnect failed.");
       } finally {

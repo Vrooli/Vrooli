@@ -6,6 +6,7 @@ import SessionSidebar from "../components/SessionSidebar";
 import { buildWorkspaceNavigationItems } from "../lib/workspaceNavigation";
 import { useWorkspaceStore, type PaneMetadata } from "../stores/useWorkspaceStore";
 import { strings } from "../consts/strings";
+import { useSessionActivityStore } from "../stores/useSessionActivityStore";
 
 vi.mock("../hooks/useWorkspaceSync", () => ({
   useWorkspaceSync: () => ({
@@ -58,6 +59,7 @@ const baseProps = {
 
 beforeEach(() => {
   useWorkspaceStore.setState({ groups: [], sidebarSortMode: "manual", sidebarView: "list", plusButtonBehavior: "launcher", panes: [] });
+  useSessionActivityStore.setState({ activities: {} });
   vi.clearAllMocks();
   listArchivedSessions.mockResolvedValue({
     total: 2,
@@ -69,6 +71,20 @@ beforeEach(() => {
 });
 
 describe("SessionSidebar", () => {
+  it("shows server waiting activity in the session row", () => {
+    useSessionActivityStore.setState({ activities: { a: {
+      state: "waiting", source: "hook", confidence: 1, since: "2026-12-08T12:00:00Z", harness: "test",
+      prompt: { kind: "question", text: "Choose an option", options: [], answerable: true },
+    } } });
+    const items = buildWorkspaceNavigationItems({ panes: [pane("a", "transparent")], groups: [], activePane: "a" });
+
+    render(<SessionSidebar {...baseProps} buckets={asBuckets(items)} />);
+
+    expect(screen.getByTestId("session-attention-a")).toHaveAttribute("data-attention-state", "needs-you");
+    expect(screen.getByTestId("session-attention-a")).toHaveAttribute("aria-label", strings.sessionAttention.needsYou);
+    expect(screen.getByTestId("session-attention-a").firstElementChild).toHaveClass("rounded-full");
+  });
+
   it("renders a 2-color accent as a gradient", () => {
     const items = buildWorkspaceNavigationItems({
       panes: [pane("a", "#aaaaaa|#bbbbbb")],
@@ -82,8 +98,9 @@ describe("SessionSidebar", () => {
   it("has a sort control that updates the store sort mode", () => {
     const items = buildWorkspaceNavigationItems({ panes: [pane("a", "transparent")], groups: [], activePane: "a" });
     render(<SessionSidebar {...baseProps} buckets={asBuckets(items)} />);
-    const select = screen.getByTestId("sidebar-sort-select");
+    const select = screen.getByRole("combobox", { name: strings.sessionSidebar.sortLabel });
     expect(select).toHaveValue("manual");
+    expect(select).toHaveAttribute("data-variant", "toolbar");
     fireEvent.change(select, { target: { value: "name" } });
     expect(useWorkspaceStore.getState().sidebarSortMode).toBe("name");
   });
@@ -121,6 +138,8 @@ describe("SessionSidebar", () => {
     render(<SessionSidebar {...baseProps} buckets={asBuckets(items)} />);
 
     expect(screen.getByTestId("sidebar-group-header-g1")).toBeInTheDocument();
+    expect(screen.getByTestId("sidebar-group-g1")).toHaveClass("min-h-11");
+    expect(screen.getByTestId("sidebar-group-g1")).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByTestId("sidebar-session-a").closest("[data-group-id]")).toHaveAttribute("data-group-id", "g1");
     expect(screen.getByTestId("sidebar-session-b").closest("[data-group-id]")).toHaveAttribute("data-group-id", "g1");
     expect(screen.getByTestId("sidebar-session-c").closest("[data-group-id]")).toBeNull();

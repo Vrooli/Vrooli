@@ -203,7 +203,7 @@ describe("FullScreenComposer — staged attachments", () => {
     expect(screen.getByTestId("composer-attachment-preview")).toBeTruthy();
     expect(screen.getByTestId("composer-attachment-preview").querySelector("img")?.getAttribute("src")).toBe("blob:mock/1");
 
-    fireEvent.pointerDown(screen.getByTestId("composer-attachment-preview.backdrop"));
+    fireEvent.click(screen.getByTestId("composer-attachment-preview.backdrop"));
     await waitFor(() => expect(screen.queryByTestId("composer-attachment-preview")).toBeNull());
   });
 
@@ -270,6 +270,7 @@ describe("FullScreenComposer — staged attachments", () => {
     // Escape does NOT immediately close — it prompts.
     act(() => fireEvent.keyDown(window, { key: "Escape" }));
     expect(screen.getByTestId("composer-discard-dialog")).toBeTruthy();
+    expect(screen.getByTestId("composer-discard-confirm")).toHaveAttribute("data-tone", "destructive");
     expect(screen.getByTestId("full-screen-composer")).toBeTruthy();
 
     // Keep editing dismisses the prompt, composer stays open.

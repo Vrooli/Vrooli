@@ -3,7 +3,9 @@ import { afterEach, expect, it, vi } from "vitest";
 const capture = vi.hoisted(() => ({ fetch: undefined as typeof fetch | undefined }));
 vi.mock("@vrooli/api-base", () => ({
   resolveApiBase: () => window.location.origin,
-  createScenarioConnectTransport: (options: { fetch: typeof fetch }) => { capture.fetch = options.fetch; return {}; },
+}));
+vi.mock("@connectrpc/connect-web", () => ({
+  createConnectTransport: (options: { fetch: typeof fetch }) => { capture.fetch = options.fetch; return {}; },
 }));
 vi.mock("../../lib/auth", () => ({ getAccessToken: async () => null }));
 import "../client";

@@ -435,42 +435,70 @@ func (r *SQLConversationRepository) SessionStorageBytes(ctx context.Context, ses
 	return size, err
 }
 
-// PruneEvents removes at most one bounded batch of old events. FTS5 cleanup
-// is handled by the conversation_events DELETE trigger, so the index remains
-// consistent with the source table. A zero bound disables that bound.
+// PruneEvents removes at most 1000 events per sweep. Discover candidates on
+// the read pool: even a sweep that matches nothing can scan the entire history.
+// Release the read cursor before deleting and use short writes so interactive
+// operations can acquire the writer between batches.
 func (r *SQLConversationRepository) PruneEvents(ctx context.Context, before time.Time, maxPerSession int) (int64, error) {
-	conditions := make([]string, 0, 2)
-	args := make([]any, 0, 2)
-	if !before.IsZero() {
-		conditions = append(conditions, "created_at < ?")
-		args = append(args, formatTime(before))
-	}
-	if maxPerSession > 0 {
-		conditions = append(conditions, "rank > ?")
-		args = append(args, maxPerSession)
-	}
-	if len(conditions) == 0 {
+	if before.IsZero() && maxPerSession <= 0 {
 		return 0, nil
 	}
-	query := `DELETE FROM conversation_events
-		WHERE rowid IN (
-			SELECT rowid FROM (
-				SELECT rowid, created_at,
-				       ROW_NUMBER() OVER (PARTITION BY session_id ORDER BY sequence DESC) AS rank
-				FROM conversation_events
-			) ranked
-			WHERE ` + strings.Join(conditions, " OR ") + `
-			LIMIT 1000
-		)`
-	result, err := r.db.ExecContext(ctx, query, args...)
-	if err != nil {
-		return 0, fmt.Errorf("prune conversation events: %w", err)
+	const batchSize = 32
+	var query string
+	var args []any
+	switch {
+	case maxPerSession <= 0:
+		query = `SELECT id FROM conversation_events WHERE created_at < ? LIMIT 1000`
+		args = []any{formatTime(before)}
+	default:
+		query = `SELECT id FROM (
+			SELECT id, created_at, ROW_NUMBER() OVER (PARTITION BY session_id ORDER BY sequence DESC) AS rank
+			FROM conversation_events
+		) WHERE rank > ?`
+		args = []any{maxPerSession}
+		if !before.IsZero() {
+			query += ` OR created_at < ?`
+			args = append(args, formatTime(before))
+		}
+		query += ` LIMIT 1000`
 	}
-	n, err := result.RowsAffected()
+
+	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
-		return 0, fmt.Errorf("count pruned conversation events: %w", err)
+		return 0, fmt.Errorf("select conversation retention candidates: %w", err)
 	}
-	return n, nil
+	defer rows.Close()
+	var candidates []any
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return 0, fmt.Errorf("scan conversation retention candidate: %w", err)
+		}
+		candidates = append(candidates, id)
+	}
+	if err := rows.Err(); err != nil {
+		return 0, fmt.Errorf("read conversation retention candidates: %w", err)
+	}
+	if err := rows.Close(); err != nil {
+		return 0, fmt.Errorf("close conversation retention candidates: %w", err)
+	}
+
+	// Use event IDs so a deleted rowid reused after candidate selection
+	// cannot cause an unrelated, newly inserted event to be pruned.
+	var removed int64
+	for batch := range slices.Chunk(candidates, batchSize) {
+		placeholders := strings.TrimSuffix(strings.Repeat("?,", len(batch)), ",")
+		result, err := r.db.ExecContext(ctx, `DELETE FROM conversation_events WHERE id IN (`+placeholders+`)`, batch...)
+		if err != nil {
+			return removed, fmt.Errorf("prune conversation events: %w", err)
+		}
+		n, err := result.RowsAffected()
+		if err != nil {
+			return removed, fmt.Errorf("count pruned events: %w", err)
+		}
+		removed += n
+	}
+	return removed, nil
 }
 
 func (r *SQLConversationRepository) SearchSession(ctx context.Context, sessionID string, q ConversationSearchQuery) (ConversationSearchResult, error) {

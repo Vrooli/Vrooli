@@ -28,6 +28,9 @@ const literalSelectors = {
     topEdge: 'workspace-top-edge',
     root: 'workspace-root',
   },
+  firstRun: {
+    root: 'first-run-journey',
+  },
   playback: {
     pill: 'playback-pill',
     playPause: 'pill-play-pause',
@@ -49,6 +52,12 @@ const literalSelectors = {
   },
   terminal: {
     pane: 'terminal-pane',
+  },
+  approvals: {
+    drawer: 'approvals-drawer',
+  },
+  archive: {
+    drawer: 'archive-drawer',
   },
   launcher: {
     dialog: 'terminal-launcher',
@@ -155,6 +164,7 @@ const literalSelectors = {
     settings: 'nav-settings',
   },
   settings: {
+    modal: 'settings-modal',
     error: 'settings-error',
     createProfile: 'create-profile',
     account: 'settings-account',
@@ -172,6 +182,9 @@ const literalSelectors = {
   },
   toolbar: {
     container: 'mobile-toolbar',
+  },
+  browser: {
+    managedWorkspace: 'managed-browser-workspace',
   },
   fleet: {
     drawer: 'machines-drawer',

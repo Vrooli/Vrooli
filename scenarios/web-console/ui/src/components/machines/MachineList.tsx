@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { CheckCircle2, Laptop, Loader2, Plus, RefreshCw, Server, WifiOff } from "lucide-react";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.17";
 import { strings } from "../../consts/strings";
 import { machineTestID } from "./testids";
 import type { Fleet, JoinRequest, Machine } from "../../api/machines";
@@ -182,7 +182,7 @@ function MachineRow({ machine, onManage }: { machine: Machine; onManage: (machin
 
       {machine.manageable ? (
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           shape="square"
                 data-testid={`machines-manage-${machineTestID(machine.target.id)}`}

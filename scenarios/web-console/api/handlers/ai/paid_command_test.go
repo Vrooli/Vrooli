@@ -90,11 +90,14 @@ func TestRESTPaidCommandUsesSelectedSourceAndOriginalOperation(t *testing.T) {
 			if body["command"] != "ls docs" {
 				t.Fatalf("command = %v", body["command"])
 			}
-		} else if body["command"] != nil || body["error_type"] != tc.code || body["retryable"] != tc.canRetry {
+		} else if body["command"] != nil || body["code"] != tc.code || body["retry"] != tc.canRetry {
 			t.Fatalf("unexpected structured error: %+v", body)
 		}
-		if tc.status == http.StatusConflict && body["operation_id"] != tc.root {
-			t.Fatalf("request reference = %v, want %q", body["operation_id"], tc.root)
+		if tc.status == http.StatusConflict {
+			details, _ := body["details"].(map[string]any)
+			if details["operation_id"] != tc.root {
+				t.Fatalf("operation ID = %v, want %q", details["operation_id"], tc.root)
+			}
 		}
 	}
 	if gateway.calls.Load() != 3 || gateway.otherSource.Load() != 0 {

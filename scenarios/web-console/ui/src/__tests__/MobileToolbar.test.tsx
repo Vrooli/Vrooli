@@ -162,7 +162,7 @@ describe("MobileToolbar — sends stay visible in Messages", () => {
     });
     renderToolbar({ viewMode: "messages" });
     expect(screen.getByTestId("mobile-command-submit")).not.toBeDisabled();
-    expect(screen.getByTestId("composer-state-chip")).toHaveAttribute("data-state", "waiting");
+    expect(screen.getByTestId("composer-state-chip")).toHaveAttribute("data-state", "needs-you");
   });
 });
 
@@ -539,7 +539,7 @@ describe("MobileToolbar — modifiers and optional actions", () => {
   });
 
   it("keeps every toolbar key square, because a keypad is a grid", () => {
-    // Shape doctrine (see components/ui/button.tsx and the library Button's
+    // Shape doctrine (see the library Button's
     // `shape` prop): pill is for controls that act, square is for controls
     // that repeat. The toolbar is case S1 — identical caps tiled in a strip,
     // sized by the grid rather than by their own label — so a pill here would

@@ -188,7 +188,7 @@ func TestConnectHandlerConversationValidationAndErrors(t *testing.T) {
 		want connect.Code
 	}{{ErrSessionNotFound, connect.CodeNotFound}, {ErrNotFound, connect.CodeNotFound}, {ErrInvalidArgument, connect.CodeInvalidArgument}, {errors.New("x"), connect.CodeInternal}} {
 		var ce *connect.Error
-		if err := h.classify(tc.in, "test"); !errors.As(err, &ce) || ce.Code() != tc.want {
+		if err := h.classify(tc.in, "test", ""); !errors.As(err, &ce) || ce.Code() != tc.want {
 			t.Errorf("%v: got %v want %v", tc.in, err, tc.want)
 		}
 	}

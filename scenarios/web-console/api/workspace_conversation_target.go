@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"time"
@@ -28,15 +27,15 @@ func (a *workspaceTargetActors) conversationTarget(w http.ResponseWriter, r *htt
 	if err != nil || principal.Source == identity.SourceUIFailOpen || principal.OwnerSubject() == "" ||
 		(!principal.ExpiresAt.IsZero() && !time.Now().Before(principal.ExpiresAt)) ||
 		r.Header.Get("Sec-Fetch-Site") == "cross-site" || (r.Header.Get("Origin") != "" && !webSocketSameOrigin(r)) {
-		http.Error(w, "Verified human workspace access is required", http.StatusForbidden)
+		writeRequestCatalogError(w, r, "workspace.conversation_target", "permission_denied", "Verified human workspace access is required")
 		return
 	}
 	if _, err := authn.RequireCapability(r.Context(), "web-console:read"); err != nil {
-		http.Error(w, "Workspace read access is not granted", http.StatusForbidden)
+		writeRequestCatalogError(w, r, "workspace.conversation_target", "permission_denied", "Workspace read access is not granted")
 		return
 	}
 	if a == nil || a.sessions == nil || a.bindings == nil {
-		http.Error(w, "Conversation target lookup unavailable", http.StatusServiceUnavailable)
+		writeRequestCatalogError(w, r, "workspace.conversation_target", "dependency_unavailable", "Conversation target lookup is unavailable")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
@@ -44,23 +43,22 @@ func (a *workspaceTargetActors) conversationTarget(w http.ResponseWriter, r *htt
 	id := mux.Vars(r)["id"]
 	meta, err := a.sessions.Get(ctx, id)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		http.Error(w, "Conversation target lookup unavailable", http.StatusServiceUnavailable)
+		writeRequestCatalogFailure(w, r, "workspace.conversation_target", "dependency_unavailable", "Conversation target lookup is unavailable", err)
 		return
 	}
 	if err != nil || meta.ID != id || meta.Owner != principal.OwnerSubject() ||
 		meta.Status != sessionstore.StatusLive || !meta.ArchivedAt.IsZero() {
-		http.NotFound(w, r)
+		writeRequestCatalogError(w, r, "workspace.conversation_target", "session_not_found", "Session unavailable")
 		return
 	}
 	owner := sha256.Sum256([]byte(principal.OwnerSubject()))
 	target, err := a.bindings.ConversationTarget(ctx, hex.EncodeToString(owner[:]), id)
 	if err != nil {
-		http.Error(w, "Conversation target lookup unavailable", http.StatusServiceUnavailable)
+		writeRequestCatalogFailure(w, r, "workspace.conversation_target", "dependency_unavailable", "Conversation target lookup is unavailable", err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	_ = json.NewEncoder(w).Encode(struct {
+	writeJSON(w, http.StatusOK, struct {
 		Target *workspaceactor.SharedTarget `json:"target"`
 	}{Target: target})
 }

@@ -64,25 +64,37 @@
    */
 
   /* Surfaces */
-  --wc-surface-base: 2 6 23;           /* slate-950 */
-  --wc-surface-raised: 15 23 42;       /* slate-900 */
-  --wc-surface-input: 30 41 59;        /* slate-800 */
-
-  /* Text */
-  --wc-text-primary: 248 250 252;      /* slate-50 */
-  --wc-text-secondary: 226 232 240;    /* slate-200 */
-  --wc-text-muted: 148 163 184;        /* slate-400 */
-  --wc-text-faint: 100 116 139;        /* slate-500 */
-
-  /* Borders */
-  --wc-border-default: 255 255 255 / 0.1;
-  --wc-border-hover: 255 255 255 / 0.3;
-
-  /* Accent */
-  --wc-accent: 34 211 238;             /* cyan-400 */
-  --wc-accent-fg: 15 23 42;            /* slate-900 */
-  --wc-accent-border: 6 182 212 / 0.4; /* cyan-500/40 */
-  --wc-accent-active: 14 116 144 / 0.4; /* cyan-700/40 */
+  /* design-tokens.css owns the dark identity values. The generated channel
+   * tokens below preserve Tailwind's alpha-capable RGB contract. */
+  /* aquila:brand-rgb-projection:start */
+  --wc-brand-background: 2 6 23;
+  --wc-brand-surface: 15 23 42;
+  --wc-brand-surface-input: 30 41 59;
+  --wc-brand-foreground: 248 250 252;
+  --wc-brand-text-secondary: 226 232 240;
+  --wc-brand-text-faint: 148 163 184;
+  --wc-brand-primary: 34 211 238;
+  --wc-brand-primary-foreground: 15 23 42;
+  --wc-brand-border-default: 255 255 255 / 0.1;
+  --wc-brand-border-hover: 255 255 255 / 0.3;
+  --wc-brand-accent-border: 6 182 210 / 0.4;
+  --wc-brand-accent-active: 14 116 144 / 0.4;
+  /* aquila:brand-rgb-projection:end */
+  /* aquila:brand-aliases:start */
+  --wc-surface-base: var(--wc-brand-background);
+  --wc-surface-raised: var(--wc-brand-surface);
+  --wc-surface-input: var(--wc-brand-surface-input);
+  --wc-text-primary: var(--wc-brand-foreground);
+  --wc-text-secondary: var(--wc-brand-text-secondary);
+  --wc-text-muted: var(--wc-brand-text-faint);
+  --wc-text-faint: var(--wc-brand-text-faint);
+  --wc-border-default: var(--wc-brand-border-default);
+  --wc-border-hover: var(--wc-brand-border-hover);
+  --wc-accent: var(--wc-brand-primary);
+  --wc-accent-fg: var(--wc-brand-primary-foreground);
+  --wc-accent-border: var(--wc-brand-accent-border);
+  --wc-accent-active: var(--wc-brand-accent-active);
+  /* aquila:brand-aliases:end */
 
   /* Semantic: error */
   --wc-error-text: 252 165 165;        /* red-300 */
@@ -238,20 +250,22 @@ html[data-wc-adaptive-chrome="true"] .wc-ios-tint-edge {
 
 .wc-stable-theme {
   color-scheme: dark;
-  --wc-surface-base: 2 6 23;
-  --wc-surface-raised: 15 23 42;
-  --wc-surface-input: 30 41 59;
+  /* aquila:stable-theme-brand-aliases:start */
+  --wc-surface-base: var(--wc-brand-background);
+  --wc-surface-raised: var(--wc-brand-surface);
+  --wc-surface-input: var(--wc-brand-surface-input);
+  --wc-text-primary: var(--wc-brand-foreground);
+  --wc-text-secondary: var(--wc-brand-text-secondary);
+  --wc-text-muted: var(--wc-brand-text-faint);
+  --wc-text-faint: var(--wc-brand-text-faint);
+  --wc-border-default: var(--wc-brand-border-default);
+  --wc-border-hover: var(--wc-brand-border-hover);
+  --wc-accent: var(--wc-brand-primary);
+  --wc-accent-fg: var(--wc-brand-primary-foreground);
+  --wc-accent-border: var(--wc-brand-accent-border);
+  --wc-accent-active: var(--wc-brand-accent-active);
+  /* aquila:stable-theme-brand-aliases:end */
   --wc-surface-header: var(--wc-surface-raised);
-  --wc-text-primary: 248 250 252;
-  --wc-text-secondary: 226 232 240;
-  --wc-text-muted: 148 163 184;
-  --wc-text-faint: 100 116 139;
-  --wc-border-default: 255 255 255 / 0.1;
-  --wc-border-hover: 255 255 255 / 0.3;
-  --wc-accent: 34 211 238;
-  --wc-accent-fg: 15 23 42;
-  --wc-accent-border: 6 182 212 / 0.4;
-  --wc-accent-active: 14 116 144 / 0.4;
 }
 
 /* Messages is a reading surface, not a terminal chrome. Pin its semantic
@@ -320,7 +334,6 @@ html[data-wc-adaptive-chrome="true"] .wc-ios-tint-edge {
   --color-foreground: rgb(var(--wc-text-secondary));
   --color-primary: rgb(var(--wc-accent));
   --color-primary-foreground: rgb(var(--wc-accent-fg));
-  --color-secondary: rgb(var(--wc-accent));
   --color-surface: rgb(var(--wc-surface-input));
   --color-surface-raised: rgb(var(--wc-surface-raised));
   --color-surface-muted: rgb(var(--wc-surface-base));
@@ -358,7 +371,7 @@ html[data-wc-adaptive-chrome="true"] .wc-ios-tint-edge {
 .wc-launcher-panel > .rcl-responsive-dialog__grabber { min-block-size: 1.25rem; }
 .wc-launcher-panel > footer {
   /* The home indicator is the footer's margin, not an addition to it. */
-  padding-block-end: max(0.75rem, var(--rcl-safe-bottom, 0px));
+  padding-block-end: max(0.75rem, var(--wc-safe-bottom, 0px));
 }
 @media (min-width: 48rem) {
   .wc-launcher-panel > header { padding-block: 0.75rem; }
@@ -628,4 +641,11 @@ html[data-wc-adaptive-chrome="true"] .wc-ios-tint-edge {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Keep both RCL resize hit areas over the adjacent pane at the shared seam. */
+[data-testid="workspace-sidebar-resize-handle"][data-rcl-resize-handle],
+[data-testid="file-preview-resize"][data-rcl-resize-handle] {
+  --rcl-resize-handle-size: 12px;
+  z-index: calc(var(--layer-sticky) + 1);
 }

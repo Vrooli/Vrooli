@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as ai from "../ai";
 import * as capabilities from "../capabilities";
 import * as conversation from "../conversation";
@@ -13,17 +13,19 @@ import { EntryType, PreviewKind } from "@vrooli/proto-types/web-console/v1/file_
 
 describe("Connect client wrappers", () => {
   beforeEach(() => vi.restoreAllMocks());
+  afterEach(() => vi.unstubAllGlobals());
 
   it("maps AI generation, suggestions, config and health", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ command: "ls", provider: "local" }), { status: 200 }),
-    ));
-    vi.spyOn(ai.aiClient, "generate").mockResolvedValue({ command: "ls", provider: "local" } as never);
+    const fetch = vi.fn(async (url: RequestInfo | URL) => String(url) === "/api/v1/ai/generate"
+      ? Response.json({ command: "ls", provider: "local" })
+      : new Response(null, { status: 401 }));
+    vi.stubGlobal("fetch", fetch);
     vi.spyOn(ai.aiClient, "suggest").mockResolvedValue({ commands: ["pwd"], provider: "local" } as never);
     vi.spyOn(ai.aiClient, "getConfig").mockResolvedValue({ providers: [{ name: "local", enabled: true, priority: 1, timeoutSec: 5, maxRetries: 2 }], health: [{ name: "local", available: true, lastCheck: "", lastLatency: "", errorCount: 1n, successCount: 2n, errorRate: .1 }] } as never);
     vi.spyOn(ai.aiClient, "updateConfig").mockResolvedValue({ providers: [{ name: "local", enabled: false, priority: 2, timeoutSec: 8, maxRetries: 1 }], health: [] } as never);
     vi.spyOn(ai.aiClient, "getHealth").mockResolvedValue({ health: [{ name: "local", available: false, lastCheck: "now", lastLatency: "1ms", errorCount: 2n, successCount: 0n, errorRate: 1 }] } as never);
     await expect(ai.generateAICommand("list", undefined)).resolves.toEqual({ command: "ls", provider: "local" });
+    expect(fetch).toHaveBeenCalledWith("/api/v1/ai/generate", expect.objectContaining({ method: "POST" }));
     await expect(ai.generateAISuggestions("where", "ctx")).resolves.toEqual({ commands: ["pwd"], provider: "local" });
     await expect(ai.getAIConfig()).resolves.toMatchObject({ providers: [{ timeout_sec: 5, max_retries: 2 }], health: [{ error_count: 1, last_check: undefined }] });
     await ai.updateAIConfig({ name: "local", enabled: false, priority: 2, timeout_sec: 8, max_retries: 1 });

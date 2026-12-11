@@ -134,11 +134,15 @@ Three greps enforce rules 1, 4, and 5; they are listed in
   placeholders is still one you might sweep, and its row states the waiting
   count so the decision is informed rather than blind.
 
-  Closing routes through `closeGroup`, which ungroups every member before it
-  removes the group and captures an undo snapshot first. So closing a group
-  releases its sessions and never ends them, and it is reversible — which is
-  what makes it safe to offer behind a single tap with no per-row confirm. The
-  footer says so in edit mode rather than leaving it to be discovered.
+  Closing routes through `closeGroup`, which waits for the server's atomic
+  delete (releasing members and cascading roles) before removing the local
+  group and offering undo. A failed request leaves the group in place and
+  exposes its structured error, so the one-tap action cannot report a false
+  success. Closing a group releases sessions and never ends them.
+
+  Undo uses one aggregate restore operation with the captured group and role
+  IDs. A retry after a lost response returns the same records and pane
+  membership, and the banner keeps the structured error when restore fails.
 
   The listbox role is dropped while editing: the rows are forms, not options,
   and claiming option semantics over a set of text fields would lie to a

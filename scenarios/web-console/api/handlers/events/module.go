@@ -16,11 +16,14 @@ import (
 	"context"
 	"log"
 
+	"connectrpc.com/connect"
+
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/connectx"
 
 	eventsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/web-console/v1/events/events_v1connect"
 
+	"web-console/internal/errorcontract"
 	"web-console/internal/module"
 )
 
@@ -48,7 +51,7 @@ func Module(svc Service, logger *log.Logger) module.Module {
 	connectPath, connectHandler := eventsconnect.NewEventsServiceHandler(NewConnectHandler(Deps{
 		Service: svc,
 		Logger:  logger,
-	}))
+	}), connect.WithInterceptors(errorcontract.ConnectFailureInterceptor(logger)))
 	return module.Module{
 		Name: "events",
 		Mount: func(r *mux.Router) {

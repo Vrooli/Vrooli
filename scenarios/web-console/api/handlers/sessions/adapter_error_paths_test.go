@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/vrooli/api-core/nodereach"
+	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/web-console/v1/shared"
 	"web-console/internal/backend"
 	"web-console/internal/policy"
 	"web-console/internal/sessionstore"
@@ -21,6 +22,20 @@ type remoteCreateErrorService struct {
 	RemoteService
 	err error
 }
+
+type listSessionManager struct {
+	emptySessionManager
+	sessions []*session.Session
+}
+
+func (m listSessionManager) List() []*session.Session { return m.sessions }
+
+type remoteListService struct {
+	RemoteService
+	sessions []Session
+}
+
+func (r remoteListService) List(context.Context) ([]Session, error) { return r.sessions, nil }
 
 func (r remoteCreateErrorService) Create(context.Context, CreateInput) (Session, error) {
 	return Session{}, r.err
@@ -122,6 +137,40 @@ func TestAdapterErrorAndRemotePaths(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = sessionstore.StatusLive
+}
+
+func TestAdapterListProjectsRemoteSessionOnceWithTarget(t *testing.T) {
+	ctx := context.Background()
+	remoteID := "remote-session"
+	target := &sharedv1.Target{Id: "node-1", Label: "Build node"}
+	manager := listSessionManager{sessions: []*session.Session{
+		{ID: "local-session", Shell: "/bin/bash", Backend: backend.Standard},
+		{ID: remoteID, Shell: "/bin/bash", Backend: backend.Remote},
+	}}
+	adapter := &Adapter{
+		Manager: manager,
+		Remote:  remoteListService{sessions: []Session{{ID: remoteID, Shell: "/bin/bash", Backend: "remote", Target: target}}},
+	}
+
+	got, err := adapter.List(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("List returned %d sessions, want the local and one remote session: %+v", len(got), got)
+	}
+	var remoteCount int
+	for _, item := range got {
+		if item.ID == remoteID {
+			remoteCount++
+			if item.Target == nil || item.Target.Id != target.Id {
+				t.Fatalf("remote session target = %+v, want %q", item.Target, target.Id)
+			}
+		}
+	}
+	if remoteCount != 1 {
+		t.Fatalf("remote session appeared %d times, want once", remoteCount)
+	}
 }
 
 // A timed-out durable lookup must never become a successful session response

@@ -11,6 +11,8 @@ import { strings } from "../../consts/strings";
 import { cn } from "../../lib/classnames";
 import { PAGE_SIZE } from "../../lib/conversationLoad";
 import { isHumanMessage, isWorkRow, mergeProjectedRows } from "../../lib/conversationRows";
+import ErrorBanner from "../ErrorBanner";
+import { logActionFailure, type ErrorInfo } from "../../lib/errors";
 import { NoticeRow } from "./NoticeRow";
 import { eventTime, speakerKey, speakerParams } from "./speaker";
 import { useTranslate } from "./useTranslate";
@@ -29,7 +31,7 @@ interface ThreadViewProps {
   onMermaidOpen: (code: string) => void;
 }
 
-type ThreadLoad = { state: "loading" } | { state: "failed" } | { state: "loaded"; hasOlder: boolean; oldest: number };
+type ThreadLoad = { state: "loading" } | { state: "failed"; error: ErrorInfo } | { state: "loaded"; hasOlder: boolean; oldest: number };
 
 /**
  * One agent thread's own conversation, in the pane in place of the list (as
@@ -42,6 +44,9 @@ export function ThreadView({ sessionId, thread, fontSize, onClose, onLinkClick, 
   const { i18n } = useTranslation();
   const [events, setEvents] = useState<ConversationEvent[]>([]);
   const [load, setLoad] = useState<ThreadLoad>({ state: "loading" });
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [olderFailure, setOlderFailure] = useState<ErrorInfo | null>(null);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const scrollRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLElement>(null);
@@ -63,21 +68,27 @@ export function ThreadView({ sessionId, thread, fontSize, onClose, onLinkClick, 
           if (el) el.scrollTop = el.scrollHeight;
         });
       }
-    }).catch(() => {
-      if (!cancelled && firstLoad.current) setLoad({ state: "failed" });
+    }).catch((cause: unknown) => {
+      if (cancelled) return;
+      const error = logActionFailure("messages.thread.load", cause, { session_id: sessionId }, { retrySafeWhenUnclassified: true });
+      if (firstLoad.current) setLoad({ state: "failed", error });
     });
     return () => { cancelled = true; };
-  }, [sessionId, thread.threadId, thread.lastSequence]);
+  }, [loadAttempt, sessionId, thread.threadId, thread.lastSequence]);
 
   useEffect(() => { rootRef.current?.focus({ preventScroll: true }); }, []);
 
   const loadOlder = useCallback(() => {
-    if (load.state !== "loaded" || !load.hasOlder) return;
+    if (load.state !== "loaded" || !load.hasOlder || loadingOlder) return;
+    setLoadingOlder(true);
+    setOlderFailure(null);
     void getConversationSession(sessionId, { projection: "messages", threadId: thread.threadId, limit: PAGE_SIZE, beforeSequence: load.oldest }).then((page) => {
       setEvents((current) => mergeProjectedRows(current, page.events).events);
       setLoad({ state: "loaded", hasOlder: page.hasMore ?? false, oldest: page.oldestSequence ?? 0 });
-    }).catch(() => { /* the button stays; a retry is one tap */ });
-  }, [load, sessionId, thread.threadId]);
+    }).catch((cause: unknown) => {
+      setOlderFailure(logActionFailure("messages.thread.load_older", cause, { session_id: sessionId }, { retrySafeWhenUnclassified: true }));
+    }).finally(() => { setLoadingOlder(false); });
+  }, [load, loadingOlder, sessionId, thread.threadId]);
 
   const toggleWork = useCallback((eventId: string) => {
     setExpanded((current) => {
@@ -120,13 +131,20 @@ export function ThreadView({ sessionId, thread, fontSize, onClose, onLinkClick, 
           <div className="flex justify-center p-6"><Spinner label={t(strings.messagesPane.work.loading)} /></div>
         )}
         {load.state === "failed" && (
-          <p role="alert" className="p-6 text-center text-sm text-red-400">{t(strings.messagesPane.thread.loadFailed)}</p>
+          <div className="p-4">
+            <ErrorBanner
+              error={{ ...load.error, message: t(strings.messagesPane.thread.loadFailed) }}
+              onRetry={load.error.retry ? () => { setLoad({ state: "loading" }); setLoadAttempt((attempt) => attempt + 1); } : undefined}
+            />
+          </div>
         )}
         {load.state === "loaded" && load.hasOlder && (
           <div className="flex justify-center p-2">
-            <Button type="button" variant="ghost" size="sm" data-testid="thread-load-older" onClick={loadOlder}>
-              {t(strings.messagesPane.thread.loadOlder)}
-            </Button>
+            {olderFailure
+              ? <ErrorBanner error={olderFailure} onRetry={olderFailure.retry ? () => { loadOlder(); } : undefined} />
+              : <Button type="button" variant="ghost" size="sm" data-testid="thread-load-older" disabled={loadingOlder} onClick={loadOlder}>
+                  {loadingOlder ? t(strings.messagesPane.work.loading) : t(strings.messagesPane.thread.loadOlder)}
+                </Button>}
           </div>
         )}
         {load.state === "loaded" && events.length === 0 && (

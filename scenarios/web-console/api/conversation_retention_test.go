@@ -2,11 +2,13 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"testing"
 	"time"
 
 	"web-console/internal/continuity"
+	"web-console/internal/dbx"
 )
 
 type retentionPrunerStub struct {
@@ -98,6 +100,35 @@ func TestSQLConversationRepositoryPruneEventsHonorsAgeAndPerSessionCap(t *testin
 	}
 	if len(found.Matches) != 2 || found.Total != 2 {
 		t.Fatalf("FTS/index mismatch after prune: matches=%d total=%d", len(found.Matches), found.Total)
+	}
+}
+
+func TestSQLConversationRetentionNoMatchesDoesNotNeedWriter(t *testing.T) {
+	writer := setupTestDB(t)
+	var sequence int
+	var name, path string
+	if err := writer.QueryRow("PRAGMA database_list").Scan(&sequence, &name, &path); err != nil {
+		t.Fatal(err)
+	}
+	reader, err := sql.Open("sqlite", "file:"+path+"?mode=ro")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	repo := NewSQLConversationRepository(dbx.ReadWrite{Writes: writer, Reads: reader})
+
+	// A sweep with no eligible events should finish even when an interactive
+	// transaction holds the only writer connection.
+	tx, err := writer.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	n, err := repo.PruneEvents(ctx, time.Unix(1, 0), 1_000_000)
+	if n != 0 || err != nil {
+		t.Fatalf("prune with writer occupied = %d, %v; want 0, nil", n, err)
 	}
 }
 

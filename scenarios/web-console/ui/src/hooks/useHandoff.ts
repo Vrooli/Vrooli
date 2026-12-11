@@ -2,6 +2,7 @@ import { useCallback } from "react";
 
 import type { GateResult } from "../components/terminal/inputGate";
 import { renderHandoffPrompt, type HandoffResult } from "../lib/handoff";
+import { logActionFailure } from "../lib/errors";
 import type { SessionActivity } from "../lib/workspaceNavigation";
 import { useWorkspaceStore, type PaneMetadata, type RoleMeta, type TabGroupMeta } from "../stores/useWorkspaceStore";
 
@@ -133,7 +134,7 @@ export async function sendHandoff(
     try {
       sessionId = await deps.launch(launchOptions);
     } catch (error) {
-      console.error("Handoff could not start its target:", error);
+      logActionFailure("handoff.target.start", error, { target_id: key });
       sessionId = null;
     }
 

@@ -3,7 +3,7 @@ import { MESSAGES_POSITION_TTL_MS, useMessagesViewStore } from "./useMessagesVie
 
 const KEY = "wc-messages-view";
 
-function persisted(): { version: number; state: { viewModes: Record<string, string>; positions: Record<string, unknown> } } {
+function persisted(): { version: number; state: { viewModes: Record<string, string>; positions: Record<string, unknown>; attentionReturns: Record<string, unknown>; attentionTarget?: unknown } } {
   return JSON.parse(localStorage.getItem(KEY) ?? "{}") as ReturnType<typeof persisted>;
 }
 
@@ -12,7 +12,7 @@ const place = { topEventId: "e42", topSequence: 42, offsetPx: 18, follow: false 
 describe("useMessagesViewStore", () => {
   beforeEach(() => {
     localStorage.clear();
-    useMessagesViewStore.setState({ viewModes: {}, positions: {} });
+    useMessagesViewStore.setState({ viewModes: {}, positions: {}, attentionReturns: {}, attentionTarget: null });
   });
 
   it("[REQ:P0-017b] persists the per-session view mode under wc-messages-view", () => {
@@ -44,6 +44,33 @@ describe("useMessagesViewStore", () => {
     expect(saved).toMatchObject(place);
     expect(saved?.savedAt).toBeGreaterThanOrEqual(before);
     expect(persisted().state.positions.s1).toMatchObject(place);
+  });
+
+  it("hydrates an unfinished attention return and atomically saves its restored position", async () => {
+    const now = Date.now();
+    const pending = { ...place, savedAt: now, filters: { role: "all", status: "all", content: "all", sort: "newest", group: "turn" } } as const;
+    const store = useMessagesViewStore.getState();
+    store.setAttentionReturn("s1", pending);
+    store.setAttentionReturn("expired", { ...place, savedAt: now - MESSAGES_POSITION_TTL_MS - 1000 });
+    store.setAttentionTarget({ sessionId: "s1", kind: "prompt" });
+    const saved = persisted();
+    expect(saved.state.attentionTarget).toBeUndefined();
+    store.setAttentionReturn("s1", null);
+    store.setAttentionTarget(null);
+    localStorage.setItem(KEY, JSON.stringify(saved));
+    await useMessagesViewStore.persist.rehydrate();
+
+    const restored = useMessagesViewStore.getState().attentionReturns.s1!;
+    expect(restored).toEqual(pending);
+    expect(useMessagesViewStore.getState().attentionReturns.expired).toBeUndefined();
+    expect(useMessagesViewStore.getState().attentionTarget).toBeNull();
+    store.completeAttentionReturn("s1", pending);
+    expect(useMessagesViewStore.getState().attentionReturns.s1).toBe(restored);
+    store.completeAttentionReturn("s1", restored);
+    expect(persisted().state.attentionReturns.s1).toBeUndefined();
+    expect(persisted().state.positions.s1).toMatchObject({ ...place, filters: pending.filters });
+    await useMessagesViewStore.persist.rehydrate();
+    expect(useMessagesViewStore.getState().positions.s1?.filters).toEqual(pending.filters);
   });
 
   it("[REQ:P0-017b] forget removes both the view mode and the position", () => {

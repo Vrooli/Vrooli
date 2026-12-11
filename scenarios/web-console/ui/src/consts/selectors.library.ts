@@ -80,9 +80,10 @@ export const librarySelectors = {
     "appNotifyTurnOn": "app-notify-turn-on",
   },
   "forms.select": {
-    "root": "forms.select",
   },
   "patterns.integrations-overview": {
+  },
+  "overlays.alert-dialog": {
   },
 } as const;
 // vrooli:library-selectors end

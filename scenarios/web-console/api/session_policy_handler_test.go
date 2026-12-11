@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"web-console/internal/errorcontract"
 	"web-console/internal/policy"
 
 	"connectrpc.com/connect"
@@ -133,7 +134,7 @@ func TestSessionResponse_IncludesPolicy(t *testing.T) {
 
 // Verify error catalog includes invalid_policy
 func TestErrorCatalog_InvalidPolicy(t *testing.T) {
-	ae, ok := errorCatalog["invalid_policy"]
+	ae, ok := errorcontract.Lookup("invalid_policy")
 	if !ok {
 		t.Fatal("error catalog missing invalid_policy")
 	}

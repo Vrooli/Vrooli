@@ -2,13 +2,14 @@ package main
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"time"
 )
 
 const workspaceFrameStreamMediaType = "application/octet-stream"
 
-func serveWorkspaceFrameStream(w http.ResponseWriter, request *http.Request, providerClient *http.Client, expires time.Time) {
+func serveWorkspaceFrameStream(w http.ResponseWriter, request *http.Request, providerClient *http.Client, expires time.Time, operation string) {
 	deadline := time.Now().Add(10 * time.Minute)
 	if !expires.IsZero() && expires.Before(deadline) {
 		deadline = expires
@@ -19,12 +20,16 @@ func serveWorkspaceFrameStream(w http.ResponseWriter, request *http.Request, pro
 	client.Timeout = 0
 	response, err := client.Do(request.WithContext(ctx))
 	if err != nil {
-		http.Error(w, "Live frame stream unavailable", http.StatusBadGateway)
+		writeTargetProxyError(w, request, operation, "target_provider_failed", "Live frame stream unavailable")
 		return
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK || response.Header.Get("Content-Type") != workspaceFrameStreamMediaType {
-		http.Error(w, "Live frame stream unavailable", http.StatusServiceUnavailable)
+		code, message := targetProviderError(response.StatusCode)
+		if response.StatusCode == http.StatusOK {
+			code, message = "dependency_unavailable", "Live frame stream unavailable"
+		}
+		writeTargetProxyError(w, request, operation, code, message)
 		return
 	}
 	w.Header().Set("Content-Type", workspaceFrameStreamMediaType)
@@ -53,6 +58,9 @@ func serveWorkspaceFrameStream(w http.ResponseWriter, request *http.Request, pro
 			_ = controller.SetWriteDeadline(time.Time{})
 		}
 		if err != nil {
+			if err != io.EOF && ctx.Err() == nil {
+				logRequestCatalogFailure(request, operation, "target_provider_failed", http.StatusOK, false, err)
+			}
 			return
 		}
 	}

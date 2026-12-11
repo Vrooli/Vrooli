@@ -13,6 +13,7 @@ import {
 import { createLineAccumulator, createScrollController, decayTouchScrollVelocity, terminalCellHeight, touchScrollVelocity } from "../lib/terminalScroll";
 import { writeText } from "../lib/clipboard";
 import { clampFontSize } from "../lib/fontSizeUtils";
+import { logActionFailure } from "../lib/errors";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -298,7 +299,14 @@ export function useTerminalTouch({
         fallbackScrollControllerRef.current = createScrollController(
           () => terminalRef.current,
           (data) => sendControlRef.current?.(data) ?? false,
-          { sendScroll: (lines) => sendScrollRef.current?.(lines) ?? false },
+          {
+            sendScroll: (lines) => sendScrollRef.current?.(lines) ?? false,
+            onAcknowledgementTimeout: () => logActionFailure("terminal.scroll.acknowledgement", {
+              message: "Terminal scroll acknowledgements stalled",
+              code: "dependency_timeout",
+              category: "dependency",
+            }),
+          },
         );
       }
       fallbackScrollControllerRef.current.scrollBy(lines, "touch");
@@ -420,8 +428,9 @@ export function useTerminalTouch({
         // not the current finger position (which may have drifted).
         const { col, row } = touchToCell(term, container, g.startX, g.startY);
 
-        // Haptic feedback if available
-        if (navigator.vibrate) navigator.vibrate(30);
+        // Haptic feedback is optional across browsers.
+        const vibrate = Reflect.get(navigator, "vibrate");
+        if (typeof vibrate === "function") vibrate.call(navigator, [30]);
 
         term.select(col, row, 1);
         setHasSelection(true);

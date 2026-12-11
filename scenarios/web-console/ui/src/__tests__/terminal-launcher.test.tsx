@@ -2,7 +2,7 @@ import { renderWithProviders as render } from "../test-utils";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { DEFAULT_SHORTCUTS, type ShortcutEntry } from "../consts/shortcuts";
-import { asMockedClient } from "../test-utils";
+import { asMockedClient, nativeSelect } from "../test-utils";
 import { strings } from "../consts/strings";
 
 // [REQ:P0-006a] Terminal Launch Flow UI — component rendering & interactions
@@ -63,12 +63,6 @@ function missingCodexTarget(): TerminalTarget {
   };
 }
 
-/** The library Select keeps a native control beside its trigger; drive it directly. */
-const nativeSelect = (testId: string) => {
-  const native = screen.getByTestId(testId).closest("[data-rcl-select-field]")?.querySelector("select");
-  if (!native) throw new Error(`no select for ${testId}`);
-  return native;
-};
 const chooseSelect = (testId: string, value: string) => { fireEvent.change(nativeSelect(testId), { target: { value } }); };
 const roleChoice = (over: Record<string, unknown>) => ({ displayName: typeof over.model === "string" ? over.model : "", model: "", source: "", sourceLabel: "", provider: "", launchModel: "", effort: "", isDefault: false, contextWindowTokens: 0n, contextLimitTokens: [], metered: false, ...over });
 const policyOf = (over: Record<string, unknown>) => ({ sourceConfigurationSupported: true, operatorCommand: "", commandLiteral: false, policyStatus: "ready", availability: "unknown", runner: "opencode", role: "code.default", modelFlag: "-m", provenance: "resource-owned policy", observedAt: "2026-10-30", detail: "", policyDigest: "digest", catalogStale: false, choices: [], ...over });
@@ -349,16 +343,18 @@ describe("TerminalLauncher", () => {
     expect(input).not.toHaveClass("ps-7");
   });
 
-  it("closes when the backdrop is pressed, not when the panel is pressed", () => {
+  it("dismisses on a completed backdrop click", () => {
     render(
       <TerminalLauncher open={true} onClose={onClose} onLaunch={onLaunch} shortcuts={testShortcuts} />,
     );
     const panel = screen.getByTestId("terminal-launcher");
-    fireEvent.pointerDown(panel);
+    fireEvent.click(panel);
     expect(onClose).not.toHaveBeenCalled();
-    // The backdrop dismisses on press, and it is addressed by its rooted test
-    // id rather than by its position among the overlay's children.
-    fireEvent.pointerDown(screen.getByTestId("terminal-launcher.backdrop"));
+    const backdrop = screen.getByTestId("terminal-launcher.backdrop");
+    // Keep the backdrop mounted during the press so the tap cannot click through.
+    fireEvent.pointerDown(backdrop);
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(backdrop);
     expect(onClose).toHaveBeenCalledOnce();
   });
 

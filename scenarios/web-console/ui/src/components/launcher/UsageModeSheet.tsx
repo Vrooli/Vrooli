@@ -9,6 +9,7 @@ import { Button } from "@vrooli/react-component-library/Button/2";
 import { useTranslation } from "react-i18next";
 import { strings } from "../../consts/strings";
 import { cn } from "../../lib/classnames";
+import ErrorBanner from "../ErrorBanner";
 import { formatClockTime } from "../../lib/localeFormat";
 import type { UsageModeStart } from "../../api/usageMode";
 import { handleRadioKeys } from "./radioKeys";
@@ -102,7 +103,7 @@ export default function UsageModeSheet({ open, onClose, usageMode, initialAgentI
             if (body) void usageMode.start(body).then((ok) => { if (ok) onClose(); });
           }}>{t(strings.launcher.usageModeStart)}</Button>
         </section>}
-        {error && <p role="alert" data-testid="usage-mode-error" className="text-sm text-wc-error-text">{t(strings.launcher.usageModeError)}</p>}
+        {error && <ErrorBanner error={error} className="text-xs" />}
       </div>
     </BottomSheet>
   );

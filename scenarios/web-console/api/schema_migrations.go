@@ -290,11 +290,7 @@ func applyColumnMigrations(ctx context.Context, db dbx.Handle) error {
 		`CREATE INDEX IF NOT EXISTS idx_sessions_agent ON sessions(agent_type, agent_session_id)`,
 		`CREATE INDEX IF NOT EXISTS idx_sessions_origin ON sessions(origin)`,
 		`CREATE INDEX IF NOT EXISTS idx_conversation_events_session_sequence ON conversation_events(session_id, sequence)`,
-		`CREATE TABLE IF NOT EXISTS conversation_control_receipts (
-			operation_id TEXT PRIMARY KEY, session_id TEXT NOT NULL, event_id TEXT NOT NULL,
-			state TEXT NOT NULL, reason_code TEXT NOT NULL, detail TEXT NOT NULL,
-			created_at TEXT NOT NULL, updated_at TEXT NOT NULL
-		)`,
+		`ALTER TABLE conversation_control_receipts ADD COLUMN request_fingerprint TEXT NOT NULL DEFAULT ''`,
 		`CREATE TABLE IF NOT EXISTS session_lifecycle_receipts (
 			operation_id TEXT PRIMARY KEY,
 			session_id TEXT NOT NULL,

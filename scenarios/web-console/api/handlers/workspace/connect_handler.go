@@ -3,7 +3,6 @@ package workspace
 import (
 	"context"
 	"errors"
-	"log"
 
 	"connectrpc.com/connect"
 
@@ -12,24 +11,13 @@ import (
 	wsdomain "web-console/internal/workspace"
 )
 
-// Deps wires the seams the Connect workspace handler needs.
-type Deps struct {
-	Service Service
-	Logger  *log.Logger
-}
-
 type connectHandler struct {
-	deps Deps
+	service Service
 }
 
 // NewConnectHandler constructs the Connect-RPC handler implementing
 // WorkspaceServiceHandler.
-func NewConnectHandler(d Deps) *connectHandler {
-	if d.Logger == nil {
-		d.Logger = log.Default()
-	}
-	return &connectHandler{deps: d}
-}
+func NewConnectHandler(service Service) *connectHandler { return &connectHandler{service: service} }
 
 // ErrGroupNotFound is the sentinel the Service implementation returns
 // when an UpdateGroup call references a missing id. Mapped to
@@ -39,22 +27,20 @@ var ErrGroupNotFound = errors.New("group not found")
 // roleError maps the role sentinels the store raises onto Connect codes. A
 // missing id and a malformed write are caller mistakes, not server faults,
 // so neither should read as CodeInternal in the client's error handling.
-func (h *connectHandler) roleError(op string, err error) error {
+func (h *connectHandler) roleError(err error) error {
 	switch {
 	case errors.Is(err, wsdomain.ErrRoleNotFound):
 		return connect.NewError(connect.CodeNotFound, err)
 	case errors.Is(err, wsdomain.ErrInvalidRole):
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	default:
-		h.deps.Logger.Printf("workspace.%s: %v", op, err)
 		return connect.NewError(connect.CodeInternal, err)
 	}
 }
 
 func (h *connectHandler) GetLayout(ctx context.Context, _ *connect.Request[workspacev1.GetLayoutRequest]) (*connect.Response[workspacev1.GetLayoutResponse], error) {
-	layout, err := h.deps.Service.GetLayout(ctx)
+	layout, err := h.service.GetLayout(ctx)
 	if err != nil {
-		h.deps.Logger.Printf("workspace.GetLayout: %v", err)
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	return connect.NewResponse(&workspacev1.GetLayoutResponse{
@@ -66,8 +52,7 @@ func (h *connectHandler) GetLayout(ctx context.Context, _ *connect.Request[works
 }
 
 func (h *connectHandler) SaveLayout(ctx context.Context, req *connect.Request[workspacev1.SaveLayoutRequest]) (*connect.Response[workspacev1.SaveLayoutResponse], error) {
-	if err := h.deps.Service.SaveLayout(ctx, req.Msg.GetActivePane(), req.Msg.GetPaneOrder()); err != nil {
-		h.deps.Logger.Printf("workspace.SaveLayout: %v", err)
+	if err := h.service.SaveLayout(ctx, req.Msg.GetActivePane(), req.Msg.GetPaneOrder()); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	return connect.NewResponse(&workspacev1.SaveLayoutResponse{}), nil
@@ -93,26 +78,23 @@ func (h *connectHandler) UpdatePane(ctx context.Context, req *connect.Request[wo
 		ManuallyUnread:          req.Msg.GetManuallyUnread(),
 		HasManuallyUnread:       req.Msg.GetHasManuallyUnread(),
 	}
-	p, err := h.deps.Service.UpdatePane(ctx, in)
+	p, err := h.service.UpdatePane(ctx, in)
 	if err != nil {
-		h.deps.Logger.Printf("workspace.UpdatePane: %v", err)
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	return connect.NewResponse(&workspacev1.UpdatePaneResponse{Pane: paneToProto(p)}), nil
 }
 
 func (h *connectHandler) DeletePane(ctx context.Context, req *connect.Request[workspacev1.DeletePaneRequest]) (*connect.Response[workspacev1.DeletePaneResponse], error) {
-	if err := h.deps.Service.DeletePane(ctx, req.Msg.GetSessionId()); err != nil {
-		h.deps.Logger.Printf("workspace.DeletePane: %v", err)
+	if err := h.service.DeletePane(ctx, req.Msg.GetSessionId()); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	return connect.NewResponse(&workspacev1.DeletePaneResponse{}), nil
 }
 
 func (h *connectHandler) CreateGroup(ctx context.Context, req *connect.Request[workspacev1.CreateGroupRequest]) (*connect.Response[workspacev1.CreateGroupResponse], error) {
-	g, err := h.deps.Service.CreateGroup(ctx, req.Msg.GetName(), req.Msg.GetColor())
+	g, err := h.service.CreateGroup(ctx, req.Msg.GetName(), req.Msg.GetColor())
 	if err != nil {
-		h.deps.Logger.Printf("workspace.CreateGroup: %v", err)
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	return connect.NewResponse(&workspacev1.CreateGroupResponse{Group: groupToProto(g)}), nil
@@ -128,23 +110,56 @@ func (h *connectHandler) UpdateGroup(ctx context.Context, req *connect.Request[w
 		IsCollapsed:    req.Msg.GetIsCollapsed(),
 		HasIsCollapsed: req.Msg.GetHasIsCollapsed(),
 	}
-	g, err := h.deps.Service.UpdateGroup(ctx, in)
+	g, err := h.service.UpdateGroup(ctx, in)
 	if err != nil {
 		if errors.Is(err, ErrGroupNotFound) {
 			return nil, connect.NewError(connect.CodeNotFound, err)
 		}
-		h.deps.Logger.Printf("workspace.UpdateGroup: %v", err)
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	return connect.NewResponse(&workspacev1.UpdateGroupResponse{Group: groupToProto(g)}), nil
 }
 
 func (h *connectHandler) DeleteGroup(ctx context.Context, req *connect.Request[workspacev1.DeleteGroupRequest]) (*connect.Response[workspacev1.DeleteGroupResponse], error) {
-	if err := h.deps.Service.DeleteGroup(ctx, req.Msg.GetId()); err != nil {
-		h.deps.Logger.Printf("workspace.DeleteGroup: %v", err)
+	if err := h.service.DeleteGroup(ctx, req.Msg.GetId()); err != nil {
 		return nil, connect.NewError(connect.CodeInternal, err)
 	}
 	return connect.NewResponse(&workspacev1.DeleteGroupResponse{}), nil
+}
+
+func (h *connectHandler) RestoreGroup(ctx context.Context, req *connect.Request[workspacev1.RestoreGroupRequest]) (*connect.Response[workspacev1.RestoreGroupResponse], error) {
+	var group Group
+	if req.Msg.GetGroup() != nil {
+		p := req.Msg.GetGroup()
+		group = Group{ID: p.GetId(), Name: p.GetName(), Color: p.GetColor(), SortOrder: int(p.GetSortOrder()), IsCollapsed: p.GetIsCollapsed()}
+	}
+	roles := make([]Role, 0, len(req.Msg.GetRoles()))
+	for _, p := range req.Msg.GetRoles() {
+		if p == nil {
+			continue
+		}
+		roles = append(roles, Role{
+			ID: p.GetId(), GroupID: p.GetGroupId(), Label: p.GetLabel(), Command: p.GetCommand(),
+			WorkingDir: p.GetWorkingDir(), IncomingPrompt: p.GetIncomingPrompt(),
+			SessionID: p.GetSessionId(), SortOrder: int(p.GetSortOrder()),
+			Backend: p.GetBackend(), TargetID: p.GetTargetId(),
+		})
+	}
+	restored, err := h.service.RestoreGroup(ctx, RestoreGroupRequest{
+		OperationKey:     req.Msg.GetOperationKey(),
+		Group:            group,
+		Roles:            roles,
+		MemberSessionIDs: req.Msg.GetMemberSessionIds(),
+	})
+	if err != nil {
+		if errors.Is(err, wsdomain.ErrInvalidGroupRestore) {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		}
+		return nil, connect.NewError(connect.CodeInternal, err)
+	}
+	return connect.NewResponse(&workspacev1.RestoreGroupResponse{
+		Group: groupToProto(restored.Group), Roles: rolesToProto(restored.Roles), Panes: panesToProto(restored.Panes),
+	}), nil
 }
 
 func paneToProto(p Pane) *workspacev1.Pane {
@@ -192,9 +207,9 @@ func groupsToProto(in []Group) []*workspacev1.Group {
 }
 
 func (h *connectHandler) ListRoles(ctx context.Context, req *connect.Request[workspacev1.ListRolesRequest]) (*connect.Response[workspacev1.ListRolesResponse], error) {
-	roles, err := h.deps.Service.ListRoles(ctx, req.Msg.GetGroupId())
+	roles, err := h.service.ListRoles(ctx, req.Msg.GetGroupId())
 	if err != nil {
-		return nil, h.roleError("ListRoles", err)
+		return nil, h.roleError(err)
 	}
 	return connect.NewResponse(&workspacev1.ListRolesResponse{Roles: rolesToProto(roles)}), nil
 }
@@ -215,9 +230,9 @@ func (h *connectHandler) CreateRole(ctx context.Context, req *connect.Request[wo
 		// meaning "append", which is what an unset int32 field looks like.
 		HasSortOrder: req.Msg.GetSortOrder() != 0,
 	}
-	role, err := h.deps.Service.CreateRole(ctx, in)
+	role, err := h.service.CreateRole(ctx, in)
 	if err != nil {
-		return nil, h.roleError("CreateRole", err)
+		return nil, h.roleError(err)
 	}
 	return connect.NewResponse(&workspacev1.CreateRoleResponse{Role: roleToProto(role)}), nil
 }
@@ -244,16 +259,16 @@ func (h *connectHandler) UpdateRole(ctx context.Context, req *connect.Request[wo
 		GroupID:           req.Msg.GetGroupId(),
 		HasGroupID:        req.Msg.GetHasGroupId(),
 	}
-	role, err := h.deps.Service.UpdateRole(ctx, in)
+	role, err := h.service.UpdateRole(ctx, in)
 	if err != nil {
-		return nil, h.roleError("UpdateRole", err)
+		return nil, h.roleError(err)
 	}
 	return connect.NewResponse(&workspacev1.UpdateRoleResponse{Role: roleToProto(role)}), nil
 }
 
 func (h *connectHandler) DeleteRole(ctx context.Context, req *connect.Request[workspacev1.DeleteRoleRequest]) (*connect.Response[workspacev1.DeleteRoleResponse], error) {
-	if err := h.deps.Service.DeleteRole(ctx, req.Msg.GetId()); err != nil {
-		return nil, h.roleError("DeleteRole", err)
+	if err := h.service.DeleteRole(ctx, req.Msg.GetId()); err != nil {
+		return nil, h.roleError(err)
 	}
 	return connect.NewResponse(&workspacev1.DeleteRoleResponse{}), nil
 }

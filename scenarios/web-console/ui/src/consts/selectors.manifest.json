@@ -269,6 +269,10 @@
       "testId": "workspace-root",
       "selector": "[data-testid=\"workspace-root\"]"
     },
+    "firstRun.root": {
+      "testId": "first-run-journey",
+      "selector": "[data-testid=\"first-run-journey\"]"
+    },
     "playback.pill": {
       "testId": "playback-pill",
       "selector": "[data-testid=\"playback-pill\"]"
@@ -340,6 +344,14 @@
     "terminal.pane": {
       "testId": "terminal-pane",
       "selector": "[data-testid=\"terminal-pane\"]"
+    },
+    "approvals.drawer": {
+      "testId": "approvals-drawer",
+      "selector": "[data-testid=\"approvals-drawer\"]"
+    },
+    "archive.drawer": {
+      "testId": "archive-drawer",
+      "selector": "[data-testid=\"archive-drawer\"]"
     },
     "launcher.dialog": {
       "testId": "terminal-launcher",
@@ -673,6 +685,10 @@
       "testId": "nav-settings",
       "selector": "[data-testid=\"nav-settings\"]"
     },
+    "settings.modal": {
+      "testId": "settings-modal",
+      "selector": "[data-testid=\"settings-modal\"]"
+    },
     "settings.error": {
       "testId": "settings-error",
       "selector": "[data-testid=\"settings-error\"]"
@@ -732,6 +748,10 @@
     "toolbar.container": {
       "testId": "mobile-toolbar",
       "selector": "[data-testid=\"mobile-toolbar\"]"
+    },
+    "browser.managedWorkspace": {
+      "testId": "managed-browser-workspace",
+      "selector": "[data-testid=\"managed-browser-workspace\"]"
     },
     "fleet.drawer": {
       "testId": "machines-drawer",
@@ -1208,10 +1228,6 @@
     "library.patterns.app-notification-settings.appNotifyTurnOn": {
       "testId": "app-notify-turn-on",
       "selector": "[data-testid=\"app-notify-turn-on\"]"
-    },
-    "library.forms.select.root": {
-      "testId": "forms.select",
-      "selector": "[data-testid=\"forms.select\"]"
     }
   },
   "dynamicSelectors": {
@@ -1929,7 +1945,7 @@
     }
   },
   "sources": {
-    "ui/src/consts/selectors.library.ts": "0951e3f7ea561f3de51f76023726c077533491b467c5272fee5ddf25bc6eac97",
-    "ui/src/consts/selectors.ts": "7a0b04fd4b2224a2b122ea02f0e12142bb3845c90cbf0b08515bff964131df89"
+    "ui/src/consts/selectors.library.ts": "4ba7c6e08561842f4aa454706db525e4e49bb2ba4e38c4c42882e969ce755998",
+    "ui/src/consts/selectors.ts": "eb691fd44a91a76afda46483e78d2b8361dfe6dab6764401b326f0690f8d2333"
   }
 }

@@ -2,10 +2,12 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
+	"web-console/integrations/audiotools"
 	"web-console/internal/audioports"
 	"web-console/internal/sessionstore"
 
@@ -205,7 +207,7 @@ func (a *conversationAdapter) SummarizeEvent(ctx context.Context, sessionID, eve
 	}
 	if a.srv.summarizer == nil {
 		return conversationH.SummarizeResult{
-			Error: "Summarizer not available — audio-tools is not reachable",
+			Error: "Summarizer not available — audio-tools is not reachable", FailureCode: "dependency_unavailable", FailureCause: audiotools.ErrUnavailable,
 		}, nil
 	}
 
@@ -221,7 +223,7 @@ func (a *conversationAdapter) SummarizeEvent(ctx context.Context, sessionID, eve
 	policy := a.srv.summaryPolicyForDemand(ctx)
 	if strings.TrimSpace(event.Text) == "" {
 		return conversationH.SummarizeResult{
-			Error: "Event text is empty",
+			Error: "Event text is empty", FailureCode: "invalid_argument", FailureCause: conversationH.ErrInvalidArgument,
 		}, nil
 	}
 
@@ -253,7 +255,7 @@ func (a *conversationAdapter) SummarizeEvent(ctx context.Context, sessionID, eve
 	if err != nil {
 		logSummarizeResult("on-demand", policy, eventID, len(event.Text), out, err)
 		return conversationH.SummarizeResult{
-			Error: summarizeErrorMessage(err),
+			Error: summarizeErrorMessage(err), FailureCode: summarizeFailureCode(err), FailureCause: err,
 		}, nil
 	}
 	logSummarizeResult("on-demand", policy, eventID, len(event.Text), out, nil)
@@ -261,11 +263,11 @@ func (a *conversationAdapter) SummarizeEvent(ctx context.Context, sessionID, eve
 	newParagraphs := splitIntoSpeechParagraphs(out.Text)
 	if len(newParagraphs) == 0 {
 		return conversationH.SummarizeResult{
-			Error: "Summarization returned empty content",
+			Error: "Summarization returned empty content", FailureCode: "upstream_failed", FailureCause: errors.New("summarizer returned no speech content"),
 		}, nil
 	}
 	if err := a.srv.conversations.UpdateSpeechParagraphs(ctx, sessionID, eventID, newParagraphs); err != nil {
-		return conversationH.SummarizeResult{Error: "Summarization completed, but the result could not be persisted"}, nil
+		return conversationH.SummarizeResult{Error: "Summarization completed, but the result could not be persisted", FailureCode: "internal_error", FailureCause: err}, nil
 	}
 	if out.ProviderTier == "local" {
 		a.srv.confirmPreparedSpeechAudio(eventID, newParagraphs)
@@ -276,6 +278,19 @@ func (a *conversationAdapter) SummarizeEvent(ctx context.Context, sessionID, eve
 		Summarized:       true,
 		SpeechParagraphs: newParagraphs,
 	}, nil
+}
+
+func summarizeFailureCode(err error) string {
+	switch {
+	case errors.Is(err, audiotools.ErrTimeout):
+		return "dependency_timeout"
+	case errors.Is(err, audiotools.ErrUnavailable):
+		return "dependency_unavailable"
+	case errors.Is(err, audiotools.ErrFailedPrecondition):
+		return "precondition_failed"
+	default:
+		return "upstream_failed"
+	}
 }
 
 // transportEvents converts the internal ConversationEvent slice into the
@@ -347,6 +362,12 @@ func (a *conversationAdapter) Project(ctx context.Context, sessionID string, que
 		TotalCount:     a.srv.conversations.CountSessionEvents(ctx, sessionID),
 		Threads:        transportThreads(page.Threads),
 	}
+	if page.Unread != nil {
+		result.Unread = &conversationH.UnreadReplies{
+			Count: page.Unread.Count, FirstSequence: page.Unread.FirstSequence, FirstEventID: page.Unread.FirstEventID, ThroughSequence: page.Unread.ThroughSequence,
+		}
+	}
+
 	if len(page.State.Events) > 0 {
 		result.NewestSequence = page.State.Events[len(page.State.Events)-1].Sequence
 	}

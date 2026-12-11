@@ -16,11 +16,14 @@ import (
 	"context"
 	"log"
 
+	"connectrpc.com/connect"
+
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/connectx"
 
 	handoffrulesconnect "github.com/vrooli/vrooli/packages/proto/gen/go/web-console/v1/handoffrules/handoffrules_v1connect"
 
+	"web-console/internal/errorcontract"
 	hrdomain "web-console/internal/handoffrules"
 	"web-console/internal/module"
 )
@@ -49,7 +52,7 @@ func Module(svc Service, logger *log.Logger) module.Module {
 	connectPath, connectHandler := handoffrulesconnect.NewHandoffRulesServiceHandler(NewConnectHandler(Deps{
 		Service: svc,
 		Logger:  logger,
-	}))
+	}), connect.WithInterceptors(errorcontract.ConnectFailureInterceptor(logger)))
 	return module.Module{
 		Name: "handoffrules",
 		Mount: func(r *mux.Router) {

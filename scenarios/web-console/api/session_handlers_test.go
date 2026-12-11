@@ -13,6 +13,7 @@ import (
 
 	"web-console/internal/audioports"
 	"web-console/internal/config"
+	"web-console/internal/errorcontract"
 	"web-console/internal/events"
 	"web-console/internal/metrics"
 	"web-console/internal/pty"
@@ -241,21 +242,20 @@ func TestErrorResponse_CategoryAndRecovery(t *testing.T) {
 		name     string
 		code     string
 		category string
-		retry    bool
 	}{
-		{"invalid_body has validation category", "invalid_body", "validation", false},
-		{"session_limit_reached has resource_limit category", "session_limit_reached", "resource_limit", true},
-		{"pty_spawn_failed has dependency category", "pty_spawn_failed", "dependency", false},
-		{"internal_error has internal category", "internal_error", "internal", true},
-		{"session_not_found has validation category", "session_not_found", "validation", false},
-		{"session_terminated has dependency category", "session_terminated", "dependency", false},
-		{"profile_not_found has validation category", "profile_not_found", "validation", false},
+		{"invalid_body has validation category", "invalid_body", "validation"},
+		{"session_limit_reached has resource_limit category", "session_limit_reached", "resource_limit"},
+		{"pty_spawn_failed has dependency category", "pty_spawn_failed", "dependency"},
+		{"internal_error has internal category", "internal_error", "internal"},
+		{"session_not_found has validation category", "session_not_found", "validation"},
+		{"session_terminated has dependency category", "session_terminated", "dependency"},
+		{"profile_not_found has validation category", "profile_not_found", "validation"},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			rec := httptest.NewRecorder()
-			writeCatalogError(rec, tt.code, "test message")
+			writeCatalogError(rec, httptest.NewRequest(http.MethodGet, "/", nil), tt.code, "test message")
 
 			var errResp ErrorResponse
 			if err := json.Unmarshal(rec.Body.Bytes(), &errResp); err != nil {
@@ -267,42 +267,24 @@ func TestErrorResponse_CategoryAndRecovery(t *testing.T) {
 			if errResp.Recovery == "" {
 				t.Error("recovery hint should not be empty")
 			}
-			if errResp.Retry != tt.retry {
-				t.Errorf("expected retry=%v, got %v", tt.retry, errResp.Retry)
+			if errResp.Retry {
+				t.Error("catalog errors must not imply that the caller can safely replay the operation")
 			}
 		})
-	}
-}
-
-func TestErrorCatalog_Completeness(t *testing.T) {
-	expectedCodes := []string{
-		"invalid_body", "session_limit_reached", "pty_spawn_failed",
-		"internal_error", "session_not_found", "session_terminated",
-		"ai_provider_unavailable", "invalid_policy", "profile_not_found",
-	}
-	for _, code := range expectedCodes {
-		if _, ok := errorCatalog[code]; !ok {
-			t.Errorf("error catalog missing code: %s", code)
-		}
 	}
 }
 
 func TestErrorCatalog_StructuralInvariants(t *testing.T) {
 	validCategories := map[string]bool{
 		"validation":     true,
+		"authorization":  true,
 		"resource_limit": true,
 		"dependency":     true,
 		"internal":       true,
 	}
 
-	for code, ae := range errorCatalog {
+	for code, ae := range errorcontract.Definitions() {
 		t.Run(code, func(t *testing.T) {
-			if ae.Code == "" {
-				t.Errorf("error catalog entry %q has empty Code", code)
-			}
-			if ae.Code != code {
-				t.Errorf("error catalog entry %q: Code=%q doesn't match map key", code, ae.Code)
-			}
 			if !validCategories[ae.Category] {
 				t.Errorf("error catalog entry %q: invalid category %q", code, ae.Category)
 			}
@@ -321,7 +303,7 @@ func TestErrorCatalog_StructuralInvariants(t *testing.T) {
 
 func TestWriteCatalogError_UnknownCode_Fallback(t *testing.T) {
 	rec := httptest.NewRecorder()
-	writeCatalogError(rec, "new_future_code", "test")
+	writeCatalogError(rec, httptest.NewRequest(http.MethodGet, "/", nil), "new_future_code", "test")
 
 	var errResp ErrorResponse
 	if err := json.Unmarshal(rec.Body.Bytes(), &errResp); err != nil {

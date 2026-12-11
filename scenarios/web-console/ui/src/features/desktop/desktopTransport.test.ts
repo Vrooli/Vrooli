@@ -96,7 +96,7 @@ describe("desktop transport", () => {
 
   it("distinguishes a reaped desktop session from a proxy error or unconfirmed cleanup", async () => {
     const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ code: "not_found", message: "desktop session is not open" }), { status: 404 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ code: "not_found", message: "desktop session is not open" }), { status: 404, headers: { "X-Desktop-Error-Code": "desktop_session_absent" } }))
       .mockResolvedValueOnce(new Response("not found", { status: 404 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ code: "failed_precondition", message: "target contract is incompatible" }), { status: 400 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({}), { status: 200 }));
@@ -112,7 +112,7 @@ describe("desktop transport", () => {
 
   it("retries the same close after the owner reports in-flight cleanup", async () => {
     const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ code: "failed_precondition", message: "desktop input cleanup is pending" }), { status: 400 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ code: "failed_precondition", message: "desktop input cleanup is pending" }), { status: 400, headers: { "X-Desktop-Error-Code": "desktop_cleanup_pending" } }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ closed: true }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
     const request = { session: { sessionId: "closing" }, reason: "user_revoked" };

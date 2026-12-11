@@ -17,6 +17,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"web-console/internal/errorcontract"
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/connectx"
@@ -53,7 +54,7 @@ type machineRPC struct {
 }
 
 func (s *Server) mountMachines() {
-	path, handler := machinesconnect.NewMachineServiceHandler(&machineRPC{server: s})
+	path, handler := machinesconnect.NewMachineServiceHandler(&machineRPC{server: s}, connect.WithInterceptors(errorcontract.ConnectFailureInterceptor(nil)))
 	connectx.RegisterServices(s.router, connectx.ServiceMount{Path: path, Handler: handler})
 }
 

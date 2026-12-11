@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { FullPageDrawer } from "@vrooli/react-component-library/FullPageDrawer/1";
 import { strings } from "../../consts/strings";
 import type { Machine } from "../../api/machines";
+import type { SessionInfo } from "../../api/sessions";
 import FleetPanel from "./FleetPanel";
 
 /**
@@ -22,12 +23,13 @@ interface FleetDrawerProps {
   open: boolean;
   onClose: () => void;
   initialDesktopMachineId?: string;
+  sessions?: SessionInfo[];
   returnFocusRef?: RefObject<HTMLElement | null>;
   onStartSession?: (machine: Machine) => void;
   onInstallCapability?: (capabilityID: string, target: Machine["target"]) => Promise<InstallOutcome>;
 }
 
-export default function FleetDrawer({ open, onClose, initialDesktopMachineId, returnFocusRef, onStartSession, onInstallCapability }: FleetDrawerProps) {
+export default function FleetDrawer({ open, onClose, initialDesktopMachineId, sessions = [], returnFocusRef, onStartSession, onInstallCapability }: FleetDrawerProps) {
   const { t } = useTranslation();
   return (
     <FullPageDrawer
@@ -40,6 +42,7 @@ export default function FleetDrawer({ open, onClose, initialDesktopMachineId, re
       testId="machines-drawer"
     >
       <FleetPanel key={initialDesktopMachineId ?? "fleet"} open={open} initialDesktopMachineId={initialDesktopMachineId}
+        sessions={sessions}
         onStartSession={onStartSession} onInstallCapability={onInstallCapability} />
     </FullPageDrawer>
   );

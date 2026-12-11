@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
-import { listHandoffRules, type HandoffRuleDTO } from "../api/handoffrules";
+import { useHandoffRules } from "./useHandoffRules";
 import { matchRules, suggestionsForEvent, type HandoffSuggestion } from "../lib/captureRules";
 import { getSessionConversationEvents, useConversationStore } from "../stores/useConversationStore";
 
@@ -18,16 +18,8 @@ import { getSessionConversationEvents, useConversationStore } from "../stores/us
  * identity would re-scan on each render for no new information.
  */
 export function useHandoffSuggestions(sessionId: string) {
-  const [rules, setRules] = useState<HandoffRuleDTO[]>([]);
+  const { rules, failure, refresh } = useHandoffRules();
   const [dismissed, setDismissed] = useState<Set<string>>(() => new Set());
-
-  useEffect(() => {
-    let cancelled = false;
-    listHandoffRules()
-      .then((next) => { if (!cancelled) setRules(next); })
-      .catch((error: unknown) => { console.error("Failed to load handoff rules:", error); });
-    return () => { cancelled = true; };
-  }, []);
 
   const events = useConversationStore((state) => getSessionConversationEvents(state, sessionId));
   const eventCount = events.length;
@@ -59,5 +51,5 @@ export function useHandoffSuggestions(sessionId: string) {
     [visible],
   );
 
-  return { suggestions: visible, forEvent, dismiss };
+  return { suggestions: visible, forEvent, dismiss, failure, refresh };
 }

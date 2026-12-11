@@ -4,12 +4,14 @@ import { getConversationSession, updateConversationCursor } from "../api/convers
 import { getSessionRefetchSinceSequence, useConversationStore } from "../stores/useConversationStore";
 import { describeLoadFailure, PAGE_SIZE, type RefreshOutcome } from "../lib/conversationLoad";
 import { coversSequence } from "../lib/conversationRows";
+import { logActionFailure } from "../lib/errors";
 
 export { PAGE_SIZE, describeLoadFailure } from "../lib/conversationLoad";
 export type { RefreshOutcome } from "../lib/conversationLoad";
 
 const olderPageLoads = new Set<string>();
 const refreshLoads = new Map<string, Promise<RefreshOutcome>>();
+const targetedPageLoads = new Map<string, { sequence: number; promise: Promise<boolean> }>();
 
 /**
  * refreshConversationSession fetches the events the local store is missing
@@ -52,13 +54,14 @@ async function fetchConversationSession(sessionId: string): Promise<RefreshOutco
       loaded ? { sinceSequence: since, projection: "messages" } : { limit: PAGE_SIZE, projection: "messages" },
     );
     if (loaded) {
-      state.mergeEvents(sessionId, data.events, data.cursor, data.capture, data.threads);
+      state.mergeEvents(sessionId, data.events, data.cursor, data.capture, data.threads, data.unreadReplies);
     } else {
       state.hydrateSession(sessionId, data.events, data.cursor, {
         oldestSequence: data.oldestSequence ?? data.events[0]?.sequence ?? 0,
         hasOlder: data.hasMore ?? false,
         totalCount: data.totalCount ?? data.events.length,
         capture: data.capture,
+        unreadReplies: data.unreadReplies,
         ...(data.threads ? { threads: data.threads } : {}),
       });
     }
@@ -66,6 +69,7 @@ async function fetchConversationSession(sessionId: string): Promise<RefreshOutco
     return { ok: true, addedEvents: Math.max(0, after - before) };
   } catch (error) {
     const described = describeLoadFailure(error);
+    logActionFailure("conversation.session.refresh", error, { session_id: sessionId });
     useConversationStore.getState().failLoad(sessionId, described);
     return { ok: false, error: described };
   }
@@ -82,7 +86,11 @@ export async function loadOlderConversationPage(sessionId: string): Promise<bool
     const added = data.events.some((event) => !knownEventIds.has(event.id));
     state.prependEvents(sessionId, data.events, { oldestSequence: data.oldestSequence ?? 0, hasOlder: data.hasMore ?? false, totalCount: data.totalCount ?? session.totalCount ?? session.events.length, capture: data.capture });
     return added;
-  } catch {
+  } catch (error) {
+    // Pagination is deliberately an in-band miss for the reader, but the
+    // failed request still needs a diagnostic record for network-only errors
+    // that never reach the API logs.
+    logActionFailure("conversation.history.older_page", error, { session_id: sessionId });
     return false;
   } finally {
     olderPageLoads.delete(sessionId);
@@ -96,8 +104,19 @@ export async function loadOlderConversationPage(sessionId: string): Promise<bool
  * messages leading up to it above; a target in the newest work loads the
  * newest page.
  */
-export async function loadConversationPageContaining(sessionId: string, sequence: number): Promise<boolean> {
-  if (sequence <= 0) return false;
+export function loadConversationPageContaining(sessionId: string, sequence: number): Promise<boolean> {
+  if (sequence <= 0) return Promise.resolve(false);
+  const pending = targetedPageLoads.get(sessionId);
+  if (pending?.sequence === sequence) return pending.promise;
+  const request: Promise<boolean> = fetchConversationPageContaining(sessionId, sequence, () => targetedPageLoads.get(sessionId)?.promise === request)
+    .finally(() => {
+      if (targetedPageLoads.get(sessionId)?.promise === request) targetedPageLoads.delete(sessionId);
+    });
+  targetedPageLoads.set(sessionId, { sequence, promise: request });
+  return request;
+}
+
+async function fetchConversationPageContaining(sessionId: string, sequence: number, isCurrent: () => boolean): Promise<boolean> {
   const state = useConversationStore.getState();
   try {
     // The first conversation row at or after the target closes its page: the
@@ -105,16 +124,22 @@ export async function loadConversationPageContaining(sessionId: string, sequence
     const after = await getConversationSession(sessionId, { sinceSequence: sequence - 1, limit: 1, projection: "messages" });
     const closing = after.hasMore ? after.events.find((event) => event.kind !== "work") : undefined;
     const beforeSequence = closing ? closing.sequence + 1 : 0;
+    if (!isCurrent()) return false;
     const data = await getConversationSession(sessionId, { limit: PAGE_SIZE, projection: "messages", ...(beforeSequence > 0 ? { beforeSequence } : {}) });
-    if (!data.events.some((event) => coversSequence(event, sequence))) return false;
+    if (!isCurrent() || !data.events.some((event) => coversSequence(event, sequence))) return false;
     state.setSessionWindow(sessionId, data.events, data.cursor, {
       oldestSequence: data.oldestSequence ?? data.events[0]?.sequence ?? 0,
       hasOlder: data.hasMore ?? false,
       totalCount: data.totalCount ?? data.events.length,
       capture: data.capture,
+      // Historical pages omit the whole-session summary. The forward probe
+      // can supply it only while both responses describe the same read cursor.
+      unreadReplies: data.unreadReplies ?? (data.cursor.lastSeenSequence === after.cursor.lastSeenSequence
+        ? after.unreadReplies : undefined),
     });
     return true;
-  } catch {
+  } catch (error) {
+    logActionFailure("conversation.history.target_page", error, { session_id: sessionId });
     return false;
   }
 }
@@ -143,8 +168,9 @@ export function useConversationSession(sessionId: string, options: { hydrate?: b
     try {
       const updated = await updateConversationCursor(sessionId, cursor);
       setCursor(sessionId, updated);
-    } catch {
+    } catch (error) {
       // Best effort: keep local optimistic state.
+      logActionFailure("conversation.cursor.update", error, { session_id: sessionId });
     }
   }, [sessionId, setCursor]);
 

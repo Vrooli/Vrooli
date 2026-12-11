@@ -104,7 +104,10 @@ func TestWebConsoleCleanupApplyPreservesNativeHistoryWhenLifecycleDeleteFails(t 
 	srv.lifecycleDelete = func(context.Context, string) error { return os.ErrPermission }
 
 	cleanup := &webConsoleCleanup{server: srv, recoveryLockPath: filepath.Join(t.TempDir(), "recovery.lock"), done: make(map[string]ownerCleanupResult)}
-	rows, _, _, _ := cleanup.candidates(httptest.NewRequest("GET", "/?min_age_seconds=1", nil))
+	rows, _, _, _, err := cleanup.candidates(httptest.NewRequest("GET", "/?min_age_seconds=1", nil))
+	if err != nil {
+		t.Fatalf("list cleanup candidates: %v", err)
+	}
 	items := cleanup.items(rows, 0, 0)
 	if len(items) != 1 {
 		t.Fatalf("cleanup items = %+v, want one candidate", items)

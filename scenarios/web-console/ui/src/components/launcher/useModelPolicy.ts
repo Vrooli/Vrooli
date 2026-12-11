@@ -4,6 +4,7 @@ import type { GetRoleModelChoicesResponse, RoleModelChoice } from "@vrooli/proto
 import { LimitKind, RouteKind } from "@vrooli/proto-types/web-console/v1/modelselection/model_selection_pb";
 import { modelSelectionClient } from "../../api/modelSelection";
 import { contextLimitRecord } from "../../api/usageMode";
+import { logActionFailure } from "../../lib/errors";
 
 export const VROOLI_CREDITS_SOURCE = "vrooli-credits";
 
@@ -94,7 +95,6 @@ export function useModelPolicy(open: boolean, agentId: string | null, targetId: 
           const transient = failure.code === Code.Unavailable || (failure.code === Code.Unknown && /failed to fetch|network.*(changed|error)|networkerror/i.test(failure.message));
           if (cancelled || attempt >= 2 || !transient) throw error;
           await new Promise((resolve) => setTimeout(resolve, 250 * (attempt + 1)));
-          if (cancelled) throw error;
         }
       }
     };
@@ -106,7 +106,11 @@ export function useModelPolicy(open: boolean, agentId: string | null, targetId: 
         const explicitKey = stored && response.choices.some((choice) => roleChoiceKey(choice) === stored) ? stored : null;
         setResolved({ identity: requestIdentity, policy: response, explicitKey, failed: false });
       })
-      .catch(() => { if (!cancelled) setResolved({ identity: requestIdentity, policy: null, explicitKey: null, failed: true }); });
+      .catch((cause: unknown) => {
+        if (cancelled) return;
+        logActionFailure("launcher.model_choices.list", cause, { agent_id: agentId, target_id: targetId });
+        setResolved({ identity: requestIdentity, policy: null, explicitKey: null, failed: true });
+      });
     return () => { cancelled = true; };
   }, [agentId, baseIdentity, businessAccountId, launchCommand, open, requestIdentity, storageKey, targetId]);
 

@@ -62,13 +62,17 @@ export function deviceClassFromScreen(): DeviceArchetype {
 }
 
 function defaultDeviceLabel(): string {
-  const width = typeof screen === "undefined" ? 0 : screen.width;
-  const height = typeof screen === "undefined" ? 0 : screen.height;
   const agent = typeof navigator === "undefined" ? "" : navigator.userAgent;
-  if (/iPhone/i.test(agent)) return "iPhone";
-  if (/iPad|Tablet/i.test(agent)) return "Tablet";
-  if (/Android/i.test(agent) && Math.min(width, height) < 900) return "Android phone";
-  if (Math.min(width, height) > 0 && Math.min(width, height) < 600) return "Phone";
-  if (Math.min(width, height) > 0 && Math.min(width, height) < 900) return "Tablet";
+  const deviceClass = deviceClassFromScreen();
+  if (/iPhone/i.test(agent) && deviceClass === "phone") return "iPhone";
+  if (/iPad|Tablet/i.test(agent) && deviceClass === "tablet") return "Tablet";
+  if (/Android/i.test(agent) && deviceClass === "phone") return "Android phone";
+  switch (deviceClass) {
+    case "phone": return "Phone";
+    case "tablet": return "Tablet";
+    case "monitor": return "Monitor";
+    case "ultrawide": return "Ultrawide display";
+    case "laptop": return "Desktop";
+  }
   return "Desktop";
 }

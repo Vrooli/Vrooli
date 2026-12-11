@@ -6,6 +6,8 @@
  */
 import type { ToolbarLayout } from "../../lib/toolbarLayout";
 import { cn } from "../../lib/classnames";
+import { strings } from "../../consts/strings.generated";
+import { useTranslation } from "react-i18next";
 import { renderToolbarControl, ToolbarDpad, type ToolbarControlContext } from "./toolbarControls";
 
 export interface ToolbarSurfaceProps {
@@ -25,6 +27,7 @@ export default function ToolbarSurface({
   className,
   onMouseDown,
 }: ToolbarSurfaceProps) {
+  const { t } = useTranslation();
   const m = layout.metrics;
   if (layout.rowCount === 0) return null;
 
@@ -66,7 +69,10 @@ export default function ToolbarSurface({
                 data-testid="toolbar-overflow-strip"
                 // Overflowed controls stay one swipe away. The strip shares the
                 // row it sits on, so it costs width and never height.
-                className="toolbar-overflow-strip flex min-w-0 flex-1 items-stretch overflow-x-auto"
+                role="region"
+                aria-label={t(strings.toolbar.overflowRegionLabel)}
+                tabIndex={ctx.inert ? -1 : 0}
+                className="toolbar-overflow-strip flex min-w-0 flex-1 items-stretch overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-wc-accent"
                 style={{ gap: m.gap }}
               >
                 {layout.overflow.map((slot) => (

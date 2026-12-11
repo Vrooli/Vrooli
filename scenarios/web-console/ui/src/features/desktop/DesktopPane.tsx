@@ -4,7 +4,7 @@ import type { DesktopReadiness, DesktopSession } from "@vrooli/proto-types/devic
 import { Maximize, Minimize, Monitor, MoreHorizontal } from "lucide-react";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { IconButton } from "@vrooli/react-component-library/IconButton/3";
-import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import { DesktopControlDeck, type DesktopKeyKind, type DesktopModifier } from "./DesktopControlDeck";
 import { RemoteSurfaceViewport, type DesktopInputMode, type DesktopViewportInput } from "./RemoteSurfaceViewport";

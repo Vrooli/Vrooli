@@ -5,6 +5,7 @@ import { SingleFlightSurfaceOperation, type SurfaceSize } from "./remoteSurface"
 import { WorkspaceSurfaceHandoff } from "./workspaceSurfaceContract";
 import { LatestFrameRenderQueue } from "./frameRenderQueue";
 import { BrowserHubTelemetry } from "./browserHubTelemetry";
+import { createFailureSequenceReporter, errorReference, toErrorInfo, type ErrorCategory } from "../../lib/errors";
 
 export type HubMessage = {
   type?: string;
@@ -17,6 +18,10 @@ export type HubMessage = {
   timestamp?: string;
   input_id?: string;
   code?: string;
+  category?: ErrorCategory;
+  recovery?: string;
+  retry?: boolean;
+  request_id?: string;
 };
 
 // Keep decoded canvas backing stores at or below 64 MiB RGBA per frame.
@@ -163,6 +168,9 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
   const [reconnectCount, setReconnectCount] = useState(0);
   const returnStartedRef = useRef(false);
   const revalidatePendingRef = useRef(false);
+  const ownerRevalidationFailureReporter = useRef(createFailureSequenceReporter("browser.owner.revalidate"));
+  const handbackFailureReporter = useRef(createFailureSequenceReporter("browser.control.handback"));
+  const streamFailureReporter = useRef(createFailureSequenceReporter("browser.stream.failure", { ensureClientReport: true }));
   const returnControlRef = useRef(onControlReturned);
   returnControlRef.current = onControlReturned;
   const closeAfterReturnRef = useRef(false);
@@ -205,6 +213,11 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
     epoch: localControlLease.epoch,
     active: controllerActive,
   };
+  useEffect(() => {
+    ownerRevalidationFailureReporter.current.reset();
+    handbackFailureReporter.current.reset();
+    streamFailureReporter.current.reset();
+  }, [session?.sessionId]);
   const role = controlRoleRequested ? "control" : "observe";
   const canObserve = Boolean(session && session.association.source === "agent-run" && (session.state === "viewer" || session.state === "controller") && session.capabilities.observe && session.association.verified);
   const streamURL = useMemo(() => {
@@ -212,10 +225,13 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
     const scheme = window.location.protocol === "https:" ? "wss:" : "ws:";
     return `${scheme}//${window.location.host}/api/v1/browser/stream`;
   }, []);
-  const reportStreamFailure = useCallback((message: string) => {
+  const reportStreamFailure = useCallback((message: string, code: string, requestId: string) => {
+    streamFailureReporter.current.report({
+      message, code, category: "dependency", retry: true, requestId,
+    }, session?.sessionId ? { session_id: session.sessionId } : {});
     if (role === "control") dispatchHandoff({ type: "request", operation: "handback" });
     dispatchHandoff({ type: "owner-failed", owner: "bas", message });
-  }, [dispatchHandoff, role]);
+  }, [dispatchHandoff, role, session?.sessionId]);
   const revalidateOwner = useCallback(async (reason: "stream-lost" | "owner-refused") => {
     if (revalidatePendingRef.current) return;
     revalidatePendingRef.current = true;
@@ -223,14 +239,19 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
     if (!onRevalidateOwner) { revalidatePendingRef.current = false; return; }
     try {
       const active = await onRevalidateOwner(reason);
+      ownerRevalidationFailureReporter.current.reset();
       if (active && reason === "stream-lost") setReconnectAllowed(true);
-    } catch {
+    } catch (cause) {
       // An owner lookup failure is not evidence that a run or session remains active.
+      ownerRevalidationFailureReporter.current.report(cause, {
+        ...(session?.sessionId ? { session_id: session.sessionId } : {}),
+        region: reason,
+      });
       setReconnectAllowed(false);
     } finally {
       revalidatePendingRef.current = false;
     }
-  }, [onRevalidateOwner]);
+  }, [onRevalidateOwner, session?.sessionId]);
 
   frameContextRef.current.render = ({ capturedAt, viewport, inputSource }, bitmap) => {
     try {
@@ -254,6 +275,7 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
       if (handbackPending && !controlRoleRequested && !returnStartedRef.current && returnControlRef.current) {
         returnStartedRef.current = true;
         void returnControlRef.current().then(() => {
+          handbackFailureReporter.current.reset();
           returnUnconfirmed.current = false;
           if (handoffStateRef.current.pending === "handback" || handoffStateRef.current.pending === "close" || handoffStateRef.current.lifecycle === "failed") dispatchHandoff({ type: "owner-handback-complete", owner: "bas", leaseHeld: false });
           if (closeAfterReturnRef.current) {
@@ -261,7 +283,8 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
             paneProps.onClose?.();
             dispatchHandoff({ type: "owner-closed", owner: "bas" });
           }
-        }).catch(() => {
+        }).catch((cause: unknown) => {
+          handbackFailureReporter.current.report(cause, session?.sessionId ? { session_id: session.sessionId } : {});
           returnUnconfirmed.current = true;
           if (closeAfterReturnRef.current) {
             closeAfterReturnRef.current = false;
@@ -305,11 +328,15 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
     if (!canObserve || !sessionID || !streamURL || !current) return;
     setStreamError("");
     telemetry.beginAttach(performance.now());
-    const socket = new WebSocket(streamURL);
+    const connectionRequestID = globalThis.crypto.randomUUID();
+    const connectionURL = new URL(streamURL);
+    connectionURL.searchParams.set("request_id", connectionRequestID);
+    const socket = new WebSocket(connectionURL);
     socket.binaryType = "arraybuffer";
     socketRef.current = socket;
     socket.addEventListener("open", () => {
       if (socketRef.current !== socket) return;
+      streamFailureReporter.current.reset();
       setConnectionState("viewer");
       const attach = JSON.stringify({ type: "attach", role, pane_handle: sessionID });
       const subscribe = JSON.stringify({ type: "subscribe_recording", session_id: sessionID });
@@ -333,9 +360,17 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
       catch { setStreamError("The browser owner sent an unreadable stream message."); return; }
       telemetry.addBytes(new TextEncoder().encode(event.data).byteLength);
       if (message.type === "browser_stream_error") {
+        const failure = toErrorInfo({
+          message: "The browser owner refused or lost the authorized browser stream.",
+          code: message.code, category: message.category, recovery: message.recovery,
+          retry: message.retry, requestId: message.request_id,
+        });
+        const details = [failure.message, failure.recovery].filter(Boolean).join(" ");
+        const reference = errorReference(failure);
+        const feedback = reference ? `${details} (${reference})` : details;
         void revalidateOwner("owner-refused");
-        reportStreamFailure("BAS refused or lost the authorized browser stream.");
-        setStreamError("The browser owner refused or lost the authorized stream.");
+        reportStreamFailure(feedback, failure.code ?? "browser_stream_failed", failure.requestId ?? connectionRequestID);
+        setStreamError(feedback);
         setConnectionState("failed");
         return;
       }
@@ -366,10 +401,19 @@ export const BrowserHubPane = forwardRef<BrowserHubPaneHandle, BrowserHubPanePro
       if (!frame) return;
       paintFrame({ data: frame.image, mediaType: frame.mediaType, width: frame.width, height: frame.height, capturedAt: frame.capturedAt });
     });
-    socket.addEventListener("close", () => {
-      if (socketRef.current === socket && !streamRevokedRef.current) { void revalidateOwner("stream-lost"); telemetry.markDisconnected(performance.now()); setStats(telemetry.snapshot()); reportStreamFailure("Browser stream disconnected."); setStreamError("The browser stream disconnected. Checking whether the run still owns an active browser session."); setConnectionState("disconnected"); }
+    socket.addEventListener("close", (event) => {
+      if (socketRef.current !== socket || streamRevokedRef.current) return;
+      void revalidateOwner("stream-lost");
+      telemetry.markDisconnected(performance.now(), event.code);
+      setStats(telemetry.snapshot());
+      const normalClosure = event.code === 1000 || event.code === 1001;
+      if (!normalClosure) {
+        reportStreamFailure(`Browser stream closed with WebSocket code ${event.code} (request ${connectionRequestID}).`, "browser_stream_closed", connectionRequestID);
+        setStreamError(`The browser stream closed with code ${event.code}. Checking whether the run still owns an active browser session. (request ${connectionRequestID})`);
+      }
+      setConnectionState("disconnected");
     });
-    socket.addEventListener("error", () => { if (streamRevokedRef.current) return; void revalidateOwner("stream-lost"); telemetry.markDisconnected(performance.now()); setStats(telemetry.snapshot()); reportStreamFailure("Browser stream connection failed."); setStreamError("The same-origin browser stream could not connect. Checking whether the run still owns an active browser session."); setConnectionState("disconnected"); });
+    socket.addEventListener("error", () => { if (streamRevokedRef.current) return; void revalidateOwner("stream-lost"); telemetry.markDisconnected(performance.now()); setStats(telemetry.snapshot()); reportStreamFailure(`Browser stream connection failed (request ${connectionRequestID}).`, "browser_stream_connection_failed", connectionRequestID); setStreamError(`The same-origin browser stream could not connect. Checking whether the run still owns an active browser session. (request ${connectionRequestID})`); setConnectionState("disconnected"); });
     return () => {
       pendingText.current?.settle("The browser connection changed before the text was confirmed.");
       frameContextRef.current.streamGeneration += 1;

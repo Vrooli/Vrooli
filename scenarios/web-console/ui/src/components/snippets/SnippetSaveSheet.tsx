@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
+import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1";
 
 import { HEADER_COLORS } from "../../consts/config";
 import { strings } from "../../consts/strings";
@@ -8,6 +9,8 @@ import { cn } from "../../lib/classnames";
 import { useSnippets } from "../../hooks/useSnippets";
 import type { SnippetDTO } from "../../api/snippets";
 import { SnippetBodyEditor } from "./SnippetBodyEditor";
+import ErrorBanner from "../ErrorBanner";
+import { logActionFailure, type ErrorInfo } from "../../lib/errors";
 
 export function defaultSnippetName(body: string): string {
   const first = (body.split(/\r?\n/, 1)[0] ?? "")
@@ -47,7 +50,7 @@ export function SnippetSaveSheet({
   const [name, setName] = useState("");
   const [body, setBody] = useState("");
   const [color, setColor] = useState<string>(HEADER_COLORS[0]);
-  const [saveError, setSaveError] = useState("");
+  const [saveError, setSaveError] = useState<ErrorInfo | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -60,13 +63,13 @@ export function SnippetSaveSheet({
         ? preferred
         : HEADER_COLORS[0],
     );
-    setSaveError("");
+    setSaveError(null);
   }, [open, initialBody, initialName, initialColor, snippet]);
 
   const handleSave = async () => {
     if (saving) return;
     setSaving(true);
-    setSaveError("");
+    setSaveError(null);
     try {
       const saved = await save({
         id: mode === "edit" ? snippet?.id : undefined,
@@ -78,16 +81,27 @@ export function SnippetSaveSheet({
       });
       onSaved?.(saved);
       onClose();
-    } catch {
-      setSaveError(t(strings.snippets.save.error));
+    } catch (error) {
+      setSaveError(logActionFailure("snippets.save", error));
     } finally {
       setSaving(false);
     }
   };
 
+  const footer = (
+    <OverlayActionBar
+      label={t(mode === "edit" ? strings.snippets.save.titleEdit : strings.snippets.save.titleCreate)}
+      className="flex-row-reverse"
+      actions={[
+        { id: "save", label: t(saving ? strings.snippets.save.saving : strings.snippets.save.save), onSelect: () => { void handleSave(); }, disabled: saving || !name.trim(), pending: saving, pendingLabel: t(strings.snippets.save.saving), primary: true, testId: "snippet-save-submit" },
+        { id: "cancel", label: t(strings.snippets.cancel), onSelect: onClose },
+      ]}
+    />
+  );
+
   if (!open) return null;
   return (
-    <ResponsiveDialog open onClose={onClose} size="md" title={t(mode === "edit" ? strings.snippets.save.titleEdit : strings.snippets.save.titleCreate)} closeLabel={t(strings.snippets.close)} testId="snippet-save-sheet" avoidKeyboard>
+    <ResponsiveDialog open onClose={onClose} size="md" title={t(mode === "edit" ? strings.snippets.save.titleEdit : strings.snippets.save.titleCreate)} closeLabel={t(strings.snippets.close)} testId="snippet-save-sheet" avoidKeyboard footer={footer}>
       <div className="space-y-4 p-4">
         {sourceLabel && <p className="text-xs text-wc-text-muted">{sourceLabel}</p>}
         <label className="block space-y-1 text-xs text-wc-text-secondary">
@@ -106,11 +120,7 @@ export function SnippetSaveSheet({
           <span>{t(strings.snippets.body)}</span>
           <SnippetBodyEditor body={body} onChange={setBody} />
         </label>
-        {saveError && <p data-testid="snippet-save-error" className="text-xs text-red-400">{saveError}</p>}
-        <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="min-h-11 rounded-lg px-4 text-sm text-wc-text-secondary">{t(strings.snippets.cancel)}</button>
-          <button type="button" data-testid="snippet-save-submit" disabled={saving || !name.trim()} onClick={() => void handleSave()} className="min-h-11 rounded-lg bg-wc-accent/20 px-4 text-sm font-medium text-wc-text-primary disabled:opacity-50">{t(saving ? strings.snippets.save.saving : strings.snippets.save.save)}</button>
-        </div>
+        {saveError && <div data-testid="snippet-save-error"><ErrorBanner error={saveError} onDismiss={() => { setSaveError(null); }} onRetry={saveError.retry ? () => { void handleSave(); } : undefined} /></div>}
       </div>
     </ResponsiveDialog>
   );

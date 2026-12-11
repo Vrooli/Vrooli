@@ -2,13 +2,14 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import DeploymentsSection from "./DeploymentsSection";
-import { confirmStagingRecovery, getStagingRecovery, getStagingState, listStagingOperations, previewStagingRecovery, requestStagingStart, resumeStagingOperation } from "../../api/deployments";
+import { confirmStagingRecovery, getStagingRecovery, getStagingState, listStagingOperations, previewStagingRecovery, requestStagingStart, resumeStagingOperation, StagingResumeBlockedError } from "../../api/deployments";
 
-vi.mock("../../api/deployments", () => ({ getStagingState: vi.fn(), listStagingOperations: vi.fn(), requestStagingStart: vi.fn(), resumeStagingOperation: vi.fn(), getStagingRecovery: vi.fn(), previewStagingRecovery: vi.fn(), confirmStagingRecovery: vi.fn() }));
+vi.mock("../../api/deployments", () => ({ StagingResumeBlockedError: class extends Error {}, getStagingState: vi.fn(), listStagingOperations: vi.fn(), requestStagingStart: vi.fn(), resumeStagingOperation: vi.fn(), getStagingRecovery: vi.fn(), previewStagingRecovery: vi.fn(), confirmStagingRecovery: vi.fn() }));
 
 function renderSection() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}><DeploymentsSection open /></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><DeploymentsSection open /></QueryClientProvider>);
+  return client;
 }
 
 describe("DeploymentsSection", () => {
@@ -71,6 +72,70 @@ describe("DeploymentsSection", () => {
     await waitFor(() => expect(confirmStagingRecovery).toHaveBeenCalledWith("release-op-1", "preview-fixture"));
   });
 
+  it("requires a fresh preview and authorization after the owner marks a preview stale", async () => {
+    const initial = await vi.mocked(previewStagingRecovery).getMockImplementation()!("release-op-1");
+    vi.mocked(confirmStagingRecovery).mockClear().mockResolvedValueOnce({
+      recovery: { ...initial.recovery, state: "stale_preview", preview_ref: "preview-replacement" },
+    });
+    renderSection();
+    await screen.findByTestId("staging-recovery-preview-action");
+    fireEvent.click(screen.getByRole("checkbox", { name: /data written by the current release/i }));
+    fireEvent.click(screen.getByTestId("staging-recovery-preview"));
+    await screen.findByTestId("staging-recovery-preview-details");
+    fireEvent.click(screen.getByRole("checkbox", { name: /authorize this rollback/i }));
+    fireEvent.click(screen.getByTestId("staging-recovery-confirm"));
+
+    expect(await screen.findByText(/generate a fresh preview before confirmation/i)).toBeInTheDocument();
+    expect(screen.getByTestId("staging-recovery-preview-details")).toHaveTextContent("preview-replacement");
+    expect(screen.queryByText(/recovery request accepted/i)).not.toBeInTheDocument();
+    expect(screen.getByTestId("staging-recovery-confirm")).toBeDisabled();
+
+    const authorization = screen.getByRole("checkbox", { name: /authorize this rollback/i });
+    expect(authorization).toBeDisabled();
+    expect(authorization).not.toBeChecked();
+    vi.mocked(previewStagingRecovery).mockResolvedValueOnce({
+      recovery: { ...initial.recovery, state: "preview_ready", preview_ref: "preview-fresh" },
+    });
+    fireEvent.click(screen.getByRole("checkbox", { name: /data written by the current release/i }));
+    fireEvent.click(screen.getByTestId("staging-recovery-preview"));
+    expect(await screen.findByTestId("staging-recovery-preview-details")).toHaveTextContent("preview-fresh");
+    expect(screen.getByRole("checkbox", { name: /authorize this rollback/i })).not.toBeChecked();
+    fireEvent.click(screen.getByRole("checkbox", { name: /authorize this rollback/i }));
+    fireEvent.click(screen.getByTestId("staging-recovery-confirm"));
+    await waitFor(() => expect(confirmStagingRecovery).toHaveBeenNthCalledWith(2, "release-op-1", "preview-fresh"));
+  });
+
+  it("clears rollback authorization when standing release identity changes", async () => {
+    const client = renderSection();
+    await screen.findByTestId("staging-recovery-preview-action");
+    fireEvent.click(screen.getByRole("checkbox", { name: /data written by the current release/i }));
+    fireEvent.click(screen.getByTestId("staging-recovery-preview"));
+    await screen.findByTestId("staging-recovery-preview-details");
+    const authorization = screen.getByRole("checkbox", { name: /authorize this rollback/i });
+    fireEvent.click(authorization);
+    expect(authorization).toBeChecked();
+
+    vi.mocked(getStagingRecovery).mockResolvedValueOnce({
+      recovery: {
+        state: "stale_preview",
+        operation_id: "release-op-1",
+        deployment_id: "fixture-deployment",
+        current_release_digest: "sha256:changed",
+        current_bundle_sha256: "sha256:bundle",
+        last_good_release_digest: "sha256:last-good",
+        review_ref: "review-fixture",
+        data_compatibility: "compatible",
+      },
+    });
+    await client.invalidateQueries({ queryKey: ["staging-recovery", "release-op-1"] });
+
+    expect(await screen.findByText(/this preview is stale/i)).toBeInTheDocument();
+    expect(authorization).not.toBeChecked();
+    expect(authorization).toBeDisabled();
+    expect(screen.getByTestId("staging-recovery-confirm")).toBeDisabled();
+    expect(confirmStagingRecovery).not.toHaveBeenCalled();
+  });
+
   it("refreshes standing without creating a second operation", async () => {
     renderSection();
     await screen.findByTestId("staging-operation");
@@ -93,8 +158,10 @@ describe("DeploymentsSection", () => {
 
   it("requests Resume only when DM read-back marks the operation eligible", async () => {
     vi.mocked(listStagingOperations).mockResolvedValue([{ operation_id: "release-op-1", release_id: "1", profile_id: "web-console/staging", status: "RELEASE_OPERATION_STATUS_FAILED", resume_available: true, active_stage: "cloud_handoff", tls: { state: "unavailable", reason: "no persisted verification sample" }, certificate: { state: "unavailable", renewal: "blocked", reason: "no persisted verification sample" } }]);
+    vi.mocked(resumeStagingOperation).mockRejectedValueOnce(new StagingResumeBlockedError("The saved operation is no longer resumable."));
     renderSection();
     fireEvent.click(await screen.findByTestId("staging-resume"));
     await waitFor(() => expect(resumeStagingOperation).toHaveBeenCalledWith("release-op-1"));
+    expect(await screen.findByText("The saved operation is no longer resumable.")).toBeVisible();
   });
 });

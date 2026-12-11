@@ -1,8 +1,8 @@
 import { forwardRef, useCallback, useEffect, useRef, useState } from "react";
-import { API_BASE_WITH_SUFFIX } from "../../api/client";
+import { authenticatedRestFetch } from "../../api/client";
+import { requireSuccessfulResponse } from "../../lib/errors";
 import { BrowserHubPane, type BrowserHubPaneHandle } from "./BrowserHubPane";
 import type { BrowserPaneSession } from "./BrowserPane";
-import { workspaceTargetHeaders } from "./workspaceTargetAPI";
 
 type PaneDiscovery = { sessions: Array<{ pane_handle: string; mode: string; can_control: boolean }>; run_finished?: boolean };
 const validModes: ReadonlySet<string> = new Set(["managed", "installed", "user-attached", "remote"]);
@@ -17,15 +17,12 @@ export async function discoverRunBrowser(sessionId: string, signal?: AbortSignal
 }
 
 async function lookupRunBrowser(sessionId: string, signal?: AbortSignal): Promise<{ session?: BrowserPaneSession; finished?: boolean }> {
-  const headers = await workspaceTargetHeaders();
-  headers.set("Content-Type", "application/json");
-  const response = await fetch(`${API_BASE_WITH_SUFFIX}/browser/pane/sessions`, {
-    method: "POST", cache: "no-store", credentials: "same-origin", headers, signal,
+  const response = await authenticatedRestFetch("/api/v1/browser/pane/sessions", {
+    method: "POST", headers: { "Content-Type": "application/json" }, signal,
     body: JSON.stringify({ web_console_session_id: sessionId }),
   });
   if (response.status === 401 || response.status === 403) return {};
-  if (!response.ok) throw new Error("The browser owner could not check this conversation.");
-  const result = await response.json() as PaneDiscovery;
+  const result = await (await requireSuccessfulResponse(response, "The browser owner could not check this conversation.")).json() as PaneDiscovery;
   if (!Array.isArray(result?.sessions)) throw new Error("The browser owner returned an invalid attachment.");
   if (result.run_finished) return { finished: true };
   if (result.sessions.length !== 1) return {};
@@ -76,13 +73,11 @@ export const RunBrowserTarget = forwardRef<BrowserHubPaneHandle, RunBrowserTarge
   }, [conversationId, onUnavailable]);
 
   const returnToRun = async () => {
-    const headers = await workspaceTargetHeaders();
-    headers.set("Content-Type", "application/json");
-    const response = await fetch(`${API_BASE_WITH_SUFFIX}/browser/pane/return`, {
-      method: "POST", cache: "no-store", credentials: "same-origin", headers,
+    const response = await authenticatedRestFetch("/api/v1/browser/pane/return", {
+      method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ pane_handle: currentSession.current.sessionId }),
     });
-    if (!response.ok) throw new Error("Agent Manager has not confirmed return to the run.");
+    await requireSuccessfulResponse(response, "Agent Manager has not confirmed return to the run.");
   };
 
   return <BrowserHubPane ref={ref} session={session} embedded onClose={onClose} onCloseFailed={onCloseFailed}

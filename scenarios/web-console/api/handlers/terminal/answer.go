@@ -22,8 +22,9 @@ type PromptAnswer struct {
 
 // How an answer reached the agent.
 const (
-	DeliveryKeystrokes = "keystrokes"
-	DeliveryHarnessAPI = "harness_api"
+	DeliveryKeystrokes  = "keystrokes"
+	DeliveryHarnessAPI  = "harness_api"
+	DeliveryUnconfirmed = "unconfirmed"
 )
 
 // PromptAnswerResult reports how the answer was delivered and what it chose.
@@ -65,6 +66,9 @@ var defaultAnswerSettle = answerSettle{Poll: 50 * time.Millisecond, Max: 600 * t
 // answerPrompt sends an answer only when the session is waiting on the prompt
 // the caller saw, answering is on for it, and the option is on it.
 func answerPrompt(ctx context.Context, sessionID string, target answerTarget, replier PromptReplier, answer PromptAnswer, settle answerSettle) (PromptAnswerResult, error) {
+	if err := ctx.Err(); err != nil {
+		return PromptAnswerResult{}, err
+	}
 	activity, ok := target.Activity()
 	if !ok || activity.State != session.ActivityWaiting || activity.Prompt == nil {
 		return PromptAnswerResult{}, fmt.Errorf("the session is not waiting on a prompt: %w", ErrFailedPrecondition)
@@ -108,11 +112,14 @@ func answerPrompt(ctx context.Context, sessionID string, target answerTarget, re
 		return PromptAnswerResult{}, err
 	}
 	if prompt.Kind == "resumable_interruption" {
-		submit, err := settleResumableInterruption(ctx, target, answer.PromptHash, settle)
+		decision, err := settleResumableInterruption(ctx, target, answer.PromptHash, settle)
 		if err != nil {
 			return PromptAnswerResult{}, err
 		}
-		if !submit {
+		switch decision {
+		case resumeUnconfirmed:
+			return PromptAnswerResult{Delivery: DeliveryUnconfirmed, Answer: chosen.Label}, nil
+		case resumeProgressed:
 			return PromptAnswerResult{Delivery: DeliveryKeystrokes, Answer: chosen.Label}, nil
 		}
 		if err := ctx.Err(); err != nil {
@@ -125,10 +132,19 @@ func answerPrompt(ctx context.Context, sessionID string, target answerTarget, re
 	}
 	for waited := time.Duration(0); waited < settle.Max; waited += settle.Poll {
 		settle.Sleep(settle.Poll)
+		if err := ctx.Err(); err != nil {
+			return PromptAnswerResult{}, err
+		}
 		now, ok := target.Activity()
-		if !ok || now.State != session.ActivityWaiting || backend.PromptHash(now.Prompt) != answer.PromptHash {
+		if !ok {
+			return PromptAnswerResult{Delivery: DeliveryUnconfirmed, Answer: chosen.Label}, nil
+		}
+		if now.State != session.ActivityWaiting || backend.PromptHash(now.Prompt) != answer.PromptHash {
 			return PromptAnswerResult{Delivery: DeliveryKeystrokes, Answer: chosen.Label}, nil
 		}
+	}
+	if err := ctx.Err(); err != nil {
+		return PromptAnswerResult{}, err
 	}
 	if err := target.PressKey("Enter"); err != nil {
 		return PromptAnswerResult{}, err
@@ -136,28 +152,36 @@ func answerPrompt(ctx context.Context, sessionID string, target answerTarget, re
 	return PromptAnswerResult{Delivery: DeliveryKeystrokes, Answer: chosen.Label}, nil
 }
 
+type resumeDecision int
+
+const (
+	resumeUnconfirmed resumeDecision = iota
+	resumeProgressed
+	resumeSubmit
+)
+
 // settleResumableInterruption waits through transient low-confidence activity
 // readings before submitting a typed resume command. Only affirmative progress
 // evidence ends the wait without Enter; unknown activity is not enough to
 // conclude that the terminal accepted the command.
-func settleResumableInterruption(ctx context.Context, target answerTarget, promptHash string, settle answerSettle) (bool, error) {
+func settleResumableInterruption(ctx context.Context, target answerTarget, promptHash string, settle answerSettle) (resumeDecision, error) {
 	for waited := time.Duration(0); waited < settle.Max; waited += settle.Poll {
 		if err := ctx.Err(); err != nil {
-			return false, err
+			return resumeUnconfirmed, err
 		}
 		settle.Sleep(settle.Poll)
 		if err := ctx.Err(); err != nil {
-			return false, err
+			return resumeUnconfirmed, err
 		}
 		activity, ok := target.Activity()
 		if !ok {
-			return false, nil
+			return resumeUnconfirmed, nil
 		}
 		if resumableProgressObserved(activity, promptHash) {
-			return false, nil
+			return resumeProgressed, nil
 		}
 	}
-	return true, nil
+	return resumeSubmit, nil
 }
 
 func resumableProgressObserved(activity session.Activity, promptHash string) bool {

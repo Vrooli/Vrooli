@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { InstallOutcome } from "../../api/capabilities";
 import { useTranslation } from "react-i18next";
 import { CircleAlert, Plus, Radio, RefreshCw } from "lucide-react";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.17";
+import { AlertDialog } from "@vrooli/react-component-library/AlertDialog/2.0.14";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { strings } from "../../consts/strings";
 import { useFleet, useFleetMutations } from "../../hooks/useFleet";
 import type { IssuedCode, JoinRequest, Machine } from "../../api/machines";
@@ -14,6 +16,10 @@ import { useDevices, useDeviceMutations } from "../../hooks/useDevices";
 import DeviceCard from "./DeviceCard";
 import FleetRail from "./FleetRail";
 import MachineDetail, { type MachineTab } from "./MachineDetail";
+import type { SessionInfo } from "../../api/sessions";
+import { sessionsOnMachine } from "../../lib/machineSessions";
+import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
+import { errorReference, toQueryErrorInfo } from "../../lib/errors";
 
 /**
  * The machines surface body — the content of the fleet view without any
@@ -45,15 +51,17 @@ interface FleetPanelProps {
   /** True while the surface is on screen; gates the fleet/device queries. */
   open: boolean;
   initialDesktopMachineId?: string;
+  sessions?: SessionInfo[];
   onStartSession?: (machine: Machine) => void;
   onInstallCapability?: (capabilityID: string, target: Machine["target"]) => Promise<InstallOutcome>;
 }
 
-export default function FleetPanel({ open, initialDesktopMachineId, onStartSession, onInstallCapability }: FleetPanelProps) {
+export default function FleetPanel({ open, initialDesktopMachineId, sessions = [], onStartSession, onInstallCapability }: FleetPanelProps) {
   const { t } = useTranslation();
   const [view, setView] = useState<View>(() => initialDesktopMachineId
     ? { kind: "machine", machineId: initialDesktopMachineId, tab: "desktop" }
     : { kind: "list" });
+  const [renameDevice, setRenameDevice] = useState<{ label: string } | null>(null);
   const [code, setCode] = useState<IssuedCode | null>(null);
   const [failure, setFailure] = useState("");
 
@@ -62,6 +70,7 @@ export default function FleetPanel({ open, initialDesktopMachineId, onStartSessi
   const { disconnect, giveControl, rename } = useDeviceMutations();
   const { issueCode, decide, setGrant } = useFleetMutations();
   const fleet = fleetQuery.data;
+  const workspacePanes = useWorkspaceStore((state) => state.panes);
   const detailMachine = view.kind === "machine" ? fleet?.machines.find(({ target }) => target.id === view.machineId) : undefined;
 
   // Reopening should start at the list. A surface that resumes mid-approval
@@ -76,19 +85,31 @@ export default function FleetPanel({ open, initialDesktopMachineId, onStartSessi
 
   const goList = useCallback(() => { setView({ kind: "list" }); setFailure(""); }, []);
 
+  const reportFailure = useCallback((error: unknown) => {
+    const info = toQueryErrorInfo(error);
+    const reference = errorReference(info);
+    setFailure(reference ? `${info.message} (${reference})` : info.message);
+  }, []);
+
   const handleOnboardingFinished = useCallback(async (nodeID: string) => {
-    const refreshed = await fleetQuery.refetch();
+    let refreshed;
+    try {
+      refreshed = await fleetQuery.refetch();
+    } catch (error) {
+      reportFailure(error);
+      return;
+    }
+    if (refreshed.error) {
+      reportFailure(refreshed.error);
+      return;
+    }
     const machine = refreshed.data?.machines.find((item) => item.target.node_id === nodeID || item.target.id === nodeID);
     if (machine) {
       setView({ kind: "machine", machineId: machine.target.id, tab: "configuration" });
       return;
     }
     setFailure("Onboarding finished, but the paired machine is not yet visible. Refresh the machines list to continue configuration.");
-  }, [fleetQuery]);
-
-  const reportFailure = useCallback((error: unknown) => {
-    setFailure(error instanceof Error ? error.message : String(error));
-  }, []);
+  }, [fleetQuery, reportFailure]);
 
   const handleIssueCode = useCallback(() => {
     setFailure("");
@@ -154,7 +175,7 @@ export default function FleetPanel({ open, initialDesktopMachineId, onStartSessi
             actions={
               <>
                 <Button size="sm" data-testid="machines-add" onClick={() => { setView({ kind: "add" }); }}><Plus className="me-1.5 h-4 w-4" aria-hidden />{t(strings.machines.addMachine)}</Button>
-                <Button variant="outline" size="sm" data-testid="machines-refresh" onClick={() => { void fleetQuery.refetch(); }} disabled={fleetQuery.isFetching}><RefreshCw className={fleetQuery.isFetching ? "h-4 w-4 animate-spin" : "h-4 w-4"} aria-hidden /><span className="sr-only">{t(strings.machines.refresh)}</span></Button>
+                <Button variant="secondary" size="sm" data-testid="machines-refresh" onClick={() => { void fleetQuery.refetch(); }} disabled={fleetQuery.isFetching}><RefreshCw className={fleetQuery.isFetching ? "h-4 w-4 animate-spin" : "h-4 w-4"} aria-hidden /><span className="sr-only">{t(strings.machines.refresh)}</span></Button>
               </>
             }
           >
@@ -196,13 +217,12 @@ export default function FleetPanel({ open, initialDesktopMachineId, onStartSessi
                   device={device}
                   onGiveControl={(item) => {
                     const session = item.sessions.find((attachment) => !attachment.holdsLease);
-                    if (session) giveControl.mutate({ deviceId: item.deviceId, sessionId: session.sessionId });
+                    if (session) giveControl.mutate({ deviceId: item.deviceId, sessionId: session.sessionId }, { onError: reportFailure });
                   }}
-                  onDropOld={(item) => { disconnect.mutate({ deviceId: item.deviceId }); }}
+                  onDropOld={(item) => { disconnect.mutate({ deviceId: item.deviceId }, { onError: reportFailure }); }}
                   onRename={(item) => {
                     if (!item.isSelf) return;
-                    const label = window.prompt(t(strings.fleet.rename), item.deviceLabel);
-                    if (label?.trim()) rename.mutate(label);
+                    setRenameDevice({ label: item.deviceLabel });
                   }}
                 />
               ))}
@@ -253,6 +273,10 @@ export default function FleetPanel({ open, initialDesktopMachineId, onStartSessi
         <MachineDetail
           key={detailMachine.target.id}
           machine={detailMachine}
+          attentionSessions={sessionsOnMachine(sessions, detailMachine.target).map((session) => ({
+            sessionId: session.id,
+            manuallyUnread: workspacePanes.find((pane) => pane.sessionId === session.id)?.manuallyUnread ?? false,
+          }))}
           presets={presets}
           initialTab={view.tab}
           savingGrant={setGrant.isPending}
@@ -264,7 +288,7 @@ export default function FleetPanel({ open, initialDesktopMachineId, onStartSessi
         <div className="space-y-3 p-5">
           {fleetQuery.isFetching ? <p role="status">{t(strings.machines.loading)}</p> : <>
             <p role="alert">This machine is unavailable in Devices.</p>
-            <Button variant="outline" onClick={goList}>{t(strings.machines.back)}</Button>
+            <Button variant="secondary" onClick={goList}>{t(strings.machines.back)}</Button>
           </>}
         </div>
       ))}
@@ -299,6 +323,9 @@ export default function FleetPanel({ open, initialDesktopMachineId, onStartSessi
         )}
         </div>
       </footer>}
+      <AlertDialog open={renameDevice !== null} title={t(strings.fleet.rename)} description="Choose a name for this device." onCancel={() => setRenameDevice(null)} onConfirm={() => { const label = renameDevice?.label.trim(); if (!label) return; rename.mutate(label, { onError: reportFailure }); setRenameDevice(null); }} confirmLabel="Save name">
+        <Input id="fleet-device-name" autoFocus aria-label={t(strings.fleet.rename)} value={renameDevice?.label ?? ""} onChange={(event) => setRenameDevice({ label: event.target.value })} />
+      </AlertDialog>
     </div>
   );
 }

@@ -1,4 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
+import { useActionQuery, useActionMutation } from "../lib/actionQueries";
 import {
   decideJoinRequest,
   forgetMachine,
@@ -17,10 +18,11 @@ export const FLEET_QUERY_KEY = ["machines", "fleet"] as const;
  * process-wide event stream; the surface never opens a second stream or polls.
  */
 export function useFleet(enabled: boolean) {
-  return useQuery<Fleet>({
+  return useActionQuery<Fleet>({
     queryKey: FLEET_QUERY_KEY,
     queryFn: listFleet,
     enabled,
+    meta: { operation: "machines.fleet.list" },
   });
 }
 
@@ -29,12 +31,13 @@ export function useFleetMutations() {
   const invalidate = () => queryClient.invalidateQueries({ queryKey: FLEET_QUERY_KEY });
 
   return {
-    issueCode: useMutation({ mutationFn: (label: string) => issueJoinCode(label) }),
-    decide: useMutation({ mutationFn: (input: DecideInput) => decideJoinRequest(input), onSuccess: invalidate }),
-    setGrant: useMutation({
+    issueCode: useActionMutation({ mutationFn: (label: string) => issueJoinCode(label), meta: { operation: "machines.join_code.issue" } }),
+    decide: useActionMutation({ mutationFn: (input: DecideInput) => decideJoinRequest(input), onSuccess: invalidate, meta: { operation: "machines.join_request.decide" } }),
+    setGrant: useActionMutation({
       mutationFn: ({ machineId, preset }: { machineId: string; preset: string }) => setMachineGrant(machineId, preset),
       onSuccess: invalidate,
+      meta: { operation: "machines.grant.set" },
     }),
-    forget: useMutation({ mutationFn: (machineId: string) => forgetMachine(machineId), onSuccess: invalidate }),
+    forget: useActionMutation({ mutationFn: (machineId: string) => forgetMachine(machineId), onSuccess: invalidate, meta: { operation: "machines.forget" } }),
   };
 }

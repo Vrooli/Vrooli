@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import {
-  AlertCircle,
   Archive,
   ChevronDown,
   ChevronUp,
@@ -20,19 +19,20 @@ import { HEADER_COLORS } from "../../consts/config";
 import { BACKEND_OPTIONS } from "../../consts/backend-options";
 import { POLICY_OPTIONS, parsePolicySelection, policyKey } from "../../consts/policy-options";
 import { useCountdown } from "../../hooks/useCountdown";
-import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { useWorkspaceSync } from "../../hooks/useWorkspaceSync";
 import type { ArchivePrunePlan, ArchiveRetentionSnapshot, BackendID, PolicyMode, SessionInfo } from "../../api/sessions";
 import { getArchiveRetention, pruneArchive, updateSessionPolicy } from "../../api/sessions";
-import { toErrorInfo } from "../../lib/errors";
+import { logActionFailure, type ErrorInfo } from "../../lib/errors";
 import { getSessionDefaults, updateSessionDefaults } from "../../api/settings";
 import { fetchCapabilities } from "../../api/capabilities";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import { cn } from "../../lib/classnames";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.17";
 
 import { SettingsList } from "@vrooli/react-component-library/SettingsList/1";
 import { Skeleton } from "@vrooli/react-component-library/Skeleton/1";
+import ErrorBanner from "../ErrorBanner";
 
 interface SelectOption {
   value: string;
@@ -212,6 +212,7 @@ function SessionDefaultsControl() {
   const [defaultPolicyKey, setDefaultPolicyKey] = useState<string>("never");
   const [availableBackends, setAvailableBackends] = useState<BackendID[]>(["standard"]);
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<ErrorInfo | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -219,7 +220,9 @@ function SessionDefaultsControl() {
       if (cancelled) return;
       setDefaultBackend(d.default_backend as BackendID);
       setDefaultPolicyKey(policyKey(d.default_policy.mode, d.default_policy.duration));
-    }).catch(() => {});
+    }).catch((cause: unknown) => {
+      if (!cancelled) setError(logActionFailure("sessions.defaults.load", cause));
+    });
     fetchCapabilities().then((caps) => {
       if (cancelled) return;
       if (caps.session_backends) {
@@ -227,24 +230,26 @@ function SessionDefaultsControl() {
           caps.session_backends.filter((b) => b.available).map((b) => b.id),
         );
       }
-    }).catch(() => {});
+    }).catch((cause: unknown) => {
+      if (!cancelled) setError(logActionFailure("sessions.capabilities.load", cause));
+    });
     return () => { cancelled = true; };
   }, []);
 
   const handleBackendChange = useCallback(async (backend: BackendID) => {
-    setDefaultBackend(backend);
     setSaving(true);
     try {
       await updateSessionDefaults({ default_backend: backend });
-    } catch {
-      // Revert on failure would need previous value — best-effort for now
+      setDefaultBackend(backend);
+      setError(null);
+    } catch (cause: unknown) {
+      setError(logActionFailure("sessions.defaults.update_backend", cause));
     } finally {
       setSaving(false);
     }
   }, []);
 
   const handlePolicyChange = useCallback(async (value: string) => {
-    setDefaultPolicyKey(value);
     const parsed = parsePolicySelection(value);
     if (!parsed) return;
     setSaving(true);
@@ -252,8 +257,10 @@ function SessionDefaultsControl() {
       await updateSessionDefaults({
         default_policy: { mode: parsed.mode, duration: parsed.duration },
       });
-    } catch {
-      // Best-effort
+      setDefaultPolicyKey(value);
+      setError(null);
+    } catch (cause: unknown) {
+      setError(logActionFailure("sessions.defaults.update_policy", cause));
     } finally {
       setSaving(false);
     }
@@ -264,6 +271,7 @@ function SessionDefaultsControl() {
 
   return (
     <SettingsList.Group>
+      {error && <ErrorBanner error={error} onDismiss={() => setError(null)} />}
       <div className="flex min-w-0 flex-col gap-2">
         <div className="flex flex-col gap-0.5">
           <div className="text-sm font-medium text-wc-text-secondary">
@@ -350,7 +358,10 @@ function ArchiveStorageSummary({ onRequestClose }: { onRequestClose: () => void 
     setState({ status: "loading", data: null });
     getArchiveRetention()
       .then((snapshot) => { setState({ status: "ready", data: snapshot }); })
-      .catch(() => { setState({ status: "error", data: null }); });
+      .catch((cause: unknown) => {
+        logActionFailure("sessions.archive_retention.load", cause);
+        setState({ status: "error", data: null });
+      });
   }, []);
 
   useEffect(() => { load(); }, [load]);
@@ -361,7 +372,8 @@ function ArchiveStorageSummary({ onRequestClose }: { onRequestClose: () => void 
       const next = await pruneArchive(false);
       setPlan(next);
       setPhase(next.actions.length === 0 ? "done" : "confirm");
-    } catch {
+    } catch (cause: unknown) {
+      logActionFailure("sessions.archive_prune.preview", cause);
       setPlan(null);
       setPhase("error");
     }
@@ -374,7 +386,8 @@ function ArchiveStorageSummary({ onRequestClose }: { onRequestClose: () => void 
       setPlan(result);
       setPhase("done");
       load();
-    } catch {
+    } catch (cause: unknown) {
+      logActionFailure("sessions.archive_prune.apply", cause);
       setPhase("error");
     }
   }, [load]);
@@ -447,7 +460,7 @@ function ArchiveStorageSummary({ onRequestClose }: { onRequestClose: () => void 
             <div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:justify-end">
               <Button
                 data-testid="archive-storage-prune"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 className="h-8 px-3 text-xs"
                 disabled={busy}
@@ -488,7 +501,7 @@ function ArchiveStorageSummary({ onRequestClose }: { onRequestClose: () => void 
           </p>
           <div className="flex gap-2">
             <Button
-              variant="outline"
+              variant="secondary"
               className="flex-1"
               disabled={phase === "applying"}
               onClick={reset}
@@ -570,28 +583,14 @@ export default function SessionManagementSection({
   const [editingName, setEditingName] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
   const [menuPaneId, setMenuPaneId] = useState<string | null>(null);
-  const [policyError, setPolicyError] = useState<string | null>(null);
-  const policyErrorTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (policyErrorTimer.current) {
-        clearTimeout(policyErrorTimer.current);
-      }
-    };
-  }, []);
+  const [policyError, setPolicyError] = useState<ErrorInfo | null>(null);
 
   const handlePolicyChange = useCallback(async (sessionId: string, mode: PolicyMode, duration?: string) => {
     try {
       await updateSessionPolicy(sessionId, { mode, duration });
       setPolicyError(null);
     } catch (error) {
-      const info = toErrorInfo(error);
-      setPolicyError(info.recovery || info.message);
-      if (policyErrorTimer.current) {
-        clearTimeout(policyErrorTimer.current);
-      }
-      policyErrorTimer.current = setTimeout(() => { setPolicyError(null); }, 5000);
+      setPolicyError(logActionFailure("sessions.policy.update", error, { session_id: sessionId }));
     }
   }, []);
 
@@ -667,7 +666,7 @@ export default function SessionManagementSection({
               </div>
               <Button
                 data-testid="sessions-reset-layout"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 className="h-9 shrink-0 px-3 text-xs"
                 onClick={resetLayout}
@@ -677,15 +676,7 @@ export default function SessionManagementSection({
               </Button>
             </div>
 
-            {policyError && (
-              <div
-                data-testid="sessions-policy-error"
-                className="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300"
-              >
-                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                <span>{policyError}</span>
-              </div>
-            )}
+            {policyError && <div data-testid="sessions-policy-error"><ErrorBanner error={policyError} onDismiss={() => setPolicyError(null)} /></div>}
 
             {panes.length === 0 ? (
               <div className="flex flex-col items-center gap-2 py-6 text-center">

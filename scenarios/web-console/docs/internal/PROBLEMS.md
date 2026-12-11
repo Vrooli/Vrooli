@@ -1508,7 +1508,7 @@ reports or unrelated fixes were made. Work journal receipt: cffa4bcb-e64b-49e4-b
 
 Operator feedback: “Thanks! That looks better. I think the diff view content has regressed though from before you did anything to it. The controls bar is definitely great, but the actual diff content doesn't look as nice and is missing the coloring for the removed lines and just in general looks sloppy”
 
-Follow-up operator feedback: “Looks nice but it doesn’t need to be in a container. That’s unnecessary clutter /home/matthalloran8/.vrooli/cache/vrooli/web-console/uploads/c0823e24-7efe-47bb-8fdb-1288000e3f46/IMG_1706.png”
+Follow-up operator feedback: “Looks nice but it doesn’t need to be in a container. That’s unnecessary clutter ~/.vrooli/cache/vrooli/web-console/uploads/c0823e24-7efe-47bb-8fdb-1288000e3f46/IMG_1706.png”
 
 Bounded visual refinement: remove the diff canvas's outer margin, border and
 corner radius. Content should span the drawer immediately below file navigation.
@@ -1599,7 +1599,7 @@ and structured-value renderer were filed as knw-1792297202457523817.
 
 ## 2026-10-17 — Source, diffs, and Excel previews (W3, toolbar refinement complete)
 
-Latest operator feedback (implemented and scoped verification complete; human acceptance not claimed): “Why did you only link excel? You were working on 3 different file types. And I highlighted the part that looks amateur. Its amateur for the other 2 file tyoes you did recently as well /home/matthalloran8/.vrooli/cache/vrooli/web-console/uploads/c0823e24-7efe-47bb-8fdb-1288000e3f46/IMG_1705.jpeg”
+Latest operator feedback (implemented and scoped verification complete; human acceptance not claimed): “Why did you only link excel? You were working on 3 different file types. And I highlighted the part that looks amateur. Its amateur for the other 2 file tyoes you did recently as well ~/.vrooli/cache/vrooli/web-console/uploads/c0823e24-7efe-47bb-8fdb-1288000e3f46/IMG_1705.jpeg”
 
 Toolbar-specific refinement: the marked phone controls mix a truncated worksheet
 picker with an in-flow form. Prior closed-menu captures did not prove the open
@@ -2838,7 +2838,7 @@ The session upload endpoint (`POST /api/v1/sessions/{id}/upload`, `api/upload_ha
 ## 10. Audio Extraction Prep — Deferred Sub-Phases (2026-05-16)
 
 Active initiative: `swarm-manager/initiatives/continuous-audio-platform`. The
-plan at `/home/matthalloran8/.vrooli/plans/web-console-audio-extraction-prep-for-audio-tools.md`
+plan at `~/.vrooli/plans/web-console-audio-extraction-prep-for-audio-tools.md`
 defines 8 phases. The 2026-05-16 implementation pass completed:
 
 - **Phase 0** (baseline) — focused voice/TTS tests green.
@@ -3075,7 +3075,7 @@ extraction prep.
 - **E2E note:** Browser Automation Studio execution
   `1d23329e-22b2-40c4-9bdf-1a8c05d59874` captured only the application's
   initial loading surface at
-  `/home/matthalloran8/.vrooli/data/vrooli/browser-automation-studio/captures/web-console-archive-visual/1d23329e-22b2-40c4-9bdf-1a8c05d59874/screenshots/step-01-27a9e373-3266-469b-bb33-74cd1bf48496.png`.
+  `~/.vrooli/data/vrooli/browser-automation-studio/captures/web-console-archive-visual/1d23329e-22b2-40c4-9bdf-1a8c05d59874/screenshots/step-01-27a9e373-3266-469b-bb33-74cd1bf48496.png`.
   Live archive clicks were not forced through an observer workflow because that
   would mutate browser state against user-owned sessions; deterministic
   component and API regressions are the authoritative evidence for this repair.
@@ -3277,6 +3277,18 @@ server was cleared so new sessions inherit color-capable defaults.
 - Add short explanatory copy for session expiration policies and countdowns.
 - Consider swipe gestures for mobile pane switching after the current
   single-column flow has stronger device evidence.
+
+### 2026-12-08 — Appearance editor and settings proof gaps
+
+- `AppearanceModal` and New Pane Defaults now use one `TerminalAppearanceEditor` for the preview, header color, terminal theme, and font size. Pane synchronization, reset, apply-to-open, save-as-default, defaults, and plus-button behavior remain available. Focused tests pass 38/38 and the production UI build passes.
+- The defaults preview adds vertical content on phone. Existing settings captures are from 2026-10-29 and do not show this version. Capture and inspect the current 390 px and desktop result before adopting the refinement.
+- The settings IA has five localized groups and retains its 14 destination IDs. A single Connections destination still does not bring machines, devices, browser targets and emulators into one discoverable surface.
+- Current served proof is stale: `vrooli scenario freshness web-console --json` reports API `embedded_source_identity` changed and `ui/dist/index.html` has no freshness manifest. The full TypeScript check also crashes internally; the targeted run reports implicit-any errors in `settings/primitives.tsx`. Exact-build visual and type-check acceptance remain open.
+- In the snippet variable and save sheets, four footer actions now use the shared local `Button` adapter. The snippet save sheet's eight color swatches remain custom native choice buttons with `aria-pressed`; the shared choice-control exception still needs review. The focused two-file suite passes 9/9. A fresh thin receipt attempt stopped safely as `unknown` when `vrooli scenario freshness web-console --json` timed out after 30 seconds; no passing receipt was written.
+- The launcher's confidential-data consent copy, source options, live-grant status, expiry and revocation labels are now localized through the EN/AR/JA catalogs. Its action row no longer sticks inside the model pane's scroll area, and both consent actions use 44 px shared buttons. Source structure reduces the nested-footer clipping risk; current served geometry remains unverified because freshness is unavailable. The RCL overflow menu test hook was moved to `MenuTrigger`, where the actual trigger button is rendered. Launcher/footer tests pass 111/111; `strings:gen`, `strings:check`, and the Vite production build pass. The build still warns about >500 KB chunks and the static/dynamic voice import.
+- The message-selection toggle's accessible name and title now come from EN/AR/JA strings. Two `MessagesPane` overlay tests were dispatching `pointerDown` to RCL backdrops, while the shared overlay closes on click; both use the supported click event now. The `MessagesPane` suite passes 52/52. This closes those stale tests and localizes that toggle only; the broader user-visible string inventory remains open.
+- The sidebar group-toggle buttons now have 44 px minimum height and expose their expanded state to assistive technology. The sort select also has a 44 px minimum target, and its row uses the same height. `session-sidebar.test.tsx` passes 32/32 with assertions for group target/state and sort target. The old audit measured a 315×16 group button and 320×21 sort select; current served geometry has not been remeasured because the freshness gate times out.
+- The workspace's globe action and browser-surface header now use the existing localized Browser & devices label for their visible title and accessible name. `WorkspacePaneShell.test.tsx` passes 5/5. This removes those hardcoded English labels; it does not close the whole UI string inventory.
 
 ### 2026-09-10 — Fleet configuration exposes target route incompatibility
 
@@ -3783,7 +3795,7 @@ Test Genie unit run 20261111-044701-3a093c8a failed in separate API
 identity/catalog/tmux tests; no suite-wide pass is claimed. Their uninvestigated
 failure evidence was published as Scenario QA knw-1794372939411643873. Browser,
 focused test, lint/type/build logs and terminal suite JSON are retained at
-/home/matthalloran8/.vrooli/research/topics/ai-video-production-and-funnels/runs/programme-three-20261111/review-qa/viewer-fix/.
+~/.vrooli/research/topics/ai-video-production-and-funnels/runs/programme-three-20261111/review-qa/viewer-fix/.
 
 ## Work ladder — HTML section and evidence-link navigation (2026-11-11)
 
@@ -3974,9 +3986,9 @@ artifact_e781165955e2fa6a4f2dced8196f7bc4; SHA-256
 
 ### 2026-11-21 — Current Web Console Test Genie owner dispositions
 
-Earlier API owner fixes and evidence remain recorded above. Follow-up run `20261121-142924-d89868d4` reconciled the six UI findings from broad run `20261121-092803-e6cef8c7`: notifications request assertions, urgency selection, and pane mouse-mode copy now match current owner contracts; greenfield and provider-render tests pass. Its one audio-boundary finding is repaired at the owning boundary: `AudioRuntimeService.TranscribeStream` now has Web Console-owned request/event messages; the API adapter at `api/voice_connect_proxy.go` bridges wire-compatible messages to Audio Tools, and the UI uses generated Web Console types. The boundary guard remains unchanged. Focused API contract/bridge tests and UI boundary/voice tests pass. The single selected audio-boundary finding moved 1→0 unresolved at the owner-test layer; the 266 top-level bullets in this historical-inclusive file remain unchanged, and no canonical bug-inbox/QA pointer was closed. Broad design-authoring and paid-consent failures remain with their named owners. Full UI type-check remains blocked by the shared `DesignAuthoringTool.tsx:392` parse error; detailed verification and measured bytes are in `/home/matthalloran8/.vrooli/research/topics/problem-triage/runs/steward-free-problems-20261121/checkpoints/2026-11-21-pt2-web-console-streaming-contract.md`.
+Earlier API owner fixes and evidence remain recorded above. Follow-up run `20261121-142924-d89868d4` reconciled the six UI findings from broad run `20261121-092803-e6cef8c7`: notifications request assertions, urgency selection, and pane mouse-mode copy now match current owner contracts; greenfield and provider-render tests pass. Its one audio-boundary finding is repaired at the owning boundary: `AudioRuntimeService.TranscribeStream` now has Web Console-owned request/event messages; the API adapter at `api/voice_connect_proxy.go` bridges wire-compatible messages to Audio Tools, and the UI uses generated Web Console types. The boundary guard remains unchanged. Focused API contract/bridge tests and UI boundary/voice tests pass. The single selected audio-boundary finding moved 1→0 unresolved at the owner-test layer; the 266 top-level bullets in this historical-inclusive file remain unchanged, and no canonical bug-inbox/QA pointer was closed. Broad design-authoring and paid-consent failures remain with their named owners. Full UI type-check remains blocked by the shared `DesignAuthoringTool.tsx:392` parse error; detailed verification and measured bytes are in `~/.vrooli/research/topics/problem-triage/runs/steward-free-problems-20261121/checkpoints/2026-11-21-pt2-web-console-streaming-contract.md`.
 
-The same Test Genie unit still fails on shared design-authoring files (TypeScript parse error at `DesignAuthoringTool.tsx:392`, two direct-render findings) and four paid-consent journeys. Design-authoring files are concurrent untracked work; Landing Page Business Suite owns journey entitlements. Focused API checks pass. No production authorization changed. Detailed commands, run artifact hashes, routes and sample audit: `/home/matthalloran8/.vrooli/research/topics/problem-triage/runs/steward-free-problems-20261121/checkpoints/2026-11-21-pt2-web-console-followup.md`. No canonical source/QA pointer closed; paused investigator readback remains required. No age-only closure.
+The same Test Genie unit still fails on shared design-authoring files (TypeScript parse error at `DesignAuthoringTool.tsx:392`, two direct-render findings) and four paid-consent journeys. Design-authoring files are concurrent untracked work; Landing Page Business Suite owns journey entitlements. Focused API checks pass. No production authorization changed. Detailed commands, run artifact hashes, routes and sample audit: `~/.vrooli/research/topics/problem-triage/runs/steward-free-problems-20261121/checkpoints/2026-11-21-pt2-web-console-followup.md`. No canonical source/QA pointer closed; paused investigator readback remains required. No age-only closure.
 
 ### 2026-11-26 — Bound Web Console host-maintenance inventory reads
 

@@ -2,7 +2,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { asMockedClient, renderWithProviders as render, setDesktopViewport, setMobileViewport } from "../../test-utils";
+import { asMockedClient, nativeSelect, renderWithProviders as render, setDesktopViewport, setMobileViewport } from "../../test-utils";
 import { strings } from "../../consts/strings";
 import type { ShortcutEntry } from "../../consts/shortcuts";
 import type { TerminalTarget } from "../../api/targets";
@@ -80,7 +80,6 @@ const profileDrawer = async (extra: Record<string, unknown> = {}) => {
 const launchButton = () => screen.getByTestId("launcher-submit-selection");
 const openManage = () => { fireEvent.click(screen.getByTestId("launcher-manage-agents")); };
 const openDetail = (key: string) => { openManage(); fireEvent.click(screen.getByTestId(`launcher-manage-open-${key}`)); };
-const nativeSelect = (testId: string) => screen.getByTestId(testId).closest("[data-rcl-select-field]")?.querySelector("select") as HTMLSelectElement;
 const chooseLimit = (value: string) => { fireEvent.change(nativeSelect("launcher-context-limit-select"), { target: { value } }); };
 const selected = (name: string) => screen.getByTestId(`launcher-agent-${name}`).getAttribute("aria-checked");
 
@@ -116,6 +115,22 @@ describe("type first", () => {
       expect(earlier.compareDocumentPosition(sequence[index] as HTMLElement) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
     expect(screen.getByText(strings.terminalLauncher.newSession)).toBeInTheDocument();
+  });
+
+  it("keeps model and consent content in a scroll region above the pinned footer", async () => {
+    setDesktopViewport();
+    drawer({}, false);
+    const consent = await screen.findByTestId("remote-ai-consent");
+    const desktop = screen.getByTestId("launcher-desktop");
+    const rightColumn = desktop.children[1] as HTMLElement;
+    const scrollRegion = rightColumn.firstElementChild as HTMLElement;
+    const footer = rightColumn.lastElementChild as HTMLElement;
+
+    expect(scrollRegion).toContainElement(consent);
+    expect(scrollRegion).toHaveClass("min-h-0", "flex-1", "overflow-y-auto");
+    expect(rightColumn).toHaveClass("flex", "min-h-0", "flex-col");
+    expect(footer).not.toContainElement(consent);
+    expect(footer.previousElementSibling).toBe(scrollRegion);
   });
 
   it.each([false, true])("switches from Agent to Shell on %s viewport", async (desktop) => {
@@ -835,16 +850,12 @@ describe("settings", () => {
     expect(onLaunch.mock.lastCall?.[0]).toMatchObject({ agentLaunch: { model: "usual", context_limit_tokens: catalogued ? 300_000 : undefined } });
   });
 
-  it("closes only an open list on Escape, leaving the drawer open", async () => {
-    const onClose = vi.fn();
+  it("lets the browser own the model picker", async () => {
     models.getRoleModelChoices.mockResolvedValue(policy({ choices: [limited, small] }) as never);
-    drawer({ onClose });
-    const trigger = await screen.findByTestId("launcher-model-choice");
-    fireEvent.click(trigger);
-    expect(trigger).toHaveAttribute("aria-expanded", "true");
-    fireEvent.keyDown(trigger, { key: "Escape" });
-    expect(onClose).not.toHaveBeenCalled();
-    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    drawer();
+    const picker = await screen.findByRole("combobox", { name: strings.terminalLauncher.modelChoice });
+    expect(picker).toBe(nativeSelect("launcher-model-choice"));
+    expect(within(picker).getAllByRole("option")).toHaveLength(2);
   });
 
   it("lists each model once with the default marked, and passes no override for the default", async () => {

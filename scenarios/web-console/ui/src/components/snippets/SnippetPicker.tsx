@@ -17,8 +17,11 @@ import { distinctVariables, renderSnippet } from "../../lib/snippetVars";
 import { formatRelativeTime } from "../MessageJumpList.helpers";
 import { SnippetSaveSheet } from "./SnippetSaveSheet";
 import { SnippetVariableSheet } from "./SnippetVariableSheet";
+import ErrorBanner from "../ErrorBanner";
+import { logActionFailure, type ErrorInfo } from "../../lib/errors";
 
 type Segment = "recent" | "pinned" | "all";
+interface ActionFailure { error: ErrorInfo; retry: () => void; }
 
 /** How many entries the Recent list shows before it stops being "recent". */
 const RECENT_LIMIT = 8;
@@ -40,7 +43,7 @@ interface SnippetPickerProps {
 
 export function SnippetPicker({ open, onClose, onInsert, autoValues = {}, onNew }: SnippetPickerProps) {
   const { t } = useTranslation();
-  const { snippets, status, touch, save, remove } = useSnippets();
+  const { snippets, status, loadError, reload, touch, save, remove } = useSnippets();
   const [filter, setFilter] = useState("");
   const [segment, setSegment] = useState<Segment>("recent");
   const [pending, setPending] = useState<SnippetDTO | null>(null);
@@ -50,7 +53,7 @@ export function SnippetPicker({ open, onClose, onInsert, autoValues = {}, onNew 
   // Only one row may hold its action track open, so a second swipe closes the
   // first rather than leaving two rows displaced with no way back.
   const [swipeOpenId, setSwipeOpenId] = useState<string | null>(null);
-  const [actionError, setActionError] = useState("");
+  const [actionError, setActionError] = useState<ActionFailure | null>(null);
 
   const matches = useMemo(() => {
     const query = filter.trim().toLocaleLowerCase();
@@ -72,10 +75,15 @@ export function SnippetPicker({ open, onClose, onInsert, autoValues = {}, onNew 
   };
 
   const insert = async (text: string, snippet: SnippetDTO) => {
-    await onInsert(text, snippet);
-    await touch(snippet.id);
-    setPending(null);
-    onClose();
+    try {
+      await onInsert(text, snippet);
+      await touch(snippet.id);
+      setPending(null);
+      onClose();
+    } catch (error) {
+      setPending(null);
+      setActionError({ error: logActionFailure("snippets.insert", error, { snippet_id: snippet.id }), retry: () => { void insert(text, snippet); } });
+    }
   };
   const select = async (snippet: SnippetDTO) => {
     const unresolved = distinctVariables(snippet.body).filter((name) => !Object.prototype.hasOwnProperty.call(autoValues, name));
@@ -87,7 +95,7 @@ export function SnippetPicker({ open, onClose, onInsert, autoValues = {}, onNew 
   };
 
   const togglePin = async (snippet: SnippetDTO) => {
-    setActionError("");
+    setActionError(null);
     try {
       await save({
         id: snippet.id,
@@ -97,23 +105,25 @@ export function SnippetPicker({ open, onClose, onInsert, autoValues = {}, onNew 
         pinned: !snippet.pinned,
         sort_order: snippet.sort_order,
       });
-    } catch {
-      setActionError(t(strings.snippets.settings.pinError));
+    } catch (error) {
+      setActionError({ error: logActionFailure("snippets.pin", error, { snippet_id: snippet.id }), retry: () => { void togglePin(snippet); } });
     }
   };
 
-  const confirmDelete = async () => {
-    const snippet = deleteTarget;
-    if (!snippet) return;
-    setActionError("");
+  const deleteSnippetAction = async (snippet: SnippetDTO) => {
+    setActionError(null);
     try {
       await remove(snippet.id);
       setEditing((current) => (current?.id === snippet.id ? null : current));
-    } catch {
-      setActionError(t(strings.snippets.settings.deleteError));
+    } catch (error) {
+      setActionError({ error: logActionFailure("snippets.delete", error, { snippet_id: snippet.id }), retry: () => { void deleteSnippetAction(snippet); } });
     } finally {
       setDeleteTarget(null);
     }
+  };
+
+  const confirmDelete = () => {
+    if (deleteTarget) void deleteSnippetAction(deleteTarget);
   };
 
   // The swipe is an accelerator, never the only route: every action here is
@@ -238,10 +248,14 @@ export function SnippetPicker({ open, onClose, onInsert, autoValues = {}, onNew 
           className="space-y-1.5"
           style={{ paddingInline: "var(--space-md)", paddingBlock: "var(--space-sm)" }}
         >
-          {actionError && <p data-testid="snippet-action-error" className="px-1 text-xs text-red-400">{actionError}</p>}
+          {actionError && <div data-testid="snippet-action-error" className="px-1"><ErrorBanner error={actionError.error} onDismiss={() => { setActionError(null); }} onRetry={actionError.error.retry ? actionError.retry : undefined} /></div>}
           <div className="space-y-1.5" data-testid="snippet-list">
             {status === "loading" && <p className="p-3 text-sm text-wc-text-muted">{t(strings.snippets.picker.loading)}</p>}
-            {status === "request-error" && <p className="p-3 text-sm text-red-400">{t(strings.snippets.picker.loadError)}</p>}
+            {status === "request-error" && <ErrorBanner
+              error={loadError}
+              onRetry={loadError.retry ? () => { void reload(); } : undefined}
+              className="m-1"
+            />}
             {status === "ready" && visible.length === 0 && (
               <EmptyState
                 className="py-8"
@@ -278,7 +292,7 @@ export function SnippetPicker({ open, onClose, onInsert, autoValues = {}, onNew 
           cancelLabel={t(strings.snippets.cancel)}
           confirmLabel={t(strings.snippets.picker.delete)}
           onCancel={() => { setDeleteTarget(null); }}
-          onConfirm={() => void confirmDelete()}
+          onConfirm={confirmDelete}
           testIdPrefix="snippet-picker-delete"
         />
       )}

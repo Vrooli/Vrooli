@@ -171,8 +171,16 @@ func TestApprovalsFacadeHubUnresolvedReturns503(t *testing.T) {
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/approvals", nil)
 	facade.handleList(rec, req)
-	if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), "unavailable") {
-		t.Fatalf("status=%d body=%q", rec.Code, rec.Body.String())
+	var body struct {
+		Code     string `json:"code"`
+		Category string `json:"category"`
+		Retry    bool   `json:"retry"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode error envelope: %v", err)
+	}
+	if rec.Code != http.StatusServiceUnavailable || body.Code != "notifications_unavailable" || body.Category != "dependency" || body.Retry {
+		t.Fatalf("status=%d envelope=%+v", rec.Code, body)
 	}
 }
 

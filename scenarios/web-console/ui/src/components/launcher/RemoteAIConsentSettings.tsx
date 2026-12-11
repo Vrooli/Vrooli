@@ -1,43 +1,84 @@
 import { useCallback, useEffect, useState } from "react";
+import { Select } from "@vrooli/react-component-library/Select/2";
+import { useTranslation } from "react-i18next";
 import { createAIPrivacyConsent, listAIPrivacyConsent, revokeAIPrivacyConsent, AI_PRIVACY_CONSENT_SESSION_KEY, AI_PRIVACY_CONSENT_SOURCE_SESSION_KEY, type AIPrivacyConsentGrant } from "../../api/ai";
+import { strings } from "../../consts/strings";
+import { errorReference, logActionFailure } from "../../lib/errors";
+import { Button } from "@vrooli/react-component-library/Button/2.2.17";
 
 type RemoteSource = AIPrivacyConsentGrant["source"];
 
-const labelFor = (source: RemoteSource) => source === "own-key" ? "your configured OpenRouter account" : "Vrooli AI credits";
+function reportFailure(operation: string, cause: unknown, fallback: string, context?: Record<string, string | number | boolean>): string {
+  const error = logActionFailure(operation, cause, context);
+  const reference = errorReference(error);
+  return `${error.message || fallback}${reference ? ` (${reference})` : ""}`;
+}
 
 export function RemoteAIConsentSettings() {
+  const { t, i18n } = useTranslation();
   const [source, setSource] = useState<RemoteSource>("own-key");
   const [grants, setGrants] = useState<AIPrivacyConsentGrant[]>([]);
   const [hasSessionGrant, setHasSessionGrant] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [storageError, setStorageError] = useState("");
 
   const refresh = useCallback(async () => {
     try {
       const status = await listAIPrivacyConsent();
-      setGrants(status.grants ?? []);
+      setGrants(status.grants);
       setError("");
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Unable to load consent status.");
+      setError(reportFailure("ai.privacy_consent.list", reason, t(strings.terminalLauncher.privacyConsent.loadError)));
     }
-  }, []);
+  }, [t]);
+
+  const readSessionGrant = useCallback((selectedSource: RemoteSource) => {
+    try {
+      const receipt = window.sessionStorage.getItem(AI_PRIVACY_CONSENT_SESSION_KEY);
+      const source = window.sessionStorage.getItem(AI_PRIVACY_CONSENT_SOURCE_SESSION_KEY);
+      setHasSessionGrant(Boolean(receipt) && source === selectedSource);
+      setStorageError("");
+    } catch (reason) {
+      setHasSessionGrant(false);
+      setStorageError(reportFailure(
+        "ai.privacy_consent.session_receipt.read",
+        reason,
+        t(strings.terminalLauncher.privacyConsent.loadError),
+      ));
+    }
+  }, [t]);
 
   useEffect(() => {
     void refresh();
-    setHasSessionGrant(Boolean(window.sessionStorage.getItem(AI_PRIVACY_CONSENT_SESSION_KEY)) && window.sessionStorage.getItem(AI_PRIVACY_CONSENT_SOURCE_SESSION_KEY) === source);
   }, [refresh]);
+
+  useEffect(() => {
+    readSessionGrant(source);
+  }, [readSessionGrant, source]);
 
   const grant = async () => {
     setBusy(true);
     setError("");
     try {
       const created = await createAIPrivacyConsent(source);
-      window.sessionStorage.setItem(AI_PRIVACY_CONSENT_SESSION_KEY, created.receipt);
-      window.sessionStorage.setItem(AI_PRIVACY_CONSENT_SOURCE_SESSION_KEY, source);
-      setHasSessionGrant(true);
+      try {
+        window.sessionStorage.setItem(AI_PRIVACY_CONSENT_SESSION_KEY, created.receipt);
+        window.sessionStorage.setItem(AI_PRIVACY_CONSENT_SOURCE_SESSION_KEY, source);
+        setHasSessionGrant(true);
+        setStorageError("");
+      } catch (reason) {
+        setHasSessionGrant(false);
+        setStorageError(reportFailure(
+          "ai.privacy_consent.session_receipt.write",
+          reason,
+          t(strings.terminalLauncher.privacyConsent.saveError),
+          { resource_id: created.grant.id },
+        ));
+      }
       await refresh();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Unable to save consent.");
+      setError(reportFailure("ai.privacy_consent.grant", reason, t(strings.terminalLauncher.privacyConsent.saveError)));
     } finally {
       setBusy(false);
     }
@@ -48,52 +89,73 @@ export function RemoteAIConsentSettings() {
     setError("");
     try {
       await revokeAIPrivacyConsent(id);
-      window.sessionStorage.removeItem(AI_PRIVACY_CONSENT_SESSION_KEY);
-      window.sessionStorage.removeItem(AI_PRIVACY_CONSENT_SOURCE_SESSION_KEY);
       setHasSessionGrant(false);
+      try {
+        window.sessionStorage.removeItem(AI_PRIVACY_CONSENT_SESSION_KEY);
+        window.sessionStorage.removeItem(AI_PRIVACY_CONSENT_SOURCE_SESSION_KEY);
+        setStorageError("");
+      } catch (reason) {
+        setStorageError(reportFailure(
+          "ai.privacy_consent.session_receipt.remove",
+          reason,
+          t(strings.terminalLauncher.privacyConsent.revokeError),
+          { resource_id: id },
+        ));
+      }
       await refresh();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Unable to revoke consent.");
+      setError(reportFailure("ai.privacy_consent.revoke", reason, t(strings.terminalLauncher.privacyConsent.revokeError), { resource_id: id }));
     } finally {
       setBusy(false);
     }
   };
 
   const liveGrants = grants.filter((item) => !item.revoked_at && Date.parse(item.expires_at) > Date.now());
+  const sourceLabel = (value: RemoteSource) => value === "own-key"
+    ? t(strings.terminalLauncher.privacyConsent.ownKey)
+    : t(strings.terminalLauncher.privacyConsent.credits);
   return (
     <section aria-labelledby="remote-ai-consent-title" data-testid="remote-ai-consent" className="mt-3 rounded-lg border border-wc-default bg-wc-surface p-3">
-      <h3 id="remote-ai-consent-title" className="text-sm font-semibold text-wc-text-primary">Confidential data sharing</h3>
+      <h3 id="remote-ai-consent-title" className="text-sm font-semibold text-wc-text-primary">{t(strings.terminalLauncher.privacyConsent.title)}</h3>
       <p className="mt-1 text-xs leading-5 text-wc-text-muted">
-        Provider selection and saved keys do not grant permission. If you allow a remote source, confidential prompts and relevant session or workspace context may leave this device for that source and follow its data policies. Secret material remains local-only.
+        {t(strings.terminalLauncher.privacyConsent.description)}
       </p>
-      <label className="mt-3 block text-xs font-medium text-wc-text-primary" htmlFor="remote-ai-consent-source">Remote source</label>
-      <select id="remote-ai-consent-source" data-testid="remote-ai-consent-source" value={source} onChange={(event) => {
-        const selected = event.target.value as RemoteSource;
-        setSource(selected);
-        setHasSessionGrant(Boolean(window.sessionStorage.getItem(AI_PRIVACY_CONSENT_SESSION_KEY)) && window.sessionStorage.getItem(AI_PRIVACY_CONSENT_SOURCE_SESSION_KEY) === selected);
-      }} className="mt-1 min-h-10 w-full rounded border border-wc-default bg-wc-surface text-sm text-wc-text-primary">
-        <option value="own-key">{labelFor("own-key")}</option>
-        <option value="vrooli-credits">{labelFor("vrooli-credits")}</option>
-      </select>
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <button type="button" disabled={busy} onClick={() => void grant()} data-testid="remote-ai-consent-grant" className="min-h-10 rounded bg-wc-accent px-3 text-sm font-semibold text-white disabled:opacity-60">
-          {busy ? "Saving…" : `Allow confidential data for ${labelFor(source)}`}
-        </button>
+      <label className="mt-3 block text-xs font-medium text-wc-text-primary" htmlFor="remote-ai-consent-source">{t(strings.terminalLauncher.privacyConsent.source)}</label>
+      <Select
+        id="remote-ai-consent-source"
+        data-testid="remote-ai-consent-source"
+        className="mt-1"
+        value={source}
+        options={[
+          { value: "own-key", label: sourceLabel("own-key") },
+          { value: "vrooli-credits", label: sourceLabel("vrooli-credits") },
+        ]}
+        onValueChange={(value) => {
+          if (value !== "own-key" && value !== "vrooli-credits") return;
+          setSource(value);
+        }}
+      />
+      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-wc-default pt-3">
+        <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => void grant()} data-testid="remote-ai-consent-grant" className="min-h-11"
+          aria-label={busy ? undefined : t(strings.terminalLauncher.privacyConsent.allow, { source: sourceLabel(source) })}>
+          {busy ? t(strings.terminalLauncher.privacyConsent.saving) : t(strings.terminalLauncher.privacyConsent.allowAction)}
+        </Button>
         <span role="status" className="text-xs text-wc-text-muted">
-          {hasSessionGrant ? "A consent receipt is active for this browser tab." : "No consent receipt is active in this browser tab."}
+          {hasSessionGrant ? t(strings.terminalLauncher.privacyConsent.receiptActive) : t(strings.terminalLauncher.privacyConsent.receiptInactive)}
         </span>
       </div>
       {liveGrants.length > 0 && (
-        <ul className="mt-3 space-y-2 border-t border-wc-default pt-2" aria-label="Active remote consent grants">
+        <ul className="mt-3 space-y-2 border-t border-wc-default pt-2" aria-label={t(strings.terminalLauncher.privacyConsent.activeGrants)}>
           {liveGrants.map((item) => (
             <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 text-xs text-wc-text-muted">
-              <span>Allowed for {labelFor(item.source)} until {new Date(item.expires_at).toLocaleDateString()}.</span>
-              <button type="button" disabled={busy} onClick={() => void revoke(item.id)} data-testid={`remote-ai-consent-revoke-${item.id}`} className="min-h-10 rounded border border-wc-default px-3 font-semibold text-wc-text-primary disabled:opacity-60">Revoke</button>
+              <span>{t(strings.terminalLauncher.privacyConsent.allowedUntil, { source: sourceLabel(item.source), date: new Date(item.expires_at).toLocaleDateString(i18n.resolvedLanguage) })}</span>
+              <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => void revoke(item.id)} data-testid={`remote-ai-consent-revoke-${item.id}`} className="min-h-11">{t(strings.terminalLauncher.privacyConsent.revoke)}</Button>
             </li>
           ))}
         </ul>
       )}
       {error && <p role="alert" className="mt-2 text-xs text-wc-error-text">{error}</p>}
+      {storageError && <p role="alert" className="mt-2 text-xs text-wc-error-text">{storageError}</p>}
     </section>
   );
 }

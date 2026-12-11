@@ -1,7 +1,10 @@
-import { useNotificationPreferences } from "@vrooli/api-base/notifications/react";
+import {
+  NOTIFICATION_PREFERENCES_UPDATE_OPERATION,
+  useNotificationPreferences,
+} from "@vrooli/api-base/notifications/react";
+import { APIError, dispatchReportedActionFailureNotice, toActionErrorInfo } from "../lib/errors";
 import {
   sessionNotificationMuted,
-  NotificationsUnavailableError,
   notificationPreferencesClient,
   WEB_CONSOLE_SOURCE,
 } from "../api/notifications";
@@ -23,22 +26,35 @@ export interface SessionNotificationMute {
  * Settings → Notifications: the override wins for this session alone.
  */
 export function useSessionNotificationMute(sessionId: string): SessionNotificationMute {
-  const { catalog, save } = useNotificationPreferences(notificationPreferencesClient, [WEB_CONSOLE_SOURCE]);
+  const { catalog, save } = useNotificationPreferences(notificationPreferencesClient, [WEB_CONSOLE_SOURCE], {
+    failureContext: { session_id: sessionId },
+  });
 
   const muted = catalog.data ? sessionNotificationMuted(catalog.data, sessionId) : false;
-  const available = !(catalog.error instanceof NotificationsUnavailableError);
+  const available = !(catalog.error instanceof APIError && catalog.error.status === 503);
 
   return {
     muted,
     available,
-    toggle: () => save.mutate({
-      source_scenario: WEB_CONSOLE_SOURCE,
-      category: "",
-      scope_key: sessionId,
-      enabled: muted,
-      min_urgency: "",
-      channel_override: "",
-    }),
+    toggle: () => {
+      const preference = {
+        source_scenario: WEB_CONSOLE_SOURCE,
+        category: "",
+        scope_key: sessionId,
+        enabled: muted,
+        min_urgency: "",
+        channel_override: "",
+      };
+      const reportFailure = (cause: unknown) => {
+        const error = toActionErrorInfo(cause, { retrySafeWhenUnclassified: true });
+        dispatchReportedActionFailureNotice(
+          NOTIFICATION_PREFERENCES_UPDATE_OPERATION,
+          error,
+          error.retry ? () => { save.mutate(preference, { onError: reportFailure }); } : undefined,
+        );
+      };
+      save.mutate(preference, { onError: reportFailure });
+    },
     isPending: save.isPending,
   };
 }

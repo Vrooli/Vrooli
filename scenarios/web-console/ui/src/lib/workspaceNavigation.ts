@@ -13,7 +13,7 @@ type ConversationSessionSnapshot = {
 };
 
 export type WorkspaceNavigationItem =
-  | { kind: "group-label"; group: TabGroupMeta; tabCount: number; waitingCount: number }
+  | { kind: "group-label"; group: TabGroupMeta; tabCount: number; waitingCount: number; attentionSessions: Array<{ sessionId: string; manuallyUnread: boolean }> }
   /**
    * A role in this group that has not started. It has no pane, so it cannot
    * be a "pane" item; it renders as a placeholder the operator can start.
@@ -183,7 +183,7 @@ export function sortPanesForView(
     const mb = metrics.get(b.sessionId) ?? empty;
     switch (sortMode) {
       case "name":
-        return ma.name.localeCompare(mb.name);
+        return ma.name.localeCompare(mb.name) || a.sessionId.localeCompare(b.sessionId);
       case "activity":
         return mb.activityMs - ma.activityMs;
       case "unread":
@@ -309,7 +309,7 @@ export function buildWorkspaceNavigationItems({
     }
     if (groupId && groupId !== lastGroupId && group) {
       const tabCount = panes.filter((candidate) => candidate.groupId === groupId).length;
-      items.push({ kind: "group-label", group, tabCount, waitingCount: waitingByGroup.get(groupId)?.length ?? 0 });
+      items.push({ kind: "group-label", group, tabCount, waitingCount: waitingByGroup.get(groupId)?.length ?? 0, attentionSessions: panes.filter((candidate) => candidate.groupId === groupId).map((candidate) => ({ sessionId: candidate.sessionId, manuallyUnread: candidate.manuallyUnread })) });
     }
     lastGroupId = groupId;
 
@@ -373,7 +373,7 @@ export function buildWorkspaceNavigationItems({
     if (emittedWaitingFor.has(group.id)) continue;
     const waiting = waitingByGroup.get(group.id);
     if (!waiting || waiting.length === 0) continue;
-    items.push({ kind: "group-label", group, tabCount: 0, waitingCount: waiting.length });
+    items.push({ kind: "group-label", group, tabCount: 0, waitingCount: waiting.length, attentionSessions: [] });
     emitWaitingRoles(items, group.id, groupMap, waitingByGroup, emittedWaitingFor);
   }
 

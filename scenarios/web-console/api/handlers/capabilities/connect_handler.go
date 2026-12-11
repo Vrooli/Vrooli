@@ -3,14 +3,18 @@ package capabilities
 import (
 	"context"
 	"errors"
+	"log"
+
+	"github.com/vrooli/api-core/apihttp"
 	capreg "github.com/vrooli/vrooli/packages/capability-registry-go"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
-	"log"
 
 	"connectrpc.com/connect"
 	capabilitiesconnect "github.com/vrooli/vrooli/packages/proto/gen/go/web-console/v1/capabilities/capabilities_v1connect"
 
 	capabilitiesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/web-console/v1/capabilities"
+	installcaps "web-console/internal/capabilities"
+	"web-console/internal/errorcontract"
 )
 
 // Action failures carry their class so the browser can tell a missing
@@ -18,10 +22,13 @@ import (
 // action error used to be invalid_argument, which named the caller as the
 // cause of failures it could not have avoided.
 var (
-	ErrTargetNotFound     = errors.New("target not found")
-	ErrUnavailable        = errors.New("unavailable")
-	ErrFailedPrecondition = errors.New("failed precondition")
-	ErrPermissionDenied   = errors.New("permission denied")
+	ErrTargetNotFound          = errors.New("target not found")
+	ErrUnavailable             = errors.New("unavailable")
+	ErrFailedPrecondition      = errors.New("failed precondition")
+	ErrPermissionDenied        = errors.New("permission denied")
+	errCapabilityInstallFailed = errors.New("capability installer reported failure")
+	errCapabilityActionFailed  = errors.New("capability lifecycle action reported failure")
+	errAgentUpdateActionFailed = errors.New("agent update action reported failure")
 )
 
 // runActionCode keeps a control-plane status code when the failure came from
@@ -152,6 +159,21 @@ func (h *connectHandler) RunAgentUpdateAction(ctx context.Context, req *connect.
 	if err != nil {
 		return nil, connect.NewError(runActionCode(err), err)
 	}
+	if !result.Success {
+		resourceID := req.Msg.GetTargetId()
+		if resourceID == "" {
+			resourceID = req.Msg.GetAgentId()
+		}
+		operationID := result.OperationID
+		if operationID == "" {
+			operationID = req.Msg.GetIdempotencyKey()
+		}
+		errorcontract.LogConnectOutcomeFailure(h.deps.Logger, apihttp.APIFailure{
+			Operation: "capabilities.agent_update.action", RequestID: req.Header().Get("X-Request-ID"),
+			OperationID: operationID, ResourceID: resourceID,
+			Code: errorcontract.CodeAgentUpdateActionFailed, Cause: errAgentUpdateActionFailed,
+		})
+	}
 	return connect.NewResponse(&capabilitiesv1.RunAgentUpdateActionResponse{
 		Success: result.Success, Message: result.Message, OperationId: result.OperationID, Update: agentUpdateToProto(result.Update), CleanupPlan: cleanupPlanToProto(result.CleanupPlan),
 	}), nil
@@ -195,6 +217,30 @@ func (h *connectHandler) RunAction(ctx context.Context, req *connect.Request[cap
 	if err != nil {
 		return nil, connect.NewError(runActionCode(err), err)
 	}
+	operation, code := "", ""
+	if actionResultFailed(result) {
+		switch req.Msg.GetActionKind() {
+		case string(installcaps.ActionKindOperatorCommand):
+			operation, code = "capabilities.install", errorcontract.CodeCapabilityInstallFailed
+		case string(installcaps.ActionKindScenarioStart), string(installcaps.ActionKindScenarioRestart):
+			operation, code = "capabilities.action", errorcontract.CodeCapabilityActionFailed
+		}
+	}
+	if operation != "" {
+		resourceID := req.Msg.GetTargetId()
+		if resourceID == "" {
+			resourceID = result.CapabilityID
+		}
+		cause := errCapabilityActionFailed
+		if code == errorcontract.CodeCapabilityInstallFailed {
+			cause = errCapabilityInstallFailed
+		}
+		errorcontract.LogConnectOutcomeFailure(h.deps.Logger, apihttp.APIFailure{
+			Operation: operation, RequestID: req.Header().Get("X-Request-ID"),
+			OperationID: result.OperationID, ResourceID: resourceID,
+			Code: code, Cause: cause,
+		})
+	}
 	resp := &capabilitiesv1.RunActionResponse{
 		Success:      result.Success,
 		Status:       result.Status,
@@ -206,6 +252,17 @@ func (h *connectHandler) RunAction(ctx context.Context, req *connect.Request[cap
 		Timestamp:    result.Snapshot.Timestamp,
 	}
 	return connect.NewResponse(resp), nil
+}
+
+func actionResultFailed(result ActionResult) bool {
+	switch result.Status {
+	case installcaps.InstallStatusUnconfirmed, installcaps.InstallStatusNotApplicable:
+		return false
+	case installcaps.InstallStatusFailed:
+		return true
+	default:
+		return !result.Success
+	}
 }
 
 func statesToProto(in []CapabilityState) []*capabilitiesv1.CapabilityState {

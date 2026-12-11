@@ -277,13 +277,13 @@ func (a *Adapter) replayRecoverReceipt(ctx context.Context, oldID string) (Recov
 	return RecoverResult{OldSessionID: oldID, NewSessionID: receipt.ActorID}, true, nil
 }
 
-func (a *Adapter) finishLifecycleReceipt(ctx context.Context, receipt continuity.Receipt, operationErr error) error {
+func (a *Adapter) finishLifecycleReceipt(ctx context.Context, receipt continuity.Receipt, command string, operationErr error) error {
 	if a.LifecycleLedger == nil || receipt.OperationID == "" {
 		return nil
 	}
 	status, code := "succeeded", ""
 	if operationErr != nil {
-		status, code = "failed", "lifecycle_operation_failed"
+		status, code = "failed", failureContract(operationErr, "sessions."+command, false).Code
 	}
 	_, err := a.LifecycleLedger.Complete(ctx, receipt.OperationID, status, code, time.Now().UTC())
 	if a.Metrics != nil {
@@ -295,7 +295,7 @@ func (a *Adapter) finishLifecycleReceipt(ctx context.Context, receipt continuity
 }
 
 func (a *Adapter) finishLifecycleResult(ctx context.Context, receipt continuity.Receipt, operationErr error, command string) error {
-	if finishErr := a.finishLifecycleReceipt(ctx, receipt, operationErr); finishErr != nil {
+	if finishErr := a.finishLifecycleReceipt(ctx, receipt, command, operationErr); finishErr != nil {
 		completionErr := fmt.Errorf("complete %s receipt: %v: %w", command, finishErr, ErrInternal)
 		if operationErr != nil {
 			return errors.Join(operationErr, completionErr)
@@ -335,7 +335,7 @@ func (a *Adapter) recordLifecycleFailure(ctx context.Context, command, sessionID
 	if replay {
 		return operationErr
 	}
-	if err := a.finishLifecycleReceipt(ctx, receipt, operationErr); err != nil {
+	if err := a.finishLifecycleReceipt(ctx, receipt, command, operationErr); err != nil {
 		return errors.Join(operationErr, fmt.Errorf("complete %s refusal receipt: %w", command, err))
 	}
 	return operationErr
@@ -748,6 +748,13 @@ func (a *Adapter) List(ctx context.Context) ([]Session, error) {
 	}
 	out := make([]Session, 0, len(live))
 	for _, sess := range live {
+		// Remote sessions share the local manager for lifecycle and terminal
+		// state, but Remote.List owns their public projection (including target
+		// identity). Emitting the manager row here as well produced a second,
+		// targetless copy of every remote session in the workspace response.
+		if sess.Backend == backend.Remote {
+			continue
+		}
 		s := responseToHandlerSession(intsessions.FromSession(sess))
 		if p, ok := provenance[s.ID]; ok {
 			if !p.ArchivedAt.IsZero() {
@@ -1034,7 +1041,7 @@ func (a *Adapter) pruneAgentHistoryWithReceipt(ctx context.Context, candidate re
 		return candidate.homeBytes, nil
 	}
 	reclaimed, pruneErr := a.PruneAgentHistory(candidate.meta)
-	if finishErr := a.finishLifecycleReceipt(receiptCtx, receipt, pruneErr); finishErr != nil {
+	if finishErr := a.finishLifecycleReceipt(receiptCtx, receipt, "retention_agent_home", pruneErr); finishErr != nil {
 		if pruneErr != nil {
 			return 0, errors.Join(pruneErr, finishErr)
 		}
@@ -1672,7 +1679,7 @@ func (a *Adapter) Recover(ctx context.Context, in RecoverInput) (res RecoverResu
 		return RecoverResult{}, fmt.Errorf("recovery operation %q is already recorded; retry with its original idempotency key: %w", receipt.OperationID, ErrFailedPrecondition)
 	}
 	defer func() {
-		if finishErr := a.finishLifecycleReceipt(ctx, receipt, err); finishErr != nil {
+		if finishErr := a.finishLifecycleReceipt(ctx, receipt, "recover", err); finishErr != nil {
 			completionErr := fmt.Errorf("complete recover receipt: %v: %w", finishErr, ErrInternal)
 			res = RecoverResult{}
 			if err != nil {

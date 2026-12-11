@@ -7,7 +7,7 @@ import { InputGroup } from "@vrooli/react-component-library/InputGroup";
 import { AlignLeft, CheckSquare, Code, FileText, Search, Share, SlidersHorizontal, Square, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { ConversationEvent, ConversationSearchMatch, ConversationSearchModeName } from "../api/conversation";
-import { useMediaQuery } from "../hooks/useMediaQuery";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { useVirtualList } from "../hooks/useVirtualList";
 import { useAnchoredPopoverPosition, type FloatingPlacement } from "../hooks/useFloatingPosition";
 import { strings } from "../consts/strings";

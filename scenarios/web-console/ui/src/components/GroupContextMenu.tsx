@@ -81,7 +81,7 @@ export default function GroupContextMenu({
           separatorBefore: true,
           onSelect: onCloseGroup,
         },
-      ]}
+      ] as const}
     />
   );
 }

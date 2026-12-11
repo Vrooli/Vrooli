@@ -4,7 +4,8 @@ import { renderWithProviders } from "@vrooli/api-base/testing";
 import IntegrationsPanel from "../components/IntegrationsPanel";
 import { i18n } from "../i18n";
 import type { CapabilitiesResponse, CapabilityState } from "../api/capabilities";
-import { HttpResponseError, type ManagedConnection } from "../api/monetization";
+import { type ManagedConnection } from "../api/monetization";
+import { APIError } from "../lib/errors";
 
 vi.mock("@vrooli/api-base", () => ({
   resolveApiBase: () => "http://localhost:4200/api/v1",
@@ -434,7 +435,7 @@ describe("IntegrationsPanel", () => {
 
   it("shows an empty account state rather than an error when the account service requires sign-in", async () => {
     mocks.fetchCapabilities.mockResolvedValue(catalogue);
-    mocks.getConnections.mockRejectedValue(new HttpResponseError(401, "unauthenticated"));
+    mocks.getConnections.mockRejectedValue(new APIError(401, { code: "unauthorized", message: "Unauthenticated", category: "authorization" }));
     renderWithProviders(<IntegrationsPanel open />);
 
     expect(await screen.findByText("No accounts connected yet.")).toBeInTheDocument();

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getAgentUsage } from "../../api/agentUsage";
+import { logActionFailure } from "../../lib/errors";
 
 const POLL_MS = 5 * 60_000;
 
@@ -49,9 +50,11 @@ export function useAgentUsage(enabled: boolean, targetId: string, agentKey: stri
         const match = value.match;
         if (value.targetId === targetId && value.agentId === agentId &&
           (match === "verified" || match === "likely" || match === "unavailable") && Array.isArray(value.windows)) usage = { ...value, match };
-      } catch {
+        else throw new Error("Agent usage response did not match the requested agent or contract");
+      } catch (cause: unknown) {
         // A failed refresh keeps the reading it was replacing; an aborted one writes nothing.
         if (abort.signal.aborted) return;
+        logActionFailure("launcher.agent_usage.get", cause, { agent_id: agentId, target_id: targetId });
         setSnapshot((current) => current.targetId === targetId && current.usages[agentId]
           ? current : { ...current, usages: { ...current.usages, [agentId]: null } });
         return;

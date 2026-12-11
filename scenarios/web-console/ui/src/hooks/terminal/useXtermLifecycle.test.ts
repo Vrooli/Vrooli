@@ -4,6 +4,8 @@ import { renderHook, act } from "@testing-library/react";
 // it does not render application components or use application providers.
 import { render } from "@testing-library/react";
 import { createElement, type MutableRefObject, type ReactNode } from "react";
+import type { ITheme } from "@xterm/xterm";
+import { TERMINAL_LINE_HEIGHT, TERMINAL_MINIMUM_CONTRAST_RATIO } from "../../consts/config";
 import { useXtermLifecycle, waitForTerminalFont } from "./useXtermLifecycle";
 
 const fit = vi.fn();
@@ -18,13 +20,19 @@ const terminal = {
   registerLinkProvider: vi.fn(() => ({ dispose: vi.fn() })),
   buffer: { active: { baseY: 0, viewportY: 0, getLine: vi.fn(() => null) } }, scrollLines: vi.fn(), element: null,
 };
-vi.mock("@xterm/xterm", () => ({ Terminal: vi.fn(() => terminal) }));
+vi.mock("@xterm/xterm", () => ({
+  Terminal: vi.fn((options: Record<string, unknown>) => {
+    terminal.options = options;
+    return terminal;
+  }),
+}));
 vi.mock("@xterm/addon-fit", () => ({ FitAddon: vi.fn(() => ({ fit })) }));
 vi.mock("@xterm/addon-web-links", () => ({ WebLinksAddon: vi.fn(() => ({})) }));
 
 describe("useXtermLifecycle", () => {
   beforeEach(() => {
     terminal.options = {};
+    terminal.onTitleChange.mockClear();
   });
 
   it("waits for the bundled face before fitting", async () => {
@@ -35,26 +43,32 @@ describe("useXtermLifecycle", () => {
   });
 
   it("constructs one terminal and waits for the initial fit", async () => {
-    const { result } = renderHook(() => useXtermLifecycle({
-      sessionId: "s", paneFontSize: 14, paneTheme: {}, wheelScrollSensitivity: 1,
+    vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
+    const options: Parameters<typeof useXtermLifecycle>[0] = {
+      sessionId: "s", paneFontSize: 14, paneTheme: {} as ITheme, wheelScrollSensitivity: 1,
       sendResize: vi.fn(), getServerSize: () => null, followerMode: "leader",
-      renamePaneById: vi.fn(), syncPaneUpdate: vi.fn(),
-    }));
-    const host = document.createElement("div");
-    Object.defineProperty(host, "clientWidth", { value: 800 });
-    Object.defineProperty(host, "clientHeight", { value: 600 });
-    act(() => {
-      (result.current.containerRef as MutableRefObject<HTMLDivElement | null>).current = host;
-      (result.current.terminalHostRef as MutableRefObject<HTMLDivElement | null>).current = document.createElement("div");
+    };
+    let latest: ReturnType<typeof useXtermLifecycle> | undefined;
+    function Harness(): ReactNode {
+      latest = useXtermLifecycle(options);
+      return createElement("div", { ref: latest.containerRef }, createElement("div", { ref: latest.terminalHostRef }));
+    }
+    const view = render(createElement(Harness));
+    await act(async () => { await Promise.resolve(); });
+    expect(latest?.terminal).toBeDefined();
+    expect(terminal.onTitleChange).not.toHaveBeenCalled();
+    expect(terminal.options).toMatchObject({
+      lineHeight: TERMINAL_LINE_HEIGHT,
+      minimumContrastRatio: TERMINAL_MINIMUM_CONTRAST_RATIO,
     });
-    expect(result.current).toBeDefined();
+    view.unmount();
+    vi.unstubAllGlobals();
   });
 
   it("applies every effective font increment to the rendered terminal", async () => {
     const base = {
       sessionId: "font-session", paneTheme: {}, wheelScrollSensitivity: 1,
       sendResize: vi.fn(), getServerSize: () => null, followerMode: "leader" as const,
-      renamePaneById: vi.fn(), syncPaneUpdate: vi.fn(),
     };
     let latest: ReturnType<typeof useXtermLifecycle> | undefined;
     vi.stubGlobal("ResizeObserver", class {
@@ -99,13 +113,11 @@ describe("useXtermLifecycle", () => {
     let latest: ReturnType<typeof useXtermLifecycle> | undefined;
     const sendResize = vi.fn();
     const getServerSize = () => null;
-    const renamePaneById = vi.fn();
-    const syncPaneUpdate = vi.fn();
     function Harness(): ReactNode {
       renders += 1;
       latest = useXtermLifecycle({
         sessionId: "resize-session", paneFontSize: 14, paneTheme: {}, wheelScrollSensitivity: 1,
-        sendResize, getServerSize, followerMode: "leader", renamePaneById, syncPaneUpdate,
+        sendResize, getServerSize, followerMode: "leader",
       });
       return createElement("div", { ref: latest.containerRef });
     }
@@ -141,7 +153,6 @@ describe("useXtermLifecycle", () => {
     const lifecycleOptions = {
       sessionId: "touch-session", paneFontSize: 14, paneTheme: {}, wheelScrollSensitivity: 1,
       sendResize: vi.fn(), getServerSize: () => null, followerMode: "leader" as const,
-      renamePaneById: vi.fn(), syncPaneUpdate: vi.fn(),
     };
     const { unmount } = renderHook(() => {
       const lifecycle = useXtermLifecycle(lifecycleOptions);

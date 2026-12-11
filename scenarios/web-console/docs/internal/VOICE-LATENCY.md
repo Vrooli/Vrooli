@@ -28,12 +28,12 @@ Additionally, on mobile, `getUserMedia` switches the OS audio session to "play-a
 
 ### 2. Persistent noise floor cache (always-on)
 
-- **WHERE**: [CODE: ui/src/hooks/voice/vad.ts#createVadRefsFromCache] + [CODE: ui/src/hooks/voice/vad.ts#loadNoiseFloorCache]
-- **WHAT**: After each recording session, the VAD's current noise floor thresholds are saved to `localStorage` (key: `wc-noise-floor-cache`). On the next recording start, the VAD seeds from this cache and starts directly in `waitingForSpeech` state, skipping the 500ms calibration phase.
+- **WHERE**: `packages/audio-capture-browser/src/voice/vad.ts`
+- **WHAT**: After calibration, the VAD saves one versioned raw noise floor to `localStorage` (key: `wc-noise-floor-cache`). On the next recording start, it derives current thresholds from that floor and starts in `waitingForSpeech`, skipping the 500ms calibration phase.
 - **WHY**: The calibration phase exists to measure ambient noise. If the user hasn't moved to a dramatically different environment, the cached floor is a good approximation.
 - **CONSTRAINT**: Cache expires after 24 hours (`VAD_FLOOR_CACHE_MAX_AGE_MS`). A drift guard detects when the live noise floor diverges from the cached floor by >3x within the first 500ms, and resets thresholds from live data immediately (no pause — VAD keeps running).
 - **COST**: One `localStorage.getItem()` call on recording start (synchronous, sub-millisecond).
-- **FORMAT**: `{ silenceThreshold: number, speechThreshold: number, timestamp: number }`
+- **FORMAT**: `{ version: 1, noiseFloor: number, timestamp: number }`. Unversioned threshold-only entries are discarded.
 
 <a id="audiocontext-lifecycle"></a>
 ### 3. AudioContext lifecycle — lazy resume, idle suspend (always-on)

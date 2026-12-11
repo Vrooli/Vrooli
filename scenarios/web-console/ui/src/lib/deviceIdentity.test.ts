@@ -14,12 +14,28 @@ describe("deviceIdentity", () => {
     localStorage.clear();
     vi.stubGlobal("crypto", {});
     vi.stubGlobal("screen", { width: 500, height: 900 });
-    vi.stubGlobal("navigator", { userAgent: "Android" });
+    vi.stubGlobal("navigator", { userAgent: "Android", maxTouchPoints: 5 });
     expect(deviceIdentity().label).toBe("Android phone");
     localStorage.clear();
     vi.stubGlobal("screen", { width: 1200, height: 800 });
-    vi.stubGlobal("navigator", { userAgent: "iPad" });
+    vi.stubGlobal("navigator", { userAgent: "iPad", maxTouchPoints: 5 });
     expect(deviceIdentity().label).toBe("Tablet");
+    expect(deviceIdentity().deviceClass).toBe("tablet");
+    vi.unstubAllGlobals();
+  });
+
+  it("keeps the default label aligned with the stable declared frame class", () => {
+    vi.stubGlobal("screen", { width: 1024, height: 1366 });
+    vi.stubGlobal("navigator", { userAgent: "Touch browser", maxTouchPoints: 5 });
+
+    const identity = deviceIdentity();
+    expect(identity.deviceClass).toBe("tablet");
+    expect(identity.label).toBe("Tablet");
+
+    // The editable label remains independent of the geometry contract.
+    setDeviceLabel("Kitchen display");
+    expect(deviceIdentity().label).toBe("Kitchen display");
+    expect(deviceIdentity().deviceClass).toBe("tablet");
     vi.unstubAllGlobals();
   });
 });

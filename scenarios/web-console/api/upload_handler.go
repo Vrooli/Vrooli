@@ -229,7 +229,7 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if sess.IsDead() {
-		writeCatalogError(w, "session_terminated", "Cannot upload to terminated session "+sanitizeID(sess.ID))
+		writeCatalogError(w, r, "session_terminated", "Cannot upload to terminated session "+sanitizeID(sess.ID))
 		return
 	}
 
@@ -238,20 +238,20 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxUploadBodySize)
 	reader, err := r.MultipartReader()
 	if err != nil {
-		writeCatalogError(w, "invalid_body", "Expected a multipart/form-data upload")
+		writeCatalogFailure(w, r, "invalid_body", "Expected a multipart/form-data upload", err)
 		return
 	}
 
 	part, err := nextFilePart(reader)
 	if err != nil {
-		writeCatalogError(w, "invalid_body", "Missing file field")
+		writeCatalogFailure(w, r, "invalid_body", "Missing file field", err)
 		return
 	}
 	defer part.Close()
 
 	category, ok := uploadCategoryFor(part.FileName())
 	if !ok {
-		writeCatalogError(w, "invalid_upload_type", "Executable files are not accepted")
+		writeCatalogError(w, r, "invalid_upload_type", "Executable files are not accepted")
 		return
 	}
 	limit := uploadCapFor(category)
@@ -259,7 +259,7 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 	// Create session-scoped upload directory
 	sessionDir := filepath.Join(s.resolveUploadDirFor(r.Context()), sess.ID)
 	if err := os.MkdirAll(sessionDir, 0o755); err != nil {
-		writeCatalogError(w, "internal_error", "Failed to create upload directory")
+		writeCatalogFailure(w, r, "internal_error", "Failed to create upload directory", err)
 		return
 	}
 
@@ -270,13 +270,13 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 		var maxBytesErr *http.MaxBytesError
 		switch {
 		case errors.Is(writeErr, errUploadTooLarge):
-			writeCatalogError(w, "upload_too_large", fmt.Sprintf("%s files may be at most %s", categoryLabel(category), humanBytes(limit)))
+			writeCatalogFailure(w, r, "upload_too_large", fmt.Sprintf("%s files may be at most %s", categoryLabel(category), humanBytes(limit)), writeErr)
 		case errors.Is(writeErr, errUploadBlocked):
-			writeCatalogError(w, "invalid_upload_type", "Executable files are not accepted")
+			writeCatalogFailure(w, r, "invalid_upload_type", "Executable files are not accepted", writeErr)
 		case errors.As(writeErr, &maxBytesErr):
-			writeCatalogError(w, "upload_too_large", "Request exceeds the maximum upload size of "+humanBytes(maxUploadBodySize))
+			writeCatalogFailure(w, r, "upload_too_large", "Request exceeds the maximum upload size of "+humanBytes(maxUploadBodySize), writeErr)
 		default:
-			writeCatalogError(w, "internal_error", "Failed to write file")
+			writeCatalogFailure(w, r, "internal_error", "Failed to write file", writeErr)
 		}
 		return
 	}

@@ -5,7 +5,7 @@ import { useWorkspaceStore, type PaneMetadata, type RoleMeta } from "../stores/u
 import { cn } from "../lib/classnames";
 import { paneAccentStyle } from "../lib/paneColor";
 import { strings } from "../consts/strings";
-import { Button } from "./ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.17";
 import { useLongPress } from "../hooks/useLongPress";
 import { usePressGesture } from "../hooks/usePressGesture";
 import TabContextMenu from "./TabContextMenu";
@@ -16,12 +16,12 @@ import { useWorkspaceSync } from "../hooks/useWorkspaceSync";
 import { useGroupActions } from "../hooks/useGroupActions";
 import { getSessionUnreadCount, useConversationStore } from "../stores/useConversationStore";
 import { buildWorkspaceNavigationItems } from "../lib/workspaceNavigation";
+import { SessionAttentionIndicator } from "./SessionAttentionIndicator";
+import { SessionAttentionRollup } from "./SessionAttentionRollup";
 
 /**
- * Per-tab unread badge. Subscribes to ONLY its own session's unread count
- * (a primitive), so a new message re-renders just this badge — never the
- * whole tab strip or sibling tabs. This is the isolation the multi-session
- * performance overhaul depends on (Layer 0.1).
+ * Per-tab activity and unread indicators. Both subscriptions are scoped to
+ * this session so updates do not re-render the strip or sibling tabs.
  */
 const TabUnreadBadge = memo(function TabUnreadBadge({
   sessionId,
@@ -35,24 +35,21 @@ const TabUnreadBadge = memo(function TabUnreadBadge({
   const unreadCount = useConversationStore((state) =>
     supportsMessagesView ? getSessionUnreadCount(state, sessionId) : 0,
   );
-  if (unreadCount > 0) {
-    return (
-      <span className="rounded-full bg-wc-accent px-1.5 py-0.5 text-[10px] font-semibold text-wc-accent-fg">
-        {unreadCount}
-      </span>
-    );
-  }
-  // Manual flag: a dot with no number. It means "come back here", not
-  // "N things happened", and a real count always outranks it.
-  if (manuallyUnread) {
-    return (
-      <span
-        data-testid={`tab-manual-unread-${sessionId}`}
-        className="h-2 w-2 shrink-0 rounded-full bg-wc-accent"
-      />
-    );
-  }
-  return null;
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1">
+      <SessionAttentionIndicator sessionId={sessionId} unreadCount={unreadCount} compact />
+      {unreadCount > 0 ? (
+        <span className="rounded-full bg-wc-accent px-1.5 py-0.5 text-[10px] font-semibold text-wc-accent-fg">
+          {unreadCount}
+        </span>
+      ) : manuallyUnread ? (
+        <span
+          data-testid={`tab-manual-unread-${sessionId}`}
+          className="h-2 w-2 shrink-0 rounded-full bg-wc-accent"
+        />
+      ) : null}
+    </span>
+  );
 });
 
 interface TabBarProps {
@@ -92,6 +89,7 @@ function TabBar({
   const roles = useWorkspaceStore((s) => s.roles);
   const tabContextMenu = useWorkspaceStore((s) => s.tabContextMenu);
   const setTabContextMenu = useWorkspaceStore((s) => s.setTabContextMenu);
+  const [clipboardFeedback, setClipboardFeedback] = useState("");
   const setManageGroupsOpen = useWorkspaceStore((s) => s.setManageGroupsOpen);
   const setCloseGroupTarget = useWorkspaceStore((s) => s.setCloseGroupTarget);
   // Where the anchored assign picker should sit, and for which session.
@@ -293,6 +291,7 @@ function TabBar({
   });
 
   return (
+    <>
     <div
       data-testid="tab-bar"
       className="wc-chrome-surface flex items-stretch h-9 border-b border-wc-default shrink-0 ps-[var(--wc-safe-left,0px)] pe-[var(--wc-safe-right,0px)]"
@@ -304,7 +303,7 @@ function TabBar({
       >
         {renderItems.map((item) => {
           if (item.kind === "group-label") {
-            const { group, tabCount, waitingCount } = item;
+            const { group, tabCount, waitingCount, attentionSessions } = item;
             return (
               <button
                 key={`group-${group.id}`}
@@ -322,6 +321,7 @@ function TabBar({
                   style={{ backgroundColor: group.color }}
                 />
                 <span className="truncate max-w-[80px] font-medium">{group.name}</span>
+                <SessionAttentionRollup sessions={attentionSessions} />
                 {group.isCollapsed && (
                   <span className="text-[10px] bg-wc-surface-input rounded px-1">{tabCount}</span>
                 )}
@@ -536,6 +536,7 @@ function TabBar({
             }}
             onClose={onClosePane}
             onDeletePermanently={onDeletePanePermanently}
+            onClipboardFeedback={setClipboardFeedback}
             onDismiss={() => { setTabContextMenu(null); }}
           />
         );
@@ -575,12 +576,16 @@ function TabBar({
               void createNamedGroup(name).then((group) => {
                 assignPaneToGroup(assignPicker.sessionId, group.id);
                 setAssignPicker(null);
+              }).catch(() => {
+                // createNamedGroup publishes the structured failure notice.
               });
             }}
           />
         );
       })()}
     </div>
+    <div role="status" aria-live="polite" className="sr-only">{clipboardFeedback}</div>
+    </>
   );
 }
 

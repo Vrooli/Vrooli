@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/vrooli/api-core/authn"
+	"web-console/internal/proxyresponse"
 	"web-console/internal/sessionstore"
 )
 
@@ -50,10 +51,13 @@ func newNotificationsProxy(resolve notificationsURLResolver, stores ...sessionst
 	return p
 }
 
-func notificationsUnavailable(w http.ResponseWriter) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusServiceUnavailable)
-	_, _ = io.WriteString(w, `{"error":"notification-hub is unavailable"}`)
+func notificationsUnavailable(w http.ResponseWriter, r *http.Request, operation string, cause error) {
+	const message = "Notification services are temporarily unavailable"
+	if cause == nil {
+		writeRequestCatalogError(w, r, operation, "notifications_unavailable", message)
+		return
+	}
+	writeRequestCatalogFailure(w, r, operation, "notifications_unavailable", message, cause)
 }
 
 func (p *notificationsProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -68,68 +72,68 @@ func (p *notificationsProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodPut && r.URL.Path == "/api/v1/notifications/preferences" {
 		rawBody, err := io.ReadAll(io.LimitReader(r.Body, 64*1024+1))
 		if err != nil {
-			http.Error(w, "invalid notification preference", http.StatusBadRequest)
+			writeRequestCatalogFailure(w, r, "notifications.proxy", "invalid_body", "Notification preference body could not be read", err)
 			return
 		}
 		if len(rawBody) > 64*1024 {
-			http.Error(w, "notification preference is too large", http.StatusRequestEntityTooLarge)
+			writeRequestCatalogError(w, r, "notifications.proxy", "request_too_large", "Notification preference exceeds the 64 KiB limit")
 			return
 		}
 		var body map[string]json.RawMessage
 		if err := json.Unmarshal(rawBody, &body); err != nil || body == nil {
-			http.Error(w, "invalid notification preference", http.StatusBadRequest)
+			writeRequestCatalogError(w, r, "notifications.proxy", "invalid_body", "Notification preference body is not valid JSON")
 			return
 		}
 		var source string
 		if raw := body["source_scenario"]; len(raw) != 0 {
 			if err := json.Unmarshal(raw, &source); err != nil {
-				http.Error(w, "invalid notification source", http.StatusBadRequest)
+				writeRequestCatalogError(w, r, "notifications.proxy", "invalid_argument", "Notification source must be a string")
 				return
 			}
 		}
 		if source != "" && source != webConsoleNotificationSource {
-			http.Error(w, "notification source is outside Web Console scope", http.StatusForbidden)
+			writeRequestCatalogError(w, r, "notifications.proxy", "permission_denied", "Notification source is outside Web Console scope")
 			return
 		}
 		body["source_scenario"], _ = json.Marshal(webConsoleNotificationSource)
 		if raw := body["scope_key"]; len(raw) != 0 {
 			var scope string
 			if err := json.Unmarshal(raw, &scope); err != nil {
-				http.Error(w, "invalid notification scope", http.StatusBadRequest)
+				writeRequestCatalogError(w, r, "notifications.proxy", "invalid_argument", "Notification scope must be a string")
 				return
 			}
 			if scope != "" && (strings.TrimSpace(scope) == "" || p == nil || p.ownedSession == nil || !p.ownedSession(r.Context(), scope)) {
-				http.Error(w, "notification scope is not owned by the signed-in operator", http.StatusForbidden)
+				writeRequestCatalogError(w, r, "notifications.proxy", "permission_denied", "Notification scope is not owned by the signed-in operator")
 				return
 			}
 		}
 		encoded, err := json.Marshal(body)
 		if err != nil {
-			http.Error(w, "invalid notification preference", http.StatusBadRequest)
+			writeRequestCatalogFailure(w, r, "notifications.proxy", "internal_error", "Notification preference could not be prepared", err)
 			return
 		}
 		r.Body = io.NopCloser(strings.NewReader(string(encoded)))
 		r.ContentLength = int64(len(encoded))
 	}
 	if p == nil || p.resolve == nil {
-		notificationsUnavailable(w)
+		notificationsUnavailable(w, r, "notifications.proxy", nil)
 		return
 	}
 	base, err := p.resolve(r.Context())
 	if err != nil {
-		notificationsUnavailable(w)
+		notificationsUnavailable(w, r, "notifications.proxy", err)
 		return
 	}
 	baseURL, err := url.Parse(strings.TrimRight(base, "/"))
 	if err != nil || baseURL.Scheme == "" || baseURL.Host == "" {
-		notificationsUnavailable(w)
+		notificationsUnavailable(w, r, "notifications.proxy", err)
 		return
 	}
 	baseURL.Path = strings.TrimRight(baseURL.Path, "/") + r.URL.Path
 	baseURL.RawQuery = r.URL.RawQuery
 	request, err := http.NewRequestWithContext(r.Context(), r.Method, baseURL.String(), io.LimitReader(r.Body, 1<<20))
 	if err != nil {
-		http.Error(w, "notification request is invalid", http.StatusBadRequest)
+		writeRequestCatalogError(w, r, "notifications.proxy", "invalid_argument", "Notification request is invalid")
 		return
 	}
 	request.ContentLength = r.ContentLength
@@ -158,20 +162,24 @@ func (p *notificationsProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	response, err := p.client.Do(request)
 	if err != nil {
-		notificationsUnavailable(w)
+		notificationsUnavailable(w, r, "notifications.proxy", err)
 		return
 	}
 	defer response.Body.Close()
 	if r.Method == http.MethodGet && (r.URL.Path == "/api/v1/notifications/catalog" || r.URL.Path == "/api/v1/notifications/preferences") {
 		if response.StatusCode >= 200 && response.StatusCode < 300 {
 			body, readErr := io.ReadAll(io.LimitReader(response.Body, 1<<20+1))
-			if readErr != nil || len(body) > 1<<20 {
-				http.Error(w, "invalid notification preference response", http.StatusBadGateway)
+			if readErr != nil {
+				writeRequestCatalogFailure(w, r, "notifications.proxy", "notifications_upstream_failed", "Notification services returned an invalid preference response", readErr)
+				return
+			}
+			if len(body) > 1<<20 {
+				writeRequestCatalogError(w, r, "notifications.proxy", "notifications_upstream_failed", "Notification services returned an invalid preference response")
 				return
 			}
 			filtered, filterErr := filterNotificationScopes(body, p.ownedSession, r.Context())
 			if filterErr != nil {
-				http.Error(w, "invalid notification preference response", http.StatusBadGateway)
+				writeRequestCatalogFailure(w, r, "notifications.proxy", "notifications_upstream_failed", "Notification services returned an invalid preference response", filterErr)
 				return
 			}
 			for key, values := range response.Header {
@@ -191,7 +199,7 @@ func (p *notificationsProxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	w.WriteHeader(response.StatusCode)
-	_, _ = io.CopyN(w, response.Body, 1<<20+1)
+	proxyresponse.CopyBody(w, r, response, "notifications.proxy", "notifications_upstream_failed", proxyresponse.DefaultMaxBodyBytes)
 }
 
 // filterNotificationScopes preserves global preferences and only exposes a

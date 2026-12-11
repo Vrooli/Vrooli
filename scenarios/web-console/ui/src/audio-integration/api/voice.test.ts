@@ -29,6 +29,7 @@ const initialLocation = globalThis.location.href;
 
 vi.mock("../../api/client", () => ({
   transport: {},
+  binaryTransport: {},
   API_BASE: "http://test",
   API_BASE_WITH_SUFFIX: "http://test/api/v1",
 }));

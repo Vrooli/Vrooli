@@ -6,7 +6,6 @@ import { useTranslation } from "react-i18next";
 import { useXtermLifecycle } from "../hooks/terminal/useXtermLifecycle";
 import { useFollowerPresentation } from "../hooks/terminal/useFollowerPresentation";
 import { usePaneAttachments } from "../hooks/terminal/usePaneAttachments";
-import { useWorkspaceSync } from "../hooks/useWorkspaceSync";
 import { strings } from "../consts/strings";
 import { useTerminalSession } from "../hooks/terminal/useTerminalSession";
 import { useTerminalBackgroundDetector } from "../hooks/terminal/useTerminalBackgroundDetector";
@@ -95,11 +94,11 @@ export interface TerminalPaneHandle {
 const TerminalPane = forwardRef<TerminalPaneHandle, TerminalPaneProps>(
 	function TerminalPane({ sessionId, onExit, onVoiceStart, onVoiceStop, onTtsSpeakingChange, onTtsBackendReasonChange, onSpeakingEventChange, onNeedsUnlock, onConversationEventReceived, onOpenFilePreview, onRunCommand, viewMode = "terminal", supportsMessagesView = false }, ref) {
     const { t } = useTranslation();
-    const paneStatus = useWorkspaceStore((state) => state.paneStatuses?.[sessionId] ?? null);
+    const paneStatus = useWorkspaceStore((state) => state.paneStatuses[sessionId] ?? null);
     const updatePaneStatus = useWorkspaceStore((state) => state.setPaneStatus);
     const setPaneStatus = useCallback(
       (status: TerminalPaneStatus | null) => {
-        updatePaneStatus?.(sessionId, status);
+        updatePaneStatus(sessionId, status);
       },
       [sessionId, updatePaneStatus],
     );
@@ -170,8 +169,6 @@ const TerminalPane = forwardRef<TerminalPaneHandle, TerminalPaneProps>(
       setCommandMenu(null);
       onRunCommand?.(command);
     }, [onRunCommand]);
-    const renamePaneById = useWorkspaceStore((state) => state.renamePaneById);
-    const { syncPaneUpdate } = useWorkspaceSync();
     const { containerRef, terminalHostRef, fitRef, terminal, paneSize, scrollAwareFit } = useXtermLifecycle({
       sessionId,
       paneFontSize,
@@ -180,8 +177,6 @@ const TerminalPane = forwardRef<TerminalPaneHandle, TerminalPaneProps>(
       sendResize: sendResizeToSession,
 	  getServerSize: getServerSizeFromSession,
 	  followerMode,
-      renamePaneById,
-      syncPaneUpdate,
     });
 
     // Delegate all WebSocket protocol handling to the session hook
@@ -215,7 +210,7 @@ const TerminalPane = forwardRef<TerminalPaneHandle, TerminalPaneProps>(
       if (!setMouseMode(enabled)) {
         setPaneStatus({ kind: "error", detail: "This pane does not support tmux mouse mode" });
       }
-    }, [setMouseMode]);
+    }, [setMouseMode, setPaneStatus]);
 
     useEffect(() => {
       setPaneStatus(null);
@@ -223,7 +218,7 @@ const TerminalPane = forwardRef<TerminalPaneHandle, TerminalPaneProps>(
     }, [sessionId, setPaneStatus]);
 
     useEffect(() => {
-      if (!paneStatus || paneStatus.kind === "session-ended") return;
+      if (!paneStatus || paneStatus.kind === "session-ended" || paneStatus.kind === "disconnected") return;
       const timer = window.setTimeout(() => { setPaneStatus(null); }, 6000);
       return () => { window.clearTimeout(timer); };
     }, [paneStatus, setPaneStatus]);

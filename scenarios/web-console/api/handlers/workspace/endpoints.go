@@ -11,6 +11,29 @@ import (
 // renaming an RPC in workspace.proto breaks this file at compile time.
 var Endpoints = []module.EndpointDescriptor{
 	{
+		ID: "workspace_conversation_target", Path: "/api/v1/workspace/sessions/{id}/target", Method: "GET",
+		Summary:     "Read the last confirmed shared target for a conversation",
+		Description: "Returns a safe browser or device selector only to the verified owner of a live conversation; providers authorize later target access.",
+		Category:    "workspace",
+		Response: &module.Schema{Type: "object", Properties: map[string]string{
+			"target": "SharedTarget | null",
+		}},
+		Errors: []module.ErrorDesc{
+			{Status: 403, Code: "permission_denied", Description: "Verified owner read access is required"},
+			{Status: 404, Code: "session_not_found", Description: "The session is unavailable to this owner"},
+			{Status: 503, Code: "dependency_unavailable", Description: "Session or workspace target storage is unavailable"},
+		},
+		RESTException: &module.RESTException{
+			Reason: module.RESTReasonBrowserSurface,
+			Note:   "This read-only browser route exposes the conversation's confirmed target selector without exposing provider credentials.",
+			ProtoPayloads: &module.RESTProtoPayloads{
+				Request:  module.RESTPayload{Transport: "none", Conformance: "none"},
+				Response: module.RESTPayload{Transport: "json", Conformance: "external_shape"},
+				Error:    module.RESTPayload{Transport: "json", Conformance: "external_shape"},
+			},
+		},
+	},
+	{
 		ID:          "workspace_get_layout",
 		Path:        workspaceconnect.WorkspaceServiceGetLayoutProcedure,
 		Method:      "POST",
@@ -97,6 +120,17 @@ var Endpoints = []module.EndpointDescriptor{
 		Category:    "workspace",
 	},
 	{
+		ID:          "workspace_restore_group",
+		Path:        workspaceconnect.WorkspaceServiceRestoreGroupProcedure,
+		Method:      "POST",
+		Summary:     "Restore a closed tab group",
+		Description: "Atomically restores a captured group, its stable-ID roles, and membership for panes that still exist. Session claims may swap among included role IDs; claims held by other roles fail validation. Replaying the same operation key and IDs is safe and returns canonical persisted state.",
+		Category:    "workspace",
+		Errors: []module.ErrorDesc{
+			{Status: 400, Code: "invalid_argument", Description: "The operation key must match the non-empty group ID; each role needs a unique non-empty ID and must reference that group; non-empty session IDs must be unique and unclaimed by roles outside the restore set"},
+		},
+	},
+	{
 		ID:          "workspace_list_roles",
 		Path:        workspaceconnect.WorkspaceServiceListRolesProcedure,
 		Method:      "POST",
@@ -120,7 +154,7 @@ var Endpoints = []module.EndpointDescriptor{
 			Properties: map[string]string{"role": "Role"},
 		},
 		Errors: []module.ErrorDesc{
-			{Status: 400, Code: "invalid_argument", Description: "Blank group_id, or a session_id already claimed by another role"},
+			{Status: 400, Code: "invalid_argument", Description: "Blank or nonexistent group_id, or a session_id already claimed by another role"},
 		},
 	},
 	{
@@ -128,7 +162,7 @@ var Endpoints = []module.EndpointDescriptor{
 		Path:        workspaceconnect.WorkspaceServiceUpdateRoleProcedure,
 		Method:      "POST",
 		Summary:     "Update a role",
-		Description: "Updates fields on an existing role. Only fields with has_* = true are applied. Setting has_session_id with an empty session_id returns the role to waiting.",
+		Description: "Updates fields on an existing role. Reapplying the same field assignments preserves role state; each successful request advances updated_at. Only fields with has_* = true are applied. Setting has_session_id with an empty session_id returns the role to waiting.",
 		Category:    "workspace",
 		Response: &module.Schema{
 			Type:       "object",
@@ -136,7 +170,7 @@ var Endpoints = []module.EndpointDescriptor{
 		},
 		Errors: []module.ErrorDesc{
 			{Status: 404, Code: "not_found", Description: "Role id does not exist"},
-			{Status: 400, Code: "invalid_argument", Description: "Blank group_id, or a session_id already claimed by another role"},
+			{Status: 400, Code: "invalid_argument", Description: "Blank or nonexistent group_id, or a session_id already claimed by another role"},
 		},
 	},
 	{

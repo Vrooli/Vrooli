@@ -10,6 +10,9 @@ import (
 	"context"
 	"log"
 
+	"connectrpc.com/connect"
+
+	"web-console/internal/errorcontract"
 	"web-console/internal/module"
 
 	"github.com/gorilla/mux"
@@ -139,7 +142,7 @@ func Module(svc Service, logger *log.Logger) module.Module {
 	connectPath, connectHandler := filepreviewconnect.NewFilePreviewServiceHandler(NewConnectHandler(Deps{
 		Service: svc,
 		Logger:  logger,
-	}))
+	}), connect.WithInterceptors(errorcontract.ConnectFailureInterceptor(logger)))
 	return module.Module{
 		Name: "file_preview",
 		Mount: func(r *mux.Router) {

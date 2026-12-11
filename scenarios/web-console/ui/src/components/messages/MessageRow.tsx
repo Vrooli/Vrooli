@@ -353,7 +353,7 @@ function MessageRowImpl({
         <div
           role="alert"
           data-testid={`msg-summarize-error-${event.id}`}
-          className="mt-2 flex items-center gap-2 rounded-lg bg-red-500/10 px-3 py-1 text-[11px] text-red-400"
+          className="mt-2 flex items-center gap-2 rounded-lg bg-wc-error-surface px-3 py-1 text-[11px] text-wc-error-detail"
         >
           <span className="min-w-0 flex-1">{summarizeError}</span>
           <button

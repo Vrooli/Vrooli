@@ -36,6 +36,7 @@ const TAB_ORDER: MachineTab[] = ["overview", "desktop", "permissions", "configur
 
 export function MachineDetail({
   machine,
+  attentionSessions = [],
   presets,
   initialTab = "overview",
   savingGrant,
@@ -44,6 +45,7 @@ export function MachineDetail({
   onInstallCapability,
 }: {
   machine: Machine;
+  attentionSessions?: Array<{ sessionId: string; manuallyUnread: boolean }>;
   presets: PermissionPreset[];
   initialTab?: MachineTab;
   savingGrant: boolean;
@@ -156,7 +158,7 @@ export function MachineDetail({
 
           {tab === "configuration" && <ConfigurationTab machine={machine} onInstallCapability={onInstallCapability} />}
 
-          {tab === "activity" && <MachineActivityTab machine={machine} />}
+          {tab === "activity" && <MachineActivityTab machine={machine} attentionSessions={attentionSessions} />}
 
           {tab === "desktop" && <DesktopMachineTab key={machine.target.id} nodeId={machine.target.node_id} targetName={title} />}
         </div>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateA
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { AgentUpdateResponse } from "@vrooli/proto-types/web-console/v1/capabilities/capabilities_pb";
 import { capabilitiesClient } from "../../api/capabilities";
+import { logActionFailure } from "../../lib/errors";
 
 export interface AgentUpdateCheck { id: string; passed: boolean; message: string }
 
@@ -92,7 +93,11 @@ export function useAgentUpdates(open: boolean, targetId: string, agentKey: strin
     try {
       const value = await capabilitiesClient.agentUpdate({ targetId: checkTarget, agentId }, { signal });
       if (value.targetId === checkTarget && value.agentId === agentId) update = decode(value);
-    } catch { /* Unavailable is not an update. */ }
+    } catch (error: unknown) {
+      if (!signal?.aborted) {
+        logActionFailure("capabilities.agent_update.get", error, { target_id: checkTarget, agent_id: agentId });
+      }
+    }
     if (!signal?.aborted) setFor(setUpdatesByTarget, checkTarget, (current) => ({ ...current, [agentId]: update }));
   }, []);
 
@@ -134,10 +139,16 @@ export function useAgentUpdates(open: boolean, targetId: string, agentKey: strin
         // A rollback is not idempotent, so a dropped one is read back, never repeated.
         if (transport && action === "rollback") {
           await check(runTarget, agentId);
+          logActionFailure("capabilities.agent_update.action", error, {
+            target_id: runTarget, agent_id: agentId, operation_id: idempotencyKey,
+          });
           next = { phase: "failed", action, message: "", unsupported: false, outcomeUnknown: true };
         } else if (transport && attempt < TRANSPORT_ATTEMPTS) {
           continue;
         } else {
+          logActionFailure("capabilities.agent_update.action", error, {
+            target_id: runTarget, agent_id: agentId, operation_id: idempotencyKey,
+          });
           next = { phase: "failed", action, message: connect.rawMessage, unsupported: connect.code === Code.Unimplemented, outcomeUnknown: false };
         }
       }

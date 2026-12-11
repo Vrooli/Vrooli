@@ -5,6 +5,7 @@ import { Checkbox } from "@vrooli/react-component-library/Checkbox/1";
 
 import { strings } from "../consts/strings";
 import { useWorkspaceStore } from "../stores/useWorkspaceStore";
+import ErrorBanner from "./ErrorBanner";
 
 // [REQ:P0-014c] Group Assignment And Administration Split
 // [REQ:P0-014f] Group Auto-Close With Undo
@@ -14,7 +15,7 @@ interface CloseGroupDialogProps {
    * Close the group itself: its members are released and it becomes undoable
    * for the length of the banner's window.
    */
-  onCloseGroup: (groupId: string) => void;
+  onCloseGroup: (groupId: string) => Promise<boolean>;
   /** Close one session, the same way the tab menu's Close does (archive). */
   onCloseSession: (sessionId: string) => void;
 }
@@ -37,7 +38,9 @@ export default function CloseGroupDialog({ onCloseGroup, onCloseSession }: Close
   const groups = useWorkspaceStore((s) => s.groups);
   const panes = useWorkspaceStore((s) => s.panes);
   const roles = useWorkspaceStore((s) => s.roles);
+  const closeFailure = useWorkspaceStore((s) => s.groupCloseFailure);
   const [alsoCloseSessions, setAlsoCloseSessions] = useState(false);
+  const [closing, setClosing] = useState(false);
 
   // The safe option is the default on EVERY open. A checkbox that remembered
   // "yes, destroy the sessions" would turn one deliberate choice into a
@@ -53,27 +56,34 @@ export default function CloseGroupDialog({ onCloseGroup, onCloseSession }: Close
   const waitingCount = roles.filter((role) => role.groupId === group.id && !role.sessionId).length;
   const dismiss = () => { setCloseGroupTarget(null); };
 
-  const confirm = () => {
+  const confirmClose = async () => {
+    if (closing) return;
+    setClosing(true);
     // The group goes first so its undo snapshot records every member while
     // they are still members. Archiving first would let auto-close fire and
     // leave this handler closing a group that no longer exists.
-    onCloseGroup(group.id);
-    if (alsoCloseSessions) {
-      for (const sessionId of memberIds) onCloseSession(sessionId);
+    try {
+      if (!await onCloseGroup(group.id)) return;
+      if (alsoCloseSessions) {
+        for (const sessionId of memberIds) onCloseSession(sessionId);
+      }
+      setCloseGroupTarget(null);
+    } finally {
+      setClosing(false);
     }
-    setCloseGroupTarget(null);
   };
 
   return (
     <AlertDialog
       open
       destructive={alsoCloseSessions}
+      busy={closing}
       title={t(strings.groupContextMenu.closeTitle, { name: group.name })}
       description={t(strings.groupContextMenu.closeBody)}
       cancelLabel={t(strings.roles.cancel)}
       confirmLabel={t(strings.manageGroups.closeGroup)}
       onCancel={dismiss}
-      onConfirm={confirm}
+      onConfirm={confirmClose}
       testIdPrefix="close-group"
     >
       <div className="space-y-3">
@@ -91,6 +101,12 @@ export default function CloseGroupDialog({ onCloseGroup, onCloseSession }: Close
             onCheckedChange={setAlsoCloseSessions}
           />
         )}
+
+        {closeFailure?.groupId === group.id && <ErrorBanner
+          error={closeFailure.error}
+          onRetry={() => { void confirmClose(); }}
+          onDismiss={() => { useWorkspaceStore.getState().setGroupCloseFailure(null); }}
+        />}
 
         {/* Which of the two things is about to happen, said in full rather
             than left to be discovered after the fact. */}

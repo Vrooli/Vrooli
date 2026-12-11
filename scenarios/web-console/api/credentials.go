@@ -56,35 +56,35 @@ func (s *Server) connectionsHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s == nil {
-		http.Error(w, "connection authority unavailable", http.StatusServiceUnavailable)
+		writeRequestCatalogError(w, r, "credentials.connections", "credential_authority_unavailable", "Connection authority is unavailable")
 		return
 	}
 	if strings.TrimSpace(s.integrationHubURL) != "" {
 		connections, err := s.listHubConnections(r.Context(), r)
 		if err != nil {
-			http.Error(w, "connection status unavailable", http.StatusBadGateway)
+			writeRequestCatalogFailure(w, r, "credentials.connections", "credential_operation_failed", "Connection status is temporarily unavailable", err)
 			return
 		}
 		projected := make([]connectionMetadata, 0, len(connections))
 		for _, connection := range connections {
 			projected = append(projected, projectHubConnection(connection))
 		}
-		writeCredentialJSON(w, http.StatusOK, map[string]any{"connections": projected})
+		writeJSON(w, http.StatusOK, map[string]any{"connections": projected})
 		return
 	}
 	if s.credentialClient == nil {
-		http.Error(w, "connection authority unavailable", http.StatusServiceUnavailable)
+		writeRequestCatalogError(w, r, "credentials.connections", "credential_authority_unavailable", "Connection authority is unavailable")
 		return
 	}
 	status, err := s.credentialClient.Status(r.Context(), webConsoleOpenRouterIdentity, webConsoleOpenRouterField)
 	if err != nil {
-		http.Error(w, "connection status unavailable", http.StatusBadGateway)
+		writeRequestCatalogFailure(w, r, "credentials.connections", "credential_operation_failed", "Connection status is temporarily unavailable", err)
 		return
 	}
 	if !status.Configured && status.ProviderState == "unavailable" {
 		// Do not turn an authority outage into a misleading empty state, and do
 		// not return provider diagnostics to the browser.
-		http.Error(w, "connection status unavailable", http.StatusBadGateway)
+		writeRequestCatalogError(w, r, "credentials.connections", "credential_operation_failed", "Connection status is temporarily unavailable")
 		return
 	}
 	connections := []connectionMetadata{}
@@ -99,7 +99,7 @@ func (s *Server) connectionsHandler(w http.ResponseWriter, r *http.Request) {
 			SupportedActions: []string{"test", "delete"},
 		})
 	}
-	writeCredentialJSON(w, http.StatusOK, map[string]any{"connections": connections})
+	writeJSON(w, http.StatusOK, map[string]any{"connections": connections})
 }
 
 func projectHubConnection(connection *commonv1.Connection) connectionMetadata {
@@ -159,26 +159,30 @@ func (s *Server) credentialProvisionHandler(w http.ResponseWriter, r *http.Reque
 	if !webConsoleSameOrigin(w, r) {
 		return
 	}
-	if s.credentialClient == nil {
-		http.Error(w, "credential authority unavailable", http.StatusServiceUnavailable)
+	if s == nil || s.credentialClient == nil {
+		writeRequestCatalogError(w, r, "credentials.provision", "credential_authority_unavailable", "Credential authority is unavailable")
 		return
 	}
 	var request credentialProvisionRequest
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&request); err != nil || strings.TrimSpace(request.Value) == "" {
-		http.Error(w, "identity, field, and value are required", http.StatusBadRequest)
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&request); err != nil {
+		writeRequestBodyError(w, r, "credentials.provision", err)
+		return
+	}
+	if strings.TrimSpace(request.Identity) == "" || strings.TrimSpace(request.Field) == "" || strings.TrimSpace(request.Value) == "" {
+		writeRequestCatalogError(w, r, "credentials.provision", "invalid_argument", "Identity, field, and value are required")
 		return
 	}
 	if strings.TrimSpace(s.integrationHubURL) != "" && request.Identity == webConsoleOpenRouterIdentity && request.Field == webConsoleOpenRouterField && hubIdentityPresent(r) {
 		if err := s.createHubConnection(r.Context(), r, request.Value); err != nil {
-			http.Error(w, "credential could not be stored", http.StatusBadGateway)
+			writeRequestCatalogFailure(w, r, "credentials.provision", "credential_operation_failed", "Credential could not be stored", err)
 			return
 		}
-		writeCredentialJSON(w, http.StatusCreated, map[string]any{"identity": request.Identity, "field": request.Field, "configured": true})
+		writeJSON(w, http.StatusCreated, map[string]any{"identity": request.Identity, "field": request.Field, "configured": true})
 		return
 	}
 	refs, err := s.credentialClient.List(r.Context())
 	if err != nil {
-		http.Error(w, "credential inventory unavailable", http.StatusBadGateway)
+		writeRequestCatalogFailure(w, r, "credentials.provision", "credential_operation_failed", "Credential inventory is temporarily unavailable", err)
 		return
 	}
 	declared := false
@@ -189,42 +193,46 @@ func (s *Server) credentialProvisionHandler(w http.ResponseWriter, r *http.Reque
 		}
 	}
 	if !declared {
-		http.Error(w, "credential is not declared by web-console", http.StatusForbidden)
+		writeRequestCatalogError(w, r, "credentials.provision", "permission_denied", "Credential is not declared by Web Console")
 		return
 	}
 	response, err := s.credentialClient.Provision(r.Context(), credentialclient.ProvisionRequest{
 		Identity: strings.TrimSpace(request.Identity), Field: strings.TrimSpace(request.Field), Value: request.Value,
 	})
 	if err != nil {
-		http.Error(w, "credential could not be stored", http.StatusBadGateway)
+		writeRequestCatalogFailure(w, r, "credentials.provision", "credential_operation_failed", "Credential could not be stored", err)
 		return
 	}
-	writeCredentialJSON(w, http.StatusCreated, map[string]any{"identity": response.Identity, "field": response.Field, "configured": true})
+	writeJSON(w, http.StatusCreated, map[string]any{"identity": response.Identity, "field": response.Field, "configured": true})
 }
 
 func (s *Server) credentialDeleteHandler(w http.ResponseWriter, r *http.Request) {
 	if !webConsoleSameOrigin(w, r) {
 		return
 	}
-	if s.credentialClient == nil {
-		http.Error(w, "credential authority unavailable", http.StatusServiceUnavailable)
+	if s == nil || s.credentialClient == nil {
+		writeRequestCatalogError(w, r, "credentials.delete", "credential_authority_unavailable", "Credential authority is unavailable")
 		return
 	}
 	var request credentialProvisionRequest
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&request); err != nil || strings.TrimSpace(request.Identity) == "" || strings.TrimSpace(request.Field) == "" {
-		http.Error(w, "identity and field are required", http.StatusBadRequest)
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&request); err != nil {
+		writeRequestBodyError(w, r, "credentials.delete", err)
+		return
+	}
+	if strings.TrimSpace(request.Identity) == "" || strings.TrimSpace(request.Field) == "" {
+		writeRequestCatalogError(w, r, "credentials.delete", "invalid_argument", "Identity and field are required")
 		return
 	}
 	if strings.TrimSpace(s.integrationHubURL) != "" && request.Identity == webConsoleOpenRouterIdentity && request.Field == webConsoleOpenRouterField && hubIdentityPresent(r) {
 		connections, err := s.listHubConnections(r.Context(), r)
 		if err != nil {
-			http.Error(w, "credential inventory unavailable", http.StatusBadGateway)
+			writeRequestCatalogFailure(w, r, "credentials.delete", "credential_operation_failed", "Credential inventory is temporarily unavailable", err)
 			return
 		}
 		for _, connection := range connections {
 			if connection.GetConnectorId() == webConsoleOpenRouterConnector {
 				if err := s.deleteHubConnection(r.Context(), r, connection.GetId()); err != nil {
-					http.Error(w, "credential could not be removed", http.StatusBadGateway)
+					writeRequestCatalogFailure(w, r, "credentials.delete", "credential_operation_failed", "Credential could not be removed", err)
 					return
 				}
 				w.WriteHeader(http.StatusNoContent)
@@ -236,7 +244,7 @@ func (s *Server) credentialDeleteHandler(w http.ResponseWriter, r *http.Request)
 	}
 	refs, err := s.credentialClient.List(r.Context())
 	if err != nil {
-		http.Error(w, "credential inventory unavailable", http.StatusBadGateway)
+		writeRequestCatalogFailure(w, r, "credentials.delete", "credential_operation_failed", "Credential inventory is temporarily unavailable", err)
 		return
 	}
 	declared := false
@@ -247,11 +255,11 @@ func (s *Server) credentialDeleteHandler(w http.ResponseWriter, r *http.Request)
 		}
 	}
 	if !declared {
-		http.Error(w, "credential is not declared by web-console", http.StatusForbidden)
+		writeRequestCatalogError(w, r, "credentials.delete", "permission_denied", "Credential is not declared by Web Console")
 		return
 	}
 	if err := s.credentialClient.Delete(r.Context(), strings.TrimSpace(request.Identity), strings.TrimSpace(request.Field)); err != nil {
-		http.Error(w, "credential could not be removed", http.StatusBadGateway)
+		writeRequestCatalogFailure(w, r, "credentials.delete", "credential_operation_failed", "Credential could not be removed", err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -262,35 +270,45 @@ func (s *Server) credentialTestHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s == nil || s.credentialClient == nil {
-		http.Error(w, "credential authority unavailable", http.StatusServiceUnavailable)
+		writeRequestCatalogError(w, r, "credentials.test", "credential_authority_unavailable", "Credential authority is unavailable")
 		return
 	}
 	if strings.TrimSpace(s.integrationHubURL) != "" && hubIdentityPresent(r) {
 		connection, probeErr := s.probeHubOpenRouter(r.Context(), r)
 		if probeErr != nil {
 			if connect.CodeOf(probeErr) == connect.CodeNotFound {
-				writeCredentialJSON(w, http.StatusNotFound, map[string]any{"valid": false, "source": "none", "checked_at": time.Now().UTC()})
+				writeJSON(w, http.StatusNotFound, map[string]any{"valid": false, "source": "none", "checked_at": time.Now().UTC()})
 				return
 			}
-			writeCredentialJSON(w, http.StatusBadGateway, map[string]any{"valid": false, "source": "integration_hub", "checked_at": time.Now().UTC()})
+			logRequestCatalogFailure(r, "credentials.test", "credential_operation_failed", http.StatusBadGateway, false, probeErr)
+			writeJSON(w, http.StatusBadGateway, map[string]any{"valid": false, "source": "integration_hub", "checked_at": time.Now().UTC()})
 			return
 		}
 		valid := connection.GetStatus() == commonv1.ConnectionStatus_CONNECTION_STATUS_CONNECTED
-		writeCredentialJSON(w, http.StatusOK, map[string]any{"valid": valid, "source": "integration_hub", "checked_at": time.Now().UTC()})
+		writeJSON(w, http.StatusOK, map[string]any{"valid": valid, "source": "integration_hub", "checked_at": time.Now().UTC()})
 		return
 	}
 	key, err := s.credentialClient.Resolve(r.Context(), webConsoleOpenRouterIdentity, webConsoleOpenRouterField)
-	if err != nil || strings.TrimSpace(key) == "" {
-		writeCredentialJSON(w, http.StatusNotFound, map[string]any{"valid": false, "source": "none", "checked_at": time.Now().UTC()})
+	if err != nil {
+		if connect.CodeOf(err) == connect.CodeNotFound {
+			writeJSON(w, http.StatusNotFound, map[string]any{"valid": false, "source": "none", "checked_at": time.Now().UTC()})
+			return
+		}
+		writeRequestCatalogFailure(w, r, "credentials.test", "credential_operation_failed", "Credential status could not be verified", err)
+		return
+	}
+	if strings.TrimSpace(key) == "" {
+		writeJSON(w, http.StatusNotFound, map[string]any{"valid": false, "source": "none", "checked_at": time.Now().UTC()})
 		return
 	}
 	requestCtx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 	if err := probeOpenRouterKey(requestCtx, key, http.DefaultClient, "https://openrouter.ai/api/v1"); err != nil {
-		writeCredentialJSON(w, http.StatusBadGateway, map[string]any{"valid": false, "source": "credential_authority", "checked_at": time.Now().UTC()})
+		logRequestCatalogFailure(r, "credentials.test", "target_provider_failed", http.StatusBadGateway, false, err)
+		writeJSON(w, http.StatusBadGateway, map[string]any{"valid": false, "source": "credential_authority", "checked_at": time.Now().UTC()})
 		return
 	}
-	writeCredentialJSON(w, http.StatusOK, map[string]any{"valid": true, "source": "credential_authority", "checked_at": time.Now().UTC()})
+	writeJSON(w, http.StatusOK, map[string]any{"valid": true, "source": "credential_authority", "checked_at": time.Now().UTC()})
 }
 
 func probeOpenRouterKey(ctx context.Context, key string, client openai.HTTPClient, baseURL string) error {
@@ -300,6 +318,14 @@ func probeOpenRouterKey(ctx context.Context, key string, client openai.HTTPClien
 }
 
 func webConsoleSameOrigin(w http.ResponseWriter, r *http.Request) bool {
+	if isWebConsoleSameOrigin(r) {
+		return true
+	}
+	writeRequestCatalogError(w, r, "request.same_origin", "permission_denied", "A same-origin request is required")
+	return false
+}
+
+func isWebConsoleSameOrigin(r *http.Request) bool {
 	peer := strings.TrimSpace(r.RemoteAddr)
 	if host, _, err := net.SplitHostPort(peer); err == nil {
 		peer = host
@@ -323,24 +349,13 @@ func webConsoleSameOrigin(w http.ResponseWriter, r *http.Request) bool {
 	}
 	rawOrigin := strings.TrimSpace(r.Header.Get("Origin"))
 	if rawOrigin == "" {
-		if loopback {
-			return true
-		}
-		http.Error(w, "same-origin credential request required", http.StatusForbidden)
-		return false
+		return loopback
 	}
 	origin, err := url.Parse(rawOrigin)
 	if err != nil || (origin.Scheme != "http" && origin.Scheme != "https") || origin.Host == "" || origin.User != nil || origin.Host != authority || origin.Path != "" || origin.RawQuery != "" || origin.Fragment != "" {
-		http.Error(w, "same-origin credential request required", http.StatusForbidden)
 		return false
 	}
 	return true
-}
-
-func writeCredentialJSON(w http.ResponseWriter, status int, value any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(value)
 }
 
 func (s *Server) subscriptionSessionModule() *monetization.SessionModule {
@@ -367,19 +382,19 @@ func (s *Server) subscriptionAuthorizationURL(w http.ResponseWriter, r *http.Req
 		return
 	}
 	if s == nil || s.subscriptionResolver == nil {
-		http.Error(w, "subscription authority unavailable", http.StatusServiceUnavailable)
+		writeRequestCatalogError(w, r, "subscription_authorization_url", "subscription_authority_unavailable", "Subscription sign-in is temporarily unavailable")
 		return
 	}
 	authority, err := url.Parse(strings.TrimRight(strings.TrimSpace(s.subscriptionResolver.LPBSBaseURL), "/"))
 	if err != nil || authority.Host == "" || authority.User != nil || (authority.Scheme != "http" && authority.Scheme != "https") {
-		http.Error(w, "subscription authority unavailable", http.StatusServiceUnavailable)
+		writeRequestCatalogError(w, r, "subscription_authorization_url", "subscription_authority_unavailable", "Subscription sign-in is temporarily unavailable")
 		return
 	}
 	authority.Path = strings.TrimRight(authority.Path, "/") + "/auth/login"
 	authority.RawQuery = ""
 	authority.Fragment = ""
 	w.Header().Set("Cache-Control", "no-store")
-	writeCredentialJSON(w, http.StatusOK, map[string]any{"authorization_url": authority.String()})
+	writeJSON(w, http.StatusOK, map[string]any{"authorization_url": authority.String()})
 }
 
 // subscriptionAuthorizationExchange completes the LPBS PKCE callback on the
@@ -390,7 +405,7 @@ func (s *Server) subscriptionAuthorizationExchange(w http.ResponseWriter, r *htt
 		return
 	}
 	if s == nil || s.subscriptionResolver == nil {
-		http.Error(w, "subscription authority unavailable", http.StatusServiceUnavailable)
+		writeRequestCatalogError(w, r, "subscription_authorization_exchange", "subscription_authority_unavailable", "Subscription sign-in is temporarily unavailable")
 		return
 	}
 	var request struct {
@@ -399,20 +414,20 @@ func (s *Server) subscriptionAuthorizationExchange(w http.ResponseWriter, r *htt
 		RedirectURI  string `json:"redirect_uri"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10)).Decode(&request); err != nil || strings.TrimSpace(request.Code) == "" || strings.TrimSpace(request.CodeVerifier) == "" || strings.TrimSpace(request.RedirectURI) == "" {
-		http.Error(w, "authorization code, verifier, and redirect URI are required", http.StatusBadRequest)
+		writeRequestCatalogError(w, r, "subscription_authorization_exchange", "invalid_authorization_request", "The sign-in callback is incomplete or invalid")
 		return
 	}
 	access, err := s.subscriptionResolver.CompleteAuthorizationCode(r.Context(), s.subscriptionResolver.LPBSBaseURL, "web-console", request.RedirectURI, request.Code, credentialclient.PKCEChallenge{Verifier: request.CodeVerifier})
 	if err != nil {
-		status := http.StatusBadGateway
 		if errors.Is(err, credentialclient.ErrSubscriptionUnauthorized) {
-			status = http.StatusUnauthorized
+			writeRequestCatalogError(w, r, "subscription_authorization_exchange", "subscription_authorization_rejected", "The subscription authority rejected sign-in")
+		} else {
+			writeRequestCatalogFailure(w, r, "subscription_authorization_exchange", "subscription_authorization_failed", "The subscription authority could not complete sign-in", err)
 		}
-		http.Error(w, "subscription authorization could not be completed", status)
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	writeCredentialJSON(w, http.StatusOK, map[string]any{"access_token": access.AccessToken, "expires_at": access.ExpiresAt.UTC().Format(time.RFC3339)})
+	writeJSON(w, http.StatusOK, map[string]any{"access_token": access.AccessToken, "expires_at": access.ExpiresAt.UTC().Format(time.RFC3339)})
 }
 
 // subscriptionAccessTokenHandler reacquires a short-lived browser bearer from
@@ -424,19 +439,22 @@ func (s *Server) subscriptionAccessTokenHandler(w http.ResponseWriter, r *http.R
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	if s == nil || s.subscriptionResolver == nil {
-		http.Error(w, "subscription authority unavailable", http.StatusServiceUnavailable)
+		writeRequestCatalogError(w, r, "subscription_access_token", "subscription_authority_unavailable", "Subscription sign-in is temporarily unavailable")
 		return
 	}
 	access, err := s.subscriptionResolver.Resolve(r.Context())
 	if err != nil || strings.TrimSpace(access.AccessToken) == "" {
-		status := http.StatusServiceUnavailable
 		if errors.Is(err, credentialclient.ErrCredentialAbsent) || errors.Is(err, credentialclient.ErrSubscriptionUnauthorized) {
-			status = http.StatusUnauthorized
+			writeRequestCatalogError(w, r, "subscription_access_token", "subscription_sign_in_required", "A subscription sign-in is required")
+		} else {
+			if err == nil {
+				err = errors.New("subscription resolver returned an empty access token")
+			}
+			writeRequestCatalogFailure(w, r, "subscription_access_token", "subscription_authority_unavailable", "Subscription sign-in is temporarily unavailable", err)
 		}
-		http.Error(w, "subscription session unavailable", status)
 		return
 	}
-	writeCredentialJSON(w, http.StatusOK, map[string]any{
+	writeJSON(w, http.StatusOK, map[string]any{
 		"access_token": access.AccessToken,
 		"expires_at":   access.ExpiresAt.UTC().Format(time.RFC3339),
 	})
@@ -447,26 +465,30 @@ func (s *Server) subscriptionSummaryHandler(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	if s == nil || s.subscriptionResolver == nil || s.entitlements == nil {
-		http.Error(w, "subscription authority unavailable", http.StatusServiceUnavailable)
+		writeRequestCatalogError(w, r, "subscription.summary", "subscription_authority_unavailable", "Subscription authority is temporarily unavailable")
 		return
 	}
 	access, err := s.subscriptionResolver.Resolve(r.Context())
 	if err != nil {
-		http.Error(w, "subscription session is not configured", http.StatusUnauthorized)
+		if errors.Is(err, credentialclient.ErrCredentialAbsent) || errors.Is(err, credentialclient.ErrSubscriptionUnauthorized) {
+			writeRequestCatalogError(w, r, "subscription.summary", "subscription_sign_in_required", "A subscription sign-in is required")
+		} else {
+			writeRequestCatalogFailure(w, r, "subscription.summary", "subscription_authority_unavailable", "Subscription authority is temporarily unavailable", err)
+		}
 		return
 	}
 	identity, err := s.subscriptionResolver.ResolveIdentityAt(r.Context(), s.subscriptionResolver.LPBSBaseURL, access.AccessToken)
 	if err != nil {
-		http.Error(w, "subscription identity unavailable", http.StatusServiceUnavailable)
+		writeRequestCatalogFailure(w, r, "subscription.summary", "subscription_authority_unavailable", "Subscription authority is temporarily unavailable", err)
 		return
 	}
 	lease, err := s.entitlements.GetWithAccess(r.Context(), identity, access.AccessToken)
 	if err != nil {
-		http.Error(w, "entitlement lease unavailable", http.StatusServiceUnavailable)
+		writeRequestCatalogFailure(w, r, "subscription.summary", "subscription_authority_unavailable", "Subscription authority is temporarily unavailable", err)
 		return
 	}
 	snapshot := monetization.SnapshotFromLease(lease, time.Now().UTC())
-	writeCredentialJSON(w, http.StatusOK, map[string]any{
+	writeJSON(w, http.StatusOK, map[string]any{
 		"configured": true, "status": snapshot.Status, "plan_tier": snapshot.Tier,
 		"credits": snapshot.Credits, "not_after": snapshot.ExpiresAt,
 	})
@@ -480,12 +502,16 @@ func (s *Server) commercialContextHandler(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if s == nil || s.subscriptionResolver == nil {
-		http.Error(w, "commercial context unavailable", http.StatusServiceUnavailable)
+		writeRequestCatalogError(w, r, "commercial_context", "subscription_authority_unavailable", "Commercial context is temporarily unavailable")
 		return
 	}
 	access, err := s.subscriptionResolver.Resolve(r.Context())
 	if err != nil || strings.TrimSpace(access.AccessToken) == "" {
-		http.Error(w, "commercial context requires an account", http.StatusUnauthorized)
+		if errors.Is(err, credentialclient.ErrCredentialAbsent) || errors.Is(err, credentialclient.ErrSubscriptionUnauthorized) || (err == nil && strings.TrimSpace(access.AccessToken) == "") {
+			writeRequestCatalogError(w, r, "commercial_context", "subscription_sign_in_required", "A subscription sign-in is required")
+		} else {
+			writeRequestCatalogFailure(w, r, "commercial_context", "subscription_authority_unavailable", "Commercial context is temporarily unavailable", err)
+		}
 		return
 	}
 	client := lpbsconnect.NewAccountServiceClient(http.DefaultClient, strings.TrimRight(s.subscriptionResolver.LPBSBaseURL, "/"), connect.WithInterceptors(connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
@@ -503,12 +529,12 @@ func (s *Server) commercialContextHandler(w http.ResponseWriter, r *http.Request
 	}
 	response, err := client.GetCommercialContext(r.Context(), connect.NewRequest(&request))
 	if err != nil {
-		http.Error(w, "commercial context unavailable", http.StatusBadGateway)
+		writeRequestCatalogFailure(w, r, "commercial_context", "commercial_context_failed", "Commercial context could not be loaded", err)
 		return
 	}
 	body, err := protojson.MarshalOptions{UseProtoNames: true}.Marshal(response.Msg)
 	if err != nil {
-		http.Error(w, "commercial context could not be encoded", http.StatusInternalServerError)
+		writeRequestCatalogFailure(w, r, "commercial_context", "internal_error", "Commercial context could not be prepared", err)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")

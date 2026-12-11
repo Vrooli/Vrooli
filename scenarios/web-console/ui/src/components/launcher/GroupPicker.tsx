@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, ChevronRight, Folder, FolderPlus, FolderX, Palette, Pencil, SquareSlash, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { useShallow } from "zustand/react/shallow";
 import { IconButton } from "@vrooli/react-component-library/IconButton";
 import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
 import { SearchField } from "../SearchField";
@@ -10,6 +11,9 @@ import { strings } from "../../consts/strings";
 import { useGroupActions } from "../../hooks/useGroupActions";
 import { useWorkspaceSync } from "../../hooks/useWorkspaceSync";
 import { cn } from "../../lib/classnames";
+import { sessionAttentionState } from "../../lib/sessionAttention";
+import { getSessionUnreadCount, useConversationStore } from "../../stores/useConversationStore";
+import { useSessionActivityStore } from "../../stores/useSessionActivityStore";
 import { useWorkspaceStore, type TabGroupMeta } from "../../stores/useWorkspaceStore";
 
 // [REQ:P0-014a] Launcher Destination And Appearance Disclosure
@@ -55,6 +59,9 @@ interface GroupPickerOverlayProps {
 interface GroupSize {
   sessions: number;
   waiting: number;
+  needsYou: number;
+  done: number;
+  unread: number;
 }
 
 /**
@@ -67,17 +74,26 @@ interface GroupSize {
 function useGroupSizes(): Record<string, GroupSize> {
   const panes = useWorkspaceStore((s) => s.panes);
   const roles = useWorkspaceStore((s) => s.roles);
+  const activities = useSessionActivityStore(useShallow((s) => panes.map((pane) => s.activities[pane.sessionId])));
+  const unreadCounts = useConversationStore(useShallow((s) => panes.map((pane) => getSessionUnreadCount(s, pane.sessionId))));
   return useMemo(() => {
     const sizes: Record<string, GroupSize> = {};
-    const bucket = (groupId: string) => (sizes[groupId] ??= { sessions: 0, waiting: 0 });
-    for (const pane of panes) {
-      if (pane.groupId) bucket(pane.groupId).sessions += 1;
+    const bucket = (groupId: string) => (sizes[groupId] ??= { sessions: 0, waiting: 0, needsYou: 0, done: 0, unread: 0 });
+    for (const [index, pane] of panes.entries()) {
+      if (!pane.groupId) continue;
+      const size = bucket(pane.groupId);
+      const unreadCount = unreadCounts[index] ?? 0;
+      size.sessions += 1;
+      const attention = sessionAttentionState(activities[index]?.state, unreadCount, activities[index]?.confidence);
+      if (attention === "needs-you") size.needsYou += 1;
+      else if (attention === "done") size.done += 1;
+      else if (unreadCount > 0 || pane.manuallyUnread) size.unread += 1;
     }
     for (const role of roles) {
       if (!role.sessionId) bucket(role.groupId).waiting += 1;
     }
     return sizes;
-  }, [panes, roles]);
+  }, [activities, panes, roles, unreadCounts]);
 }
 
 /** The size summary shown on a row and on the destination trigger. */
@@ -89,6 +105,9 @@ function useSizeSummary() {
     if (sessions === 0 && waiting === 0) return t(strings.groupPicker.emptyGroup);
     const parts = [t(strings.groupPicker.sessionCount, { count: sessions })];
     if (waiting > 0) parts.push(t(strings.groupPicker.waitingCount, { count: waiting }));
+    if (size?.needsYou) parts.push(t(strings.groupPicker.needsYouCount, { count: size.needsYou }));
+    if (size?.done) parts.push(t(strings.groupPicker.doneCount, { count: size.done }));
+    if (size?.unread) parts.push(t(strings.groupPicker.unreadCount, { count: size.unread }));
     return parts.join(" · ");
   }, [t]);
 }
@@ -120,7 +139,7 @@ function GroupRow({ testId, selected, name, summary, swatch, muted = false, onSe
       {swatch}
       <span className="min-w-0 flex-1">
         <span className={cn("block truncate text-sm", muted ? "text-wc-text-muted" : "text-wc-text-primary")}>{name}</span>
-        <span className="block truncate text-[11px] text-wc-text-faint">{summary}</span>
+        <span className="block text-xs leading-4 text-wc-text-muted">{summary}</span>
       </span>
       {selected && <Check className="h-4 w-4 shrink-0 text-wc-accent" aria-hidden />}
     </button>
@@ -243,10 +262,8 @@ export function GroupPickerOverlay({
 
   const updateGroup = useWorkspaceStore((s) => s.updateGroup);
   const { syncUpdateGroup } = useWorkspaceSync();
-  // closeGroup ungroups every member BEFORE removing the group, so closing
-  // one releases its sessions rather than ending them, and it leaves an undo
-  // snapshot behind. That is the whole reason this control routes through it
-  // rather than deleting the row itself.
+  // Group deletion releases members and captures undo state in one shared
+  // lifecycle action.
   const { closeGroup } = useGroupActions();
 
   useEffect(() => {
@@ -258,12 +275,12 @@ export function GroupPickerOverlay({
 
   const rename = useCallback((groupId: string, name: string) => {
     updateGroup(groupId, { name });
-    syncUpdateGroup(groupId, { name });
+    syncUpdateGroup(groupId);
   }, [syncUpdateGroup, updateGroup]);
 
   const recolor = useCallback((groupId: string, color: string) => {
     updateGroup(groupId, { color });
-    syncUpdateGroup(groupId, { color });
+    syncUpdateGroup(groupId);
     setPaletteId(null);
   }, [syncUpdateGroup, updateGroup]);
 
@@ -289,6 +306,12 @@ export function GroupPickerOverlay({
     setQuery("");
   };
 
+  const closeEmptyGroups = async () => {
+    for (const group of empty) {
+      if (!await closeGroup(group.id)) break;
+    }
+  };
+
   const renderGroup = (group: TabGroupMeta) => (
     editing
       ? (
@@ -300,7 +323,7 @@ export function GroupPickerOverlay({
           onTogglePalette={() => { setPaletteId((prev) => (prev === group.id ? null : group.id)); }}
           onRename={(name) => { rename(group.id, name); }}
           onRecolor={(color) => { recolor(group.id, color); }}
-          onClose={() => { closeGroup(group.id); }}
+          onClose={() => { void closeGroup(group.id); }}
         />
       )
       : (
@@ -410,7 +433,7 @@ export function GroupPickerOverlay({
                 <button
                   type="button"
                   data-testid="group-picker-close-all-empty"
-                  onClick={() => { for (const group of empty) closeGroup(group.id); }}
+                  onClick={() => { void closeEmptyGroups(); }}
                   className="shrink-0 rounded-lg px-2 py-1 text-[11px] font-medium text-wc-accent transition hover:bg-wc-surface-input focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-wc-accent"
                 >
                   {t(strings.manageGroups.closeAllEmpty)}
@@ -534,7 +557,7 @@ export default function GroupDestinationTrigger({
           <span className="min-w-0 truncate">
             {selected ? t(strings.groupPicker.into, { name: selected.name }) : t(strings.launcher.noGroup)}
           </span>
-          {selected && <span className="shrink-0 text-[11px] text-wc-text-faint">{summarize(sizes[selected.id])}</span>}
+          {selected && <span className="shrink-0 text-xs text-wc-text-muted">{summarize(sizes[selected.id])}</span>}
           <ChevronRight className="h-3.5 w-3.5 shrink-0 rtl:rotate-180" aria-hidden />
         </span>
       </button>

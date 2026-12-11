@@ -1,7 +1,7 @@
 import { useEffect, useState, type JSX } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, Check, Copy, Loader2, Radio, Server, Wifi } from "lucide-react";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.17";
 import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1";
 import { strings } from "../../consts/strings";
 import { machineTestID } from "./testids";
@@ -17,6 +17,7 @@ import { NumberField } from "@vrooli/react-component-library/NumberField/1";
 import { RadioGroup } from "@vrooli/react-component-library/RadioGroup/1";
 import { Tabs } from "@vrooli/react-component-library/Tabs/1";
 import { ProgressLadder } from "@vrooli/react-component-library/ProgressLadder/1";
+import { logActionFailure } from "../../lib/errors";
 
 /**
  * Screen 02 — adding a machine.
@@ -82,7 +83,7 @@ function JoinCode({ code, issuing, onIssueCode }: { code: IssuedCode | null; iss
 
   if (!code) {
     return (
-      <Button variant="outline" size="sm" data-testid="machines-issue-code" onClick={onIssueCode} disabled={issuing}>
+      <Button variant="secondary" size="sm" data-testid="machines-issue-code" onClick={onIssueCode} disabled={issuing}>
         {issuing ? <Loader2 className="me-1.5 h-4 w-4 animate-spin" aria-hidden /> : null}
         {issuing ? t(strings.machines.issuingCode) : t(strings.machines.issueCode)}
       </Button>
@@ -240,6 +241,7 @@ export default function AddMachine({ requests, code, issuing, onIssueCode, onRev
         if (nodeID) onOnboardingFinished?.(nodeID);
       })
       .catch((error: unknown) => {
+        logActionFailure("machines.onboarding.start", error, machineID ? { target_id: machineID } : {});
         setOnboardingMessage(error instanceof Error ? error.message : "Onboarding could not start.");
       })
       .finally(() => { setOnboardingBusy(false); });

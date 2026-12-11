@@ -1,5 +1,6 @@
+import { setLocale } from "../../i18n";
 import { act, fireEvent, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders as render } from "../../test-utils";
 import type { DesktopReadiness, DesktopSession } from "@vrooli/proto-types/device-control/v1/desktop/desktop_pb";
 import { DesktopPane } from "./DesktopPane";
@@ -19,6 +20,9 @@ const controllerAt = (ms: number) => ({
   ...viewer, controller: true, expiresAt: { seconds: BigInt(Math.floor(ms / 1000)), nanos: ms % 1000 * 1_000_000 },
 }) as DesktopSession;
 const frame = "data:image/jpeg;base64,ZmFrZS1qcGVn";
+
+// These tests assert the user-facing English labels and announcements.
+beforeEach(async () => { await setLocale("en"); });
 
 describe("DesktopPane", () => {
   afterEach(() => {
@@ -194,7 +198,11 @@ describe("DesktopPane", () => {
     fireEvent.click(screen.getByRole("button", { name: "Keyboard" }));
     const toolbar = screen.getByTestId("desktop-keyboard-toolbar");
     expect(within(toolbar).getAllByTestId(/^toolbar-row-/)).toHaveLength(1);
-    expect(within(toolbar).getByTestId("toolbar-overflow-strip")).toContainElement(screen.getByRole("button", { name: "Ctrl" }));
+    const overflow = within(toolbar).getByTestId("toolbar-overflow-strip");
+    expect(overflow).toContainElement(screen.getByRole("button", { name: "Ctrl" }));
+    expect(overflow).toHaveAttribute("role", "region");
+    expect(overflow).toHaveAttribute("tabindex", "0");
+    expect(overflow).toHaveAccessibleName("Additional toolbar controls");
     expect(screen.getAllByRole("button", { name: "Ctrl" })).toHaveLength(1);
     const field = screen.getByRole("textbox", { name: "Type into the focused desktop field" });
     expect(field).toHaveFocus();

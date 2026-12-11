@@ -81,12 +81,12 @@ describe("AppearanceModal", () => {
     expect(screen.getByTestId("appearance-modal")).toBeTruthy();
   });
 
-  it("backdrop press sets appearanceModalPane to null", () => {
+  it("backdrop click sets appearanceModalPane to null", () => {
     mockStoreState.appearanceModalPane = "sess-1";
     render(<AppearanceModal />);
     // The backdrop dismisses on press, and it is addressed by its own rooted
     // test id rather than by its position among the overlay's children.
-    fireEvent.pointerDown(screen.getByTestId("appearance-modal.backdrop"));
+    fireEvent.click(screen.getByTestId("appearance-modal.backdrop"));
     expect(mockStoreState.setAppearanceModalPane).toHaveBeenCalledWith(null);
   });
 

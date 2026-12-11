@@ -1,5 +1,7 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { renderWithProviders as render } from "../../test-utils";
+import { strings } from "../../consts/strings";
 import { PrivateBrowserLaunch } from "./PrivateBrowserLaunch";
 
 vi.mock("../../api/client", () => ({ API_BASE_WITH_SUFFIX: "/api/v1" }));
@@ -29,7 +31,7 @@ describe("PrivateBrowserLaunch", () => {
     vi.stubGlobal("fetch", fetch);
     render(<PrivateBrowserLaunch open />);
     fireEvent.click(await screen.findByRole("button", { name: "Vrooli Memory" }));
-    const link = await screen.findByRole("link", { name: "Open Vrooli Memory in your browser" });
+    const link = await screen.findByRole("link", { name: strings.privateBrowserLaunch.openInBrowser });
     expect(link).toHaveAttribute("href", url);
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
     expect(fetch).toHaveBeenCalledWith(`${window.location.origin}/api/v1/private-browser/vrooli-memory`, {
@@ -42,7 +44,7 @@ describe("PrivateBrowserLaunch", () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({ url: "https://example.test/private" }, { status: 201 })));
     render(<PrivateBrowserLaunch open />);
     fireEvent.click(await screen.findByRole("button", { name: "Source Ledger" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Unable to create a private link");
+    expect(await screen.findByRole("alert")).toHaveTextContent(strings.privateBrowserLaunch.createFailed);
     expect(screen.queryByRole("link")).toBeNull();
   });
 });

@@ -1,10 +1,10 @@
 # API Reference
 
-Every HTTP and WebSocket endpoint exposed by the web-console API. Routes are registered in [CODE: api/main.go] `setupRoutes` (around line 380). TTS and conversation-delivery endpoints are documented in depth in [TTS API Reference](./tts-api.md); only their routes are summarized here.
+The generated [endpoint inventory](../../.vrooli/endpoints.json) is the machine-readable source for migrated endpoint paths, payload shapes, and declared errors. This page keeps the operational contracts and legacy REST routes that need explanation beyond that inventory. Routes are registered by API modules and the server in [CODE: api/main.go]. TTS and conversation-delivery behavior is documented in depth in [TTS API Reference](./tts-api.md).
 
 **Base URL**: `http://localhost:<api-port>` (port from `WEB_CONSOLE_API_PORT`, see [Configuration](./configuration.md)).
 
-**Error envelope**: Structured JSON with `code`, `category`, `recovery`, and `retry` fields. See [Error Semantics](../internal/ERROR_SEMANTICS.md) and [CODE: api/errors.go].
+**Error contract**: Catalog-backed REST endpoints return `code`/`message` plus diagnostic fields. Other legacy REST errors retain their existing body with categorized response headers; Connect errors carry metadata. See [Error Semantics](../internal/ERROR_SEMANTICS.md).
 
 ## Health
 
@@ -196,6 +196,7 @@ with an empty `session_id` is *waiting*: it holds a command and no process.
 | `CreateRole` | Add a named position to a group. Blank `group_id`, or a `session_id` another role holds, returns `invalid_argument` |
 | `UpdateRole` | Only `has_*` fields apply. `has_session_id` with an empty `session_id` returns the role to waiting. Unknown id returns `not_found` |
 | `DeleteRole` | Idempotent. Deleting a running role leaves its session untouched |
+| `RestoreGroup` | Atomically restores a captured group, stable-ID roles, and surviving pane membership. Replaying the same operation key is safe and returns canonical state |
 
 ## Group templates
 
@@ -352,8 +353,12 @@ the projection unchanged. Clients must offer the terminal fallback for
 `unsupported`, `unavailable`, `stale_target`, and `failed_uncertain` states.
 Supported execution results are persisted by `operationId`; replaying the same
 confirmed operation returns the stored terminal result without repeating the
-native side effect. An uncertain result is terminal until a later reconciliation
-establishes the native cursor.
+native side effect. The receipt binds that ID to a fingerprint of the session,
+event, operation, confirmation, and draft-preservation choice; reusing the ID
+with different inputs returns an idempotency conflict. A result that cannot be
+persisted after a possible native side effect is reported as uncertain. An
+uncertain result is terminal until a later reconciliation establishes the
+native cursor.
 
 Codex sessions created with `launch_mode=codex_app_server` are owned by Web
 Console over app-server stdio. Their capability advertises only verified

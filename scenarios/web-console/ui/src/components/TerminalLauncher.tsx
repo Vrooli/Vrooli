@@ -14,11 +14,12 @@ import { IconButton } from "@vrooli/react-component-library/IconButton";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@vrooli/react-component-library/Menu";
 import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
 import { strings } from "../consts/strings";
+import type { ErrorInfo } from "../lib/errors";
 import type { ShortcutEntry } from "../consts/shortcuts";
 import type { InstallOutcome } from "../api/capabilities";
 import { BACKEND_OPTIONS } from "../consts/backend-options";
 import { policyKey, parsePolicySelection } from "../consts/policy-options";
-import { useMediaQuery } from "../hooks/useMediaQuery";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { formatTokens } from "../lib/localeFormat";
 import type { AgentLaunchIntent, BackendID, BackendOption, ExpirationPolicy, PolicyMode } from "../api/sessions";
 import type { TargetCatalog, TerminalTarget } from "../api/targets";
@@ -46,6 +47,7 @@ import { declaredWindowsFor, useHarnesses } from "./launcher/useHarnesses";
 import { choiceBlocked, hasOwnerEnforcedLimit, limitOptions, modelLabel, useModelPolicy } from "./launcher/useModelPolicy";
 import { RouteKind } from "@vrooli/proto-types/web-console/v1/modelselection/model_selection_pb";
 import UsageModeSheet from "./launcher/UsageModeSheet";
+import ErrorBanner from "./ErrorBanner";
 import { useUsageMode } from "./launcher/useUsageMode";
 import { reservedUsageRows } from "./launcher/usageWindows";
 
@@ -101,6 +103,9 @@ interface TerminalLauncherProps {
   onCreateGroupFromRoles?: (request: GroupCreationRequest) => void;
   shortcuts?: ShortcutEntry[];
   isCreating?: boolean;
+  createError?: ErrorInfo | null;
+  onDismissCreateError?: () => void;
+  onRetryCreateError?: () => void;
   defaultBackend?: BackendID;
   defaultPolicy?: ExpirationPolicy;
   availableBackends?: BackendOption[];
@@ -137,6 +142,9 @@ export default function TerminalLauncher({
   onLaunch,
   shortcuts: shortcutsProp,
   isCreating = false,
+  createError,
+  onDismissCreateError,
+  onRetryCreateError,
   defaultBackend = "standard",
   defaultPolicy,
   availableBackends,
@@ -200,7 +208,7 @@ export default function TerminalLauncher({
   }, [defaultPolicy]);
 
   const agentModeOpen = open && sessionType === "agent";
-  const { shortcuts, profileId, fetchEffective } = useEffectiveShortcuts(agentModeOpen, shortcutsProp);
+  const { shortcuts, profileId } = useEffectiveShortcuts(agentModeOpen, shortcutsProp);
   const agentPreferences = useAgentPreferences(agentModeOpen && !shortcutsProp && profileId !== null, profileId);
   const prefs = agentPreferences.preferences;
   const hiddenAgentIds = prefs?.hiddenAgentIds ?? EMPTY_IDS;
@@ -387,10 +395,6 @@ export default function TerminalLauncher({
     else if (sessionType === "shell") launchShell();
   };
 
-  const retryPreferences = shortcutsProp ? undefined : () => {
-    void fetchEffective().then((id) => { if (id === profileId) void agentPreferences.reload(); }).catch(() => { void agentPreferences.reload(); });
-  };
-
   const catalogMessage = targetCatalog?.status === "unconfigured"
     ? t(strings.terminalLauncher.unconfigured)
     : targetCatalog?.status === "configured-empty"
@@ -424,8 +428,8 @@ export default function TerminalLauncher({
         <Menu>
           {/* The trigger's own button styling is for labelled triggers; this one
               wears the library's icon button, shaped like the machine control beside it. */}
-          <MenuTrigger {...{ asChild: true }}>
-            <IconButton data-testid="launcher-overflow" aria-label={t(strings.terminalLauncher.moreActions)} shape="rounded" size="lg">
+          <MenuTrigger {...{ asChild: true }} data-testid="launcher-overflow">
+            <IconButton aria-label={t(strings.terminalLauncher.moreActions)} shape="rounded" size="lg">
               <MoreHorizontal aria-hidden />
             </IconButton>
           </MenuTrigger>
@@ -518,6 +522,12 @@ export default function TerminalLauncher({
         onLaunch={sessionType === "shell" ? launchShell : launchAgent} />
     );
 
+  const createErrorNotice = createError && (
+    <div className="px-4 pb-3">
+      <ErrorBanner error={createError} onDismiss={onDismissCreateError} onRetry={onRetryCreateError} />
+    </div>
+  );
+
   return (
     <ResponsiveDialog
       open={open}
@@ -541,6 +551,7 @@ export default function TerminalLauncher({
       {isDesktop ? (
         <div ref={drawerRoot} tabIndex={-1} onKeyDown={onDrawerKeyDown} data-testid="launcher-desktop" className="grid h-[min(35rem,calc(100dvh-10rem))] grid-cols-[minmax(0,1fr)_380px] outline-none">
           <div className="min-w-0 overflow-y-auto border-e border-wc-default py-4">
+            {createErrorNotice}
             <div className="max-w-[22rem] px-4">{typeTabs}</div>
             {alerts}
             {sessionType === "agent" && agentChoice}
@@ -558,6 +569,7 @@ export default function TerminalLauncher({
         </div>
       ) : (
         <div ref={drawerRoot} tabIndex={-1} onKeyDown={onDrawerKeyDown} data-testid="launcher-phone" className="min-h-[calc(100dvh-14rem)] pt-4 outline-none">
+          {createErrorNotice}
           <div className="px-4">{typeTabs}</div>
           {alerts}
           {sessionType === "agent" && <>{agentChoice}<div className="px-4 pt-3">{settings}<RemoteAIConsentSettings /></div></>}
@@ -569,7 +581,7 @@ export default function TerminalLauncher({
       )}
       <UsageModeSheet open={usageSheet !== null} initialAgentId={usageSheet?.agentId} modelName={(id) => modelLabel(model, id) ?? id} onClose={() => { setUsageSheet(null); }} usageMode={usageMode} />
       <ManageAgents page={managePage} onPage={setManagePage} returnFocusRef={manageButton} target={selected} cards={agents}
-        preferences={shortcutsProp ? null : agentPreferences} preferencesFailed={agentPreferences.error} onRetryPreferences={retryPreferences}
+        preferences={shortcutsProp ? null : agentPreferences}
         onOrder={(ids) => { if (prefs) void agentPreferences.update({ orderedAgentIds: mergeAgentOrder(prefs.orderedAgentIds, ids) }); }}
         onVisibility={(id, hide) => {
           if (!prefs) return;

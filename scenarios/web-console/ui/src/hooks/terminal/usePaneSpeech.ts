@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useTextToSpeech } from "../useTextToSpeech";
-import { useConversationSession } from "../useConversationSession";
 import { useConversationStore } from "../../stores/useConversationStore";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import type { ConversationEvent } from "../../api/conversation";
@@ -8,7 +7,6 @@ import { publishTransport } from "../../domains/tts-playback/transport";
 import { useAgentVoiceStore } from "../../stores/useAgentVoiceStore";
 
 const EMPTY_CONVERSATION_EVENTS: ConversationEvent[] = [];
-const EMPTY_CONVERSATION_CURSOR = { lastSeenSequence: 0, lastListenedSequence: 0 } as const;
 const AUTO_TTS_MAX_AGE_MS = 60_000;
 const TTS_MAX_CHUNK_BYTES = 4500;
 const textEncoder = new TextEncoder();
@@ -124,17 +122,7 @@ export function usePaneSpeech(options: {
   const activePane = useWorkspaceStore((state) => state.activePane);
   const conversationSession = useConversationStore((state) => state.sessions[sessionId]);
   const conversationEvents = conversationSession?.events ?? EMPTY_CONVERSATION_EVENTS;
-  const conversationCursor = conversationSession?.cursor ?? EMPTY_CONVERSATION_CURSOR;
   const conversationHydrated = conversationSession?.hydrated ?? false;
-  const { persistCursor } = useConversationSession(sessionId, { hydrate: false });
-
-  useEffect(() => {
-    if (activePane !== sessionId) return;
-    const latestSequence = conversationEvents[conversationEvents.length - 1]?.sequence;
-    if (latestSequence && latestSequence > conversationCursor.lastSeenSequence) {
-      void persistCursor({ lastSeenSequence: latestSequence });
-    }
-  }, [activePane, conversationCursor.lastSeenSequence, conversationEvents, persistCursor, sessionId]);
 
   const autoTtsBaselineRef = useRef<number | null>(null);
   useEffect(() => {

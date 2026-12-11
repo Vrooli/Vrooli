@@ -65,9 +65,12 @@ func (s *Service) SystemContext() *SystemContext { return s.sysCtx }
 // per-provider enable/timeout config and recording health metrics.
 func (s *Service) Execute(ctx context.Context, systemPrompt, userPrompt string) (result, provider string, err error) {
 	configs := s.configs.GetConfigs(ctx)
+	pinned := paidCommandRequested(ctx)
+	callerPaidRoot, _ := ctx.Value(callerPaidRootContextKey{}).(bool)
 
 	for _, cfg := range configs {
-		if !cfg.Enabled {
+		paid := cfg.Name == "vrooli"
+		if !cfg.Enabled || (pinned && !paid) || (paid && (!callerPaidRoot || (!pinned && consumerToken(ctx) == ""))) {
 			continue
 		}
 
@@ -92,6 +95,9 @@ func (s *Service) Execute(ctx context.Context, systemPrompt, userPrompt string) 
 
 		if pErr != nil {
 			s.configs.RecordError(ctx, cfg.Name)
+			if paid {
+				return "", "", pErr
+			}
 			err = pErr
 			continue
 		}

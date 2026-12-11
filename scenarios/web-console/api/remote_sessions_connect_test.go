@@ -28,7 +28,7 @@ func TestRemoteSessionKeepsTargetBindingWhenBridgeCatalogLosesNode(t *testing.T)
 	}
 	current := &session.Session{ID: "session-1", Backend: backend.Remote}
 
-	projected := srv.managerRemoteSession(context.Background(), current)
+	projected := srv.managerRemoteSession(context.Background(), current, srv.remoteTargetIndex())
 	if projected.ID != current.ID || projected.Owner != "target:bridge-node:node-a" || projected.DisplayLabel != "Build node A" {
 		t.Fatalf("session identity/provenance was lost: %+v", projected)
 	}
@@ -41,6 +41,35 @@ func TestRemoteSessionKeepsTargetBindingWhenBridgeCatalogLosesNode(t *testing.T)
 	if !strings.Contains(targetText(projected.Target, "failure_rung"), "not present") ||
 		!strings.Contains(targetText(projected.Target, "recovery_action"), "Refresh the target catalog") {
 		t.Fatalf("missing target lacks clear recovery guidance: %v", projected.Target)
+	}
+}
+
+func TestRemoteSessionWithoutProvenanceDoesNotBecomeLocal(t *testing.T) {
+	store := sessionstore.NewInMemory()
+	if err := store.Save(context.Background(), sessionstore.Metadata{
+		ID: "session-without-owner", Backend: backend.Remote, Origin: sessionstore.OriginRemote,
+	}); err != nil {
+		t.Fatalf("save session provenance: %v", err)
+	}
+	srv := &Server{sessionStore: store}
+	projected := srv.managerRemoteSession(context.Background(), &session.Session{ID: "session-without-owner", Backend: backend.Remote}, nil)
+	if projected.Target == nil || projected.Target.GetKind() != "bridge-node" || projected.Target.GetId() == "local" {
+		t.Fatalf("remote backend without provenance must remain visibly remote: %+v", projected)
+	}
+	if projected.Owner != "target:" || projected.DisplayLabel != "Remote target" {
+		t.Fatalf("empty provenance overwrote remote fallback: owner=%q label=%q", projected.Owner, projected.DisplayLabel)
+	}
+}
+
+func TestRemoteTargetIndexReadsCatalogOncePerSnapshot(t *testing.T) {
+	calls := 0
+	srv := &Server{remoteTargetCatalog: func() []targetConnection {
+		calls++
+		return []targetConnection{{Target: targetmodel.Target{ID: "bridge-node:node-a", Label: "Build node A"}}}
+	}}
+	index := srv.remoteTargetIndex()
+	if calls != 1 || index["bridge-node:node-a"].Label != "Build node A" {
+		t.Fatalf("target snapshot calls=%d index=%v", calls, index)
 	}
 }
 

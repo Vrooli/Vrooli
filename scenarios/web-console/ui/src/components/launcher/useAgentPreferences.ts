@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AgentPreferences as WirePreferences } from "@vrooli/proto-types/web-console/v1/shortcuts/shortcuts_pb";
 import { shortcutsClient } from "../../api/shortcuts";
+import { logActionFailure, type ErrorInfo } from "../../lib/errors";
 
 export type AgentOrderMode = "custom" | "recent";
 
@@ -37,7 +38,7 @@ function decode(value: WirePreferences): Preferences {
 export function useAgentPreferences(enabled: boolean, expectedProfileId: string | null) {
   const [preferences, setPreferences] = useState<Preferences | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<ErrorInfo | null>(null);
   const generation = useRef(0);
   const saving = useRef(false);
 
@@ -50,9 +51,12 @@ export function useAgentPreferences(enabled: boolean, expectedProfileId: string 
       const value = result.preferences;
       if (!value || value.profileId !== expectedProfileId) throw new Error("Agent preferences profile changed");
       setPreferences(decode(value));
-      setError(false);
-    } catch {
-      if (request === generation.current) { setPreferences(null); setError(true); }
+      setError(null);
+    } catch (cause: unknown) {
+      if (request === generation.current) {
+        setPreferences(null);
+        setError(logActionFailure("launcher.agent_preferences.get", cause, expectedProfileId ? { profile_id: expectedProfileId } : {}));
+      }
     } finally {
       if (request === generation.current) setBusy(false);
     }
@@ -61,7 +65,7 @@ export function useAgentPreferences(enabled: boolean, expectedProfileId: string 
   useEffect(() => {
     const requestGeneration = generation;
     if (enabled) void load();
-    else { generation.current++; setPreferences(null); setError(false); setBusy(false); }
+    else { generation.current++; setPreferences(null); setError(null); setBusy(false); }
     return () => { requestGeneration.current++; };
   }, [enabled, load]);
 
@@ -80,8 +84,8 @@ export function useAgentPreferences(enabled: boolean, expectedProfileId: string 
       if (request !== generation.current) return;
       if (!result.preferences) throw new Error("Agent preferences missing");
       setPreferences(decode(result.preferences));
-      setError(false);
-    } catch {
+      setError(null);
+    } catch (cause: unknown) {
       if (request === generation.current) {
         // Re-read owner state after a conflict; surface the failure so the user
         // knows their change was not accepted and can make it again.
@@ -89,8 +93,15 @@ export function useAgentPreferences(enabled: boolean, expectedProfileId: string 
           const result = await shortcutsClient.getAgentPreferences({});
           if (request === generation.current && result.preferences?.profileId === expectedProfileId) setPreferences(decode(result.preferences));
           else if (request === generation.current) setPreferences(null);
-        } catch { if (request === generation.current) setPreferences(null); }
-        if (request === generation.current) setError(true);
+        } catch (refreshCause: unknown) {
+          if (request === generation.current) {
+            setPreferences(null);
+            logActionFailure("launcher.agent_preferences.get", refreshCause, expectedProfileId ? { profile_id: expectedProfileId } : {});
+          }
+        }
+        if (request === generation.current) {
+          setError(logActionFailure("launcher.agent_preferences.update", cause, { profile_id: preferences.profileId }));
+        }
       }
     } finally {
       saving.current = false;
@@ -98,10 +109,7 @@ export function useAgentPreferences(enabled: boolean, expectedProfileId: string 
     }
   }, [expectedProfileId, preferences]);
 
-  /**
-   * Records a launch for the Recent order. Nothing waits on it and a lost record
-   * costs one position, so it never reports an error; a conflict re-reads once.
-   */
+  /** Records a launch in the background, re-reading once after a revision conflict. */
   const recordLaunch = useCallback((agentId: string) => {
     if (!preferences) return;
     const write = (current: Preferences) => shortcutsClient.updateAgentPreferences({
@@ -111,7 +119,9 @@ export function useAgentPreferences(enabled: boolean, expectedProfileId: string 
     void write(preferences).catch(async () => {
       const fresh = (await shortcutsClient.getAgentPreferences({})).preferences;
       if (fresh) await write(decode(fresh));
-    }).catch(() => undefined);
+    }).catch((cause: unknown) => {
+      logActionFailure("launcher.agent_preferences.record_launch", cause, { agent_id: agentId });
+    });
   }, [preferences]);
 
   return { preferences, busy, error, reload: load, update, recordLaunch };

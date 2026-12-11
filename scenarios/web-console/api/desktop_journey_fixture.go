@@ -15,13 +15,13 @@ import (
 // desktop driver submits the fixed command through the rendered terminal.
 func (s *Server) desktopTerminalFixture(w http.ResponseWriter, r *http.Request) {
 	if r.RemoteAddr != "" && !strings.HasPrefix(r.RemoteAddr, "127.0.0.1:") && !strings.HasPrefix(r.RemoteAddr, "[::1]:") {
-		http.Error(w, "loopback only", http.StatusForbidden)
+		writeRequestCatalogError(w, r, "desktop_journey.terminal", "permission_denied", "This fixture is available only to local desktop requests")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 	defer cancel()
 	if s.desktopCreateSession == nil {
-		http.Error(w, "terminal session creator unavailable", http.StatusServiceUnavailable)
+		writeRequestCatalogError(w, r, "desktop_journey.terminal", "dependency_unavailable", "Terminal session creation is unavailable")
 		return
 	}
 	sess, err := s.desktopCreateSession(ctx, sessionsH.CreateInput{
@@ -33,7 +33,7 @@ func (s *Server) desktopTerminalFixture(w http.ResponseWriter, r *http.Request) 
 		DisplayLabel: "desktop-journey-terminal-fixture",
 	})
 	if err != nil {
-		http.Error(w, "terminal session unavailable", http.StatusServiceUnavailable)
+		writeRequestCatalogFailure(w, r, "desktop_journey.terminal", "dependency_unavailable", "Terminal session creation is unavailable", err)
 		return
 	}
 	cleanupSession := func() {
@@ -52,16 +52,19 @@ func (s *Server) desktopTerminalFixture(w http.ResponseWriter, r *http.Request) 
 	_ = sess
 	select {
 	case <-ctx.Done():
-		http.Error(w, "terminal output timed out", http.StatusGatewayTimeout)
+		writeRequestCatalogFailure(w, r, "desktop_journey.terminal", "dependency_timeout", "Terminal journey fixture timed out", ctx.Err())
 		return
 	case <-time.After(2 * time.Second):
 	}
 
 	if s.events == nil {
-		http.Error(w, "terminal event logger unavailable", http.StatusServiceUnavailable)
+		writeRequestCatalogError(w, r, "desktop_journey.terminal", "dependency_unavailable", "Terminal event stream is unavailable")
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	_, _ = w.Write([]byte(`{"observed":"terminal_output=desktop-terminal-fixture","route":"bundled-private","app_key":"web-console"}`))
+	writeJSON(w, http.StatusOK, map[string]string{
+		"observed": "terminal_output=desktop-terminal-fixture",
+		"route":    "bundled-private",
+		"app_key":  "web-console",
+	})
 	go cleanupSession()
 }

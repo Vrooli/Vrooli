@@ -1,15 +1,17 @@
 import { useEffect, useState } from "react";
-import { getBusinessAccountUsage, getBusinessAccounts, type BusinessAccount, type BusinessAccountUsageSummary } from "../../api/monetization";
+import { useBusinessAccountUsage, useBusinessAccounts } from "../../hooks/useBusinessAccountData";
 
 /** The accounts a metered Vrooli-credits launch may bill, and the chosen one's remaining credits. */
 export function useBillingAccount(enabled: boolean, accountId: string, setAccountId: (id: string) => void, ownerDefaultMaxCredits?: number) {
-  const [accounts, setAccounts] = useState<BusinessAccount[]>([]);
-  const [accountsLoading, setAccountsLoading] = useState(false);
-  const [accountsFailed, setAccountsFailed] = useState(false);
+  const accountsQuery = useBusinessAccounts(enabled);
+  const accounts = accountsQuery.data;
+  const accountsLoading = enabled && accountsQuery.isFetching;
+  const accountsFailed = enabled && accountsQuery.isError;
   const [maxCredits, setMaxCredits] = useState(5000);
-  const [usage, setUsage] = useState<BusinessAccountUsageSummary | null>(null);
-  const [usageLoading, setUsageLoading] = useState(false);
-  const [usageFailed, setUsageFailed] = useState(false);
+  const selectedAccountAvailable = accounts.some((account) => account.id === accountId);
+  const usageQuery = useBusinessAccountUsage(accountId, enabled && selectedAccountAvailable);
+  const usageLoading = enabled && Boolean(accountId) && usageQuery.isFetching;
+  const usageFailed = enabled && selectedAccountAvailable && usageQuery.isError;
 
   useEffect(() => {
     if (enabled && typeof ownerDefaultMaxCredits === "number" && Number.isFinite(ownerDefaultMaxCredits) && ownerDefaultMaxCredits > 0) {
@@ -18,41 +20,16 @@ export function useBillingAccount(enabled: boolean, accountId: string, setAccoun
   }, [enabled, ownerDefaultMaxCredits]);
 
   useEffect(() => {
-    setAccounts([]);
-    setAccountsFailed(false);
-    setAccountId("");
-    if (!enabled) { setAccountsLoading(false); return; }
-    let cancelled = false;
-    setAccountsLoading(true);
-    void getBusinessAccounts().then((response) => {
-      if (cancelled) return;
-      // The server encodes an empty list as null.
-      const list = (response.accounts as BusinessAccount[] | null) ?? [];
-      setAccounts(list);
-      setAccountId(list[0]?.id ?? "");
-    }).catch(() => {
-      if (!cancelled) setAccountsFailed(true);
-    }).finally(() => { if (!cancelled) setAccountsLoading(false); });
-    return () => { cancelled = true; };
-  }, [enabled]);
+    if (!enabled) {
+      setAccountId("");
+      return;
+    }
+    if (accountsQuery.isSuccess && !accountsQuery.isFetching && !accounts.some((account) => account.id === accountId)) {
+      setAccountId(accounts[0]?.id ?? "");
+    }
+  }, [accountId, accounts, accountsQuery.isFetching, accountsQuery.isSuccess, enabled, setAccountId]);
 
-  useEffect(() => {
-    setUsage(null);
-    setUsageFailed(false);
-    if (!enabled || !accountId) { setUsageLoading(false); return; }
-    let cancelled = false;
-    setUsageLoading(true);
-    void getBusinessAccountUsage(accountId).then((summary) => {
-      if (cancelled) return;
-      if (summary.business_account_id === accountId) setUsage(summary);
-      else setUsageFailed(true);
-    }).catch(() => {
-      if (!cancelled) setUsageFailed(true);
-    }).finally(() => { if (!cancelled) setUsageLoading(false); });
-    return () => { cancelled = true; };
-  }, [accountId, enabled]);
-
-  const usageCurrent = usage?.business_account_id === accountId ? usage : null;
+  const usageCurrent = usageQuery.data?.business_account_id === accountId ? usageQuery.data : null;
   return {
     accounts, accountsLoading, accountsFailed, accountId, setAccountId, maxCredits, setMaxCredits, usage: usageCurrent, usageLoading, usageFailed,
     /** A paid launch cannot start until the account and its credits are known. */

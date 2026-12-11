@@ -1,7 +1,8 @@
 import { useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useActionQuery } from "../lib/actionQueries";
 import { listApprovals, type ApprovalDecision } from "../api/approvals";
 import { useApprovalsStore } from "../stores/useApprovalsStore";
+import { toQueryErrorInfo } from "../lib/errors";
 
 /**
  * Poll the operator's approvals and keep the store's pendingCount in sync so
@@ -20,11 +21,12 @@ export function useApprovals(options?: { openOnly?: boolean; enabled?: boolean }
   const enabled = options?.enabled ?? true;
   const setPendingCount = useApprovalsStore((s) => s.setPendingCount);
 
-  const query = useQuery<ApprovalDecision[]>({
+  const query = useActionQuery<ApprovalDecision[]>({
     queryKey: ["approvals", openOnly],
     queryFn: () => listApprovals(openOnly, 100),
     refetchInterval: 30_000,
     enabled,
+    meta: { operation: "approvals.list", context: { open_only: openOnly } },
   });
 
   // Keep the badge/banner count honest from whichever fetch is the pending one.
@@ -34,7 +36,10 @@ export function useApprovals(options?: { openOnly?: boolean; enabled?: boolean }
     }
   }, [openOnly, query.data, setPendingCount]);
 
-  return query;
+  return {
+    ...query,
+    failureInfo: query.error ? toQueryErrorInfo(query.error) : null,
+  };
 }
 
 /**
@@ -44,13 +49,14 @@ export function useApprovals(options?: { openOnly?: boolean; enabled?: boolean }
  */
 export function useApprovalsBadgePoll(enabled = true) {
   const setPendingCount = useApprovalsStore((s) => s.setPendingCount);
-  const query = useQuery<ApprovalDecision[]>({
+  const query = useActionQuery<ApprovalDecision[]>({
     queryKey: ["approvals-badge"],
     queryFn: () => listApprovals(true, 100),
     refetchInterval: 60_000,
     enabled,
     // A transient hub outage should not clear the badge to zero mid-session.
     staleTime: 55_000,
+    meta: { operation: "approvals.badge.list" },
   });
   useEffect(() => {
     if (query.data) setPendingCount(query.data.filter((d) => d.state === "pending").length);

@@ -161,7 +161,15 @@ type conversationThreadStore interface {
 // ConversationProjectionPage is one page of the Messages projection: the
 // conversation rows of one thread interleaved with work rows, plus (for the
 // main thread's newest page) the session's agent threads.
+type ConversationUnreadReplies struct {
+	Count           int64
+	FirstSequence   int64
+	FirstEventID    string
+	ThroughSequence int64
+}
+
 type ConversationProjectionPage struct {
+	Unread         *ConversationUnreadReplies
 	State          ConversationSessionState
 	HasMore        bool
 	OldestSequence int64

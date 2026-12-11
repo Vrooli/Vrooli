@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { DEFAULT_SHORTCUTS, type ShortcutEntry } from "../../consts/shortcuts";
 import { shortcutsClient } from "../../api/shortcuts";
+import { logActionFailure } from "../../lib/errors";
 
 /**
  * Wire shortcuts to the UI shape. Proto string fields are never undefined, so
@@ -20,12 +21,6 @@ export function useEffectiveShortcuts(open: boolean, shortcutsProp: ShortcutEntr
   const [apiShortcuts, setApiShortcuts] = useState<ShortcutEntry[] | null>(null);
   const [profileId, setProfileId] = useState<string | null>(null);
 
-  const fetchEffective = useCallback(() => shortcutsClient.getEffective({}).then((response) => {
-    setApiShortcuts(decodeShortcuts(response.shortcuts));
-    setProfileId(response.profileId);
-    return response.profileId;
-  }), []);
-
   useEffect(() => {
     if (!open || shortcutsProp) return;
     let cancelled = false;
@@ -36,11 +31,14 @@ export function useEffectiveShortcuts(open: boolean, shortcutsProp: ShortcutEntr
         setApiShortcuts(decodeShortcuts(response.shortcuts));
         setProfileId(response.profileId);
       })
-      .catch(() => {
-        if (!cancelled) { setApiShortcuts(null); setProfileId(null); }
+      .catch((cause: unknown) => {
+        if (cancelled) return;
+        logActionFailure("launcher.shortcuts.get_effective", cause);
+        setApiShortcuts(null);
+        setProfileId(null);
       });
     return () => { cancelled = true; };
   }, [open, shortcutsProp]);
 
-  return { shortcuts: shortcutsProp ?? apiShortcuts ?? DEFAULT_SHORTCUTS, profileId, fetchEffective };
+  return { shortcuts: shortcutsProp ?? apiShortcuts ?? DEFAULT_SHORTCUTS, profileId };
 }

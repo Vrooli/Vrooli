@@ -1,5 +1,6 @@
 import { buildSessionWsUrl } from "./sessions";
 import type { DuplexAudioChunk } from "../audio-integration";
+import type { ErrorCategory } from "../lib/errors";
 
 export interface AgentVoiceCapability {
   available: boolean;
@@ -15,6 +16,10 @@ export interface AgentVoiceEvent {
   method?: string;
   message?: string;
   code?: string;
+  category?: ErrorCategory;
+  recovery?: string;
+  retry?: boolean;
+  requestId?: string;
   params?: {
     sdp?: string;
     audio?: DuplexAudioChunk;
@@ -39,6 +44,10 @@ export function parseAgentVoiceEvent(data: string): AgentVoiceEvent | null {
     const event: AgentVoiceEvent = { type: value.type };
     if (typeof value.message === "string") event.message = value.message;
     if (typeof value.code === "string") event.code = value.code;
+    if (typeof value.category === "string") event.category = value.category;
+    if (typeof value.recovery === "string") event.recovery = value.recovery;
+    if (typeof value.retry === "boolean") event.retry = value.retry;
+    if (typeof value.requestId === "string") event.requestId = value.requestId;
     if (typeof value.method === "string") event.method = value.method;
     if (value.type === "capability") {
       const cap = value.capability;

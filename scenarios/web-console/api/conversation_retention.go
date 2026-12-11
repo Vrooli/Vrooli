@@ -102,8 +102,9 @@ func (s *conversationRetentionSweeper) sweep() int64 {
 	if days <= 0 && maxPerSession <= 0 {
 		return 0
 	}
+	operationID := fmt.Sprintf("web-console:conversation-retention:%d", time.Now().UTC().UnixNano())
 	if s.ledger == nil {
-		log.Printf("conversation-retention: sweep skipped; continuity receipt ledger is unavailable")
+		logBackgroundCatalogFailure("conversation.retention.receipt", operationID, "dependency_unavailable", "", nil)
 		return 0
 	}
 	cutoff := time.Time{}
@@ -111,7 +112,6 @@ func (s *conversationRetentionSweeper) sweep() int64 {
 		cutoff = time.Now().UTC().AddDate(0, 0, -days)
 	}
 	ctx := context.Background()
-	operationID := fmt.Sprintf("web-console:conversation-retention:%d", time.Now().UTC().UnixNano())
 	if _, err := s.ledger.Put(ctx, continuity.Receipt{
 		OperationID: operationID,
 		SessionID:   "conversation-retention",
@@ -124,19 +124,19 @@ func (s *conversationRetentionSweeper) sweep() int64 {
 		Status:      "pending",
 		CreatedAt:   time.Now().UTC(),
 	}); err != nil {
-		log.Printf("conversation-retention: sweep skipped; create receipt: %v", err)
+		logBackgroundCatalogFailure("conversation.retention.receipt.create", operationID, "dependency_unavailable", "", err)
 		return 0
 	}
-	removed, err := s.pruner.PruneEvents(ctx, cutoff, maxPerSession)
+	removed, err := s.pruner.PruneEvents(s.ctx, cutoff, maxPerSession)
 	if err != nil {
 		if _, completeErr := s.ledger.Complete(ctx, operationID, "failed", "retention_prune_failed", time.Now().UTC()); completeErr != nil {
-			log.Printf("conversation-retention: complete failed receipt: %v", completeErr)
+			logBackgroundCatalogFailure("conversation.retention.receipt.complete", operationID, "dependency_unavailable", "", completeErr)
 		}
-		log.Printf("conversation-retention: sweep failed: %v", err)
+		logBackgroundCatalogFailure("conversation.retention.prune", operationID, "dependency_unavailable", "", err)
 		return 0
 	}
 	if _, err := s.ledger.Complete(ctx, operationID, "succeeded", "", time.Now().UTC()); err != nil {
-		log.Printf("conversation-retention: complete receipt: %v", err)
+		logBackgroundCatalogFailure("conversation.retention.receipt.complete", operationID, "dependency_unavailable", "", err)
 		return 0
 	}
 	if removed > 0 {

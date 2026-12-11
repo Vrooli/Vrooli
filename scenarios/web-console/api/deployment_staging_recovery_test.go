@@ -42,14 +42,15 @@ func (f *stagingRecoveryDMFixture) GetOperation(_ context.Context, request *conn
 
 type stagingRecoveryS2CFixture struct {
 	s2cdeploymentsconnect.UnimplementedDeploymentsServiceHandler
-	previewRef    string
-	owner         *s2cdeploymentsv1.DeploymentRecoveryOperation
-	previewCalls  int
-	findCalls     int
-	startCalls    int
-	lastStart     *s2cdeploymentsv1.StartDeploymentRecoveryRequest
-	allowedBearer string
-	deniedBearer  string
+	previewRef     string
+	owner          *s2cdeploymentsv1.DeploymentRecoveryOperation
+	previewCalls   int
+	findCalls      int
+	startCalls     int
+	lastStart      *s2cdeploymentsv1.StartDeploymentRecoveryRequest
+	loseStartReply bool
+	allowedBearer  string
+	deniedBearer   string
 }
 
 func (f *stagingRecoveryS2CFixture) authorize(header http.Header) error {
@@ -111,6 +112,9 @@ func (f *stagingRecoveryS2CFixture) StartDeploymentRecovery(_ context.Context, r
 		Status: "running", ExpectedCurrentBundleSha256: req.Msg.GetExpectedCurrentBundleSha256(),
 		LastGoodReleaseDigest: req.Msg.GetLastGoodReleaseDigest(), ReviewRef: req.Msg.GetReviewRef(),
 		PreviewRef: req.Msg.GetPreviewRef(), DataCompatibility: req.Msg.GetDataCompatibility(),
+	}
+	if f.loseStartReply {
+		return nil, connect.NewError(connect.CodeUnavailable, nil)
 	}
 	return connect.NewResponse(f.owner), nil
 }

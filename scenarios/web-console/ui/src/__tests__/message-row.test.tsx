@@ -1,4 +1,5 @@
 import { renderWithProviders as render } from "../test-utils";
+import axe from "axe-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import MessagesPane from "../components/MessagesPane";
@@ -96,6 +97,13 @@ describe("message row", () => {
     window.matchMedia = originalMatchMedia;
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  it("keeps the message surface's ARIA attributes valid", async () => {
+    setPointer(false);
+    const { container } = render(<MessagesPane {...props} />);
+    const result = await axe.run(container, { runOnly: ["aria-allowed-attr"] });
+    expect(result.violations).toEqual([]);
   });
 
   it("[REQ:P0-017c] shows the speaker, a time, and the text, with no actions at rest", () => {

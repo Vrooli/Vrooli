@@ -1,7 +1,8 @@
+import { setLocale } from "../../i18n";
 import { createRef } from "react";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderWithProviders as render } from "../../test-utils";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BrowserHubPane, decodeBrowserHubBinaryFrame, decodeBrowserHubSessionFrame, MAX_BROWSER_FRAME_PIXELS, validateDecodedBrowserFrame, type BrowserHubPaneHandle, type HubMessage } from "./BrowserHubPane";
 
 class FakeWebSocket extends EventTarget {
@@ -34,6 +35,9 @@ afterEach(() => {
   FakeWebSocket.created = [];
   vi.unstubAllGlobals();
 });
+
+// These tests assert the user-facing English labels and announcements.
+beforeEach(async () => { await setLocale("en"); });
 
 describe("BrowserHubPane", () => {
   it("preserves the owner revoked state instead of showing an endless connect state", () => {
@@ -198,10 +202,10 @@ describe("BrowserHubPane", () => {
     expect(surface).toHaveAttribute("aria-disabled", "true");
     const source = "a".repeat(32);
     act(() => socket.binaryMessage(frameFor("bas-session-17", { viewport_width: 100, viewport_height: 50, input_source: source })));
-    await waitFor(() => expect(screen.getByLabelText("Browser viewer telemetry")).toHaveTextContent(/Frames 2/));
+    await waitFor(() => expect(screen.getByLabelText("Browser transport statistics")).toHaveTextContent(/Frames 2/));
     expect(surface).toHaveAttribute("aria-disabled", "true");
     act(() => socket.binaryMessage(frameFor("bas-session-17", { viewport_width: 100, viewport_height: 100 })));
-    await waitFor(() => expect(screen.getByLabelText("Browser viewer telemetry")).toHaveTextContent(/Frames 3/));
+    await waitFor(() => expect(screen.getByLabelText("Browser transport statistics")).toHaveTextContent(/Frames 3/));
     expect(surface).toHaveAttribute("aria-disabled", "true");
     act(() => socket.binaryMessage(frameFor("bas-session-17", { viewport_width: 100, viewport_height: 100, input_source: source })));
     await waitFor(() => expect(surface).toHaveAttribute("aria-disabled", "false"));
@@ -213,7 +217,7 @@ describe("BrowserHubPane", () => {
     expect(sentInput.input.input_id).toMatch(/^wc-input-\d+$/);
     act(() => socket.message(JSON.stringify({ type: "recording_input_applied", session_id: "bas-session-17", input_id: sentInput.input.input_id })));
     act(() => socket.binaryMessage(frameFor("bas-session-17")));
-    await waitFor(() => expect(screen.getByLabelText("Browser viewer telemetry")).toHaveTextContent(/input to next painted frame .* \(1 samples\)/));
+    await waitFor(() => expect(screen.getByLabelText("Browser transport statistics")).toHaveTextContent(/input to next painted frame .* \(1 samples\)/));
     expect(screen.queryByText(/stream is not ready for input/)).toBeNull();
     expect(surface).toHaveAttribute("aria-disabled", "true");
     act(() => socket.message(JSON.stringify({ type: "recording_input_rejected", session_id: "bas-session-17", code: "INPUT_SOURCE_CHANGED" })));

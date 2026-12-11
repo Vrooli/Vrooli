@@ -44,3 +44,9 @@ const (
 	RESTReasonStreamUpgrade   = endpoints.RESTReasonStreamUpgrade
 	RESTReasonBrowserSurface  = endpoints.RESTReasonBrowserSurface
 )
+
+// BrowserRESTException builds the canonical payload declaration for a
+// browser-facing REST compatibility route.
+func BrowserRESTException(note string) *RESTException {
+	return endpoints.BrowserRESTException(note)
+}

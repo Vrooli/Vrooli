@@ -34,14 +34,12 @@ describe("KeyComboPicker", () => {
     expect(screen.getByTestId("combo-picker.backdrop")).toBeInTheDocument();
   });
 
-  it("pressing the backdrop closes bottom sheet", async () => {
+  it("clicking the backdrop closes the bottom sheet", async () => {
     render(<KeyComboPicker {...defaultProps} />);
     fireEvent.click(screen.getByTestId("combo-picker-trigger"));
     expect(screen.getByTestId("combo-picker")).toBeInTheDocument();
 
-    // The backdrop dismisses on press, not on click, and the sheet stays
-    // mounted for the length of its exit transition before it is removed.
-    fireEvent.pointerDown(screen.getByTestId("combo-picker.backdrop"));
+    fireEvent.click(screen.getByTestId("combo-picker.backdrop"));
     await waitForElementToBeRemoved(() => screen.queryByTestId("combo-picker"));
   });
 

@@ -1,0 +1,51 @@
+{
+  "description": "Synthetic WCX3 workspace with 20 sessions, one waiting agent, one done-unviewed session, and one pending approval.",
+  "panes": [
+    { "sessionId": "session-01", "name": "Build agent", "groupId": "release", "manuallyUnread": false },
+    { "sessionId": "session-02", "name": "Test runner", "groupId": "release", "manuallyUnread": false },
+    { "sessionId": "session-03", "name": "Docs reviewer", "groupId": "release", "manuallyUnread": false },
+    { "sessionId": "session-04", "name": "API migration", "groupId": "platform", "manuallyUnread": false },
+    { "sessionId": "session-05", "name": "UI polish", "groupId": "platform", "manuallyUnread": false },
+    { "sessionId": "session-06", "name": "Database check", "groupId": "platform", "manuallyUnread": false },
+    { "sessionId": "session-07", "name": "Dependency audit", "groupId": null, "manuallyUnread": false },
+    { "sessionId": "session-08", "name": "Security review", "groupId": null, "manuallyUnread": false },
+    { "sessionId": "session-09", "name": "Customer report", "groupId": null, "manuallyUnread": false },
+    { "sessionId": "session-10", "name": "Release notes", "groupId": null, "manuallyUnread": false },
+    { "sessionId": "session-11", "name": "Performance run", "groupId": null, "manuallyUnread": false },
+    { "sessionId": "session-12", "name": "A11y scan", "groupId": null, "manuallyUnread": false },
+    { "sessionId": "session-13", "name": "Build matrix", "groupId": null, "manuallyUnread": false },
+    { "sessionId": "session-14", "name": "Translation pass", "groupId": null, "manuallyUnread": false },
+    { "sessionId": "session-15", "name": "Browser smoke", "groupId": null, "manuallyUnread": false },
+    { "sessionId": "session-16", "name": "Session cleanup", "groupId": null, "manuallyUnread": false },
+    { "sessionId": "session-17", "name": "Docs index", "groupId": null, "manuallyUnread": false },
+    { "sessionId": "session-18", "name": "Issue triage", "groupId": null, "manuallyUnread": false },
+    { "sessionId": "session-19", "name": "Notes", "groupId": null, "manuallyUnread": true },
+    { "sessionId": "session-20", "name": "Unassigned task", "groupId": null, "manuallyUnread": false }
+  ],
+  "activities": {
+    "session-01": { "state": "working", "source": "harness_event", "confidence": 0.95, "since": "2026-12-08T12:00:00Z", "harness": "test" },
+    "session-02": { "state": "idle", "source": "hook", "confidence": 0.9, "since": "2026-12-08T11:58:00Z", "harness": "test" },
+    "session-03": { "state": "waiting", "source": "harness_event", "confidence": 0.95, "since": "2026-12-08T11:59:30Z", "harness": "test", "prompt": { "kind": "question", "text": "Choose the release target", "options": [], "answerable": true } },
+    "session-04": { "state": "working", "source": "output_clock", "confidence": 0.7, "since": "2026-12-08T11:59:00Z", "harness": "test" },
+    "session-05": { "state": "idle", "source": "hook", "confidence": 0.9, "since": "2026-12-08T11:50:00Z", "harness": "test" },
+    "session-06": { "state": "unknown", "source": "output_clock", "confidence": 0.5, "since": "2026-12-08T11:40:00Z", "harness": "test" },
+    "session-07": { "state": "idle", "source": "screen", "confidence": 0.7, "since": "2026-12-08T11:30:00Z", "harness": "test" },
+    "session-08": { "state": "working", "source": "harness_event", "confidence": 0.95, "since": "2026-12-08T11:20:00Z", "harness": "test" },
+    "session-09": { "state": "idle", "source": "hook", "confidence": 0.9, "since": "2026-12-08T11:10:00Z", "harness": "test" },
+    "session-10": { "state": "unknown", "source": "output_clock", "confidence": 0.5, "since": "2026-12-08T11:00:00Z", "harness": "test" },
+    "session-11": { "state": "working", "source": "screen", "confidence": 0.7, "since": "2026-12-08T10:50:00Z", "harness": "test" },
+    "session-12": { "state": "idle", "source": "hook", "confidence": 0.9, "since": "2026-12-08T10:40:00Z", "harness": "test" },
+    "session-13": { "state": "working", "source": "output_clock", "confidence": 0.7, "since": "2026-12-08T10:30:00Z", "harness": "test" },
+    "session-14": { "state": "idle", "source": "screen", "confidence": 0.7, "since": "2026-12-08T10:20:00Z", "harness": "test" },
+    "session-15": { "state": "unknown", "source": "output_clock", "confidence": 0.5, "since": "2026-12-08T10:10:00Z", "harness": "test" },
+    "session-16": { "state": "idle", "source": "hook", "confidence": 0.9, "since": "2026-12-08T10:00:00Z", "harness": "test" },
+    "session-17": { "state": "working", "source": "harness_event", "confidence": 0.95, "since": "2026-12-08T09:50:00Z", "harness": "test" },
+    "session-18": { "state": "idle", "source": "screen", "confidence": 0.7, "since": "2026-12-08T09:40:00Z", "harness": "test" },
+    "session-19": { "state": "idle", "source": "hook", "confidence": 0.9, "since": "2026-12-08T09:30:00Z", "harness": "test" },
+    "session-20": { "state": "unknown", "source": "output_clock", "confidence": 0.5, "since": "2026-12-08T09:20:00Z", "harness": "test" }
+  },
+  "unreadCounts": { "session-02": 2 },
+  "pendingApprovals": [
+    { "id": "approval-release-target", "question": "Approve release target?", "status": "pending" }
+  ]
+}

@@ -53,7 +53,7 @@
         {
           "status": 400,
           "code": "invalid_argument",
-          "description": "Prompt missing"
+          "description": "Prompt or operation ID is invalid"
         },
         {
           "status": 402,
@@ -61,9 +61,14 @@
           "description": "Routed inference requires credits"
         },
         {
+          "status": 409,
+          "code": "outcome_uncertain",
+          "description": "Reuse the same operation ID and exact request only to reconcile uncertainty; the original output may not be recovered"
+        },
+        {
           "status": 503,
-          "code": "unavailable",
-          "description": "All AI providers failed"
+          "code": "ai_provider_unavailable",
+          "description": "AI providers are unavailable"
         }
       ],
       "rest_exception": {
@@ -114,8 +119,13 @@
         },
         {
           "status": 503,
-          "code": "unavailable",
+          "code": "ai_provider_unavailable",
           "description": "All AI providers failed"
+        },
+        {
+          "status": 503,
+          "code": "outcome_uncertain",
+          "description": "Reuse the same operation ID and exact request only to reconcile uncertainty; the original output may not be recovered"
         }
       ]
     },
@@ -148,8 +158,13 @@
         },
         {
           "status": 503,
-          "code": "unavailable",
+          "code": "ai_provider_unavailable",
           "description": "All AI providers failed"
+        },
+        {
+          "status": 503,
+          "code": "outcome_uncertain",
+          "description": "Reuse the same operation ID and exact request only to reconcile uncertainty; the original output may not be recovered"
         }
       ]
     },
@@ -187,6 +202,11 @@
           "status": 400,
           "code": "invalid_argument",
           "description": "Unknown provider or out-of-range value"
+        },
+        {
+          "status": 500,
+          "code": "internal_error",
+          "description": "Provider configuration could not be updated"
         }
       ]
     },
@@ -357,6 +377,14 @@
       "category": "audio_runtime"
     },
     {
+      "id": "audio_runtime_transcribe_stream",
+      "path": "/vrooli.web_console.v1.audio_runtime.AudioRuntimeService/TranscribeStream",
+      "method": "POST",
+      "summary": "Transcribe streaming audio",
+      "description": "",
+      "category": "audio_runtime"
+    },
+    {
       "id": "audio_runtime_synthesize",
       "path": "/vrooli.web_console.v1.audio_runtime.AudioRuntimeService/Synthesize",
       "method": "POST",
@@ -405,11 +433,27 @@
       "category": "capabilities"
     },
     {
+      "id": "capabilities_list_harnesses",
+      "path": "/vrooli.web_console.v1.capabilities.CapabilitiesService/ListHarnesses",
+      "method": "POST",
+      "summary": "List coding-agent harnesses on a target",
+      "description": "Returns each harness's identity and features from its resource descriptor. A declared usage window only reserves space.",
+      "category": "capabilities"
+    },
+    {
       "id": "capabilities_agent_update",
       "path": "/vrooli.web_console.v1.capabilities.CapabilitiesService/AgentUpdate",
       "method": "POST",
       "summary": "Get target-specific agent update status",
-      "description": "Checks the installed agent against its resource-owned upstream source. A matching probe does not verify a custom launch command.",
+      "description": "Reports the agent's install state, its one primary action and the update preconditions from the target's control plane. A matching probe does not verify a custom launch command.",
+      "category": "capabilities"
+    },
+    {
+      "id": "capabilities_run_agent_update_action",
+      "path": "/vrooli.web_console.v1.capabilities.CapabilitiesService/RunAgentUpdateAction",
+      "method": "POST",
+      "summary": "Run one action on a target's agent install",
+      "description": "Runs install, update, use_managed_copy, link_managed_copy, rollback or retry through the control plane for the signed-in operator, or refreshes the local model catalog from runner evidence through the same-origin UI. Returns a fresh observation. May run for minutes; repeating the request rejoins a running action.",
       "category": "capabilities"
     },
     {
@@ -461,6 +505,290 @@
           "status": "string",
           "success": "boolean",
           "timestamp": "string"
+        }
+      }
+    },
+    {
+      "id": "coding_backup_status",
+      "path": "/api/v1/coding-backup",
+      "method": "GET",
+      "summary": "Read coding backup eligibility and consent",
+      "description": "Returns the current harness limit, saved owner consent, and the resulting backup decision. Session-specific status is limited to sessions owned by the signed-in user.",
+      "category": "coding_backup",
+      "response": {
+        "type": "object",
+        "properties": {
+          "consent": "CodingBackupConsent | null",
+          "decision": "string",
+          "limit": "CodingLimit",
+          "on_credits": "bool",
+          "revocation_pending": "bool"
+        }
+      },
+      "errors": [
+        {
+          "status": 401,
+          "code": "unauthorized",
+          "description": "A signed-in owner is required"
+        },
+        {
+          "status": 404,
+          "code": "session_not_found",
+          "description": "The requested session is unavailable to this owner"
+        },
+        {
+          "status": 503,
+          "code": "dependency_unavailable",
+          "description": "Session storage is unavailable"
+        }
+      ],
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Coding backup remains a browser REST surface while its handlers are migrated.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "coding_backup_consent",
+      "path": "/api/v1/coding-backup",
+      "method": "POST",
+      "summary": "Save owner-authorized coding backup consent",
+      "description": "Stores bounded consent for a harness, credits account, model, spend cap, and expiry. Provider credentials and diagnostics are never returned.",
+      "category": "coding_backup",
+      "request": {
+        "type": "object",
+        "properties": {
+          "account": "string",
+          "automatic": "bool",
+          "expires_at": "RFC3339 timestamp",
+          "harness": "string",
+          "max_credits": "int64",
+          "model": "string"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "account": "string",
+          "automatic": "bool",
+          "expires_at": "RFC3339 timestamp",
+          "harness": "string",
+          "max_credits": "int64",
+          "model": "string"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_body",
+          "description": "Consent body is not valid JSON"
+        },
+        {
+          "status": 413,
+          "code": "request_too_large",
+          "description": "Consent body exceeds the allowed size"
+        },
+        {
+          "status": 401,
+          "code": "unauthorized",
+          "description": "A signed-in owner is required"
+        },
+        {
+          "status": 401,
+          "code": "subscription_sign_in_required",
+          "description": "Sign in to the subscription account before using credits"
+        },
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "Consent, account, or model is invalid or ineligible"
+        },
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "Consent requires the signed-in owner"
+        },
+        {
+          "status": 402,
+          "code": "credits_required",
+          "description": "The selected account cannot fund this operation"
+        },
+        {
+          "status": 429,
+          "code": "resource_limit_reached",
+          "description": "The selected account reached a usage limit"
+        },
+        {
+          "status": 404,
+          "code": "session_not_found",
+          "description": "The requested session is unavailable to this owner"
+        },
+        {
+          "status": 502,
+          "code": "credential_operation_failed",
+          "description": "Credits eligibility could not be confirmed"
+        },
+        {
+          "status": 503,
+          "code": "credential_authority_unavailable",
+          "description": "Consent could not be saved or prior backup keys could not be revoked"
+        },
+        {
+          "status": 503,
+          "code": "subscription_authority_unavailable",
+          "description": "The subscription authority could not verify the account"
+        }
+      ],
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Coding backup remains a browser REST surface while its handlers are migrated.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "coding_backup_revoke",
+      "path": "/api/v1/coding-backup",
+      "method": "DELETE",
+      "summary": "Revoke coding backup consent",
+      "description": "Revokes saved backup consent and prevents new backup launches while revocation is pending.",
+      "category": "coding_backup",
+      "errors": [
+        {
+          "status": 401,
+          "code": "unauthorized",
+          "description": "A signed-in owner is required"
+        },
+        {
+          "status": 404,
+          "code": "session_not_found",
+          "description": "The requested session is unavailable to this owner"
+        },
+        {
+          "status": 503,
+          "code": "credential_authority_unavailable",
+          "description": "Backup key revocation is pending"
+        }
+      ],
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Coding backup remains a browser REST surface while its handlers are migrated.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "coding_backup_restart",
+      "path": "/api/v1/coding-backup/restart",
+      "method": "POST",
+      "summary": "Restart a session using an eligible backup source",
+      "description": "Starts a replacement local session from a bounded summary, leaving the original session available for reference.",
+      "category": "coding_backup",
+      "request": {
+        "type": "object",
+        "properties": {
+          "harness": "string (optional)",
+          "session_id": "string",
+          "source": "credits | subscription"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "id": "string",
+          "name": "string"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_body",
+          "description": "Restart body is not valid JSON"
+        },
+        {
+          "status": 413,
+          "code": "request_too_large",
+          "description": "Restart body exceeds the allowed size"
+        },
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "A session or valid backup source is required"
+        },
+        {
+          "status": 401,
+          "code": "unauthorized",
+          "description": "A signed-in owner is required"
+        },
+        {
+          "status": 404,
+          "code": "session_not_found",
+          "description": "The requested session is unavailable to this owner"
+        },
+        {
+          "status": 409,
+          "code": "session_state_conflict",
+          "description": "The session is not eligible for this backup restart"
+        },
+        {
+          "status": 503,
+          "code": "dependency_unavailable",
+          "description": "Session storage or creation is unavailable"
+        }
+      ],
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Coding backup remains a browser REST surface while its handlers are migrated.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
         }
       }
     },
@@ -619,7 +947,15 @@
       "path": "/vrooli.web_console.v1.continuity.ContinuityService/Integrity",
       "method": "POST",
       "summary": "Audit conversation continuity",
-      "description": "Read-only counts and a deterministic generation for local session, transcript, checkpoint, and workspace evidence.",
+      "description": "Read-only counts, a deterministic generation, and the event-content conservation hash (cached until events change) for local session, transcript, checkpoint, and workspace evidence.",
+      "category": "continuity"
+    },
+    {
+      "id": "continuity_health",
+      "path": "/vrooli.web_console.v1.continuity.ContinuityService/Health",
+      "method": "POST",
+      "summary": "Observe continuity catalog-link health",
+      "description": "Orphan and uncataloged counts from indexes alone, in milliseconds; never reads message bodies and is not a conservation receipt.",
       "category": "continuity"
     },
     {
@@ -946,6 +1282,49 @@
       }
     },
     {
+      "id": "file_preview_thumbnail",
+      "path": "/api/v1/sessions/{id}/file-previews/{previewId}/thumbnail",
+      "method": "GET",
+      "summary": "Serve a small rendition of an image preview",
+      "description": "Renders a JPEG, PNG, or GIF scaled to fit `size` pixels (32-512, default 160), upright per EXIF orientation. For a directory preview id, `entry` names one child (a bare name, no separators or dot segments); for a file preview id it is omitted. Decodes are size-capped and run at most two at a time; responses are private, cacheable for ten minutes, and carry an ETag derived from the file's mtime and size. Formats that cannot be thumbnailed (WebP, HEIC, oversized) answer 415 so the client keeps its icon.",
+      "category": "file_preview",
+      "errors": [
+        {
+          "status": 400,
+          "code": "bad_request",
+          "description": "Missing or malformed entry name, or a non-integer size"
+        },
+        {
+          "status": 404,
+          "code": "not_found",
+          "description": "Unknown/expired preview id, session mismatch, or missing file"
+        },
+        {
+          "status": 415,
+          "code": "unsupported_media_type",
+          "description": "The file's format cannot be thumbnailed"
+        }
+      ],
+      "rest_exception": {
+        "reason": "stream_upgrade",
+        "note": "Image bytes consumed directly by native <img> elements in folder rows, like the blob route; Connect cannot back an <img src>. The opaque preview id issued by FilePreviewService.Resolve is the only capability.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "error": {
+            "transport": "none",
+            "conformance": "none"
+          }
+        }
+      }
+    },
+    {
       "id": "grouptemplates_list_templates",
       "path": "/vrooli.web_console.v1.grouptemplates.GroupTemplatesService/ListTemplates",
       "method": "POST",
@@ -1101,6 +1480,205 @@
           "response": {
             "transport": "json",
             "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "tts_hook_status",
+      "path": "/api/v1/tts-hook/status",
+      "method": "GET",
+      "summary": "Read TTS hook status",
+      "description": "Returns hook registration, routing diagnostics, playback state, and audio-tools capability.",
+      "category": "hooks",
+      "response": {
+        "type": "object",
+        "properties": {
+          "audioToolsCapability": "string",
+          "audioToolsCapabilityLabel": "string",
+          "config": "TTSHookConfig",
+          "hookCode": "string",
+          "hookReason": "string",
+          "hookRegistered": "bool",
+          "hookSettingsPath": "string",
+          "lastHookAck": "TTSClientAck",
+          "lastHookAckAt": "string",
+          "lastHookRouting": "TTSRoutingResult",
+          "lastHookRoutingAt": "string",
+          "lastPlaybackAt": "string",
+          "lastPlaybackEvent": "TTSPlaybackEvent",
+          "lastTailerAck": "TTSClientAck",
+          "lastTailerAckAt": "string",
+          "lastTailerRouting": "TTSRoutingResult",
+          "lastTailerRoutingAt": "string"
+        }
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Same-origin Web Console hook diagnostics/preferences use a small JSON surface; audio capabilities remain on Connect-RPC.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "tts_hook_config",
+      "path": "/api/v1/tts-hook/config",
+      "method": "PUT",
+      "summary": "Update TTS hook settings",
+      "description": "Updates the Web Console TTS routing preference triple.",
+      "category": "hooks",
+      "request": {
+        "type": "object",
+        "properties": {
+          "autoEnabled": "bool",
+          "backend": "string",
+          "startMuted": "bool"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "autoEnabled": "bool",
+          "backend": "string",
+          "startMuted": "bool"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_body",
+          "description": "Configuration body is invalid"
+        },
+        {
+          "status": 500,
+          "code": "internal_error",
+          "description": "TTS hook configuration could not be saved"
+        }
+      ],
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Same-origin Web Console hook diagnostics/preferences use a small JSON surface; audio capabilities remain on Connect-RPC.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "tts_hook_ack",
+      "path": "/api/v1/tts-hook/ack",
+      "method": "POST",
+      "summary": "Record a TTS hook acknowledgement",
+      "description": "Records the acknowledgement stage reported by a Claude hook or Codex tailer.",
+      "category": "hooks",
+      "request": {
+        "type": "object",
+        "properties": {
+          "backend": "string",
+          "eventId": "string",
+          "message": "string",
+          "sessionId": "string",
+          "source": "string",
+          "stage": "string"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_body",
+          "description": "Acknowledgement body is invalid"
+        },
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "Acknowledgement source and stage are required"
+        }
+      ],
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Same-origin Web Console hook diagnostics/preferences use a small JSON surface; audio capabilities remain on Connect-RPC.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "tts_hook_playback",
+      "path": "/api/v1/tts-hook/playback",
+      "method": "POST",
+      "summary": "Record a TTS playback event",
+      "description": "Records the playback stage reported by the browser.",
+      "category": "hooks",
+      "request": {
+        "type": "object",
+        "properties": {
+          "backend": "string",
+          "message": "string",
+          "sessionId": "string",
+          "source": "string",
+          "stage": "string"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_body",
+          "description": "Playback event body is invalid"
+        },
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "Playback source and stage are required"
+        }
+      ],
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "Same-origin Web Console hook diagnostics/preferences use a small JSON surface; audio capabilities remain on Connect-RPC.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "none",
+            "conformance": "none"
           },
           "error": {
             "transport": "json",
@@ -1977,6 +2555,241 @@
           "error": {
             "transport": "none",
             "conformance": "none"
+          }
+        }
+      }
+    },
+    {
+      "id": "usage_mode_get",
+      "path": "/api/v1/usage-mode",
+      "method": "GET",
+      "summary": "Read active usage modes and launch model choices",
+      "description": "Returns active modes, each supported agent's effective launch model, and whether the verified human may change modes.",
+      "category": "usage_mode",
+      "response": {
+        "type": "object",
+        "properties": {
+          "agents": "[]UsageModeAgent",
+          "canControl": "bool",
+          "modes": "[]UsageMode"
+        }
+      },
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "The usage-mode controls remain a browser REST surface while their handlers are migrated.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "usage_mode_start",
+      "path": "/api/v1/usage-mode/start",
+      "method": "POST",
+      "summary": "Start or replace a usage mode",
+      "description": "Requires a same-origin verified human. A mode applies to future launches and is scoped to the selected agent runner.",
+      "category": "usage_mode",
+      "request": {
+        "type": "object",
+        "properties": {
+          "agentId": "string",
+          "kind": "minutes | off | reset",
+          "minutes": "int",
+          "windowMinutes": "int"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "agents": "[]UsageModeAgent",
+          "canControl": "bool",
+          "modes": "[]UsageMode"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_body",
+          "description": "Request body is not valid JSON"
+        },
+        {
+          "status": 413,
+          "code": "request_too_large",
+          "description": "Request body exceeds the allowed size"
+        },
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "Agent or mode parameters are invalid"
+        },
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "A verified same-origin human is required"
+        },
+        {
+          "status": 409,
+          "code": "usage_mode_reset_unknown",
+          "description": "The requested quota reset cannot be established uniquely"
+        },
+        {
+          "status": 422,
+          "code": "usage_mode_invalid",
+          "description": "The requested usage mode is invalid"
+        },
+        {
+          "status": 500,
+          "code": "internal_error",
+          "description": "The usage mode could not be saved"
+        }
+      ],
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "The usage-mode controls remain a browser REST surface while their handlers are migrated.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "usage_mode_end",
+      "path": "/api/v1/usage-mode/end",
+      "method": "POST",
+      "summary": "End an active usage mode",
+      "description": "Requires a same-origin verified human and an active mode ID.",
+      "category": "usage_mode",
+      "request": {
+        "type": "object",
+        "properties": {
+          "id": "string"
+        }
+      },
+      "response": {
+        "type": "object",
+        "properties": {
+          "agents": "[]UsageModeAgent",
+          "canControl": "bool",
+          "modes": "[]UsageMode"
+        }
+      },
+      "errors": [
+        {
+          "status": 400,
+          "code": "invalid_body",
+          "description": "Request body is not valid JSON"
+        },
+        {
+          "status": 413,
+          "code": "request_too_large",
+          "description": "Request body exceeds the allowed size"
+        },
+        {
+          "status": 400,
+          "code": "invalid_argument",
+          "description": "A mode ID is required"
+        },
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "A verified same-origin human is required"
+        },
+        {
+          "status": 404,
+          "code": "usage_mode_not_active",
+          "description": "The usage mode is no longer active"
+        },
+        {
+          "status": 500,
+          "code": "internal_error",
+          "description": "The usage mode could not be ended"
+        }
+      ],
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "The usage-mode controls remain a browser REST surface while their handlers are migrated.",
+        "proto_payloads": {
+          "request": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
+          }
+        }
+      }
+    },
+    {
+      "id": "workspace_conversation_target",
+      "path": "/api/v1/workspace/sessions/{id}/target",
+      "method": "GET",
+      "summary": "Read the last confirmed shared target for a conversation",
+      "description": "Returns a safe browser or device selector only to the verified owner of a live conversation; providers authorize later target access.",
+      "category": "workspace",
+      "response": {
+        "type": "object",
+        "properties": {
+          "target": "SharedTarget | null"
+        }
+      },
+      "errors": [
+        {
+          "status": 403,
+          "code": "permission_denied",
+          "description": "Verified owner read access is required"
+        },
+        {
+          "status": 404,
+          "code": "session_not_found",
+          "description": "The session is unavailable to this owner"
+        },
+        {
+          "status": 503,
+          "code": "dependency_unavailable",
+          "description": "Session or workspace target storage is unavailable"
+        }
+      ],
+      "rest_exception": {
+        "reason": "browser_surface",
+        "note": "This read-only browser route exposes the conversation's confirmed target selector without exposing provider credentials.",
+        "proto_payloads": {
+          "request": {
+            "transport": "none",
+            "conformance": "none"
+          },
+          "response": {
+            "transport": "json",
+            "conformance": "external_shape"
+          },
+          "error": {
+            "transport": "json",
+            "conformance": "external_shape"
           }
         }
       }

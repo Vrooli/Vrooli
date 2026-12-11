@@ -63,12 +63,12 @@ function shell(onOpenBrowserWorkspace?: (id: string) => void) {
 describe("WorkspacePaneShell stacking and view gates", () => {
   beforeEach(() => { setMode("terminal"); });
 
-  it("does not paint terminal chrome over the messages view", () => {
+  it("does not paint terminal chrome over the messages view", async () => {
     setMode("messages");
     render(shell());
     expect(screen.getByTestId("mock-terminal")).toHaveAttribute("data-view-mode", "messages");
     expect(screen.queryByTestId("device-caption-full")).toBeNull();
-    expect(screen.getByTestId("mock-messages")).toBeInTheDocument();
+    expect(await screen.findByTestId("mock-messages")).toBeInTheDocument();
   });
 
   it("keeps the terminal view mounted while the messages overlay is selected", () => {
@@ -78,10 +78,10 @@ describe("WorkspacePaneShell stacking and view gates", () => {
     expect(getByTestId("mock-terminal")).toHaveAttribute("data-view-mode", "messages");
   });
 
-  it("restores the follower frame when the view returns to terminal", () => {
+  it("restores the follower frame when the view returns to terminal", async () => {
     setMode("messages");
     render(shell());
-    expect(screen.getByTestId("mock-messages")).toBeInTheDocument();
+    expect(await screen.findByTestId("mock-messages")).toBeInTheDocument();
 
     act(() => { setMode("terminal"); });
     expect(screen.queryByTestId("mock-messages")).toBeNull();
@@ -95,13 +95,13 @@ describe("WorkspacePaneShell stacking and view gates", () => {
     expect(pane).toContainElement(screen.getByTestId("pane-status-toast"));
   });
 
-  it("opens the shared browser workspace from this pane and keeps Messages mounted", () => {
+  it("opens the shared browser workspace from this pane and keeps Messages mounted", async () => {
     setMode("messages");
     const open = vi.fn();
     render(shell(open));
     fireEvent.click(screen.getByRole("button", { name: "Browser & devices" }));
     expect(open).toHaveBeenCalledWith("s1");
-    expect(screen.getByTestId("mock-messages")).toBeInTheDocument();
+    expect(await screen.findByTestId("mock-messages")).toBeInTheDocument();
     expect(useMessagesViewStore.getState().viewModes.s1).toBe("messages");
   });
 });

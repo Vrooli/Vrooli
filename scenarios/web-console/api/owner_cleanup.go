@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -115,7 +114,7 @@ func (h *webConsoleCleanup) acquireRecoveryLock() (func(), error) {
 	if err != nil {
 		_ = file.Close()
 		if errors.Is(err, platform.ErrLockUnavailable) {
-			return nil, fmt.Errorf("storage recovery lock is held")
+			return nil, fmt.Errorf("storage recovery lock is held: %w", platform.ErrLockUnavailable)
 		}
 		return nil, fmt.Errorf("acquire shared recovery lock: %w", err)
 	}
@@ -132,7 +131,7 @@ func (h *webConsoleCleanup) acquireRecoveryLock() (func(), error) {
 func (h *webConsoleCleanup) orphans(w http.ResponseWriter, r *http.Request) {
 	rows, err := h.server.sessionStore.List(r.Context())
 	if err != nil {
-		http.Error(w, "unable to list sessions", http.StatusInternalServerError)
+		writeRequestCatalogFailure(w, r, "owner_cleanup.orphans", "owner_cleanup_unavailable", "Session storage could not list cleanup candidates", err)
 		return
 	}
 	known := make(map[string]struct{}, len(rows))
@@ -193,12 +192,12 @@ func nonNegativeAge(when time.Time) int64 {
 	return age
 }
 
-func (h *webConsoleCleanup) candidates(r *http.Request) ([]sessionstore.Metadata, int64, int64, int) {
+func (h *webConsoleCleanup) candidates(r *http.Request) ([]sessionstore.Metadata, int64, int64, int, error) {
 	seconds, _ := strconv.ParseInt(r.URL.Query().Get("min_age_seconds"), 10, 64)
 	maxBytes := parseCleanupMaxBytes(r.URL.Query().Get("max_bytes"))
 	keep, _ := strconv.Atoi(r.URL.Query().Get("keep_count"))
-	rows := h.candidateRows(r.Context(), seconds, maxBytes, keep)
-	return rows, seconds, maxBytes, keep
+	rows, err := h.candidateRows(r.Context(), seconds, maxBytes, keep)
+	return rows, seconds, maxBytes, keep, err
 }
 
 func parseCleanupMaxBytes(raw string) int64 {
@@ -216,10 +215,10 @@ func parseCleanupMaxBytes(raw string) int64 {
 	return parsed
 }
 
-func (h *webConsoleCleanup) candidateRows(ctx context.Context, seconds, maxBytes int64, keep int) []sessionstore.Metadata {
+func (h *webConsoleCleanup) candidateRows(ctx context.Context, seconds, maxBytes int64, keep int) ([]sessionstore.Metadata, error) {
 	rows, err := h.server.sessionStore.ListRetentionCandidates(ctx)
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	cutoff := time.Now().Add(-time.Duration(seconds) * time.Second)
 	filtered := make([]sessionstore.Metadata, 0, len(rows))
@@ -229,7 +228,7 @@ func (h *webConsoleCleanup) candidateRows(ctx context.Context, seconds, maxBytes
 		}
 		filtered = append(filtered, row)
 	}
-	return filtered
+	return filtered, nil
 }
 
 // startAutomaticRetention runs the owner-local safe policy. It removes only
@@ -267,17 +266,25 @@ func (h *webConsoleCleanup) startAutomaticRetention(ctx context.Context) {
 func (h *webConsoleCleanup) autoSweep(ctx context.Context, seconds int64, keep int, maxBytes int64) {
 	release, err := h.acquireRecoveryLock()
 	if err != nil {
-		log.Printf("web-console automatic retention deferred: %v", err)
+		code := "owner_cleanup_failed"
+		if errors.Is(err, platform.ErrLockUnavailable) {
+			code = "owner_cleanup_conflict"
+		}
+		logBackgroundCatalogFailure("owner_cleanup.retention.lock", "", code, "", err)
 		return
 	}
 	defer release()
-	rows := h.candidateRows(ctx, seconds, maxBytes, keep)
+	rows, err := h.candidateRows(ctx, seconds, maxBytes, keep)
+	if err != nil {
+		logBackgroundCatalogFailure("owner_cleanup.retention.candidates", "", "owner_cleanup_unavailable", "", err)
+		return
+	}
 	items := h.items(rows, maxBytes, keep)
 	if len(items) == 0 {
 		return
 	}
 	if h.retentionLedger == nil {
-		log.Printf("web-console automatic retention deferred: continuity receipt ledger is unavailable")
+		logBackgroundCatalogFailure("owner_cleanup.retention.receipt", "", "owner_cleanup_unavailable", "", nil)
 		return
 	}
 	operationID := fmt.Sprintf("web-console:owner-retention:%d", time.Now().UTC().UnixNano())
@@ -293,7 +300,7 @@ func (h *webConsoleCleanup) autoSweep(ctx context.Context, seconds int64, keep i
 		Status:      "pending",
 		CreatedAt:   time.Now().UTC(),
 	}); err != nil {
-		log.Printf("web-console automatic retention deferred: create receipt: %v", err)
+		logBackgroundCatalogFailure("owner_cleanup.retention.receipt", operationID, "owner_cleanup_failed", "", err)
 		return
 	}
 	byID := make(map[string]sessionstore.Metadata, len(rows))
@@ -314,7 +321,7 @@ func (h *webConsoleCleanup) autoSweep(ctx context.Context, seconds int64, keep i
 		}
 		if _, err := pruneArchivedAgentHistory(row); err != nil {
 			failed = true
-			log.Printf("web-console automatic retention: prune %s: %v", row.ID, err)
+			logBackgroundCatalogFailure("owner_cleanup.retention.prune", operationID, "owner_cleanup_failed", row.ID, err)
 			continue
 		}
 	}
@@ -323,7 +330,7 @@ func (h *webConsoleCleanup) autoSweep(ctx context.Context, seconds int64, keep i
 		status, code = "failed", "retention_prune_failed"
 	}
 	if _, err := h.retentionLedger.Complete(ctx, operationID, status, code, time.Now().UTC()); err != nil {
-		log.Printf("web-console automatic retention: complete receipt: %v", err)
+		logBackgroundCatalogFailure("owner_cleanup.retention.receipt", operationID, "owner_cleanup_failed", "", err)
 	}
 }
 
@@ -354,7 +361,11 @@ func automaticRetentionPolicy() (bool, int64, int, int64) {
 }
 
 func (h *webConsoleCleanup) estimate(w http.ResponseWriter, r *http.Request) {
-	rows, seconds, maxBytes, keep := h.candidates(r)
+	rows, seconds, maxBytes, keep, err := h.candidates(r)
+	if err != nil {
+		writeRequestCatalogFailure(w, r, "owner_cleanup.estimate", "owner_cleanup_unavailable", "Session storage could not list cleanup candidates", err)
+		return
+	}
 	items := h.items(rows, maxBytes, keep)
 	writeCleanupJSON(w, ownerCleanupEstimate{ProviderID: "web-console-sessions", EstimatedBytes: itemsBytes(items), ItemCount: len(items), MinAgeSeconds: seconds, KeepCount: keep, MaxBytes: maxBytes, ObservedAt: time.Now().UTC()})
 }
@@ -364,7 +375,7 @@ func (h *webConsoleCleanup) preview(w http.ResponseWriter, r *http.Request) {
 		Estimate ownerCleanupEstimate `json:"estimate"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "invalid cleanup preview", http.StatusBadRequest)
+		writeRequestBodyError(w, r, "owner_cleanup.preview", err)
 		return
 	}
 	r2 := r.Clone(r.Context())
@@ -373,18 +384,26 @@ func (h *webConsoleCleanup) preview(w http.ResponseWriter, r *http.Request) {
 	q.Set("keep_count", strconv.Itoa(req.Estimate.KeepCount))
 	q.Set("max_bytes", strconv.FormatInt(req.Estimate.MaxBytes, 10))
 	r2.URL.RawQuery = q.Encode()
-	rows, seconds, maxBytes, keep := h.candidates(r2)
+	rows, seconds, maxBytes, keep, err := h.candidates(r2)
+	if err != nil {
+		writeRequestCatalogFailure(w, r, "owner_cleanup.preview", "owner_cleanup_unavailable", "Session storage could not list cleanup candidates", err)
+		return
+	}
 	writeCleanupJSON(w, ownerCleanupPreview{ProviderID: "web-console-sessions", Items: h.items(rows, maxBytes, keep), MinAgeSeconds: seconds, KeepCount: keep, MaxBytes: maxBytes})
 }
 
 func (h *webConsoleCleanup) apply(w http.ResponseWriter, r *http.Request) {
 	var req ownerCleanupApply
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.IdempotencyKey == "" {
-		http.Error(w, "idempotency_key and valid cleanup preview are required", http.StatusBadRequest)
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeRequestBodyError(w, r, "owner_cleanup.apply", err)
+		return
+	}
+	if strings.TrimSpace(req.IdempotencyKey) == "" {
+		writeRequestCatalogError(w, r, "owner_cleanup.apply", "invalid_argument", "An idempotency key is required")
 		return
 	}
 	if req.ApprovalMode != "owner" && req.ApprovalMode != "operator" {
-		http.Error(w, "owner or operator approval is required", http.StatusForbidden)
+		writeRequestCatalogError(w, r, "owner_cleanup.apply", "invalid_argument", "Approval mode must be owner or operator")
 		return
 	}
 	h.mu.Lock()
@@ -396,11 +415,19 @@ func (h *webConsoleCleanup) apply(w http.ResponseWriter, r *http.Request) {
 	h.mu.Unlock()
 	release, lockErr := h.acquireRecoveryLock()
 	if lockErr != nil {
-		http.Error(w, lockErr.Error(), http.StatusConflict)
+		if errors.Is(lockErr, platform.ErrLockUnavailable) {
+			writeRequestCatalogError(w, r, "owner_cleanup.apply", "owner_cleanup_conflict", "A storage recovery operation is already in progress")
+		} else {
+			writeRequestCatalogFailure(w, r, "owner_cleanup.apply", "owner_cleanup_failed", "The cleanup lock could not be acquired", lockErr)
+		}
 		return
 	}
 	defer release()
-	rows, _, _, _ := h.candidates(r)
+	rows, _, _, _, err := h.candidates(r)
+	if err != nil {
+		writeRequestCatalogFailure(w, r, "owner_cleanup.apply", "owner_cleanup_unavailable", "Session storage could not list cleanup candidates", err)
+		return
+	}
 	byID := make(map[string]sessionstore.Metadata, len(rows))
 	for _, row := range rows {
 		byID[row.ID] = row
@@ -424,12 +451,14 @@ func (h *webConsoleCleanup) apply(w http.ResponseWriter, r *http.Request) {
 		}
 		if h.server.lifecycleDelete == nil {
 			result.SkippedItemIDs = append(result.SkippedItemIDs, item.ID)
-			result.Warnings = append(result.Warnings, "canonical lifecycle owner is unavailable")
+			logRequestCatalogFailure(r, "owner_cleanup.apply", "owner_cleanup_unavailable", http.StatusOK, false, nil)
+			result.Warnings = append(result.Warnings, "Session could not be removed because its lifecycle owner is unavailable")
 			continue
 		}
 		if err := h.server.lifecycleDelete(r.Context(), row.ID); err != nil {
 			result.SkippedItemIDs = append(result.SkippedItemIDs, item.ID)
-			result.Warnings = append(result.Warnings, err.Error())
+			logRequestCatalogFailure(r, "owner_cleanup.apply", "owner_cleanup_failed", http.StatusOK, false, err)
+			result.Warnings = append(result.Warnings, "Session could not be removed; use the request reference to find server diagnostics")
 			continue
 		}
 		// lifecycleDelete owns the complete artifact cascade, including native
@@ -503,6 +532,5 @@ func itemsBytes(items []ownerCleanupItem) int64 {
 }
 
 func writeCleanupJSON(w http.ResponseWriter, value any) {
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(value)
+	writeJSON(w, http.StatusOK, value)
 }

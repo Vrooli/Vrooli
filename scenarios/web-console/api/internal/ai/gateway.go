@@ -52,7 +52,8 @@ func (g *GatewayProvider) Generate(ctx context.Context, system, user string) (st
 		return "", errors.New("remote Web Console generation requires a sourced non-secret privacy classification")
 	}
 	creditCallerToken := ""
-	if strings.EqualFold(strings.TrimSpace(g.Source), "vrooli-credits") {
+	paid := strings.EqualFold(strings.TrimSpace(g.Source), "vrooli-credits")
+	if paid {
 		if consumerToken(ctx) == "" {
 			return "", fmt.Errorf("%w: Vrooli credits require a signed-in subscription session", ErrCreditsRequired)
 		}
@@ -98,16 +99,34 @@ func (g *GatewayProvider) Generate(ctx context.Context, system, user string) (st
 		if connect.CodeOf(err) == connect.CodeResourceExhausted {
 			return "", fmt.Errorf("%w: %v", ErrCreditsRequired, err)
 		}
+		if paid {
+			return "", ErrOutcomeUncertain
+		}
 		return "", err
 	}
-	if response.Msg.GetError() != nil {
-		return "", errors.New(response.Msg.GetError().GetMessage())
+	if refusal := response.Msg.GetError(); refusal != nil {
+		if paid {
+			if refusal.GetConstruct() == "account_credits" {
+				return "", ErrCreditsRequired
+			}
+			if refusal.GetCode() == inferencev1.InferenceErrorCode_INFERENCE_ERROR_CODE_OUTCOME_UNCERTAIN ||
+				response.Msg.GetProviderCallsMade() > 0 {
+				return "", ErrOutcomeUncertain
+			}
+		}
+		return "", errors.New(refusal.GetMessage())
 	}
 	var result string
 	if err = json.Unmarshal([]byte(response.Msg.GetValueJson()), &result); err != nil {
+		if paid {
+			return "", ErrOutcomeUncertain
+		}
 		return "", errors.New("AI gateway returned invalid command data")
 	}
 	if strings.TrimSpace(result) == "" {
+		if paid {
+			return "", ErrOutcomeUncertain
+		}
 		return "", errors.New("AI gateway returned no command")
 	}
 	return result, nil

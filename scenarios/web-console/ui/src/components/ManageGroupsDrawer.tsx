@@ -13,7 +13,8 @@ import { useGroupActions } from "../hooks/useGroupActions";
 import { useWorkspaceSync } from "../hooks/useWorkspaceSync";
 import { cn } from "../lib/classnames";
 import { useWorkspaceStore, type TabGroupMeta } from "../stores/useWorkspaceStore";
-import { Button } from "./ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.17";
+import ErrorBanner from "./ErrorBanner";
 
 // [REQ:P0-014c] Group Assignment And Administration Split
 // [REQ:P0-014f] Group Auto-Close With Undo
@@ -40,6 +41,7 @@ export default function ManageGroupsDrawer() {
   const groups = useWorkspaceStore((s) => s.groups);
   const panes = useWorkspaceStore((s) => s.panes);
   const roles = useWorkspaceStore((s) => s.roles);
+  const closeFailure = useWorkspaceStore((s) => s.groupCloseFailure);
   const autoCloseEmptyGroups = useWorkspaceStore((s) => s.autoCloseEmptyGroups);
   const setAutoCloseEmptyGroups = useWorkspaceStore((s) => s.setAutoCloseEmptyGroups);
   const updateGroup = useWorkspaceStore((s) => s.updateGroup);
@@ -99,14 +101,18 @@ export default function ManageGroupsDrawer() {
     setSelectedIds((prev) => (prev.includes(groupId) ? prev.filter((id) => id !== groupId) : [...prev, groupId]));
   };
 
-  const closeMany = (ids: string[]) => {
-    for (const id of ids) closeGroup(id);
-    setSelectedIds((prev) => prev.filter((id) => !ids.includes(id)));
+  const closeMany = async (ids: string[]) => {
+    const closed: string[] = [];
+    for (const id of ids) {
+      if (!await closeGroup(id)) break;
+      closed.push(id);
+    }
+    setSelectedIds((prev) => prev.filter((id) => !closed.includes(id)));
   };
 
   const handleRecolor = (groupId: string, color: string) => {
     updateGroup(groupId, { color });
-    syncUpdateGroup(groupId, { color });
+    syncUpdateGroup(groupId);
     setPaletteId(null);
   };
 
@@ -170,7 +176,7 @@ export default function ManageGroupsDrawer() {
             aria-label={t(strings.manageGroups.closeAriaLabelFor, { name: group.name })}
             title={t(strings.manageGroups.closeGroup)}
             className="shrink-0"
-            onClick={() => { closeGroup(group.id); }}
+            onClick={() => { void closeGroup(group.id); }}
           >
             <X />
           </IconButton>
@@ -216,6 +222,12 @@ export default function ManageGroupsDrawer() {
             {t(strings.manageGroups.groupCount, { count: groups.length })}
             {emptyTotal > 0 && ` · ${t(strings.manageGroups.emptyCount, { count: emptyTotal })}`}
           </p>
+          {closeFailure && <ErrorBanner
+            error={closeFailure.error}
+            onRetry={() => { void closeGroup(closeFailure.groupId); }}
+            onDismiss={() => { useWorkspaceStore.getState().setGroupCloseFailure(null); }}
+            className="mb-2"
+          />}
           <div className="flex items-center gap-2">
           <SearchField
             testId="manage-groups-filter"
@@ -272,7 +284,7 @@ export default function ManageGroupsDrawer() {
                 <button
                   type="button"
                   data-testid="manage-groups-close-all-empty"
-                  onClick={() => { closeMany(empty.map((g) => g.id)); }}
+                  onClick={() => { void closeMany(empty.map((g) => g.id)); }}
                   className="min-h-11 rounded-lg px-2 text-xs font-medium text-wc-accent transition hover:bg-wc-surface-input"
                 >
                   {t(strings.manageGroups.closeAllEmpty)}
@@ -292,7 +304,7 @@ export default function ManageGroupsDrawer() {
               actionLabel={t(strings.manageGroups.closeSelected, { count: selectedIds.length })}
               clearLabel={t(strings.manageGroups.clearSelection)}
               selectAllLabel={t(strings.manageGroups.selectAll)}
-              onAction={() => { closeMany(selectedIds); }}
+              onAction={() => { void closeMany(selectedIds); }}
               onClear={() => { setSelectedIds([]); }}
               onSelectAll={() => { setSelectedIds(filtered.map((g) => g.id)); }}
             />
@@ -316,9 +328,13 @@ export default function ManageGroupsDrawer() {
 
           <Button
             data-testid="manage-groups-create"
-            variant="outline"
+            variant="secondary"
             className="w-full"
-            onClick={() => { void createGroup(); }}
+            onClick={() => {
+              void createGroup().catch(() => {
+                // createNamedGroup publishes the structured failure notice.
+              });
+            }}
           >
             {t(strings.manageGroups.create)}
           </Button>

@@ -38,8 +38,34 @@ export const SETTINGS_TAB_IDS = [
 
 export type SettingsTabId = typeof SETTINGS_TAB_IDS[number];
 
+export const SETTINGS_TAB_GROUPS = [
+  { id: "workspace", labelKey: strings.settings.groups.workspace, tabIds: ["sessions", "workspace", "new-pane-defaults"] },
+  { id: "connections", labelKey: strings.settings.groups.connections, tabIds: ["devices", "integrations", "deployments"] },
+  { id: "workflows", labelKey: strings.settings.groups.workflows, tabIds: ["templates", "snippets", "handoff-rules"] },
+  { id: "interaction", labelKey: strings.settings.groups.interaction, tabIds: ["voice-input", "voice-output", "shortcuts"] },
+  { id: "account", labelKey: strings.settings.groups.account, tabIds: ["account", "notifications"] },
+] as const satisfies readonly {
+  id: string;
+  labelKey: string;
+  tabIds: readonly SettingsTabId[];
+}[];
+
+export type SettingsTabGroupId = typeof SETTINGS_TAB_GROUPS[number]["id"];
+
+type GroupedSettingsTabId = typeof SETTINGS_TAB_GROUPS[number]["tabIds"][number];
+type SettingsTabsHaveGroups = Exclude<SettingsTabId, GroupedSettingsTabId> extends never ? true : false;
+type Assert<T extends true> = T;
+type _EverySettingsTabHasAGroup = Assert<SettingsTabsHaveGroups>;
+
+function groupForTab(tabId: SettingsTabId): SettingsTabGroupId {
+  const group = SETTINGS_TAB_GROUPS.find((candidate) => candidate.tabIds.some((candidateTabId) => candidateTabId === tabId));
+  if (!group) throw new Error(`Settings tab "${tabId}" has no group`);
+  return group.id;
+}
+
 export interface SettingsTabDefinition {
   id: SettingsTabId;
+  groupId: SettingsTabGroupId;
   label: string;
   shortLabel: string;
   description: string;
@@ -67,9 +93,9 @@ const TAB_ICONS: Record<SettingsTabId, typeof TerminalSquare> = {
 
 const TAB_STRING_KEYS = {
   account: {
-    label: "settings.tabs.account.label",
-    shortLabel: "settings.tabs.account.shortLabel",
-    description: "settings.tabs.account.description",
+    label: strings.settings.tabs.account.label,
+    shortLabel: strings.settings.tabs.account.shortLabel,
+    description: strings.settings.tabs.account.description,
   },
   devices: {
     label: strings.settings.tabs.devices.label,
@@ -132,9 +158,9 @@ const TAB_STRING_KEYS = {
     description: strings.settings.tabs.notifications.description,
   },
   deployments: {
-    label: "settings.tabs.deployments.label",
-    shortLabel: "settings.tabs.deployments.shortLabel",
-    description: "settings.tabs.deployments.description",
+    label: strings.settings.tabs.deployments.label,
+    shortLabel: strings.settings.tabs.deployments.shortLabel,
+    description: strings.settings.tabs.deployments.description,
   },
 } as const;
 
@@ -161,9 +187,10 @@ export function useSettingsTabs(): SettingsTabDefinition[] {
     () =>
       SETTINGS_TAB_IDS.map((id) => ({
         id,
-        label: id === "deployments" ? "Deployments" : t(TAB_STRING_KEYS[id].label),
-        shortLabel: id === "deployments" ? "Deployments" : t(TAB_STRING_KEYS[id].shortLabel),
-        description: id === "deployments" ? "Review staging profile and deployment operation status." : t(TAB_STRING_KEYS[id].description),
+        groupId: groupForTab(id),
+        label: t(TAB_STRING_KEYS[id].label),
+        shortLabel: t(TAB_STRING_KEYS[id].shortLabel),
+        description: t(TAB_STRING_KEYS[id].description),
         keywords: TAB_KEYWORDS[id],
         icon: TAB_ICONS[id],
       })),

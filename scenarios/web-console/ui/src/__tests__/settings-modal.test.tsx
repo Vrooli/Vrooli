@@ -20,9 +20,10 @@ vi.mock("../stores/useWorkspaceStore", () => ({
   useWorkspaceStore: (selector: (state: Record<string, unknown>) => unknown) => selector(mockStoreState),
 }));
 
-vi.mock("../hooks/useMediaQuery", () => ({
-  useMediaQuery: () => mediaQueryState.isMobile,
-}));
+vi.mock("@vrooli/react-component-library/useMediaQuery/1", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@vrooli/react-component-library/useMediaQuery/1")>();
+  return { ...actual, useMediaQuery: () => mediaQueryState.isMobile };
+});
 
 vi.mock("../hooks/useDraggablePosition", () => ({
   useDraggablePosition: () => ({
@@ -84,6 +85,19 @@ describe("SettingsModal", () => {
     expect(screen.getByTestId("workspace-section")).toBeTruthy();
   });
 
+  it("groups all existing desktop settings tabs without changing their selectors", () => {
+    render(<SettingsModal sessions={[]} onDeleteSession={vi.fn()} />);
+    const groupIds = ["workspace", "connections", "workflows", "interaction", "account"];
+    const groupedTabIds = groupIds.flatMap((groupId) => {
+      const group = screen.getByTestId(`settings-group-${groupId}`);
+      expect(group).toHaveAccessibleName();
+      return within(group).getAllByRole("tab").map((tab) => tab.getAttribute("data-testid"));
+    });
+    expect(groupedTabIds).toHaveLength(14);
+    expect(new Set(groupedTabIds).size).toBe(14);
+    expect(groupedTabIds).toContain("settings-tab-deployments");
+  });
+
   it("switches sections when a desktop tab is clicked", () => {
     render(<SettingsModal sessions={[]} onDeleteSession={vi.fn()} />);
     fireEvent.click(screen.getByTestId("settings-tab-sessions"));
@@ -95,10 +109,9 @@ describe("SettingsModal", () => {
     const panel = screen.getByTestId("settings-modal");
     fireEvent.pointerDown(panel);
     expect(mockStoreState.setSettingsModalOpen).not.toHaveBeenCalled();
-    // The backdrop dismisses on press, not on click: a click only lands after
-    // the pointer is released over the same element, which a drag that starts
-    // on the backdrop never satisfies.
-    fireEvent.pointerDown(screen.getByTestId("settings-modal.backdrop"));
+    // The backdrop is a real button, so dismissal follows its click/keyboard
+    // activation rather than an uncommitted pointer-down gesture.
+    fireEvent.click(screen.getByTestId("settings-modal.backdrop"));
     expect(mockStoreState.setSettingsModalOpen).toHaveBeenCalledWith(false);
   });
 
@@ -222,7 +235,7 @@ describe("SettingsModal", () => {
     expect(sheet).toContain(
       "inset-block-start: calc(var(--rcl-safe-top, 0px) + var(--overlay-drawer-top-gap))",
     );
-    expect(sheet).toContain("padding-block-end: var(--rcl-safe-bottom, 0px)");
+    expect(sheet).toContain("padding-block-end: var(--wc-safe-bottom, 0px)");
   });
 
   it("keeps mobile category navigation keyboard reachable", () => {
@@ -240,6 +253,8 @@ describe("SettingsModal", () => {
     render(<SettingsModal sessions={[]} onDeleteSession={vi.fn()} />);
     const search = screen.getByTestId("settings-search");
     fireEvent.change(search, { target: { value: "voice" } });
+    expect(screen.getByTestId("settings-group-interaction")).toBeTruthy();
+    expect(screen.queryByTestId("settings-group-workspace")).toBeNull();
     expect(screen.getByTestId("settings-tab-voice-input")).toBeTruthy();
     expect(screen.getByTestId("settings-tab-voice-output")).toBeTruthy();
     expect(screen.queryByTestId("settings-tab-sessions")).toBeNull();
@@ -262,6 +277,8 @@ describe("SettingsModal", () => {
     render(<SettingsModal sessions={[]} onDeleteSession={vi.fn()} />);
     const search = screen.getByTestId("settings-search");
     fireEvent.change(search, { target: { value: "sessions" } });
+    expect(screen.getByTestId("settings-group-workspace")).toBeTruthy();
+    expect(screen.queryByTestId("settings-group-interaction")).toBeNull();
     expect(screen.getByTestId("settings-tab-sessions")).toBeTruthy();
     expect(screen.queryByTestId("settings-tab-voice-input")).toBeNull();
 

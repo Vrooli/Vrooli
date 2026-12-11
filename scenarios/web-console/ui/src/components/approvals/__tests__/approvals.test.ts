@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createElement } from "react";
 import type { ApprovalDecision } from "../../../api/approvals";
@@ -19,17 +19,26 @@ import { renderWithProviders } from "../../../test-utils";
 import { setLocale } from "../../../i18n";
 import ApprovalsDrawer from "../ApprovalsDrawer";
 import { useApprovals } from "../../../hooks/useApprovals";
-import { answerApproval, getApproval, ApprovalAlreadyResolvedError, ApprovalsUnauthorizedError, ApprovalsUnavailableError } from "../../../api/approvals";
+import { answerApproval, getApproval } from "../../../api/approvals";
+import { APIError } from "../../../lib/errors";
+import { useWorkspaceStore, type PaneMetadata } from "../../../stores/useWorkspaceStore";
+import { useSessionActivityStore } from "../../../stores/useSessionActivityStore";
+import { useConversationStore } from "../../../stores/useConversationStore";
+import { useAuthStore } from "../../../stores/authStore";
 
 vi.mock("../../../hooks/useApprovals", () => ({ useApprovals: vi.fn() }));
 vi.mock("../../../api/approvals", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../../api/approvals")>();
   return { ...actual, answerApproval: vi.fn(), getApproval: vi.fn() };
 });
-vi.mock("../../../hooks/useMediaQuery", () => ({ useMediaQuery: () => false }));
+vi.mock("../../@vrooli/react-component-library/useMediaQuery/1", () => ({ useMediaQuery: () => false, useBreakpoint: () => true }));
 afterEach(() => {
   vi.clearAllMocks();
   useApprovalsStore.setState({ pendingDeepLinkId: null, shouldOpenDrawer: false });
+  useWorkspaceStore.setState({ panes: [], groups: [] });
+  useSessionActivityStore.setState({ activities: {} });
+  useConversationStore.setState({ sessions: {} });
+  useAuthStore.setState({ error: null });
 });
 
 function decision(over: Partial<ApprovalDecision>): ApprovalDecision {
@@ -151,6 +160,87 @@ describe("ApprovalContextPanel", () => {
 });
 
 describe("ApprovalsDrawer context interactions", () => {
+  it("shows a waiting session beside approvals and opens it from its explanation", async () => {
+    await setLocale("en");
+    const user = userEvent.setup();
+    const onActivateSession = vi.fn();
+    const waitingPane: PaneMetadata = {
+      sessionId: "blocked-session",
+      name: "Blocked build",
+      headerColor: "transparent",
+      themeId: "default",
+      fontSize: 14,
+      groupId: null,
+      supportsMessagesView: true,
+      manuallyUnread: false,
+    };
+    useWorkspaceStore.setState({ panes: [
+      { ...waitingPane, sessionId: "unread-session", name: "Unread build", manuallyUnread: true },
+      waitingPane,
+    ], groups: [] });
+    useSessionActivityStore.setState({ activities: { "blocked-session": {
+      state: "waiting",
+      source: "hook",
+      confidence: 0.9,
+      since: "2026-12-08T12:00:00Z",
+      harness: "test-harness",
+      prompt: { kind: "question", text: "Choose the package version", options: [], answerable: true },
+    } } });
+    useConversationStore.setState({ sessions: {} });
+    vi.mocked(useApprovals).mockReturnValue({
+      data: [decision({ id: "approval-1", question: "Approve release?" })],
+      isLoading: false,
+      error: null,
+      refetch: vi.fn(),
+    } as never);
+
+    const onClose = vi.fn();
+    const view = renderWithProviders(createElement(ApprovalsDrawer, { open: true, onClose, onActivateSession }));
+
+    const row = await screen.findByTestId("attention-session-row-blocked-session");
+    expect(row).toHaveAttribute("data-attention-category", "needs-you");
+    const approval = screen.getByTestId("approval-row-approval-1");
+    const unread = screen.getByTestId("attention-session-row-unread-session");
+    expect(row.compareDocumentPosition(approval) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(approval.compareDocumentPosition(unread) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const list = screen.getByTestId("approvals-list");
+    list.scrollTop = 140;
+    fireEvent.scroll(list);
+    await user.click(row);
+    const detail = await screen.findByTestId("attention-session-detail");
+    expect(within(detail).getByText("Choose the package version")).toBeInTheDocument();
+    expect(within(detail).getByText(/hook · test-harness/)).not.toBeVisible();
+    await user.click(within(detail).getByText("Technical details"));
+    expect(within(detail).getByText(/hook · test-harness/)).toBeVisible();
+    await user.click(within(detail).getByRole("button", { name: "Review prompt" }));
+    expect(onActivateSession).toHaveBeenCalledWith("blocked-session", "prompt");
+    expect(onClose).toHaveBeenCalledOnce();
+    view.rerender(createElement(ApprovalsDrawer, { open: false, onClose, onActivateSession }));
+    list.scrollTop = 0;
+    view.rerender(createElement(ApprovalsDrawer, { open: true, onClose, onActivateSession }));
+    expect(screen.getByTestId("approvals-list").scrollTop).toBe(140);
+  });
+
+  it("does not auto-select passive unread activity while pending approvals load", async () => {
+    await setLocale("en");
+    useWorkspaceStore.setState({ panes: [{
+      sessionId: "unread-session", name: "Unread build", manuallyUnread: true, groupId: null,
+    } as PaneMetadata] });
+    vi.mocked(useApprovals).mockReturnValue({ data: undefined, isLoading: true, error: null } as never);
+
+    const drawer = createElement(ApprovalsDrawer, { open: true, onClose: vi.fn() });
+    const view = renderWithProviders(drawer);
+    expect(await screen.findByTestId("attention-session-row-unread-session")).toBeInTheDocument();
+    expect(screen.queryByTestId("attention-session-detail")).not.toBeInTheDocument();
+
+    vi.mocked(useApprovals).mockReturnValue({
+      data: [decision({ id: "approval-1", question: "Approve release?" })],
+      isLoading: false, error: null,
+    } as never);
+    view.rerender(createElement(ApprovalsDrawer, { open: true, onClose: vi.fn() }));
+    expect(await within(screen.getByTestId("approvals-detail")).findByText("Approve release?")).toBeVisible();
+  });
+
   it("renders safe links in the actual approval question detail", async () => {
     await setLocale("en");
     vi.mocked(useApprovals).mockReturnValue({
@@ -185,7 +275,7 @@ describe("ApprovalsDrawer context interactions", () => {
     await setLocale("en");
     const user = userEvent.setup();
     const refetch = vi.fn();
-    vi.mocked(useApprovals).mockReturnValue({ data: [], isLoading: false, error: new ApprovalsUnavailableError(), refetch } as never);
+    vi.mocked(useApprovals).mockReturnValue({ data: [], isLoading: false, error: new APIError(503, { code: "notifications_unavailable", message: "Approvals service is unavailable", category: "dependency" }), refetch } as never);
     renderWithProviders(createElement(ApprovalsDrawer, { open: true, onClose: vi.fn() }));
     const unavailable = screen.getByTestId("approvals-unavailable");
     await user.click(within(unavailable).getByRole("button"));
@@ -196,11 +286,41 @@ describe("ApprovalsDrawer context interactions", () => {
     await setLocale("en");
     const user = userEvent.setup();
     vi.mocked(useApprovals).mockReturnValue({ data: [decision({})], isLoading: false, error: null, refetch: vi.fn() } as never);
-    vi.mocked(answerApproval).mockRejectedValue(new ApprovalsUnauthorizedError());
+    vi.mocked(answerApproval).mockRejectedValue(new APIError(401, { code: "unauthorized", message: "Your session expired", category: "authorization" }));
     renderWithProviders(createElement(ApprovalsDrawer, { open: true, onClose: vi.fn() }));
     await user.click(await screen.findByTestId("approvals-answer-recommended"));
     expect(await screen.findByTestId("approvals-session-expired")).toBeInTheDocument();
     expect(screen.queryByTestId("approvals-answer-recommended")).not.toBeInTheDocument();
+  });
+
+  it("shows the sign-in failure reference in the session-expired state", async () => {
+    await setLocale("en");
+    const user = userEvent.setup();
+    const signIn = useAuthStore.getState().signIn;
+    const error = {
+      message: "Identity provider is unavailable",
+      code: "oauth_unavailable",
+      category: "dependency" as const,
+      requestId: "request-auth-approval-3",
+    };
+    useAuthStore.setState({
+      signIn: () => {
+        useAuthStore.setState({ error });
+        return Promise.resolve(error);
+      },
+    });
+    vi.mocked(useApprovals).mockReturnValue({ data: [decision({})], isLoading: false, error: null, refetch: vi.fn() } as never);
+    vi.mocked(answerApproval).mockRejectedValue(new APIError(401, { code: "unauthorized", message: "Your session expired", category: "authorization" }));
+    try {
+      renderWithProviders(createElement(ApprovalsDrawer, { open: true, onClose: vi.fn() }));
+      await user.click(await screen.findByTestId("approvals-answer-recommended"));
+      await user.click(await screen.findByRole("button", { name: "Sign in" }));
+
+      expect(await screen.findByTestId("create-error-banner")).toHaveTextContent("Identity provider is unavailable");
+      expect(screen.getByTestId("create-error-banner")).toHaveTextContent("request-auth-approval-3");
+    } finally {
+      useAuthStore.setState({ signIn, error: null });
+    }
   });
 
   it.each(["answered", "resolved elsewhere"])("does not leave a stale actionable detail after %s", async (outcome) => {
@@ -210,7 +330,7 @@ describe("ApprovalsDrawer context interactions", () => {
     vi.mocked(useApprovals).mockReturnValue({ data: [decision({ question: "Approve the release?" })], isLoading: false, error: null, refetch } as never);
     vi.mocked(answerApproval).mockReset();
     if (outcome === "answered") vi.mocked(answerApproval).mockResolvedValue(undefined);
-    else vi.mocked(answerApproval).mockRejectedValue(new ApprovalAlreadyResolvedError());
+    else vi.mocked(answerApproval).mockRejectedValue(new APIError(409, { code: "approval_already_resolved", message: "This decision was already resolved", category: "validation" }));
     renderWithProviders(createElement(ApprovalsDrawer, { open: true, onClose: vi.fn() }));
 
     await user.click(await screen.findByTestId("approvals-answer-recommended"));
@@ -263,7 +383,38 @@ describe("ApprovalsDrawer context interactions", () => {
   });
 });
 
-describe("ApprovalsDrawer irreversible confirmation", () => {
+describe("ApprovalsDrawer decision actions", () => {
+  it.each(["succeeds", "fails"])("keeps the next decision and draft when an earlier answer %s", async (outcome) => {
+    await setLocale("en");
+    const user = userEvent.setup();
+    const first = decision({ id: "first", question: "Approve the first plan?", urgency: "high" });
+    const next = decision({ id: "next", question: "Approve the next plan?" });
+    const refetch = vi.fn().mockResolvedValue({});
+    vi.mocked(useApprovals).mockReturnValue({ data: [first, next], isLoading: false, error: null, refetch } as never);
+    let finishAnswer: (error?: Error) => void = () => {
+      throw new Error("The fixture answer has not started");
+    };
+    vi.mocked(answerApproval).mockImplementationOnce(() => new Promise<void>((resolve, reject) => {
+      finishAnswer = (error) => error ? reject(error) : resolve();
+    }));
+    renderWithProviders(createElement(ApprovalsDrawer, { open: true, onClose: vi.fn() }));
+
+    const detail = within(screen.getByTestId("approvals-detail"));
+    await user.type(detail.getByTestId("approvals-note"), "First review");
+    await user.click(detail.getByTestId("approvals-answer-recommended"));
+    expect(answerApproval).toHaveBeenCalledWith("first", "yes", "First review");
+    await user.click(screen.getByTestId("approval-row-next"));
+    await user.type(detail.getByTestId("approvals-note"), "Next review");
+
+    await act(async () => {
+      finishAnswer(outcome === "fails" ? new Error("First answer failed") : undefined);
+    });
+    expect(detail.getByText(next.question)).toBeInTheDocument();
+    expect(detail.getByTestId("approvals-note")).toHaveValue("Next review");
+    expect(detail.queryByText("First answer failed")).toBeNull();
+    expect(detail.getByTestId("approvals-answer-recommended")).toBeEnabled();
+  });
+
   it("keeps the confirmation named and modal, and only submits after confirm", async () => {
     await setLocale("en");
     const user = userEvent.setup();

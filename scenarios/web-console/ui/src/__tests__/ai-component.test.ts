@@ -21,7 +21,8 @@ vi.mock("../stores/useWorkspaceStore", () => ({
 type GenerateRequest = { prompt: string; context: string };
 
 const generateMock = vi.fn<(request: GenerateRequest) => Promise<AIGenerateResponse>>();
-vi.mock("../api/ai", () => ({
+vi.mock("../api/ai", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../api/ai")>(),
   aiClient: { generate: generateMock },
   generateAICommand: async (prompt: string, context?: string) => {
     const resp = await generateMock({ prompt, context: context ?? "" });

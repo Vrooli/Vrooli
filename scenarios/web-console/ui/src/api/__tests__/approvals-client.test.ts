@@ -1,13 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  ApprovalAlreadyResolvedError,
-  ApprovalsUnauthorizedError,
-  ApprovalsUnavailableError,
   answerApproval,
   countPendingApprovals,
   getApproval,
   listApprovals,
 } from "../approvals";
+import { APIError } from "../../lib/errors";
 
 vi.mock("../../lib/deviceIdentity", () => ({ deviceIdentity: () => ({ id: "device-1" }) }));
 vi.mock("../../lib/auth", () => ({ getAccessToken: async () => "operator-token" }));
@@ -53,11 +51,17 @@ describe("approvals client", () => {
   });
 
   it.each([
-    [401, ApprovalsUnauthorizedError], [403, ApprovalsUnauthorizedError],
-    [409, ApprovalAlreadyResolvedError], [503, ApprovalsUnavailableError],
-  ])("exposes status %i as an actionable error", async (status, errorType) => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status })));
-    await expect(answerApproval("ask", "approve")).rejects.toBeInstanceOf(errorType);
+    [401, "unauthorized"], [403, "permission_denied"],
+    [409, "approval_already_resolved"], [503, "notifications_unavailable"],
+  ])("preserves the API failure contract for status %i", async (status, code) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      code, message: "Request failed", category: status === 503 ? "dependency" : status === 401 || status === 403 ? "authorization" : "validation", recovery: "Refresh and retry", retry: false,
+    }), { status, headers: { "X-Request-ID": "request-1" } })));
+    const result = answerApproval("ask", "approve");
+    await expect(result).rejects.toMatchObject({
+      status, code, requestId: "request-1",
+    });
+    await expect(result).rejects.toBeInstanceOf(APIError);
   });
 
   it("does not invent a decision when the facade returns none", async () => {

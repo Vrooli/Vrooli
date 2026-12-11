@@ -1,7 +1,7 @@
 import { createClient } from "@connectrpc/connect";
 import { ConversationProjection, ConversationSearchMode, ConversationService } from "@vrooli/proto-types/web-console/v1/conversation/conversation_pb";
 
-import { API_BASE_WITH_SUFFIX, transport } from "./client";
+import { authenticatedRestRequest, transport } from "./client";
 import { decodeCaptureStatus, type MessageCaptureStatus } from "./messageCapture";
 import { decodeClassification } from "../lib/conversationRows";
 
@@ -148,20 +148,27 @@ export interface ConversationControlOutcome {
   terminalUrl?: string;
 }
 
-export async function preflightConversationControl(sessionId: string, eventId: string, operation?: string): Promise<ConversationControlPreflight> {
-  const response = await fetch(`${API_BASE_WITH_SUFFIX}/sessions/${encodeURIComponent(sessionId)}/conversation/control/preflight`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ eventId, ...(operation ? { operation } : {}) }),
-  });
-  if (!response.ok) throw new Error(`conversation control preflight failed (${response.status})`);
-  return response.json() as Promise<ConversationControlPreflight>;
+export interface ConversationControlExecuteRequest {
+  operationId: string;
+  eventId: string;
+  operation?: string;
+  confirmationKey: string;
+  preserveDraft: boolean;
 }
 
-export async function executeConversationControl(sessionId: string, request: { operationId: string; eventId: string; operation?: string; confirmationKey: string; preserveDraft: boolean }): Promise<ConversationControlOutcome> {
-  const response = await fetch(`${API_BASE_WITH_SUFFIX}/sessions/${encodeURIComponent(sessionId)}/conversation/control/execute`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request),
-  });
-  if (!response.ok) throw new Error(`conversation control execute failed (${response.status})`);
-  return response.json() as Promise<ConversationControlOutcome>;
+async function postConversationControl<T>(sessionId: string, endpoint: "preflight" | "execute", body: unknown): Promise<T> {
+  const response = await authenticatedRestRequest(`/api/v1/sessions/${encodeURIComponent(sessionId)}/conversation/control/${endpoint}`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  }, `Conversation control ${endpoint} failed`);
+  return response.json() as Promise<T>;
+}
+
+export async function preflightConversationControl(sessionId: string, eventId: string, operation?: string): Promise<ConversationControlPreflight> {
+  return postConversationControl(sessionId, "preflight", { eventId, ...(operation ? { operation } : {}) });
+}
+
+export async function executeConversationControl(sessionId: string, request: ConversationControlExecuteRequest): Promise<ConversationControlOutcome> {
+  return postConversationControl(sessionId, "execute", request);
 }
 
 export interface ConversationCursor {
@@ -169,7 +176,15 @@ export interface ConversationCursor {
   lastListenedSequence: number;
 }
 
+export interface ConversationUnreadReplies {
+  count: number;
+  firstSequence: number;
+  firstEventId: string;
+  throughSequence: number;
+}
+
 export interface ConversationSessionResponse {
+  unreadReplies?: ConversationUnreadReplies;
   sessionId: string;
   events: ConversationEvent[];
   cursor: ConversationCursor;
@@ -345,7 +360,12 @@ export async function getConversationSession(
     threadId: opts.threadId ?? "",
   });
   const threads = (resp as typeof resp & { threads?: ProtoConversationThread[] }).threads ?? [];
+  const unread = resp.unreadReplies;
   return {
+    ...(unread ? { unreadReplies: {
+      count: Number(unread.count), firstSequence: Number(unread.firstSequence),
+      firstEventId: unread.firstEventId, throughSequence: Number(unread.throughSequence),
+    } } : {}),
     sessionId: resp.sessionId,
     events: resp.events.map(decodeConversationEvent),
     cursor: decodeConversationCursor(resp.cursor),

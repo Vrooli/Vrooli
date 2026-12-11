@@ -4,12 +4,14 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/database"
 	credentialclient "github.com/vrooli/vrooli/packages/credentialclient-go"
 	monetization "github.com/vrooli/vrooli/packages/monetization-go"
@@ -24,6 +26,7 @@ type credentialHandlerClient struct {
 	status      credentialclient.CredentialStatus
 	provision   credentialclient.ProvisionRequest
 	resolved    string
+	resolveErr  error
 	deleteID    string
 	deleteField string
 }
@@ -34,7 +37,7 @@ func (c *credentialHandlerClient) Provision(_ context.Context, request credentia
 }
 
 func (c *credentialHandlerClient) Resolve(context.Context, string, string) (string, error) {
-	return c.resolved, nil
+	return c.resolved, c.resolveErr
 }
 
 func (c *credentialHandlerClient) Delete(_ context.Context, identity, field string) error {
@@ -103,6 +106,10 @@ func TestCredentialProvisionRejectsUndeclaredCredential(t *testing.T) {
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusForbidden)
 	}
+	var failure ErrorResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &failure); err != nil || failure.GetCode() != "permission_denied" {
+		t.Fatalf("permission failure envelope = %+v, decode error = %v", &failure, err)
+	}
 	if client.provision.Value != "" {
 		t.Fatal("undeclared credential reached authority")
 	}
@@ -117,6 +124,10 @@ func TestCredentialDeleteRejectsUndeclaredCredential(t *testing.T) {
 	server.credentialDeleteHandler(rec, req)
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusForbidden)
+	}
+	var failure ErrorResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &failure); err != nil || failure.GetCode() != "permission_denied" {
+		t.Fatalf("permission failure envelope = %+v, decode error = %v", &failure, err)
 	}
 	if client.deleteID != "" || client.deleteField != "" {
 		t.Fatalf("undeclared credential was deleted: %s/%s", client.deleteID, client.deleteField)
@@ -134,6 +145,47 @@ func TestCredentialProvisionRejectsCrossOriginBeforeAuthority(t *testing.T) {
 	server.credentialProvisionHandler(rec, req)
 	if rec.Code != http.StatusForbidden || client.provision.Value != "" {
 		t.Fatalf("cross-origin request status=%d provision=%q", rec.Code, client.provision.Value)
+	}
+	var failure ErrorResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &failure); err != nil || failure.GetCode() != "permission_denied" {
+		t.Fatalf("cross-origin failure envelope = %+v, decode error = %v", &failure, err)
+	}
+}
+
+func TestCredentialTestDistinguishesMissingCredentialFromAuthorityFailure(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		err        error
+		wantStatus int
+		wantCode   string
+	}{
+		{name: "missing credential", err: connect.NewError(connect.CodeNotFound, errors.New("missing")), wantStatus: http.StatusNotFound},
+		{name: "authority unavailable", err: connect.NewError(connect.CodeUnavailable, errors.New("authority offline")), wantStatus: http.StatusBadGateway, wantCode: "credential_operation_failed"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := &Server{credentialClient: &credentialHandlerClient{resolveErr: tc.err}}
+			request := httptest.NewRequest(http.MethodPost, "/api/v1/credentials/test", nil)
+			request.RemoteAddr = "127.0.0.1:1234"
+			recorder := httptest.NewRecorder()
+			server.credentialTestHandler(recorder, request)
+
+			if recorder.Code != tc.wantStatus {
+				t.Fatalf("status = %d, want %d: %s", recorder.Code, tc.wantStatus, recorder.Body.String())
+			}
+			if tc.wantCode == "" {
+				if strings.Contains(recorder.Body.String(), "credential_operation_failed") {
+					t.Fatalf("missing credential was reported as authority failure: %s", recorder.Body.String())
+				}
+				return
+			}
+			var failure ErrorResponse
+			if err := json.Unmarshal(recorder.Body.Bytes(), &failure); err != nil || failure.GetCode() != tc.wantCode {
+				t.Fatalf("failure envelope = %+v, decode error = %v", &failure, err)
+			}
+			if strings.Contains(recorder.Body.String(), "authority offline") {
+				t.Fatalf("internal diagnostic leaked to response: %s", recorder.Body.String())
+			}
+		})
 	}
 }
 

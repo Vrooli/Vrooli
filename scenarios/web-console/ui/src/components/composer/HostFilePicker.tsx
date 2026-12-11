@@ -20,6 +20,7 @@ import { Tabs } from "@vrooli/react-component-library/Tabs/1";
 import { resolveSessionPath, sessionPreviewSource } from "../../api/filePreview";
 import type { HostAttachmentPick } from "../../hooks/useComposerAttachments";
 import { cn } from "../../lib/classnames";
+import { createFailureSequenceReporter, logActionFailure } from "../../lib/errors";
 import { strings } from "../../consts/strings";
 import { useConversationStore } from "../../stores/useConversationStore";
 
@@ -65,6 +66,7 @@ export default function HostFilePicker({ open, sessionId, onClose, onAttach }: H
     try {
       void openPreview(await startPathFor(sessionId, next));
     } catch (err) {
+      logActionFailure("file_preview.resolve", err, { session_id: sessionId });
       setStartError(err instanceof Error && err.message ? err.message : t(strings.composer.hostPickerUnavailable));
     }
   }, [openPreview, sessionId, t]);
@@ -273,7 +275,11 @@ function MentionedList({ open, sessionId, isSelected, onToggle, onPreview }: { o
     let cancelled = false;
     setResolved(null);
     const mentions = mentionKey ? mentionKey.split("\n") : [];
-    void Promise.all(mentions.map((path) => source.resolve(path).catch(() => null))).then((outcomes) => {
+    const reportFailure = createFailureSequenceReporter("file_preview.mentioned.resolve");
+    void Promise.all(mentions.map((path) => source.resolve(path).catch((cause: unknown) => {
+      if (!cancelled) reportFailure.report(cause, { session_id: sessionId });
+      return null;
+    }))).then((outcomes) => {
       if (cancelled) return;
       const seen = new Set<string>();
       setResolved(outcomes.flatMap((outcome) => {
@@ -285,7 +291,7 @@ function MentionedList({ open, sessionId, isSelected, onToggle, onPreview }: { o
       }));
     });
     return () => { cancelled = true; };
-  }, [open, mentionKey, source]);
+  }, [open, mentionKey, sessionId, source]);
 
   if (!resolved) {
     return <div className="flex h-full items-center justify-center gap-2 text-wc-text-muted"><Loader2 className="h-4 w-4 animate-spin" aria-hidden /><span>{t(strings.composer.hostPickerMentionedLoading)}</span></div>;

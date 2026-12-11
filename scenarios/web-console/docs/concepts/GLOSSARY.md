@@ -28,7 +28,7 @@
 | **Idempotency Key** | Client-provided header (`X-Idempotency-Key`) for replay-safe session creation. Cached results prevent duplicate sessions on retry. | [CODE: api/session_handlers.go] |
 | **iframe Bridge** | `@vrooli/iframe-bridge` library providing `postMessage`-based coordination between the embedded web-console UI and its parent scenario. | [CODE: ui/src/App.tsx] |
 | **api-base** | `@vrooli/api-base` library providing proxy-correct HTTP/WebSocket URL resolution for parent-embedded scenarios. | [CODE: ui/src/lib/api.ts] |
-| **Error Catalog** | Server-side registry mapping error codes to structured error responses with category, recovery hints, and retry guidance. | [CODE: api/errors.go] |
+| **Error Catalog** | Server-side registry mapping error codes to structured error responses with category, recovery hints, and retry guidance. | [CODE: api/internal/errorcontract/catalog.go] |
 | **Metrics** | Operational counters tracking session lifecycle events, WebSocket connections, AI generation attempts, and provider health. | [CODE: api/metrics.go] |
 | **Projection** | The Messages view: a read-only projection of what the agent and the user said, with the session's activity underneath. It shows state; it never chooses where typed text goes. See [the projection doc](../internal/MESSAGES-VIEW-PROJECTION-UX.md). | [CODE: ui/src/components/MessagesPane.tsx] |
 | **Session activity** | What a session's agent is doing (working, waiting, idle, unknown), with its evidence (harness event, hook, screen, output clock), confidence, and the prompt it is waiting on. Pushed over the event stream as `session_activity`. | [CODE: api/session/activity.go], [CODE: ui/src/stores/useSessionActivityStore.ts] |

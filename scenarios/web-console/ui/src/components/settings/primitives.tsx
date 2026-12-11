@@ -86,11 +86,11 @@ export function SettingsSlider({
       <Slider
         data-testid={testId}
         value={draft ?? value}
-        onChange={(next) => {
+        onChange={(next: number) => {
           setDraft(next);
           onChange?.(next);
         }}
-        onChangeCommit={(next) => {
+        onChangeCommit={(next: number) => {
           setDraft(null);
           onCommit(next);
         }}

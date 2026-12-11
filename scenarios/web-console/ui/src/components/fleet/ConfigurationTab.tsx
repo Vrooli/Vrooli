@@ -9,8 +9,9 @@ import { StatusBadge } from "@vrooli/react-component-library/StatusBadge/1";
 import { GeneratedForm } from "@vrooli/react-component-library/GeneratedForm/1";
 import { VerdictSummary } from "@vrooli/react-component-library/VerdictSummary/1";
 import { toGeneratedFields, type OperatorInput } from "@vrooli/react-component-library/ValidationAdapter/1";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.17";
 import { strings } from "../../consts/strings";
+import { logActionFailure } from "../../lib/errors";
 import { machineHealth, machineIssues } from "../machines/MachineList";
 import {
   answerSecret,
@@ -199,6 +200,7 @@ export function ConfigurationTab({
   const [apply, setApply] = useState<ApplyActivity | null>(null);
   const [installs, setInstalls] = useState<Record<string, InstallOutcome | "installing">>({});
   const mounted = useRef(true);
+  const isMounted = () => mounted.current;
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -208,6 +210,12 @@ export function ConfigurationTab({
 
   const issues = machineIssues(machine);
   const health = machineHealth(machine);
+  const reportFailure = useCallback((
+    operation: string,
+    cause: unknown,
+    context: Record<string, string | number | boolean> = {},
+  ) => logActionFailure(operation, cause, { ...context, target_id: machine.target.id }).message,
+  [machine.target.id]);
   // A missing procedure on a reachable machine is version skew: the machine
   // runs an older Vrooli than this console. Re-apply runs the same old build,
   // so it is withheld; the API supplies the one update command that can work.
@@ -227,9 +235,9 @@ export function ConfigurationTab({
       setGrants(grantResult.grants);
       setLoadFailure("");
     } catch (error: unknown) {
-      setLoadFailure(error instanceof Error ? error.message : String(error));
+      setLoadFailure(reportFailure("machines.configuration.load", error));
     }
-  }, [machine.target.id]);
+  }, [machine.target.id, reportFailure]);
 
   useEffect(() => {
     void loadConfiguration();
@@ -287,15 +295,28 @@ export function ConfigurationTab({
       setSecretValues({});
       setStatus("Answers accepted. Refresh the machine to verify readiness and drift.");
     } catch (error: unknown) {
-      setStatus(error instanceof Error ? error.message : "The machine rejected the configuration answers.");
+      setStatus(reportFailure("machines.configuration.submit", error));
     }
   };
 
   const trackApply = async (runId: string, startedAt: number) => {
     for (;;) {
-      if (!mounted.current) return;
-      const current = await getConfigurationApplyStatus(machine.target.id, runId);
-      if (!mounted.current) return;
+      if (!isMounted()) return;
+      let current: Awaited<ReturnType<typeof getConfigurationApplyStatus>>;
+      try {
+        current = await getConfigurationApplyStatus(machine.target.id, runId);
+      } catch (error: unknown) {
+        const message = reportFailure("machines.configuration.apply_status.get", error, { operation_id: runId });
+        if (isMounted()) {
+          setApply({
+            phase: "error",
+            startedAt,
+            message,
+          });
+        }
+        return;
+      }
+      if (!isMounted()) return;
       const summary = summarizeApplyRun(current.status, current.steps);
       if (!summary.active) {
         setApply({ phase: "done", startedAt, summary });
@@ -325,9 +346,8 @@ export function ConfigurationTab({
         await trackApply(runId, startedAt);
       })
       .catch((error: unknown) => {
-        if (mounted.current) {
-          setApply({ phase: "error", startedAt, message: error instanceof Error ? error.message : String(error) });
-        }
+        const message = reportFailure("machines.configuration.reapply", error);
+        if (isMounted()) setApply({ phase: "error", startedAt, message });
       })
       .finally(() => {
         if (mounted.current) setReapplying(false);
@@ -381,7 +401,7 @@ export function ConfigurationTab({
             <div className="flex flex-wrap gap-2">
               <Button
                 size="sm"
-                variant="outline"
+                variant="secondary"
                 data-testid="machine-configuration-refresh"
                 pending={refreshing}
                 pendingLabel={t(strings.machines.refreshing)}
@@ -392,7 +412,7 @@ export function ConfigurationTab({
               {!targetOnboardingIncompatible && (
                 <Button
                   size="sm"
-                  variant="outline"
+                  variant="secondary"
                   data-testid="machine-configuration-reapply"
                   pending={reapplying}
                   pendingLabel={t(strings.machines.reapplying)}
@@ -415,7 +435,7 @@ export function ConfigurationTab({
             {!loadFailure && (
               <Button
                 size="sm"
-                variant="outline"
+                variant="secondary"
                 data-testid="machine-configuration-reapply"
                 pending={reapplying}
                 pendingLabel={t(strings.machines.reapplying)}
@@ -528,7 +548,7 @@ export function ConfigurationTab({
                   {reapplies ? (
                     <Button
                       size="sm"
-                      variant="outline"
+                      variant="secondary"
                       data-testid="machine-drift-reapply"
                       pending={reapplying}
                       pendingLabel={t(strings.machines.reapplying)}
@@ -565,7 +585,7 @@ export function ConfigurationTab({
                   {onInstallCapability && !settled && (
                     <Button
                       size="sm"
-                      variant="outline"
+                      variant="secondary"
                       data-testid={`machine-drift-install-${id}`}
                       pending={state === "installing"}
                       pendingLabel={t(strings.machines.driftInstalling)}
@@ -637,9 +657,7 @@ export function ConfigurationTab({
                           setGrants((current) => current.filter((item) => item.id !== grant.id));
                         })
                         .catch((error: unknown) => {
-                          setStatus(
-                            error instanceof Error ? error.message : "The credential grant could not be revoked.",
-                          );
+                          setStatus(reportFailure("machines.credential_grants.revoke", error, { resource_id: grant.id }));
                         });
                     }}
                   >
@@ -672,7 +690,7 @@ export function ConfigurationTab({
                   setStatus("Grant created; Bridge will push the sealed value when the authority has it.");
                 })
                 .catch((error: unknown) => {
-                  setStatus(error instanceof Error ? error.message : "The credential grant could not be created.");
+                  setStatus(reportFailure("machines.credential_grants.create", error));
                 })
                 .finally(() => {
                   setGranting(false);
@@ -710,7 +728,7 @@ export function ConfigurationTab({
               />
             </div>
             <div className="flex justify-end gap-2">
-              <Button size="sm" variant="outline" onClick={() => { setAddingCredential(false); }}>
+              <Button size="sm" variant="secondary" onClick={() => { setAddingCredential(false); }}>
                 {t(strings.machines.cancel)}
               </Button>
               <Button size="sm" type="submit" pending={granting} disabled={!grantIdentity || !grantField}>
@@ -721,7 +739,7 @@ export function ConfigurationTab({
         ) : (
           <Button
             size="sm"
-            variant="outline"
+            variant="secondary"
             className="mt-3"
             data-testid="machine-credential-add"
             onClick={() => { setAddingCredential(true); }}

@@ -132,7 +132,7 @@ func TestDeviceTargetsProxyAuthorizesAndBoundsOwnerRequests(t *testing.T) {
 		{http.MethodGet, deviceTargetsPath + "/android%3Binvalid/frame", "", "web-console:read", "", identity.ActorHuman, http.StatusBadRequest, false},
 		{http.MethodPost, deviceTargetsPath + "/" + target + "/input", "http://different.test", "web-console:write", action, identity.ActorHuman, http.StatusForbidden, false},
 		{http.MethodPost, deviceTargetsPath + "/" + target + "/input", "http://console.test", "web-console:read", action, identity.ActorHuman, http.StatusForbidden, false},
-		{http.MethodPost, deviceTargetsPath + "/" + target + "/input", "http://console.test", "web-console:write", strings.Repeat("x", 4097), identity.ActorHuman, http.StatusBadRequest, false},
+		{http.MethodPost, deviceTargetsPath + "/" + target + "/input", "http://console.test", "web-console:write", strings.Repeat("x", 4097), identity.ActorHuman, http.StatusRequestEntityTooLarge, false},
 		{http.MethodPost, deviceTargetsPath + "/" + target + "/input", "http://console.test", "web-console:write", action, identity.ActorHuman, http.StatusNoContent, true},
 	} {
 		req := httptest.NewRequest(test.method, "http://console.test"+test.path, strings.NewReader(test.body))

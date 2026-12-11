@@ -50,7 +50,6 @@ describe("useAppViewport", () => {
   it("projects the snapshot into only the shell's variables; the library owns its own", () => {
     renderHook(() => { useAppViewport(); });
     expect(cssVar("--wc-app-height")).toBe("844px");
-    expect(cssVar("--wc-kb-height")).toBe("0px");
     expect(cssVar("--wc-safe-bottom")).toBe("env(safe-area-inset-bottom)");
     // The library owns the overlays' inset; the shell publishes only its own.
     expect(cssVar("--rcl-safe-bottom")).toBeUndefined();
@@ -66,7 +65,6 @@ describe("useAppViewport", () => {
     viewportState.current = { ...viewportState.current, visibleHeight: 520, keyboardInset: 324, keyboardVisible: true, reachesScreenBottom: false };
     rerender();
     expect(cssVar("--wc-app-height")).toBe("520px");
-    expect(cssVar("--wc-kb-height")).toBe("324px");
     expect(cssVar("--wc-safe-bottom")).toBe("0px");
     expect(onKeyboardChange).toHaveBeenLastCalledWith(true);
     expect(onKeyboardChange).toHaveBeenCalledTimes(2);
@@ -140,11 +138,17 @@ describe("useAppViewport", () => {
     expect(scrollTo).toHaveBeenCalledWith(0, 0);
   });
 
+  it("preserves the visual viewport position while pinch zoomed", () => {
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => undefined);
+    viewportState.current = { ...viewportState.current, scale: 2, offsetLeft: 36, offsetTop: 24 };
+    renderHook(() => { useAppViewport(); });
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
   it("removes its application variables on unmount", () => {
     const { unmount } = renderHook(() => { useAppViewport(); });
     unmount();
     expect(cssVar("--wc-app-height")).toBeUndefined();
-    expect(cssVar("--wc-kb-height")).toBeUndefined();
     expect(cssVar("--wc-safe-bottom")).toBeUndefined();
   });
 });

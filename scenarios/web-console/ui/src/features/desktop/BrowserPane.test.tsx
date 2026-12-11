@@ -1,7 +1,8 @@
+import { setLocale } from "../../i18n";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderWithProviders as render } from "../../test-utils";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BrowserPane } from "./BrowserPane";
 import type { BrowserSurfaceInput } from "./remoteSurface";
 
@@ -16,6 +17,9 @@ const session = {
   frameSize: { width: 200, height: 100 },
   pages: [{ id: "page-1", title: "Docs", url: "https://example.test", active: true }],
 };
+
+// These tests assert the user-facing English labels and announcements.
+beforeEach(async () => { await setLocale("en"); });
 
 describe("BrowserPane", () => {
   it.each([320, 375, 1280])("uses the shared pane and toolbar contract at %i px", (width) => {
@@ -41,7 +45,7 @@ describe("BrowserPane", () => {
     expect(screen.getByRole("status")).toHaveTextContent(announcement);
     expect(screen.getByRole("toolbar", { name: "Browser session controls" })).toHaveClass("flex-wrap");
     expect(screen.getByLabelText("Live browser surface")).toHaveClass("min-h-48", "min-w-0");
-    expect(screen.getByLabelText("Browser viewer telemetry")).toHaveClass("min-w-0", "break-words");
+    expect(screen.getByLabelText("Browser transport statistics")).toHaveClass("min-w-0", "break-words");
   });
 
   it("shows owner session and verified run/thread context with observer controls", () => {
@@ -62,7 +66,7 @@ describe("BrowserPane", () => {
       frames: 12, bytes: 4096, inputApplied: 2, attachToFirstFrameMs: 240,
       inputToPaintedFrameMs: 95, inputToPaintedFrameSamples: 2, reconnectCount: 1, reconnectAttempts: 1, reconnectMs: 310,
     } }} />);
-    const telemetry = screen.getByLabelText("Browser viewer telemetry");
+    const telemetry = screen.getByLabelText("Browser transport statistics");
     expect(telemetry).toHaveTextContent("payload bytes this viewer 4096");
     expect(telemetry).toHaveTextContent("attach to first frame 240 ms");
     expect(telemetry).toHaveTextContent("input to next painted frame 95 ms (2 samples)");

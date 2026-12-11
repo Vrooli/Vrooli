@@ -165,10 +165,12 @@ describe("terminal scroll seam", () => {
     try {
       const term = terminal("sgr");
       const sendControl = vi.fn(() => true);
+      const onAcknowledgementTimeout = vi.fn();
       let timestamp = 0;
       const controller = createScrollController(() => term, sendControl, {
         maxUnacknowledgedFrames: 1,
         acknowledgementTimeoutMs: 100,
+        onAcknowledgementTimeout,
         maxFramesPerSecond: 1_000,
         now: () => timestamp,
       });
@@ -184,6 +186,7 @@ describe("terminal scroll seam", () => {
       timestamp = 1000;
       vi.advanceTimersByTime(100);
       expect(controller.getUnacknowledgedFrames()).toBe(0);
+      expect(onAcknowledgementTimeout).toHaveBeenCalledTimes(1);
       controller.flush();
       expect(sendControl).toHaveBeenCalledTimes(2);
     } finally {

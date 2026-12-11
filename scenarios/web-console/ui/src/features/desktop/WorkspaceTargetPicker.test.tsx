@@ -2,6 +2,7 @@ import { createRef, type ComponentProps } from "react";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { renderWithProviders as render } from "../../test-utils";
+import { strings } from "../../consts/strings";
 import { WorkspaceTargetPicker } from "./WorkspaceTargetPicker";
 
 function pickerProps(): ComponentProps<typeof WorkspaceTargetPicker> {
@@ -29,25 +30,26 @@ describe("WorkspaceTargetPicker", () => {
     const props = pickerProps();
     render(<WorkspaceTargetPicker {...props} />);
 
-    const dialog = screen.getByRole("dialog", { name: "Switch target" });
-    const list = within(dialog).getByRole("list", { name: "Targets" });
-    expect(within(list).getByRole("button", { name: "Studio browser", description: "Browser In use" })).toHaveAttribute("aria-current", "true");
-    expect(within(list).getByRole("button", { name: "Pixel 9", description: "Emulator Agent driving Shared with First conversation, Second conversation" })).not.toHaveAttribute("aria-current");
-    fireEvent.click(within(list).getByRole("button", { name: "Desk phone", description: "Physical device Offline" }));
+    const dialog = screen.getByRole("dialog", { name: strings.workspaceTargetPicker.title.switch });
+    expect(within(dialog).getByText(strings.workspaceTargetPicker.targetGuide)).toBeVisible();
+    const list = within(dialog).getByRole("list", { name: strings.workspaceTargetPicker.action.targetsLabel });
+    expect(within(list).getByRole("button", { name: "Studio browser", description: `${strings.workspaceTargetPicker.kind.browser} ${strings.workspaceTargetPicker.status.inUse}` })).toHaveAttribute("aria-current", "true");
+    expect(within(list).getByRole("button", { name: "Pixel 9", description: `${strings.workspaceTargetPicker.kind.emulator} ${strings.workspaceTargetPicker.status.agentDriving} ${strings.workspaceTargetPicker.attachment.shared} First conversation, Second conversation` })).not.toHaveAttribute("aria-current");
+    fireEvent.click(within(list).getByRole("button", { name: "Desk phone", description: `${strings.workspaceTargetPicker.kind.physicalDevice} ${strings.workspaceTargetPicker.status.offline}` }));
     expect(props.onSelect).toHaveBeenCalledWith(props.targets[2]);
   });
 
   it("keeps the Add or connect options and their descriptions reachable from the footer", () => {
     const props = pickerProps();
     render(<WorkspaceTargetPicker {...props} selected={undefined} />);
-    fireEvent.click(screen.getByRole("button", { name: "Add or connect" }));
+    fireEvent.click(screen.getByRole("button", { name: strings.workspaceTargetPicker.title.add }));
 
-    const dialog = screen.getByRole("dialog", { name: "Add or connect" });
-    const options = within(dialog).getByRole("list", { name: "Add a target" });
-    const phone = within(options).getByRole("button", { name: "Connect a device", description: "Find or reconnect a physical Android device." });
+    const dialog = screen.getByRole("dialog", { name: strings.workspaceTargetPicker.title.add });
+    const options = within(dialog).getByRole("list", { name: strings.workspaceTargetPicker.add.listLabel });
+    const phone = within(options).getByRole("button", { name: strings.workspaceTargetPicker.title.physical, description: strings.workspaceTargetPicker.add.physicalDescription });
     fireEvent.click(phone);
     expect(props.onBrowsePhysical).toHaveBeenCalledOnce();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Back to targets" }));
-    expect(screen.getByRole("dialog", { name: "Browser & devices" })).toBeVisible();
+    fireEvent.click(within(dialog).getByRole("button", { name: strings.workspaceTargetPicker.action.backToTargets }));
+    expect(screen.getByRole("dialog", { name: strings.workspaceTargetPicker.title.targets })).toBeVisible();
   });
 });

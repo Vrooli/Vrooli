@@ -9,6 +9,7 @@ export interface BrowserHubTelemetrySnapshot {
   reconnectCount: number;
   reconnectAttempts: number;
   reconnectMs?: number;
+  disconnectCode?: number;
 }
 
 type PendingInput = { sentAt: number; appliedAt?: number };
@@ -24,6 +25,7 @@ export class BrowserHubTelemetry {
   private reconnectCount = 0;
   private reconnectAttempts = 0;
   private reconnectMs?: number;
+  private disconnectCode?: number;
   private frameAgeMs?: number;
   private inputToPaintedFrameMs?: number;
   private inputToPaintedFrameSamples = 0;
@@ -43,8 +45,9 @@ export class BrowserHubTelemetry {
     if (this.reconnectStartedAt === undefined) this.reconnectStartedAt = at;
   }
 
-  markDisconnected(at: number): void {
+  markDisconnected(at: number, closeCode?: number): void {
     if (this.reconnectStartedAt === undefined) this.reconnectStartedAt = at;
+    if (closeCode !== undefined) this.disconnectCode = closeCode;
   }
 
   private setFrameAge(capturedAt: string | undefined, paintedAtEpochMs: number): void {
@@ -108,6 +111,7 @@ export class BrowserHubTelemetry {
       reconnectCount: this.reconnectCount,
       reconnectAttempts: this.reconnectAttempts,
       reconnectMs: this.reconnectMs,
+      disconnectCode: this.disconnectCode,
     };
   }
 }

@@ -2,10 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { NumberField } from "@vrooli/react-component-library/NumberField";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2.2.17";
 import { useWorkspaceStore } from "../../stores/useWorkspaceStore";
 import { strings } from "../../consts/strings";
-import { toErrorInfo } from "../../lib/errors";
+import { logActionFailure, type ErrorInfo } from "../../lib/errors";
 import {
   getTTSConfig,
   updateTTSConfig,
@@ -16,6 +16,7 @@ import { useTextToSpeech } from "../../hooks/useTextToSpeech";
 import { SettingsSlider, SettingsToggle, SettingsIntro } from "./primitives";
 import { useSummarizeSettings } from "./useSummarizeSettings";
 import { SettingsList } from "@vrooli/react-component-library/SettingsList/1";
+import ErrorBanner from "../ErrorBanner";
 
 // TtsSettingsSection split-of-concerns:
 //   - voice / speed / response-format / summarization knobs → audio-integration
@@ -49,7 +50,8 @@ export default function TtsSettingsSection() {
   const setKokoroSpeed = useWorkspaceStore((state) => state.setKokoroSpeed);
 
   const [statusLoading, setStatusLoading] = useState(true);
-  const [statusError, setStatusError] = useState<string | null>(null);
+  const [statusError, setStatusError] = useState<ErrorInfo | null>(null);
+  const [voiceConfigFailure, setVoiceConfigFailure] = useState<ErrorInfo | null>(null);
   const [hookRegistered, setHookRegistered] = useState(false);
   const [hookCode, setHookCode] = useState<string | null>(null);
   const [hookReason, setHookReason] = useState("Checking Claude hook status…");
@@ -60,9 +62,9 @@ export default function TtsSettingsSection() {
   const [lastTailerAckSummary, setLastTailerAckSummary] = useState<string | null>(null);
   const [lastPlaybackSummary, setLastPlaybackSummary] = useState<string | null>(null);
   const [kokoroCapabilityLabel, setKokoroCapabilityLabel] = useState<string | null>(null);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [testState, setTestState] = useState<"idle" | "running" | "success" | "error">("idle");
-  const [testMessage, setTestMessage] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<ErrorInfo | null>(null);
+  const [testRunning, setTestRunning] = useState(false);
+  const [testFeedback, setTestFeedback] = useState<{ kind: "success"; message: string } | { kind: "error"; error: ErrorInfo } | null>(null);
 
   const summarizeSettings = useSummarizeSettings();
 
@@ -104,10 +106,16 @@ export default function TtsSettingsSection() {
   const loadTtsStatus = useCallback(async () => {
     setStatusLoading(true);
     setStatusError(null);
+    setVoiceConfigFailure(null);
     try {
       const [hookStatus, voiceCfg] = await Promise.all([
         getTTSHookStatus(),
-        getTTSConfig().catch(() => null),
+        getTTSConfig().catch((cause: unknown) => {
+          setVoiceConfigFailure(logActionFailure("settings.tts_config.load", cause, {
+            region: "settings.voice_output",
+          }, { retrySafeWhenUnclassified: true }));
+          return null;
+        }),
       ]);
       setAutoTtsEnabled(hookStatus.config.autoEnabled);
       setTtsBackendPreference(hookStatus.config.backend);
@@ -137,7 +145,7 @@ export default function TtsSettingsSection() {
         ? `${hookStatus.lastPlaybackEvent.stage}${hookStatus.lastPlaybackEvent.backend ? ` via ${hookStatus.lastPlaybackEvent.backend}` : ""}${hookStatus.lastPlaybackEvent.message ? `: ${hookStatus.lastPlaybackEvent.message}` : ""}`
         : null);
     } catch (statusErrorValue) {
-      setStatusError(toErrorInfo(statusErrorValue).message);
+      setStatusError(logActionFailure("settings.tts_hook_status.load", statusErrorValue, {}, { retrySafeWhenUnclassified: true }));
     } finally {
       setStatusLoading(false);
     }
@@ -157,7 +165,7 @@ export default function TtsSettingsSection() {
       await refresh();
       await loadTtsStatus();
     } catch (persistError) {
-      setSaveError(toErrorInfo(persistError).message);
+      setSaveError(logActionFailure("settings.tts_hook_config.update", persistError));
     }
   }, [loadTtsStatus, refresh, setAutoTtsEnabled, setStartMutedOnLoad, setTtsBackendPreference]);
 
@@ -169,24 +177,23 @@ export default function TtsSettingsSection() {
       if (updated.defaultSpeed > 0) setKokoroSpeed(updated.defaultSpeed);
       await refresh();
     } catch (persistError) {
-      setSaveError(toErrorInfo(persistError).message);
+      setSaveError(logActionFailure("settings.tts_config.update", persistError));
     }
   }, [refresh, setKokoroSpeed, setKokoroVoice]);
 
   const runTtsTest = useCallback(async () => {
-    setTestState("running");
-    setTestMessage(null);
+    setTestRunning(true);
+    setTestFeedback(null);
     try {
       await refresh();
       await loadTtsStatus();
       await testSpeak();
-      setTestState("success");
-      setTestMessage(t(strings.settings.voiceOutputSection.testSucceeded));
+      setTestFeedback({ kind: "success", message: t(strings.settings.voiceOutputSection.testSucceeded) });
     } catch (testError) {
-      setTestState("error");
-      setTestMessage(toErrorInfo(testError).message);
+      setTestFeedback({ kind: "error", error: logActionFailure("settings.tts.test", testError) });
     } finally {
       await loadTtsStatus();
+      setTestRunning(false);
     }
   }, [loadTtsStatus, refresh, testSpeak, t]);
 
@@ -199,8 +206,13 @@ export default function TtsSettingsSection() {
       />
 
       <SettingsList.Group>
-        {statusError && (
-          <div className="text-xs text-wc-error-detail">{t(strings.settings.voiceOutputSection.statusLoadFailed, { message: statusError })}</div>
+        {statusError && <ErrorBanner error={statusError} onRetry={() => { void loadTtsStatus(); }} className="my-3" />}
+        {voiceConfigFailure && (
+          <ErrorBanner
+            error={voiceConfigFailure}
+            onRetry={() => { void loadTtsStatus(); }}
+            className="my-3"
+          />
         )}
 
         <SettingsList.Row
@@ -261,12 +273,13 @@ export default function TtsSettingsSection() {
           </div>
           <Button
             data-testid="tts-refresh"
-            variant="outline"
+            variant="secondary"
             size="sm"
             className="h-8 px-3 text-xs"
-            onClick={async () => {
-              await refresh();
-              await loadTtsStatus();
+            onClick={() => {
+              void refresh().then(loadTtsStatus).catch((cause: unknown) => {
+                setStatusError(logActionFailure("settings.tts.refresh", cause));
+              });
             }}
           >
             <RefreshCw className="me-1 h-3.5 w-3.5" />
@@ -283,25 +296,20 @@ export default function TtsSettingsSection() {
           </div>
           <Button
             data-testid="tts-test-button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             className="h-8 px-3 text-xs"
-            disabled={testState === "running" || isSpeaking}
+            disabled={testRunning || isSpeaking}
             onClick={() => void runTtsTest()}
           >
-            {testState === "running" || isSpeaking ? t(strings.settings.voiceOutputSection.testing) : t(strings.settings.voiceOutputSection.test)}
+            {testRunning || isSpeaking ? t(strings.settings.voiceOutputSection.testing) : t(strings.settings.voiceOutputSection.test)}
           </Button>
         </div>
 
-        {testMessage && (
-          <div className={`text-xs ${testState === "error" ? "text-wc-error-detail" : "text-green-400"}`}>
-            {testMessage}
-          </div>
-        )}
+        {testFeedback?.kind === "success" && <div className="text-xs text-green-400">{testFeedback.message}</div>}
+        {testFeedback?.kind === "error" && <ErrorBanner error={testFeedback.error} className="my-3" />}
 
-        {saveError && (
-          <div className="text-xs text-wc-error-detail">{t(strings.settings.voiceOutputSection.saveFailed, { message: saveError })}</div>
-        )}
+        {saveError && <ErrorBanner error={saveError} className="my-3" />}
 
         {error && (
           <div className="text-xs text-wc-error-detail">{t(strings.settings.voiceOutputSection.playbackError, { message: error })}</div>
@@ -522,7 +530,7 @@ export default function TtsSettingsSection() {
                 data-testid="tts-voice-select"
                 className="max-w-[180px] rounded-lg border border-wc-default bg-wc-surface-base px-2 py-1 text-xs text-wc-text-primary"
                 value={ttsVoice}
-                onChange={(event) => setTtsVoice(event.target.value)}
+                onChange={(event) => { setTtsVoice(event.target.value); }}
               >
                 <option value="">{t(strings.settings.voiceOutputSection.systemDefault)}</option>
                 {ttsVoices.map((voice: TTSVoiceInfo) => (

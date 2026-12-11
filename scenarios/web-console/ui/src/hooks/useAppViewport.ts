@@ -10,7 +10,6 @@ export function useAppViewport(options: { onKeyboardChange?: (open: boolean) => 
 
   useEffect(() => {
     const root = document.documentElement.style;
-    root.setProperty("--wc-kb-height", `${String(viewport.keyboardInset)}px`);
     // visualViewport can remain keyboard-shrunken for a frame (and on some
     // iOS/WebKit paths until the next interaction) after the keyboard has
     // already been dismissed.  Using that value while keyboardVisible is
@@ -34,14 +33,16 @@ export function useAppViewport(options: { onKeyboardChange?: (open: boolean) => 
 
     // Correct only a demonstrated browser pan. Calling scrollTo for every
     // viewport signal creates a feedback loop that can move an idle overlay.
-    if (window.scrollX !== 0 || window.scrollY !== 0 || viewport.offsetLeft !== 0 || viewport.offsetTop !== 0) {
+    // Pinch zoom intentionally moves the visual viewport inside the layout
+    // viewport. Reset only browser panning at the normal scale; doing this
+    // while magnified would pull the user's view back to the page origin.
+    if (Math.abs(viewport.scale - 1) < 0.01 && (window.scrollX !== 0 || window.scrollY !== 0 || viewport.offsetLeft !== 0 || viewport.offsetTop !== 0)) {
       window.scrollTo(0, 0);
     }
   }, [viewport.frameHeight, viewport.layoutHeight, viewport.keyboardInset, viewport.keyboardVisible, viewport.offsetLeft, viewport.offsetTop, viewport.reachesScreenBottom, viewport.visibleHeight]);
 
   useEffect(() => () => {
     const root = document.documentElement.style;
-    root.removeProperty("--wc-kb-height");
     root.removeProperty("--wc-app-height");
     root.removeProperty("--wc-safe-top");
     root.removeProperty("--wc-safe-bottom");

@@ -16,7 +16,7 @@ func (s *Server) serveSQLiteSnapshot(w http.ResponseWriter, r *http.Request, ent
 	h.Set("Cache-Control", "no-store")
 	h.Set("X-Content-Type-Options", "nosniff")
 	if entry.Kind != filepreview.KindDatabase {
-		http.Error(w, "not a SQLite preview", http.StatusBadRequest)
+		writeRequestCatalogError(w, r, "file_preview.sqlite_snapshot", "invalid_argument", "Preview is not a SQLite database")
 		return
 	}
 	var data []byte
@@ -31,20 +31,23 @@ func (s *Server) serveSQLiteSnapshot(w http.ResponseWriter, r *http.Request, ent
 		data, err = filepreview.SQLiteSnapshot(r.Context(), entry.ResolvedPath, entry.SizeBytes, entry.ModTimeUnixNano)
 	}
 	if err != nil {
-		status := http.StatusUnprocessableEntity
+		code := "file_reference_unresolvable"
+		message := "SQLite snapshot is unavailable"
 		var fe *filepreview.Error
 		switch {
 		case errors.Is(err, filepreview.ErrSQLiteLimit):
-			status = http.StatusRequestEntityTooLarge
+			code = "file_reference_too_large"
+			message = "SQLite database is too large to snapshot"
 		case errors.Is(err, filepreview.ErrSQLiteBusy):
-			status = http.StatusServiceUnavailable
+			code = "dependency_unavailable"
 			h.Set("Retry-After", "2")
 		case errors.Is(err, context.DeadlineExceeded):
-			status = http.StatusGatewayTimeout
+			code = "dependency_timeout"
 		case errors.As(err, &fe) && fe.Code == filepreview.CodeStale:
-			status = http.StatusConflict
+			code = "conflict"
+			message = "SQLite file changed since preview was opened; reopen to refresh"
 		}
-		http.Error(w, "SQLite snapshot unavailable", status)
+		writeRequestCatalogFailure(w, r, "file_preview.sqlite_snapshot", code, message, err)
 		return
 	}
 	h.Set("Content-Type", "application/vnd.sqlite3")

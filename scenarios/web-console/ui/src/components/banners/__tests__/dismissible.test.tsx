@@ -61,6 +61,23 @@ function Collect({ index }: { index: number }) {
   return <Host banners={[all[index] ?? null]} />;
 }
 
+function GenericUnavailableFailure() {
+  const { t } = useTranslation();
+  const banner = descriptors.reportedActionFailureBanner(
+    t,
+    { message: "Unavailable", code: "unavailable", category: "dependency", retry: true },
+    { onDismiss: vi.fn(), onRetry: vi.fn() },
+  );
+  return <Host banners={[banner]} />;
+}
+
+describe("generic dependency failures", () => {
+  it("keeps a bare Connect Unavailable out of global workspace chrome", () => {
+    render(<GenericUnavailableFailure />);
+    expect(screen.queryByTestId("action-failure-error-banner")).toBeNull();
+  });
+});
+
 describe("every banner closes", () => {
   const count = 14;
 

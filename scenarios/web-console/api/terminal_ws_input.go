@@ -16,7 +16,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
+	"net/http"
 	"strings"
 	"sync"
 
@@ -34,6 +34,7 @@ import (
 type inputDispatchResult struct {
 	Close       bool
 	CloseReason string
+	FailureCode string
 }
 
 // dispatchInputMessage processes a single TerminalMessage received on
@@ -44,6 +45,7 @@ type inputDispatchResult struct {
 // session) are surfaced as Close=true + CloseReason — the caller then
 // writes an error frame and returns.
 func (s *Server) dispatchInputMessage(
+	r *http.Request,
 	conn *websocket.Conn,
 	writeMu *sync.Mutex,
 	sess *session.Session,
@@ -101,7 +103,7 @@ func (s *Server) dispatchInputMessage(
 		result, enqueueErr := sess.EnqueueInput(data, kind)
 		if enqueueErr != nil {
 			sess.CompleteInputFor(client, data, enqueueErr)
-			s.writeStdinAck(conn, writeMu, sess, client, sessionID, enqueueErr)
+			s.writeStdinAck(r, conn, writeMu, sess, client, sessionID, enqueueErr)
 			return inputDispatchResult{}
 		}
 		go func() {
@@ -115,7 +117,7 @@ func (s *Server) dispatchInputMessage(
 			if writeErr == nil && strings.Contains(string(data), "\n") {
 				s.emitActivationOnce(context.Background(), activationFirstCommandRun)
 			}
-			s.writeStdinAck(conn, writeMu, sess, client, sessionID, writeErr)
+			s.writeStdinAck(r, conn, writeMu, sess, client, sessionID, writeErr)
 		}()
 	case wireproto.MsgTypeHello:
 		if msg.WantResume {
@@ -138,7 +140,7 @@ func (s *Server) dispatchInputMessage(
 		// same ordered writer as reliable stdin, but are not assigned an offset,
 		// acknowledged, or replayed after reconnect.
 		if _, err := sess.EnqueueInput([]byte(msg.Data), pty.KindControl); err != nil {
-			log.Printf("ws[%s]: best-effort control write failed: %v", sessionID, err)
+			logTerminalWSFailureCode(r, sessionID, "dependency_unavailable", fmt.Errorf("best-effort control write: %w", err))
 		}
 	case wireproto.MsgTypeMouseMode:
 		mode := strings.TrimSpace(strings.ToLower(msg.Data))
@@ -219,7 +221,7 @@ func (s *Server) dispatchInputMessage(
 		}
 	case wireproto.MsgTypeTakeLease:
 		if err := sess.AcquireLease(client, session.LeaseReasonExplicit); err != nil {
-			return inputDispatchResult{CloseReason: err.Error()}
+			return inputDispatchResult{CloseReason: err.Error(), FailureCode: "session_state_conflict"}
 		}
 		// Do not make the requester wait for the independent output-forwarder
 		// goroutine to drain its size notification. A mobile tap needs an
@@ -235,7 +237,7 @@ func (s *Server) dispatchInputMessage(
 		_ = writeTerminalJSON(conn, writeMu, TerminalMessage{Type: wireproto.MsgTypePong})
 	case wireproto.MsgTypeConversationAck:
 		if msg.EventID == "" || msg.Source == "" || msg.Stage == "" {
-			return inputDispatchResult{CloseReason: "Invalid TTS acknowledgment"}
+			return inputDispatchResult{CloseReason: "Invalid TTS acknowledgment", FailureCode: "invalid_body"}
 		}
 		s.recordTTSAck(TTSClientAck{
 			EventID:   msg.EventID,
@@ -255,6 +257,7 @@ func (s *Server) dispatchInputMessage(
 // the acknowledgement off the WebSocket read loop means a slow tmux/PTY
 // backend cannot prevent the server from accepting subsequent frames.
 func (s *Server) writeStdinAck(
+	r *http.Request,
 	conn *websocket.Conn,
 	writeMu *sync.Mutex,
 	sess *session.Session,
@@ -273,7 +276,13 @@ func (s *Server) writeStdinAck(
 		default:
 			ack.Reason = wireproto.StdinAckReasonTmuxFailed
 		}
-		log.Printf("ws[%s]: PTY write failed: %v", sessionID, writeErr)
+		code := "dependency_unavailable"
+		if errors.Is(writeErr, errPTYClosed) || errors.Is(writeErr, session.ErrPTYClosed) {
+			code = "session_state_conflict"
+		} else if errors.Is(writeErr, session.ErrInputQueueFull) {
+			code = "resource_limit_reached"
+		}
+		logTerminalWSFailureCode(r, sessionID, code, fmt.Errorf("PTY write: %w", writeErr))
 	}
 	_ = writeTerminalJSON(conn, writeMu, ack)
 	if errors.Is(writeErr, session.ErrPTYClosed) || errors.Is(writeErr, errPTYClosed) {
@@ -284,10 +293,9 @@ func (s *Server) writeStdinAck(
 // decodeInputMessage parses the raw WebSocket frame and increments the
 // messages-received counter. Returns false + a typed error string when
 // decoding fails so the caller can emit a WS-level error.
-func (s *Server) decodeInputMessage(sessionID string, raw []byte) (TerminalMessage, string, bool) {
+func (s *Server) decodeInputMessage(raw []byte) (TerminalMessage, string, bool) {
 	var msg TerminalMessage
 	if err := json.Unmarshal(raw, &msg); err != nil {
-		log.Printf("ws[%s]: invalid message JSON: %v", sessionID, err)
 		return msg, "Invalid message format", false
 	}
 	s.metrics.WSMessagesReceived.Add(1)

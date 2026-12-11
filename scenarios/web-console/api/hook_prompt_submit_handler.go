@@ -17,22 +17,22 @@ type hookPromptSubmitRequest struct {
 func (s *Server) handleHookPromptSubmit(w http.ResponseWriter, r *http.Request) {
 	token := r.Header.Get("X-Hook-Token")
 	if token == "" || token != s.hookAuthToken {
-		writeCatalogError(w, "unauthorized", "Missing or invalid X-Hook-Token header")
+		writeRequestCatalogError(w, r, "hooks.prompt_submit", "unauthorized", "Missing or invalid X-Hook-Token header")
 		return
 	}
 
 	var req hookPromptSubmitRequest
-	if !decodeJSON(w, r, &req) {
+	if !decodeJSON(w, r, "hooks.prompt_submit", &req) {
 		return
 	}
 
 	if strings.TrimSpace(req.UserPrompt) == "" {
-		writeCatalogError(w, "invalid_body", "userPrompt is required")
+		writeRequestCatalogError(w, r, "hooks.prompt_submit", "invalid_argument", "userPrompt is required")
 		return
 	}
 
 	if strings.TrimSpace(req.WebConsoleSessionID) == "" {
-		writeCatalogError(w, "invalid_body", "webConsoleSessionId is required")
+		writeRequestCatalogError(w, r, "hooks.prompt_submit", "invalid_argument", "webConsoleSessionId is required")
 		return
 	}
 
