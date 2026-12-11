@@ -1,4 +1,4 @@
-import { Card as SharedCard } from "@vrooli/react-component-library/Card/1.3.1";
+import { Card as SharedCard } from "@vrooli/react-component-library/Card/1";
 import type { HTMLAttributes, ReactNode } from "react";
 import { cn } from "../../lib";
 

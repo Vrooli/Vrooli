@@ -9,7 +9,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { Loader2, MessageSquare, Wrench, PenLine, Clock, Zap, DollarSign, FileCode, AlertTriangle } from "lucide-react";
 import { Drawer } from "../ui/drawer";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { EvidenceContextSummary } from "./evidence-context-summary";
 import { buildFinalizationContext, cn, hasActionableFinalizationIssues } from "../../lib";
 import { selectors } from "../../consts/selectors";

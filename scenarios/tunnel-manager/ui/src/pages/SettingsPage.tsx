@@ -5,8 +5,8 @@ import { Link } from "react-router-dom";
 import { CheckCircle2, GitCompareArrows, Globe, KeyRound, RefreshCw, RotateCcw, ShieldCheck, Trash2 } from "lucide-react";
 import { CheckState, Mode, type ConfigReadiness, type CredentialCheck, type CredentialFieldStatus } from "@vrooli/proto-types/tunnel-manager/v1/config/config_pb";
 
-import { Button } from "../components/ui/button";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { QueryState } from "../components/ui/QueryState";
 import { StatusBadge, type StatusTone as BadgeTone } from "@vrooli/react-component-library/StatusBadge/1";
 import { configClient } from "../api/config";
@@ -319,7 +319,7 @@ export function SettingsPage() {
                     type="submit"
                     disabled={actionPending || (!accountId.trim() && !tunnelId.trim() && !apiToken.trim())}
                     data-testid={selectors.settingsPage.credentialsSaveButton}
-                  >
+                   shape="square" size="lg">
                     <KeyRound aria-hidden="true" className="mr-2 h-4 w-4" />
                     {t(strings.config.saveCredentials)}
                   </Button>
@@ -329,8 +329,8 @@ export function SettingsPage() {
                     disabled={actionPending}
                     data-testid={selectors.settingsPage.credentialsClearButton}
                     onClick={() => clearCredentialsMutation.mutate()}
-                  >
-                    <Trash2 aria-hidden="true" className="mr-2 h-4 w-4" />
+                   shape="square" size="lg"
+                    ><Trash2 aria-hidden="true" className="mr-2 h-4 w-4" />
                     {t(strings.config.clearCredentials)}
                   </Button>
                 </div>
@@ -363,8 +363,8 @@ export function SettingsPage() {
                       disabled={actionPending || verificationPending}
                       data-testid={selectors.settingsPage.credentialVerificationButton}
                       onClick={() => verifyCredentialsMutation.mutate()}
-                    >
-                      <ShieldCheck aria-hidden="true" className="mr-2 h-4 w-4" />
+                     shape="square" size="lg"
+                      ><ShieldCheck aria-hidden="true" className="mr-2 h-4 w-4" />
                       {verificationPending ? t(strings.config.verifyCredentialsLoading) : t(strings.config.verifyCredentials)}
                     </Button>
                     {verification && (
@@ -413,7 +413,7 @@ export function SettingsPage() {
                   disabled={actionPending || config.mode === Mode.LOCAL}
                   data-testid={selectors.settingsPage.localModeButton}
                   onClick={() => switchModeMutation.mutate(Mode.LOCAL)}
-                >
+                 shape="square" size="lg">
                   <RotateCcw aria-hidden="true" className="mr-2 h-4 w-4" />
                   {t(strings.config.useLocalMode)}
                 </Button>
@@ -423,7 +423,7 @@ export function SettingsPage() {
                   disabled={actionPending || config.mode === Mode.REMOTE || !readiness.remoteAvailable}
                   data-testid={selectors.settingsPage.remoteModeButton}
                   onClick={() => switchModeMutation.mutate(Mode.REMOTE)}
-                >
+                 shape="square" size="lg">
                   <CheckCircle2 aria-hidden="true" className="mr-2 h-4 w-4" />
                   {t(strings.config.useRemoteMode)}
                 </Button>
@@ -433,8 +433,8 @@ export function SettingsPage() {
                   disabled={actionPending}
                   data-testid={selectors.settingsPage.syncDryRunButton}
                   onClick={() => dryRunMutation.mutate()}
-                >
-                  <RefreshCw aria-hidden="true" className="mr-2 h-4 w-4" />
+                 shape="square" size="lg"
+                  ><RefreshCw aria-hidden="true" className="mr-2 h-4 w-4" />
                   {t(strings.config.syncDryRun)}
                 </Button>
                 <Button
@@ -442,7 +442,7 @@ export function SettingsPage() {
                   disabled={actionPending || !readiness.syncReady}
                   data-testid={selectors.settingsPage.syncApplyButton}
                   onClick={() => syncMutation.mutate()}
-                >
+                 shape="square" size="lg">
                   <CheckCircle2 aria-hidden="true" className="mr-2 h-4 w-4" />
                   {t(strings.config.syncApply)}
                 </Button>
@@ -465,7 +465,7 @@ export function SettingsPage() {
                     disabled={actionPending}
                     data-testid={selectors.settingsPage.reconcileNowButton}
                     onClick={() => reconcileMutation.mutate()}
-                  >
+                   shape="square" size="lg">
                     <RefreshCw aria-hidden="true" className="mr-2 h-4 w-4" />
                     {t(strings.config.reconcileNow)}
                   </Button>
@@ -511,7 +511,7 @@ export function SettingsPage() {
                     disabled={actionPending}
                     data-testid={selectors.settingsPage.publicExposureToggle}
                     onClick={() => publicExposureMutation.mutate(!config.publicExposureEnabled)}
-                  >
+                   shape="square" size="lg">
                     <Globe aria-hidden="true" className="mr-2 h-4 w-4" />
                     {config.publicExposureEnabled
                       ? t(strings.config.publicExposureDisable)

@@ -3,8 +3,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { History, Loader2 } from "lucide-react";
 
 import { Badge } from "../../components/ui/Badge";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { Table, type ColumnDef } from "../../components/ui/Table";
 import { selectors } from "../../consts/selectors";

@@ -4,7 +4,7 @@ import type { MetricsSample } from "@vrooli/proto-types/tunnel-manager/v1/tunnel
 import type { ProbeResult, RouteClassification } from "@vrooli/proto-types/tunnel-manager/v1/probes/probes_pb";
 import { FailureClass } from "@vrooli/proto-types/tunnel-manager/v1/probes/probes_pb";
 
-import { Button } from "../../components/ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { QueryState } from "../../components/ui/QueryState";
 import { StatusBadge } from "@vrooli/react-component-library/StatusBadge/1";
 import { selectors } from "../../consts/selectors";
@@ -89,7 +89,7 @@ export function MetricsPanel() {
             data-testid={selectors.metrics.scrapeButton}
             disabled={scrapeMutation.isPending}
             onClick={() => scrapeMutation.mutate()}
-          >
+           shape="square" size="lg">
             {t(strings.metrics.scrapeButton)}
           </Button>
         </div>
@@ -178,7 +178,7 @@ export function MetricsPanel() {
             data-testid={selectors.metrics.runProbesButton}
             disabled={runProbesMutation.isPending}
             onClick={() => runProbesMutation.mutate()}
-          >
+           shape="square" size="lg">
             {t(strings.metrics.runProbesButton)}
           </Button>
         </div>

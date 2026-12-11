@@ -17,7 +17,7 @@ func TestStandardFixClassFor(t *testing.T) {
 		}
 	}
 	// The report-only standards must stay detection_only.
-	for _, code := range []string{"standard_no_raw_hex", "standard_pwa_manifest", "standard_eslint_stability"} {
+	for _, code := range []string{"standard_pwa_manifest", "standard_eslint_stability"} {
 		if FixClassFor(code) == "autofix" {
 			t.Fatalf("%q must be detection_only, not autofix", code)
 		}

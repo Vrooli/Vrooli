@@ -12,8 +12,10 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
+	"os/exec"
 	"path"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -52,6 +54,7 @@ type runtimeUnavailableStage string
 
 const (
 	runtimeUnavailableDiscovery runtimeUnavailableStage = "discovery"
+	runtimeUnavailableStart     runtimeUnavailableStage = "start_resource"
 	runtimeUnavailableExecute   runtimeUnavailableStage = "execute_adhoc_workflow"
 	runtimeUnavailableNoID      runtimeUnavailableStage = "missing_execution_id"
 	runtimeUnavailableTimeline  runtimeUnavailableStage = "get_execution_timeline"
@@ -146,10 +149,67 @@ type connectRunner struct {
 	// resolveBAS returns the BAS scenario base URL (scheme://host:port, no
 	// /api/v1 suffix). nil is not valid — New wires a discovery-backed resolver.
 	resolveBAS func(ctx context.Context) (string, error)
+	// startBAS is enabled for the execution phase. It remains nil in tests and
+	// callers that want discovery-only behavior.
+	startBAS   func(context.Context) error
+	startMu    sync.Mutex
 	httpClient connect.HTTPClient
 	// pollInterval / pollTimeout bound the execution wait loop.
 	pollInterval time.Duration
 	pollTimeout  time.Duration
+}
+
+type basStartAttemptKey struct{}
+
+type basStartAttempt struct {
+	once sync.Once
+	err  error
+}
+
+func withBASStartAttempt(ctx context.Context) context.Context {
+	return context.WithValue(ctx, basStartAttemptKey{}, &basStartAttempt{})
+}
+
+func startBASScenario(ctx context.Context) error {
+	cmd := exec.CommandContext(ctx, "vrooli", "scenario", "start", basScenarioID, "--json")
+	cmd.Stdout = io.Discard
+	cmd.Stderr = io.Discard
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("start %s: %w", basScenarioID, err)
+	}
+	return nil
+}
+
+func (c *connectRunner) resolveBASForCapture(ctx context.Context, attemptID string) (string, error) {
+	baseURL, err := c.resolveBAS(ctx)
+	if err == nil && strings.TrimSpace(baseURL) != "" {
+		return baseURL, nil
+	}
+	if c.startBAS == nil {
+		return "", newRuntimeUnavailable(runtimeUnavailableDiscovery, attemptID, "", err)
+	}
+
+	// Both viewport captures may arrive here together. Recheck under the lock
+	// so one runtime run starts BAS at most once.
+	c.startMu.Lock()
+	defer c.startMu.Unlock()
+	baseURL, err = c.resolveBAS(ctx)
+	if err == nil && strings.TrimSpace(baseURL) != "" {
+		return baseURL, nil
+	}
+	start, ok := ctx.Value(basStartAttemptKey{}).(*basStartAttempt)
+	if !ok {
+		start = &basStartAttempt{}
+	}
+	start.once.Do(func() { start.err = c.startBAS(ctx) })
+	if start.err != nil {
+		return "", newRuntimeUnavailable(runtimeUnavailableStart, attemptID, "", start.err)
+	}
+	baseURL, err = c.resolveBAS(ctx)
+	if err != nil || strings.TrimSpace(baseURL) == "" {
+		return "", newRuntimeUnavailable(runtimeUnavailableDiscovery, attemptID, "", err)
+	}
+	return baseURL, nil
 }
 
 func (c *connectRunner) Run(ctx context.Context, def map[string]any) (*runResult, error) {
@@ -157,10 +217,10 @@ func (c *connectRunner) Run(ctx context.Context, def map[string]any) (*runResult
 	baseURL := testBASUnavailableEndpointFromContext(ctx)
 	var err error
 	if baseURL == "" {
-		baseURL, err = c.resolveBAS(ctx)
-	}
-	if err != nil || strings.TrimSpace(baseURL) == "" {
-		return nil, newRuntimeUnavailable(runtimeUnavailableDiscovery, attemptID, "", err)
+		baseURL, err = c.resolveBASForCapture(ctx, attemptID)
+		if err != nil {
+			return nil, err
+		}
 	}
 	baseURL = strings.TrimRight(baseURL, "/")
 

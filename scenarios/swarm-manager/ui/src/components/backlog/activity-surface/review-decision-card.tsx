@@ -1,7 +1,7 @@
 import { AlertTriangle, Check, CornerDownLeft, X } from "lucide-react";
 import { useState } from "react";
 import type { BacklogCriterion } from "@vrooli/proto-types/swarm-manager/v1/shared/backlog_pb";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { EvidenceItemCard } from "../evidence-item-card";
 import { readOperatorIdentity, rememberOperatorIdentity } from "../../../lib/operator-identity";
 import { summarizeCriteria, type SettlementState } from "../../../lib/review-settlement";

@@ -19,7 +19,7 @@ export async function expectNoA11yViolations(container: Element): Promise<void> 
 
 // Net-new UI-standard rule codes ui-health can auto-remediate. Only the *safe*,
 // fully-mechanical subset is autofixed; the remaining standards
-// (standard_no_raw_hex, standard_pwa_manifest, standard_eslint_stability) are
+// (standard_pwa_manifest, standard_eslint_stability) are
 // detection-only by nature (a hex→token mapping, authoring a test, or rewriting
 // hand-tuned config is not a safe mechanical transform). The a11y harness fixer
 // below is deliberately narrower: it restores only a missing canonical helper

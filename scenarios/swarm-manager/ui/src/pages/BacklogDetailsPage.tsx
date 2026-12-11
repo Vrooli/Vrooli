@@ -9,7 +9,7 @@ import { useCallback, useState, useMemo, useRef, useEffect } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { Archive, ArchiveRestore, CheckSquare, CircleHelp, ClipboardList, Files, GitPullRequestArrow, Network, RefreshCw, RotateCcw, Sparkles } from "lucide-react";
 import { CompactTabBar, type CompactTabItem } from "../components/ui/compact-tab-bar";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { ConfirmDialog } from "../components/ui/confirm-dialog";
 import { PlanPanel } from "../components/backlog/plan-panel";
 import { useUrlState } from "../hooks/use-url-state";

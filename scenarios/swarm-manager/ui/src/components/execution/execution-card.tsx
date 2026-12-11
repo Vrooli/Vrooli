@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ArrowUpRight, ChevronDown, ChevronUp, ExternalLink, Loader2, MessageSquare, RefreshCw } from "lucide-react";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { IdentityBadge } from "../ui/identity-badge";
 import { cn, formatRelativeTime, canFollowUpExecution, canRunPostRunChecks, resolvePostRunExecution } from "../../lib";
 import { buildAgentRunUrl } from "../../services/external-links";

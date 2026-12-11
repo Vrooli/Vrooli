@@ -2,8 +2,8 @@ import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, Loader2 } from "lucide-react";
 
 import { Badge } from "../../components/ui/Badge";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
-import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { ProgressBar } from "../../components/ui/ProgressBar";
 import { selectors } from "../../consts/selectors";

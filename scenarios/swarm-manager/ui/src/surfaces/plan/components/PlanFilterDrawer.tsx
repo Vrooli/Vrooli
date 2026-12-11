@@ -6,7 +6,7 @@
  */
 
 import { FloatingPanel } from "../../../components/ui/floating-panel";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { laneLabel } from "../../../components/operations/utils";
 import {
   OPERATIONS_LANES,

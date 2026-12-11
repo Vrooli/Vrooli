@@ -2,7 +2,7 @@ import { ExternalLink, LoaderCircle, OctagonX, PlayCircle } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { defaultApiClient } from "../../../lib/api-client";
 import { API_ENDPOINTS } from "../../../lib/api-endpoints";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 
 type Progress = { current_node: string; slice_count: number; turns: number; tokens: number; cost_usd: number; updated_at?: string };
 

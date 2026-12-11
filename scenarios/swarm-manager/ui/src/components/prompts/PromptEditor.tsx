@@ -4,7 +4,7 @@ import type { ResizeSeparatorProps } from "@vrooli/react-component-library/useRe
 import { Code, Eye, List } from "lucide-react";
 import Editor from "@monaco-editor/react";
 import { MarkdownRenderer } from "@vrooli/react-component-library/markdown-renderer/0";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { InlineLoadingIndicator } from "../ui/loading-states";
 import { selectors } from "../../consts/selectors";
 import { formatRelativeTime } from "../../lib";

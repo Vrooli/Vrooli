@@ -1,19 +1,16 @@
 /* Canonical shared vocabulary; run design-token-generate after editing. */
 :root {
   /* @tier Expression */
-  --app-background: var(--color-background);
   /* @tier Expression */
   --app-foreground: var(--color-foreground);
   /* @tier Expression */
   --app-muted-foreground: var(--color-muted-foreground);
   /* @tier Expression */
-  --app-shell: var(--color-shell);
   /* @tier Expression */
   --app-surface: var(--color-surface);
   /* @tier Expression */
   --app-surface-muted: var(--color-surface-muted);
   /* @tier Expression */
-  --app-surface-raised: var(--color-surface-raised);
   /* @tier Expression */
   --badge-border: var(--color-border);
   /* @tier Contract */
@@ -95,7 +92,6 @@
   /* @tier Rhythm */
   --content-min-height: 12rem;
   /* @tier Expression */
-  --control-border: 1px solid var(--color-border);
   /* @tier Rhythm */
   --control-height: 2.75rem;
   /* @tier Rhythm */
@@ -203,7 +199,6 @@
   /* @tier Expression */
   --motion-fast: var(--dur-quick);
   /* @tier Expression */
-  --motion-normal: var(--dur-moderate);
   /* @tier Contract */
   --opacity-disabled: .40;
   /* @tier Expression */
@@ -314,7 +309,6 @@
   /* @tier Expression */
   --text-heading: 600 var(--text-heading-size) / var(--text-heading-line) var(--font-sans);
   /* @tier Expression */
-  --text-heading-lg: 600 20px / 26px var(--font-sans);
   /* @tier Expression */
   --text-heading-line: 24px;
   /* @tier Expression */
@@ -356,7 +350,6 @@
   /* @tier Expression */
   --tracking-caps: .08em;
   /* @tier Expression */
-  --tracking-tight: -.02em;
   /* @tier Expression */
   --weight-medium: 500;
 }
@@ -438,29 +431,11 @@
   --color-success: #176A61;
   --color-info: #246F8C;
   --font-display: "Archivo", sans-serif;
-  --font-body: "IBM Plex Sans", sans-serif;
-  --font-sans: var(--font-body);
+  --font-sans: "IBM Plex Sans", sans-serif;
   --font-mono: "IBM Plex Mono", monospace;
   --text-display: 700 var(--text-display-size) / var(--text-display-line) var(--font-display);
   --text-heading: 600 var(--text-heading-size) / var(--text-heading-line) var(--font-display);
-  --text-heading-lg: 600 20px / 26px var(--font-display);
   --text-heading-sm: 600 16px / 22px var(--font-display);
-  --color-background-dark: #0B1211;
-  --color-shell-dark: #0B1211;
-  --color-surface-dark: #121A19;
-  --color-surface-muted-dark: #18221F;
-  --color-surface-raised-dark: #1C2925;
-  --color-foreground-dark: #E7EFEC;
-  --color-muted-foreground-dark: #AEBEB9;
-  --color-border-dark: #2A3835;
-  --color-primary-dark: #5FC3B4;
-  --color-primary-foreground-dark: #0B1211;
-  --color-accent-dark: #E8A459;
-  --color-focus-dark: #5FC3B4;
-  --color-warning-dark: #E8A459;
-  --color-danger-dark: #E1917A;
-  --color-success-dark: #5FC3B4;
-  --color-info-dark: #79C2DA;
 }
 :root[data-resolved-theme="dark"], :root[data-theme="dark"], .dark {
   color-scheme: dark;

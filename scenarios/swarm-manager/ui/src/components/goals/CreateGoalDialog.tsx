@@ -12,13 +12,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, Target } from "lucide-react";
 import { BottomSheet } from "../ui/bottom-sheet";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { Input } from "../ui/input";
 import { useBacklogStore } from "../../stores";
 import { useGoalMutations } from "../../surfaces/plan/hooks/useGoals";
 import { BacklogCard } from "../backlog/backlog-card";
 import { ContextChipTray, type ComposerContextChip } from "../composer/ContextChipTray";
-import type { RowSelection as CardSelection } from "@vrooli/react-component-library/CardShell/1.0.7";
+import type { RowSelection as CardSelection } from "@vrooli/react-component-library/CardShell/1";
 import type { BacklogItem } from "../../types";
 import type { GoalWithScope } from "../../types/goal";
 

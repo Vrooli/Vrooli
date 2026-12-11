@@ -10,7 +10,7 @@
 
 import { useState, useEffect, useRef, type ReactNode } from "react";
 import { AlertTriangle, Check, Copy } from "lucide-react";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { BottomSheet } from "./bottom-sheet";
 import { Dialog } from "./dialog-adapter";
 

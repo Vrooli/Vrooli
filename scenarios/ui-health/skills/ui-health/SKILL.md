@@ -134,7 +134,6 @@ Walk the table by the finding's code family. Two agents reading the same report 
 | `interop_banned_scroll`, `interop_h_screen` | §4.3 Iframe-safe scroll/viewport | h-screen auto; scrollIntoView report-only |
 | `interop_spatial_nav_init`, `interop_focus_visible_styles` | §4.4 Spatial nav & focus | manual |
 | `standard_i18n_locale_parity` | §4.5 i18n | non-plural keys auto; plurals/orphans manual |
-| `standard_no_raw_hex`, theming | §4.6 Tokens & theming | report-only (hex→token is judgment) |
 | `standard_a11y_harness` | §4.7 Accessibility | manual (author the harness) |
 | `standard_pwa_manifest` | §4.8 Favicon/PWA | manual (insert standard tags) |
 | `standard_tsconfig_strict`, `standard_eslint_stability` | §4.9 Strict config | strict-flip auto; eslint manual |

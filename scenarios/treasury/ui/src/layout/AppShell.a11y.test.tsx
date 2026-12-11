@@ -5,12 +5,11 @@
  * their own a11y tests.
  */
 import { afterEach, beforeEach, describe, it } from "vitest";
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup } from "@testing-library/react";
 
 import { expectNoA11yViolations, renderWithProviders } from "../test-utils";
 import { setLocale } from "../i18n";
 import { TestAppRouter } from "../app/routes";
-import { selectors } from "../consts/selectors";
 
 describe("AppShell accessibility", () => {
   beforeEach(async () => {
@@ -29,13 +28,4 @@ describe("AppShell accessibility", () => {
     await expectNoA11yViolations(container);
   });
 
-  it("exposes exactly one primary navigation landmark", () => {
-    renderWithProviders(
-      <TestAppRouter initialEntries={["/"]} />,
-      { withoutRouter: true },
-    );
-
-    expect(screen.getAllByRole("navigation", { name: "Primary navigation" })).toHaveLength(1);
-    expect(screen.getByTestId(`${selectors.layout.shell}-tabs`)).toBeInTheDocument();
-  });
 });

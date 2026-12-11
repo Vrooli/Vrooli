@@ -9,7 +9,7 @@ import {
   type RecoveryState,
 } from "@vrooli/proto-types/tunnel-manager/v1/recovery/recovery_pb";
 
-import { Button } from "../../components/ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { QueryState } from "../../components/ui/QueryState";
 import { StatusBadge } from "@vrooli/react-component-library/StatusBadge/1";
 import { selectors } from "../../consts/selectors";
@@ -117,8 +117,8 @@ export function RecoveryPanel() {
             variant="outline"
             data-testid={selectors.recovery.refreshButton}
             onClick={() => void stateQuery.refetch()}
-          >
-            {t(strings.common.refresh)}
+           shape="square" size="lg"
+            >{t(strings.common.refresh)}
           </Button>
         </div>
         <QueryState
@@ -187,7 +187,7 @@ export function RecoveryPanel() {
             {t(strings.recovery.policyNote)}
           </p>
           <div className="flex flex-wrap items-center gap-3">
-            <Button data-testid={selectors.recovery.recoverButton} onClick={() => setConfirming(true)}>
+            <Button data-testid={selectors.recovery.recoverButton} onClick={() => setConfirming(true)} shape="square" size="lg">
               {t(strings.recovery.recoverButton)}
             </Button>
             <label className="flex items-center gap-2 text-sm text-app-muted-foreground">
@@ -228,15 +228,15 @@ export function RecoveryPanel() {
               data-testid={selectors.recovery.confirmButton}
               disabled={recoverMutation.isPending}
               onClick={() => recoverMutation.mutate()}
-            >
+             shape="square" size="lg">
               {t(strings.recovery.recoverConfirm)}
             </Button>
             <Button
               variant="outline"
               data-testid={selectors.recovery.cancelButton}
               onClick={() => setConfirming(false)}
-            >
-              {t(strings.recovery.recoverCancel)}
+             shape="square" size="lg"
+              >{t(strings.recovery.recoverCancel)}
             </Button>
           </div>
         </div>

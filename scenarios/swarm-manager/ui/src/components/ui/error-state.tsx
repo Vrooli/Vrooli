@@ -15,7 +15,7 @@
  */
 
 import { AlertCircle, WifiOff, Clock, ServerCrash, RefreshCw } from "lucide-react";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { selectors } from "../../consts/selectors";
 import { isApiError } from "../../lib/api-client";
 import { categorizeError, type ErrorCategory } from "../../lib/error-utils";

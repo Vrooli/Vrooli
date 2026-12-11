@@ -13,8 +13,8 @@ import { afterEach, describe, it } from "vitest";
 
 import { expectNoA11yViolations } from "@vrooli/api-base/testing";
 import { Badge } from "./Badge";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
 import { CodeBlock } from "./CodeBlock";
 import { EmptyState } from "./EmptyState";
 import { Icon } from "./Icon";

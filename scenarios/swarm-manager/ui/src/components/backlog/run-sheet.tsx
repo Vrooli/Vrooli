@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Check, CheckCircle2, Gauge, Info, Layers3, Loader2, Play, Sparkles } from "lucide-react";
 import { Drawer } from "../ui/drawer";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { Select } from "../ui/select";
-import { Slider } from "@vrooli/react-component-library/Slider/1.2.4";
+import { Slider } from "@vrooli/react-component-library/Slider/1";
 import { backlogService } from "../../services";
 import type { QueueResponse } from "../../services";
 import type { BacklogKind } from "../../types";

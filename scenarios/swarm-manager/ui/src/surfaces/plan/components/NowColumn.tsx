@@ -13,7 +13,7 @@ import { ActivityRow } from "../../../components/operations/ActivityRow";
 import { LaneBar } from "../../../components/operations/LaneBar";
 import { AutonomyReadyPrompt } from "../../../components/operations/AutonomyReadyPrompt";
 import { groupByMilestone, laneLabel, orderLanes } from "../../../components/operations/utils";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { Tooltip } from "../../../components/ui/tooltip";
 import { cn } from "../../../lib/utils";
 import { useOperationsStore } from "../../../stores/operations-store";

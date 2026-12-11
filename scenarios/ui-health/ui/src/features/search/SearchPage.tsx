@@ -1,6 +1,6 @@
 import { AlertTriangle, Loader2, Search as SearchIcon, SearchX } from "lucide-react";
 
-import { Card, CardContent } from "@vrooli/react-component-library/Card/1.3.1";
+import { Card, CardContent } from "@vrooli/react-component-library/Card/1";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { SearchInput } from "../../components/ui/SearchInput";
 import { selectors } from "../../consts/selectors";

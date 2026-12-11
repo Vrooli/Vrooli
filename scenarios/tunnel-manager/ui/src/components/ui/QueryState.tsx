@@ -4,7 +4,7 @@ import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { errorMessage } from "../../lib/errorMessage";
-import { Button } from "./button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 
 interface QueryStateProps {
   isLoading: boolean;
@@ -74,7 +74,7 @@ export function QueryState({
         <div className="flex shrink-0 flex-wrap gap-2">
           {errorAction}
           {onRetry ? (
-            <Button type="button" variant="outline" onClick={onRetry}>
+            <Button type="button" variant="secondary" onClick={onRetry} shape="square" size="lg">
               {retryLabel ?? t(strings.common.refresh)}
             </Button>
           ) : null}

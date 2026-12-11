@@ -3,7 +3,7 @@ import React from "react";
 import { vi, beforeEach, afterEach } from "vitest";
 import { initSpatialNav, getSpatialNav } from "@vrooli/iframe-bridge/spatial";
 import { createElement } from "react";
-import { configureTestProviders } from "@vrooli/api-base/testing";
+import { configureTestProviders, installJsdomTestEnvironment } from "@vrooli/api-base/testing";
 import { ToastProvider } from "./components/ui/toast-provider";
 import { registerScenarioVoiceTransport } from "./audio-integration";
 
@@ -34,18 +34,7 @@ afterEach(() => { getSpatialNav()?.dispose(); });
 
 configureTestProviders((children) => createElement(ToastProvider, null, children));
 
-if (typeof window !== "undefined" && !window.matchMedia) {
-  window.matchMedia = ((query: string) => ({
-    matches: false,
-    media: query,
-    onchange: null,
-    addListener: () => undefined,
-    removeListener: () => undefined,
-    addEventListener: () => undefined,
-    removeEventListener: () => undefined,
-    dispatchEvent: () => false,
-  })) as typeof window.matchMedia;
-}
+installJsdomTestEnvironment();
 if (typeof window !== "undefined") window.scrollTo = () => undefined;
 
 // jsdom has no Web Audio API; audio-integration's sharedAudioContext.ts

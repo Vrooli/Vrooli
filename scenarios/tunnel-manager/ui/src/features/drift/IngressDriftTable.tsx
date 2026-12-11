@@ -1,6 +1,6 @@
 import type { IngressEntry } from "@vrooli/proto-types/tunnel-manager/v1/config/config_pb";
 
-import { Button } from "../../components/ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { StatusBadge } from "@vrooli/react-component-library/StatusBadge/1";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
@@ -45,9 +45,9 @@ export function IngressDriftTable({ entries, actionPending, onAdopt, onIgnore, o
               </td>
               <td className="px-3 py-2">
                 <div className="flex flex-wrap gap-2">
-                  <Button variant="outline" data-testid={selectors.drift.adoptButton({ hostname: entry.hostname })} disabled={actionPending} onClick={() => onAdopt(entry.hostname)}>{t(strings.drift.adoptButton)}</Button>
-                  <Button variant="outline" data-testid={selectors.drift.ignoreButton({ hostname: entry.hostname })} disabled={actionPending} onClick={() => onIgnore(entry.hostname)}>{t(strings.drift.ignoreButton)}</Button>
-                  <Button variant="outline" data-testid={selectors.drift.pruneButton({ hostname: entry.hostname })} disabled={actionPending} onClick={() => onPrune(entry.hostname)}>{t(strings.drift.pruneButton)}</Button>
+                  <Button variant="outline" data-testid={selectors.drift.adoptButton({ hostname: entry.hostname })} disabled={actionPending} onClick={() => onAdopt(entry.hostname)} shape="square" size="lg">{t(strings.drift.adoptButton)}</Button>
+                  <Button variant="outline" data-testid={selectors.drift.ignoreButton({ hostname: entry.hostname })} disabled={actionPending} onClick={() => onIgnore(entry.hostname)} shape="square" size="lg">{t(strings.drift.ignoreButton)}</Button>
+                  <Button variant="outline" data-testid={selectors.drift.pruneButton({ hostname: entry.hostname })} disabled={actionPending} onClick={() => onPrune(entry.hostname)} shape="square" size="lg">{t(strings.drift.pruneButton)}</Button>
                 </div>
               </td>
             </tr>

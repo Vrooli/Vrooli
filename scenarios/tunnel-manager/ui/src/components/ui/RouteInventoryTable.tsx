@@ -3,7 +3,7 @@ import type { Exposure } from "@vrooli/proto-types/tunnel-manager/v1/exposure/ex
 import type { RouteClassification } from "@vrooli/proto-types/tunnel-manager/v1/probes/probes_pb";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 
-import { Button } from "./button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { StatusBadge, type StatusTone as BadgeTone } from "@vrooli/react-component-library/StatusBadge/1";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
@@ -95,7 +95,7 @@ export function RouteInventoryTable({
                   {lease?.expiresAt ? t(strings.exposure.leaseActive, { when: formatDate(timestampDate(lease.expiresAt), { dateStyle: "medium", timeStyle: "short" }) }) : t(strings.exposure.leaseNone)}
                 </td>
                 <td className="px-3 py-3">
-                  {lease ? <div className="flex gap-2"><Button variant="outline" data-testid={selectors.exposure.extendButton} disabled={extendPending} onClick={() => onExtend(lease.id)}>{t(strings.exposure.extendButton)}</Button><Button variant="outline" data-testid={selectors.exposure.revokeButton} disabled={revokePending} onClick={() => onRevoke(lease.id)}>{t(strings.exposure.revokeButton)}</Button></div> : null}
+                  {lease ? <div className="flex gap-2"><Button variant="secondary" data-testid={selectors.exposure.extendButton} disabled={extendPending} onClick={() => onExtend(lease.id)} shape="square" size="lg">{t(strings.exposure.extendButton)}</Button><Button variant="secondary" data-testid={selectors.exposure.revokeButton} disabled={revokePending} onClick={() => onRevoke(lease.id)} shape="square" size="lg">{t(strings.exposure.revokeButton)}</Button></div> : null}
                 </td>
               </tr>
             );

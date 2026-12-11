@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 
-import { Button } from "../../components/ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { IngressDriftTable } from "./IngressDriftTable";
 import { QueryState } from "../../components/ui/QueryState";
 import { selectors } from "../../consts/selectors";
@@ -76,8 +76,8 @@ export function DriftPanel() {
             variant="outline"
             data-testid={selectors.drift.refreshButton}
             onClick={() => void driftQuery.refetch()}
-          >
-            {t(strings.common.refresh)}
+           shape="square" size="lg"
+            >{t(strings.common.refresh)}
           </Button>
         </div>
         <p data-testid={selectors.drift.modeHint} className="text-sm text-app-muted-foreground">
@@ -134,15 +134,15 @@ export function DriftPanel() {
               data-testid={selectors.drift.confirmButton}
               disabled={pruneMutation.isPending}
               onClick={() => pruneMutation.mutate(pruneTarget)}
-            >
+             shape="square" size="lg">
               {t(strings.drift.pruneConfirm)}
             </Button>
             <Button
               variant="outline"
               data-testid={selectors.drift.cancelButton}
               onClick={() => setPruneTarget(null)}
-            >
-              {t(strings.drift.pruneCancel)}
+             shape="square" size="lg"
+              >{t(strings.drift.pruneCancel)}
             </Button>
           </div>
         </div>

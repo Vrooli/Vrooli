@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { Drawer } from "../ui/drawer";
 import { Input } from "../ui/input";
 import { Select } from "../ui/select";

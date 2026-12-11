@@ -18,12 +18,12 @@ import { ProposalDecisionStreamView, type ProposalDecisionStreamItem } from "../
 import { ReviewDecisionCard } from "../../../components/backlog/activity-surface/review-decision-card";
 import { RunSheet, type RunSheetTarget } from "../../../components/backlog/run-sheet";
 import { ConfirmDialog } from "../../../components/ui/confirm-dialog";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { ErrorState } from "../../../components/ui/error-state";
 import { errorMessageOf } from "../../../lib/error-utils";
 import { Drawer } from "../../../components/ui/drawer";
 import { Input } from "../../../components/ui/input";
-import { Popover, PopoverContent, PopoverTrigger } from "@vrooli/react-component-library/Popover/1.2.9";
+import { Popover, PopoverContent, PopoverTrigger } from "@vrooli/react-component-library/Popover/1";
 import { aggregateCrossItemQuestions } from "../../../lib/command-post-utils";
 import { backlogService, goalsService, integrationStatusService, transitionService } from "../../../services";
 import { defaultApiClient } from "../../../lib/api-client";

@@ -22,7 +22,7 @@ import {
   type TTSVoiceInfo,
   type TTSSummarizeConfig,
 } from "../../audio-integration";
-import { Slider } from "@vrooli/react-component-library/Slider/1.2.4";
+import { Slider } from "@vrooli/react-component-library/Slider/1";
 import { useAudioPrefs } from "../../hooks/useAudioPrefs";
 import { selectors } from "../../consts/selectors";
 

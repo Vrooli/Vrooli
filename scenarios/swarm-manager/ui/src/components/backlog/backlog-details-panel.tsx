@@ -26,7 +26,7 @@ import { DetailSection } from "../detail/DetailSection";
 import { AttributionChip } from "../detail/AttributionChip";
 import { NoteEditor } from "../ui/note-editor";
 import { Drawer } from "../ui/drawer";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { BottomSheet } from "../ui/bottom-sheet";
 import { GoalPicker } from "../goals/GoalPicker";
 import { useGoals, useGoalMutations } from "../../surfaces/plan/hooks/useGoals";

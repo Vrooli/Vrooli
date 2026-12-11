@@ -2,8 +2,8 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Card, CardContent } from "@vrooli/react-component-library/Card/1.3.1";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Card, CardContent } from "@vrooli/react-component-library/Card/1";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";

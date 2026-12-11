@@ -8,7 +8,7 @@ import { useState } from "react";
 import { Check, Plus } from "lucide-react";
 import { ENTITY_TYPE_ICONS } from "../../types/constants";
 import { Dialog } from "../ui/dialog-adapter";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { cn } from "../../lib/utils";
 import { useGoals, useGoalMutations } from "../../surfaces/plan/hooks/useGoals";
 

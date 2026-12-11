@@ -16,7 +16,7 @@ import { buildBacklogNodeId } from "../../lib/node-id-parser";
 import { matchesSearch } from "./useSidebarSearch";
 import { BacklogCard } from "../../../../components/backlog/backlog-card";
 import { RunSheet, type RunSheetTarget } from "../../../../components/backlog/run-sheet";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { CollectionRow } from "../../../../components/ui/collection-row";
 import { backlogService, autoFilerService } from "../../../../services";
 import { backlogDetailPath } from "../../../../app/routes/route-paths";

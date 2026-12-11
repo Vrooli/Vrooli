@@ -22,7 +22,7 @@ import {
   Sparkles,
   XCircle,
 } from "lucide-react";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { type ActionMenuItem } from "../components/ui/action-menu";
 import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { DetailPageHeader } from "../components/detail/DetailPageHeader";

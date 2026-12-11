@@ -10,7 +10,7 @@
 
 import { memo } from "react";
 import { Archive, ArrowRight, Clock, Lock, Play } from "lucide-react";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { TagList } from "../ui/tag-list";
 import { formatRelativeTime } from "../../lib";
 import { BACKLOG_KIND_ICONS, BACKLOG_STATUS_COLORS, formatBacklogStatus } from "../../types";
@@ -31,8 +31,8 @@ import { NoteIndicator } from "../ui/note-indicator";
 import { SnoozePopover } from "../command-post/SnoozePopover";
 import { snoozeKeyForBacklog } from "../../lib/snooze-utils";
 import { displayLimitsConfig } from "../../config";
-import { CardShell } from "@vrooli/react-component-library/CardShell/1.0.7";
-import type { RowSelection as CardSelection } from "@vrooli/react-component-library/CardShell/1.0.7";
+import { CardShell } from "@vrooli/react-component-library/CardShell/1";
+import type { RowSelection as CardSelection } from "@vrooli/react-component-library/CardShell/1";
 
 // All-off ItemActions used when the card renders without a sidebar action
 // context (i.e. the SessionContextPicker pick-mode path, which suppresses

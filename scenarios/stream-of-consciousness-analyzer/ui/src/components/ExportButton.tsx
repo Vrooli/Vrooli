@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Download, Check, AlertTriangle } from "lucide-react";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { exportScheme } from "../lib/api";
 import { downloadJSON, slugify } from "../lib/download";
 

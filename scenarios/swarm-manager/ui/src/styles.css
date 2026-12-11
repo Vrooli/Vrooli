@@ -201,7 +201,6 @@ body {
   }
 
   :root[data-resolved-theme="light"] .ring-white\/50 {
-    --tw-ring-color: rgba(var(--slate-400), 0.5);
   }
 
   :root[data-resolved-theme="light"] .focus-visible\:ring-white\/50:focus-visible {
@@ -312,22 +311,8 @@ body {
  */
 :root {
   /* xyflow Controls (zoom in/out/fit) */
-  --xy-controls-button-background-color: rgba(var(--slate-900), 1);
-  --xy-controls-button-background-color-hover: rgba(var(--slate-800), 1);
-  --xy-controls-button-color: rgba(var(--slate-200), 1);
-  --xy-controls-button-color-hover: rgba(var(--slate-100), 1);
-  --xy-controls-button-border-color: rgba(var(--slate-700), 1);
 
   /* Phase-graph chrome (consumed by phase-graph.tsx). */
-  --graph-edge-always: rgba(var(--slate-400), 1);          /* slate-400 */
-  --graph-edge-conditional: rgb(251, 191, 36);             /* amber-400 — any guarded edge */
-  --graph-grid: rgba(var(--slate-800), 1);                 /* slate-800 */
-  --graph-edge-label-bg: rgba(var(--slate-900), 0.85);
-  --graph-edge-label-color: rgba(var(--slate-200), 1);
-  --graph-mini-mask: rgba(var(--slate-900), 0.8);
-  --graph-mini-node-start: rgb(52, 211, 153);              /* emerald-400 */
-  --graph-mini-node-terminal: rgb(167, 139, 250);          /* violet-400 */
-  --graph-mini-node-default: rgba(var(--slate-600), 1);    /* slate-600 */
 }
 
 /* Activity pulse for graph nodes receiving real-time updates.

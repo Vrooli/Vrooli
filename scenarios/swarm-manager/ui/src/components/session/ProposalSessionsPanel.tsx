@@ -9,7 +9,7 @@ import { formatDisplayText } from "../../lib/format-utils";
 import { isNoChangeProposal, parseProposalPayload, proposalMutations, type MutationBaseState } from "../../lib/mutation-archetypes";
 import { proposalSessionService, type ProposalSessionProposal, type ProposalSessionTargetType } from "../../services/proposal-session-service";
 import type { ProposalMutation } from "../../types/proposal";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { EntityAttachToSessionSheet } from "./context/EntityAttachToSessionSheet";
 import { MutationView } from "./MutationView";
 

@@ -11,7 +11,7 @@
  */
 
 import { ExternalLink, Eye, Loader2, Square } from "lucide-react";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { cn, formatRelativeTime, canRunPostRunChecks } from "../../lib";
 import { resolvePostRunExecution } from "../../lib/finalization";
 import { EXECUTION_STATUS_COLORS, formatExecutionStatus } from "../../types";

@@ -9,8 +9,8 @@ import { ExposureSchema, LeaseStatus, type Exposure, type Lease } from "@vrooli/
 import type { RouteClassification } from "@vrooli/proto-types/tunnel-manager/v1/probes/probes_pb";
 import { FailureClass, ProbeStatus } from "@vrooli/proto-types/tunnel-manager/v1/probes/probes_pb";
 
-import { Button } from "../../components/ui/button";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { QueryState } from "../../components/ui/QueryState";
 import { RouteInventoryTable, type RouteInventoryRow } from "../../components/ui/RouteInventoryTable";
 import { StatusBadge, type StatusTone as BadgeTone } from "@vrooli/react-component-library/StatusBadge/1";
@@ -484,13 +484,13 @@ export function ExposurePanel() {
                   : t(strings.exposure.reviewDescription)}
           </span>
           {routes.length > 0 ? <div className="mt-2" aria-label={t(strings.exposure.knownRoutesLabel)}><span className="text-xs font-semibold uppercase tracking-wide text-app-muted-foreground">{t(strings.exposure.knownRoutesLabel)}</span><div className="mt-1 flex flex-wrap gap-1.5">{routes.filter((route) => route.scenario).slice(0, 6).map((route) => <button key={route.scenario} type="button" onClick={() => setScenario(route.scenario)} className={`min-h-11 rounded-pill border px-2.5 py-1 text-xs font-medium transition-colors ${route.scenario === scenario.trim() ? "border-app-primary bg-app-primary/10 text-app-primary" : "border-app-border bg-app-surface-muted text-app-muted-foreground hover:border-app-primary hover:text-app-primary"}`}>{route.scenario}</button>)}</div></div> : null}
-          {routesQuery.error ? <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => void routesQuery.refetch()}>{t(strings.common.refresh)}</Button> : null}
+          {routesQuery.error ? <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => void routesQuery.refetch()} shape="square">{t(strings.common.refresh)}</Button> : null}
         </label>
         <Button
           type="submit"
           data-testid={selectors.exposure.exposeButton}
           disabled={exposeMutation.isPending || scenario.trim() === "" || !selectedRoute || !routeCatalogReady}
-        >
+         shape="square" size="lg">
           {t(strings.exposure.exposeButton)}
         </Button>
       </form>
@@ -512,9 +512,9 @@ export function ExposurePanel() {
             <StatusBadge tone="warning">{expiredLeases.length}</StatusBadge>
           </div>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
-          {expiredLeases.slice(0, showAllExpired ? expiredLeases.length : 6).map((lease) => <div key={lease.scenario} className="flex items-center justify-between gap-3 rounded-control border border-app-warning/20 bg-app-surface p-3"><button type="button" className="min-w-0 truncate text-left text-sm font-medium text-app-primary hover:underline" onClick={() => setSelectedExpiredLease(lease)}>{lease.scenario}</button><Button variant="outline" size="sm" className="min-h-11" data-testid={selectors.exposure.reExposeButton} onClick={() => { setScenario(lease.scenario); setPolicyAcknowledged(false); setReviewOpen(true); }}>{t(strings.exposure.reExposeButton)}</Button></div>)}
+          {expiredLeases.slice(0, showAllExpired ? expiredLeases.length : 6).map((lease) => <div key={lease.scenario} className="flex items-center justify-between gap-3 rounded-control border border-app-warning/20 bg-app-surface p-3"><button type="button" className="min-w-0 truncate text-left text-sm font-medium text-app-primary hover:underline" onClick={() => setSelectedExpiredLease(lease)}>{lease.scenario}</button><Button variant="outline" size="sm" className="min-h-11" data-testid={selectors.exposure.reExposeButton} onClick={() => { setScenario(lease.scenario); setPolicyAcknowledged(false); setReviewOpen(true); }} shape="square">{t(strings.exposure.reExposeButton)}</Button></div>)}
           </div>
-          {expiredLeases.length > 6 ? <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => setShowAllExpired((current) => !current)}>{showAllExpired ? t(strings.exposure.showFewerExpired) : t(strings.exposure.showAllExpired, { count: expiredLeases.length })}</Button> : null}
+          {expiredLeases.length > 6 ? <Button type="button" variant="outline" size="sm" className="mt-3" onClick={() => setShowAllExpired((current) => !current)} shape="square">{showAllExpired ? t(strings.exposure.showFewerExpired) : t(strings.exposure.showAllExpired, { count: expiredLeases.length })}</Button> : null}
         </section>
       ) : null}
       {exposeResult && (
@@ -528,7 +528,7 @@ export function ExposurePanel() {
             {exposeResult.portAssigned && <StatusBadge tone="warning">{t(strings.exposure.colPort)}</StatusBadge>}
           </div>
           <div className="mt-4 border-t border-app-success/20 pt-4">
-            <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-semibold uppercase tracking-[0.16em] text-app-success">{t(strings.exposure.verificationHeading)}</p><Button type="button" variant="outline" size="sm" data-testid={selectors.exposure.verifyResultButton} disabled={classifyQuery.isFetching || accessQuery.isFetching} onClick={() => { setVerificationRequested(true); void Promise.all([classifyQuery.refetch(), accessQuery.refetch(), routesQuery.refetch()]); }}>{classifyQuery.isFetching || accessQuery.isFetching ? t(strings.exposure.verificationRunning) : t(strings.exposure.verificationRun)}</Button></div>
+            <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-semibold uppercase tracking-[0.16em] text-app-success">{t(strings.exposure.verificationHeading)}</p><Button type="button" variant="outline" size="sm" data-testid={selectors.exposure.verifyResultButton} disabled={classifyQuery.isFetching || accessQuery.isFetching} onClick={() => { setVerificationRequested(true); void Promise.all([classifyQuery.refetch(), accessQuery.refetch(), routesQuery.refetch()]); }} shape="square">{classifyQuery.isFetching || accessQuery.isFetching ? t(strings.exposure.verificationRunning) : t(strings.exposure.verificationRun)}</Button></div>
             <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
               {[
                 { label: strings.exposure.verificationLocal, status: verificationRequested ? resultClassification?.internal : undefined, configured: undefined, notApplicable: false },
@@ -580,7 +580,7 @@ export function ExposurePanel() {
             <div className="mt-4 rounded-control border border-app-border bg-app-surface-muted/60 p-4"><p className="text-xs font-semibold uppercase tracking-[0.16em] text-app-muted-foreground">{t(strings.exposure.verificationHeading)}</p><div className="mt-3 grid gap-2 sm:grid-cols-2">{[strings.exposure.verificationLocal, strings.exposure.verificationTunnel, strings.exposure.verificationPublic, strings.exposure.verificationPolicy].map((label) => <div key={label} className="flex items-center justify-between gap-2 rounded-control border border-app-border bg-app-surface p-3 text-sm"><span>{t(label)}</span><StatusBadge tone="neutral">{t(strings.exposure.verificationPending)}</StatusBadge></div>)}</div><p className="mt-3 text-xs text-app-muted-foreground">{t(strings.exposure.verificationHint)}</p></div>
             {exposeMutation.isPending ? <div className="mt-4 rounded-control border border-app-primary/30 bg-app-primary/5 p-4" role="status" aria-live="polite"><p className="text-sm font-semibold text-app-primary">{t(strings.exposure.provisioningTitle)}</p><div className="mt-3 grid gap-2 sm:grid-cols-2"><div className="rounded-control border border-app-primary/30 bg-app-surface p-3 text-sm"><span className="block font-medium">{t(strings.exposure.provisioningStageRequest)}</span><span className="mt-1 block text-xs text-app-primary">{t(strings.exposure.provisioningInProgress)}</span></div><div className="rounded-control border border-app-border bg-app-surface p-3 text-sm"><span className="block font-medium">{t(strings.exposure.provisioningStageVerification)}</span><span className="mt-1 block text-xs text-app-muted-foreground">{t(strings.exposure.provisioningPending)}</span></div></div></div> : null}
             {exposeMutation.error ? <div data-testid={selectors.exposure.exposeError} className="mt-4 rounded-control border border-app-danger/30 bg-app-danger/5 p-4" role="alert"><p className="text-sm font-semibold text-app-danger">{t(strings.exposure.provisioningFailure)}</p><p className="mt-1 text-sm text-app-danger">{errorMessage(exposeMutation.error, t)}</p><p className="mt-2 text-xs text-app-muted-foreground">{provisioningRemediation(exposeMutation.error, t)}</p></div> : null}
-            <div className="mt-6 flex flex-col-reverse justify-end gap-2 sm:flex-row"><Button variant="outline" data-testid={selectors.exposure.cancelExposeButton} onClick={() => setReviewOpen(false)}>{t(strings.common.close)}</Button><Button data-testid={selectors.exposure.confirmExposeButton} disabled={exposeMutation.isPending || !durationValid || !policyAcknowledged} onClick={() => exposeMutation.mutate({ scenario: scenario.trim(), ttlSeconds: BigInt(durationSeconds) })}>{exposeMutation.isPending ? t(strings.common.loading) : exposeMutation.error ? t(strings.exposure.provisioningRetry) : t(strings.exposure.exposeButton)}</Button></div>
+            <div className="mt-6 flex flex-col-reverse justify-end gap-2 sm:flex-row"><Button variant="outline" data-testid={selectors.exposure.cancelExposeButton} onClick={() => setReviewOpen(false)} shape="square" size="lg">{t(strings.common.close)}</Button><Button data-testid={selectors.exposure.confirmExposeButton} disabled={exposeMutation.isPending || !durationValid || !policyAcknowledged} onClick={() => exposeMutation.mutate({ scenario: scenario.trim(), ttlSeconds: BigInt(durationSeconds) })} shape="square" size="lg">{exposeMutation.isPending ? t(strings.common.loading) : exposeMutation.error ? t(strings.exposure.provisioningRetry) : t(strings.exposure.exposeButton)}</Button></div>
           </section>
         </div>
       )}
@@ -648,14 +648,14 @@ export function ExposurePanel() {
               void exposuresQuery.refetch();
               void classifyQuery.refetch();
             }}
-          >
-            {t(strings.common.refresh)}
+           shape="square" size="lg"
+            >{t(strings.common.refresh)}
           </Button>
           <Button
             data-testid={selectors.exposure.reconcileButton}
             disabled={reconcileMutation.isPending}
             onClick={() => reconcileMutation.mutate()}
-          >
+           shape="square" size="lg">
             {t(strings.exposure.reconcileButton)}
           </Button>
         </div>
@@ -687,7 +687,7 @@ export function ExposurePanel() {
       {classifyQuery.error && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-control border border-app-warning/30 bg-app-warning/5 p-3 text-sm" role="status">
           <span className="text-app-warning">{t(strings.exposure.error)}</span>
-          <Button variant="outline" onClick={() => void classifyQuery.refetch()}>{t(strings.common.refresh)}</Button>
+          <Button variant="outline" onClick={() => void classifyQuery.refetch()} shape="square" size="lg">{t(strings.common.refresh)}</Button>
         </div>
       )}
 
@@ -696,7 +696,7 @@ export function ExposurePanel() {
           <section role="alertdialog" aria-modal="true" aria-labelledby="revoke-title" className="w-full max-w-md rounded-[1.25rem] border border-app-border bg-app-surface p-6 shadow-2xl">
             <h2 id="revoke-title" className="text-xl font-semibold">{t(strings.exposure.revokeButton)}</h2>
             <p className="mt-2 text-sm text-app-muted-foreground">{t(strings.exposure.revokeConfirmDescription)}</p>
-            <div className="mt-6 flex justify-end gap-2"><Button ref={revokeFocusRef} variant="outline" onClick={() => setRevokeLeaseId(null)}>{t(strings.common.close)}</Button><Button variant="outline" data-testid={selectors.exposure.revokeConfirmButton} className="border-app-danger text-app-danger hover:bg-app-danger/10" disabled={revokeMutation.isPending} onClick={() => { revokeMutation.mutate(revokeLeaseId); setRevokeLeaseId(null); }}>{t(strings.exposure.revokeButton)}</Button></div>
+            <div className="mt-6 flex justify-end gap-2"><Button ref={revokeFocusRef} variant="outline" onClick={() => setRevokeLeaseId(null)} shape="square" size="lg">{t(strings.common.close)}</Button><Button variant="outline" data-testid={selectors.exposure.revokeConfirmButton} className="border-app-danger text-app-danger hover:bg-app-danger/10" disabled={revokeMutation.isPending} onClick={() => { revokeMutation.mutate(revokeLeaseId); setRevokeLeaseId(null); }} shape="square" size="lg">{t(strings.exposure.revokeButton)}</Button></div>
           </section>
         </div>
       )}
@@ -728,7 +728,7 @@ export function ExposurePanel() {
                   {lease?.expiresAt ? <span className="text-xs text-app-muted-foreground">{formatDate(timestampDate(lease.expiresAt), { dateStyle: "medium", timeStyle: "short" })}</span> : null}
                 </div>
                 <a href={exposure.publicUrl} target="_blank" rel="noreferrer" className="mt-3 block truncate text-sm text-app-primary hover:underline">{exposure.publicUrl}</a>
-                {lease ? <div className="mt-3 flex flex-wrap gap-2"><Button variant="outline" size="sm" disabled={extendMutation.isPending} onClick={() => extendMutation.mutate(lease.id)}>{t(strings.exposure.extendButton)}</Button><Button variant="outline" size="sm" disabled={revokeMutation.isPending} onClick={() => setRevokeLeaseId(lease.id)}>{t(strings.exposure.revokeButton)}</Button></div> : null}
+                {lease ? <div className="mt-3 flex flex-wrap gap-2"><Button variant="outline" size="sm" disabled={extendMutation.isPending} onClick={() => extendMutation.mutate(lease.id)} shape="square">{t(strings.exposure.extendButton)}</Button><Button variant="outline" size="sm" disabled={revokeMutation.isPending} onClick={() => setRevokeLeaseId(lease.id)} shape="square">{t(strings.exposure.revokeButton)}</Button></div> : null}
               </article>
             );
           })}
@@ -749,7 +749,7 @@ export function ExposurePanel() {
           <aside data-testid={selectors.exposure.detailDialog} role="dialog" aria-modal="true" aria-labelledby="exposure-detail-title" className="h-full w-full max-w-xl overflow-y-auto border-l border-app-border bg-app-surface p-6 shadow-2xl sm:p-8">
             <div className="flex items-start justify-between gap-4"><div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-app-primary">{t(strings.exposure.heading)}</p><h2 id="exposure-detail-title" className="mt-1 text-2xl font-semibold">{selectedExposure.scenario}</h2><p className="mt-1 text-sm text-app-muted-foreground">{selectedExposure.publicUrl}</p></div><button ref={detailFocusRef} type="button" data-testid={selectors.exposure.detailCloseButton} aria-label={t(strings.common.close)} onClick={() => setSelectedExposure(null)} className="touch-target rounded-full text-2xl text-app-muted-foreground">×</button></div>
             <div className="mt-6 grid gap-3 sm:grid-cols-2"><ReviewField label={t(strings.exposure.colPort)} value={String(selectedExposure.localPort)} /><ReviewField label={t(strings.exposure.hostnameLabel)} value={hostnameFor(selectedExposure.publicUrl)} /><ReviewField label={t(strings.exposure.colTier)} value={t(tierLabel(selectedExposure.tier))} /><ReviewField label={t(strings.exposure.routeLabel)} value={selectedExposureRoute?.healthPath ?? t(strings.exposure.healthUnknown)} /><ReviewField label={t(strings.exposure.colHealth)} value={selectedExposureClassification ? t(failureClassLabel(selectedExposureClassification.classification)) : t(strings.exposure.healthUnknown)} /><ReviewField label={t(strings.exposure.colLease)} value={selectedExposure.lease?.expiresAt ? formatDate(timestampDate(selectedExposure.lease.expiresAt), { dateStyle: "medium", timeStyle: "short" }) : t(strings.exposure.leaseNone)} /><ReviewField label={t(strings.exposure.authLabel)} value={selectedExposureAccessHost ? (selectedExposureAccessHost.effectiveBypass ? t(strings.config.publicExposureOn) : t(strings.exposure.authProtected)) : t(strings.exposure.authUnavailable)} /></div>
-            <div className="mt-5 flex flex-wrap gap-2"><Button variant="outline" data-testid={selectors.exposure.detailCopyButton} onClick={() => void copySelectedUrl()}>{copied ? t(strings.common.copied) : t(strings.common.copyUrl)}</Button><Button data-testid={selectors.exposure.detailProbeButton} disabled={detailProbesQuery.isFetching || runDetailProbesMutation.isPending} onClick={() => runDetailProbesMutation.mutate()}>{runDetailProbesMutation.isPending ? t(strings.common.loading) : t(strings.metrics.runProbesButton)}</Button>{selectedExposureLease ? <><Button variant="outline" data-testid={selectors.exposure.detailExtendButton} disabled={extendMutation.isPending} onClick={() => extendMutation.mutate(selectedExposureLease.id)}>{t(strings.exposure.extendButton)}</Button><Button variant="outline" data-testid={selectors.exposure.detailRevokeButton} disabled={revokeMutation.isPending} onClick={() => setRevokeLeaseId(selectedExposureLease.id)}>{t(strings.exposure.revokeButton)}</Button></> : null}<a href={selectedExposure.publicUrl} target="_blank" rel="noreferrer" className="inline-flex h-11 items-center rounded-control border border-app-border px-5 text-sm font-medium text-app-foreground hover:bg-app-surface-muted">{t(strings.common.openUrl)}</a></div>
+            <div className="mt-5 flex flex-wrap gap-2"><Button variant="outline" data-testid={selectors.exposure.detailCopyButton} onClick={() => void copySelectedUrl()} shape="square" size="lg">{copied ? t(strings.common.copied) : t(strings.common.copyUrl)}</Button><Button data-testid={selectors.exposure.detailProbeButton} disabled={detailProbesQuery.isFetching || runDetailProbesMutation.isPending} onClick={() => runDetailProbesMutation.mutate()} shape="square" size="lg">{runDetailProbesMutation.isPending ? t(strings.common.loading) : t(strings.metrics.runProbesButton)}</Button>{selectedExposureLease ? <><Button variant="outline" data-testid={selectors.exposure.detailExtendButton} disabled={extendMutation.isPending} onClick={() => extendMutation.mutate(selectedExposureLease.id)} shape="square" size="lg">{t(strings.exposure.extendButton)}</Button><Button variant="outline" data-testid={selectors.exposure.detailRevokeButton} disabled={revokeMutation.isPending} onClick={() => setRevokeLeaseId(selectedExposureLease.id)} shape="square" size="lg">{t(strings.exposure.revokeButton)}</Button></> : null}<a href={selectedExposure.publicUrl} target="_blank" rel="noreferrer" className="inline-flex h-11 items-center rounded-control border border-app-border px-5 text-sm font-medium text-app-foreground hover:bg-app-surface-muted">{t(strings.common.openUrl)}</a></div>
             {(actionError || leaseNotice || copyError) ? <div className="mt-4" role={actionError || copyError ? "alert" : "status"}>{copyError ? <p className="text-sm text-app-danger">{t(strings.exposure.copyError)}</p> : actionError ? <p className="text-sm text-app-danger">{t(strings.exposure.actionError)}</p> : <p className="text-sm text-app-success">{leaseNotice?.kind === "extend" ? t(strings.exposure.extendResult, { when: leaseNotice.when ?? t(strings.common.never) }) : t(strings.exposure.revokeResult, { state: leaseNotice?.state ?? "" })}</p>}</div> : null}
             <section className="mt-8"><h3 className="text-sm font-semibold uppercase tracking-wide text-app-muted-foreground">{t(strings.metrics.probesHeading)}</h3><div className="mt-3"><QueryState isLoading={detailProbesQuery.isLoading} error={detailProbesQuery.error} onRetry={() => void detailProbesQuery.refetch()} isEmpty={detailProbesQuery.data?.results.length === 0} emptyLabel={t(strings.metrics.probesEmpty)}>{detailProbesQuery.data?.results.length ? <ul className="flex flex-col gap-2">{detailProbesQuery.data.results.map((probe) => <li key={probe.id} className="flex items-center justify-between rounded-control border border-app-border bg-app-surface-muted p-3 text-sm"><span>{t(probeKindLabel(probe.kind))}</span><StatusBadge tone={probeStatusTone(probe.status)}>{t(probeStatusLabel(probe.status))}</StatusBadge></li>)}</ul> : null}</QueryState></div></section>
             <div className="mt-8 rounded-control border border-app-primary/30 bg-app-primary/5 p-4 text-sm"><p className="font-semibold">{t(strings.config.publicExposureHeading)}</p><p className="mt-1 text-app-muted-foreground">{t(strings.config.publicExposureBody)}</p></div>
@@ -778,8 +778,8 @@ export function ExposurePanel() {
               <p className="mt-1 text-app-muted-foreground">{t(strings.exposure.expiredDescription)}</p>
             </div>
             <div className="mt-6 flex flex-wrap justify-end gap-2">
-              <Button variant="outline" onClick={() => setSelectedExpiredLease(null)}>{t(strings.common.close)}</Button>
-              <Button data-testid={selectors.exposure.reExposeButton} onClick={() => { setScenario(selectedExpiredLease.scenario); setPolicyAcknowledged(false); setSelectedExpiredLease(null); setReviewOpen(true); }}>{t(strings.exposure.reExposeButton)}</Button>
+              <Button variant="outline" onClick={() => setSelectedExpiredLease(null)} shape="square" size="lg">{t(strings.common.close)}</Button>
+              <Button data-testid={selectors.exposure.reExposeButton} onClick={() => { setScenario(selectedExpiredLease.scenario); setPolicyAcknowledged(false); setSelectedExpiredLease(null); setReviewOpen(true); }} shape="square" size="lg">{t(strings.exposure.reExposeButton)}</Button>
             </div>
           </aside>
         </div>

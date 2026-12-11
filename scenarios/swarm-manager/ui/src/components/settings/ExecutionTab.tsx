@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { AutoFilerStatusResponse } from "@vrooli/proto-types/swarm-manager/v1/api/backlog_pb";
 import { RefreshCw } from "lucide-react";
 import { Card } from "../ui/card-adapter";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { Input } from "../ui/input";
 import { selectors } from "../../consts/selectors";
 import { DEFAULT_SETTINGS } from "../../services/settings-service";

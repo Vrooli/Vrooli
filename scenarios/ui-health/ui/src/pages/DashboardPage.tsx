@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 
 import { Badge } from "../components/ui/Badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
+import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
 import { EmptyState } from "../components/ui/EmptyState";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";

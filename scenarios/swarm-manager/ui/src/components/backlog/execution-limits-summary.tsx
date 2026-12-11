@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { ExecutionLimits } from "../../types/backlog";
-import { Popover, PopoverContent, PopoverTrigger } from "@vrooli/react-component-library/Popover/1.2.9";
+import { Popover, PopoverContent, PopoverTrigger } from "@vrooli/react-component-library/Popover/1";
 import { CircleDollarSign, Info, ShieldCheck } from "lucide-react";
 
 export function ExecutionLimitsSummary({ limits }: { limits: ExecutionLimits }) {

@@ -10,7 +10,7 @@
 
 import { useState } from "react";
 import { Loader2, AlertTriangle } from "lucide-react";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { planWorkshopService } from "../../services/plan-workshop-service";
 import type { BacklogKind } from "../../types";
 import type { MissingPath } from "./stale-plan-utils";

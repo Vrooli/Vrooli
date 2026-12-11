@@ -1,4 +1,4 @@
-import { BaseStyles } from "@vrooli/react-component-library/BaseStyles/1.3.0";
+import { BaseStyles } from "@vrooli/react-component-library/BaseStyles/1";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";

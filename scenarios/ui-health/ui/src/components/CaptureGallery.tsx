@@ -5,7 +5,7 @@ import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
 import { Badge } from "./ui/Badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
 import { EmptyState } from "./ui/EmptyState";
 import { Select } from "./ui/Select";
 import { StatusPill } from "./ui/StatusPill";

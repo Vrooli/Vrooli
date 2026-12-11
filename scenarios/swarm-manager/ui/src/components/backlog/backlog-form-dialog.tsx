@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { Drawer } from "../ui/drawer";
 import { selectors } from "../../consts/selectors";
 import { sanitizeBacklogName } from "../../lib";

@@ -31,7 +31,7 @@ import { DetailPageHeader } from "../components/detail/DetailPageHeader";
 import { DetailPageLayout } from "../components/detail/DetailPageLayout";
 import { DetailSection } from "../components/detail/DetailSection";
 import { ProposalSessionsPanel } from "../components/session/ProposalSessionsPanel";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { CompactTabBar, type CompactTabItem } from "../components/ui/compact-tab-bar";
 import { FileServiceProvider } from "../contexts/FileServiceContext";
 import { GOAL_LENSES } from "../components/detail/lens-options";

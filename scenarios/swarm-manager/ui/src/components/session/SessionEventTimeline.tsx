@@ -1,6 +1,6 @@
 import { memo } from "react";
 import { AlertCircle, CheckCircle2, Clock3, MessageSquare, RefreshCw, Terminal, Wrench } from "lucide-react";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { cn } from "../../lib/utils";
 import { formatRelativeTime } from "../../lib/format-utils";
 import type { AgentSessionRunEvent } from "../../types";

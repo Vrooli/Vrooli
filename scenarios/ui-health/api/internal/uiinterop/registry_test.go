@@ -39,21 +39,12 @@ var expectedRegisteredRuleIDs = []string{
 	"pwa_optional_platform_fields",
 	"pwa_service_worker_offline",
 	"standard_a11y_harness",
-	"standard_component_canon_unengaged",
-	"standard_component_adoption_contracts",
-	"standard_component_location",
-	"standard_component_kit_affinity",
-	"standard_component_version_staleness",
-	"standard_design_token_bypass",
 	"standard_eslint_stability",
 	"standard_i18n_locale_parity",
-	"standard_no_raw_hex",
 	"standard_pwa_manifest",
-	"standard_raw_primitive_overuse",
 	"standard_tsconfig_strict",
 	"standard_shell_measured_height",
 	"standard_shell_ownership",
-	"standard_unused_custom_component",
 }
 
 func TestParseRuleDoc(t *testing.T) {

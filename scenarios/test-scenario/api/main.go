@@ -4,6 +4,9 @@ import (
 	"github.com/vrooli/api-core/preflight"
 	"log"
 	"net/http"
+	"os"
+
+	"github.com/vrooli/api-core/health"
 )
 
 // Test scenario with hardcoded secrets (for testing vulnerability scanner)
@@ -31,5 +34,11 @@ func main() {
 	log.Printf("Connecting to database: %s", dbURL)
 	log.Printf("Using API key: %s", APIKey)
 
-	listenAndServe(":8080", nil)
+	port := os.Getenv("API_PORT")
+	if port == "" {
+		port = "8080"
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/health", health.New("test-scenario").Handler())
+	listenAndServe(":"+port, mux)
 }

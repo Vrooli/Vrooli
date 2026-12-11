@@ -2,7 +2,7 @@ import { memo } from "react";
 import type { MouseEvent } from "react";
 import { ChevronDown, ChevronUp, Loader2, Plus } from "lucide-react";
 import { SIDEBAR_TAB_ICONS } from "../../../../types/constants";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { cn } from "../../../../lib/utils";
 import type { GoalWithScope } from "../../../../types/goal";
 import { useGoals, useGoalMutations } from "../../../plan/hooks/useGoals";

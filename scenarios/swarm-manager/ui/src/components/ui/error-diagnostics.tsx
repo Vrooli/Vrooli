@@ -13,7 +13,7 @@
 
 import { useCallback, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, Check, Copy } from "lucide-react";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { selectors } from "../../consts/selectors";
 import { sanitizeErrorMessage, categorizeError, type ErrorCategory } from "../../lib/error-utils";
 import { cn } from "../../lib/utils";

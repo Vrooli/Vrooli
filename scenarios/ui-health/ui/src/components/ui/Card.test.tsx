@@ -10,7 +10,7 @@ import { screen } from "@testing-library/react";
 import { renderWithProviders } from "../../test-utils";
 import { describe, expect, it } from "vitest";
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
 
 describe("Card", () => {
   it("renders header, title, description, and content slots", () => {

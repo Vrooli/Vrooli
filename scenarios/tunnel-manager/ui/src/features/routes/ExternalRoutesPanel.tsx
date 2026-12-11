@@ -6,8 +6,8 @@ import {
   type Route,
 } from "@vrooli/proto-types/tunnel-manager/v1/routes/routes_pb";
 
-import { Button } from "../../components/ui/button";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { QueryState } from "../../components/ui/QueryState";
 import { StatusBadge, type StatusTone as BadgeTone } from "@vrooli/react-component-library/StatusBadge/1";
 import { selectors } from "../../consts/selectors";
@@ -172,7 +172,7 @@ export function ExternalRoutesPanel() {
             ))}
           </select>
         </label>
-        <Button type="submit" data-testid={selectors.routes.addButton} disabled={!canSubmit}>
+        <Button type="submit" data-testid={selectors.routes.addButton} disabled={!canSubmit} shape="square" size="lg">
           {t(strings.routes.addButton)}
         </Button>
       </form>
@@ -273,8 +273,8 @@ export function ExternalRoutesPanel() {
                       data-testid={selectors.routes.deleteButton}
                       disabled={deleteMutation.isPending}
                       onClick={() => deleteMutation.mutate(route.id)}
-                    >
-                      {t(strings.routes.deleteButton)}
+                     shape="square" size="lg"
+                      >{t(strings.routes.deleteButton)}
                     </Button>
                   </td>
                 </tr>

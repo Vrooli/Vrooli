@@ -15,7 +15,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useActionMutation } from "../hooks/useActionMutation";
 import { Info } from "lucide-react";
 import { UNSAFE_NavigationContext } from "react-router-dom";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { ErrorState } from "../components/ui/error-state";
 import { InlineLoadingIndicator, PageLoadingState } from "../components/ui/loading-states";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";

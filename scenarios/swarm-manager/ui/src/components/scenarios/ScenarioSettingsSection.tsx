@@ -1,5 +1,5 @@
 import { CheckCircle2, Loader2, Settings2, XCircle } from "lucide-react";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { DetailSection } from "../detail/DetailSection";
 import { selectors } from "../../consts/selectors";
 

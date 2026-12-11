@@ -14,7 +14,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { MarkdownRenderer } from "@vrooli/react-component-library/markdown-renderer/0";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { EntityLink } from "../ui/entity-link";
 import { IdentityBadge } from "../ui/identity-badge";
 import { PostRunStatusBadge } from "./post-run-status-badge";

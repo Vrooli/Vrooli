@@ -21,7 +21,7 @@
 import { Component, type ReactNode } from "react";
 import { AlertTriangle, Home, RefreshCw } from "lucide-react";
 import { isStaleChunkError, reloadForStaleChunk } from "@vrooli/api-base";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { ErrorDiagnostics } from "./error-diagnostics";
 import { categorizeError, generateUniqueId } from "../../lib/error-utils";
 

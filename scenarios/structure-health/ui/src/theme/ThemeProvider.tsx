@@ -37,9 +37,9 @@ const applyTheme = (resolved: "light" | "dark", choice: ThemeChoice) => {
   // `system` clears the attribute so the CSS @media fallback in tokens.css
   // owns resolution. Explicit choices write the attribute.
   if (choice === "system") {
-    document.documentElement.removeAttribute("data-theme");
+    document.documentElement.removeAttribute("data-resolved-theme");
   } else {
-    document.documentElement.setAttribute("data-theme", resolved);
+    document.documentElement.setAttribute("data-resolved-theme", resolved);
   }
 };
 

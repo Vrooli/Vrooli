@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { Loader2, MoreVertical } from "lucide-react";
 import { ContextMenu, type ContextMenuItem } from "@vrooli/react-component-library/ContextMenu/1";
-import { Button, type ButtonProps } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button, type ButtonProps } from "@vrooli/react-component-library/Button/2";
 import { cn } from "../../lib/utils";
 
 export interface ActionMenuItem { label: string; description?: string; onSelect: () => void; icon?: ReactNode; disabled?: boolean; destructive?: boolean; loading?: boolean; title?: string; testId?: string }

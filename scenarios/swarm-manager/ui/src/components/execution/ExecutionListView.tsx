@@ -1,5 +1,5 @@
 import { Activity } from "lucide-react";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { Card } from "../ui/card-adapter";
 import { ErrorState } from "../ui/error-state";
 import { PageLoadingState } from "../ui/loading-states";

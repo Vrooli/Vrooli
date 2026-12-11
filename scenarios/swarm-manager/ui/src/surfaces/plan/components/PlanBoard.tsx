@@ -13,7 +13,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { DecisionsInboxButton } from "../../../components/command-post/DecisionsInboxButton";
 import { OpsBulkActions } from "../../../components/operations/OpsBulkActions";
 import type { RunSheetTarget } from "../../../components/backlog/run-sheet";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { Popover } from "../../../components/ui/popover";
 import { cn } from "../../../lib/utils";
 import { backlogDetailPath, detailPathFromNodeId, graphPath } from "../../../app/routes/route-paths";

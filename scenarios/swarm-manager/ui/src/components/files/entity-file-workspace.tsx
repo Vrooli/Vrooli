@@ -23,7 +23,7 @@ import { EntityFileBrowser, type FileActionType, type HeaderSlotProps } from "./
 import { ErrorBoundary } from "../ui/error-boundary";
 import { ErrorState } from "../ui/error-state";
 import { FilePreview } from "../ui/file-preview";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { BottomSheet } from "../ui/bottom-sheet";
 import { cn } from "../../lib";
 import { selectors } from "../../consts/selectors";

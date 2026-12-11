@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import type { RefObject } from "react";
 import { PanelRightClose, PanelRightOpen } from "lucide-react";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { useResizablePanel } from "@vrooli/react-component-library/useResizablePanel/1";
 import { ResizeHandle } from "@vrooli/react-component-library/ResizeHandle/1";
 import { cn } from "../../lib/utils";

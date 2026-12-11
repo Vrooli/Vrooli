@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { AccessHostState } from "@vrooli/proto-types/tunnel-manager/v1/config/config_pb";
 
-import { Button } from "../../components/ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { QueryState } from "../../components/ui/QueryState";
 import { StatusBadge, type StatusTone as BadgeTone } from "@vrooli/react-component-library/StatusBadge/1";
 import { selectors } from "../../consts/selectors";
@@ -63,8 +63,8 @@ export function AccessPanel() {
             variant="outline"
             data-testid={selectors.access.refreshButton}
             onClick={() => void accessQuery.refetch()}
-          >
-            {t(strings.common.refresh)}
+           shape="square" size="lg"
+            >{t(strings.common.refresh)}
           </Button>
         </div>
         <div data-testid={selectors.access.summary} className="flex flex-wrap gap-2">

@@ -142,6 +142,102 @@ func TestCheckSkipsWhenBASUnavailable(t *testing.T) {
 	}
 }
 
+func TestBASDiscoveryFailureStartsProviderAndSurfacesLifecycleFailure(t *testing.T) {
+	starts := 0
+	bas := &connectRunner{
+		resolveBAS: func(context.Context) (string, error) {
+			return "", errors.New("BAS not discovered")
+		},
+		startBAS: func(context.Context) error {
+			starts++
+			return errors.New("scenario start failed")
+		},
+	}
+	_, err := bas.Run(context.Background(), map[string]any{})
+	var unavailable *runtimeUnavailableError
+	if !errors.As(err, &unavailable) || unavailable.stage != runtimeUnavailableStart {
+		t.Fatalf("runtime error = %v, want BAS start stage", err)
+	}
+	if starts != 1 {
+		t.Fatalf("BAS start attempts = %d, want one", starts)
+	}
+
+	findings := appendRuntimeSkip(nil, "http://target", err)
+	if len(findings) != 1 || findings[0].Code != "runtime_bas_start_failed" || findings[0].Severity != manifestvalidation.SeverityError {
+		t.Fatalf("BAS lifecycle failure findings = %+v", findings)
+	}
+}
+
+func TestBASStartSuccessIsRediscoveredOnceForCapture(t *testing.T) {
+	var mu sync.Mutex
+	ready := false
+	resolveCalls := 0
+	startCalls := 0
+	bas := &connectRunner{
+		resolveBAS: func(context.Context) (string, error) {
+			mu.Lock()
+			defer mu.Unlock()
+			resolveCalls++
+			if !ready {
+				return "", errors.New("BAS not discovered")
+			}
+			return "http://bas.test", nil
+		},
+		startBAS: func(context.Context) error {
+			mu.Lock()
+			defer mu.Unlock()
+			startCalls++
+			ready = true
+			return nil
+		},
+	}
+	baseURL, err := bas.resolveBASForCapture(withBASStartAttempt(context.Background()), "attempt")
+	if err != nil || baseURL != "http://bas.test" {
+		t.Fatalf("post-start BAS discovery = %q, %v", baseURL, err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if resolveCalls != 3 || startCalls != 1 {
+		t.Fatalf("resolve calls=%d start calls=%d, want 3 and 1", resolveCalls, startCalls)
+	}
+}
+
+func TestConcurrentBASDiscoveryFailureStartsProviderOnlyOnce(t *testing.T) {
+	var mu sync.Mutex
+	startCalls := 0
+	bas := &connectRunner{
+		resolveBAS: func(context.Context) (string, error) {
+			return "", errors.New("BAS not discovered")
+		},
+		startBAS: func(context.Context) error {
+			mu.Lock()
+			defer mu.Unlock()
+			startCalls++
+			return errors.New("scenario start failed")
+		},
+	}
+	ctx := withBASStartAttempt(context.Background())
+	results := make(chan error, 2)
+	for range 2 {
+		go func() {
+			_, err := bas.resolveBASForCapture(ctx, "attempt")
+			results <- err
+		}()
+	}
+	for range 2 {
+		err := <-results
+		var unavailable *runtimeUnavailableError
+		if !errors.As(err, &unavailable) || unavailable.stage != runtimeUnavailableStart {
+			t.Fatalf("concurrent start error = %v, want BAS start stage", err)
+		}
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if startCalls != 1 {
+		t.Fatalf("concurrent BAS start attempts = %d, want 1", startCalls)
+	}
+}
+
 func TestCheckPublishesTypedSanitizedBASFailureEvidence(t *testing.T) {
 	cause := connect.NewError(connect.CodePermissionDenied, errors.New("https://private.example/path?token=do-not-export"))
 	failure := newRuntimeUnavailable(runtimeUnavailableExecute, testExecutionID, "", cause)

@@ -3,7 +3,7 @@ import { renderWithProviders } from "../../test-utils";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 
 describe("Button", () => {
   it("renders children and applies primary variant by default", () => {

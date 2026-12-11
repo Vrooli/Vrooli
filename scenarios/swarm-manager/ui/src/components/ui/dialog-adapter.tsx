@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1.3.8";
+import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
 
 export interface DialogProps {
   isOpen: boolean;

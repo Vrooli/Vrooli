@@ -1,5 +1,5 @@
 import { Loader2, Play, RefreshCw, Square } from "lucide-react";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { ActionMenuSheetContent, type ActionMenuItem } from "../ui/action-menu";
 import { selectors } from "../../consts/selectors";
 

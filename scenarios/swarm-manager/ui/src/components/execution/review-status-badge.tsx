@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { MarkdownRenderer } from "@vrooli/react-component-library/markdown-renderer/0";
 import { AlertTriangle, Check, ChevronDown, ChevronUp, ExternalLink, Loader2, RefreshCw } from "lucide-react";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { cn } from "../../lib";
 import type { ReviewResult } from "../../types";
 

@@ -72,6 +72,7 @@ func New(logger *log.Logger) *Runner {
 			resolveBAS: func(ctx context.Context) (string, error) {
 				return resolver.ResolveScenarioURLDefault(ctx, basScenarioID)
 			},
+			startBAS:     startBASScenario,
 			httpClient:   &http.Client{Timeout: 120 * time.Second},
 			pollInterval: time.Second,
 			pollTimeout:  90 * time.Second,
@@ -97,6 +98,7 @@ func New(logger *log.Logger) *Runner {
 // becomes a skipped finding so the single report still carries the static groups.
 func (r *Runner) Check(ctx context.Context, in Input) []manifestvalidation.Finding {
 	ctx = withVisionRunCircuit(ctx)
+	ctx = withBASStartAttempt(ctx)
 	url, err := r.resolveUI(ctx, in.Scenario)
 	if err != nil || strings.TrimSpace(url) == "" {
 		return []manifestvalidation.Finding{skip(
@@ -438,12 +440,36 @@ func evidenceIncompleteFinding(url, profileID string, missing []string) manifest
 }
 
 func appendRuntimeSkip(findings []manifestvalidation.Finding, location string, err error) []manifestvalidation.Finding {
+	var unavailable *runtimeUnavailableError
+	if errors.As(err, &unavailable) && unavailable.stage == runtimeUnavailableStart {
+		diagnostic := runtimeUnavailableDiagnostic{
+			SchemaVersion: 1,
+			Stage:         unavailable.stage,
+			CorrelationID: unavailable.attemptID,
+			TransportKind: unavailable.transportKind,
+			ConnectCode:   unavailable.connectCode,
+		}
+		finding := manifestvalidation.Finding{
+			Severity:   manifestvalidation.SeverityError,
+			Code:       "runtime_bas_start_failed",
+			Location:   location,
+			Message:    fmt.Sprintf("runtime render could not start browser-automation-studio (correlation=%s)", diagnostic.CorrelationID),
+			Suggestion: "Inspect the BAS scenario start operation and restore its API health before rerunning execution-enabled validation.",
+		}
+		if encoded, marshalErr := json.Marshal(diagnostic); marshalErr == nil {
+			finding.Evidence = []*commonv1.AssessmentEvidence{{
+				Kind:    "ui_health_runtime_unavailable.v1",
+				Summary: "BAS lifecycle start failed",
+				Payload: encoded,
+			}}
+		}
+		return append(findings, finding)
+	}
 	message := "runtime render skipped: browser-automation-studio is unavailable; static checks still ran"
 	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
 		message = "runtime render skipped: runtime deadline reached before all viewport profiles completed; static checks still ran"
 	}
 	finding := skip("runtime_skipped_bas_unavailable", location, message)
-	var unavailable *runtimeUnavailableError
 	if errors.As(err, &unavailable) {
 		diagnostic := runtimeUnavailableDiagnostic{
 			SchemaVersion: 1,

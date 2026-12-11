@@ -1,5 +1,5 @@
 import { Loader2, Trash2 } from "lucide-react";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { DetailSection } from "../detail/DetailSection";
 import { selectors } from "../../consts/selectors";
 

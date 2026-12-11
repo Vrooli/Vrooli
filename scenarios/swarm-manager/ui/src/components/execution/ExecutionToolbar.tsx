@@ -1,6 +1,6 @@
 import type { ChangeEvent } from "react";
 import { Filter, RefreshCw } from "lucide-react";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { SearchBar } from "../ui/search-bar";
 import { Tabs, TabsList, TabsTrigger } from "../ui/tabs";
 import { ExecutionFilters } from "./ExecutionFilters";

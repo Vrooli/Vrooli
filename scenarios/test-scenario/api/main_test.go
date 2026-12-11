@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"strings"
@@ -41,14 +42,22 @@ func TestLifecycleGuardRejectsDirectLaunch(t *testing.T) {
 func TestLifecycleManagedLaunchStartsListener(t *testing.T) {
 	t.Setenv("VROOLI_LIFECYCLE_MANAGED", "true")
 	t.Setenv("VROOLI_API_SKIP_STALE_CHECK", "true")
+	t.Setenv("API_PORT", "17103")
+	t.Setenv("VROOLI_BUILD_IDENTITY", "sha256:test-build")
 
 	previous := listenAndServe
 	t.Cleanup(func() { listenAndServe = previous })
 	called := false
 	listenAndServe = func(address string, handler http.Handler) error {
 		called = true
-		if address != ":8080" || handler != nil {
-			t.Errorf("listener arguments = (%q, %v), want (%q, nil)", address, handler, ":8080")
+		if address != ":17103" || handler == nil {
+			t.Errorf("listener arguments = (%q, %v), want (%q, non-nil handler)", address, handler, ":17103")
+			return nil
+		}
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/health", nil))
+		if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"build_identity":"sha256:test-build"`) {
+			t.Errorf("health endpoint response = (%d, %s), want HTTP 200 with injected build identity", response.Code, response.Body.String())
 		}
 		return nil
 	}

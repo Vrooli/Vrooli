@@ -9,7 +9,7 @@ import {
 } from "../../services/plan-service";
 import { cn } from "../../lib/utils";
 import { BottomSheet } from "../ui/bottom-sheet";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { Input } from "../ui/input";
 
 export interface CreateWorkFromPlanDialogProps {

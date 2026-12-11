@@ -5,7 +5,7 @@ import {
   type PortAuditResult,
 } from "@vrooli/proto-types/tunnel-manager/v1/audit/audit_pb";
 
-import { Button } from "../../components/ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { QueryState } from "../../components/ui/QueryState";
 import { StatusBadge, type StatusTone as BadgeTone } from "@vrooli/react-component-library/StatusBadge/1";
 import { selectors } from "../../consts/selectors";
@@ -124,7 +124,7 @@ export function AuditPanel() {
           data-testid={selectors.audit.runButton}
           disabled={auditQuery.isFetching}
           onClick={() => void auditQuery.refetch()}
-        >
+         shape="square" size="lg">
           {t(strings.audit.runButton)}
         </Button>
       </div>

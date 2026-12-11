@@ -12,7 +12,7 @@ import { planWorkshopService } from "../../services/plan-workshop-service";
 import type { BacklogKind } from "../../types";
 import type { BacklogNextAction } from "../../services/backlog/types";
 import { useModalBehavior } from "../../hooks/useModalBehavior";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { ErrorState } from "../ui/error-state";
 import { selectors } from "../../consts/selectors";
 import { isApiError } from "../../lib/api-client";

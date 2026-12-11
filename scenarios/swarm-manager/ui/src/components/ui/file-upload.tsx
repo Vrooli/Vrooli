@@ -21,7 +21,7 @@ import { errorMessageOf } from "../../lib/error-utils";
 import { Upload, X, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
 import { cn, formatFileSize } from "../../lib";
 import { useFileService } from "../../contexts/FileServiceContext";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 
 export interface FileUploadProps {
   /** Optional subdirectory path within the entity folder */

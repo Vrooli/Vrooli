@@ -15,8 +15,6 @@ import (
 	sharedcapacity "github.com/vrooli/vrooli/packages/capacity"
 )
 
-const rehearsalDiskFloorBytes int64 = 120 * 1024 * 1024 * 1024
-
 // admitTreasuryRehearsalDisk holds a renewable reservation in the shared host
 // ledger for the complete lifecycle/rehearsal job and writes its admission and
 // release receipts next to that run's evidence.
@@ -29,9 +27,11 @@ func admitTreasuryRehearsalDisk(t *testing.T, reservationPath, evidenceDir, owne
 	require.NoError(t, err)
 	broker, err := sharedcapacity.NewBroker(context.Background(), ledgerPath)
 	require.NoError(t, err)
-	lease, err := broker.ReserveDisk(context.Background(), ownerID, reservationPath, peakBytes, rehearsalDiskFloorBytes)
+	lease, err := broker.ReserveDiskJob(context.Background(), sharedcapacity.DiskJobRequest{OwnerID: ownerID, JobID: fmt.Sprintf("%s-%d", job, time.Now().UTC().UnixNano()), Paths: []sharedcapacity.DiskJobPath{{Path: reservationPath, Role: "rehearsal", PeakBytes: peakBytes}}})
 	require.NoError(t, err, "rehearsal job must be admitted by the shared host disk ledger")
 	reservation := lease.Reservation()
+	require.NotEmpty(t, reservation.Filesystems, "disk job receipt names its filesystem")
+	admitted := reservation.Filesystems[0]
 	write := func(name string, value any) error {
 		raw, marshalErr := json.MarshalIndent(value, "", "  ")
 		if marshalErr != nil {
@@ -41,10 +41,10 @@ func admitTreasuryRehearsalDisk(t *testing.T, reservationPath, evidenceDir, owne
 	}
 	require.NoError(t, write("disk-admission.json", map[string]any{
 		"job": job, "owner": reservation.OwnerID, "reservation_id": reservation.ID,
-		"filesystem_id": reservation.FilesystemID, "ledger_path": ledgerPath,
-		"path": reservation.Path, "peak_bytes": reservation.PeakBytes,
-		"floor_bytes": reservation.FloorBytes, "available_bytes_at_admission": reservation.AvailableBytes,
-		"other_reserved_bytes": reservation.OtherReservedBytes, "expires_at": reservation.ExpiresAt,
+		"filesystem_id": admitted.FilesystemID, "ledger_path": ledgerPath,
+		"path": reservationPath, "peak_bytes": admitted.PeakBytes,
+		"floor_bytes": admitted.FloorBytes, "available_bytes_at_admission": admitted.AvailableBytes,
+		"other_reserved_bytes": admitted.OtherReservedBytes, "expires_at": reservation.HeartbeatDeadline,
 	}))
 	beatCtx, stopBeats := context.WithCancel(context.Background())
 	beatDone := make(chan struct{})

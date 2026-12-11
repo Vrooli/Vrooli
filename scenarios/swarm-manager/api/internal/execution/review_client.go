@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -14,6 +13,7 @@ import (
 	"github.com/vrooli/api-core/discovery"
 	reviewv1 "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/review"
 	reviewconnect "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/review/review_v1connect"
+	"google.golang.org/protobuf/encoding/protojson"
 )
 
 // ReviewClient calls git-control-tower's unified review API.
@@ -67,26 +67,6 @@ func resolveGitControlTowerBaseURL(ctx context.Context) (string, error) {
 	return strings.TrimRight(baseURL, "/"), nil
 }
 
-// reviewJobStatus mirrors git-control-tower's ReviewJobStatus.
-type reviewJobStatus struct {
-	JobID     string                 `json:"jobId"`
-	Status    string                 `json:"status"`
-	Checks    map[string]string      `json:"checks"`
-	Summary   *reviewSummaryResponse `json:"summary,omitempty"`
-	StartedAt string                 `json:"startedAt,omitempty"`
-	Error     string                 `json:"error,omitempty"`
-}
-
-// reviewSummaryResponse mirrors git-control-tower's ReviewSummaryResponse.
-type reviewSummaryResponse struct {
-	ScenarioName      string            `json:"scenarioName"`
-	Readiness         string            `json:"readiness"`
-	Dimensions        json.RawMessage   `json:"dimensions"`
-	DimensionStatuses map[string]string `json:"dimensionStatuses,omitempty"`
-	Capabilities      map[string]bool   `json:"capabilities"`
-	Timestamp         string            `json:"timestamp"`
-}
-
 // TriggerReview starts a review run and returns the job ID.
 func (c *HTTPReviewClient) TriggerReview(ctx context.Context, req ReviewRequest) (string, error) {
 	baseURL, err := resolveGitControlTowerBaseURL(ctx)
@@ -130,49 +110,40 @@ func (c *HTTPReviewClient) PollReview(ctx context.Context, jobID string) (*Revie
 	if err != nil {
 		return nil, false, err
 	}
-
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+"/api/v1/review/run/"+jobID, nil)
-	if err != nil {
-		return nil, false, fmt.Errorf("create poll request: %w", err)
-	}
-
-	resp, err := c.httpClient.Do(httpReq)
-	if err != nil {
-		return nil, false, fmt.Errorf("poll request failed: %w", err)
-	}
-	defer resp.Body.Close()
-
-	respBody, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, false, fmt.Errorf("read poll response: %w", err)
-	}
-	if resp.StatusCode != http.StatusOK {
-		return nil, false, fmt.Errorf("poll returned status %d: %s", resp.StatusCode, string(respBody))
-	}
-
-	var job reviewJobStatus
-	if err := json.Unmarshal(respBody, &job); err != nil {
-		return nil, false, fmt.Errorf("unmarshal poll response: %w", err)
-	}
-
-	return mapJobToResult(job)
+	return c.pollReviewAtBaseURL(ctx, baseURL, jobID)
 }
 
-// mapJobToResult converts a git-control-tower job status to an execution ReviewResult.
-func mapJobToResult(job reviewJobStatus) (*ReviewResult, bool, error) {
-	status := strings.ToLower(strings.TrimSpace(job.Status))
+func (c *HTTPReviewClient) pollReviewAtBaseURL(ctx context.Context, baseURL, jobID string) (*ReviewResult, bool, error) {
+	client := reviewconnect.NewReviewServiceClient(c.httpClient, strings.TrimRight(baseURL, "/"))
+	response, err := client.GetJobStatus(ctx, connect.NewRequest(&reviewv1.GetReviewJobStatusRequest{
+		// Zero means git-control-tower resolves its active/root repository.
+		JobId: jobID,
+	}))
+	if err != nil {
+		return nil, false, fmt.Errorf("get typed review status: %w", err)
+	}
+	return mapJobToResult(response.Msg)
+}
+
+// mapJobToResult converts a typed git-control-tower job status to an execution ReviewResult.
+func mapJobToResult(job *reviewv1.ReviewJobStatus) (*ReviewResult, bool, error) {
+	status := strings.ToLower(strings.TrimSpace(job.GetStatus()))
 
 	switch status {
 	case "completed":
 		result := &ReviewResult{
-			JobID:      job.JobID,
+			JobID:      job.GetJobId(),
 			ReviewedAt: nowRFC3339(),
 		}
-		if job.Summary != nil {
-			result.Classification = mapReadinessToClassification(job.Summary.Readiness)
-			result.Summary = fmt.Sprintf("Scenario %s readiness: %s", job.Summary.ScenarioName, job.Summary.Readiness)
-			result.Dimensions = parseDimensions(job.Summary.Dimensions, job.Summary.DimensionStatuses)
-			result.RawDimensions = job.Summary.Dimensions
+		if summary := job.GetSummary(); summary != nil {
+			result.Classification = mapReadinessToClassification(summary.GetReadiness())
+			result.Summary = fmt.Sprintf("Scenario %s readiness: %s", summary.GetScenarioName(), summary.GetReadiness())
+			if dimensions := summary.GetDimensions(); dimensions != nil {
+				if raw, err := protojson.Marshal(dimensions); err == nil {
+					result.RawDimensions = raw
+					result.Dimensions = parseDimensions(raw, summary.GetDimensionStatuses())
+				}
+			}
 		} else {
 			result.Classification = "not_assessable"
 			result.Summary = "review completed without summary"
@@ -181,9 +152,9 @@ func mapJobToResult(job reviewJobStatus) (*ReviewResult, bool, error) {
 
 	case "failed":
 		result := &ReviewResult{
-			JobID:          job.JobID,
+			JobID:          job.GetJobId(),
 			Classification: "not_assessable",
-			Summary:        "review failed: " + job.Error,
+			Summary:        "review failed: " + job.GetError(),
 			ReviewedAt:     nowRFC3339(),
 		}
 		return result, true, nil

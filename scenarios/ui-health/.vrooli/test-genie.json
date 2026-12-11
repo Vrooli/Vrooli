@@ -1238,30 +1238,6 @@
         "fixer_status": "implemented",
         "clean_requirement": "required"
       },
-      "standard_no_raw_hex": {
-        "capability_id": "project_standards",
-        "local_level_impact": "L4",
-        "global_impact": "advisory",
-        "dimension": "ui",
-        "severity_default": "SEVERITY_INFO",
-        "recommended_skill_ids": [
-          "ux",
-          "ui-design-system-migration"
-        ],
-        "clean_requirement": "advisory"
-      },
-      "standard_design_token_bypass": {
-        "capability_id": "project_standards",
-        "local_level_impact": "L4",
-        "global_impact": "advisory",
-        "dimension": "ui",
-        "severity_default": "SEVERITY_INFO",
-        "recommended_skill_ids": [
-          "ux",
-          "ui-health"
-        ],
-        "clean_requirement": "advisory"
-      },
       "standard_unused_custom_component": {
         "capability_id": "project_standards",
         "local_level_impact": "L4",

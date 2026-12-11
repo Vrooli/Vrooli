@@ -7,8 +7,8 @@
 
 /* Header */
 .app-header {
-  background-color: var(--bg-secondary);
-  border-bottom: 1px solid var(--border-color);
+  background-color: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
   padding: 0.75rem 1rem;
   display: flex;
   align-items: center;
@@ -29,7 +29,7 @@
 .logo h1 {
   font-size: 1.25rem;
   font-weight: 600;
-  color: var(--text-primary);
+  color: var(--color-foreground);
 }
 
 /* Navigation Tabs */
@@ -45,7 +45,7 @@
 .nav-tab {
   background: transparent;
   border: none;
-  color: var(--text-secondary);
+  color: var(--color-muted-foreground);
   padding: 0.5rem 1rem;
   cursor: pointer;
   border-radius: 4px;
@@ -55,12 +55,12 @@
 }
 
 .nav-tab:hover {
-  background-color: var(--hover-bg);
-  color: var(--text-primary);
+  background-color: var(--color-surface-raised);
+  color: var(--color-foreground);
 }
 
 .nav-tab.active {
-  background-color: var(--primary-color);
+  background-color: var(--color-primary);
   color: white;
 }
 
@@ -77,7 +77,7 @@
   align-items: center;
   gap: 0.5rem;
   padding: 0.25rem 0.75rem;
-  background-color: var(--bg-tertiary);
+  background-color: var(--color-surface-muted);
   border-radius: 20px;
   font-size: 0.875rem;
 }
@@ -86,17 +86,17 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background-color: var(--warning-color);
+  background-color: var(--color-warning);
   animation: pulse 2s infinite;
 }
 
 .status-dot.connected {
-  background-color: var(--success-color);
+  background-color: var(--color-success);
   animation: none;
 }
 
 .status-dot.disconnected {
-  background-color: var(--danger-color);
+  background-color: var(--color-danger);
   animation: none;
 }
 
@@ -104,7 +104,7 @@
 .app-main {
   flex: 1;
   overflow-y: auto;
-  background-color: var(--bg-primary);
+  background-color: var(--color-background);
   padding: 1rem;
 }
 
@@ -122,12 +122,12 @@
   align-items: center;
   margin-bottom: 1rem;
   padding-bottom: 0.75rem;
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .tool-header h2 {
   font-size: 1.25rem;
-  color: var(--text-primary);
+  color: var(--color-foreground);
 }
 
 .tool-options {
@@ -138,8 +138,8 @@
 
 /* Footer */
 .app-footer {
-  background-color: var(--bg-secondary);
-  border-top: 1px solid var(--border-color);
+  background-color: var(--color-surface);
+  border-top: 1px solid var(--color-border);
   padding: 0.5rem 1rem;
   flex-shrink: 0;
 }
@@ -150,11 +150,11 @@
   justify-content: center;
   gap: 1rem;
   font-size: 0.75rem;
-  color: var(--text-secondary);
+  color: var(--color-muted-foreground);
 }
 
 .footer-separator {
-  color: var(--border-color);
+  color: var(--color-border);
 }
 
 /* Responsive Design */

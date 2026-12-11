@@ -4,6 +4,7 @@ import { SpatialNavProvider } from "@vrooli/iframe-bridge/react";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { QueryClientProvider } from "@tanstack/react-query";
+import { BaseStyles } from "@vrooli/react-component-library/BaseStyles/1";
 import { initIframeBridgeChild } from "@vrooli/iframe-bridge";
 import { initSpatialNav } from "@vrooli/iframe-bridge/spatial";
 import { createAppQueryClient } from "./app/queryClient";
@@ -51,6 +52,7 @@ async function bootstrap() {
     <React.StrictMode>
       <SpatialNavProvider controller={spatialNav}>
         <QueryClientProvider client={queryClient}>
+          <BaseStyles />
           {/* ErrorBoundary nests INSIDE QueryClientProvider (and after the
               ./i18n side-effect init above) so the localised fallback can
               call useTranslation. A render-time crash inside QueryClient
