@@ -1,0 +1,25 @@
+{
+  "id": "edge-corners-zero",
+  "order": 13,
+  "detector": "pageRuleCheck",
+  "severity": "info",
+  "threshold": { "maxViolations": 0, "viewportEdgeTolerancePx": 1 },
+  "fixTemplate": "Set each corner touching the viewport edge to zero radius.",
+  "pastFailure": "A rounded surface reached a viewport edge, leaving an unintended rounded gap at the page boundary.",
+  "source": "L01.59",
+  "calibration": "edge-corners-zero.json",
+  "core": true,
+  "copy": {
+    "labelKey": "workbench.component.fitLabelEdgeCornersZero",
+    "label": "Edge corners are square",
+    "detailKey": "workbench.component.fitDetailEdgeCornersZeroFail",
+    "detail": "Any corner touching the viewport edge should have zero radius.",
+    "report": { "probes": ["{\"violations\":1,\"sample\":\"top-left at left edge\"}"] },
+    "details": [
+      { "verdict": "fail", "key": "workbench.component.fitDetailEdgeCornersZeroFail", "fallback": "A corner touching a viewport edge has a nonzero radius." },
+      { "verdict": "pass", "key": "workbench.component.fitDetailEdgeCornersZeroPass", "fallback": "Corners at viewport edges are square." },
+      { "verdict": "unmeasured", "key": "workbench.component.fitDetailNoStage", "fallback": "Nothing was rendered to measure.", "reason": "no-stage" },
+      { "verdict": "unmeasured", "key": "workbench.component.fitDetailUnreported", "fallback": "The preview harness did not report this check." }
+    ]
+  }
+}

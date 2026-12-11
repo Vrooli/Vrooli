@@ -10,19 +10,20 @@ import (
 	"time"
 
 	"browser-automation-studio/cli/internal/appctx"
+	"github.com/vrooli/cli-core/cliutil"
 )
 
 func Do(ctx *appctx.Context, method, path string, query url.Values, body []byte, headers map[string]string) (int, []byte, error) {
 	if ctx == nil || ctx.Core == nil {
 		return 0, nil, fmt.Errorf("missing app context")
 	}
-	base := strings.TrimRight(strings.TrimSpace(ctx.ResolvedAPIRoot()), "/")
+	base := strings.TrimRight(strings.TrimSpace(ctx.Core.APIRootBase()), "/")
 	if base == "" {
 		return 0, nil, fmt.Errorf("api base URL is empty")
 	}
 
-	endpoint := base + path
-	if query != nil && len(query) > 0 {
+	endpoint := base + ctx.Core.APIPath(path)
+	if len(query) > 0 {
 		endpoint += "?" + query.Encode()
 	}
 
@@ -53,6 +54,12 @@ func Do(ctx *appctx.Context, method, path string, query url.Values, body []byte,
 		timeout = 30 * time.Second
 	}
 	client := &http.Client{Timeout: timeout}
+	if len(req.Header.Values(cliutil.HeaderWorkspaceTargetCredential)) > 0 {
+		if err := cliutil.ValidateWorkspaceTargetRequest(req); err != nil {
+			return 0, nil, err
+		}
+		client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	}
 	resp, err := client.Do(req)
 	if err != nil {
 		return 0, nil, fmt.Errorf("request failed: %w", err)

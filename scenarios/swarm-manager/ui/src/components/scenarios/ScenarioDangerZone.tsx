@@ -1,5 +1,5 @@
 import { Loader2, Trash2 } from "lucide-react";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { DetailSection } from "../detail/DetailSection";
 import { selectors } from "../../consts/selectors";
 
@@ -20,7 +20,7 @@ export function ScenarioDangerZone({ onDeleteClick, deletePending, deleteError }
           </p>
         </div>
         <Button
-          variant="destructive"
+          variant="danger"
           size="sm"
           onClick={onDeleteClick}
           disabled={deletePending}

@@ -1,0 +1,35 @@
+{
+  "args": {
+    "fields": []
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "path": "/workspace/research/topics/example/MISSION.md"
+      },
+      "expect": [],
+      "id": "default",
+      "name": "Compact path popover",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "copiedLabel": "Copied",
+        "copyLabel": "Copy path",
+        "displayText": "~research/topics/experience-engineering/MISSION.md",
+        "href": "/files/topics/experience-engineering/MISSION.md",
+        "path": "/workspace/research/topics/example/MISSION.md",
+        "presentation": "inline",
+        "showCopyButton": true
+      },
+      "expect": [],
+      "id": "inline-context-path",
+      "name": "Inline wrapped link with canonical copy"
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 6,
+  "kind": "temporal",
+  "flowId": "secrets_manager.vault_recovery.epoch",
+  "domain": "secrets_manager",
+  "description": "Within a bounded three-epoch fixture, recovery requests explicitly naming epoch one or two advance it once. Stale and future requests cannot advance the vault.",
+  "model": {
+    "module": "VaultRecoveryEpoch",
+    "seed": "20261206",
+    "maxSteps": 6,
+    "traceCount": 12,
+    "verify": {"invariants": ["TypeOK", "IllegalTransitionsPreserveState", "EpochNeverRegresses"]}
+  },
+  "states": [
+    {"id": "epoch_one", "quint": "EpochOne", "initial": true},
+    {"id": "epoch_two", "quint": "EpochTwo"},
+    {"id": "epoch_three", "quint": "EpochThree"}
+  ],
+  "events": [
+    {"id": "activate_epoch_one", "quint": "ActivateEpochOne"},
+    {"id": "activate_epoch_two", "quint": "ActivateEpochTwo"}
+  ],
+  "transitionDefaults": {
+    "invalid": {"to": "self", "wantError": true},
+    "terminal": {"to": "self", "wantError": true}
+  },
+  "transitions": [
+    {"from": "epoch_one", "event": "activate_epoch_one", "to": "epoch_two"},
+    {"from": "epoch_two", "event": "activate_epoch_two", "to": "epoch_three"}
+  ],
+  "invariants": [
+    {"id": "type_ok", "quint": "TypeOK", "description": "Epoch and explicit command values remain within the declared bounds."},
+    {"id": "illegal_transitions_preserve_state", "quint": "IllegalTransitionsPreserveState", "description": "Rejected commands preserve the current epoch."},
+    {"id": "epoch_never_regresses", "quint": "EpochNeverRegresses", "description": "After a successful recovery, subsequent commands cannot restore an earlier epoch.", "expression": "(status != EpochTwo or nextStatus(status, event) != EpochOne) and (status != EpochThree or nextStatus(status, event) == EpochThree)"}
+  ],
+  "traces": [
+    {"name": "matching_request_advances_once", "initial": "epoch_one", "steps": [
+      {"event": "activate_epoch_one", "want": "epoch_two", "wantError": false},
+      {"event": "activate_epoch_one", "want": "epoch_two", "wantError": true},
+      {"event": "activate_epoch_two", "want": "epoch_three", "wantError": false},
+      {"event": "activate_epoch_two", "want": "epoch_three", "wantError": true}
+    ]},
+    {"name": "future_request_preserves_epoch", "initial": "epoch_one", "steps": [
+      {"event": "activate_epoch_two", "want": "epoch_one", "wantError": true},
+      {"event": "activate_epoch_one", "want": "epoch_two", "wantError": false}
+    ]}
+  ],
+  "runtime": {
+    "go": {"package": "recovery", "statusType": "Epoch", "eventType": "Event", "constantPrefix": "Recovery"},
+    "sideEffects": [
+      "Vault SQL tests replay commands against persisted epochs and separately assert grant quarantine and invalidation of broker, assurance, and export capabilities.",
+      "HTTP assurance, unbounded epochs, and live browser or SSH teardown are outside the finite epoch model."
+    ]
+  },
+  "replay": {"transition": {"function": "ActivateRecovery", "stateType": "Epoch", "statusField": "Epoch"}}
+}

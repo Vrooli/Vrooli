@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { api, GraphCollection, GraphSummary, PluginCollection, PluginSummary } from '../api/client'
 import LoadingSpinner from '../components/LoadingSpinner'
 import { Badge } from '../components/ui/badge.tsx'
-import { Button } from '../components/ui/button.tsx'
+import { Button } from '@vrooli/react-component-library/Button/2.2.17'
 import {
   Card,
   CardContent,
@@ -13,7 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from '../components/ui/card.tsx'
-import { Input } from '../components/ui/input.tsx'
+import { Input } from "@vrooli/react-component-library/Input/1.3.6"
 import { Select } from '../components/ui/select.tsx'
 import {
   Table,
@@ -26,6 +26,7 @@ import {
 import { Plus, Pencil, Trash2, Filter } from 'lucide-react'
 
 function GraphList() {
+  const navigate = useNavigate()
   const [filter, setFilter] = useState('')
   const [typeFilter, setTypeFilter] = useState('')
 
@@ -62,11 +63,9 @@ function GraphList() {
             Browse, refactor, and deploy every graph model in your portfolio with rich metadata, filters, and lightning-fast previews.
           </p>
         </div>
-        <Button className="gap-2" asChild>
-          <Link to="/graphs/new">
-            <Plus className="h-4 w-4" />
-            New graph
-          </Link>
+        <Button className="gap-2" onClick={() => navigate("/graphs/new")} variant="primary" size="md" shape="square">
+          <Plus className="h-4 w-4" />
+          New graph
         </Button>
       </div>
 
@@ -77,7 +76,7 @@ function GraphList() {
               <CardTitle>Filters</CardTitle>
               <CardDescription>Focus on the graphs that matter right now.</CardDescription>
             </div>
-            <Button variant="ghost" size="sm" className="gap-2">
+            <Button variant="ghost" size="sm" className="gap-2" shape="square">
               <Filter className="h-4 w-4" />
               Save view
             </Button>
@@ -115,7 +114,7 @@ function GraphList() {
                 {filteredGraphs.length} models in scope. Sort by type, updated time, or ownership.
               </CardDescription>
             </div>
-            <Button variant="outline" size="sm" className="gap-2">
+            <Button variant="outline" size="sm" className="gap-2" shape="square">
               Export CSV
             </Button>
           </div>
@@ -126,7 +125,7 @@ function GraphList() {
               <p className="text-sm font-medium text-muted-foreground">
                 No graphs match this filter set yet.
               </p>
-              <Button variant="default" className="gap-2">
+              <Button variant="primary" className="gap-2" size="md" shape="square">
                 <Plus className="h-4 w-4" />
                 Create graph
               </Button>
@@ -165,13 +164,11 @@ function GraphList() {
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex items-center justify-end gap-2">
-                        <Button variant="ghost" size="sm" className="gap-2" asChild>
-                          <Link to={`/graphs/${graph.id}`}>
-                            <Pencil className="h-4 w-4" />
-                            Edit
-                          </Link>
+                        <Button variant="ghost" size="sm" className="gap-2" onClick={() => navigate(`/graphs/${graph.id}`)} shape="square">
+                          <Pencil className="h-4 w-4" />
+                          Edit
                         </Button>
-                        <Button variant="ghost" size="sm" className="gap-2 text-destructive">
+                        <Button variant="ghost" size="sm" className="gap-2" style={{ color: "hsl(var(--destructive))" }} shape="square">
                           <Trash2 className="h-4 w-4" />
                           Delete
                         </Button>

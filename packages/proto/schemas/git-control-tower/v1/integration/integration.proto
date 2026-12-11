@@ -1,0 +1,49 @@
+syntax = "proto3";
+
+package vrooli.git_control_tower.v1.integration;
+
+import "google/protobuf/struct.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/integration;integration_v1";
+
+// IntegrationService reports GCT-owned capability and collaboration
+// integration state. It does not perform provider mutations.
+service IntegrationService {
+  rpc GetCapabilities(GetCapabilitiesRequest) returns (GetCapabilitiesResponse);
+  rpc GetCollaborationStatus(GetCollaborationStatusRequest) returns (GetCollaborationStatusResponse);
+}
+
+message GetCapabilitiesRequest {}
+message GetCapabilitiesResponse {
+  // Capability registry entries are extensible and retain their complete
+  // owner-defined JSON fields for clients that need fields newer than their UI.
+  repeated google.protobuf.Struct capabilities = 1;
+  string timestamp = 2;
+}
+
+message GetCollaborationStatusRequest {
+  string kind = 1;
+  string instance_url = 2;
+  string installation_id = 3;
+  string account_id = 4;
+  string repository_id = 5;
+}
+message GetCollaborationStatusResponse {
+  string status = 1;
+  CollaborationHostIdentity host = 2;
+  repeated CollaborationCapabilityStatus capabilities = 3;
+  string reason = 4;
+}
+message CollaborationHostIdentity {
+  string kind = 1;
+  string instance_url = 2;
+  string installation_id = 3;
+  string account_id = 4;
+  string repository_id = 5;
+}
+message CollaborationCapabilityStatus {
+  string capability = 1;
+  string standing = 2;
+  repeated string scopes = 3;
+  string reason = 4;
+}

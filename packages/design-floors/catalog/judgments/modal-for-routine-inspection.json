@@ -1,0 +1,7 @@
+{
+  "id": "modal-for-routine-inspection",
+  "kind": "judgment",
+  "source": "map/09-corpus-round2.md#3",
+  "rationale": "Whether inspection is routine depends on how often the product asks users to inspect the item and whether preserving page context matters.",
+  "skill": "ux"
+}

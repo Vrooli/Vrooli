@@ -1,7 +1,6 @@
-import { useCallback, useEffect } from 'react';
+import { useEffect } from 'react';
 import {
   useEntitlementStore,
-  useCanExecuteWorkflow,
   useCanUseAI,
   useCanUseRecording,
   useRequiresWatermark,
@@ -25,31 +24,6 @@ export function useEntitlementInit() {
     };
     void init();
   }, [fetchStatus, getUserEmail]);
-}
-
-/**
- * Hook to check if user can execute a workflow before starting.
- * Returns { canExecute, showLimitModal, closeLimitModal, refreshAfterExecution }
- */
-export function useExecutionEntitlement() {
-  const { status, fetchStatus } = useEntitlementStore();
-  const canExecute = useCanExecuteWorkflow();
-  const entitlementsEnabled = useIsEntitlementsEnabled();
-
-  // Refresh entitlement after execution to update usage count
-  const refreshAfterExecution = useCallback(async () => {
-    if (entitlementsEnabled) {
-      await fetchStatus();
-    }
-  }, [entitlementsEnabled, fetchStatus]);
-
-  return {
-    canExecute,
-    monthlyUsed: status?.monthly_used ?? 0,
-    monthlyLimit: status?.monthly_limit ?? -1,
-    monthlyRemaining: status?.monthly_remaining ?? -1,
-    refreshAfterExecution,
-  };
 }
 
 /**
@@ -95,7 +69,6 @@ export function useWatermarkEntitlement() {
 
 // Re-export store hooks for convenience
 export {
-  useCanExecuteWorkflow,
   useCanUseAI,
   useCanUseRecording,
   useRequiresWatermark,

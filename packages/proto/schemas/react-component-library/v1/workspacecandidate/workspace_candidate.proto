@@ -1,0 +1,20 @@
+syntax = "proto3";
+
+package vrooli.react_component_library.v1.workspacecandidate;
+
+import "react-component-library/v1/sketch/sketch.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/workspacecandidate;workspacecandidate_v1";
+
+import "react-component-library/v1/shared/shared.proto";
+
+// WorkspaceCandidateService owns immutable candidate authoring and rendering.
+service WorkspaceCandidateService {
+  rpc ListCandidates(shared.SketchTarget) returns (sketch.ListCandidatesResponse);
+  rpc PlaceCandidateAsset(sketch.PlaceCandidateAssetRequest) returns (shared.CandidateResponse);
+  rpc MapCandidateRegions(sketch.MapCandidateRegionsRequest) returns (shared.CandidateResponse);
+  rpc SaveCandidate(sketch.SaveCandidateRequest) returns (shared.CandidateResponse);
+  rpc GetCandidate(shared.CandidateReference) returns (shared.CandidateResponse);
+  rpc RenderCandidate(shared.RenderCandidateRequest) returns (shared.RenderCompositionResponse);
+  rpc RenderSketch(sketch.RenderSketchRequest) returns (shared.RenderCompositionResponse);
+}

@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { initIframeBridgeChild } from '@vrooli/iframe-bridge/child';
 import App from './App';
+import { initSpatialNav } from '@vrooli/iframe-bridge/spatial';
 import './index.css';
 
 if (typeof window !== 'undefined' && window.parent !== window && !(window as any).__aiChatbotManagerBridgeInitialized) {
@@ -18,6 +19,9 @@ if (typeof window !== 'undefined' && window.parent !== window && !(window as any
   initIframeBridgeChild({ parentOrigin, appId: 'ai-chatbot-manager' });
   (window as any).__aiChatbotManagerBridgeInitialized = true;
 }
+
+// Enable the shared D-pad/gamepad focus path before UI mount.
+initSpatialNav();
 
 const rootElement = document.getElementById('root');
 

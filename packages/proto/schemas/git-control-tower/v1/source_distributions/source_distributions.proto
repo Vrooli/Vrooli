@@ -1,0 +1,92 @@
+syntax = "proto3";
+
+package vrooli.git_control_tower.v1.source_distributions;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/source_distributions;source_distributions_v1";
+
+// SourceDistributionService is a read-only typed projection of source-ramp
+// evidence. It does not create, approve, publish, or mutate distributions.
+service SourceDistributionService {
+  rpc ListDistributions(ListDistributionsRequest) returns (ListDistributionsResponse);
+  rpc GetDistributionDetails(GetDistributionDetailsRequest) returns (DistributionDetails);
+}
+
+message ListDistributionsRequest {
+  string scenario = 1;
+  string repository_context = 2;
+  int32 limit = 3;
+}
+message ListDistributionsResponse {
+  bool available = 1;
+  string source_of_truth = 2;
+  string freshness = 3;
+  string unavailable_reason = 4;
+  repeated Distribution distributions = 5;
+}
+message GetDistributionDetailsRequest { string distribution_id = 1; }
+message Distribution {
+  string distribution_id = 1;
+  string scenario = 2;
+  string source_digest = 3;
+  string closure_digest = 4;
+  string recipe_digest = 5;
+  string policy_digest = 6;
+  string artifact_id = 7;
+  string artifact_digest = 8;
+  string verification_status = 9;
+  string verification_receipt = 10;
+  string deployment_manager_decision = 11;
+  string publication_status = 12;
+  string destination = 13;
+  string destination_revision = 14;
+  string readback_receipt = 15;
+  string drift_state = 16;
+  string source_of_truth = 17;
+  string source_timestamp = 18;
+  string freshness = 19;
+  string updated_at = 20;
+  string workflow_url = 21;
+}
+message DistributionDetails {
+  Distribution distribution = 1;
+  repeated DistributionContent contents = 2;
+  repeated DistributionExclusion exclusions = 3;
+  repeated string unresolved_obligations = 4;
+  repeated string runtime_requirements = 5;
+  PublicationHandoff handoff = 6;
+  DistributionDrift drift = 7;
+  bool available = 8;
+  string unavailable_reason = 9;
+}
+message DistributionContent {
+  string path = 1;
+  string source_path = 2;
+  string category = 3;
+  string digest = 4;
+  uint64 size_bytes = 5;
+}
+message DistributionExclusion { string path = 1; string category = 2; string safe_reason = 3; }
+message PublicationHandoff {
+  string status = 1;
+  string artifact_id = 2;
+  string artifact_digest = 3;
+  string destination = 4;
+  string human_action = 5;
+  string readback_oracle = 6;
+  repeated string preconditions = 7;
+  string approval_reference = 8;
+  string source_of_truth = 9;
+  string freshness = 10;
+}
+message DistributionDrift {
+  string state = 1;
+  bool source_changed = 2;
+  bool destination_changed = 3;
+  string current_source_digest = 4;
+  string recorded_source_digest = 5;
+  string current_artifact_digest = 6;
+  string recorded_artifact_digest = 7;
+  repeated string actions = 8;
+  string source_of_truth = 9;
+  string freshness = 10;
+}

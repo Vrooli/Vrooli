@@ -1,0 +1,73 @@
+{
+  "_metadata": {
+    "module": "proof-workflow",
+    "description": "Immutable target registration, proof replay, and checkpoint continuation",
+    "schema_version": "1.0.0"
+  },
+  "requirements": [
+    {
+      "id": "MATH-P0-001",
+      "title": "Bind proof receipts to immutable inputs",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-001",
+      "description": "When a proof is checked, the verifier shall use the registered target bytes and report the proof, target, checker, and environment identities.",
+      "validation": [
+        {
+          "type": "test",
+          "phase": "integration",
+          "ref": "api/internal/verify/verify_integration_test.go",
+          "status": "implemented",
+          "notes": "TestOfflineVerifier runs against the installed Mathlib resource and checks the bound digests, verdicts, and worker environment."
+        }
+      ]
+    },
+    {
+      "id": "MATH-P0-002",
+      "title": "Continue the selected checkpoint",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-002",
+      "description": "When a caller selects a finished checkpoint, the workflow shall pass its contents and the immutable target to the new attempt.",
+      "validation": [
+        {
+          "type": "test",
+          "phase": "unit",
+          "ref": ".vrooli/program-runtime/tests/test_prove.py",
+          "status": "implemented",
+          "notes": "The workflow test passes the prior checkpoint to a bounded delegated attempt."
+        }
+      ]
+    },
+    {
+      "id": "MATH-P0-003",
+      "title": "Replay the full conjecture and pilot proofs",
+      "status": "in_progress",
+      "prd_ref": "OT-P0-003",
+      "description": "The verifier shall accept the full source-matched conjecture proof and the Euclid pilot and reject drafts with missing steps or a weaker proposition.",
+      "validation": [
+        {
+          "type": "test",
+          "phase": "integration",
+          "ref": "api/internal/verify/verify_integration_test.go",
+          "status": "implemented",
+          "notes": "TestResearchExamples replays both positive fixtures. TestOfflineVerifier plants the two negative cases."
+        }
+      ]
+    },
+    {
+      "id": "MATH-P1-001",
+      "title": "Review priority for one exact catalog subproblem",
+      "status": "in_progress",
+      "prd_ref": "OT-P1-001",
+      "description": "When a reviewer supplies an exact claim and candidate comparisons, the workflow shall preserve source versions, dated coverage, evidence digests, and own-submission attribution. Preflight shall report independently matched prior work and incomplete search coverage.",
+      "validation": [
+        {
+          "type": "test",
+          "phase": "unit",
+          "ref": ".vrooli/program-runtime/tests/test_priority_workflow.py",
+          "status": "implemented",
+          "notes": "Replays WOWII 268 and Dinov 3.12 through collection, review, and preflight. It plants a different subproblem, an own submission, and incomplete provider coverage."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,138 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "retired": [
+    {
+      "id": "raised-records",
+      "reason": "Rendered the grid through a hand-built page specimen; the default story now covers the same records from args.",
+      "replacedBy": "default"
+    },
+    {
+      "id": "empty",
+      "reason": "A grid given no children is a zero-height container with nothing to render or measure; the empty state belongs to the consumer, so the story could not be rendered honestly."
+    }
+  ],
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "children": [
+          "Quarterly review",
+          "Access audit",
+          "Budget sign-off"
+        ]
+      },
+      "composition": {
+        "specimen": {
+          "export": "Records",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "Cards flow into as many columns as the width allows.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-card-grid] \u003e article",
+          "value": "3"
+        },
+        {
+          "kind": "text",
+          "value": "Access audit"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Three records",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "children": [
+          "Quarterly review"
+        ]
+      },
+      "composition": {
+        "specimen": {
+          "export": "Records",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A single record fills one cell and the grid does not stretch it past a card width.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-card-grid] \u003e article",
+          "value": "1"
+        },
+        {
+          "kind": "text",
+          "value": "Quarterly review"
+        }
+      ],
+      "id": "one",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "One record",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "children": [
+          "Quarterly planning review for the regional operations group https://example.test/records/0123456789abcdef0123456789abcdef0123456789abcdef",
+          "Access audit 1 for the delegated administrators beneath the regional operations group",
+          "Access audit 2 for the delegated administrators beneath the regional operations group",
+          "Access audit 3 for the delegated administrators beneath the regional operations group",
+          "Access audit 4 for the delegated administrators beneath the regional operations group",
+          "Access audit 5 for the delegated administrators beneath the regional operations group",
+          "Access audit 6 for the delegated administrators beneath the regional operations group",
+          "Access audit 7 for the delegated administrators beneath the regional operations group",
+          "Access audit 8 for the delegated administrators beneath the regional operations group"
+        ]
+      },
+      "composition": {
+        "specimen": {
+          "export": "Records",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "Many long records wrap inside their cells and the grid never spills out.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-card-grid] \u003e article",
+          "value": "9"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-card-grid]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Many records with long text",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "CardGrid"
+}

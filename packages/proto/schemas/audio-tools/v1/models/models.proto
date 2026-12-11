@@ -1,0 +1,190 @@
+syntax = "proto3";
+
+package vrooli.audio_tools.v1.models;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/models;models_v1";
+
+// =============================================================================
+// MODEL REGISTRY DOMAIN — the validated model/voice catalogue and its
+//                          deterministic selection policy.
+// =============================================================================
+//
+// @layer 5  (api surface)
+// @domain models
+// @stability stable
+//
+// The registry is the single source of model facts (runtime, licence,
+// readiness, hardware envelope, benchmark evidence) and the single place a
+// model default is decided. Consumers must not hardcode a model id: they ask
+// this service, then act on a record.
+//
+// Readiness is honest state, not marketing:
+//   - available    an adapter exists and the model is expected to run
+//   - candidate    adapter work or qualification is pending
+//   - experimental lab/draft only
+//   - watch        no confirmed release or licence; never shipped
+//
+// Only readiness=available records are default-eligible unless the record
+// carries an explicit, auditable `allow_default` opt-in. Commercial selection
+// fails closed: a record whose commercial use is not explicitly allowed is
+// never returned from a commercial resolve.
+// =============================================================================
+
+service ModelRegistryService {
+  // ListModels returns the catalogue, optionally filtered. The ordering is
+  // deterministic: capability (canonical order), then the registry's selection
+  // ranking, then model id.
+  rpc ListModels(ListModelsRequest) returns (ListModelsResponse);
+
+  // ResolveModel returns the model a caller should use for a capability and
+  // optional language, using the same ranking as ListModels. An engine_id
+  // scopes STT requests to that engine's declared model default. It returns
+  // NOT_FOUND when no record is eligible; it never falls back to another
+  // engine, a non-commercial model, or an unready model.
+  rpc ResolveModel(ResolveModelRequest) returns (ResolveModelResponse);
+}
+
+// Readiness mirrors the registry's runtime-honesty states.
+enum Readiness {
+  READINESS_UNSPECIFIED = 0;
+  READINESS_AVAILABLE = 1;
+  READINESS_CANDIDATE = 2;
+  READINESS_EXPERIMENTAL = 3;
+  READINESS_WATCH = 4;
+}
+
+// CommercialUse is the licence-derived commercial eligibility. UNSPECIFIED is
+// treated as "unknown" and therefore not commercially selectable.
+enum CommercialUse {
+  COMMERCIAL_USE_UNSPECIFIED = 0;
+  COMMERCIAL_USE_ALLOWED = 1;
+  COMMERCIAL_USE_DISALLOWED = 2;
+  COMMERCIAL_USE_UNKNOWN = 3;
+}
+
+// Platform is the caller's bounded host description, used for selection. Zero
+// values mean "unconstrained or unknown": an empty os/arch skips the platform
+// filter, accelerated=false excludes GPU-required records, and zero RAM/VRAM
+// skips that capacity check. The server never probes the host; the caller
+// supplies facts it already has.
+message Platform {
+  string os = 1;
+  string arch = 2;
+  bool accelerated = 3;
+  double free_vram_gb = 4;
+  int32 ram_gb = 5;
+  // CPU quota in cores (for example, 2 for a two-core container limit).
+  // Zero means unknown or unconstrained. This records the caller's envelope;
+  // model-specific minimum CPU requirements are not currently established.
+  int32 cpu_limit = 6;
+}
+
+// Hardware is the host envelope. Zero/empty values mean "not established";
+// they are not claims of universal support.
+message Hardware {
+  bool cpu_capable = 1;
+  bool gpu_required = 2;
+  double min_vram_gb = 3;
+  double min_ram_gb = 4;
+  repeated string os_arch = 5;
+}
+
+// Benchmarks records measured evidence. A zero value means "not established in
+// the registry", not "measured zero"; the accompanying notes carry provenance.
+message Benchmarks {
+  double wer = 1;
+  double sim = 2;
+  double rtf = 3;
+  string notes = 4;
+}
+
+// ModelRecord is one model or voice family.
+message ModelRecord {
+  string id = 1;
+  string name = 2;
+  // provider_ids are stable health/lifecycle identities (whisper-stt,
+  // kokoro-tts, ...). engine_ids are STT stream-selection identities
+  // (whisper-local, kyutai, sherpa-streaming) and are empty for non-streaming
+  // or non-STT records.
+  repeated string provider_ids = 3;
+  repeated string engine_ids = 4;
+  // capability is "stt" | "tts" | "summarize" | "speaker", matching the
+  // vocabulary used by usage rows.
+  string capability = 5;
+  string runtime = 6;
+  repeated string languages = 7;
+  double size_mb_approx = 8;
+  string params = 9;
+  string license = 10;
+  CommercialUse commercial_use = 11;
+  string license_notes = 12;
+  string source_url = 13;
+  string source_repo = 14;
+  Readiness readiness = 15;
+  repeated string roles = 16;
+  // default_eligible is readiness=available OR allow_default.
+  bool default_eligible = 17;
+  // is_default is true when this record is the resolved default in the current
+  // response scope. ListModels uses the generic capability default; ResolveModel
+  // may instead scope the result to an explicit STT engine.
+  bool is_default = 18;
+  bool allow_default = 19;
+  Hardware hardware = 20;
+  Benchmarks benchmarks = 21;
+  string notes = 22;
+  // engine_defaults lists explicit STT engines for which this model is the
+  // scoped default; empty means no engine-specific default is declared.
+  repeated string engine_defaults = 23;
+  // Runtime and resource artifact identities are registry declarations used
+  // to join owner qualification evidence. These fields expose no filesystem
+  // paths or credentials.
+  string runtime_model_id = 24;
+  string artifact_resource = 25;
+  string artifact_name = 26;
+}
+
+message ListModelsRequest {
+  // capability filters to one capability. Unknown values return
+  // INVALID_ARGUMENT; empty means every capability.
+  string capability = 1;
+  // language filters by primary subtag ("en-US" matches "en"). Records that
+  // declare "mul" or "und" match every language.
+  string language = 2;
+  // commercial_only drops records whose commercial use is not explicitly
+  // allowed.
+  bool commercial_only = 3;
+  // only_ready restricts the result to readiness=available. Default false
+  // lists the whole registry, including planned and watch-only records, so an
+  // operator can see what is coming without it being selectable.
+  bool only_ready = 4;
+  // platform makes is_default host-relative. Empty keeps the unconstrained
+  // view (GPU-required records cannot be the default).
+  Platform platform = 5;
+}
+
+message ListModelsResponse {
+  repeated ModelRecord models = 1;
+}
+
+message ResolveModelRequest {
+  string capability = 1;
+  string language = 2;
+  // commercial fails closed on licence: when true, only records whose
+  // commercial use is explicitly allowed are eligible. When false, all
+  // records are eligible, but ranking still prefers explicit commercial
+  // permission over unknown over disallowed.
+  bool commercial = 3;
+  // platform constrains selection to models the caller's host can run. An
+  // empty platform is the unconstrained view.
+  Platform platform = 4;
+  // engine_id scopes STT resolution to the explicitly selected streaming
+  // engine. Empty retains the generic capability default.
+  string engine_id = 5;
+}
+
+message ResolveModelResponse {
+  ModelRecord model = 1;
+  // explanation names the policy outcome ("selected: readiness=available,
+  // roles=default,fast"). It is for operators, not for parsing.
+  string explanation = 2;
+}

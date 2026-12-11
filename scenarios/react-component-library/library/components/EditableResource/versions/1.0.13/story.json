@@ -1,0 +1,388 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "entries": [
+          {
+            "description": "Priya Raman",
+            "term": "Owner"
+          },
+          {
+            "description": "North",
+            "term": "Region"
+          }
+        ],
+        "record": {
+          "name": "Q3 launch plan"
+        },
+        "title": "Launch plan"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Editable",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "The resource shows its details and an Edit action; nothing is editable until Edit is pressed.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Launch plan",
+          "role": "heading"
+        },
+        {
+          "kind": "role",
+          "name": "Edit",
+          "role": "button"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-editable-resource] [data-rcl-editable-resource-editor]",
+          "value": "0"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Resource with an Edit action",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "defaultEditing": true,
+        "entries": [
+          {
+            "description": "Priya Raman",
+            "term": "Owner"
+          },
+          {
+            "description": "North",
+            "term": "Region"
+          }
+        ],
+        "record": {
+          "name": "Q3 launch plan"
+        },
+        "title": "Launch plan"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Editable",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "While editing, the editor opens with the draft and Cancel and Save actions.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Name",
+          "role": "textbox"
+        },
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        },
+        {
+          "kind": "role",
+          "name": "Cancel",
+          "role": "button"
+        }
+      ],
+      "id": "editing",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Editing",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "entries": [
+          {
+            "description": "Priya Raman",
+            "term": "Owner"
+          },
+          {
+            "description": "North",
+            "term": "Region"
+          }
+        ],
+        "record": {
+          "name": "Q3 launch plan"
+        },
+        "title": "Launch plan"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Editable",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "Pressing Edit opens the editor and disables Edit.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Name",
+          "role": "textbox"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-editable-resource] [data-rcl-editable-resource-editor]",
+          "value": "1"
+        }
+      ],
+      "id": "open-editor",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "name": "Edit",
+            "role": "button"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Edit opens the editor",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "entries": [
+          {
+            "description": "Priya Raman",
+            "term": "Owner"
+          },
+          {
+            "description": "North",
+            "term": "Region"
+          }
+        ],
+        "record": {
+          "name": "Q3 launch plan"
+        },
+        "status": "loading",
+        "title": "Launch plan"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Editable",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "While the resource loads the detail says so and Edit stays available only when it can act.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "status"
+        }
+      ],
+      "id": "loading",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Loading",
+      "role": "boundary",
+      "states": [
+        "loading"
+      ]
+    },
+    {
+      "args": {
+        "entries": [
+          {
+            "description": "Priya Raman",
+            "term": "Owner"
+          },
+          {
+            "description": "North",
+            "term": "Region"
+          }
+        ],
+        "record": {
+          "name": "Q3 launch plan"
+        },
+        "status": "request-error",
+        "title": "Launch plan"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Editable",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A failed load shows the error state instead of the details.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alert"
+        }
+      ],
+      "id": "request-error",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Request error",
+      "role": "boundary",
+      "states": [
+        "error"
+      ]
+    },
+    {
+      "args": {
+        "entries": [
+          {
+            "description": "Priya Raman",
+            "term": "Owner"
+          },
+          {
+            "description": "North",
+            "term": "Region"
+          }
+        ],
+        "permissionMessage": "Ask an administrator for edit access.",
+        "record": {
+          "name": "Q3 launch plan"
+        },
+        "status": "permission-denied",
+        "title": "Launch plan"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Editable",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "Without permission the message is shown and Edit is disabled.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Ask an administrator for edit access."
+        },
+        {
+          "attribute": "disabled",
+          "kind": "attribute",
+          "selector": "[data-rcl-editable-resource] [data-testid='patterns.editable-resource']",
+          "value": ""
+        }
+      ],
+      "id": "permission-denied",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Permission denied",
+      "role": "boundary",
+      "states": [
+        "disabled"
+      ]
+    },
+    {
+      "args": {
+        "conflictFields": [
+          {
+            "id": "name",
+            "label": "Name",
+            "local": "Q3 launch plan",
+            "remote": "Q3 launch plan (revised)"
+          }
+        ],
+        "entries": [
+          {
+            "description": "Priya Raman",
+            "term": "Owner"
+          },
+          {
+            "description": "North",
+            "term": "Region"
+          }
+        ],
+        "record": {
+          "name": "Q3 launch plan"
+        },
+        "title": "Launch plan"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Editable",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "When another version changed, the resource hands over to the conflict flow.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Remote version for Name",
+          "role": "button"
+        }
+      ],
+      "id": "conflict",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Conflicting changes",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "description": "The review covers https://example.test/records/0123456789abcdef0123456789abcdef0123456789abcdef",
+        "entries": [
+          {
+            "description": "Amended https://example.test/records/0123456789abcdef0123456789abcdef0123456789abcdef",
+            "term": "Agreement reference"
+          }
+        ],
+        "record": {
+          "name": "Q3 launch plan"
+        },
+        "title": "Quarterly regional operations review for the delegated administrator agreement https://example.test/records/0123456789abcdef0123456789abcdef0123456789abcdef"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Editable",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "Long titles and values wrap inside the resource instead of spilling out.",
+      "expect": [
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-editable-resource]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long title and an unbroken token",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "EditableResource"
+}

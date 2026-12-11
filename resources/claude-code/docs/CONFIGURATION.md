@@ -203,7 +203,7 @@ The resource includes MCP configuration templates:
   "mcpServers": {
     "project": {
       "command": "node",
-      "args": ["./scripts/mcp-server.js"],
+      "args": ["./project-mcp-server.js"],
       "env": {
         "PROJECT_ROOT": "."
       }
@@ -233,8 +233,8 @@ The resource includes MCP configuration templates:
 # Monitor memory usage
 top -p $(pgrep -f claude)
 
-# Clear session history periodically
-claude doctor  # Includes cache cleanup
+# Check installation health
+claude doctor
 ```
 
 ### Network Optimization

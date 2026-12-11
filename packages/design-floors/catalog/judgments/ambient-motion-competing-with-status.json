@@ -1,0 +1,7 @@
+{
+  "id": "ambient-motion-competing-with-status",
+  "kind": "judgment",
+  "source": "map/02-rcl-validation-workbench.md#4.5",
+  "rationale": "Decorative background movement can compete with live operational status; a rendered fixture cannot determine whether it distracts from the product's work.",
+  "skill": "ux"
+}

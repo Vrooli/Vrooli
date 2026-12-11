@@ -1,0 +1,946 @@
+{
+  "code_roles": {
+    "policy.inventory-reservation": {
+      "handler_id": "inventory-reservation-policy/v1",
+      "max_output_bytes": 4096,
+      "max_source_bytes": 4096,
+      "schema_contract": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "reorder",
+              "hold"
+            ],
+            "type": "string"
+          },
+          "net": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "action",
+          "net"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "roles": {
+    "author.generator": {
+      "candidates": [
+        {
+          "provider": "openrouter",
+          "reason": "A generator is a program: it must stay internally consistent across a few hundred lines. code.default is the provider's exposed code-authoring role, so the concrete model stays a policy decision rather than a slug in a runtime surface.",
+          "resource_role": "code.default"
+        },
+        {
+          "provider": "orcarouter",
+          "reason": "Hosted OrcaRouter code-authoring fallback.",
+          "resource_role": "code.default"
+        },
+        {
+          "provider": "lpbs",
+          "reason": "Vrooli credits route through the funded LPBS door when the caller selects that source.",
+          "resource_role": "code.default"
+        },
+        {
+          "provider": "ollama",
+          "reason": "Local fallback for a host with no hosted credential. Every authored generator is validated before storage \u2014 determinism, declared parameters, no active content, composition at both small and large sizes \u2014 so a weaker candidate costs a rejection rather than a bad artifact.",
+          "resource_role": "code.local"
+        }
+      ],
+      "description": "Long-form code authoring: a parameterized generator program returned as source, validated by the caller before it is ever run. Hosted-first, because the local candidate is sized for short answers and a generator is neither short nor schema-constrained.",
+      "sampling": {
+        "overridable": true,
+        "temperature": 0.2
+      },
+      "timeout_ms": 300000
+    },
+    "browser.decide": {
+      "candidates": [
+        {
+          "provider": "ollaya",
+          "reason": "Local fast decision route.",
+          "resource_role": "decide.local"
+        },
+        {
+          "provider": "ollaya",
+          "reason": "Hosted TypeSafe decision route when provisioned.",
+          "resource_role": "decide.jev.edenai"
+        },
+        {
+          "provider": "ollaya",
+          "reason": "Hosted TypeSafe decision route when provisioned.",
+          "resource_role": "decide.jev.typesafe"
+        },
+        {
+          "provider": "ollaya",
+          "reason": "Hosted decision route when provisioned.",
+          "resource_role": "decide.clef.cloudflare"
+        },
+        {
+          "provider": "ai-gateway",
+          "reason": "Enum-constrained Gateway fallback for choice-only candidate ranking.",
+          "resource_role": "classify.fast"
+        }
+      ],
+      "description": "Bounded ranking of browser action candidates using the existing fast decision model route.",
+      "kind": "decision",
+      "timeout_ms": 30000
+    },
+    "browser.extract": {
+      "candidates": [
+        {
+          "provider": "ollama",
+          "reason": "Local structured extraction keeps page content on the device; ollama has no extract.structured role, so the local generation role carries the schema.",
+          "resource_role": "chat.default"
+        },
+        {
+          "provider": "openrouter",
+          "reason": "Hosted extraction fallback under selected source and consent.",
+          "resource_role": "extract.structured"
+        },
+        {
+          "provider": "orcarouter",
+          "reason": "Hosted extraction fallback under Gateway policy.",
+          "resource_role": "extract.structured"
+        },
+        {
+          "provider": "lpbs",
+          "reason": "LPBS metered extraction; LPBS owns reserve and settlement.",
+          "resource_role": "extract.structured"
+        }
+      ],
+      "description": "Schema-constrained extraction from supplied browser page content; page text is untrusted input and never becomes provider credentials or browser state.",
+      "sampling": {
+        "overridable": false,
+        "temperature": 0
+      },
+      "timeout_ms": 120000
+    },
+    "browser.locate": {
+      "candidates": [
+        {
+          "provider": "ollama",
+          "reason": "Local-first grounding keeps captured browser frames on the device.",
+          "resource_role": "vision.default"
+        },
+        {
+          "provider": "openrouter",
+          "reason": "Hosted multimodal fallback under the caller-selected source and consent.",
+          "resource_role": "vision.default"
+        },
+        {
+          "provider": "orcarouter",
+          "reason": "Hosted grounding fallback under Gateway policy.",
+          "resource_role": "vision.default"
+        },
+        {
+          "provider": "lpbs",
+          "reason": "Subscription-backed metered grounding; LPBS owns reserve and settlement.",
+          "resource_role": "vision.default"
+        }
+      ],
+      "description": "Visual grounding for browser interactions. Accepts a captured browser frame and returns a bounded canonical target; Gateway owns provider selection and credential isolation.",
+      "sampling": {
+        "overridable": false,
+        "temperature": 0
+      },
+      "timeout_ms": 90000
+    },
+    "browser.plan": {
+      "candidates": [
+        {
+          "provider": "ollama",
+          "reason": "Use existing local generation with Gateway schema validation.",
+          "resource_role": "chat.default"
+        },
+        {
+          "provider": "openrouter",
+          "reason": "Hosted structured planning fallback under selected source.",
+          "resource_role": "extract.structured"
+        },
+        {
+          "provider": "orcarouter",
+          "reason": "Hosted structured planning fallback under Gateway policy.",
+          "resource_role": "extract.structured"
+        },
+        {
+          "provider": "lpbs",
+          "reason": "LPBS metered structured planning; LPBS owns reserve and settlement.",
+          "resource_role": "extract.structured"
+        }
+      ],
+      "description": "Produces a bounded browser action plan against the caller-declared world model and schema; Gateway validates the returned structure.",
+      "sampling": {
+        "overridable": false,
+        "temperature": 0
+      },
+      "timeout_ms": 90000
+    },
+    "chat.quality": {
+      "candidates": [
+        {
+          "provider": "ollama",
+          "reason": "Use the on-demand local quality role while keeping prompts on this host.",
+          "resource_role": "chat.quality"
+        }
+      ],
+      "description": "Opt-in local generation for longer prose and synthesis using Ollama's quality tier.",
+      "sampling": {
+        "overridable": true,
+        "temperature": 0.7
+      },
+      "timeout_ms": 240000
+    },
+    "chat.uncensored": {
+      "candidates": [
+        {
+          "provider": "ollama",
+          "reason": "Local-only by design: unrestricted generation stays on the host and is reachable only through explicit role selection.",
+          "resource_role": "chat.uncensored"
+        }
+      ],
+      "description": "Explicit-only unrestricted local chat backed by an abliterated model. Callers must name this role deliberately; it is never a default or fallback target, and it has no hosted candidate.",
+      "sampling": {
+        "overridable": true,
+        "temperature": 0.7
+      },
+      "timeout_ms": 240000
+    },
+    "classify.fast": {
+      "candidates": [
+        {
+          "provider": "ollama",
+          "reason": "Small local classification role; the enum grammar carries most of the constraint.",
+          "resource_role": "classify.routing"
+        },
+        {
+          "provider": "openrouter",
+          "reason": "Hosted classification fallback when the local resource is unavailable.",
+          "resource_role": "classify.routing"
+        },
+        {
+          "provider": "orcarouter",
+          "reason": "Hosted OrcaRouter classification fallback when the local resource is unavailable and OpenRouter is not preferred.",
+          "resource_role": "classify.routing"
+        },
+        {
+          "provider": "lpbs",
+          "reason": "Subscription-backed metered fallback when local and operator BYOK routes are unavailable.",
+          "resource_role": "classify.fast"
+        }
+      ],
+      "description": "Low-cost enum classification with a grammar-friendly local first candidate.",
+      "sampling": {
+        "overridable": false,
+        "temperature": 0
+      },
+      "timeout_ms": 45000
+    },
+    "code.longcontext": {
+      "candidates": [
+        {
+          "provider": "subq",
+          "reason": "SubQ Savant currently leads on ultra-long-context repository and agent-history work, but it is a preview model and is never selected by default. The resource policy owns the concrete model and its terms gate.",
+          "resource_role": "code.longcontext"
+        }
+      ],
+      "description": "Explicit-only long-context coding and analysis on SubQ Savant's 4M-token window. Callers must name this role deliberately; it is never a default or fallback target.",
+      "sampling": {
+        "overridable": false,
+        "temperature": 1
+      },
+      "timeout_ms": 300000
+    },
+    "decide.accurate": {
+      "candidates": [
+        {
+          "provider": "ollaya",
+          "reason": "Winnow-E4B is the most accurate open decision model; skipped until it is pulled (8 GB, ~9 GB VRAM for GPU).",
+          "resource_role": "decide.local.accurate"
+        },
+        {
+          "provider": "ollaya",
+          "reason": "Hosted TypeSafe Jev through Eden AI.",
+          "resource_role": "decide.jev.edenai"
+        },
+        {
+          "provider": "ollaya",
+          "reason": "Hosted TypeSafe Jev direct.",
+          "resource_role": "decide.jev.typesafe"
+        },
+        {
+          "provider": "ollaya",
+          "reason": "Hosted Cloudflare Clef-flash.",
+          "resource_role": "decide.clef.cloudflare"
+        },
+        {
+          "provider": "ollaya",
+          "reason": "Local Laya keeps decisions available when no accurate candidate can serve.",
+          "resource_role": "decide.local"
+        },
+        {
+          "provider": "ai-gateway",
+          "reason": "Last resort for choice-only questions through the enum-constrained LLM path.",
+          "resource_role": "classify.fast"
+        }
+      ],
+      "description": "Decisions that favour accuracy over latency: local Winnow-E4B when pulled, then hosted Jev and Clef, then local Laya, then the classify.fast enum path for choice-only question sets.",
+      "kind": "decision",
+      "timeout_ms": 120000
+    },
+    "decide.candidates": {
+      "candidates": [
+        {
+          "provider": "ollaya",
+          "reason": "Laya router, the current decide.fast model: the baseline every candidate is measured against.",
+          "resource_role": "decide.local"
+        },
+        {
+          "provider": "ollaya",
+          "reason": "Winnow-E4B, the current decide.accurate model: the accuracy baseline.",
+          "resource_role": "decide.local.accurate"
+        },
+        {
+          "provider": "ollaya",
+          "reason": "Laya fine-tuned on the typed-decisions workflows (421M, 1024-token context).",
+          "resource_role": "decide.local.typed"
+        },
+        {
+          "provider": "ollaya",
+          "reason": "Coba 400M, Ollaya's own Laya-network model distilled from pplx-decider.",
+          "resource_role": "decide.local.coba-400m"
+        },
+        {
+          "provider": "ollaya",
+          "reason": "Coba 1B, the most accurate Coba size.",
+          "resource_role": "decide.local.coba-1b"
+        },
+        {
+          "provider": "ollaya",
+          "reason": "Largha 150M, the smallest multilingual decision encoder under evaluation.",
+          "resource_role": "decide.local.largha"
+        },
+        {
+          "provider": "ollaya",
+          "reason": "Decima-base-clean, a late-interaction scorer trained without non-commercial data.",
+          "resource_role": "decide.local.decima-clean"
+        },
+        {
+          "provider": "ollaya",
+          "reason": "Decima-agent, tuned for coding-agent decisions with an 8192-token state; rights unknown until the operator decides.",
+          "resource_role": "decide.local.decima-agent"
+        },
+        {
+          "provider": "ollaya",
+          "reason": "Decima-small, the fastest CPU model under evaluation; rights unknown until the operator decides.",
+          "resource_role": "decide.local.decima-small"
+        },
+        {
+          "provider": "ollaya",
+          "reason": "ModernBERT-large zero-shot NLI baseline; rights unknown until the operator decides.",
+          "resource_role": "decide.local.nli-modernbert"
+        },
+        {
+          "provider": "ollaya",
+          "reason": "DeBERTa-v3-large zero-shot NLI baseline; rights unknown until the operator decides.",
+          "resource_role": "decide.local.nli-deberta"
+        },
+        {
+          "provider": "ollaya",
+          "reason": "Perplexity pplx-decider-flash (Qwen3.5-4B), the strongest open decider under evaluation; GPU only.",
+          "resource_role": "decide.local.pplx"
+        },
+        {
+          "provider": "ollaya",
+          "reason": "Kev 4B (LoRA plus pointer head on Qwen3.5-4B-Base); GPU only.",
+          "resource_role": "decide.local.kev"
+        },
+        {
+          "provider": "ollaya",
+          "reason": "Credence v1 E4B calibrated (Winnow refinement with validation-fitted temperature); GPU only, rights unknown until the operator decides.",
+          "resource_role": "decide.local.credence"
+        },
+        {
+          "provider": "ai-gateway",
+          "reason": "The enum-constrained LLM path, as a no-probability baseline for choice questions.",
+          "resource_role": "classify.fast"
+        }
+      ],
+      "description": "Bake-off role: every local decision model under evaluation, reachable only by pinning one with pin_resource_role. A pinned request is answered by exactly that candidate or refused with its typed reason, never by another; locality, privacy and rights rules still apply. Production callers use decide.fast or decide.accurate, never this role.",
+      "kind": "decision",
+      "timeout_ms": 120000
+    },
+    "decide.fast": {
+      "candidates": [
+        {
+          "provider": "ollaya",
+          "reason": "Local Laya answers in milliseconds on the GPU and keeps the state on the host.",
+          "resource_role": "decide.local"
+        },
+        {
+          "provider": "ollaya",
+          "reason": "Hosted TypeSafe Jev through Eden AI; skipped until vrooli/edenai is provisioned.",
+          "resource_role": "decide.jev.edenai"
+        },
+        {
+          "provider": "ollaya",
+          "reason": "Hosted TypeSafe Jev direct; skipped until vrooli/typesafe is provisioned.",
+          "resource_role": "decide.jev.typesafe"
+        },
+        {
+          "provider": "ollaya",
+          "reason": "Hosted Cloudflare Clef-flash; skipped until vrooli/cloudflare-workers-ai is provisioned.",
+          "resource_role": "decide.clef.cloudflare"
+        },
+        {
+          "provider": "ai-gateway",
+          "reason": "Last resort for choice-only questions: the enum-constrained LLM path, which returns labels without calibrated probabilities.",
+          "resource_role": "classify.fast"
+        }
+      ],
+      "description": "Typed choice/score/noul decisions from non-generative decision models: local Laya first, hosted Jev and Clef when their credentials are provisioned, and the classify.fast enum path for choice-only question sets.",
+      "kind": "decision",
+      "timeout_ms": 30000
+    },
+    "decide.memory-observation": {
+      "candidates": [
+        {
+          "provider": "ollaya",
+          "reason": "Local Winnow-E4B is the accuracy-first decision model for distinguishing narrow failures, missing capabilities, and later corrections.",
+          "resource_role": "decide.local.accurate"
+        },
+        {
+          "provider": "ai-gateway",
+          "reason": "The local-only enum walk follows the category definitions when the accurate decision model cannot serve.",
+          "resource_role": "classify.fast"
+        }
+      ],
+      "description": "Classifies durable journal observations using category definitions and evidence. Uses Winnow-E4B when admitted, with the enum-constrained classification route as the precision-preserving fallback.",
+      "kind": "decision",
+      "timeout_ms": 120000
+    },
+    "decide.short": {
+      "candidates": [
+        {
+          "provider": "ollaya",
+          "reason": "Measured bake-off 2026-11-20 on operator-mood gold: best of the cleared-rights models up to 1.9 GiB on all three mood labels at the same warm latency as Laya (about 0.24 s for three questions). Clears no gate by itself.",
+          "resource_role": "decide.local.coba-400m"
+        },
+        {
+          "provider": "ollaya",
+          "reason": "Local Laya answers when Coba 400M cannot be admitted; measured below it on every mood label.",
+          "resource_role": "decide.local"
+        }
+      ],
+      "description": "Decisions about short states (a message or a few lines, about 250 characters of evidence): the 512-token Coba models. Not for long digests: a state past the model's context returns context_overflow. Declared per label by callers that know their state is short, so the general tiers keep their order.",
+      "kind": "decision",
+      "timeout_ms": 30000
+    },
+    "decide.short.accurate": {
+      "candidates": [
+        {
+          "provider": "ollaya",
+          "reason": "Measured bake-off 2026-11-20: the only measured cleared-rights model larger than Coba 400M (3.5 GiB, about 6 s warm for three questions); its gain over the 400M is within a few gold rows.",
+          "resource_role": "decide.local.coba-1b"
+        },
+        {
+          "provider": "ollaya",
+          "reason": "Local Laya keeps escalation available when Coba 1B cannot be admitted.",
+          "resource_role": "decide.local"
+        }
+      ],
+      "description": "Escalation for decide.short: a different, larger model re-asks the answers the first tier was unsure of. Same short-state limit.",
+      "kind": "decision",
+      "timeout_ms": 120000
+    },
+    "detect.pii.default": {
+      "candidates": [
+        {
+          "provider": "pii-detector",
+          "reason": "The pii-detector resource owns the tiered PII model policy (pii.small default -> pii.default -> pii.large) and always runs the deterministic regex/checksum pass.",
+          "resource_role": "pii.small"
+        }
+      ],
+      "description": "Detect personally-identifiable information in text and return typed spans. Served by the local pii-detector resource (deterministic regex/checksum pass merged with an NER model). Local-only: PII scanning must not leave the host.",
+      "sampling": {
+        "overridable": false,
+        "temperature": 0
+      },
+      "timeout_ms": 45000
+    },
+    "device-control.plan": {
+      "candidates": [
+        {
+          "provider": "ollama",
+          "reason": "Use Ollama's existing local generation role with gateway schema validation; the dedicated resource extraction role is not yet available.",
+          "resource_role": "chat.default"
+        },
+        {
+          "provider": "openrouter",
+          "reason": "Hosted structured-output fallback when the local planning resource is unavailable.",
+          "resource_role": "extract.structured"
+        },
+        {
+          "provider": "orcarouter",
+          "reason": "Hosted OrcaRouter structured planning fallback.",
+          "resource_role": "extract.structured"
+        },
+        {
+          "provider": "lpbs",
+          "reason": "Subscription-backed structured planning fallback when local and operator BYOK routes are unavailable.",
+          "resource_role": "extract.structured"
+        }
+      ],
+      "description": "Bounded device-control planning over a typed capability and state world model; returns one declared step or a goal-complete verdict.",
+      "sampling": {
+        "overridable": false,
+        "temperature": 0
+      },
+      "timeout_ms": 90000
+    },
+    "device-control.visual-plan": {
+      "candidates": [
+        {
+          "provider": "ollama",
+          "reason": "Local visual planning for confidential device frames; remote use requires an explicitly authorized profile.",
+          "resource_role": "vision.default"
+        },
+        {
+          "provider": "openrouter",
+          "reason": "BYOK visual planning when the authenticated caller explicitly authorizes remote screen data.",
+          "resource_role": "vision.default"
+        },
+        {
+          "provider": "orcarouter",
+          "reason": "OrcaRouter visual planning when the authenticated caller explicitly authorizes remote screen data.",
+          "resource_role": "vision.default"
+        },
+        {
+          "provider": "lpbs",
+          "reason": "Subscription-backed visual planning when the authenticated caller explicitly authorizes remote screen data.",
+          "resource_role": "vision.default"
+        }
+      ],
+      "description": "Multimodal device-control planning over a bounded world model and one owner-captured screenshot. Local-only callers keep personal screen data on the host; remote candidates require an explicitly authorized privacy and billing route.",
+      "sampling": {
+        "overridable": false,
+        "temperature": 0
+      },
+      "timeout_ms": 90000
+    },
+    "device.geometry.byok": {
+      "candidates": [
+        {
+          "provider": "openrouter",
+          "reason": "The caller explicitly selected its owner-managed OpenRouter credential.",
+          "resource_role": "extract.structured"
+        }
+      ],
+      "description": "Explicit BYOK-only provider route for Device Studio geometry construction; no candidate fallback.",
+      "sampling": {
+        "overridable": false,
+        "temperature": 0
+      },
+      "timeout_ms": 120000
+    },
+    "device.geometry.vrooli_credits": {
+      "candidates": [
+        {
+          "provider": "lpbs",
+          "reason": "The caller explicitly selected LPBS metered inference and credit accounting.",
+          "resource_role": "extract.structured"
+        }
+      ],
+      "description": "Explicit Vrooli-credits-only provider route for Device Studio geometry construction; no candidate fallback.",
+      "sampling": {
+        "overridable": false,
+        "temperature": 0
+      },
+      "timeout_ms": 120000
+    },
+    "embedding.default": {
+      "candidates": [
+        {
+          "provider": "ollama",
+          "reason": "The resource owns the embedding model and its declared vector dimension.",
+          "resource_role": "embedding.default"
+        }
+      ],
+      "description": "Deterministic text embeddings resolved through the local embedding model role.",
+      "embedding": {
+        "max_batch_bytes": 1048576,
+        "max_batch_inputs": 64,
+        "normalization": "l2"
+      },
+      "sampling": {
+        "overridable": false,
+        "temperature": 0
+      },
+      "timeout_ms": 120000
+    },
+    "extract.structured": {
+      "candidates": [
+        {
+          "provider": "ollama",
+          "reason": "Mid-size local generation role; the gateway validates every returned value locally.",
+          "resource_role": "chat.default"
+        },
+        {
+          "provider": "openrouter",
+          "reason": "Hosted structured-output fallback for schemas the local resource cannot reliably produce.",
+          "resource_role": "extract.structured"
+        },
+        {
+          "provider": "orcarouter",
+          "reason": "Hosted OrcaRouter structured-output fallback.",
+          "resource_role": "extract.structured"
+        },
+        {
+          "provider": "lpbs",
+          "reason": "Subscription-backed metered structured-output fallback.",
+          "resource_role": "extract.structured"
+        }
+      ],
+      "description": "Schema-constrained extraction. The incumbent remains active while the compact local lane is qualified on real caller schemas.",
+      "qualification_candidates": [
+        {
+          "candidate": {
+            "provider": "ollama",
+            "reason": "LM4 compact extraction candidate; not dispatched until a real-caller comparison qualifies it.",
+            "resource_role": "chat.small"
+          },
+          "status": "pending"
+        }
+      ],
+      "sampling": {
+        "overridable": false,
+        "temperature": 0
+      },
+      "timeout_ms": 120000
+    },
+    "judge.default": {
+      "candidates": [
+        {
+          "provider": "ollama",
+          "reason": "Local judge keeps rubric decisions available without a network dependency.",
+          "resource_role": "classify.routing"
+        },
+        {
+          "provider": "openrouter",
+          "reason": "Hosted structured-output fallback when the local judge is unavailable.",
+          "resource_role": "extract.structured"
+        },
+        {
+          "provider": "orcarouter",
+          "reason": "Hosted OrcaRouter structured-output judge fallback.",
+          "resource_role": "extract.structured"
+        },
+        {
+          "provider": "lpbs",
+          "reason": "Subscription-backed metered judge fallback.",
+          "resource_role": "judge.default"
+        }
+      ],
+      "description": "Deterministic rubric evaluation with a local-first candidate and hosted fallback.",
+      "sampling": {
+        "overridable": false,
+        "temperature": 0
+      },
+      "timeout_ms": 120000
+    },
+    "locate.visual": {
+      "candidates": [
+        {
+          "provider": "ollama",
+          "reason": "Local-first grounding keeps captured frames on the device and uses the measured vision model ladder.",
+          "resource_role": "vision.default"
+        },
+        {
+          "provider": "openrouter",
+          "reason": "Hosted multimodal grounding fallback for hosts without an available local vision rung.",
+          "resource_role": "vision.default"
+        },
+        {
+          "provider": "orcarouter",
+          "reason": "Hosted OrcaRouter visual grounding fallback.",
+          "resource_role": "vision.default"
+        },
+        {
+          "provider": "lpbs",
+          "reason": "Subscription-backed metered visual grounding fallback.",
+          "resource_role": "vision.default"
+        }
+      ],
+      "description": "Visual grounding that returns canonical target bounds and confidence without exposing provider coordinates.",
+      "sampling": {
+        "overridable": false,
+        "temperature": 0
+      },
+      "timeout_ms": 90000
+    },
+    "research.unrestricted": {
+      "candidates": [
+        {
+          "provider": "abliteration",
+          "reason": "Abliteration.ai is an explicit research/red-team provider, never a fleet default. Selecting this role is the authorization signal; the credential still gates the call.",
+          "resource_role": "research.unrestricted.default"
+        }
+      ],
+      "description": "Explicit-only hosted unrestricted research chat. Callers must name this role deliberately; it is never a default or fallback target.",
+      "sampling": {
+        "overridable": true,
+        "temperature": 0.7
+      },
+      "timeout_ms": 240000
+    },
+    "research.unrestricted.flash": {
+      "candidates": [
+        {
+          "provider": "abliteration",
+          "reason": "Explicit research/red-team route. Never selected unless the caller names this role.",
+          "resource_role": "research.unrestricted.flash"
+        }
+      ],
+      "description": "Explicit-only hosted unrestricted research chat with image input and 1M context, served by abliterated-model-large-flash.",
+      "sampling": {
+        "overridable": true,
+        "temperature": 0.7
+      },
+      "timeout_ms": 240000
+    },
+    "research.unrestricted.large": {
+      "candidates": [
+        {
+          "provider": "abliteration",
+          "reason": "Explicit research/red-team route. Never selected unless the caller names this role.",
+          "resource_role": "research.unrestricted.large"
+        }
+      ],
+      "description": "Explicit-only hosted unrestricted research chat for harder cyber and reasoning work, served by abliterated-model-large-v2. Text only.",
+      "sampling": {
+        "overridable": true,
+        "temperature": 0.7
+      },
+      "timeout_ms": 240000
+    },
+    "summarize.audio_tools": {
+      "candidates": [
+        {
+          "provider": "ollama",
+          "reason": "Audio Tools owns this compact summary role; generic summarize.faithful remains governed by summarize.default.",
+          "resource_role": "summarize.audio_tools"
+        }
+      ],
+      "description": "Compact local summaries for Audio Tools speech output. This application-scoped role uses Qwen3 1.7B; callers should preserve important facts and use a separately selected quality route for fact-dense content.",
+      "sampling": {
+        "overridable": false,
+        "temperature": 0
+      },
+      "timeout_ms": 120000
+    },
+    "summarize.audio_tools.quality": {
+      "candidates": [
+        {
+          "provider": "ollama",
+          "reason": "Audio Tools quality alternative. The compact 1.7B default retained 14/22 facts on one 300-word report; preserve this option for fact-dense input.",
+          "resource_role": "summarize.audio_tools.quality"
+        }
+      ],
+      "description": "Fact-dense local summary alternative for Audio Tools using Qwen3.5 4B. Evidence is limited to one 300-word report; it is not broad qualification.",
+      "sampling": {
+        "overridable": false,
+        "temperature": 0
+      },
+      "timeout_ms": 120000
+    },
+    "summarize.faithful": {
+      "candidates": [
+        {
+          "provider": "ollama",
+          "reason": "Resource-owned summarization policy; concrete model and fallback remain governed by resource policy.",
+          "resource_role": "summarize.default"
+        }
+      ],
+      "description": "Compress source into a short summary while preserving its supported facts, numbers, dates, and attribution. The role routes to the resource-owned summary policy; callers remain responsible for validating task-specific fidelity.",
+      "qualification_candidates": [
+        {
+          "candidate": {
+            "provider": "ollama",
+            "reason": "LM4 compact faithful-summary candidate; not dispatched until a real caller validates factual fidelity.",
+            "resource_role": "chat.small"
+          },
+          "status": "pending"
+        }
+      ],
+      "sampling": {
+        "overridable": false,
+        "temperature": 0
+      },
+      "timeout_ms": 120000
+    },
+    "ux.visual-critique": {
+      "candidates": [
+        {
+          "provider": "ollama",
+          "reason": "Keep UX screenshots on the local, resource-governed vision model; preserve the caller's finding schema.",
+          "resource_role": "vision.default"
+        }
+      ],
+      "description": "Inspect a served user interface screenshot and return only visible UX findings using the caller's declared schema.",
+      "sampling": {
+        "overridable": false,
+        "temperature": 0
+      },
+      "timeout_ms": 300000
+    },
+    "ux.visual-critique.gemma4-probe": {
+      "candidates": [
+        {
+          "provider": "ollama",
+          "reason": "Experiment-only local vision comparison route; the production ux.visual-critique role remains bound to vision.default.",
+          "resource_role": "image.quality.judge"
+        }
+      ],
+      "description": "Local-only candidate comparison route for the EX15 visual critic experiment. This does not qualify gemma4:12b or change the production visual critic route.",
+      "sampling": {
+        "overridable": false,
+        "temperature": 0
+      },
+      "timeout_ms": 300000
+    },
+    "write.default": {
+      "candidates": [
+        {
+          "provider": "ollama",
+          "reason": "Local prose keeps drafts on the host and is the BYOK path a self-hoster gets with no credential.",
+          "resource_role": "write.default"
+        },
+        {
+          "provider": "openrouter",
+          "reason": "Hosted fallback where prose quality is the binding constraint; the model stays a resource policy decision.",
+          "resource_role": "write.default"
+        },
+        {
+          "provider": "orcarouter",
+          "reason": "Hosted OrcaRouter prose fallback.",
+          "resource_role": "write.default"
+        },
+        {
+          "provider": "lpbs",
+          "reason": "Subscription-backed metered fallback when local and operator BYOK routes are unavailable.",
+          "resource_role": "write.default"
+        }
+      ],
+      "description": "Natural-prose generation: marketing copy, blog and technical writing, and creative drafts. Local-first, because BYOK local writing is the intended edge; a caller who needs frontier prose quality sets profile REMOTE_ONLY rather than the catalog reordering for everyone.",
+      "sampling": {
+        "overridable": true,
+        "temperature": 0.9
+      },
+      "timeout_ms": 240000
+    },
+    "write.diverse": {
+      "candidates": [
+        {
+          "provider": "openrouter",
+          "reason": "A k-candidate response is neither short nor cheap, and diversity gain scales with model capability; this is the rung the technique is designed for.",
+          "resource_role": "write.diverse"
+        },
+        {
+          "provider": "orcarouter",
+          "reason": "Hosted OrcaRouter diversity fallback at a different gateway.",
+          "resource_role": "write.default"
+        },
+        {
+          "provider": "prose",
+          "reason": "Hosted Prose fallback after the diversity-tuned rung; Prose supports one choice per request, so the candidate set is enumerated inside the instruction.",
+          "resource_role": "write.diverse"
+        },
+        {
+          "provider": "lpbs",
+          "reason": "Subscription-backed metered fallback, ordered ahead of the local rung because capability matters more than locality for this role specifically.",
+          "resource_role": "write.diverse"
+        },
+        {
+          "provider": "ollama",
+          "reason": "Local last resort so a host with no credential still gets candidates rather than a failure. Expect measurably lower diversity here; the role's own description says so.",
+          "resource_role": "write.default"
+        }
+      ],
+      "description": "Diversity-controlled prose generation: one request returns k candidate drafts with verbalized hints. Hosted-first, inverting write.default, because diversity gains are emergent with model capability \u2014 a small local rung would underperform on the technique this role exists to serve. Candidate count is carried by instruction; the schema subset cannot enforce it.",
+      "sampling": {
+        "overridable": true,
+        "temperature": 1
+      },
+      "timeout_ms": 300000
+    },
+    "write.git_control_tower_release": {
+      "candidates": [
+        {
+          "provider": "ollama",
+          "reason": "Use the local writing model for a confidential release packet; the longer CPU deadline belongs to release generation.",
+          "resource_role": "write.default"
+        }
+      ],
+      "description": "Draft grounded Git Control Tower release text and organize large branch comparisons on a local writing model, allowing bounded CPU prefill and structured decoding.",
+      "sampling": {
+        "overridable": false,
+        "temperature": 0.2
+      },
+      "timeout_ms": 600000
+    },
+    "write.human": {
+      "candidates": [
+        {
+          "provider": "prose",
+          "reason": "Prose is the writing model this role exists for; the concrete model stays a resource policy decision.",
+          "resource_role": "write.human"
+        },
+        {
+          "provider": "openrouter",
+          "reason": "General hosted prose fallback when Prose has no credential, no access, or no capacity.",
+          "resource_role": "write.default"
+        },
+        {
+          "provider": "orcarouter",
+          "reason": "Additional hosted prose fallback.",
+          "resource_role": "write.default"
+        },
+        {
+          "provider": "lpbs",
+          "reason": "Subscription-backed metered fallback when local and operator BYOK routes are unavailable.",
+          "resource_role": "write.default"
+        },
+        {
+          "provider": "ollama",
+          "reason": "Local last resort for a host that keeps all reader-facing text on the machine.",
+          "resource_role": "write.default"
+        }
+      ],
+      "description": "Human-voice prose for reader-facing short-form writing: emails, posts, social copy, marketing drafts, and rewrites. Prose is first because it is trained for writing that reads like a person wrote it; the general hosted and local prose rungs remain fallbacks when the provider or key is unavailable. Not for long-form fiction, non-English work, tools, or technical argument where a reasoning model is the binding constraint.",
+      "sampling": {
+        "overridable": true,
+        "temperature": 1
+      },
+      "timeout_ms": 240000
+    },
+    "ux.visual-critique.qwen35-probe": {
+      "candidates": [
+        {
+          "provider": "ollama",
+          "reason": "Experiment-only local qwen3.5:4b visual critic comparison; production ux.visual-critique remains bound to vision.default.",
+          "resource_role": "vision.qwen35.critic-probe"
+        }
+      ],
+      "description": "Local-only candidate comparison route for the EX15 visual critic experiment. This does not qualify qwen3.5:4b or change the production visual critic route.",
+      "sampling": {
+        "overridable": false,
+        "temperature": 0
+      },
+      "timeout_ms": 300000
+    }
+  },
+  "schema_version": 1
+}

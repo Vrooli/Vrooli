@@ -1,0 +1,28 @@
+{
+  "$schema": "../../../.vrooli/schemas/monetization.schema.json",
+  "version": 2,
+  "bundle_key": "business_suite",
+  "app_key": "device-control",
+  "product_shape": "meter_only",
+  "requires_entitlement": false,
+  "features": [],
+  "credit_features": [
+    {
+      "id": "device-control.ai-control",
+      "gateway_roles": [
+        "device-control.plan",
+        "device-control.visual-plan"
+      ]
+    }
+  ],
+  "meters": [
+    {
+      "limit_key": "ai_credits",
+      "class": "A",
+      "enforcement_paths": [
+        "api/internal/flows/inference_routing.go",
+        "api/internal/flows/agent_planner.go"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "$schema": "../../../../../.vrooli/schemas/component-manifest.schema.json",
+  "assetKind": "component",
+  "catalogId": "react-component-library:AsyncPanel",
+  "deprecatedVersions": [
+    "1.0.0",
+    "1.0.1",
+    "1.0.3",
+    "1.0.2"
+  ],
+  "description": "Reusable async panel component implementation for the React component library.",
+  "designStyles": [
+    {
+      "affinity": "native",
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
+    }
+  ],
+  "displayName": "Async Panel",
+  "draft": "",
+  "evictedVersions": [
+    "1.0.6"
+  ],
+  "latest": "1.0.8",
+  "libraryId": "react-component-library:AsyncPanel",
+  "tags": []
+}

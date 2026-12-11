@@ -1,0 +1,255 @@
+{
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "children": "Quarterly budget notes",
+        "defaultOpen": false,
+        "isDirty": false,
+        "protectUnload": false
+      },
+      "composition": {
+        "specimen": {
+          "export": "Guard",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "data-dirty",
+          "kind": "attribute",
+          "selector": "[data-rcl-dirty-guard]",
+          "value": "false"
+        },
+        {
+          "kind": "text",
+          "value": "Quarterly budget notes"
+        },
+        {
+          "kind": "count",
+          "selector": "[role='alertdialog']",
+          "value": "0"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Clean content, no prompt",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "children": "Quarterly budget notes",
+        "defaultOpen": false,
+        "isDirty": true,
+        "protectUnload": false
+      },
+      "composition": {
+        "specimen": {
+          "export": "Guard",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "data-dirty",
+          "kind": "attribute",
+          "selector": "[data-rcl-dirty-guard]",
+          "value": "true"
+        },
+        {
+          "kind": "count",
+          "selector": "[role='alertdialog']",
+          "value": "0"
+        }
+      ],
+      "id": "dirty-closed",
+      "name": "Unsaved changes, prompt not requested",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "Quarterly budget notes",
+        "defaultOpen": true,
+        "isDirty": true,
+        "protectUnload": false
+      },
+      "composition": {
+        "specimen": {
+          "export": "Guard",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "You have unsaved changes",
+          "role": "alertdialog"
+        },
+        {
+          "kind": "text",
+          "value": "Leave now and your recent edits will be lost."
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='forms.dirty-state-guard']",
+          "value": "3"
+        }
+      ],
+      "id": "dirty-open",
+      "name": "Leaving with unsaved changes",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "Quarterly budget notes",
+        "defaultOpen": true,
+        "isDirty": true,
+        "protectUnload": false
+      },
+      "composition": {
+        "specimen": {
+          "export": "SavingGuard",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Saving…"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='forms.dirty-state-guard']:disabled",
+          "value": "3"
+        }
+      ],
+      "id": "saving",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "name": "Save changes",
+            "role": "button"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Save in flight",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "Quarterly budget notes",
+        "continueLabel": "Back to editing",
+        "defaultOpen": true,
+        "description": "The draft has not been published.",
+        "discardLabel": "Delete draft",
+        "isDirty": true,
+        "protectUnload": false,
+        "saveLabel": "Publish draft",
+        "title": "Discard this draft?"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Guard",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Discard this draft?",
+          "role": "alertdialog"
+        },
+        {
+          "kind": "role",
+          "name": "Publish draft",
+          "role": "button"
+        }
+      ],
+      "id": "custom-copy",
+      "name": "Host-supplied wording",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "Quarterly budget notes",
+        "defaultOpen": true,
+        "description": "",
+        "isDirty": true,
+        "protectUnload": false
+      },
+      "composition": {
+        "specimen": {
+          "export": "Guard",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "You have unsaved changes",
+          "role": "alertdialog"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-dirty-guard-copy]",
+          "value": "1"
+        }
+      ],
+      "id": "empty",
+      "name": "Prompt without description",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "children": "Quarterly budget notes",
+        "defaultOpen": true,
+        "description": "If you leave this page now every unsaved edit across all of the sections you changed will be permanently lost and cannot be recovered afterwards.",
+        "isDirty": true,
+        "protectUnload": false,
+        "title": "This draft contains edits to several sections that have not been saved to the shared workspace yet"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Guard",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "This draft contains edits to several sections"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-dirty-guard-dialog]"
+        }
+      ],
+      "geometry": {
+        "width": "320px"
+      },
+      "id": "overflow",
+      "name": "Long prompt copy",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "DirtyStateGuard"
+}

@@ -7,11 +7,111 @@ import (
 	"github.com/google/uuid"
 )
 
-func TestValidatorValidWorkflow(t *testing.T) {
-	v, err := NewValidator()
+func newTestValidator(t *testing.T) *Validator {
+	t.Helper()
+	validator, err := NewValidator()
 	if err != nil {
 		t.Fatalf("failed to init validator: %v", err)
 	}
+	return validator
+}
+
+// workflowDocument and workflowNode keep the production validator's dynamic
+// JSON boundary visible while avoiding another copy of its wrapper shape in
+// every rule example. Cases that exercise missing members keep raw maps.
+func workflowDocument(nodes ...any) map[string]any {
+	if nodes == nil {
+		nodes = []any{}
+	}
+	return map[string]any{"nodes": nodes, "edges": []any{}}
+}
+
+func workflowDocumentWithEdges(edges []any, nodes ...any) map[string]any {
+	return map[string]any{"nodes": nodes, "edges": edges}
+}
+
+func workflowNode(id, kind string, data map[string]any) map[string]any {
+	return map[string]any{"id": id, "type": kind, "data": data}
+}
+
+func workflowNodeAt(id, kind string, data map[string]any, x, y int) map[string]any {
+	node := workflowNode(id, kind, data)
+	node["position"] = map[string]any{"x": x, "y": y}
+	return node
+}
+
+func workflowFields(pairs ...any) map[string]any {
+	if len(pairs)%2 != 0 {
+		panic("workflowFields requires key/value pairs")
+	}
+	fields := make(map[string]any, len(pairs)/2)
+	for i := 0; i < len(pairs); i += 2 {
+		key, ok := pairs[i].(string)
+		if !ok {
+			panic("workflowFields keys must be strings")
+		}
+		fields[key] = pairs[i+1]
+	}
+	return fields
+}
+
+func validateWorkflow(t *testing.T, v *Validator, workflow map[string]any, options Options) *Result {
+	t.Helper()
+	result, err := v.Validate(context.Background(), workflow, options)
+	if err != nil {
+		t.Fatalf("validation returned error: %v", err)
+	}
+	return result
+}
+
+func validateNode(t *testing.T, v *Validator, id, kind string, data map[string]any) *Result {
+	t.Helper()
+	return validateWorkflow(t, v, workflowDocument(workflowNode(id, kind, data)), Options{})
+}
+
+type nodeValidationCase struct {
+	name     string
+	id       string
+	kind     string
+	data     map[string]any
+	valid    bool
+	errors   []string
+	warnings []string
+}
+
+func assertNodeValidationCases(t *testing.T, v *Validator, id, kind string, cases []nodeValidationCase) {
+	t.Helper()
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			caseID, caseKind := tc.id, tc.kind
+			if caseID == "" {
+				caseID = id
+			}
+			if caseKind == "" {
+				caseKind = kind
+			}
+			data := tc.data
+			if data == nil {
+				data = workflowFields()
+			}
+			result := validateNode(t, v, caseID, caseKind, data)
+			if result.Valid != tc.valid {
+				t.Fatalf("valid=%v; want %v; errors=%+v", result.Valid, tc.valid, result.Errors)
+			}
+			for _, code := range tc.errors {
+				assertIssue(t, result.Errors, code)
+			}
+			for _, code := range tc.warnings {
+				if !assertWarning(result.Warnings, code) {
+					t.Errorf("expected warning %s, got %+v", code, result.Warnings)
+				}
+			}
+		})
+	}
+}
+
+func TestValidatorValidWorkflow(t *testing.T) {
+	v := newTestValidator(t)
 
 	workflow := map[string]any{
 		"metadata": map[string]any{
@@ -23,19 +123,13 @@ func TestValidatorValidWorkflow(t *testing.T) {
 				"id":       "navigate",
 				"type":     "navigate",
 				"position": map[string]any{"x": 0, "y": 0},
-				"data": map[string]any{
-					"destinationType": "url",
-					"url":             "https://example.com",
-				},
+				"data":     workflowFields("destinationType", "url", "url", "https://example.com"),
 			},
 			map[string]any{
 				"id":       "wait",
 				"type":     "wait",
 				"position": map[string]any{"x": 200, "y": 0},
-				"data": map[string]any{
-					"waitType":   "duration",
-					"durationMs": 500,
-				},
+				"data":     workflowFields("waitType", "duration", "durationMs", 500),
 			},
 		},
 		"edges": []any{
@@ -47,10 +141,7 @@ func TestValidatorValidWorkflow(t *testing.T) {
 		},
 	}
 
-	res, err := v.Validate(context.Background(), workflow, Options{})
-	if err != nil {
-		t.Fatalf("validation returned error: %v", err)
-	}
+	res := validateWorkflow(t, v, workflow, Options{})
 	if !res.Valid {
 		t.Fatalf("expected workflow to be valid, got %+v", res.Errors)
 	}
@@ -64,10 +155,7 @@ func TestValidatorStrictModeDoesNotPromoteStylisticWarnings(t *testing.T) {
 	// Strict mode is designed for schema/token-resolution problems only,
 	// not stylistic lint warnings (e.g. missing labels, edge sparsity).
 	// See shouldPromoteWarningInStrictMode() for the allowlist.
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
+	v := newTestValidator(t)
 
 	workflow := map[string]any{
 		"metadata": map[string]any{},
@@ -76,28 +164,19 @@ func TestValidatorStrictModeDoesNotPromoteStylisticWarnings(t *testing.T) {
 				"id":       "wait",
 				"type":     "wait",
 				"position": map[string]any{"x": 0, "y": 0},
-				"data": map[string]any{
-					"waitType":   "duration",
-					"durationMs": 1000,
-				},
+				"data":     workflowFields("waitType", "duration", "durationMs", 1000),
 			},
 			map[string]any{
 				"id":       "second",
 				"type":     "wait",
 				"position": map[string]any{"x": 200, "y": 0},
-				"data": map[string]any{
-					"waitType":   "duration",
-					"durationMs": 500,
-				},
+				"data":     workflowFields("waitType", "duration", "durationMs", 500),
 			},
 		},
 		"edges": []any{},
 	}
 
-	res, err := v.Validate(context.Background(), workflow, Options{Strict: true})
-	if err != nil {
-		t.Fatalf("validation returned error: %v", err)
-	}
+	res := validateWorkflow(t, v, workflow, Options{Strict: true})
 
 	// Workflow should have warnings (missing labels, no edges) but no errors
 	if len(res.Warnings) == 0 {
@@ -106,7 +185,8 @@ func TestValidatorStrictModeDoesNotPromoteStylisticWarnings(t *testing.T) {
 
 	// Strict mode should NOT promote stylistic warnings to errors
 	if !res.Valid {
-		t.Fatalf("expected workflow to be valid even in strict mode (stylistic warnings are not promoted), got errors: %+v", res.Errors)
+		t.Fatalf("expected workflow to be valid even in strict mode (stylistic warnings are not promoted), got errors: %+v",
+			res.Errors)
 	}
 
 	// Verify no WF_STRICT_WARNING was generated
@@ -118,10 +198,7 @@ func TestValidatorStrictModeDoesNotPromoteStylisticWarnings(t *testing.T) {
 }
 
 func TestValidatorDetectsSchemaErrors(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
+	v := newTestValidator(t)
 
 	workflow := map[string]any{
 		"metadata": map[string]any{
@@ -138,10 +215,7 @@ func TestValidatorDetectsSchemaErrors(t *testing.T) {
 		},
 	}
 
-	res, err := v.Validate(context.Background(), workflow, Options{})
-	if err != nil {
-		t.Fatalf("validation returned error: %v", err)
-	}
+	res := validateWorkflow(t, v, workflow, Options{})
 	if res.Valid {
 		t.Fatalf("expected invalid workflow to fail")
 	}
@@ -159,27 +233,11 @@ func TestValidatorDetectsSchemaErrors(t *testing.T) {
 }
 
 func TestValidatorEvaluateRequiresExpression(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
+	v := newTestValidator(t)
 
-	workflow := map[string]any{
-		"nodes": []any{
-			map[string]any{
-				"id":       "eval",
-				"type":     "evaluate",
-				"position": map[string]any{"x": 0, "y": 0},
-				"data":     map[string]any{},
-			},
-		},
-		"edges": []any{},
-	}
+	workflow := workflowDocument(workflowNodeAt("eval", "evaluate", workflowFields(), 0, 0))
 
-	res, err := v.Validate(context.Background(), workflow, Options{})
-	if err != nil {
-		t.Fatalf("validation returned error: %v", err)
-	}
+	res := validateWorkflow(t, v, workflow, Options{})
 	if res.Valid {
 		t.Fatalf("expected evaluate node without expression/script to fail")
 	}
@@ -196,29 +254,11 @@ func TestValidatorEvaluateRequiresExpression(t *testing.T) {
 }
 
 func TestValidatorScreenshotRequiresTarget(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
+	v := newTestValidator(t)
 
-	workflow := map[string]any{
-		"nodes": []any{
-			map[string]any{
-				"id":       "shot",
-				"type":     "screenshot",
-				"position": map[string]any{"x": 0, "y": 0},
-				"data": map[string]any{
-					"fullPage": false,
-				},
-			},
-		},
-		"edges": []any{},
-	}
+	workflow := workflowDocument(workflowNodeAt("shot", "screenshot", workflowFields("fullPage", false), 0, 0))
 
-	res, err := v.Validate(context.Background(), workflow, Options{})
-	if err != nil {
-		t.Fatalf("validation returned error: %v", err)
-	}
+	res := validateWorkflow(t, v, workflow, Options{})
 	if res.Valid {
 		t.Fatalf("expected screenshot without selector/fullPage to fail")
 	}
@@ -235,82 +275,37 @@ func TestValidatorScreenshotRequiresTarget(t *testing.T) {
 }
 
 func TestValidatorAllowsNodesWithoutPosition(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
+	v := newTestValidator(t)
 
-	workflow := map[string]any{
-		"nodes": []any{
-			map[string]any{
-				"id":   "navigate",
-				"type": "navigate",
-				"data": map[string]any{
-					"destinationType": "scenario",
-					"scenario":        "browser-automation-studio",
-					"scenarioPath":    "/",
-				},
-			},
-			map[string]any{
-				"id":   "shot",
-				"type": "screenshot",
-				"data": map[string]any{
-					"fullPage": true,
-				},
-			},
-		},
-		"edges": []any{
-			map[string]any{"id": "edge-1", "source": "navigate", "target": "shot"},
-		},
-	}
+	workflow := workflowDocumentWithEdges(
+		[]any{map[string]any{"id": "edge-1", "source": "navigate", "target": "shot"}},
+		workflowNode("navigate", "navigate", workflowFields(
+			"destinationType", "scenario", "scenario", "browser-automation-studio", "scenarioPath", "/",
+		)),
+		workflowNode("shot", "screenshot", workflowFields("fullPage", true)),
+	)
 
-	res, err := v.Validate(context.Background(), workflow, Options{})
-	if err != nil {
-		t.Fatalf("validation returned error: %v", err)
-	}
+	res := validateWorkflow(t, v, workflow, Options{})
 	if !res.Valid {
 		t.Fatalf("expected workflow without explicit positions to validate; errors: %+v", res.Errors)
 	}
 }
 
 func TestValidatorSubflowWithWorkflowID(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
+	v := newTestValidator(t)
 
 	childID := uuid.New().String()
-	workflow := map[string]any{
-		"nodes": []any{
-			map[string]any{
-				"id":       "call",
-				"type":     "subflow",
-				"position": map[string]any{"x": 0, "y": 0},
-				"data": map[string]any{
-					"label":      "Child flow",
-					"workflowId": childID,
-					"parameters": map[string]any{"foo": "bar"},
-				},
-			},
-			map[string]any{
-				"id":       "done",
-				"type":     "navigate",
-				"position": map[string]any{"x": 100, "y": 0},
-				"data": map[string]any{
-					"label":             "Next",
-					"destinationType":   "url",
-					"url":               "https://example.com",
-					"waitForNavigation": true,
-				},
-			},
-		},
-		"edges": []any{map[string]any{"id": "edge-1", "source": "call", "target": "done"}},
-	}
+	workflow := workflowDocumentWithEdges(
+		[]any{map[string]any{"id": "edge-1", "source": "call", "target": "done"}},
+		workflowNodeAt("call", "subflow", workflowFields(
+			"label", "Child flow", "workflowId", childID, "parameters", map[string]any{"foo": "bar"},
+		), 0, 0),
+		workflowNodeAt("done", "navigate", workflowFields(
+			"label", "Next", "destinationType", "url", "url", "https://example.com", "waitForNavigation", true,
+		), 100, 0),
+	)
 
-	res, err := v.Validate(context.Background(), workflow, Options{})
-	if err != nil {
-		t.Fatalf("validation returned error: %v", err)
-	}
+	res := validateWorkflow(t, v, workflow, Options{})
 	if !res.Valid {
 		t.Fatalf("expected subflow with workflowId to validate; errors: %+v", res.Errors)
 	}
@@ -320,56 +315,34 @@ func TestValidatorSubflowWithWorkflowID(t *testing.T) {
 }
 
 func TestValidatorRejectsWorkflowCallType(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
+	v := newTestValidator(t)
 
-	workflow := map[string]any{
-		"nodes": []any{
-			map[string]any{
-				"id":       "call",
-				"type":     "workflowCall",
-				"position": map[string]any{"x": 0, "y": 0},
-			},
-		},
-		"edges": []any{},
-	}
+	workflow := workflowDocument(map[string]any{
+		"id":       "call",
+		"type":     "workflowCall",
+		"position": map[string]any{"x": 0, "y": 0},
+	})
 
-	res, err := v.Validate(context.Background(), workflow, Options{})
-	if err != nil {
-		t.Fatalf("validation returned error: %v", err)
-	}
+	res := validateWorkflow(t, v, workflow, Options{})
 	if res.Valid {
 		t.Fatalf("expected workflowCall to be rejected by schema; warnings=%+v", res.Warnings)
 	}
 }
 
 func TestValidatorRejectsStoreAsField(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
+	v := newTestValidator(t)
 
 	// Playbook using deprecated "storeAs" instead of "storeResult"
-	workflow := map[string]any{
-		"nodes": []any{
-			map[string]any{
-				"id":   "evaluate-wrong",
-				"type": "evaluate",
-				"data": map[string]any{
-					"expression": "document.title",
-					"storeAs":    "pageTitle", // ❌ Wrong field name
-				},
-			},
+	workflow := workflowDocument(map[string]any{
+		"id":   "evaluate-wrong",
+		"type": "evaluate",
+		"data": map[string]any{
+			"expression": "document.title",
+			"storeAs":    "pageTitle", // ❌ Wrong field name
 		},
-		"edges": []any{},
-	}
+	})
 
-	res, err := v.Validate(context.Background(), workflow, Options{})
-	if err != nil {
-		t.Fatalf("validation returned error: %v", err)
-	}
+	res := validateWorkflow(t, v, workflow, Options{})
 
 	// Should be invalid due to storeAs field
 	if res.Valid {
@@ -391,30 +364,19 @@ func TestValidatorRejectsStoreAsField(t *testing.T) {
 }
 
 func TestValidatorAcceptsStoreResultField(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
+	v := newTestValidator(t)
 
 	// Playbook using correct "storeResult" field
-	workflow := map[string]any{
-		"nodes": []any{
-			map[string]any{
-				"id":   "evaluate-correct",
-				"type": "evaluate",
-				"data": map[string]any{
-					"expression":  "document.title",
-					"storeResult": "pageTitle", // ✅ Correct field name
-				},
-			},
+	workflow := workflowDocument(map[string]any{
+		"id":   "evaluate-correct",
+		"type": "evaluate",
+		"data": map[string]any{
+			"expression":  "document.title",
+			"storeResult": "pageTitle", // ✅ Correct field name
 		},
-		"edges": []any{},
-	}
+	})
 
-	res, err := v.Validate(context.Background(), workflow, Options{})
-	if err != nil {
-		t.Fatalf("validation returned error: %v", err)
-	}
+	res := validateWorkflow(t, v, workflow, Options{})
 
 	if !res.Valid {
 		t.Fatalf("expected workflow with 'storeResult' to be valid, got errors: %+v", res.Errors)
@@ -445,134 +407,22 @@ func assertWarning(warnings []Issue, code string) bool {
 // Node Type Validation Tests
 // ============================================================================
 
-func TestValidatorClickRequiresSelector(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
-
-	workflow := map[string]any{
-		"nodes": []any{
-			map[string]any{
-				"id":       "click-missing",
-				"type":     "click",
-				"position": map[string]any{"x": 0, "y": 0},
-				"data":     map[string]any{"label": "Click something"},
-			},
-		},
-		"edges": []any{},
-	}
-
-	res, err := v.Validate(context.Background(), workflow, Options{})
-	if err != nil {
-		t.Fatalf("validation returned error: %v", err)
-	}
-	if res.Valid {
-		t.Fatalf("expected click without selector to fail")
-	}
-	assertIssue(t, res.Errors, "WF_NODE_FIELD_REQUIRED")
-}
-
-func TestValidatorHoverRequiresSelector(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
-
-	workflow := map[string]any{
-		"nodes": []any{
-			map[string]any{
-				"id":       "hover-missing",
-				"type":     "hover",
-				"position": map[string]any{"x": 0, "y": 0},
-				"data":     map[string]any{},
-			},
-		},
-		"edges": []any{},
-	}
-
-	res, err := v.Validate(context.Background(), workflow, Options{})
-	if err != nil {
-		t.Fatalf("validation returned error: %v", err)
-	}
-	if res.Valid {
-		t.Fatalf("expected hover without selector to fail")
-	}
-	assertIssue(t, res.Errors, "WF_NODE_FIELD_REQUIRED")
-}
-
-func TestValidatorFocusRequiresSelector(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
-
-	workflow := map[string]any{
-		"nodes": []any{
-			map[string]any{
-				"id":       "focus-missing",
-				"type":     "focus",
-				"position": map[string]any{"x": 0, "y": 0},
-				"data":     map[string]any{},
-			},
-		},
-		"edges": []any{},
-	}
-
-	res, err := v.Validate(context.Background(), workflow, Options{})
-	if err != nil {
-		t.Fatalf("validation returned error: %v", err)
-	}
-	if res.Valid {
-		t.Fatalf("expected focus without selector to fail")
-	}
-	assertIssue(t, res.Errors, "WF_NODE_FIELD_REQUIRED")
-}
-
-func TestValidatorBlurRequiresSelector(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
-
-	workflow := map[string]any{
-		"nodes": []any{
-			map[string]any{
-				"id":   "blur-missing",
-				"type": "blur",
-				"data": map[string]any{},
-			},
-		},
-		"edges": []any{},
-	}
-
-	res, err := v.Validate(context.Background(), workflow, Options{})
-	if err != nil {
-		t.Fatalf("validation returned error: %v", err)
-	}
-	if res.Valid {
-		t.Fatalf("expected blur without selector to fail")
-	}
-	assertIssue(t, res.Errors, "WF_NODE_FIELD_REQUIRED")
+func TestValidatorPointerNodesRequireSelector(t *testing.T) {
+	assertNodeValidationCases(t, newTestValidator(t), "", "", []nodeValidationCase{
+		{name: "click", id: "click-missing", kind: "click", errors: []string{"WF_NODE_FIELD_REQUIRED"}},
+		{name: "hover", id: "hover-missing", kind: "hover", errors: []string{"WF_NODE_FIELD_REQUIRED"}},
+		{name: "focus", id: "focus-missing", kind: "focus", errors: []string{"WF_NODE_FIELD_REQUIRED"}},
+		{name: "blur", id: "blur-missing", kind: "blur", errors: []string{"WF_NODE_FIELD_REQUIRED"}},
+	})
 }
 
 func TestValidatorDragDropValidation(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
+	v := newTestValidator(t)
 
-	tests := []struct {
-		name          string
-		data          map[string]any
-		expectValid   bool
-		expectedCodes []string
-	}{
+	tests := []nodeValidationCase{
 		{
-			name:        "missing both source options and target",
-			data:        map[string]any{},
-			expectValid: false,
-			expectedCodes: []string{
+			name: "missing both source options and target",
+			errors: []string{
 				"WF_NODE_FIELD_ONE_OF",
 				"WF_NODE_FIELD_REQUIRED",
 			},
@@ -582,16 +432,14 @@ func TestValidatorDragDropValidation(t *testing.T) {
 			data: map[string]any{
 				"sourceSelector": "#drag-source",
 			},
-			expectValid:   false,
-			expectedCodes: []string{"WF_NODE_FIELD_REQUIRED"},
+			errors: []string{"WF_NODE_FIELD_REQUIRED"},
 		},
 		{
 			name: "has sourceCoordinates but missing target",
 			data: map[string]any{
 				"sourceCoordinates": map[string]any{"x": 100, "y": 100},
 			},
-			expectValid:   false,
-			expectedCodes: []string{"WF_NODE_FIELD_REQUIRED"},
+			errors: []string{"WF_NODE_FIELD_REQUIRED"},
 		},
 		{
 			name: "valid with sourceSelector and targetSelector",
@@ -599,71 +447,26 @@ func TestValidatorDragDropValidation(t *testing.T) {
 				"sourceSelector": "#drag-source",
 				"targetSelector": "#drop-target",
 			},
-			expectValid: true,
+			valid: true,
 		},
 	}
-
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			workflow := map[string]any{
-				"nodes": []any{
-					map[string]any{
-						"id":   "drag",
-						"type": "dragDrop",
-						"data": tc.data,
-					},
-				},
-				"edges": []any{},
-			}
-
-			res, err := v.Validate(context.Background(), workflow, Options{})
-			if err != nil {
-				t.Fatalf("validation returned error: %v", err)
-			}
-			if res.Valid != tc.expectValid {
-				t.Fatalf("expected valid=%v, got valid=%v, errors=%+v", tc.expectValid, res.Valid, res.Errors)
-			}
-			for _, code := range tc.expectedCodes {
-				found := false
-				for _, issue := range res.Errors {
-					if issue.Code == code {
-						found = true
-						break
-					}
-				}
-				if !found {
-					t.Errorf("expected error code %s, not found in %+v", code, res.Errors)
-				}
-			}
-		})
-	}
+	assertNodeValidationCases(t, v, "drag", "dragDrop", tests)
 }
 
 func TestValidatorTypeNodeValidation(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
+	v := newTestValidator(t)
 
-	tests := []struct {
-		name        string
-		data        map[string]any
-		expectValid bool
-		errorCode   string
-	}{
+	tests := []nodeValidationCase{
 		{
-			name:        "missing selector and text",
-			data:        map[string]any{},
-			expectValid: false,
-			errorCode:   "WF_NODE_FIELD_REQUIRED",
+			name:   "missing selector and text",
+			errors: []string{"WF_NODE_FIELD_REQUIRED"},
 		},
 		{
 			name: "has selector but no text/value/variable",
 			data: map[string]any{
 				"selector": "#input",
 			},
-			expectValid: false,
-			errorCode:   "WF_TYPE_INPUT_REQUIRED",
+			errors: []string{"WF_TYPE_INPUT_REQUIRED"},
 		},
 		{
 			name: "valid with selector and text",
@@ -671,7 +474,7 @@ func TestValidatorTypeNodeValidation(t *testing.T) {
 				"selector": "#input",
 				"text":     "hello world",
 			},
-			expectValid: true,
+			valid: true,
 		},
 		{
 			name: "valid with selector and value",
@@ -679,7 +482,7 @@ func TestValidatorTypeNodeValidation(t *testing.T) {
 				"selector": "#input",
 				"value":    "some value",
 			},
-			expectValid: true,
+			valid: true,
 		},
 		{
 			name: "valid with selector and variable",
@@ -687,189 +490,65 @@ func TestValidatorTypeNodeValidation(t *testing.T) {
 				"selector": "#input",
 				"variable": "myVar",
 			},
-			expectValid: true,
+			valid: true,
 		},
 	}
-
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			workflow := map[string]any{
-				"nodes": []any{
-					map[string]any{
-						"id":   "type-node",
-						"type": "type",
-						"data": tc.data,
-					},
-				},
-				"edges": []any{},
-			}
-
-			res, err := v.Validate(context.Background(), workflow, Options{})
-			if err != nil {
-				t.Fatalf("validation returned error: %v", err)
-			}
-			if res.Valid != tc.expectValid {
-				t.Fatalf("expected valid=%v, got valid=%v, errors=%+v", tc.expectValid, res.Valid, res.Errors)
-			}
-			if !tc.expectValid && tc.errorCode != "" {
-				found := false
-				for _, issue := range res.Errors {
-					if issue.Code == tc.errorCode {
-						found = true
-						break
-					}
-				}
-				if !found {
-					t.Errorf("expected error code %s, not found in %+v", tc.errorCode, res.Errors)
-				}
-			}
-		})
-	}
+	assertNodeValidationCases(t, v, "type-node", "type", tests)
 }
 
 func TestValidatorKeyboardNodeValidation(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
+	v := newTestValidator(t)
 
-	tests := []struct {
-		name        string
-		data        map[string]any
-		expectValid bool
-		errorCode   string
-		warningCode string
-	}{
+	tests := []nodeValidationCase{
 		{
-			name:        "missing keys and sequence",
-			data:        map[string]any{},
-			expectValid: false,
-			errorCode:   "WF_KEYBOARD_INPUT_REQUIRED",
+			name:   "missing keys and sequence",
+			errors: []string{"WF_KEYBOARD_INPUT_REQUIRED"},
 		},
 		{
 			name: "removed key field",
 			data: map[string]any{
 				"key": "Enter",
 			},
-			expectValid: false,
-			errorCode:   "WF_KEYBOARD_KEY_FIELD_REMOVED",
+			errors: []string{"WF_KEYBOARD_KEY_FIELD_REMOVED"},
 		},
 		{
 			name: "valid with keys array",
 			data: map[string]any{
 				"keys": []any{"Enter"},
 			},
-			expectValid: true,
+			valid: true,
 		},
 		{
 			name: "valid with sequence",
 			data: map[string]any{
 				"sequence": "Hello",
 			},
-			expectValid: true,
+			valid: true,
 		},
 	}
-
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			workflow := map[string]any{
-				"nodes": []any{
-					map[string]any{
-						"id":   "keyboard-node",
-						"type": "keyboard",
-						"data": tc.data,
-					},
-				},
-				"edges": []any{},
-			}
-
-			res, err := v.Validate(context.Background(), workflow, Options{})
-			if err != nil {
-				t.Fatalf("validation returned error: %v", err)
-			}
-			if res.Valid != tc.expectValid {
-				t.Fatalf("expected valid=%v, got valid=%v, errors=%+v", tc.expectValid, res.Valid, res.Errors)
-			}
-			if tc.errorCode != "" {
-				found := false
-				for _, issue := range res.Errors {
-					if issue.Code == tc.errorCode {
-						found = true
-						break
-					}
-				}
-				if !found {
-					t.Errorf("expected error code %s, not found in %+v", tc.errorCode, res.Errors)
-				}
-			}
-			if tc.warningCode != "" {
-				found := false
-				for _, warn := range res.Warnings {
-					if warn.Code == tc.warningCode {
-						found = true
-						break
-					}
-				}
-				if !found {
-					t.Errorf("expected warning code %s, not found in %+v", tc.warningCode, res.Warnings)
-				}
-			}
-		})
-	}
+	assertNodeValidationCases(t, v, "keyboard-node", "keyboard", tests)
 }
 
 func TestValidatorShortcutRequiresKeys(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
-
-	workflow := map[string]any{
-		"nodes": []any{
-			map[string]any{
-				"id":   "shortcut-missing",
-				"type": "shortcut",
-				"data": map[string]any{},
-			},
-		},
-		"edges": []any{},
-	}
-
-	res, err := v.Validate(context.Background(), workflow, Options{})
-	if err != nil {
-		t.Fatalf("validation returned error: %v", err)
-	}
-	if res.Valid {
-		t.Fatalf("expected shortcut without keys to fail")
-	}
-	assertIssue(t, res.Errors, "WF_NODE_FIELD_REQUIRED")
+	assertNodeValidationCases(t, newTestValidator(t), "shortcut-missing", "shortcut", []nodeValidationCase{
+		{name: "missing keys", errors: []string{"WF_NODE_FIELD_REQUIRED"}},
+	})
 }
 
 func TestValidatorSelectNodeValidation(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
+	v := newTestValidator(t)
 
-	tests := []struct {
-		name        string
-		data        map[string]any
-		expectValid bool
-		errorCodes  []string
-	}{
+	tests := []nodeValidationCase{
 		{
-			name:        "missing everything",
-			data:        map[string]any{},
-			expectValid: false,
-			errorCodes:  []string{"WF_NODE_FIELD_REQUIRED", "WF_NODE_FIELD_ONE_OF"},
+			name:   "missing everything",
+			errors: []string{"WF_NODE_FIELD_REQUIRED", "WF_NODE_FIELD_ONE_OF"},
 		},
 		{
 			name: "has selector but missing option selection",
 			data: map[string]any{
 				"selector": "#dropdown",
 			},
-			expectValid: false,
-			errorCodes:  []string{"WF_NODE_FIELD_ONE_OF"},
+			errors: []string{"WF_NODE_FIELD_ONE_OF"},
 		},
 		{
 			name: "valid with selector and optionText",
@@ -877,7 +556,7 @@ func TestValidatorSelectNodeValidation(t *testing.T) {
 				"selector":   "#dropdown",
 				"optionText": "Option 1",
 			},
-			expectValid: true,
+			valid: true,
 		},
 		{
 			name: "valid with selector and optionValue",
@@ -885,7 +564,7 @@ func TestValidatorSelectNodeValidation(t *testing.T) {
 				"selector":    "#dropdown",
 				"optionValue": "opt1",
 			},
-			expectValid: true,
+			valid: true,
 		},
 		{
 			name: "valid with selector and optionIndex",
@@ -893,66 +572,22 @@ func TestValidatorSelectNodeValidation(t *testing.T) {
 				"selector":    "#dropdown",
 				"optionIndex": "0",
 			},
-			expectValid: true,
+			valid: true,
 		},
 	}
-
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			workflow := map[string]any{
-				"nodes": []any{
-					map[string]any{
-						"id":   "select-node",
-						"type": "select",
-						"data": tc.data,
-					},
-				},
-				"edges": []any{},
-			}
-
-			res, err := v.Validate(context.Background(), workflow, Options{})
-			if err != nil {
-				t.Fatalf("validation returned error: %v", err)
-			}
-			if res.Valid != tc.expectValid {
-				t.Fatalf("expected valid=%v, got valid=%v, errors=%+v", tc.expectValid, res.Valid, res.Errors)
-			}
-			for _, code := range tc.errorCodes {
-				found := false
-				for _, issue := range res.Errors {
-					if issue.Code == code {
-						found = true
-						break
-					}
-				}
-				if !found {
-					t.Errorf("expected error code %s, not found in %+v", code, res.Errors)
-				}
-			}
-		})
-	}
+	assertNodeValidationCases(t, v, "select-node", "select", tests)
 }
 
 func TestValidatorWaitNodeValidation(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
+	v := newTestValidator(t)
 
-	tests := []struct {
-		name        string
-		data        map[string]any
-		expectValid bool
-		errorCode   string
-		warningCode string
-	}{
+	tests := []nodeValidationCase{
 		{
 			name: "element wait missing selector",
 			data: map[string]any{
 				"waitType": "element",
 			},
-			expectValid: false,
-			errorCode:   "WF_WAIT_SELECTOR_REQUIRED",
+			errors: []string{"WF_WAIT_SELECTOR_REQUIRED"},
 		},
 		{
 			name: "duration wait with zero duration",
@@ -960,8 +595,7 @@ func TestValidatorWaitNodeValidation(t *testing.T) {
 				"waitType":   "duration",
 				"durationMs": 0,
 			},
-			expectValid: false,
-			errorCode:   "WF_WAIT_DURATION_REQUIRED",
+			errors: []string{"WF_WAIT_DURATION_REQUIRED"},
 		},
 		{
 			name: "duration wait with negative duration",
@@ -969,8 +603,7 @@ func TestValidatorWaitNodeValidation(t *testing.T) {
 				"waitType":   "duration",
 				"durationMs": -100,
 			},
-			expectValid: false,
-			errorCode:   "WF_WAIT_DURATION_REQUIRED",
+			errors: []string{"WF_WAIT_DURATION_REQUIRED"},
 		},
 		{
 			name: "duration wait with excessive duration",
@@ -978,8 +611,8 @@ func TestValidatorWaitNodeValidation(t *testing.T) {
 				"waitType":   "duration",
 				"durationMs": 120000,
 			},
-			expectValid: true,
-			warningCode: "WF_WAIT_DURATION_LONG",
+			valid:    true,
+			warnings: []string{"WF_WAIT_DURATION_LONG"},
 		},
 		{
 			name: "unknown wait type",
@@ -987,8 +620,7 @@ func TestValidatorWaitNodeValidation(t *testing.T) {
 				"waitType": "unknown-type",
 			},
 			// Schema validation rejects unknown wait types before lint warning
-			expectValid: false,
-			errorCode:   "WF_SCHEMA_INVALID",
+			errors: []string{"WF_SCHEMA_INVALID"},
 		},
 		{
 			name: "valid element wait",
@@ -996,7 +628,7 @@ func TestValidatorWaitNodeValidation(t *testing.T) {
 				"waitType": "element",
 				"selector": "#loading-done",
 			},
-			expectValid: true,
+			valid: true,
 		},
 		{
 			name: "valid duration wait",
@@ -1004,101 +636,25 @@ func TestValidatorWaitNodeValidation(t *testing.T) {
 				"waitType":   "duration",
 				"durationMs": 1000,
 			},
-			expectValid: true,
+			valid: true,
 		},
 	}
-
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			workflow := map[string]any{
-				"nodes": []any{
-					map[string]any{
-						"id":   "wait-node",
-						"type": "wait",
-						"data": tc.data,
-					},
-				},
-				"edges": []any{},
-			}
-
-			res, err := v.Validate(context.Background(), workflow, Options{})
-			if err != nil {
-				t.Fatalf("validation returned error: %v", err)
-			}
-			if res.Valid != tc.expectValid {
-				t.Fatalf("expected valid=%v, got valid=%v, errors=%+v, warnings=%+v",
-					tc.expectValid, res.Valid, res.Errors, res.Warnings)
-			}
-			if tc.errorCode != "" {
-				found := false
-				for _, issue := range res.Errors {
-					if issue.Code == tc.errorCode {
-						found = true
-						break
-					}
-				}
-				if !found {
-					t.Errorf("expected error code %s, not found in %+v", tc.errorCode, res.Errors)
-				}
-			}
-			if tc.warningCode != "" {
-				found := false
-				for _, warn := range res.Warnings {
-					if warn.Code == tc.warningCode {
-						found = true
-						break
-					}
-				}
-				if !found {
-					t.Errorf("expected warning code %s, not found in %+v", tc.warningCode, res.Warnings)
-				}
-			}
-		})
-	}
+	assertNodeValidationCases(t, v, "wait-node", "wait", tests)
 }
 
 func TestValidatorExtractRequiresSelector(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
-
-	workflow := map[string]any{
-		"nodes": []any{
-			map[string]any{
-				"id":   "extract-missing",
-				"type": "extract",
-				"data": map[string]any{},
-			},
-		},
-		"edges": []any{},
-	}
-
-	res, err := v.Validate(context.Background(), workflow, Options{})
-	if err != nil {
-		t.Fatalf("validation returned error: %v", err)
-	}
-	if res.Valid {
-		t.Fatalf("expected extract without selector to fail")
-	}
-	assertIssue(t, res.Errors, "WF_NODE_FIELD_REQUIRED")
+	assertNodeValidationCases(t, newTestValidator(t), "extract-missing", "extract", []nodeValidationCase{
+		{name: "missing selector", errors: []string{"WF_NODE_FIELD_REQUIRED"}},
+	})
 }
 
 func TestValidatorAssertNodeValidation(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
+	v := newTestValidator(t)
 
-	tests := []struct {
-		name       string
-		data       map[string]any
-		errorCodes []string
-	}{
+	tests := []nodeValidationCase{
 		{
-			name:       "missing everything",
-			data:       map[string]any{},
-			errorCodes: []string{"WF_NODE_FIELD_REQUIRED"},
+			name:   "missing everything",
+			errors: []string{"WF_NODE_FIELD_REQUIRED"},
 		},
 		{
 			name: "text_equals missing expectedValue",
@@ -1106,7 +662,7 @@ func TestValidatorAssertNodeValidation(t *testing.T) {
 				"selector":   "#element",
 				"assertMode": "text_equals",
 			},
-			errorCodes: []string{"WF_ASSERT_EXPECTED_VALUE"},
+			errors: []string{"WF_ASSERT_EXPECTED_VALUE"},
 		},
 		{
 			name: "attribute_equals missing expectedValue and attributeName",
@@ -1114,7 +670,7 @@ func TestValidatorAssertNodeValidation(t *testing.T) {
 				"selector":   "#element",
 				"assertMode": "attribute_equals",
 			},
-			errorCodes: []string{"WF_ASSERT_EXPECTED_VALUE", "WF_ASSERT_ATTRIBUTE_NAME"},
+			errors: []string{"WF_ASSERT_EXPECTED_VALUE", "WF_ASSERT_ATTRIBUTE_NAME"},
 		},
 		{
 			name: "attribute_contains missing attributeName",
@@ -1123,74 +679,29 @@ func TestValidatorAssertNodeValidation(t *testing.T) {
 				"assertMode":    "attribute_contains",
 				"expectedValue": "some-value",
 			},
-			errorCodes: []string{"WF_ASSERT_ATTRIBUTE_NAME"},
+			errors: []string{"WF_ASSERT_ATTRIBUTE_NAME"},
 		},
 	}
-
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			workflow := map[string]any{
-				"nodes": []any{
-					map[string]any{
-						"id":   "assert-node",
-						"type": "assert",
-						"data": tc.data,
-					},
-				},
-				"edges": []any{},
-			}
-
-			res, err := v.Validate(context.Background(), workflow, Options{})
-			if err != nil {
-				t.Fatalf("validation returned error: %v", err)
-			}
-			if res.Valid {
-				t.Fatalf("expected validation to fail, got valid=true")
-			}
-			for _, code := range tc.errorCodes {
-				found := false
-				for _, issue := range res.Errors {
-					if issue.Code == code {
-						found = true
-						break
-					}
-				}
-				if !found {
-					t.Errorf("expected error code %s, not found in %+v", code, res.Errors)
-				}
-			}
-		})
-	}
+	assertNodeValidationCases(t, v, "assert-node", "assert", tests)
 }
 
 func TestValidatorNavigateNodeValidation(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
+	v := newTestValidator(t)
 
-	tests := []struct {
-		name        string
-		data        map[string]any
-		expectValid bool
-		errorCode   string
-		warningCode string
-	}{
+	tests := []nodeValidationCase{
 		{
 			name: "url type missing url",
 			data: map[string]any{
 				"destinationType": "url",
 			},
-			expectValid: false,
-			errorCode:   "WF_NAVIGATE_URL_REQUIRED",
+			errors: []string{"WF_NAVIGATE_URL_REQUIRED"},
 		},
 		{
 			name: "scenario type missing scenario",
 			data: map[string]any{
 				"destinationType": "scenario",
 			},
-			expectValid: false,
-			errorCode:   "WF_NAVIGATE_SCENARIO_REQUIRED",
+			errors: []string{"WF_NAVIGATE_SCENARIO_REQUIRED"},
 		},
 		{
 			name: "scenario type missing scenarioPath",
@@ -1198,8 +709,8 @@ func TestValidatorNavigateNodeValidation(t *testing.T) {
 				"destinationType": "scenario",
 				"scenario":        "browser-automation-studio",
 			},
-			expectValid: true,
-			warningCode: "WF_NAVIGATE_SCENARIO_PATH",
+			valid:    true,
+			warnings: []string{"WF_NAVIGATE_SCENARIO_PATH"},
 		},
 		{
 			name: "unknown destination type",
@@ -1207,8 +718,7 @@ func TestValidatorNavigateNodeValidation(t *testing.T) {
 				"destinationType": "unknown",
 			},
 			// Schema validation rejects unknown destination types before lint warning
-			expectValid: false,
-			errorCode:   "WF_SCHEMA_INVALID",
+			errors: []string{"WF_SCHEMA_INVALID"},
 		},
 		{
 			name: "valid url navigation",
@@ -1216,7 +726,7 @@ func TestValidatorNavigateNodeValidation(t *testing.T) {
 				"destinationType": "url",
 				"url":             "https://example.com",
 			},
-			expectValid: true,
+			valid: true,
 		},
 		{
 			name: "valid scenario navigation",
@@ -1225,113 +735,35 @@ func TestValidatorNavigateNodeValidation(t *testing.T) {
 				"scenario":        "browser-automation-studio",
 				"scenarioPath":    "/workflows",
 			},
-			expectValid: true,
+			valid: true,
 		},
 	}
-
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			workflow := map[string]any{
-				"nodes": []any{
-					map[string]any{
-						"id":   "navigate-node",
-						"type": "navigate",
-						"data": tc.data,
-					},
-				},
-				"edges": []any{},
-			}
-
-			res, err := v.Validate(context.Background(), workflow, Options{})
-			if err != nil {
-				t.Fatalf("validation returned error: %v", err)
-			}
-			if res.Valid != tc.expectValid {
-				t.Fatalf("expected valid=%v, got valid=%v, errors=%+v", tc.expectValid, res.Valid, res.Errors)
-			}
-			if tc.errorCode != "" {
-				found := false
-				for _, issue := range res.Errors {
-					if issue.Code == tc.errorCode {
-						found = true
-						break
-					}
-				}
-				if !found {
-					t.Errorf("expected error code %s, not found in %+v", tc.errorCode, res.Errors)
-				}
-			}
-			if tc.warningCode != "" {
-				found := false
-				for _, warn := range res.Warnings {
-					if warn.Code == tc.warningCode {
-						found = true
-						break
-					}
-				}
-				if !found {
-					t.Errorf("expected warning code %s, not found in %+v", tc.warningCode, res.Warnings)
-				}
-			}
-		})
-	}
+	assertNodeValidationCases(t, v, "navigate-node", "navigate", tests)
 }
 
 func TestValidatorLoopRequiresLoopType(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
-
-	workflow := map[string]any{
-		"nodes": []any{
-			map[string]any{
-				"id":   "loop-missing",
-				"type": "loop",
-				"data": map[string]any{},
-			},
-		},
-		"edges": []any{},
-	}
-
-	res, err := v.Validate(context.Background(), workflow, Options{})
-	if err != nil {
-		t.Fatalf("validation returned error: %v", err)
-	}
-	if res.Valid {
-		t.Fatalf("expected loop without loopType to fail")
-	}
-	assertIssue(t, res.Errors, "WF_NODE_FIELD_REQUIRED")
+	assertNodeValidationCases(t, newTestValidator(t), "loop-missing", "loop", []nodeValidationCase{
+		{name: "missing loop type", errors: []string{"WF_NODE_FIELD_REQUIRED"}},
+	})
 }
 
 func TestValidatorSubflowNodeValidation(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
+	v := newTestValidator(t)
 
-	tests := []struct {
-		name       string
-		data       map[string]any
-		errorCodes []string
-	}{
+	tests := []nodeValidationCase{
 		{
-			name:       "missing workflowId and workflowDefinition",
-			data:       map[string]any{},
-			errorCodes: []string{"WF_SUBFLOW_TARGET"},
+			name:   "missing workflowId and workflowDefinition",
+			errors: []string{"WF_SUBFLOW_TARGET"},
 		},
 		{
-			name: "inline definition with empty nodes",
+			name: "inline definition is rejected",
 			data: map[string]any{
-				"workflowDefinition": map[string]any{
-					"nodes": []any{},
-					"edges": []any{},
-				},
+				"workflowDefinition": workflowDocument(),
 			},
-			errorCodes: []string{"WF_SUBFLOW_INLINE_NODES"},
+			errors: []string{"WF_SUBFLOW_TARGET"},
 		},
 		{
-			name: "inline definition missing edges",
+			name: "inline definition without edges is rejected",
 			data: map[string]any{
 				"workflowDefinition": map[string]any{
 					"nodes": []any{
@@ -1339,266 +771,88 @@ func TestValidatorSubflowNodeValidation(t *testing.T) {
 					},
 				},
 			},
-			errorCodes: []string{"WF_SUBFLOW_INLINE_EDGES"},
+			errors: []string{"WF_SUBFLOW_TARGET"},
 		},
 	}
-
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			workflow := map[string]any{
-				"nodes": []any{
-					map[string]any{
-						"id":   "subflow-node",
-						"type": "subflow",
-						"data": tc.data,
-					},
-				},
-				"edges": []any{},
-			}
-
-			res, err := v.Validate(context.Background(), workflow, Options{})
-			if err != nil {
-				t.Fatalf("validation returned error: %v", err)
-			}
-			if res.Valid {
-				t.Fatalf("expected validation to fail, got valid=true")
-			}
-			for _, code := range tc.errorCodes {
-				found := false
-				for _, issue := range res.Errors {
-					if issue.Code == code {
-						found = true
-						break
-					}
-				}
-				if !found {
-					t.Errorf("expected error code %s, not found in %+v", code, res.Errors)
-				}
-			}
-		})
-	}
+	assertNodeValidationCases(t, v, "subflow-node", "subflow", tests)
 }
 
 // ============================================================================
 // Edge Validation Tests
 // ============================================================================
 
-func TestValidatorEdgeSelfReference(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
-
-	workflow := map[string]any{
-		"nodes": []any{
-			map[string]any{
-				"id":   "self-loop",
-				"type": "wait",
-				"data": map[string]any{"waitType": "duration", "durationMs": 1000},
-			},
+func TestValidatorInvalidEdgeStructure(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		edge map[string]any
+		code string
+	}{
+		{
+			name: "self reference", edge: map[string]any{"id": "self-edge", "source": "node", "target": "node"},
+			code: "WF_EDGE_CYCLE_SELF",
 		},
-		"edges": []any{
-			map[string]any{
-				"id":     "self-edge",
-				"source": "self-loop",
-				"target": "self-loop",
-			},
+		{
+			name: "unknown source", edge: map[string]any{"id": "bad-edge", "source": "missing", "target": "node"},
+			code: "WF_EDGE_SOURCE_UNKNOWN",
 		},
-	}
-
-	res, err := v.Validate(context.Background(), workflow, Options{})
-	if err != nil {
-		t.Fatalf("validation returned error: %v", err)
-	}
-	if res.Valid {
-		t.Fatalf("expected self-referencing edge to fail validation")
-	}
-	assertIssue(t, res.Errors, "WF_EDGE_CYCLE_SELF")
-}
-
-func TestValidatorEdgeUnknownSource(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
-
-	workflow := map[string]any{
-		"nodes": []any{
-			map[string]any{
-				"id":   "valid-node",
-				"type": "wait",
-				"data": map[string]any{"waitType": "duration", "durationMs": 1000},
-			},
+		{
+			name: "unknown target", edge: map[string]any{"id": "bad-edge", "source": "node", "target": "missing"},
+			code: "WF_EDGE_TARGET_UNKNOWN",
 		},
-		"edges": []any{
-			map[string]any{
-				"id":     "bad-edge",
-				"source": "nonexistent",
-				"target": "valid-node",
-			},
-		},
+		{name: "missing endpoints", edge: map[string]any{"id": "incomplete-edge"}, code: "WF_EDGE_ENDPOINT_MISSING"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			v := newTestValidator(t)
+			workflow := workflowDocumentWithEdges(
+				[]any{tc.edge},
+				workflowNode("node", "wait", workflowFields("waitType", "duration", "durationMs", 1000)),
+			)
+			res := validateWorkflow(t, v, workflow, Options{})
+			if res.Valid {
+				t.Fatal("expected invalid edge structure to fail validation")
+			}
+			assertIssue(t, res.Errors, tc.code)
+		})
 	}
-
-	res, err := v.Validate(context.Background(), workflow, Options{})
-	if err != nil {
-		t.Fatalf("validation returned error: %v", err)
-	}
-	if res.Valid {
-		t.Fatalf("expected edge with unknown source to fail validation")
-	}
-	assertIssue(t, res.Errors, "WF_EDGE_SOURCE_UNKNOWN")
-}
-
-func TestValidatorEdgeUnknownTarget(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
-
-	workflow := map[string]any{
-		"nodes": []any{
-			map[string]any{
-				"id":   "valid-node",
-				"type": "wait",
-				"data": map[string]any{"waitType": "duration", "durationMs": 1000},
-			},
-		},
-		"edges": []any{
-			map[string]any{
-				"id":     "bad-edge",
-				"source": "valid-node",
-				"target": "nonexistent",
-			},
-		},
-	}
-
-	res, err := v.Validate(context.Background(), workflow, Options{})
-	if err != nil {
-		t.Fatalf("validation returned error: %v", err)
-	}
-	if res.Valid {
-		t.Fatalf("expected edge with unknown target to fail validation")
-	}
-	assertIssue(t, res.Errors, "WF_EDGE_TARGET_UNKNOWN")
-}
-
-func TestValidatorEdgeMissingEndpoints(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
-
-	workflow := map[string]any{
-		"nodes": []any{
-			map[string]any{
-				"id":   "node",
-				"type": "wait",
-				"data": map[string]any{"waitType": "duration", "durationMs": 1000},
-			},
-		},
-		"edges": []any{
-			map[string]any{
-				"id": "incomplete-edge",
-			},
-		},
-	}
-
-	res, err := v.Validate(context.Background(), workflow, Options{})
-	if err != nil {
-		t.Fatalf("validation returned error: %v", err)
-	}
-	if res.Valid {
-		t.Fatalf("expected edge without source/target to fail validation")
-	}
-	assertIssue(t, res.Errors, "WF_EDGE_ENDPOINT_MISSING")
 }
 
 // ============================================================================
 // Node Structural Tests
 // ============================================================================
 
-func TestValidatorDuplicateNodeIDs(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
-
-	workflow := map[string]any{
-		"nodes": []any{
+func TestValidatorInvalidNodeStructure(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		nodes []any
+		code  string
+	}{
+		{name: "duplicate ID", nodes: []any{
 			map[string]any{
-				"id":   "duplicate-id",
-				"type": "wait",
-				"data": map[string]any{"waitType": "duration", "durationMs": 1000},
+				"id": "duplicate-id", "type": "wait", "data": workflowFields("waitType", "duration", "durationMs", 1000),
 			},
 			map[string]any{
-				"id":   "duplicate-id",
-				"type": "wait",
-				"data": map[string]any{"waitType": "duration", "durationMs": 500},
+				"id": "duplicate-id", "type": "wait", "data": workflowFields("waitType", "duration", "durationMs", 500),
 			},
-		},
-		"edges": []any{},
+		}, code: "WF_NODE_ID_DUPLICATE"},
+		{name: "missing ID", nodes: []any{
+			map[string]any{"type": "wait", "data": workflowFields("waitType", "duration", "durationMs", 1000)},
+		}, code: "WF_NODE_ID_MISSING"},
+		{name: "missing type", nodes: []any{
+			map[string]any{"id": "no-type", "data": workflowFields()},
+		}, code: "WF_NODE_TYPE_MISSING"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			v := newTestValidator(t)
+			res, err := v.Validate(context.Background(), map[string]any{"nodes": tc.nodes, "edges": []any{}}, Options{})
+			if err != nil {
+				t.Fatalf("validation returned error: %v", err)
+			}
+			if res.Valid {
+				t.Fatal("expected invalid node structure to fail validation")
+			}
+			assertIssue(t, res.Errors, tc.code)
+		})
 	}
-
-	res, err := v.Validate(context.Background(), workflow, Options{})
-	if err != nil {
-		t.Fatalf("validation returned error: %v", err)
-	}
-	if res.Valid {
-		t.Fatalf("expected duplicate node IDs to fail validation")
-	}
-	assertIssue(t, res.Errors, "WF_NODE_ID_DUPLICATE")
-}
-
-func TestValidatorMissingNodeID(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
-
-	workflow := map[string]any{
-		"nodes": []any{
-			map[string]any{
-				"type": "wait",
-				"data": map[string]any{"waitType": "duration", "durationMs": 1000},
-			},
-		},
-		"edges": []any{},
-	}
-
-	res, err := v.Validate(context.Background(), workflow, Options{})
-	if err != nil {
-		t.Fatalf("validation returned error: %v", err)
-	}
-	if res.Valid {
-		t.Fatalf("expected missing node ID to fail validation")
-	}
-	assertIssue(t, res.Errors, "WF_NODE_ID_MISSING")
-}
-
-func TestValidatorMissingNodeType(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
-
-	workflow := map[string]any{
-		"nodes": []any{
-			map[string]any{
-				"id":   "no-type",
-				"data": map[string]any{},
-			},
-		},
-		"edges": []any{},
-	}
-
-	res, err := v.Validate(context.Background(), workflow, Options{})
-	if err != nil {
-		t.Fatalf("validation returned error: %v", err)
-	}
-	if res.Valid {
-		t.Fatalf("expected missing node type to fail validation")
-	}
-	assertIssue(t, res.Errors, "WF_NODE_TYPE_MISSING")
 }
 
 // ============================================================================
@@ -1606,17 +860,14 @@ func TestValidatorMissingNodeType(t *testing.T) {
 // ============================================================================
 
 func TestValidatorViewportSizeWarning(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
+	v := newTestValidator(t)
 
 	workflow := map[string]any{
 		"nodes": []any{
 			map[string]any{
 				"id":   "node",
 				"type": "wait",
-				"data": map[string]any{"waitType": "duration", "durationMs": 1000},
+				"data": workflowFields("waitType", "duration", "durationMs", 1000),
 			},
 		},
 		"edges": []any{},
@@ -1628,10 +879,7 @@ func TestValidatorViewportSizeWarning(t *testing.T) {
 		},
 	}
 
-	res, err := v.Validate(context.Background(), workflow, Options{})
-	if err != nil {
-		t.Fatalf("validation returned error: %v", err)
-	}
+	res := validateWorkflow(t, v, workflow, Options{})
 	if !assertWarning(res.Warnings, "WF_VIEWPORT_SMALL") {
 		t.Fatalf("expected WF_VIEWPORT_SMALL warning, got %+v", res.Warnings)
 	}
@@ -1641,46 +889,22 @@ func TestValidatorViewportSizeWarning(t *testing.T) {
 }
 
 func TestValidatorEdgeSparsityWarning(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
+	v := newTestValidator(t)
 
-	workflow := map[string]any{
-		"nodes": []any{
-			map[string]any{
-				"id":   "node1",
-				"type": "wait",
-				"data": map[string]any{"waitType": "duration", "durationMs": 1000},
-			},
-			map[string]any{
-				"id":   "node2",
-				"type": "wait",
-				"data": map[string]any{"waitType": "duration", "durationMs": 1000},
-			},
-			map[string]any{
-				"id":   "node3",
-				"type": "wait",
-				"data": map[string]any{"waitType": "duration", "durationMs": 1000},
-			},
-		},
-		"edges": []any{},
-	}
+	workflow := workflowDocument(
+		workflowNode("node1", "wait", workflowFields("waitType", "duration", "durationMs", 1000)),
+		workflowNode("node2", "wait", workflowFields("waitType", "duration", "durationMs", 1000)),
+		workflowNode("node3", "wait", workflowFields("waitType", "duration", "durationMs", 1000)),
+	)
 
-	res, err := v.Validate(context.Background(), workflow, Options{})
-	if err != nil {
-		t.Fatalf("validation returned error: %v", err)
-	}
+	res := validateWorkflow(t, v, workflow, Options{})
 	if !assertWarning(res.Warnings, "WF_EDGE_SPARSITY") {
 		t.Fatalf("expected WF_EDGE_SPARSITY warning for 3 nodes with 0 edges, got %+v", res.Warnings)
 	}
 }
 
 func TestValidatorStatsComputation(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
+	v := newTestValidator(t)
 
 	workflow := map[string]any{
 		"metadata": map[string]any{
@@ -1690,22 +914,22 @@ func TestValidatorStatsComputation(t *testing.T) {
 			map[string]any{
 				"id":   "click1",
 				"type": "click",
-				"data": map[string]any{"selector": "#button1"},
+				"data": workflowFields("selector", "#button1"),
 			},
 			map[string]any{
 				"id":   "click2",
 				"type": "click",
-				"data": map[string]any{"selector": "#button2"},
+				"data": workflowFields("selector", "#button2"),
 			},
 			map[string]any{
 				"id":   "click3",
 				"type": "click",
-				"data": map[string]any{"selector": "#button1"}, // duplicate selector
+				"data": workflowFields("selector", "#button1"), // duplicate selector
 			},
 			map[string]any{
 				"id":   "wait1",
 				"type": "wait",
-				"data": map[string]any{"waitType": "element", "selector": "#loaded"},
+				"data": workflowFields("waitType", "element", "selector", "#loaded"),
 			},
 		},
 		"edges": []any{
@@ -1715,10 +939,7 @@ func TestValidatorStatsComputation(t *testing.T) {
 		},
 	}
 
-	res, err := v.Validate(context.Background(), workflow, Options{})
-	if err != nil {
-		t.Fatalf("validation returned error: %v", err)
-	}
+	res := validateWorkflow(t, v, workflow, Options{})
 
 	if res.Stats.NodeCount != 4 {
 		t.Errorf("expected NodeCount=4, got %d", res.Stats.NodeCount)
@@ -1741,33 +962,15 @@ func TestValidatorStatsComputation(t *testing.T) {
 }
 
 func TestValidatorSelectorDuplicatesWarning(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
+	v := newTestValidator(t)
 
-	workflow := map[string]any{
-		"nodes": []any{
-			map[string]any{
-				"id":   "click1",
-				"type": "click",
-				"data": map[string]any{"selector": "#same-selector"},
-			},
-			map[string]any{
-				"id":   "click2",
-				"type": "click",
-				"data": map[string]any{"selector": "#same-selector"},
-			},
-		},
-		"edges": []any{
-			map[string]any{"id": "e1", "source": "click1", "target": "click2"},
-		},
-	}
+	workflow := workflowDocumentWithEdges(
+		[]any{map[string]any{"id": "e1", "source": "click1", "target": "click2"}},
+		workflowNode("click1", "click", workflowFields("selector", "#same-selector")),
+		workflowNode("click2", "click", workflowFields("selector", "#same-selector")),
+	)
 
-	res, err := v.Validate(context.Background(), workflow, Options{})
-	if err != nil {
-		t.Fatalf("validation returned error: %v", err)
-	}
+	res := validateWorkflow(t, v, workflow, Options{})
 	if !assertWarning(res.Warnings, "WF_SELECTOR_DUPLICATES") {
 		t.Fatalf("expected WF_SELECTOR_DUPLICATES warning, got %+v", res.Warnings)
 	}
@@ -1778,20 +981,14 @@ func TestValidatorSelectorDuplicatesWarning(t *testing.T) {
 // ============================================================================
 
 func TestValidatorContextCancellation(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
+	v := newTestValidator(t)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel() // Cancel immediately
 
-	workflow := map[string]any{
-		"nodes": []any{},
-		"edges": []any{},
-	}
+	workflow := workflowDocument()
 
-	_, err = v.Validate(ctx, workflow, Options{})
+	_, err := v.Validate(ctx, workflow, Options{})
 	if err == nil {
 		t.Fatalf("expected error from cancelled context")
 	}
@@ -1805,10 +1002,7 @@ func TestValidatorContextCancellation(t *testing.T) {
 // ============================================================================
 
 func TestValidatorNilDefinition(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
+	v := newTestValidator(t)
 
 	res, err := v.Validate(context.Background(), nil, Options{})
 	if err != nil {
@@ -1854,34 +1048,14 @@ func TestSortIssues(t *testing.T) {
 // ============================================================================
 
 func TestValidateResolvedCleanWorkflow(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
+	v := newTestValidator(t)
 
 	// A fully resolved workflow should pass
-	workflow := map[string]any{
-		"nodes": []any{
-			map[string]any{
-				"id":   "nav",
-				"type": "navigate",
-				"data": map[string]any{
-					"destinationType": "url",
-					"url":             "https://example.com",
-				},
-			},
-			map[string]any{
-				"id":   "click",
-				"type": "click",
-				"data": map[string]any{
-					"selector": "#button",
-				},
-			},
-		},
-		"edges": []any{
-			map[string]any{"id": "e1", "source": "nav", "target": "click"},
-		},
-	}
+	workflow := workflowDocumentWithEdges(
+		[]any{map[string]any{"id": "e1", "source": "nav", "target": "click"}},
+		workflowNode("nav", "navigate", workflowFields("destinationType", "url", "url", "https://example.com")),
+		workflowNode("click", "click", workflowFields("selector", "#button")),
+	)
 
 	res, err := v.ValidateResolved(context.Background(), workflow, Options{})
 	if err != nil {
@@ -1893,23 +1067,9 @@ func TestValidateResolvedCleanWorkflow(t *testing.T) {
 }
 
 func TestValidateResolvedUnresolvedFixture(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
+	v := newTestValidator(t)
 
-	workflow := map[string]any{
-		"nodes": []any{
-			map[string]any{
-				"id":   "subflow",
-				"type": "subflow",
-				"data": map[string]any{
-					"workflowId": "@fixture/login-flow",
-				},
-			},
-		},
-		"edges": []any{},
-	}
+	workflow := workflowDocument(workflowNode("subflow", "subflow", workflowFields("workflowId", "@fixture/login-flow")))
 
 	res, err := v.ValidateResolved(context.Background(), workflow, Options{})
 	if err != nil {
@@ -1925,23 +1085,9 @@ func TestValidateResolvedUnresolvedFixture(t *testing.T) {
 // as unresolved by ValidateResolved(), since they are resolved at compile time by BAS compiler.
 // This allows test-genie to pass @selector/ tokens through to BAS for native resolution.
 func TestValidateResolvedSelectorTokensAllowed(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
+	v := newTestValidator(t)
 
-	workflow := map[string]any{
-		"nodes": []any{
-			map[string]any{
-				"id":   "click",
-				"type": "click",
-				"data": map[string]any{
-					"selector": "@selector/button.submit",
-				},
-			},
-		},
-		"edges": []any{},
-	}
+	workflow := workflowDocument(workflowNode("click", "click", workflowFields("selector", "@selector/button.submit")))
 
 	res, err := v.ValidateResolved(context.Background(), workflow, Options{})
 	if err != nil {
@@ -1954,24 +1100,11 @@ func TestValidateResolvedSelectorTokensAllowed(t *testing.T) {
 }
 
 func TestValidateResolvedUnresolvedSeed(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
+	v := newTestValidator(t)
 
-	workflow := map[string]any{
-		"nodes": []any{
-			map[string]any{
-				"id":   "type",
-				"type": "type",
-				"data": map[string]any{
-					"selector": "#email",
-					"text":     "@seed/user.email",
-				},
-			},
-		},
-		"edges": []any{},
-	}
+	workflow := workflowDocument(
+		workflowNode("type", "type", workflowFields("selector", "#email", "text", "@seed/user.email")),
+	)
 
 	res, err := v.ValidateResolved(context.Background(), workflow, Options{})
 	if err != nil {
@@ -1984,24 +1117,11 @@ func TestValidateResolvedUnresolvedSeed(t *testing.T) {
 }
 
 func TestValidateResolvedUnresolvedPlaceholder(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
+	v := newTestValidator(t)
 
-	workflow := map[string]any{
-		"nodes": []any{
-			map[string]any{
-				"id":   "nav",
-				"type": "navigate",
-				"data": map[string]any{
-					"destinationType": "url",
-					"url":             "${BASE_URL}/dashboard",
-				},
-			},
-		},
-		"edges": []any{},
-	}
+	workflow := workflowDocument(
+		workflowNode("nav", "navigate", workflowFields("destinationType", "url", "url", "${BASE_URL}/dashboard")),
+	)
 
 	res, err := v.ValidateResolved(context.Background(), workflow, Options{})
 	if err != nil {
@@ -2014,24 +1134,9 @@ func TestValidateResolvedUnresolvedPlaceholder(t *testing.T) {
 }
 
 func TestValidateResolvedUnresolvedTemplate(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
+	v := newTestValidator(t)
 
-	workflow := map[string]any{
-		"nodes": []any{
-			map[string]any{
-				"id":   "type",
-				"type": "type",
-				"data": map[string]any{
-					"selector": "#name",
-					"text":     "{{userName}}",
-				},
-			},
-		},
-		"edges": []any{},
-	}
+	workflow := workflowDocument(workflowNode("type", "type", workflowFields("selector", "#name", "text", "{{userName}}")))
 
 	res, err := v.ValidateResolved(context.Background(), workflow, Options{})
 	if err != nil {
@@ -2044,26 +1149,14 @@ func TestValidateResolvedUnresolvedTemplate(t *testing.T) {
 }
 
 func TestValidateResolvedScenarioDestination(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
+	v := newTestValidator(t)
 
 	// Navigate with destinationType=scenario should flag unresolved scenario reference
-	workflow := map[string]any{
-		"nodes": []any{
-			map[string]any{
-				"id":   "nav",
-				"type": "navigate",
-				"data": map[string]any{
-					"destinationType": "scenario",
-					"scenario":        "test-app",
-					"scenarioPath":    "/dashboard",
-				},
-			},
-		},
-		"edges": []any{},
-	}
+	workflow := workflowDocument(
+		workflowNode("nav", "navigate", workflowFields(
+			"destinationType", "scenario", "scenario", "test-app", "scenarioPath", "/dashboard",
+		)),
+	)
 
 	res, err := v.ValidateResolved(context.Background(), workflow, Options{})
 	if err != nil {
@@ -2076,42 +1169,17 @@ func TestValidateResolvedScenarioDestination(t *testing.T) {
 }
 
 func TestValidateResolvedMultipleIssues(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
+	v := newTestValidator(t)
 
-	workflow := map[string]any{
-		"nodes": []any{
-			map[string]any{
-				"id":   "nav",
-				"type": "navigate",
-				"data": map[string]any{
-					"destinationType": "url",
-					"url":             "${BASE_URL}/page",
-				},
-			},
-			map[string]any{
-				"id":   "click",
-				"type": "click",
-				"data": map[string]any{
-					"selector": "@selector/button.main",
-				},
-			},
-			map[string]any{
-				"id":   "type",
-				"type": "type",
-				"data": map[string]any{
-					"selector": "#input",
-					"text":     "@seed/test.value",
-				},
-			},
-		},
-		"edges": []any{
+	workflow := workflowDocumentWithEdges(
+		[]any{
 			map[string]any{"id": "e1", "source": "nav", "target": "click"},
 			map[string]any{"id": "e2", "source": "click", "target": "type"},
 		},
-	}
+		workflowNode("nav", "navigate", workflowFields("destinationType", "url", "url", "${BASE_URL}/page")),
+		workflowNode("click", "click", workflowFields("selector", "@selector/button.main")),
+		workflowNode("type", "type", workflowFields("selector", "#input", "text", "@seed/test.value")),
+	)
 
 	res, err := v.ValidateResolved(context.Background(), workflow, Options{})
 	if err != nil {
@@ -2136,130 +1204,65 @@ func TestValidateResolvedMultipleIssues(t *testing.T) {
 // Execution Mode Tests
 // ============================================================================
 
-func TestValidatorExecutionModeValid(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
+func TestValidatorExecutionModeValidation(t *testing.T) {
+	tests := []struct {
+		name        string
+		mode        string
+		wantMode    string
+		wantWarning string
+		wantError   string
+	}{
+		{name: "observer", mode: "observer", wantMode: "observer"},
+		{name: "mutating", mode: "mutating", wantMode: "mutating"},
+		{name: "destructive", mode: "destructive", wantMode: "destructive"},
+		{name: "missing", wantWarning: "WF_EXECUTION_MODE_MISSING"},
+		{name: "invalid", mode: "yolo", wantWarning: "WF_EXECUTION_MODE_MISSING", wantError: "WF_EXECUTION_MODE_INVALID"},
 	}
 
-	for _, mode := range []string{"observer", "mutating", "destructive"} {
-		t.Run(mode, func(t *testing.T) {
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			v := newTestValidator(t)
+
+			metadata := map[string]any{"description": "execution mode case"}
+			if tc.mode != "" {
+				metadata["execution_mode"] = tc.mode
+			}
 			workflow := map[string]any{
-				"metadata": map[string]any{
-					"description":    "test execution mode",
-					"execution_mode": mode,
-				},
-				"nodes": []any{
-					map[string]any{
-						"id":   "nav",
-						"type": "navigate",
-						"data": map[string]any{
-							"destinationType": "url",
-							"url":             "https://example.com",
-							"label":           "Go to site",
-						},
-					},
-				},
+				"metadata": metadata,
+				"nodes": []any{map[string]any{
+					"id":   "nav",
+					"type": "navigate",
+					"data": workflowFields("destinationType", "url", "url", "https://example.com", "label", "Go to site"),
+				}},
 				"edges": []any{},
 			}
 
-			res, err := v.Validate(context.Background(), workflow, Options{})
-			if err != nil {
-				t.Fatalf("validation returned error: %v", err)
+			res := validateWorkflow(t, v, workflow, Options{})
+			if got := res.Stats.HasExecutionMode; got != (tc.wantMode != "") {
+				t.Errorf("HasExecutionMode = %v, want %v", got, tc.wantMode != "")
 			}
-
-			if !res.Stats.HasExecutionMode {
-				t.Error("expected HasExecutionMode to be true")
+			if tc.wantMode != "" && res.Stats.ExecutionMode != tc.wantMode {
+				t.Errorf("ExecutionMode = %q, want %q", res.Stats.ExecutionMode, tc.wantMode)
 			}
-			if res.Stats.ExecutionMode != mode {
-				t.Errorf("expected ExecutionMode %q, got %q", mode, res.Stats.ExecutionMode)
+			if tc.wantWarning != "" {
+				assertIssue(t, res.Warnings, tc.wantWarning)
 			}
-
-			// Should have no WF_EXECUTION_MODE_MISSING warning
-			for _, w := range res.Warnings {
-				if w.Code == "WF_EXECUTION_MODE_MISSING" {
-					t.Error("unexpected WF_EXECUTION_MODE_MISSING warning when execution_mode is set")
+			if tc.wantWarning == "" {
+				for _, issue := range res.Warnings {
+					if issue.Code == "WF_EXECUTION_MODE_MISSING" {
+						t.Errorf("unexpected %s warning", issue.Code)
+					}
 				}
 			}
-			// Should have no WF_EXECUTION_MODE_INVALID error
-			for _, e := range res.Errors {
-				if e.Code == "WF_EXECUTION_MODE_INVALID" {
-					t.Error("unexpected WF_EXECUTION_MODE_INVALID error for valid mode")
+			if tc.wantError != "" {
+				assertIssue(t, res.Errors, tc.wantError)
+			} else {
+				for _, issue := range res.Errors {
+					if issue.Code == "WF_EXECUTION_MODE_INVALID" {
+						t.Errorf("unexpected %s error", issue.Code)
+					}
 				}
 			}
 		})
 	}
-}
-
-func TestValidatorExecutionModeMissing(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
-
-	workflow := map[string]any{
-		"metadata": map[string]any{
-			"description": "no execution mode",
-		},
-		"nodes": []any{
-			map[string]any{
-				"id":   "nav",
-				"type": "navigate",
-				"data": map[string]any{
-					"destinationType": "url",
-					"url":             "https://example.com",
-					"label":           "Go to site",
-				},
-			},
-		},
-		"edges": []any{},
-	}
-
-	res, err := v.Validate(context.Background(), workflow, Options{})
-	if err != nil {
-		t.Fatalf("validation returned error: %v", err)
-	}
-
-	if res.Stats.HasExecutionMode {
-		t.Error("expected HasExecutionMode to be false")
-	}
-
-	assertIssue(t, res.Warnings, "WF_EXECUTION_MODE_MISSING")
-}
-
-func TestValidatorExecutionModeInvalid(t *testing.T) {
-	v, err := NewValidator()
-	if err != nil {
-		t.Fatalf("failed to init validator: %v", err)
-	}
-
-	workflow := map[string]any{
-		"metadata": map[string]any{
-			"description":    "bad execution mode",
-			"execution_mode": "yolo",
-		},
-		"nodes": []any{
-			map[string]any{
-				"id":   "nav",
-				"type": "navigate",
-				"data": map[string]any{
-					"destinationType": "url",
-					"url":             "https://example.com",
-					"label":           "Go to site",
-				},
-			},
-		},
-		"edges": []any{},
-	}
-
-	res, err := v.Validate(context.Background(), workflow, Options{})
-	if err != nil {
-		t.Fatalf("validation returned error: %v", err)
-	}
-
-	if res.Stats.HasExecutionMode {
-		t.Error("expected HasExecutionMode to be false for invalid mode")
-	}
-
-	assertIssue(t, res.Errors, "WF_EXECUTION_MODE_INVALID")
 }

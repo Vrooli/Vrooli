@@ -1,6 +1,6 @@
 import type { ChangeEvent } from "react";
 import { Filter, RefreshCw } from "lucide-react";
-import { Button } from "../ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { SearchBar } from "../ui/search-bar";
 import { Tabs, TabsList, TabsTrigger } from "../ui/tabs";
 import { ExecutionFilters } from "./ExecutionFilters";
@@ -93,7 +93,7 @@ export function ExecutionToolbar({
         </Tabs>
 
         <Button
-          variant="outline"
+          variant="ghost" data-swarm-outline="true"
           size="sm"
           onClick={onRefresh}
           disabled={status === "loading" || isRefreshing}
@@ -117,7 +117,7 @@ export function ExecutionToolbar({
 
           <div className="relative">
             <Button
-              variant="outline"
+              variant="ghost" data-swarm-outline="true"
               size="sm"
               aria-label="Filter executions"
               data-testid={selectors.execution.filter}

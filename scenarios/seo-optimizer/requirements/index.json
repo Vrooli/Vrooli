@@ -60,16 +60,16 @@
       "id": "SEO-KEYWORDS",
       "category": "seo.research",
       "prd_ref": "Operational Targets > P1 > OT-P1-001",
-      "title": "Keyword research functionality with volume and difficulty metrics",
-      "description": "API endpoint for keyword analysis returns search volume estimates, difficulty scores, and relevance metrics to guide content optimization decisions.",
+      "title": "Source-backed keyword research and demand metrics",
+      "description": "Keyword research uses persisted provider observations with query, provider, scope, date window, task, and cost provenance. Missing measurements stay null; no generated volume or organic difficulty is presented.",
       "status": "pending",
       "validation": [
         {
           "type": "test",
-          "ref": "api/keywords_test.go",
+          "ref": "api/internal/demand/dataforseo_test.go",
           "phase": "unit",
-          "status": "planned",
-          "notes": "TestKeywordResearch validates volume/difficulty calculation and ranking"
+          "status": "verified",
+          "notes": "Tests exercise provider request scope, asynchronous Standard task reference, provenance parsing, and null-as-missing behavior against an HTTP contract fixture; they are not demand evidence. API wiring, operator authorization, live source results, scoring validation, and adoption remain open."
         }
       ]
     },

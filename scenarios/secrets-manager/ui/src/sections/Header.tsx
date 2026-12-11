@@ -1,5 +1,5 @@
 import { RefreshCcw } from "lucide-react";
-import { Button } from "../components/ui/button";
+import { Button } from '@vrooli/react-component-library/Button/2.2.14';
 
 interface HeaderProps {
   isInitialLoading: boolean;
@@ -9,12 +9,12 @@ interface HeaderProps {
 
 export const Header = ({ isInitialLoading, isRefreshing, onRefresh }: HeaderProps) => (
   <header className="rounded-3xl border border-white/10 bg-black/30 p-6 shadow-2xl shadow-emerald-500/10">
-    <p className="text-xs uppercase tracking-[0.3em] text-emerald-300">Security Vault Access Terminal</p>
+    <p className="text-xs uppercase tracking-[0.3em] text-emerald-300">Credential Authority Access Terminal</p>
     <div className="mt-3 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
       <div>
         <h1 className="text-3xl font-semibold tracking-tight text-white">Secrets Manager</h1>
         <p className="mt-2 max-w-2xl text-sm text-white/70">
-          Discover, validate, and provision secrets across the Vrooli resource graph. Monitor vault readiness,
+          Discover, validate, and provision credentials across the Vrooli resource graph. Monitor authority readiness,
           identify critical vulnerabilities, and trigger remediation from one unified control room.
         </p>
       </div>
@@ -26,13 +26,13 @@ export const Header = ({ isInitialLoading, isRefreshing, onRefresh }: HeaderProp
           </div>
         ) : null}
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           onClick={onRefresh}
           disabled={isRefreshing}
           aria-label="Refresh data"
           className="h-10 w-10 p-0"
-        >
+         style={({ background: "transparent" })}>
           <RefreshCcw className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`} />
         </Button>
       </div>

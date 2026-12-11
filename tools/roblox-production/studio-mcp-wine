@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Run the vendor's stdio server inside the same Wine prefix as Studio.
+set -euo pipefail
+if [[ $# != 2 || ! -d "$1" || ! -f "$2/StudioMCP.exe" ]]; then
+    printf '%s\n' 'Usage: studio-mcp-wine WINE_PREFIX STUDIO_INSTALL_DIRECTORY' >&2
+    exit 2
+fi
+export WINEPREFIX
+WINEPREFIX=$(realpath -- "$1")
+cd -- "$2"
+exec wine ./StudioMCP.exe

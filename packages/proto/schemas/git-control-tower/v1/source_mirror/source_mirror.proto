@@ -1,0 +1,76 @@
+syntax = "proto3";
+
+package vrooli.git_control_tower.v1.source_mirror;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/source_mirror;source_mirror_v1";
+
+// SourceMirrorService owns local, human-authorized copies of verified source
+// exports into GCT-managed worktrees. It does not create commits or publish.
+service SourceMirrorService {
+  rpc PrepareMirror(PrepareMirrorRequest) returns (MirrorOperation);
+  rpc GetMirrorOperation(GetMirrorOperationRequest) returns (MirrorOperation);
+  rpc ConfirmMirror(ConfirmMirrorRequest) returns (MirrorIntent);
+  rpc ApplyMirror(ApplyMirrorRequest) returns (MirrorOperation);
+}
+
+message PrepareMirrorRequest {
+  string distribution_id = 1;
+  string repository_id = 2;
+  string destination_prefix = 3;
+}
+message GetMirrorOperationRequest { string operation_id = 1; }
+message ConfirmMirrorRequest {
+  string operation_id = 1;
+  // The operator reviewed the unresolved obligations included in this plan.
+  bool acknowledge_unresolved = 2;
+}
+message ApplyMirrorRequest {
+  string operation_id = 1;
+  string intent_id = 2;
+}
+message MirrorIntent {
+  string intent_id = 1;
+  string operation_id = 2;
+  string expires_at = 3;
+  bool single_use = 4;
+}
+message MirrorFile {
+  string path = 1;
+  string change = 2;
+  string sha256 = 3;
+  uint32 mode = 4;
+  int64 size_bytes = 5;
+  string preimage_sha256 = 6;
+  uint32 preimage_mode = 7;
+}
+message MirrorOperation {
+  string operation_id = 1;
+  string state = 2;
+  string distribution_id = 3;
+  string repository_id = 4;
+  string target_identity = 5;
+  string destination_prefix = 6;
+  string plan_digest = 7;
+  repeated MirrorFile files = 8;
+  int32 add_count = 9;
+  int32 identical_count = 10;
+  int32 conflict_count = 11;
+  repeated string unresolved_obligations = 12;
+  repeated string runtime_requirements = 13;
+  string artifact_digest = 14;
+  string manifest_digest = 15;
+  repeated string applied_paths = 16;
+  string error_category = 17;
+  string safe_error = 18;
+  google.protobuf.Timestamp created_at = 19;
+  google.protobuf.Timestamp updated_at = 20;
+  string source_scenario = 21;
+  string source_digest = 22;
+  string closure_digest = 23;
+  string recipe_digest = 24;
+  string policy_digest = 25;
+  string artifact_id = 26;
+  string approval_digest = 27;
+}

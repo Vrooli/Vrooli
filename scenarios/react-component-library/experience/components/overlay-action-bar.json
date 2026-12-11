@@ -1,0 +1,88 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-component",
+  "schemaVersion": "1.1.0",
+  "component": {
+    "id": "overlay-action-bar",
+    "title": "OverlayActionBar",
+    "purpose": "Keep the primary overlay action visible and related actions on one row, with keyboard access to overflow.",
+    "storyRef": "../../library/components/OverlayActionBar/versions/1.0.4/story.json"
+  },
+  "states": [
+    {
+      "id": "default",
+      "example": "default",
+      "description": "A primary Save and secondary Cancel are visible."
+    },
+    {
+      "id": "overflow-open",
+      "example": "overflow-open",
+      "description": "Additional actions are exposed in a menu."
+    },
+    {
+      "id": "overflow-escape",
+      "example": "overflow-escape",
+      "description": "Escape dismisses overflow and returns focus to More."
+    },
+    {
+      "id": "compact-footer",
+      "example": "compact-footer",
+      "description": "At 272px, Cancel and Save remain on one row."
+    },
+    {
+      "id": "pending-save",
+      "example": "pending-save",
+      "description": "A busy action shows its progress label and stays in place."
+    },
+    {
+      "id": "quiet-destructive",
+      "example": "quiet-destructive",
+      "description": "A secondary destructive action uses a quiet surface."
+    }
+  ],
+  "elements": [
+    {
+      "id": "actions",
+      "role": "group",
+      "description": "The named action group."
+    }
+  ],
+  "claims": [
+    {
+      "id": "group-present",
+      "type": "element-present",
+      "statement": "A named action group contains the overlay controls.",
+      "tier": "machine",
+      "elements": [
+        "actions"
+      ],
+      "states": [
+        "default",
+        "overflow-open",
+        "overflow-escape",
+        "compact-footer",
+        "pending-save",
+        "quiet-destructive"
+      ]
+    },
+    {
+      "id": "visual-hierarchy",
+      "type": "manual-review",
+      "statement": "The primary action leads visually and secondary actions remain legible without competing with it.",
+      "tier": "manual",
+      "elements": [
+        "actions"
+      ],
+      "states": [
+        "default"
+      ]
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "actions": {
+        "selector": "[data-rcl-overlay-action-bar]"
+      }
+    }
+  }
+}

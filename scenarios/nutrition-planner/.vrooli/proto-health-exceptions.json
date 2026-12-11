@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "exceptions": [
+    {
+      "code": "proto.shared_type_misplaced",
+      "message_full_names": [
+        "vrooli.nutrition_planner.v1.catalog.CatalogRevision"
+      ],
+      "reason": "Catalog owns the immutable food and nutrient evidence revision. Capture reviews a candidate and returns the same revision after saving it. Both surfaces already publish this V1 message identity. Moving it would change generated types and descriptor names for Catalog and Capture clients.",
+      "owner_domain": "catalog"
+    },
+    {
+      "code": "proto.shared_type_misplaced",
+      "message_full_names": [
+        "vrooli.nutrition_planner.v1.inventory.PreparationCost"
+      ],
+      "reason": "Inventory owns the preparation cost breakdown. Batch operations and nutrition intake already publish this V1 message identity across Inventory and Nutrition. Moving it would change generated types and descriptor names for existing clients.",
+      "owner_domain": "inventory"
+    },
+    {
+      "code": "proto.shared_type_misplaced",
+      "message_full_names": [
+        "vrooli.nutrition_planner.v1.planning.PreparedCoverageGroup"
+      ],
+      "reason": "Inventory batch preparation and Planning both publish this reservation and coverage projection as a V1 message identity. Moving it would change generated field types and descriptor names for existing clients.",
+      "owner_domain": "planning"
+    },
+    {
+      "code": "proto.shared_type_misplaced",
+      "message_full_names": [
+        "vrooli.nutrition_planner.v1.recipe.CuratedRecipeSource"
+      ],
+      "reason": "Recipe owns the pinned curated-source revision, attribution, and rights. Planning projects the same provenance in starter candidates, and both surfaces already publish this V1 message identity. Moving it would change generated types and descriptor names for existing clients.",
+      "owner_domain": "recipe"
+    }
+  ]
+}

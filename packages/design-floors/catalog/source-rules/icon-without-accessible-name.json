@@ -1,0 +1,10 @@
+{
+  "id": "icon-without-accessible-name",
+  "kind": "source",
+  "source": "map/02-rcl-validation-workbench.md#4.2",
+  "detector": "source-rule/icon-without-accessible-name",
+  "severity": "error",
+  "pastFailure": "An icon-only control exposed its glyph without an accessible name describing its action.",
+  "threshold": { "requiresAccessibleName": true },
+  "calibration": "source-icon-without-accessible-name.json"
+}

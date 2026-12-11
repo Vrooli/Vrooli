@@ -1,0 +1,45 @@
+{
+  "$schema": "../../../../../.vrooli/schemas/component-manifest.schema.json",
+  "assetKind": "component",
+  "catalogId": "data-display.data-table",
+  "deprecatedVersions": [
+    "1.3.3",
+    "1.3.5",
+    "1.2.0",
+    "1.3.4",
+    "1.3.6",
+    "1.4.0",
+    "1.4.1",
+    "1.3.0",
+    "1.3.1"
+  ],
+  "description": "The controlled data presentation with sorting, filtering, pagination, selection, row actions, column visibility, responsive presentation modes, and server-side operation support.",
+  "designStyles": [
+    {
+      "affinity": "native",
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
+    }
+  ],
+  "displayName": "DataTable",
+  "draft": "1.4.11-draft.1",
+  "evictedVersions": [
+    "1.3.5",
+    "1.3.3",
+    "1.3.6",
+    "1.3.4",
+    "1.2.0",
+    "1.4.0",
+    "1.4.1",
+    "1.3.0",
+    "1.3.1",
+    "1.4.7",
+    "1.4.6",
+    "1.4.5",
+    "1.4.4",
+    "1.4.3"
+  ],
+  "latest": "1.4.10",
+  "libraryId": "react-component-library:DataTable",
+  "tags": []
+}

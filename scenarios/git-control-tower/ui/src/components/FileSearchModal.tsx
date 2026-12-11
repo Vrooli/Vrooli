@@ -1,3 +1,4 @@
+import { openModalDialog } from "../lib/openModalDialog";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import {
   Search,
@@ -22,8 +23,7 @@ import {
   addToFileHistory,
   getSavedSearchMode,
   saveSearchMode,
-  fuzzyMatch,
-  fuzzyScore,
+  rankFileSearch,
   getFileIconColor,
   groupMatchesByFile,
   highlightContent,
@@ -108,17 +108,7 @@ export function FileSearchModal({
   const filteredFiles = useMemo(() => {
     if (searchMode !== "files" || !fileData?.files) return [];
 
-    const matched = fileData.files
-      .filter((file) => fuzzyMatch(file.path, debouncedQuery))
-      .map((file) => ({
-        file,
-        score: fuzzyScore(file.path, debouncedQuery)
-      }))
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 100) // Limit to 100 results for performance
-      .map((item) => item.file);
-
-    return matched;
+    return rankFileSearch(fileData.files, debouncedQuery);
   }, [fileData?.files, debouncedQuery, searchMode]);
 
   // Group content search results
@@ -324,8 +314,11 @@ export function FileSearchModal({
   const error = searchMode === "files" ? fileError : contentError;
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-start justify-center pt-[15vh]"
+    <dialog
+      ref={openModalDialog}
+      aria-modal="true"
+      aria-label="File search"
+      className="m-0 h-full max-h-none w-full max-w-none text-inherit fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-start justify-center pt-[15vh]"
       onClick={handleBackdropClick}
       data-testid="file-search-modal"
     >
@@ -738,6 +731,6 @@ export function FileSearchModal({
           </span>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

@@ -1,0 +1,331 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "retired": [
+    {
+      "id": "loading",
+      "reason": "Showed the busy dialog through a hand-built specimen; the submitting story now covers the busy state from args.",
+      "replacedBy": "submitting"
+    }
+  ],
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "busy": false,
+        "cancelLabel": "Cancel",
+        "confirmLabel": "Publish",
+        "description": "Your changes will become visible to everyone with access.",
+        "destructive": false,
+        "open": true,
+        "status": "default",
+        "title": "Publish changes?"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Decidable",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "default"
+        ]
+      },
+      "description": "A modal confirmation names its consequence and offers a primary and a safe action, with focus on the safe one.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alertdialog"
+        },
+        {
+          "kind": "role",
+          "name": "Publish",
+          "role": "button"
+        },
+        {
+          "kind": "role",
+          "name": "Cancel",
+          "role": "button"
+        },
+        {
+          "kind": "text",
+          "value": "Publish changes?"
+        },
+        {
+          "attribute": "data-destructive",
+          "kind": "attribute",
+          "selector": "[data-rcl-alert-dialog-actions]",
+          "value": "false"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Confirmation",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "busy": false,
+        "cancelLabel": "Cancel",
+        "confirmLabel": "Remove workspace",
+        "description": "This removes the workspace and its saved views from your account.",
+        "destructive": true,
+        "open": true,
+        "status": "default",
+        "title": "Remove this workspace?"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Decidable",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A destructive action marks the primary action as destructive.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Remove workspace",
+          "role": "button"
+        },
+        {
+          "attribute": "data-destructive",
+          "kind": "attribute",
+          "selector": "[data-rcl-alert-dialog-actions]",
+          "value": "true"
+        }
+      ],
+      "id": "destructive",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Destructive confirmation",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "busy": false,
+        "cancelLabel": "Cancel",
+        "confirmLabel": "Try again",
+        "description": "Your changes are still safe, but publishing did not finish.",
+        "destructive": false,
+        "errorMessage": "The publishing service timed out. Check your connection and try again.",
+        "open": true,
+        "status": "error",
+        "title": "Publish changes?"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Decidable",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "error"
+        ]
+      },
+      "description": "A failed confirmation keeps the dialog open and announces why.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Publish changes?",
+          "role": "alertdialog"
+        },
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "text",
+          "value": "publishing service timed out"
+        }
+      ],
+      "id": "request-error",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Request error",
+      "role": "boundary",
+      "states": [
+        "error"
+      ]
+    },
+    {
+      "args": {
+        "busy": true,
+        "busyLabel": "Publishing…",
+        "cancelLabel": "Cancel",
+        "confirmLabel": "Publish",
+        "description": "Your changes will become visible to everyone with access.",
+        "destructive": false,
+        "open": true,
+        "status": "default",
+        "title": "Publish changes?"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Decidable",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "While the action runs both buttons are disabled and the primary one says so.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Publishing…",
+          "role": "button"
+        },
+        {
+          "attribute": "disabled",
+          "kind": "attribute",
+          "selector": "button[data-action-id='cancel']",
+          "value": ""
+        }
+      ],
+      "id": "submitting",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Submitting",
+      "role": "boundary",
+      "states": [
+        "loading"
+      ]
+    },
+    {
+      "args": {
+        "busy": false,
+        "cancelLabel": "Cancel",
+        "confirmLabel": "Publish",
+        "description": "",
+        "destructive": false,
+        "open": true,
+        "status": "default",
+        "title": "Publish changes?"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Decidable",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "With no description the dialog still names its decision in the title.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "alertdialog"
+        },
+        {
+          "kind": "text",
+          "value": "Publish changes?"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "No description",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "busy": false,
+        "cancelLabel": "Cancel",
+        "confirmLabel": "Publish",
+        "description": "Publishing makes every change since the last release visible to everyone with access, including drafts that reviewers have not seen yet, so check the summary for release record-0123456789abcdef before you continue.",
+        "destructive": false,
+        "open": true,
+        "status": "default",
+        "title": "Publish changes?"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Decidable",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A long description wraps and scrolls inside the dialog instead of growing it.",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "before you continue"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-alert-dialog]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long description",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    },
+    {
+      "args": {
+        "busy": false,
+        "cancelLabel": "Änderung doch abbrechen",
+        "confirmLabel": "Arbeitsbereich endgültig entfernen",
+        "description": "Diese Änderung kann später nicht rückgängig gemacht werden.",
+        "destructive": true,
+        "open": true,
+        "status": "default",
+        "title": "Arbeitsbereich wirklich endgültig entfernen?"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Decidable",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "Long translated action labels stay inside the dialog.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Arbeitsbereich endgültig entfernen",
+          "role": "button"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-alert-dialog-actions]"
+        }
+      ],
+      "id": "long-actions",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long action labels",
+      "role": "boundary"
+    }
+  ],
+  "title": "Alert Dialog"
+}

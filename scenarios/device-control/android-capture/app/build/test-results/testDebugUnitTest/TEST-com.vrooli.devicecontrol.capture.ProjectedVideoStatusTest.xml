@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.vrooli.devicecontrol.capture.ProjectedVideoStatusTest" tests="1" skipped="0" failures="0" errors="0" timestamp="2026-12-03T07:23:38" hostname="swarminator" time="0.051">
+  <properties/>
+  <testcase name="statusPersistsPairedPrimaryVideoCounters" classname="com.vrooli.devicecontrol.capture.ProjectedVideoStatusTest" time="0.051"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

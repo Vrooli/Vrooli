@@ -1,0 +1,26 @@
+{
+  "$schema": "../../../../../.vrooli/schemas/component-manifest.schema.json",
+  "assetKind": "component",
+  "catalogId": "react-component-library:CanvasFrame",
+  "deprecatedVersions": [
+    "1.0.0",
+    "1.0.1"
+  ],
+  "description": "Reusable canvas frame component implementation for the React component library.",
+  "designStyles": [
+    {
+      "affinity": "native",
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
+    }
+  ],
+  "displayName": "Canvas Frame",
+  "draft": "",
+  "evictedVersions": [
+    "1.0.0",
+    "1.0.1"
+  ],
+  "latest": "1.0.3",
+  "libraryId": "react-component-library:CanvasFrame",
+  "tags": []
+}

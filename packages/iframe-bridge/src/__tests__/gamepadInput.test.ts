@@ -79,17 +79,21 @@ describe('GamepadInputManager', () => {
     vi.useRealTimers();
   });
 
-  it('fires action on rising edge only (not every frame)', () => {
+  it('fires Select and Back once per press even past the repeat delay', () => {
     const { fn, setGamepad } = createMockGetGamepads();
     const mgr = new GamepadInputManager({ getGamepads: fn, onAction });
-    setGamepad(makeGamepad({ buttons: { 0: { pressed: true, touched: true, value: 1 } } }));
+    const pressed = { pressed: true, touched: true, value: 1 };
+    setGamepad(makeGamepad({ buttons: { 0: pressed, 1: pressed } }));
 
     mgr.start();
-    flushRAF(); // frame 1 — rising edge
-    flushRAF(); // frame 2 — held, no repeat yet (within initial delay)
-    flushRAF(); // frame 3
+    vi.advanceTimersByTime(1_000);
+    expect(actions).toEqual(['select', 'back']);
 
-    expect(actions).toEqual(['select']); // only one fire
+    setGamepad(makeGamepad());
+    flushRAF();
+    setGamepad(makeGamepad({ buttons: { 0: pressed, 1: pressed } }));
+    flushRAF();
+    expect(actions).toEqual(['select', 'back', 'select', 'back']);
     mgr.dispose();
   });
 

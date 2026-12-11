@@ -200,6 +200,141 @@ type EnhancedSystemReport struct {
 	AlertsCount         int                      `json:"alerts_count"`
 	InvestigationsCount int                      `json:"investigations_count"`
 	Warnings            []string                 `json:"warnings,omitempty"`
+	OwnerResources      OwnerResourceReport      `json:"owner_resources"`
+	CurrentVRAM         CurrentVRAMSnapshot      `json:"current_vram"`
+	HostResources       HostResourceWindow       `json:"host_resources"`
+}
+
+// OwnerResourceReport summarizes measured process CPU, RSS, swap and GPU
+// residency by owner over a report window. Memory columns sum process-group
+// sample means; they are not a simultaneous host snapshot.
+type OwnerResourceReport struct {
+	WindowStart              time.Time              `json:"window_start"`
+	WindowEnd                time.Time              `json:"window_end"`
+	SampleCoverageStart      time.Time              `json:"sample_coverage_start"`
+	SampleCoverageEnd        time.Time              `json:"sample_coverage_end"`
+	SwapCoverageStart        time.Time              `json:"swap_coverage_start"`
+	SwapCoverageEnd          time.Time              `json:"swap_coverage_end"`
+	Complete                 bool                   `json:"complete"`
+	AttributionComplete      bool                   `json:"attribution_complete"`
+	SwapCoverageComplete     bool                   `json:"swap_coverage_complete"`
+	ReturnedProcessGroups    int                    `json:"returned_process_groups"`
+	SwapMeasuredSamples      int64                  `json:"swap_measured_samples"`
+	SwapUnknownSamples       int64                  `json:"swap_unknown_samples"`
+	Owners                   []OwnerResourceSummary `json:"owners"`
+	OwnerCount               int                    `json:"owner_count"`
+	OwnersTruncated          bool                   `json:"owners_truncated"`
+	InventoryHint            string                 `json:"inventory_hint"`
+	SelectionMethod          string                 `json:"selection_method"`
+	RankingAttributionPolicy string                 `json:"ranking_attribution_policy"`
+	Rankings                 OwnerResourceRankings  `json:"rankings"`
+	UnknownOwnerBreakdown    UnattributedBreakdown  `json:"unknown_owner_breakdown"`
+}
+
+// OwnerResourceRankings are independent top-ten views over the bounded
+// process-group selection. Memory values are sums of group sample means.
+type OwnerResourceRankings struct {
+	CoreHours              []OwnerResourceSummary `json:"core_hours"`
+	RSSGiB                 []OwnerResourceSummary `json:"rss_gib"`
+	SwapGiB                []OwnerResourceSummary `json:"swap_gib"`
+	CoreHoursProcessGroups int                    `json:"core_hours_process_groups"`
+	RSSProcessGroups       int                    `json:"rss_process_groups"`
+	SwapProcessGroups      int                    `json:"swap_process_groups"`
+	CoreHoursCapped        bool                   `json:"core_hours_capped"`
+	RSSCapped              bool                   `json:"rss_capped"`
+	SwapCapped             bool                   `json:"swap_capped"`
+	SelectedProcessGroups  int                    `json:"selected_process_groups"`
+}
+
+// UnattributedBreakdown separates unknown rows last seen during the final
+// fifteen minutes from older rows. Both cohorts still belong to the report's
+// bounded source selection.
+type UnattributedBreakdown struct {
+	RecentCutoff    time.Time `json:"recent_cutoff"`
+	RecentGroups    int       `json:"recent_groups"`
+	RecentSamples   int64     `json:"recent_samples"`
+	RecentCoreHours float64   `json:"recent_core_hours"`
+	RecentRSSGiB    float64   `json:"recent_rss_gib_process_sum"`
+	RecentSwapGiB   float64   `json:"recent_swap_gib_process_sum"`
+	OlderGroups     int       `json:"older_groups"`
+	OlderSamples    int64     `json:"older_samples"`
+	OlderCoreHours  float64   `json:"older_core_hours"`
+	OlderRSSGiB     float64   `json:"older_rss_gib_process_sum"`
+	OlderSwapGiB    float64   `json:"older_swap_gib_process_sum"`
+}
+
+type OwnerResourceSummary struct {
+	Owner                     string  `json:"owner"`
+	ProcessGroups             int     `json:"process_groups"`
+	Samples                   int64   `json:"samples"`
+	CoreHours                 float64 `json:"core_hours"`
+	MeanRSSGiBProcessSum      float64 `json:"mean_rss_gib_process_sum"`
+	MeanSwapGiBProcessSum     float64 `json:"mean_swap_gib_process_sum"`
+	PeakSingleProcessVRAMGiB  float64 `json:"peak_single_process_vram_gib"`
+	SwapMeasuredSamples       int64   `json:"swap_measured_samples"`
+	SwapUnknownSamples        int64   `json:"swap_unknown_samples"`
+	CPUMetricState            string  `json:"cpu_metric_state"`
+	RSSMetricState            string  `json:"rss_metric_state"`
+	SwapMetricState           string  `json:"swap_metric_state"`
+	HistoricalVRAMMetricState string  `json:"historical_vram_metric_state"`
+}
+
+// HostResourceWindow summarizes host-wide RAM headroom and swap using the
+// same retained memory-observation cycles, with actual coverage stated.
+type HostResourceWindow struct {
+	Status                     string    `json:"status"`
+	CoverageStart              time.Time `json:"coverage_start"`
+	CoverageEnd                time.Time `json:"coverage_end"`
+	SampleCount                int       `json:"sample_count"`
+	CompatibleWithReportWindow bool      `json:"compatible_with_report_window"`
+	MemoryStatus               string    `json:"memory_status"`
+	TotalRAMStartGiB           float64   `json:"total_ram_start_gib"`
+	TotalRAMEndGiB             float64   `json:"total_ram_end_gib"`
+	AvailableRAMStartGiB       float64   `json:"available_ram_start_gib"`
+	AvailableRAMEndGiB         float64   `json:"available_ram_end_gib"`
+	AvailableRAMMinGiB         float64   `json:"available_ram_min_gib"`
+	AvailableRAMMaxGiB         float64   `json:"available_ram_max_gib"`
+	AvailableRAMChangeGiB      float64   `json:"available_ram_change_gib"`
+	SwapStatus                 string    `json:"swap_status"`
+	SwapTotalStartGiB          float64   `json:"swap_total_start_gib"`
+	SwapTotalEndGiB            float64   `json:"swap_total_end_gib"`
+	SwapUsedStartGiB           float64   `json:"swap_used_start_gib"`
+	SwapUsedEndGiB             float64   `json:"swap_used_end_gib"`
+	SwapUsedMinGiB             float64   `json:"swap_used_min_gib"`
+	SwapUsedMaxGiB             float64   `json:"swap_used_max_gib"`
+	SwapUsedChangeGiB          float64   `json:"swap_used_change_gib"`
+	SwapTrend                  string    `json:"swap_trend"`
+}
+
+// CurrentVRAMSnapshot distinguishes observed device usage from active capacity
+// claims, which are reservations and may differ from measured use.
+type CurrentVRAMSnapshot struct {
+	Status           string              `json:"status"`
+	ObservedAt       time.Time           `json:"observed_at"`
+	SensingAvailable bool                `json:"sensing_available"`
+	Interpretation   string              `json:"interpretation"`
+	Warnings         []string            `json:"warnings,omitempty"`
+	Devices          []CurrentVRAMDevice `json:"devices,omitempty"`
+	Claims           []CurrentVRAMClaim  `json:"claims,omitempty"`
+}
+
+type CurrentVRAMDevice struct {
+	Index        int    `json:"index"`
+	Name         string `json:"name"`
+	TotalBytes   int64  `json:"total_bytes"`
+	UsedBytes    int64  `json:"used_bytes"`
+	FreeBytes    int64  `json:"free_bytes"`
+	ClaimedBytes int64  `json:"claimed_bytes"`
+}
+
+type CurrentVRAMClaim struct {
+	OwnerKind     string `json:"owner_kind"`
+	OwnerID       string `json:"owner_id"`
+	AmountBytes   int64  `json:"amount_bytes"`
+	GPUIndex      int    `json:"gpu_index"`
+	GPUIndexKnown bool   `json:"gpu_index_known"`
+	Status        string `json:"status"`
+	ActivityState string `json:"activity_state"`
 }
 
 // Update ExecutiveSummary to include new fields

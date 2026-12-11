@@ -1,0 +1,555 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "retired": [
+    {
+      "id": "ready-workspace",
+      "reason": "Rendered the shell inside a hand-built page specimen; the ready story now shows the same region state from args.",
+      "replacedBy": "ready"
+    },
+    {
+      "id": "loading-workspace",
+      "reason": "Rendered the shell inside a hand-built page specimen; the loading story now shows the same region state from args.",
+      "replacedBy": "loading"
+    },
+    {
+      "id": "empty-workspace",
+      "reason": "Rendered the shell inside a hand-built page specimen; the empty story now shows the same region state from args.",
+      "replacedBy": "empty"
+    },
+    {
+      "id": "partial-workspace",
+      "reason": "Rendered the shell inside a hand-built page specimen; the partial story now shows the same region state from args.",
+      "replacedBy": "partial"
+    },
+    {
+      "id": "error-workspace",
+      "reason": "Rendered the shell inside a hand-built page specimen; the error story now shows the same region state from args.",
+      "replacedBy": "error"
+    }
+  ],
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "children": "Recent runs",
+        "metrics": [
+          {
+            "detail": "3 need attention",
+            "label": "Active runs",
+            "value": "12"
+          },
+          {
+            "label": "Queued",
+            "value": "28"
+          }
+        ],
+        "navigation": "Runs, Queue, Reports",
+        "regionId": "operations-runs",
+        "regionState": "ready",
+        "title": "Operations command center"
+      },
+      "description": "A workspace with navigation, metrics and a ready primary region.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "main"
+        },
+        {
+          "kind": "role",
+          "name": "Operations command center",
+          "role": "heading"
+        },
+        {
+          "kind": "text",
+          "value": "Recent runs"
+        },
+        {
+          "attribute": "data-experience-state",
+          "kind": "attribute",
+          "selector": "[data-experience-surface='operations-runs']",
+          "value": "ready"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-command-center] dt",
+          "value": "2"
+        }
+      ],
+      "id": "ready",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Ready workspace",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "children": "Recent runs",
+        "metrics": [
+          {
+            "detail": "3 need attention",
+            "label": "Active runs",
+            "value": "12"
+          },
+          {
+            "label": "Queued",
+            "value": "28"
+          }
+        ],
+        "navigation": "Runs, Queue, Reports",
+        "regionId": "operations-runs",
+        "regionState": "loading",
+        "title": "Operations command center"
+      },
+      "axis": "regionState",
+      "covers": {
+        "regionState": [
+          "loading"
+        ]
+      },
+      "description": "The primary region is loading and announces it.",
+      "expect": [
+        {
+          "attribute": "data-experience-state",
+          "kind": "attribute",
+          "selector": "[data-experience-surface='operations-runs']",
+          "value": "loading"
+        },
+        {
+          "kind": "role",
+          "name": "Loading…",
+          "role": "status"
+        }
+      ],
+      "id": "loading",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Loading",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Recent runs",
+        "metrics": [
+          {
+            "detail": "3 need attention",
+            "label": "Active runs",
+            "value": "12"
+          },
+          {
+            "label": "Queued",
+            "value": "28"
+          }
+        ],
+        "navigation": "Runs, Queue, Reports",
+        "regionId": "operations-runs",
+        "regionState": "empty",
+        "title": "Operations command center"
+      },
+      "axis": "regionState",
+      "covers": {
+        "regionState": [
+          "empty"
+        ]
+      },
+      "description": "The primary region has nothing to show.",
+      "expect": [
+        {
+          "attribute": "data-experience-state",
+          "kind": "attribute",
+          "selector": "[data-experience-surface='operations-runs']",
+          "value": "empty"
+        },
+        {
+          "kind": "text",
+          "value": "Nothing to show yet."
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Empty",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Recent runs",
+        "metrics": [
+          {
+            "detail": "3 need attention",
+            "label": "Active runs",
+            "value": "12"
+          },
+          {
+            "label": "Queued",
+            "value": "28"
+          }
+        ],
+        "navigation": "Runs, Queue, Reports",
+        "regionId": "operations-runs",
+        "regionState": "partial",
+        "title": "Operations command center"
+      },
+      "axis": "regionState",
+      "covers": {
+        "regionState": [
+          "partial"
+        ]
+      },
+      "description": "The primary region announces that some information is missing.",
+      "expect": [
+        {
+          "attribute": "data-experience-state",
+          "kind": "attribute",
+          "selector": "[data-experience-surface='operations-runs']",
+          "value": "partial"
+        },
+        {
+          "kind": "role",
+          "name": "Some information is unavailable.",
+          "role": "status"
+        }
+      ],
+      "id": "partial",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Partial",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Recent runs",
+        "metrics": [
+          {
+            "detail": "3 need attention",
+            "label": "Active runs",
+            "value": "12"
+          },
+          {
+            "label": "Queued",
+            "value": "28"
+          }
+        ],
+        "navigation": "Runs, Queue, Reports",
+        "regionId": "operations-runs",
+        "regionState": "error",
+        "title": "Operations command center"
+      },
+      "axis": "regionState",
+      "covers": {
+        "regionState": [
+          "error"
+        ]
+      },
+      "description": "The primary region failed and says so.",
+      "expect": [
+        {
+          "attribute": "data-experience-state",
+          "kind": "attribute",
+          "selector": "[data-experience-surface='operations-runs']",
+          "value": "error"
+        },
+        {
+          "kind": "role",
+          "name": "This section could not be loaded.",
+          "role": "status"
+        }
+      ],
+      "id": "error",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Error",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Recent runs",
+        "metrics": [
+          {
+            "detail": "3 need attention",
+            "label": "Active runs",
+            "value": "12"
+          },
+          {
+            "label": "Queued",
+            "value": "28"
+          }
+        ],
+        "navigation": "Runs, Queue, Reports",
+        "regionId": "operations-runs",
+        "regionState": "static",
+        "title": "Operations command center"
+      },
+      "axis": "regionState",
+      "covers": {
+        "regionState": [
+          "static"
+        ]
+      },
+      "description": "The primary region is static guidance.",
+      "expect": [
+        {
+          "attribute": "data-experience-state",
+          "kind": "attribute",
+          "selector": "[data-experience-surface='operations-runs']",
+          "value": "static"
+        },
+        {
+          "kind": "text",
+          "value": "Recent runs"
+        }
+      ],
+      "id": "static",
+      "inert": {
+        "reason": "A static primary region presents its children exactly as a ready one does; the state is machine-readable evidence only.",
+        "sameAs": "ready"
+      },
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Static",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Recent runs",
+        "metrics": [],
+        "navigation": "Runs, Queue, Reports",
+        "regionId": "operations-runs",
+        "regionState": "ready",
+        "title": "Operations command center"
+      },
+      "description": "A workspace with no metrics keeps its navigation and region.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "main"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-command-center] dt",
+          "value": "0"
+        }
+      ],
+      "id": "no-metrics",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "No metrics",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "children": "Recent runs",
+        "metrics": [
+          {
+            "detail": "3 need attention",
+            "label": "Active runs",
+            "value": "12"
+          }
+        ],
+        "navigation": "Runs, Queue, Reports",
+        "regionId": "operations-runs",
+        "regionState": "ready",
+        "title": "Operations command center"
+      },
+      "description": "A single metric fills the metrics row.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-command-center] dt",
+          "value": "1"
+        }
+      ],
+      "id": "one",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "One metric",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "children": "Recent runs",
+        "metrics": [
+          {
+            "label": "Active runs",
+            "value": "12"
+          },
+          {
+            "label": "Queued",
+            "value": "28"
+          },
+          {
+            "label": "Failed",
+            "value": "3"
+          },
+          {
+            "label": "Review",
+            "value": "7"
+          },
+          {
+            "label": "Blocked",
+            "value": "2"
+          },
+          {
+            "label": "Retried",
+            "value": "9"
+          },
+          {
+            "label": "Cancelled",
+            "value": "1"
+          },
+          {
+            "label": "Archived",
+            "value": "340"
+          }
+        ],
+        "navigation": "Runs, Queue, Reports",
+        "regionId": "operations-runs",
+        "regionState": "ready",
+        "title": "Operations command center"
+      },
+      "description": "Metrics wrap into as many columns as fit.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-command-center] dt",
+          "value": "8"
+        }
+      ],
+      "id": "many",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Many metrics",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "children": "Recent runs",
+        "metrics": [
+          {
+            "detail": "3 need attention",
+            "label": "Active runs",
+            "value": "12"
+          },
+          {
+            "label": "Queued",
+            "value": "28"
+          }
+        ],
+        "navigation": "Runs, Queue, Reports",
+        "regionId": "operations-runs",
+        "regionState": "ready",
+        "title": "Operations command center"
+      },
+      "composition": {
+        "specimen": {
+          "export": "WithControls",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "Controls sit beside the title.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Refresh",
+          "role": "button"
+        },
+        {
+          "kind": "role",
+          "name": "Export",
+          "role": "button"
+        }
+      ],
+      "id": "controls",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "With controls",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "Recent runs",
+        "metrics": [
+          {
+            "detail": "3 need attention at record-0123456789abcdef",
+            "label": "Active runs across every region and release channel record-0123456789abcdef",
+            "value": "12345678"
+          },
+          {
+            "label": "Queued",
+            "value": "28"
+          }
+        ],
+        "navigation": "Runs, Queue, Reports and every saved view for record-0123456789abcdef",
+        "regionId": "operations-runs",
+        "regionState": "ready",
+        "title": "Operations command center for the regional operations review board and every delegated administrator RC-0123456789"
+      },
+      "description": "Long text wraps and nothing spills out of the shell.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "main"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-command-center]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long title, metrics and navigation",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "CommandCenterShell"
+}

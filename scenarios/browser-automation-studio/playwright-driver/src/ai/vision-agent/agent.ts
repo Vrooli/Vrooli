@@ -20,6 +20,7 @@
  */
 
 import type { Page } from 'rebrowser-playwright';
+import { createHash } from 'node:crypto';
 import type {
   VisionAgent,
   VisionAgentDeps,
@@ -32,7 +33,7 @@ import type {
 } from './types';
 import type { BrowserAction, DoneAction, RequestHumanAction } from '../action/types';
 import { detectCaptcha } from '../detection/captcha-detector';
-import type { TokenUsage, ElementLabel } from '../vision-client/types';
+import type { InferenceReceipt, TokenUsage, ElementLabel } from '../vision-client/types';
 import { extractInteractiveElements, formatElementLabelsForPrompt } from '../screenshot/annotate';
 import { logger } from '../../utils';
 import {
@@ -46,6 +47,7 @@ import {
 } from './loop-detection';
 
 import { AI_DEFAULTS } from '../config';
+import { trimConversationHistory } from './conversation-history';
 import {
   isScreenshotBlockedByCaptcha,
   isGoalAchieved,
@@ -145,7 +147,7 @@ export function createVisionAgent(
 
       deps.logger.info('Vision navigation started', {
         navigationId: navConfig.navigationId,
-        prompt: navConfig.prompt,
+        promptLength: navConfig.prompt.length,
         model: navConfig.model,
         maxSteps,
       });
@@ -179,7 +181,12 @@ export function createVisionAgent(
 
           // Step delay (for rate limiting)
           if (cfg.stepDelayMs > 0 && stepNumber > 1) {
-            await delay(cfg.stepDelayMs);
+            await delay(cfg.stepDelayMs, signal);
+            if (checkAbort()) {
+              status = 'aborted';
+              error = 'Navigation aborted by user';
+              break;
+            }
           }
 
           // Get current URL (before any operations that might fail)
@@ -195,19 +202,30 @@ export function createVisionAgent(
               confidence: captchaResult.confidence,
             });
 
-            // Try to capture a screenshot, but don't fail if it doesn't work
-            // (user can see the live browser anyway)
+            // A strict accessibility-only policy excludes image capture even
+            // from human-intervention evidence. Other modes may attach a frame
+            // to help the operator resolve the detected challenge.
+            const observationMode = navConfig.observationMode ?? 'hybrid';
             let captchaScreenshot: Buffer = Buffer.alloc(0);
-            try {
-              captchaScreenshot = await deps.screenshotCapture.capture(navConfig.page, {
-                quality: cfg.screenshotQuality,
-                fullPage: cfg.fullPageScreenshot,
-              });
-            } catch (screenshotErr) {
-              deps.logger.warn('Screenshot failed during CAPTCHA detection (expected for some CAPTCHAs)', {
-                navigationId: navConfig.navigationId,
-                error: screenshotErr instanceof Error ? screenshotErr.message : String(screenshotErr),
-              });
+            let observationMs = 0;
+            if (observationMode !== 'accessibility-only') {
+              const observationStarted = Date.now();
+              try {
+                captchaScreenshot = await deps.screenshotCapture.capture(navConfig.page, {
+                  quality: cfg.screenshotQuality,
+                  fullPage: cfg.fullPageScreenshot,
+                });
+              } catch (screenshotErr) {
+                deps.logger.warn(
+                  'Screenshot failed during CAPTCHA detection (expected for some CAPTCHAs)',
+                  {
+                    navigationId: navConfig.navigationId,
+                    error:
+                      screenshotErr instanceof Error ? screenshotErr.message : String(screenshotErr),
+                  }
+                );
+              }
+              observationMs = Date.now() - observationStarted;
             }
 
             // Emit awaiting_human step
@@ -222,8 +240,14 @@ export function createVisionAgent(
               } as RequestHumanAction,
               reasoning: `Detected ${captchaResult.type}: ${captchaResult.reason}`,
               screenshot: captchaScreenshot,
+              observationMode,
+              observationSelection: captchaScreenshot.length > 0 ? 'human_intervention_image' : 'none',
+              observationReason: 'captcha_detected_before_model_inference',
+              observationMs,
+              inferenceMs: 0,
               currentUrl,
               tokensUsed: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+              inferenceAttempted: false,
               durationMs: Date.now() - stepStartTime,
               goalAchieved: false,
               awaitingHuman: true,
@@ -240,18 +264,26 @@ export function createVisionAgent(
 
             // Pause and wait for resume or abort
             isPausedState = true;
-            deps.logger.info('Pausing for human intervention', { navigationId: navConfig.navigationId });
-            const pauseResult = await waitForHumanIntervention(signal, (r) => { resumeResolver = r; });
+            deps.logger.info('Pausing for human intervention', {
+              navigationId: navConfig.navigationId,
+            });
+            const pauseResult = await waitForHumanIntervention(signal, (r) => {
+              resumeResolver = r;
+            });
             isPausedState = false;
 
             if (pauseResult === 'aborted') {
-              deps.logger.info('Navigation aborted during human intervention', { navigationId: navConfig.navigationId });
+              deps.logger.info('Navigation aborted during human intervention', {
+                navigationId: navConfig.navigationId,
+              });
               status = 'aborted';
               error = 'Navigation aborted by user';
               break;
             }
 
-            deps.logger.info('Resumed from human intervention', { navigationId: navConfig.navigationId });
+            deps.logger.info('Resumed from human intervention', {
+              navigationId: navConfig.navigationId,
+            });
 
             // After resume, continue loop (will take new screenshot)
             continue;
@@ -259,12 +291,79 @@ export function createVisionAgent(
 
           // OBSERVE: Capture screenshot and extract elements (only if no CAPTCHA detected)
           let screenshot: Buffer;
-          let elementLabels: ElementLabel[];
+          let elementLabels: ElementLabel[] = [];
+          let observationMs = 0;
+          let observationSelection = '';
+          let observationReason = '';
+          let includeImage = true;
+          let observationStarted = Date.now();
+          const observationMode = navConfig.observationMode ?? 'hybrid';
 
           try {
-            const observeResult = await observePhase(navConfig.page, deps, cfg);
+            observationStarted = Date.now();
+            const observeResult = await observePhase(
+              navConfig.page,
+              deps,
+              cfg,
+              observationMode
+            );
+            observationMs = Date.now() - observationStarted;
             screenshot = observeResult.screenshot;
             elementLabels = observeResult.elementLabels.slice(0, cfg.maxElementLabels);
+
+            const hasImage = screenshot.length > 0;
+            const hasAccessibility = elementLabels.length > 0;
+            includeImage = hasImage;
+            switch (observationMode) {
+              case 'hybrid':
+                if (hasAccessibility && hasImage) {
+                  observationSelection = 'accessibility+image';
+                  observationReason = 'policy_selected_all_available';
+                } else if (hasAccessibility) {
+                  observationSelection = 'accessibility';
+                  observationReason = 'image_unavailable_accessibility_fallback';
+                } else if (hasImage) {
+                  observationSelection = 'image';
+                  observationReason = 'accessibility_unavailable_image_fallback';
+                } else {
+                  observationReason = 'no_observation_modality_available';
+                  throw new Error('hybrid observation requires a non-empty accessibility snapshot or screenshot');
+                }
+                break;
+              case 'accessibility-first':
+                if (hasAccessibility) {
+                  includeImage = false;
+                  observationSelection = 'accessibility';
+                  observationReason = 'accessibility_available_image_suppressed';
+                } else if (hasImage) {
+                  observationSelection = 'image_fallback';
+                  observationReason = 'no_interactive_accessibility_elements';
+                } else {
+                  observationReason = 'accessibility_and_image_unavailable';
+                  throw new Error('accessibility-first observation requires accessible elements or a non-empty screenshot fallback');
+                }
+                break;
+              case 'accessibility-only':
+                includeImage = false;
+                if (!hasAccessibility) {
+                  observationSelection = 'none';
+                  observationReason = 'required_accessibility_unavailable';
+                  throw new Error('accessibility-only policy requires interactive accessibility elements');
+                }
+                observationSelection = 'accessibility';
+                observationReason = 'policy_requires_accessibility';
+                break;
+              case 'image-only':
+                if (!hasImage) {
+                  observationSelection = 'none';
+                  observationReason = 'required_image_unavailable';
+                  throw new Error('image-only policy requires a non-empty screenshot');
+                }
+                elementLabels = [];
+                observationSelection = 'image';
+                observationReason = 'policy_requires_image';
+                break;
+            }
 
             // Check for abort after screenshot capture
             if (checkAbort()) {
@@ -273,8 +372,11 @@ export function createVisionAgent(
               break;
             }
           } catch (observeErr) {
+            observationMs = Date.now() - observationStarted;
+            if (!observationReason) observationReason = 'observation_capture_failed';
             // Screenshot failed - this often happens with CAPTCHAs that block page capture
             const errMsg = observeErr instanceof Error ? observeErr.message : String(observeErr);
+            observationReason = 'screenshot_capture_failed';
             deps.logger.warn('Observe phase failed (screenshot error)', {
               navigationId: navConfig.navigationId,
               stepNumber,
@@ -284,6 +386,7 @@ export function createVisionAgent(
             // DECISION: Check if screenshot failure indicates CAPTCHA/verification
             // See decisions.ts for the patterns that trigger this
             if (isScreenshotBlockedByCaptcha(errMsg)) {
+              observationReason = 'screenshot_capture_blocked_possible_captcha';
               deps.logger.info('Screenshot blocked - treating as potential CAPTCHA/verification', {
                 navigationId: navConfig.navigationId,
               });
@@ -295,19 +398,29 @@ export function createVisionAgent(
                 action: {
                   type: 'request_human',
                   reason: 'Screenshot capture blocked - possible CAPTCHA or verification',
-                  instructions: 'Please check the browser for any verification challenges (CAPTCHA, "verify you\'re human", etc.). Complete them and click "I\'m Done".',
+                  instructions:
+                    'Please check the browser for any verification challenges (CAPTCHA, "verify you\'re human", etc.). Complete them and click "I\'m Done".',
                   interventionType: 'captcha',
                 } as RequestHumanAction,
                 reasoning: `Screenshot capture failed: ${errMsg}. This often indicates a CAPTCHA or iframe-based verification blocking page capture.`,
                 screenshot: Buffer.alloc(0),
+                ...observationEvidence(
+                  navConfig,
+                  elementLabels.length > 0 ? 'accessibility' : 'none',
+                  observationReason,
+                  observationMs,
+                  0
+                ),
                 currentUrl,
                 tokensUsed: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+                inferenceAttempted: false,
                 durationMs: Date.now() - stepStartTime,
                 goalAchieved: false,
                 awaitingHuman: true,
                 humanIntervention: {
                   reason: 'Screenshot capture blocked - possible CAPTCHA or verification challenge',
-                  instructions: 'Please check the browser for any verification challenges. Complete them and click "I\'m Done".',
+                  instructions:
+                    'Please check the browser for any verification challenges. Complete them and click "I\'m Done".',
                   interventionType: 'captcha',
                   trigger: 'programmatic',
                 },
@@ -318,36 +431,54 @@ export function createVisionAgent(
 
               // Pause and wait for resume or abort
               isPausedState = true;
-              deps.logger.info('Pausing for human intervention (screenshot blocked)', { navigationId: navConfig.navigationId });
-              const pauseResult = await waitForHumanIntervention(signal, (r) => { resumeResolver = r; });
+              deps.logger.info('Pausing for human intervention (screenshot blocked)', {
+                navigationId: navConfig.navigationId,
+              });
+              const pauseResult = await waitForHumanIntervention(signal, (r) => {
+                resumeResolver = r;
+              });
               isPausedState = false;
 
               if (pauseResult === 'aborted') {
-                deps.logger.info('Navigation aborted during human intervention', { navigationId: navConfig.navigationId });
+                deps.logger.info('Navigation aborted during human intervention', {
+                  navigationId: navConfig.navigationId,
+                });
                 status = 'aborted';
                 error = 'Navigation aborted by user';
                 break;
               }
 
-              deps.logger.info('Resumed from human intervention', { navigationId: navConfig.navigationId });
+              deps.logger.info('Resumed from human intervention', {
+                navigationId: navConfig.navigationId,
+              });
 
               // After resume, continue loop (will try again)
               continue;
             }
 
-            // Non-CAPTCHA screenshot failure - emit error and fail
-            const errorStep = createErrorStep(
-              navConfig.navigationId,
-              stepNumber,
-              Buffer.alloc(0),
-              currentUrl,
-              `Screenshot failed: ${errMsg}`,
-              Date.now() - stepStartTime
-            );
-            await safeEmit(deps, errorStep, navConfig.callbackUrl, navConfig.onStep);
-            status = 'failed';
-            error = `Screenshot failed: ${errMsg}`;
-            break;
+            if (observationMode === 'hybrid' && elementLabels.length > 0) {
+              screenshot = Buffer.alloc(0);
+              includeImage = false;
+              observationSelection = 'accessibility';
+              observationReason = 'image_capture_failed_accessibility_fallback';
+            } else {
+
+              // A strict image policy or missing accessibility fallback cannot
+              // proceed without the observation its contract requires.
+              const errorStep = createErrorStep(
+                navConfig.navigationId,
+                stepNumber,
+                Buffer.alloc(0),
+                currentUrl,
+                `Observation failed: ${errMsg}`,
+                Date.now() - stepStartTime
+              );
+              Object.assign(errorStep, observationEvidence(navConfig, observationSelection || 'none', observationReason, observationMs, 0));
+              await safeEmit(deps, errorStep, navConfig.callbackUrl, navConfig.onStep);
+              status = 'failed';
+              error = `Observation failed: ${errMsg}`;
+              break;
+            }
           }
 
           // Build conversation history for context
@@ -355,7 +486,8 @@ export function createVisionAgent(
             conversationHistory,
             stepNumber,
             navConfig.prompt,
-            elementLabels
+            navConfig.observationMode === 'image-only' ? [] : elementLabels,
+            includeImage ? screenshot : undefined
           );
 
           // PERFORMANCE: Trim old conversation history to prevent context overflow
@@ -368,17 +500,26 @@ export function createVisionAgent(
             goalAchieved: boolean;
             confidence: number;
             tokensUsed: TokenUsage;
+            inferenceReceipt?: InferenceReceipt;
           };
 
+          let inferenceMs = 0;
+          const inferenceStarted = Date.now();
           try {
             analysisResult = await deps.visionClient.analyze({
-              screenshot,
-              elementLabels,
+              screenshot: includeImage ? screenshot : undefined,
+              elementLabels: navConfig.observationMode === 'image-only' ? [] : elementLabels,
               goal: navConfig.prompt,
               conversationHistory,
               currentUrl,
+              includeHistoryImages: includeImage,
+              operationId: createHash('sha256')
+                .update(`${navConfig.rootOperationId}:${stepNumber}`)
+                .digest('hex'),
             });
+            inferenceMs = Date.now() - inferenceStarted;
           } catch (e) {
+            inferenceMs = Date.now() - inferenceStarted;
             const errMsg = e instanceof Error ? e.message : String(e);
             deps.logger.error('Vision model analysis failed', {
               navigationId: navConfig.navigationId,
@@ -393,9 +534,10 @@ export function createVisionAgent(
               screenshot,
               currentUrl,
               errMsg,
-              Date.now() - stepStartTime
+              Date.now() - stepStartTime,
+              true
             );
-
+            Object.assign(errorStep, observationEvidence(navConfig, observationSelection, observationReason, observationMs, inferenceMs));
             await safeEmit(deps, errorStep, navConfig.callbackUrl, navConfig.onStep);
 
             status = 'failed';
@@ -403,10 +545,31 @@ export function createVisionAgent(
             break;
           }
 
+          const stepObservationEvidence = observationEvidence(
+            navConfig, observationSelection, observationReason, observationMs, inferenceMs
+          );
+
           totalTokens += analysisResult.tokensUsed.totalTokens;
 
           // Check for abort after vision API call (before executing action)
           if (checkAbort()) {
+            const abortedStep: NavigationStep = {
+              navigationId: navConfig.navigationId,
+              stepNumber,
+              action: analysisResult.action,
+              reasoning: analysisResult.reasoning,
+              screenshot,
+              currentUrl,
+              tokensUsed: analysisResult.tokensUsed,
+              inferenceReceipt: analysisResult.inferenceReceipt,
+              inferenceAttempted: true,
+              ...stepObservationEvidence,
+              durationMs: Date.now() - stepStartTime,
+              goalAchieved: false,
+              error: 'Navigation aborted after inference',
+              elementLabels,
+            };
+            await safeEmit(deps, abortedStep, navConfig.callbackUrl, navConfig.onStep);
             status = 'aborted';
             error = 'Navigation aborted by user';
             break;
@@ -441,6 +604,9 @@ export function createVisionAgent(
               screenshot,
               currentUrl,
               tokensUsed: analysisResult.tokensUsed,
+              inferenceReceipt: analysisResult.inferenceReceipt,
+              inferenceAttempted: true,
+              ...stepObservationEvidence,
               durationMs: Date.now() - stepStartTime,
               goalAchieved: true,
               elementLabels,
@@ -477,6 +643,9 @@ export function createVisionAgent(
               screenshot,
               currentUrl,
               tokensUsed: analysisResult.tokensUsed,
+              inferenceReceipt: analysisResult.inferenceReceipt,
+              inferenceAttempted: true,
+              ...stepObservationEvidence,
               durationMs: Date.now() - stepStartTime,
               goalAchieved: false,
               awaitingHuman: true,
@@ -493,23 +662,54 @@ export function createVisionAgent(
 
             // Pause and wait for resume or abort
             isPausedState = true;
-            deps.logger.info('Pausing for human intervention (AI requested)', { navigationId: navConfig.navigationId });
-            const pauseResult = await waitForHumanIntervention(signal, (r) => { resumeResolver = r; });
+            deps.logger.info('Pausing for human intervention (AI requested)', {
+              navigationId: navConfig.navigationId,
+            });
+            const pauseResult = await waitForHumanIntervention(signal, (r) => {
+              resumeResolver = r;
+            });
             isPausedState = false;
 
             if (pauseResult === 'aborted') {
-              deps.logger.info('Navigation aborted during human intervention', { navigationId: navConfig.navigationId });
+              deps.logger.info('Navigation aborted during human intervention', {
+                navigationId: navConfig.navigationId,
+              });
               status = 'aborted';
               error = 'Navigation aborted by user';
               break;
             }
 
-            deps.logger.info('Resumed from human intervention', { navigationId: navConfig.navigationId });
+            deps.logger.info('Resumed from human intervention', {
+              navigationId: navConfig.navigationId,
+            });
 
             // After resume, continue loop
             continue;
           }
 
+          // Enforce at the executor boundary, never by trusting the model prompt.
+          if (navConfig.effectPolicy === 'read_only' && analysisResult.action.type !== 'wait') {
+            const rejectedStep: NavigationStep = {
+              navigationId: navConfig.navigationId,
+              stepNumber,
+              action: analysisResult.action,
+              reasoning: analysisResult.reasoning,
+              screenshot,
+              currentUrl,
+              tokensUsed: analysisResult.tokensUsed,
+              inferenceReceipt: analysisResult.inferenceReceipt,
+              inferenceAttempted: true,
+              ...stepObservationEvidence,
+              durationMs: Date.now() - stepStartTime,
+              goalAchieved: false,
+              error: `effect_policy: ${analysisResult.action.type} is not observational`,
+              elementLabels,
+            };
+            await safeEmit(deps, rejectedStep, navConfig.callbackUrl, navConfig.onStep);
+            status = 'failed';
+            error = `effect_policy: ${analysisResult.action.type} is not observational`;
+            break;
+          }
           // ACT: Execute the action
           const executionResult = await deps.actionExecutor.execute(
             navConfig.page,
@@ -528,6 +728,9 @@ export function createVisionAgent(
               screenshot,
               currentUrl,
               tokensUsed: analysisResult.tokensUsed,
+              inferenceReceipt: analysisResult.inferenceReceipt,
+              inferenceAttempted: true,
+              ...stepObservationEvidence,
               durationMs: Date.now() - stepStartTime,
               goalAchieved: false,
               elementLabels,
@@ -570,6 +773,9 @@ export function createVisionAgent(
               screenshot,
               currentUrl,
               tokensUsed: analysisResult.tokensUsed,
+              inferenceReceipt: analysisResult.inferenceReceipt,
+              inferenceAttempted: true,
+              ...stepObservationEvidence,
               durationMs: Date.now() - stepStartTime,
               goalAchieved: false,
               error: loopCheck.reason,
@@ -607,6 +813,9 @@ export function createVisionAgent(
             screenshot,
             currentUrl,
             tokensUsed: analysisResult.tokensUsed,
+            inferenceReceipt: analysisResult.inferenceReceipt,
+            inferenceAttempted: true,
+            ...stepObservationEvidence,
             durationMs: Date.now() - stepStartTime,
             goalAchieved: false,
             error: executionResult.error,
@@ -617,7 +826,12 @@ export function createVisionAgent(
 
           // Delay after action to let page settle (configurable via postActionSettleMs)
           if (cfg.postActionSettleMs > 0) {
-            await delay(cfg.postActionSettleMs);
+            await delay(cfg.postActionSettleMs, signal);
+            if (checkAbort()) {
+              status = 'aborted';
+              error = 'Navigation aborted by user';
+              break;
+            }
           }
         }
 
@@ -643,7 +857,22 @@ export function createVisionAgent(
         abortController = null;
       }
 
+      let verifiedSuccess = false;
+      let extractedData: Record<string, string[]> = {};
+      let verificationError: string | undefined;
+      if (status === 'completed') {
+        try {
+          const observed = await observeTaskResult(navConfig);
+          verifiedSuccess = observed.verifiedSuccess;
+          extractedData = observed.extractedData;
+        } catch (e) {
+          verificationError = e instanceof Error ? e.message : String(e);
+        }
+      }
       const result: NavigationResult = {
+        verifiedSuccess,
+        extractedData,
+        verificationError,
         navigationId: navConfig.navigationId,
         status,
         totalSteps: stepNumber,
@@ -655,7 +884,11 @@ export function createVisionAgent(
       };
 
       deps.logger.info('Navigation completed', {
-        ...result,
+        navigationId: result.navigationId,
+        status: result.status,
+        totalSteps: result.totalSteps,
+        verifiedSuccess: result.verifiedSuccess,
+        verificationError: result.verificationError,
       });
 
       return result;
@@ -692,16 +925,34 @@ export function createVisionAgent(
 async function observePhase(
   page: Page,
   deps: VisionAgentDeps,
-  cfg: { screenshotQuality: number; fullPageScreenshot: boolean }
+  cfg: { screenshotQuality: number; fullPageScreenshot: boolean },
+  observationMode: NonNullable<NavigationConfig['observationMode']>
 ): Promise<{ screenshot: Buffer; elementLabels: ElementLabel[] }> {
-  // Capture screenshot
-  const screenshot = await deps.screenshotCapture.capture(page, {
-    quality: cfg.screenshotQuality,
-    fullPage: cfg.fullPageScreenshot,
-  });
+  let screenshot: Buffer = Buffer.alloc(0);
+  let elementLabels: ElementLabel[] = [];
 
-  // Extract interactive elements
-  const elementLabels = await extractInteractiveElements(page);
+  if (observationMode !== 'image-only') {
+    try {
+      elementLabels = await extractInteractiveElements(page);
+    } catch {
+      // The mode selector below will fall back to a screenshot when allowed,
+      // or fail closed when accessibility is the required observation.
+    }
+  }
+
+  const needsImage = observationMode === 'hybrid' || observationMode === 'image-only' ||
+    (observationMode === 'accessibility-first' && elementLabels.length === 0);
+  if (needsImage) {
+    try {
+      screenshot = await deps.screenshotCapture.capture(page, {
+        quality: cfg.screenshotQuality,
+        fullPage: cfg.fullPageScreenshot,
+      });
+    } catch {
+      // The caller applies the configured mode against the modalities that
+      // were actually captured and records a bounded fallback reason.
+    }
+  }
 
   return { screenshot, elementLabels };
 }
@@ -713,7 +964,8 @@ function updateConversationHistory(
   history: ConversationMessageInterface[],
   stepNumber: number,
   prompt: string,
-  elementLabels: ElementLabel[]
+  elementLabels: ElementLabel[],
+  screenshot?: Buffer
 ): void {
   // Add system prompt on first step
   if (stepNumber === 1) {
@@ -734,47 +986,8 @@ function updateConversationHistory(
   history.push({
     role: 'user',
     content: `Current state (step ${stepNumber}):\n\n${elementContext}\n\nWhat action should I take next to achieve the goal?`,
+    ...(screenshot ? { screenshot } : {}),
   });
-}
-
-/**
- * PERFORMANCE: Trim conversation history to prevent context overflow.
- * Keeps the system message and goal, plus the most recent messages.
- */
-function trimConversationHistory(
-  history: ConversationMessageInterface[],
-  maxMessages: number
-): void {
-  if (history.length <= maxMessages) {
-    return;
-  }
-
-  // Find the indices of system message and goal (usually first 2 messages)
-  let systemAndGoalEnd = 0;
-  for (let i = 0; i < history.length && i < 3; i++) {
-    const entry = history[i];
-    if (!entry) {
-      continue;
-    }
-    if (entry.role === 'system') {
-      systemAndGoalEnd = i + 1;
-    } else if (i === 1 && entry.role === 'user' && entry.content.startsWith('Goal:')) {
-      systemAndGoalEnd = i + 1;
-    }
-  }
-
-  // Calculate how many messages to keep after system/goal
-  const messagesAfterSystemGoal = maxMessages - systemAndGoalEnd;
-  if (messagesAfterSystemGoal <= 0) {
-    return; // Can't trim without removing system/goal
-  }
-
-  // Remove old messages, keeping system/goal at the start and recent at the end
-  const messagesToRemove = history.length - maxMessages;
-  if (messagesToRemove > 0) {
-    // Remove from after systemAndGoalEnd
-    history.splice(systemAndGoalEnd, messagesToRemove);
-  }
 }
 
 /**
@@ -783,7 +996,7 @@ function trimConversationHistory(
 function buildSystemPrompt(): string {
   return `You are a browser automation agent. Your task is to navigate a web page to achieve the user's goal.
 
-You can see a screenshot of the current page and a list of interactive elements with numbered labels.
+You may receive a screenshot, a list of interactive elements with numbered labels, or both. Use only observations present in the current state; do not assume that a screenshot or element list was sent.
 
 For each step, analyze the page and decide on ONE action to take. Respond with:
 1. Your reasoning (what you observe and why you're taking this action)
@@ -812,10 +1025,27 @@ ACTION: click(3)
 
 Important guidelines:
 - Always analyze what you see before acting
+- When interactive labels are absent, use coordinates only for visible targets; never invent element IDs
 - Take one step at a time
 - If you encounter an error, try a different approach
 - Use done(true, "result") when the goal is achieved
 - Use done(false, "reason") if the goal cannot be achieved`;
+}
+
+function observationEvidence(
+  navConfig: NavigationConfig,
+  selection: string,
+  reason: string,
+  observationMs: number,
+  inferenceMs: number
+): Pick<NavigationStep, 'observationMode' | 'observationSelection' | 'observationReason' | 'observationMs' | 'inferenceMs'> {
+  return {
+    observationMode: navConfig.observationMode ?? 'hybrid',
+    observationSelection: selection,
+    observationReason: reason,
+    observationMs,
+    inferenceMs,
+  };
 }
 
 /**
@@ -827,7 +1057,8 @@ function createErrorStep(
   screenshot: Buffer,
   currentUrl: string,
   error: string,
-  durationMs: number
+  durationMs: number,
+  inferenceAttempted = false
 ): NavigationStep {
   return {
     navigationId,
@@ -837,6 +1068,7 @@ function createErrorStep(
     screenshot,
     currentUrl,
     tokensUsed: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+    inferenceAttempted,
     durationMs,
     goalAchieved: false,
     error,
@@ -878,8 +1110,22 @@ async function safeEmit(
 /**
  * Simple delay helper.
  */
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+function delay(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (ms <= 0 || signal?.aborted) {
+      resolve();
+      return;
+    }
+    let timer: ReturnType<typeof setTimeout>;
+    const finish = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', finish);
+      resolve();
+    };
+    timer = setTimeout(finish, ms);
+    signal?.addEventListener('abort', finish, { once: true });
+    if (signal?.aborted) finish();
+  });
 }
 
 /**
@@ -921,10 +1167,7 @@ function waitForHumanIntervention(
 /**
  * Merge two abort signals into one.
  */
-function mergeAbortSignals(
-  signal1: AbortSignal,
-  signal2: AbortSignal
-): AbortSignal {
+function mergeAbortSignals(signal1: AbortSignal, signal2: AbortSignal): AbortSignal {
   const controller = new AbortController();
 
   function onAbort(): void {
@@ -981,7 +1224,9 @@ function buildActionContext(
   action: BrowserAction,
   urlBefore: string,
   urlAfter: string,
-  executionContext?: { scroll?: { positionBefore: { x: number; y: number }; positionAfter: { x: number; y: number } } }
+  executionContext?: {
+    scroll?: { positionBefore: { x: number; y: number }; positionAfter: { x: number; y: number } };
+  }
 ): ActionContext {
   // Start with base context
   const context = createActionContext(action, urlBefore, urlAfter);
@@ -999,4 +1244,54 @@ function buildActionContext(
   }
 
   return context;
+}
+
+/** Deterministic final-page observations; never executes the recorded task again. */
+export async function observeTaskResult(
+  config: Pick<NavigationConfig, 'page' | 'postconditions' | 'extraction'>
+): Promise<{ verifiedSuccess: boolean; extractedData: Record<string, string[]> }> {
+  const conditions = config.postconditions ?? [];
+  const extraction = config.extraction ?? [];
+  if (conditions.length > 16 || extraction.length > 16)
+    throw new Error('task contract exceeds observation budget');
+  for (const condition of conditions) {
+    const locator = config.page.locator(condition.selector);
+    const count = await locator.count();
+    const mode = condition.mode;
+    let valid = false;
+    if (mode === 'exists' || mode === 'ASSERTION_MODE_EXISTS') valid = count > 0;
+    else if (mode === 'count_equals')
+      valid = /^\d+$/.test(condition.expected ?? '') && count === Number(condition.expected);
+    else if (mode === 'text_equals' || mode === 'text_contains') {
+      const text = count > 0 ? ((await locator.first().textContent({ timeout: 1000 })) ?? '') : '';
+      valid =
+        count > 0 &&
+        (mode === 'text_equals'
+          ? text === condition.expected
+          : text.includes(condition.expected ?? ''));
+    }
+    if (!valid) throw new Error(`postcondition_failed: ${condition.selector}`);
+  }
+  const extractedData: Record<string, string[]> = Object.create(null);
+  let bytes = 0;
+  for (const spec of extraction) {
+    if (!spec.name || Object.hasOwn(extractedData, spec.name))
+      throw new Error('invalid extraction name');
+    const locator = config.page.locator(spec.selector);
+    const limit = Math.min(100, Math.max(1, spec.limit || 10));
+    const count = Math.min(await locator.count(), limit);
+    const values: string[] = [];
+    for (let i = 0; i < count; i++) {
+      const item = locator.nth(i);
+      const value =
+        (spec.attribute
+          ? await item.getAttribute(spec.attribute, { timeout: 1000 })
+          : await item.textContent({ timeout: 1000 })) ?? '';
+      bytes += Buffer.byteLength(value);
+      if (bytes > 32768) throw new Error('extraction exceeds 32768 byte budget');
+      values.push(value);
+    }
+    extractedData[spec.name] = values;
+  }
+  return { verifiedSuccess: conditions.length > 0, extractedData };
 }

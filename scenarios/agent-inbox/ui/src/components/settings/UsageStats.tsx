@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Dialog, DialogHeader, DialogBody, DialogFooter } from "../ui/dialog";
-import { Button } from "../ui/button";
+import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
+import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1.0.1";
 import { fetchUsageStats, UsageStats as UsageStatsType, ModelUsage } from "../../lib/api";
 
 interface UsageStatsProps {
@@ -51,9 +51,18 @@ export function UsageStats({ isOpen, onClose }: UsageStatsProps) {
     : [];
 
   return (
-    <Dialog open={isOpen} onClose={onClose} className="sm:max-w-[600px]">
-      <DialogHeader onClose={onClose}>Usage Statistics</DialogHeader>
-      <DialogBody className="max-h-[60vh] overflow-y-auto">
+    <ResponsiveDialog
+      open={isOpen}
+      onOpenChange={(next) => { if (!next) onClose(); }}
+      title="Usage Statistics"
+      closeLabel="Close"
+      dismissAffordance="close"
+      size="md"
+      testId="usage-stats-dialog"
+      panelClassName="sm:max-w-[600px]"
+      contentClassName="max-h-[60vh] overflow-y-auto p-4"
+      footer={<OverlayActionBar actions={[{ id: "close", label: "Close", onSelect: onClose, primary: true }]} />}
+    >
         {loading && (
           <div className="flex items-center justify-center py-8">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-500" />
@@ -149,12 +158,6 @@ export function UsageStats({ isOpen, onClose }: UsageStatsProps) {
             )}
           </div>
         )}
-      </DialogBody>
-      <DialogFooter>
-        <Button variant="secondary" onClick={onClose}>
-          Close
-        </Button>
-      </DialogFooter>
-    </Dialog>
+    </ResponsiveDialog>
   );
 }

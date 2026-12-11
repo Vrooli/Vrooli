@@ -1,6 +1,6 @@
 import { Activity } from "lucide-react";
-import { Button } from "../ui/button";
-import { Card } from "../ui/card";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Card } from "../ui/card-adapter";
 import { ErrorState } from "../ui/error-state";
 import { PageLoadingState } from "../ui/loading-states";
 import { ResponsiveList, ResponsiveListItem } from "../ui/responsive-list";
@@ -108,7 +108,7 @@ export function ExecutionListView({
           <Activity className="mx-auto h-12 w-12 text-slate-600" />
           <h3 className="mt-4 text-lg font-medium text-slate-300">No matching runs</h3>
           <p className="mt-2 text-sm text-slate-400">Try adjusting your search or filter criteria.</p>
-          <Button variant="outline" size="sm" className="mt-4" onClick={onClearFilters}>
+          <Button variant="ghost" data-swarm-outline="true" size="sm" className="mt-4" onClick={onClearFilters}>
             Clear filters
           </Button>
         </Card>

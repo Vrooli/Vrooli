@@ -1,0 +1,180 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "entries": [
+          {
+            "action": "Approved the release",
+            "actor": "Alex Rivera"
+          },
+          {
+            "action": "Changed the retention window to 30 days",
+            "actor": "Sam Okafor"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Audit trail",
+          "role": "list"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.audit-trail'] [role='listitem']",
+          "value": "2"
+        },
+        {
+          "kind": "text",
+          "value": "Approved the release"
+        }
+      ],
+      "id": "default",
+      "name": "Default",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "entries": []
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "role": "status"
+        },
+        {
+          "kind": "text",
+          "value": "No audit entries yet."
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.audit-trail'] [role='listitem']",
+          "value": "0"
+        }
+      ],
+      "id": "empty",
+      "name": "No entries",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "entries": [
+          {
+            "action": "Created the workspace",
+            "actor": "Alex Rivera"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.audit-trail'] [role='listitem']",
+          "value": "1"
+        },
+        {
+          "kind": "text",
+          "value": "Created the workspace"
+        }
+      ],
+      "id": "one",
+      "name": "One entry",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "entries": [
+          {
+            "action": "Created the workspace",
+            "actor": "Alex Rivera"
+          },
+          {
+            "action": "Invited two collaborators",
+            "actor": "Sam Okafor"
+          },
+          {
+            "action": "Uploaded the quarterly export",
+            "actor": "Priya Nair"
+          },
+          {
+            "action": "Approved the release",
+            "actor": "Alex Rivera"
+          },
+          {
+            "action": "Rotated the API key",
+            "actor": "Jordan Lee"
+          },
+          {
+            "action": "Changed the retention window to 30 days",
+            "actor": "Sam Okafor"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.audit-trail'] [role='listitem']",
+          "value": "6"
+        },
+        {
+          "kind": "text",
+          "value": "Rotated the API key"
+        }
+      ],
+      "id": "many",
+      "name": "Many entries",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "entries": [
+          {
+            "action": "Rotated the production API key for every connected workspace, scenario and deployment target after the scheduled quarterly review",
+            "actor": "Bartholomew-Maximilian-Featherstonehaugh-Delacroix-Montgomery-Ashworth"
+          },
+          {
+            "action": "A-single-unbroken-action-token-that-has-no-break-opportunity-at-all-xyz",
+            "actor": "Alex Rivera"
+          }
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Rotated the production API key"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.audit-trail'] [role='listitem']",
+          "value": "2"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='data-display.audit-trail']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long actor and action wrap",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "AuditTrail"
+}

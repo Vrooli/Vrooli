@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1020" viewBox="0 0 1600 1020" role="img" aria-labelledby="title desc">
+  <title id="title">Git Control Tower source mirror, desktop and mobile concept</title>
+  <desc id="desc">Desktop shows a scenario selector, dependency closure and policy evidence, plus a destination plan. Mobile shows the same task as a focused sequence with a bottom action.</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#0b1220"/><stop offset=".55" stop-color="#0f172a"/><stop offset="1" stop-color="#111c2e"/></linearGradient>
+    <filter id="shadow" x="-.1" y="-.1" width="1.2" height="1.3"><feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#000000" flood-opacity=".4"/></filter>
+    <style>
+      text{font-family:Inter,Arial,sans-serif;fill:#e5edf5}.muted{fill:#9aadc0}.small{font-size:14px}.tiny{font-size:12px}.label{font-size:13px;font-weight:700;fill:#94a3b8}.head{font-size:28px;font-weight:700;letter-spacing:-.6px}.cardhead{font-size:17px;font-weight:700}.body{font-size:14px}.bold{font-weight:700}.white{fill:#fff}.blue{fill:#7dd3fc}.line{stroke:#2b3b50;stroke-width:1}.panel{fill:#0d1726;stroke:#2b3b50;stroke-width:1}.chip{fill:#12364a;stroke:#1e4a60;stroke-width:1}.green{fill:#103b30}.amber{fill:#3b3019}
+    </style>
+  </defs>
+  <rect width="1600" height="1020" fill="url(#bg)"/>
+  <text x="44" y="45" class="tiny blue bold" letter-spacing="2">GIT CONTROL TOWER · CONCEPT 01</text>
+  <text x="44" y="88" class="head">One capability, with its real dependencies.</text>
+  <text x="44" y="117" class="small muted">Select a Vrooli scenario, understand the closure, then review the focused destination mirror.</text>
+
+  <text x="44" y="158" class="label">DESKTOP · INSPECT IN PARALLEL</text>
+  <g filter="url(#shadow)">
+    <rect x="44" y="174" width="1070" height="790" rx="18" fill="#0d1726"/>
+  </g>
+  <rect x="44" y="174" width="1070" height="57" rx="18" fill="#111f33" stroke="#2b3b50"/>
+  <rect x="44" y="213" width="1070" height="18" fill="#111f33"/>
+  <rect x="64" y="188" width="29" height="29" rx="8" fill="#2563eb"/><text x="73" y="208" class="body white bold">G</text>
+  <text x="105" y="207" class="body bold">Git Control Tower</text><text x="274" y="207" class="small muted">· scenario mirror</text>
+  <circle cx="1080" cy="202" r="15" fill="#d9f4f2"/><text x="1074" y="207" class="tiny blue bold">M</text>
+  <text x="72" y="266" class="tiny muted">Workspaces / Source mirror</text>
+  <text x="72" y="300" class="head" font-size="24">Prepare a scenario mirror</text>
+  <text x="72" y="325" class="small muted">Choose one capability. Review its source, required dependencies, and exclusions.</text>
+  <rect x="951" y="276" width="135" height="29" rx="15" class="chip"/><text x="970" y="295" class="tiny blue bold">1 OF 4 · SOURCE</text>
+
+  <!-- source panel -->
+  <rect x="72" y="351" width="493" height="426" rx="12" class="panel"/>
+  <text x="92" y="382" class="cardhead">Source scenario</text>
+  <text x="92" y="405" class="tiny muted">The Vrooli monorepo remains the source of truth.</text>
+  <rect x="92" y="424" width="453" height="46" rx="8" fill="#111f33" stroke="#30445d"/>
+  <text x="107" y="453" class="body bold">scenario-to-repository</text><text x="520" y="453" class="body muted">⌄</text>
+  <circle cx="102" cy="502" r="5" fill="#22a184"/><text x="117" y="507" class="small bold">scenario-to-repository</text><rect x="288" y="490" width="65" height="23" rx="12" fill="#17263a"/><text x="299" y="506" class="tiny muted">selected</text>
+  <path d="M102 514v144" class="line"/>
+  <path d="M102 534h16M102 577h16M102 620h16" class="line"/>
+  <text x="128" y="539" class="small">Scenario-owned API, UI, CLI, and contracts</text>
+  <text x="128" y="582" class="small">Resolved local dependencies</text><rect x="330" y="565" width="105" height="23" rx="12" fill="#17263a"/><text x="342" y="581" class="tiny muted">from analyzer</text>
+  <text x="128" y="625" class="small">External runtime requirements</text><rect x="328" y="608" width="118" height="23" rx="12" fill="#17263a"/><text x="340" y="624" class="tiny muted">listed separately</text>
+  <rect x="92" y="689" width="161" height="30" rx="7" fill="#111f33" stroke="#d9e3e9"/><text x="104" y="709" class="tiny muted">Closure review · pending</text>
+  <rect x="263" y="689" width="145" height="30" rx="7" fill="#111f33" stroke="#d9e3e9"/><text x="274" y="709" class="tiny muted">Privacy policy · required</text>
+
+  <!-- closure / policy / destination panel -->
+  <rect x="581" y="351" width="505" height="426" rx="12" class="panel"/>
+  <text x="601" y="382" class="cardhead">Closure and policy</text>
+  <text x="601" y="405" class="tiny muted">Every included path needs an explainable reason.</text>
+  <rect x="601" y="421" width="465" height="54" rx="8" fill="#162437"/><circle cx="620" cy="448" r="11" class="green"/><text x="616" y="453" class="tiny bold" fill="#147147">✓</text><text x="641" y="446" class="small bold">Dependency closure</text><text x="641" y="463" class="tiny muted">Resolved by Scenario Dependency Analyzer</text>
+  <rect x="601" y="484" width="465" height="54" rx="8" fill="#162437"/><circle cx="620" cy="511" r="11" class="amber"/><text x="616" y="516" class="tiny bold" fill="#8a6410">…</text><text x="641" y="509" class="small bold">Publishability scan</text><text x="641" y="526" class="tiny muted">Private paths and secret-like content checked</text>
+  <rect x="601" y="547" width="465" height="54" rx="8" fill="#162437"/><circle cx="620" cy="574" r="11" class="chip"/><text x="616" y="579" class="tiny bold blue">i</text><text x="641" y="572" class="small bold">Runtime obligations</text><text x="641" y="589" class="tiny muted">Listed in the package; not silently bundled</text>
+  <text x="601" y="630" class="cardhead">Destination plan</text><text x="601" y="651" class="tiny muted">Choose the receiving repository and folder.</text>
+  <rect x="601" y="665" width="224" height="43" rx="7" fill="#111f33" stroke="#30445d"/><text x="612" y="681" class="tiny muted">REPOSITORY</text><text x="612" y="699" class="tiny">Choose repository</text>
+  <rect x="836" y="665" width="230" height="43" rx="7" fill="#111f33" stroke="#30445d"/><text x="847" y="681" class="tiny muted">FOLDER</text><text x="847" y="699" class="tiny">packages/source/</text>
+  <rect x="601" y="718" width="465" height="42" rx="7" fill="#162437"/><text x="612" y="736" class="tiny bold">Review preview</text><text x="612" y="752" class="tiny muted">Included/excluded paths and destination changes before apply.</text>
+  <path d="M72 807h1014" class="line"/>
+  <text x="72" y="837" class="tiny muted">No destination changes until the reviewed plan is explicitly applied.</text>
+  <rect x="901" y="817" width="185" height="48" rx="9" fill="#2563eb"/><text x="930" y="847" class="body white bold">Review closure  →</text>
+  <text x="72" y="912" class="tiny muted">Concept state: closure not yet analyzed; destination controls are illustrative.</text>
+
+  <!-- phone -->
+  <text x="1160" y="158" class="label">MOBILE · GUIDED STEPS</text>
+  <g filter="url(#shadow)"><rect x="1160" y="174" width="386" height="790" rx="35" fill="#193446"/></g>
+  <rect x="1170" y="184" width="366" height="770" rx="27" fill="#0d1726"/>
+  <rect x="1170" y="184" width="366" height="52" rx="27" fill="#111f33"/>
+  <rect x="1170" y="220" width="366" height="16" fill="#111f33"/>
+  <rect x="1186" y="196" width="27" height="27" rx="7" fill="#2563eb"/><text x="1194" y="215" class="tiny white bold">G</text><text x="1221" y="214" class="small bold">Git Control Tower</text><circle cx="1512" cy="210" r="13" fill="#12364a"/><text x="1508" y="214" class="tiny blue bold">M</text>
+  <text x="1190" y="266" class="tiny muted">Source mirror</text><text x="1190" y="296" class="cardhead" font-size="21">Choose a capability</text>
+  <text x="1190" y="318" class="tiny muted">The monorepo stays canonical. Review what</text><text x="1190" y="335" class="tiny muted">travels with this scenario.</text>
+  <rect x="1190" y="350" width="100" height="25" rx="13" class="chip"/><text x="1203" y="367" class="tiny blue bold">STEP 1 OF 4</text>
+  <rect x="1190" y="390" width="326" height="100" rx="11" class="panel"/><text x="1205" y="416" class="small bold">Scenario</text><text x="1205" y="436" class="tiny muted">Select one Vrooli capability.</text><rect x="1205" y="447" width="296" height="30" rx="7" fill="#111f33" stroke="#30445d"/><text x="1216" y="467" class="tiny bold">scenario-to-repository</text><text x="1480" y="467" class="small muted">⌄</text>
+  <rect x="1190" y="501" width="326" height="228" rx="11" class="panel"/><text x="1205" y="529" class="small bold">What is included</text><text x="1205" y="550" class="tiny muted">Dependency closure · awaiting analysis</text>
+  <circle cx="1212" cy="579" r="4" fill="#22a184"/><text x="1224" y="583" class="tiny bold">Selected scenario</text><path d="M1212 590v86M1212 610h12M1212 641h12M1212 672h12" class="line"/><text x="1230" y="614" class="tiny">Scenario code and contracts</text><text x="1230" y="645" class="tiny">Required local dependencies</text><text x="1230" y="676" class="tiny">Runtime needs listed separately</text>
+  <rect x="1205" y="695" width="130" height="24" rx="7" fill="#111f33" stroke="#d9e3e9"/><text x="1215" y="711" class="tiny muted">Policy check pending</text>
+  <rect x="1190" y="740" width="326" height="82" rx="11" class="panel"/><text x="1205" y="769" class="small bold">Destination</text><text x="1205" y="791" class="tiny muted">Set the receiving repo in the next step.</text>
+  <rect x="1170" y="851" width="366" height="103" fill="#111f33"/><path d="M1170 851h366" class="line"/><text x="1190" y="878" class="tiny muted">No changes applied yet</text><rect x="1324" y="861" width="192" height="48" rx="9" fill="#2563eb"/><text x="1345" y="891" class="small white bold">Review closure  →</text>
+  <text x="1190" y="931" class="tiny muted">Next action stays in the thumb zone.</text>
+</svg>

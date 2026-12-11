@@ -1,0 +1,7 @@
+com.vrooli.devicecontrol.capture.app-pngs-0 /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/build/generated/res/pngs/debug
+com.vrooli.devicecontrol.capture.app-resValues-1 /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/build/generated/res/resValues/debug
+com.vrooli.devicecontrol.capture.app-packageDebugResources-2 /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/build/intermediates/incremental/debug/packageDebugResources/merged.dir
+com.vrooli.devicecontrol.capture.app-packageDebugResources-3 /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/build/intermediates/incremental/debug/packageDebugResources/stripped.dir
+com.vrooli.devicecontrol.capture.app-debug-4 /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/build/intermediates/merged_res/debug/mergeDebugResources
+com.vrooli.devicecontrol.capture.app-debug-5 /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/debug/res
+com.vrooli.devicecontrol.capture.app-main-6 /home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/res

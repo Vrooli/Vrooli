@@ -1,0 +1,10 @@
+{
+  "id": "card-wrapping-page-sections",
+  "kind": "source",
+  "source": "map/02-rcl-validation-workbench.md#4.5",
+  "detector": "source-rule/card-wrapping-page-sections",
+  "severity": "warning",
+  "pastFailure": "Page sections were framed as repeated floating cards, obscuring the page hierarchy.",
+  "threshold": { "forbiddenPattern": "section-card-wrapper" },
+  "calibration": "source-card-wrapping-page-sections.json"
+}

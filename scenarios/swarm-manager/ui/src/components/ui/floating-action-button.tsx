@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { cn } from "../../lib/utils";
-import { Button, type ButtonProps } from "./button";
+import { Button, type ButtonProps } from "@vrooli/react-component-library/Button/2";
 
 interface FloatingActionButtonProps extends Omit<ButtonProps, "children"> {
   icon: ReactNode;

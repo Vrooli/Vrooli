@@ -1,0 +1,252 @@
+{
+  "_metadata": {
+    "description": "One-person local dataset, onboarding, dietary rules, kitchen capabilities, demo separation, and priority weights.",
+    "module": "workspace-and-profile",
+    "prd_ref": "PRD.md",
+    "priority": "P0",
+    "schema_version": "1.0.0",
+    "auto_sync_enabled": false
+  },
+  "requirements": [
+    {
+      "id": "WS-001",
+      "title": "Records stay within the single local dataset",
+      "status": "planned",
+      "prd_ref": "OT-P0-001",
+      "category": "security",
+      "criticality": "P0",
+      "description": "The scenario shall serve one person's local dataset without sign-in or workspace selection. Writes and nested references shall preserve integrity within that dataset; the product shall not implement multi-user or tenant isolation.",
+      "tags": [
+        "workspace",
+        "data-integrity",
+        "local-runtime"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "planned",
+          "notes": "Queries and writes operate on the one local dataset. Reject missing, stale, or invalid nested references; no cross-workspace isolation requirement applies."
+        },
+        {
+          "type": "test",
+          "phase": "integration",
+          "status": "planned",
+          "notes": "Verify caller-supplied identifiers cannot redirect writes outside the one configured local dataset."
+        },
+        {
+          "type": "test",
+          "phase": "integration",
+          "status": "planned",
+          "notes": "Verify a fresh browser, CLI, and a direct request to the registered serving endpoint can read the existing workspace without a sign-in, bearer token, or forwarded identity."
+        }
+      ]
+    },
+    {
+      "id": "WS-002",
+      "title": "Saved edits survive refresh and new sessions",
+      "status": "planned",
+      "prd_ref": "OT-P0-001",
+      "category": "storage",
+      "criticality": "P0",
+      "description": "When a saved edit is committed, the scenario shall persist it durably across refresh and new sessions.",
+      "tags": [
+        "persistence",
+        "durability",
+        "recovery"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "phase": "integration",
+          "status": "planned",
+          "notes": "Planned: save a profile edit, restart the API and reload the UI, and observe the same record; a failed save visibly retains the local draft (ACT-034)."
+        }
+      ]
+    },
+    {
+      "id": "WS-003",
+      "title": "Fixtures are never silently adopted as real data",
+      "status": "planned",
+      "prd_ref": "OT-P0-001",
+      "category": "policy",
+      "criticality": "P0",
+      "description": "The local install shall not seed demo plans, intake, stock, or targets into the person's one local dataset and shall not expose a demo-mode or dataset switch. Example data is viewed through the separately operated shared read-only demo. Synthetic test fixtures may be seeded only into an isolated Test Genie database.",
+      "tags": [
+        "fixtures",
+        "honesty",
+        "isolation"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "phase": "integration",
+          "status": "planned",
+          "notes": "A fresh local install has no sample plan, intake, stock, or targets; its profile remains unconfigured. UI loading and error states never display example numbers as saved facts. Test Genie seed script rejects any database path outside its isolated storage root."
+        }
+      ]
+    },
+    {
+      "id": "WS-004",
+      "title": "Four-step setup is a resumable draft",
+      "status": "planned",
+      "prd_ref": "OT-P0-002",
+      "category": "ui",
+      "criticality": "P0",
+      "description": "The setup experience shall present the four steps Your food, Your kitchen, Your rhythm, and Ready, reuse the Kitchen equipment tiles and scene, keep all edits as a draft separate from active settings until the final apply, preserve entered values across Back, Continue, refresh, and resume, and allow Explore first with an explicit unconfigured state that never claims suggestions fit rules the user has not entered.",
+      "tags": [
+        "onboarding",
+        "draft",
+        "ux"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "ui/src/features/onboarding/OnboardingPage.test.tsx::[REQ:WS-004] resumes the rhythm draft independently from active preferences",
+          "notes": "Exercises a saved setup draft resuming independently from active preferences. This UI test does not cover the separate concurrency-recovery validation below."
+        },
+        {
+          "type": "manual",
+          "phase": "business",
+          "status": "planned",
+          "notes": "Planned UI journey: leave setup mid-step, reopen, and confirm the resumable draft with Keep editing / Discard behavior."
+        }
+      ]
+    },
+    {
+      "id": "WS-005",
+      "title": "Diet presets compile to explicit, versioned rules",
+      "status": "planned",
+      "prd_ref": "OT-P0-002",
+      "category": "domain",
+      "criticality": "P0",
+      "description": "The scenario shall compile data-driven diet presets into explicit active rules, keep composable exclusions separate from the preset, and record the preset version plus expanded rules so a later preset update cannot silently change the user's contract.",
+      "tags": [
+        "rules",
+        "presets",
+        "diet"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "planned",
+          "notes": "Planned: switching vegan/vegetarian/pescatarian/everything/plant-forward/my-own-way yields the documented rules while independent restrictions survive (ACT-003)."
+        },
+        {
+          "type": "test",
+          "phase": "integration",
+          "status": "planned",
+          "notes": "Planned: a restriction whose evidence is unresolved raises Needs information rather than passing (ACT-004)."
+        }
+      ]
+    },
+    {
+      "id": "WS-006",
+      "title": "Kitchen capabilities and priorities are stable inputs",
+      "status": "planned",
+      "prd_ref": "OT-P0-002",
+      "category": "domain",
+      "criticality": "P0",
+      "description": "The scenario shall store kitchen equipment as stable capability identifiers rather than display text, accept zero appliances, and map ordinary-language priority answers to editable cost, effort, and variety weights while preserving a persisted custom vector after reload.",
+      "tags": [
+        "kitchen",
+        "priorities",
+        "onboarding"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "planned",
+          "notes": "Planned: answer-to-weight mapping matches the documented table and a custom vector reopens as Custom, not a quantized preset (ACT-005, ACT-006)."
+        },
+        {
+          "type": "manual",
+          "phase": "business",
+          "status": "planned",
+          "notes": "Planned UI journey: select zero appliances and confirm ready-to-eat assembly meals are still offered."
+        }
+      ]
+    },
+    {
+      "id": "WS-007",
+      "title": "Apply previews conflicts and counts eligibility truthfully",
+      "status": "planned",
+      "prd_ref": "OT-P0-002",
+      "category": "service",
+      "criticality": "P0",
+      "description": "When a valid profile is applied, the scenario shall permit an empty collection, preview existing-plan conflicts, count eligibility with the shared evaluator, never relax rules, and offer Add meal, clearly labeled examples or Today without requiring a starter plan (ND-007).",
+      "tags": [
+        "eligibility",
+        "apply",
+        "conflict"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "implemented",
+          "ref": "api/handlers/profile/connect_handler_test.go::TestApplyProfilePersistsNonDefaultDietaryRulesAndReportsHardExclusions",
+          "notes": "Checks persisted non-default dietary rules and reports hard exclusions in profile apply; it does not cover the other setup-review journeys."
+        },
+        {
+          "type": "test",
+          "phase": "integration",
+          "status": "implemented",
+          "ref": "api/handlers/profile/saved_plan_review_test.go::TestSetupReviewUsesSavedPinsAndLeavesPlanAndIntakeUntouched",
+          "notes": "Uses persisted pins and partial intake; verifies review surfaces future lock/unknown-evidence conflicts and Apply leaves the saved plan and intake untouched."
+        },
+        {
+          "type": "test",
+          "phase": "integration",
+          "status": "implemented",
+          "ref": "api/handlers/planning/locked_swap_test.go::TestMountedLockedSwapRepairPreservesOtherMealsAndChecksIntakeAtCommit",
+          "notes": "Checks a reviewed locked-meal repair, pinned eligibility and commit-time intake while preserving unrelated meals and recorded intake."
+        },
+        {
+          "type": "manual",
+          "phase": "business",
+          "status": "planned",
+          "notes": "Planned UI journey: review and apply an edited setup and confirm the previewed count matches planner eligibility."
+        },
+        {
+          "type": "test",
+          "phase": "business",
+          "status": "planned",
+          "notes": "Given the selected 2026-10-03 contract, when WS-007 behavior is exercised on persisted isolated fixtures, then the selected amendment and unchanged domain invariants hold. Exact test reference must be earned; no validation claimed."
+        }
+      ]
+    },
+    {
+      "id": "WS-008",
+      "title": "A fresh local dataset is an explicit unconfigured state",
+      "status": "planned",
+      "prd_ref": "OT-P0-002",
+      "category": "domain",
+      "criticality": "P0",
+      "description": "When a workspace has no applied profile or saved plan, the scenario shall return an explicit unconfigured or empty state from profile, planning, swap, and feedback operations instead of an internal error, and the UI shall offer setup, Choose a meal, or Plan my week rather than demo content.",
+      "tags": [
+        "onboarding",
+        "empty-state",
+        "honesty"
+      ],
+      "validation": [
+        {
+          "type": "test",
+          "phase": "unit",
+          "status": "planned",
+          "notes": "Planned: profile lookup on a fresh workspace maps no rows to the domain not-found error and planning, swap, and feedback return typed empty-plan states (blockers B2 and B3 in docs/internal/REDESIGN_PLAN.md §3.2)."
+        },
+        {
+          "type": "test",
+          "phase": "integration",
+          "status": "planned",
+          "notes": "Planned: a fresh real account opens every destination with intentional empty states and no demo data leakage (AT-001, ACT-001)."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,733 @@
+{
+  "$schema": "../../../../.vrooli/schemas/cli-manifest.schema.json",
+  "name": "vrooli-mail",
+  "description": "Mail account and communication command surface.",
+  "groups": [
+    {
+      "name":"messages",
+      "description":"Read captured mailbox messages",
+      "commands":[{
+        "name":"thread",
+        "description":"List one account-scoped captured thread; capture completeness is unknown",
+        "flags":[
+          {"name":"account","required":true,"bind":{"field":"account_id"}},
+          {"name":"thread","required":true,"bind":{"field":"thread_id"}},
+          {"name":"references","bind":{"field":"references_message_id"},"description":"Only show possible replies referencing this exact Internet Message-ID"},
+          {"name":"limit","default":"25","bind":{"field":"limit"}},
+          {"name":"cursor-id","local_only":true},
+          {"name":"cursor-time","local_only":true}
+        ],
+        "binding":{"kind":"connect-rpc","service":"vrooli.vrooli_mail.v1.messages.MessagesService","method":"ListMessages"},
+        "governance":{"effect":"read","run_eligible":true,"permissions":["network:internal"]},
+        "architecture":{"primitive":"proto_list"}
+      },{
+        "name":"get",
+        "description":"Read one captured message and its untrusted MIME content",
+        "flags":[
+          {"name":"account","required":true,"bind":{"field":"account_id"}},
+          {"name":"id","required":true,"bind":{"field":"message_id"}}
+        ],
+        "binding":{"kind":"connect-rpc","service":"vrooli.vrooli_mail.v1.messages.MessagesService","method":"GetMessage"},
+        "governance":{"effect":"read","run_eligible":true,"permissions":["network:internal"]},
+        "architecture":{"primitive":"proto_list"}
+      },{
+        "name":"download-attachment",
+        "description":"Save one captured message attachment to a new file",
+        "flags":[
+          {"name":"account","required":true,"bind":{"field":"account_id"}},
+          {"name":"message","required":true,"bind":{"field":"message_id"}},
+          {"name":"attachment","required":true,"bind":{"field":"attachment_id"}},
+          {"name":"output","required":true,"local_only":true}
+        ],
+        "binding":{"kind":"connect-rpc","service":"vrooli.vrooli_mail.v1.messages.MessagesService","method":"GetAttachment"},
+        "governance":{"effect":"write","run_eligible":true,"permissions":["filesystem:write","network:internal"]},
+        "architecture":{"primitive":"proto_mutation"}
+      },{
+        "name":"semantic-search",
+        "description":"Rank one captured account page using local semantic embeddings",
+        "flags":[{"name":"account","required":true,"bind":{"field":"account_id"}},{"name":"query","required":true,"bind":{"field":"query"}},{"name":"limit","default":"20","bind":{"field":"limit"}},{"name":"cursor-id","local_only":true},{"name":"cursor-time","local_only":true}],
+        "binding":{"kind":"connect-rpc","service":"vrooli.vrooli_mail.v1.messages.MessagesService","method":"SemanticSearch"},
+        "governance":{"effect":"read","run_eligible":true,"permissions":["network:internal"]},"architecture":{"primitive":"proto_list"}
+      },{
+        "name":"organize",
+        "description":"Apply a reversible action to one captured message; synchronize to refresh labels",
+        "flags":[
+          {"name":"account","required":true,"bind":{"field":"account_id"}},
+          {"name":"message","required":true,"bind":{"field":"message_id"}},
+          {"name":"action","required":true,"bind":{"field":"action"},"description":"archive, unarchive, mark_read, mark_unread, star, or unstar"}
+        ],
+        "binding":{"kind":"connect-rpc","service":"vrooli.vrooli_mail.v1.messages.MessagesService","method":"OrganizeMessage"},
+        "governance":{"effect":"write","run_eligible":true,"permissions":["network:internal"]},
+        "architecture":{"primitive":"proto_mutation"}
+      }]
+    },
+    {
+      "name": "delivery",
+      "description": "Submit an approved draft and inspect an uncertain delivery",
+      "commands": [
+        {
+          "name":"await-reply",
+          "description":"Park the assigned agent until a possible reply is captured or the wait expires",
+          "flags":[{"name":"handle","required":true,"local_only":true}],
+          "binding":{"kind":"local"},
+          "needs_api":true,
+          "governance":{"effect":"write","run_eligible":true,"permissions":["network:internal"]},
+          "architecture":{"primitive":"action"}
+        },
+        {
+          "name":"create-reply-wait",
+          "description":"Create a bounded wait for the assigned agent run",
+          "flags":[{"name":"account","required":true,"bind":{"field":"account_id"}},{"name":"command","required":true,"bind":{"field":"command_id"}},{"name":"request","required":true,"bind":{"field":"request_id"}},{"name":"expires-at","required":true,"description":"RFC3339 expiry","bind":{"field":"expires_at_unix"}}],
+          "binding":{"kind":"connect-rpc","service":"vrooli.vrooli_mail.v1.proposals.ProposalsService","method":"CreateReplyWait"},
+          "governance":{"effect":"write","run_eligible":true,"permissions":["network:internal"]},
+          "architecture":{"primitive":"proto_mutation"}
+        },
+        {
+          "name":"reply-wait-status",
+          "description":"Check an assigned agent's reply wait",
+          "flags":[{"name":"handle","required":true,"bind":{"field":"handle"}}],
+          "binding":{"kind":"connect-rpc","service":"vrooli.vrooli_mail.v1.proposals.ProposalsService","method":"GetReplyWait"},
+          "governance":{"effect":"read","run_eligible":true,"permissions":["network:internal"]},
+          "architecture":{"primitive":"proto_list"}
+        },
+        {
+          "name":"follow-ups",
+          "description":"List sent commands and their saved follow-up plans",
+          "flags":[{"name":"account","required":true,"bind":{"field":"account_id"}},{"name":"limit","default":"25","bind":{"field":"limit"}},{"name":"after","bind":{"field":"after_command_id"}},{"name":"mine","type":"bool","description":"Only plans reviewed for the calling agent run","bind":{"field":"assigned_to_me"}}],
+          "binding":{"kind":"connect-rpc","service":"vrooli.vrooli_mail.v1.proposals.ProposalsService","method":"ListFollowUps"},
+          "governance":{"effect":"read","run_eligible":true,"permissions":["network:internal"]},
+          "architecture":{"primitive":"proto_list"}
+        },
+        {
+          "name":"follow-up",
+          "description":"Read the follow-up plan for a verified sent command",
+          "flags":[{"name":"account","required":true,"bind":{"field":"account_id"}},{"name":"command","required":true,"bind":{"field":"command_id"}}],
+          "binding":{"kind":"connect-rpc","service":"vrooli.vrooli_mail.v1.proposals.ProposalsService","method":"GetFollowUp"},
+          "governance":{"effect":"read","run_eligible":true,"permissions":["network:internal"]},
+          "architecture":{"primitive":"proto_list"}
+        },
+        {
+          "name": "send-approved",
+          "description": "Submit one exact approved draft using a stable command ID",
+          "flags": [
+            {"name":"account","required":true,"bind":{"field":"account_id"}},
+            {"name":"proposal","required":true,"bind":{"field":"proposal_id"}},
+            {"name":"command","required":true,"bind":{"field":"command_id"}}
+          ],
+          "binding": {"kind":"connect-rpc","service":"vrooli.vrooli_mail.v1.proposals.ProposalsService","method":"SendApproved"},
+          "governance": {"effect":"write","run_eligible":true,"permissions":["network:internal","network:external"]},
+          "architecture": {"primitive":"proto_mutation"}
+        },
+        {
+          "name": "reconcile",
+          "description": "Check provider evidence for an existing delivery command without sending",
+          "flags": [
+            {"name":"account","required":true,"bind":{"field":"account_id"}},
+            {"name":"command","required":true,"bind":{"field":"command_id"}}
+          ],
+          "binding": {"kind":"connect-rpc","service":"vrooli.vrooli_mail.v1.proposals.ProposalsService","method":"ReconcileSend"},
+          "governance": {"effect":"read","run_eligible":true,"permissions":["network:internal","network:external"]},
+          "architecture": {"primitive":"proto_list"}
+        }
+      ]
+    },
+    {
+      "name": "drafts",
+      "description": "Create, inspect, and save local email drafts",
+      "commands": [
+        {
+          "name": "forward",
+          "description": "Prepare an unsent forward with supported captured text and attachments",
+          "flags": [
+            {"name":"account","required":true,"bind":{"field":"account_id"}},
+            {"name":"id","required":true,"bind":{"field":"id"}},
+            {"name":"message","required":true,"bind":{"field":"message_id"}}
+          ],
+          "binding": {"kind":"connect-rpc","service":"vrooli.vrooli_mail.v1.drafts.DraftsService","method":"CreateForwardDraft"},
+          "governance": {"effect":"write","run_eligible":true,"permissions":["network:internal"]},
+          "architecture": {"primitive":"proto_mutation"}
+        },
+        {
+          "name": "reply",
+          "description": "Prepare an unsent reply from a captured message",
+          "flags": [
+            {"name":"account","required":true,"bind":{"field":"account_id"}},
+            {"name":"id","required":true,"bind":{"field":"id"}},
+            {"name":"message","required":true,"bind":{"field":"message_id"}}
+          ],
+          "binding": {"kind":"connect-rpc","service":"vrooli.vrooli_mail.v1.drafts.DraftsService","method":"CreateReplyDraft"},
+          "governance": {"effect":"write","run_eligible":true,"permissions":["network:internal"]},
+          "architecture": {"primitive":"proto_mutation"}
+        },
+        {
+          "name": "upload-attachment",
+          "description": "Store a local file as an account-scoped outgoing draft attachment",
+          "flags": [
+            {"name":"account","required":true,"bind":{"field":"account_id"}},
+            {"name":"file","required":true,"local_only":true},
+            {"name":"media-type","required":true,"bind":{"field":"media_type"}}
+          ],
+          "binding": {"kind":"connect-rpc","service":"vrooli.vrooli_mail.v1.drafts.DraftsService","method":"UploadAttachment"},
+          "governance": {"effect":"write","run_eligible":true,"permissions":["filesystem:read","network:internal"]},
+          "architecture": {"primitive":"proto_mutation"}
+        },
+        {
+          "name": "create",
+          "description": "Create a local draft from a protobuf JSON request file",
+          "flags": [{"name":"request-file","required":true,"local_only":true,"description":"Path to CreateDraftRequest JSON, including a caller-selected draft ID"}],
+          "binding": {"kind":"connect-rpc","service":"vrooli.vrooli_mail.v1.drafts.DraftsService","method":"CreateDraft"},
+          "governance": {"effect":"write","run_eligible":true,"permissions":["network:internal"]},
+          "architecture": {"primitive":"proto_mutation"}
+        },
+        {
+          "name": "save",
+          "description": "Save a draft with its expected revision from a protobuf JSON request file",
+          "flags": [{"name":"request-file","required":true,"local_only":true,"description":"Path to SaveDraftRequest JSON with the current revision"}],
+          "binding": {"kind":"connect-rpc","service":"vrooli.vrooli_mail.v1.drafts.DraftsService","method":"SaveDraft"},
+          "governance": {"effect":"write","run_eligible":true,"permissions":["network:internal"]},
+          "architecture": {"primitive":"proto_mutation"}
+        },
+        {
+          "name": "get",
+          "description": "Read an authorized saved draft and its revision",
+          "flags": [{"name":"account","required":true,"bind":{"field":"account_id"}},{"name":"id","required":true,"bind":{"field":"id"}}],
+          "binding": {"kind":"connect-rpc","service":"vrooli.vrooli_mail.v1.drafts.DraftsService","method":"GetDraft"},
+          "governance": {"effect":"read","run_eligible":true,"permissions":["network:internal"]},
+          "architecture": {"primitive":"proto_list"}
+        }
+      ]
+    },
+    {
+      "name": "review",
+      "description": "Request or recover a review of an existing saved draft",
+      "commands": [
+        {
+          "name": "request",
+          "description": "Submit exact review terms from a protobuf JSON file; never sends email",
+          "flags": [{"name": "request-file", "required": true, "local_only": true, "description": "Path to a RequestReviewRequest JSON file containing a stable proposal ID"}],
+          "binding": {"kind": "connect-rpc", "service": "vrooli.vrooli_mail.v1.proposals.ProposalsService", "method": "RequestReview"},
+          "governance": {"effect": "write", "run_eligible": true, "permissions": ["network:internal"]},
+          "architecture": {"primitive": "proto_mutation"}
+        },
+        {
+          "name": "reconcile",
+          "description": "Look up an existing review without creating another request",
+          "flags": [
+            {"name": "account", "required": true, "bind": {"field": "account_id"}},
+            {"name": "proposal", "required": true, "bind": {"field": "proposal_id"}}
+          ],
+          "binding": {"kind": "connect-rpc", "service": "vrooli.vrooli_mail.v1.proposals.ProposalsService", "method": "ReconcileReview"},
+          "governance": {"effect": "read", "run_eligible": true, "permissions": ["network:internal"]},
+          "architecture": {"primitive": "proto_list"}
+        }
+      ]
+    },
+    {
+      "name": "accounts",
+      "description": "Manage access to mail accounts",
+      "commands": [
+        {
+          "name":"access-settings", "description":"Read installation-wide agent access settings",
+          "binding":{"kind":"connect-rpc","service":"vrooli.vrooli_mail.v1.accounts.AccountsService","method":"GetAccessSettings"},
+          "governance":{"effect":"read","run_eligible":false,"permissions":["network:internal"]}, "architecture":{"primitive":"proto_list"}
+        },
+        {
+          "name":"update-access-settings", "description":"Replace agent access settings at the current revision",
+          "flags":[{"name":"revision","required":true,"bind":{"field":"expected_revision"}},{"name":"read","required":true,"local_only":true,"description":"true or false"},{"name":"draft","required":true,"local_only":true,"description":"true or false"}],
+          "binding":{"kind":"connect-rpc","service":"vrooli.vrooli_mail.v1.accounts.AccountsService","method":"UpdateAccessSettings"},
+          "governance":{"effect":"destructive","run_eligible":false,"permissions":["network:internal"]}, "architecture":{"primitive":"proto_mutation"}
+        },
+        {
+          "name":"grant-background", "description":"Record bounded background sync or notice authority; scheduling is not yet available",
+          "flags":[{"name":"account","required":true,"bind":{"field":"account_id"}},{"name":"grant","required":true,"bind":{"field":"grant_id"}},{"name":"operations","required":true,"local_only":true,"description":"sync, notice, or both"},{"name":"expires-at","required":true,"bind":{"field":"expires_at_unix"}}],
+          "binding":{"kind":"connect-rpc","service":"vrooli.vrooli_mail.v1.accounts.AccountsService","method":"GrantBackground"},
+          "governance":{"effect":"write","run_eligible":false,"permissions":["network:internal"]}, "architecture":{"primitive":"proto_mutation"}
+        },
+        {
+          "name":"revoke-background", "description":"Revoke all background grants for an account",
+          "flags":[{"name":"account","required":true,"bind":{"field":"account_id"}}],
+          "binding":{"kind":"connect-rpc","service":"vrooli.vrooli_mail.v1.accounts.AccountsService","method":"RevokeBackground"},
+          "governance":{"effect":"write","run_eligible":false,"permissions":["network:internal"]}, "architecture":{"primitive":"proto_mutation"}
+        },
+        {
+          "name": "sync-start",
+          "description": "Start an explicit full or incremental mailbox synchronization",
+          "flags": [
+            {"name": "account", "required": true, "description": "Local account ID", "bind": {"field": "account_id"}},
+            {"name": "mode", "required": true, "description": "full or incremental", "bind": {"field": "mode"}}
+          ],
+          "binding": {"kind": "connect-rpc", "service": "vrooli.vrooli_mail.v1.accounts.AccountsService", "method": "StartSync"},
+          "governance": {"effect": "write", "run_eligible": false, "permissions": ["network:internal"]},
+          "architecture": {"primitive": "proto_mutation"}
+        },
+        {
+          "name": "sync-advance",
+          "description": "Process one bounded mailbox synchronization step",
+          "flags": [{"name": "account", "required": true, "description": "Local account ID", "bind": {"field": "account_id"}}],
+          "binding": {"kind": "connect-rpc", "service": "vrooli.vrooli_mail.v1.accounts.AccountsService", "method": "AdvanceSync"},
+          "governance": {"effect": "write", "run_eligible": false, "permissions": ["network:internal"]},
+          "architecture": {"primitive": "proto_mutation"}
+        },
+        {
+          "name": "sync-status",
+          "description": "Read mailbox synchronization progress",
+          "flags": [{"name": "account", "required": true, "description": "Local account ID", "bind": {"field": "account_id"}}],
+          "binding": {"kind": "connect-rpc", "service": "vrooli.vrooli_mail.v1.accounts.AccountsService", "method": "GetSyncStatus"},
+          "governance": {"effect": "read", "run_eligible": true, "permissions": ["network:internal"]},
+          "architecture": {"primitive": "proto_list"}
+        },
+        {
+          "name": "recovery-list",
+          "description": "List your local account and binding IDs for recovery",
+          "flags": [{"name": "after", "required": false, "description": "Account ID from the previous page", "bind": {"field": "after_account_id"}}],
+          "binding": {"kind": "connect-rpc", "service": "vrooli.vrooli_mail.v1.accounts.AccountsService", "method": "ListRecoveryAccounts"},
+          "governance": {"effect": "read", "run_eligible": false, "permissions": ["network:internal"]},
+          "architecture": {"primitive": "proto_list"}
+        },
+        {
+          "name": "renew-read",
+          "description": "Renew your own account read grant against the current Hub binding",
+          "flags": [
+            {"name": "account", "required": true, "description": "Local account ID", "bind": {"field": "account_id"}},
+            {"name": "expires-at", "required": true, "description": "Read grant expiry as RFC3339", "bind": {"field": "expires_at_unix"}}
+          ],
+          "binding": {"kind": "connect-rpc", "service": "vrooli.vrooli_mail.v1.accounts.AccountsService", "method": "RenewReadGrant"},
+          "governance": {"effect": "write", "run_eligible": false, "permissions": ["network:internal"]},
+          "architecture": {"primitive": "proto_mutation"}
+        },
+        {
+          "name": "register",
+          "description": "Register a bound Integration Hub connection with time-limited read access",
+          "flags": [
+            {"name": "connection", "required": true, "description": "Integration Hub connection ID", "bind": {"field": "connection_id"}},
+            {"name": "expires-at", "required": true, "description": "Read grant expiry as RFC3339", "bind": {"field": "read_grant_expires_at_unix"}}
+          ],
+          "binding": {"kind": "connect-rpc", "service": "vrooli.vrooli_mail.v1.accounts.AccountsService", "method": "RegisterAccount"},
+          "governance": {"effect": "write", "run_eligible": false, "permissions": ["network:internal"]},
+          "architecture": {"primitive": "proto_mutation"}
+        },
+        {
+          "name": "rebind",
+          "description": "Reconnect an existing mailbox using its current binding as a concurrency guard",
+          "flags": [
+            {"name": "account", "required": true, "description": "Local account ID", "bind": {"field": "account_id"}},
+            {"name": "connection", "required": true, "description": "Integration Hub connection ID", "bind": {"field": "connection_id"}},
+            {"name": "expected-binding", "required": true, "description": "Current Mail binding ID", "bind": {"field": "expected_binding_id"}},
+            {"name": "expires-at", "required": true, "description": "Read grant expiry as RFC3339", "bind": {"field": "read_grant_expires_at_unix"}}
+          ],
+          "binding": {"kind": "connect-rpc", "service": "vrooli.vrooli_mail.v1.accounts.AccountsService", "method": "RebindAccount"},
+          "governance": {"effect": "write", "run_eligible": false, "permissions": ["network:internal"]},
+          "architecture": {"primitive": "proto_mutation"}
+        },
+        {
+          "name": "list",
+          "description": "List permitted accounts",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "vrooli.vrooli_mail.v1.accounts.AccountsService",
+            "method": "ListAccounts"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "get",
+          "description": "Get a permitted account",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "vrooli.vrooli_mail.v1.accounts.AccountsService",
+            "method": "GetAccount"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          },
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Local account id"
+            }
+          ]
+        }
+,
+        {
+          "name": "grant-draft",
+          "description": "Grant bounded draft access to yourself",
+          "flags": [
+            {
+              "name": "account",
+              "required": true,
+              "bind": {
+                "field": "account_id"
+              }
+            },
+            {
+              "name": "expires-at",
+              "required": true,
+              "bind": {
+                "field": "expires_at_unix"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "vrooli.vrooli_mail.v1.accounts.AccountsService",
+            "method": "GrantDraft"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "revoke-draft",
+          "description": "Revoke your draft access",
+          "flags": [
+            {
+              "name": "account",
+              "required": true,
+              "bind": {
+                "field": "account_id"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "vrooli.vrooli_mail.v1.accounts.AccountsService",
+            "method": "RevokeDraft"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "grant-send",
+          "description": "Grant yourself bounded send access after verifying the primary address",
+          "flags": [
+            {
+              "name": "account",
+              "required": true,
+              "bind": {
+                "field": "account_id"
+              }
+            },
+            {
+              "name": "address",
+              "required": true,
+              "bind": {
+                "field": "confirmed_address"
+              }
+            },
+            {
+              "name": "expires-at",
+              "required": true,
+              "bind": {
+                "field": "expires_at_unix"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "vrooli.vrooli_mail.v1.accounts.AccountsService",
+            "method": "GrantSend"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "revoke-send",
+          "description": "Revoke your send access",
+          "flags": [
+            {
+              "name": "account",
+              "required": true,
+              "bind": {
+                "field": "account_id"
+              }
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "vrooli.vrooli_mail.v1.accounts.AccountsService",
+            "method": "RevokeSend"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": false,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        }
+      ]
+    },
+    {
+      "name": "notes",
+      "description": "Manage notes (CRUD reference)",
+      "commands": [
+        {
+          "name": "list",
+          "description": "List all notes",
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "vrooli.vrooli_mail.v1.notes.NotesService",
+            "method": "ListNotes"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "create",
+          "description": "Create a note",
+          "flags": [
+            {
+              "name": "title",
+              "required": true,
+              "description": "Note title"
+            },
+            {
+              "name": "body",
+              "description": "Note body"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "vrooli.vrooli_mail.v1.notes.NotesService",
+            "method": "CreateNote"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
+          "name": "get",
+          "description": "Get a note by id",
+          "positionals": [
+            {
+              "name": "id",
+              "required": true,
+              "description": "Note id"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "vrooli.vrooli_mail.v1.notes.NotesService",
+            "method": "GetNote"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          }
+        },
+        {
+          "name": "count",
+          "description": "Count notes created in a time window (the reference measure)",
+          "flags": [
+            {
+              "name": "window",
+              "default": "this_week",
+              "description": "Time window token (this_week, last_7d, last_30d, this_month, last_month, this_quarter)",
+              "bind_waiver": "CLI resolves the canonical time-window token into the structured TimeWindow RPC message."
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "vrooli.vrooli_mail.v1.notes.NotesService",
+            "method": "CountNotes"
+          },
+          "governance": {
+            "effect": "read",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_list"
+          },
+          "measure": {
+            "intent": "How many notes were created in a given time window.",
+            "questions": [
+              "how many notes were created this week",
+              "notes created last month",
+              "how many notes did we add in the last 7 days"
+            ],
+            "params": {
+              "window": {
+                "type": "time_window",
+                "default": "this_week"
+              }
+            },
+            "result": {
+              "kind": "scalar",
+              "value_field": "count",
+              "unit": "notes",
+              "summary_template": "{count} notes created ({window})"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "measures": {
+    "domains": [
+      {
+        "domain": "notes",
+        "stateful": true,
+        "reason": "Notes are countable persisted rows; the notes count measure covers this domain at full tier."
+      }
+    ]
+  },
+  "exceptions": [
+    {
+      "command": "notes attach",
+      "class": "upload",
+      "reason": "Multipart file upload is exposed through the notes REST attachment endpoint, while cli-manifest/v1 only models Connect-RPC bindings."
+    }
+  ],
+  "omitted": [
+    {
+      "service": "ProposalsService",
+      "method": "GetReplyWaitForRun",
+      "reason": "Internal callback requires Agent Manager's dedicated service identity and authoritative parked run ID."
+    },
+    { "service":"DraftsService", "method":"DescribeAttachments", "reason":"The composer uses this account-scoped metadata lookup for previews; CLI users receive metadata when uploading." },
+    { "service":"ProposalsService", "method":"SendApproved", "reason":"Approved send execution is currently exposed through the authenticated API; no CLI command is implemented." },
+    { "service": "ProposalsService", "method": "ReconcileSend", "reason": "Recovery is currently exposed to authenticated API clients; no operator CLI command is implemented yet." },
+    {
+      "service": "DraftsService",
+      "method": "CreateDraft",
+      "reason": "Draft CLI commands are not implemented yet; Connect API is available for authorized clients."
+    },
+    {
+      "service": "DraftsService",
+      "method": "GetDraft",
+      "reason": "Draft CLI commands are not implemented yet; Connect API is available for authorized clients."
+    },
+    {
+      "service": "DraftsService",
+      "method": "SaveDraft",
+      "reason": "Draft CLI commands are not implemented yet; Connect API is available for authorized clients."
+    },
+    {
+      "service": "DraftsService",
+      "method": "AssignDraft",
+      "reason": "Draft CLI commands are not implemented yet; Connect API is available for authorized clients."
+    },
+    {
+      "service": "DraftsService",
+      "method": "SetDiscarded",
+      "reason": "Draft CLI commands are not implemented yet; Connect API is available for authorized clients."
+    },
+    {
+      "service": "DraftsService",
+      "method": "ListDrafts",
+      "reason": "Draft CLI commands are not implemented yet; Connect API is available for authorized clients."
+    },
+    {
+      "service": "AccountsService",
+      "method": "RegisterAccount",
+      "reason": "Account management CLI is not implemented; this operation requires independently authenticated human authorization."
+    },
+    {
+      "service": "AccountsService",
+      "method": "RebindAccount",
+      "reason": "Account management CLI is not implemented; this operation requires independently authenticated human authorization."
+    },
+    {
+      "service": "AccountsService",
+      "method": "StartSync",
+      "reason": "Sync CLI commands are not implemented; this operation requires independently authenticated human authorization."
+    },
+    {
+      "service": "AccountsService",
+      "method": "AdvanceSync",
+      "reason": "Sync CLI commands are not implemented; this operation requires independently authenticated human authorization."
+    },
+    {
+      "service": "AccountsService",
+      "method": "GetSyncStatus",
+      "reason": "Sync CLI commands are not implemented; this operation requires independently authenticated human authorization."
+    },
+    {
+      "service": "MessagesService",
+      "method": "ListMessages",
+      "reason": "Message read CLI commands are not implemented; the authorized Connect API is available."
+    },
+    {
+      "service": "MessagesService",
+      "method": "GetMessage",
+      "reason": "Message read CLI commands are not implemented; the authorized Connect API is available."
+    },
+    {
+      "service": "ProposalsService",
+      "method": "RequestReview",
+      "reason": "Review request CLI is not implemented; the authorized Connect API is available."
+    },
+    {
+      "service": "ProposalsService",
+      "method": "ReconcileReview",
+      "reason": "Review reconciliation CLI is not implemented; the authorized Connect API is available."
+    }
+  ]
+}

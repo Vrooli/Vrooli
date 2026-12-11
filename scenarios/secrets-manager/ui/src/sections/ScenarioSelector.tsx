@@ -1,6 +1,6 @@
 import { Search, Sparkles } from "lucide-react";
 import { Skeleton } from "../components/ui/LoadingStates";
-import { Button } from "../components/ui/button";
+import { Button } from '@vrooli/react-component-library/Button/2.2.14';
 import type { ScenarioSummary } from "../lib/api";
 
 interface ScenarioSelectorProps {
@@ -89,7 +89,7 @@ export const ScenarioSelector = ({
 
       <div className="mt-3 flex flex-wrap gap-2 text-[11px] text-white/50">
         {selectedScenario ? (
-          <Button variant="outline" size="sm" className="text-[11px] uppercase tracking-[0.2em]">
+          <Button variant="secondary" size="sm" className="text-[11px] uppercase tracking-[0.2em]" style={({ background: "transparent" })}>
             Working on: {selectedScenario}
           </Button>
         ) : null}

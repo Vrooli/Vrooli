@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, Search } from "lucide-react";
-import { Button } from "../components/ui/button";
+import { Button } from '@vrooli/react-component-library/Button/2.2.14';
 import { Skeleton } from "../components/ui/LoadingStates";
 import { HelpDialog } from "../components/ui/HelpDialog";
 
@@ -75,14 +75,14 @@ export const ResourceTable = ({ resourceStatuses, isLoading, onOpenResource }: R
             <p className="text-2xl font-semibold text-white">All resources, searchable and sortable</p>
             <HelpDialog title="How resource secrets are defined">
               <p>
-                Each resource owns a <code>config/secrets.yaml</code> file that declares its secrets and the Vault paths
-                they live at. The Vault CLI (<code>resource-vault secrets ...</code>) and this dashboard read that file
-                to know what to validate and where to store values.
+                Each resource declares credential descriptors in <code>resource.json</code>. A descriptor supplies the
+                backend-neutral logical identity, field, process injection name, and operator-facing metadata; it never
+                contains metadata only; values and storage paths are never returned.
               </p>
               <p>
-                To add secrets for a resource: <code>resource-vault secrets create-template &lt;resource&gt;</code>, edit
-                the generated <code>config/secrets.yaml</code>, then run <code>resource-vault secrets init</code> to set
-                them. secrets-manager will pick them up automatically via the Vault check/fallback scan.
+                To add a credential, update <code>resources/&lt;resource&gt;/resource.json</code> through the approved
+                manifest workflow, then provision its declared identity through onboarding or <code>vrooli credentials provision</code>.
+                The dashboard reads metadata-safe status only.
               </p>
             </HelpDialog>
           </div>
@@ -99,7 +99,7 @@ export const ResourceTable = ({ resourceStatuses, isLoading, onOpenResource }: R
             />
             <Search className="pointer-events-none absolute right-3 top-2.5 h-4 w-4 text-white/40" />
           </div>
-          <Button variant="outline" size="sm" onClick={() => setShowActionableOnly((v) => !v)}>
+          <Button variant="secondary" size="sm" onClick={() => setShowActionableOnly((v) => !v)} style={({ background: "transparent" })}>
             {showActionableOnly ? "Show all" : "Only action needed"}
           </Button>
         </div>
@@ -165,7 +165,7 @@ export const ResourceTable = ({ resourceStatuses, isLoading, onOpenResource }: R
                       {status.last_checked ? new Date(status.last_checked).toLocaleString() : "—"}
                     </td>
                     <td className="px-3 py-2">
-                      <Button variant="outline" size="sm" onClick={() => onOpenResource(status.resource_name)}>
+                      <Button variant="secondary" size="sm" onClick={() => onOpenResource(status.resource_name)} style={({ background: "transparent" })}>
                         Open
                       </Button>
                     </td>

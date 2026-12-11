@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { api, GraphSummary } from '../api/client'
 import LoadingSpinner from '../components/LoadingSpinner'
 import { Badge } from '../components/ui/badge.tsx'
-import { Button } from '../components/ui/button.tsx'
+import { Button } from '@vrooli/react-component-library/Button/2.2.17'
 import {
   Card,
   CardContent,
@@ -45,7 +45,7 @@ function GraphEditor() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <Button variant="outline" size="sm" className="gap-2">
+          <Button variant="outline" size="sm" className="gap-2" shape="square">
             Back to graph library
           </Button>
         </CardContent>
@@ -65,19 +65,19 @@ function GraphEditor() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="ghost" className="gap-2">
+          <Button variant="ghost" className="gap-2" size="md" shape="square">
             <Save className="h-4 w-4" />
             Save draft
           </Button>
-          <Button variant="ghost" className="gap-2">
+          <Button variant="ghost" className="gap-2" size="md" shape="square">
             <Download className="h-4 w-4" />
             Export
           </Button>
-          <Button variant="ghost" className="gap-2">
+          <Button variant="ghost" className="gap-2" size="md" shape="square">
             <ShieldCheck className="h-4 w-4" />
             Validate
           </Button>
-          <Button className="gap-2">
+          <Button className="gap-2" variant="primary" size="md" shape="square">
             <PlayCircle className="h-4 w-4" />
             Convert
           </Button>

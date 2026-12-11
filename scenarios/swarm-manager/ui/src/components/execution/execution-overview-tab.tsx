@@ -7,19 +7,22 @@ import {
   ClipboardCheck,
   ExternalLink,
   Loader2,
+  PauseCircle,
+  PlayCircle,
   RefreshCw,
   RotateCcw,
   XCircle,
 } from "lucide-react";
-import { renderMarkdown } from "../../lib/render-markdown";
-import { Button } from "../ui/button";
+import { MarkdownRenderer } from "@vrooli/react-component-library/markdown-renderer/0";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { EntityLink } from "../ui/entity-link";
 import { IdentityBadge } from "../ui/identity-badge";
 import { PostRunStatusBadge } from "./post-run-status-badge";
 import { DetailSection } from "../detail/DetailSection";
 import { formatRelativeTime, canRunPostRunChecks } from "../../lib";
-import { formatExecutionMode } from "../../types";
+import { ENTITY_TYPE_ICONS, formatExecutionMode } from "../../types";
 import { selectors } from "../../consts/selectors";
+import { buildAgentRunUrl } from "../../services/external-links";
 import type { ExecutionRecord } from "../../types";
 
 export interface ExecutionOverviewTabProps {
@@ -33,6 +36,8 @@ export interface ExecutionOverviewTabProps {
   onCancel: () => void;
   onRetry: () => void;
   onRunPostRunChecks: () => void;
+  onHaltContinuation?: () => void;
+  onResumeContinuation?: () => void;
 }
 
 export function ExecutionOverviewTab({
@@ -46,13 +51,15 @@ export function ExecutionOverviewTab({
   onCancel,
   onRetry,
   onRunPostRunChecks,
+  onHaltContinuation = () => undefined,
+  onResumeContinuation = () => undefined,
 }: ExecutionOverviewTabProps) {
   const showRunChecks = canRunPostRunChecks(execution);
   const runChecksLabel = execution.finalization ? "Rerun Post-Run Checks" : "Run Post-Run Checks";
 
   return (
     <div className="space-y-0" data-testid={selectors.executionDetails.page}>
-      <DetailSection title="Details" hideDivider>
+      <DetailSection title="Overview" icon={ENTITY_TYPE_ICONS.execution} hideDivider>
         <div className="space-y-3">
           {/* Metadata grid */}
           <div
@@ -106,17 +113,39 @@ export function ExecutionOverviewTab({
             )}
           </div>
 
+          {(execution.executionPreferences || execution.actualRunner || execution.actualModel || execution.selectionReason) && (
+            <div className="rounded-lg border border-cyan-300/15 bg-cyan-300/[0.04] p-3" data-testid="execution-run-selection">
+              <p className="text-xs font-medium uppercase tracking-wider text-cyan-200">Runner selection</p>
+              <div className="mt-2 grid grid-cols-2 gap-3 text-sm">
+                <div><p className="text-xs text-slate-500">Requested runner</p><p className="text-slate-200">{execution.executionPreferences?.preferredRunner || "default"}</p></div>
+                <div><p className="text-xs text-slate-500">Requested model</p><p className="text-slate-200">{execution.executionPreferences?.model || "default"}</p></div>
+                <div><p className="text-xs text-slate-500">Actual runner</p><p className="text-slate-200">{execution.actualRunner || "not selected"}</p></div>
+                <div><p className="text-xs text-slate-500">Actual model</p><p className="text-slate-200">{execution.actualModel || "not selected"}</p></div>
+              </div>
+              {execution.selectionReason && <p className="mt-2 text-xs leading-5 text-slate-400">Selection reason: {execution.selectionReason}</p>}
+            </div>
+          )}
+
+          {(execution.continuationOf || execution.continuationChildIds?.length || execution.scopeExtensions?.length) && (
+            <div className="rounded-lg border border-violet-300/15 bg-violet-300/[0.04] p-3" data-testid="execution-continuation-chain">
+              <p className="text-xs font-medium uppercase tracking-wider text-violet-200">Continuation and scope</p>
+              {execution.continuationOf && <p className="mt-2 text-sm text-slate-300">Continues <EntityLink entityType="execution" executionId={execution.continuationOf} label={execution.continuationOf} /></p>}
+              {!!execution.continuationChildIds?.length && <p className="mt-2 text-sm text-slate-300">Child runs: {execution.continuationChildIds.join(", ")}</p>}
+              {!!execution.scopeExtensions?.length && <div className="mt-2 text-xs text-slate-400"><p>Recorded scope extensions:</p><ul className="mt-1 list-disc pl-5">{execution.scopeExtensions.map((extension, index) => <li key={`${extension.recordedAt}-${index}`}>{extension.paths.join(", ")} — {extension.reason} ({extension.author})</li>)}</ul></div>}
+            </div>
+          )}
+
           {/* Agent Manager run link */}
           {execution.runId && agentManagerUiUrl && (
             <a
-              href={`${agentManagerUiUrl}/runs/${execution.runId}`}
+              href={buildAgentRunUrl(agentManagerUiUrl, execution.runId) ?? "#"}
               target="_blank"
               rel="noopener noreferrer"
               data-testid={selectors.executionDetails.viewRunButton}
             >
               <Button
                 size="sm"
-                variant="outline"
+                variant="ghost" data-swarm-outline="true"
                 className="border-slate-600/40 text-slate-400 hover:text-slate-200"
               >
                 <ExternalLink className="mr-1.5 h-3 w-3" />
@@ -129,7 +158,7 @@ export function ExecutionOverviewTab({
           {execution.failureReason && (
             <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-3">
               <p className="text-xs text-red-400 font-medium uppercase tracking-wider mb-1">Failure Reason</p>
-              <div className="prose-sm-slate text-sm text-red-200" dangerouslySetInnerHTML={{ __html: renderMarkdown(execution.failureReason) }} />
+              <MarkdownRenderer content={execution.failureReason} className="prose-sm-slate text-sm text-red-200" />
             </div>
           )}
 
@@ -151,7 +180,7 @@ export function ExecutionOverviewTab({
         >
           {isActive && (
             <Button
-              variant="destructive"
+              variant="danger"
               size="sm"
               disabled={actionBusy}
               onClick={onCancel}
@@ -163,7 +192,7 @@ export function ExecutionOverviewTab({
           )}
           {isTerminal && execution.status === "failed" && (
             <Button
-              variant="outline"
+              variant="ghost" data-swarm-outline="true"
               size="sm"
               disabled={actionBusy}
               onClick={onRetry}
@@ -175,7 +204,7 @@ export function ExecutionOverviewTab({
           )}
           {isTerminal && (
             <Button
-              variant="outline"
+              variant="ghost" data-swarm-outline="true"
               size="sm"
               disabled={actionBusy}
               onClick={onFollowUp}
@@ -185,9 +214,19 @@ export function ExecutionOverviewTab({
               Follow-up
             </Button>
           )}
+          {(execution.continuationOf || execution.continuationChildIds?.length) && (
+            <>
+              <Button variant="ghost" data-swarm-outline="true" size="sm" disabled={actionBusy} onClick={onHaltContinuation} data-testid="halt-continuation-button">
+                {actionBusy ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <PauseCircle className="mr-1 h-3.5 w-3.5" />}Halt continuation
+              </Button>
+              <Button variant="ghost" data-swarm-outline="true" size="sm" disabled={actionBusy} onClick={onResumeContinuation} data-testid="resume-continuation-button">
+                {actionBusy ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <PlayCircle className="mr-1 h-3.5 w-3.5" />}Resume continuation
+              </Button>
+            </>
+          )}
           {showRunChecks && (
             <Button
-              variant="outline"
+              variant="ghost" data-swarm-outline="true"
               size="sm"
               disabled={actionBusy}
               onClick={onRunPostRunChecks}

@@ -1,0 +1,489 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "description": "This action can be undone from the activity stream for the next 30 days.",
+        "selectedCount": 8,
+        "status": "default",
+        "totalCount": 24
+      },
+      "composition": {
+        "specimen": {
+          "export": "Bar",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "8 items selected"
+        },
+        {
+          "attribute": "data-status",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.bulk-action-bar']",
+          "value": "default"
+        },
+        {
+          "kind": "role",
+          "name": "Archive selected",
+          "role": "button"
+        },
+        {
+          "kind": "role",
+          "name": "Select all",
+          "role": "button"
+        },
+        {
+          "kind": "role",
+          "name": "Clear selection",
+          "role": "button"
+        }
+      ],
+      "id": "default",
+      "name": "Default",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "progress": {
+          "completed": 5,
+          "label": "Archiving 5 of 8 records…",
+          "total": 8
+        },
+        "selectedCount": 8,
+        "status": "submitting",
+        "totalCount": 24
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Bar",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "submitting"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-status",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.bulk-action-bar']",
+          "value": "submitting"
+        },
+        {
+          "attribute": "aria-busy",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.bulk-action-bar']",
+          "value": "true"
+        },
+        {
+          "kind": "text",
+          "value": "Archiving 5 of 8 records"
+        }
+      ],
+      "id": "status-submitting",
+      "name": "Submitting with progress",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "selectedCount": 8,
+        "status": "success",
+        "successMessage": "Eight records were archived and remain recoverable.",
+        "totalCount": 24
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Bar",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "success"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-status",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.bulk-action-bar']",
+          "value": "success"
+        },
+        {
+          "kind": "role",
+          "role": "status"
+        },
+        {
+          "kind": "text",
+          "value": "Eight records were archived and remain recoverable."
+        }
+      ],
+      "id": "status-success",
+      "name": "Success",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "failedItems": [
+          "Untitled release notes",
+          "Arabic workspace handoff"
+        ],
+        "selectedCount": 8,
+        "status": "partial",
+        "totalCount": 24
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Bar",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "partial"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-status",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.bulk-action-bar']",
+          "value": "partial"
+        },
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "text",
+          "value": "Arabic workspace handoff"
+        },
+        {
+          "kind": "role",
+          "name": "Retry failed items",
+          "role": "button"
+        }
+      ],
+      "id": "status-partial",
+      "name": "Partial failure",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "errorMessage": "The archive service did not respond. Nothing was changed.",
+        "selectedCount": 8,
+        "status": "request-error",
+        "totalCount": 24
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Bar",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "request-error"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-status",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.bulk-action-bar']",
+          "value": "request-error"
+        },
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "text",
+          "value": "Nothing was changed."
+        },
+        {
+          "kind": "role",
+          "name": "Retry failed items",
+          "role": "button"
+        }
+      ],
+      "id": "status-request-error",
+      "name": "Request error",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "selectedCount": 8,
+        "status": "retry",
+        "totalCount": 24
+      },
+      "axis": "status",
+      "composition": {
+        "specimen": {
+          "export": "Bar",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "status": [
+          "retry"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-status",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.bulk-action-bar']",
+          "value": "retry"
+        },
+        {
+          "kind": "text",
+          "value": "Ready to retry the selection"
+        },
+        {
+          "kind": "role",
+          "name": "Retry failed items",
+          "role": "button"
+        }
+      ],
+      "id": "status-retry",
+      "name": "Retry",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "disabled": true,
+        "selectedCount": 8,
+        "totalCount": 24
+      },
+      "composition": {
+        "specimen": {
+          "export": "Bar",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Archive selected",
+          "role": "button"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.bulk-action-bar'] button:disabled",
+          "value": "3"
+        }
+      ],
+      "id": "disabled",
+      "name": "Disabled",
+      "role": "boundary",
+      "states": [
+        "disabled"
+      ]
+    },
+    {
+      "args": {
+        "description": "",
+        "failedItems": [],
+        "selectedCount": 0,
+        "status": "default",
+        "totalCount": 24
+      },
+      "composition": {
+        "specimen": {
+          "export": "Bar",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "0 items selected"
+        },
+        {
+          "attribute": "data-status",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.bulk-action-bar']",
+          "value": "default"
+        }
+      ],
+      "id": "empty",
+      "name": "Nothing selected",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "failedItems": [
+          "Untitled release notes"
+        ],
+        "selectedCount": 1,
+        "status": "partial",
+        "totalCount": 24
+      },
+      "composition": {
+        "specimen": {
+          "export": "Bar",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "1 item selected"
+        },
+        {
+          "kind": "text",
+          "value": "1 item was not updated"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.bulk-action-bar'] li",
+          "value": "1"
+        }
+      ],
+      "id": "one",
+      "name": "One failed item",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "failedItems": [
+          "Quarterly export 1",
+          "Quarterly export 2",
+          "Quarterly export 3",
+          "Quarterly export 4",
+          "Quarterly export 5",
+          "Quarterly export 6",
+          "Quarterly export 7",
+          "Quarterly export 8",
+          "Quarterly export 9",
+          "Quarterly export 10",
+          "Quarterly export 11",
+          "Quarterly export 12"
+        ],
+        "selectedCount": 240,
+        "status": "partial",
+        "totalCount": 240
+      },
+      "composition": {
+        "specimen": {
+          "export": "Bar",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "All 240 visible items are included."
+        },
+        {
+          "kind": "count",
+          "selector": "[data-testid='data-display.bulk-action-bar'] li",
+          "value": "12"
+        }
+      ],
+      "id": "many",
+      "name": "Many failed items",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "description": "This selection contains a deliberately long recovery explanation so the action surface must wrap its copy without losing the decision or its controls.",
+        "failedItems": [
+          "research/topics/experience-engineering/operator-experiments/rcl-component-fixtures-context-20261125/LEDGER.md"
+        ],
+        "scopeLabel": "This selection contains a deliberately long recovery explanation so the action surface must wrap its copy without losing the decision or its controls.",
+        "selectedCount": 240,
+        "selectionLabel": "240 workspace records chosen across every connected scenario",
+        "status": "partial",
+        "totalCount": 1000
+      },
+      "composition": {
+        "specimen": {
+          "export": "Bar",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "deliberately long recovery explanation"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='data-display.bulk-action-bar']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long copy wraps",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    },
+    {
+      "args": {
+        "selectedCount": 8,
+        "totalCount": 24
+      },
+      "composition": {
+        "specimen": {
+          "export": "Bar",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "All selected items updated"
+        },
+        {
+          "attribute": "data-status",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.bulk-action-bar']",
+          "value": "success"
+        }
+      ],
+      "id": "complete",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "name": "Archive selected",
+            "role": "button"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Archive completes",
+      "role": "boundary"
+    }
+  ],
+  "title": "BulkActionBar"
+}

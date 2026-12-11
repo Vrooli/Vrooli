@@ -1,0 +1,5 @@
+{
+  "rule": "gradient-worst-stop",
+  "broken": { "input": { "measurement": { "violations": 1, "minimumRatio": 3.2 } }, "expected": "fail" },
+  "clean": { "input": { "measurement": { "violations": 0, "minimumRatio": 4.5 } }, "expected": "pass" }
+}

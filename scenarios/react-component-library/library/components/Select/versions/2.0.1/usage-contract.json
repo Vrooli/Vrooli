@@ -1,0 +1,17 @@
+{
+  "componentId": "react-component-library:Select",
+  "items": {
+    "labelField": "label",
+    "maximumCount": 30,
+    "maximumLabelCharacters": 80,
+    "primaryAction": "not-applicable",
+    "property": "options",
+    "requiredFields": [
+      "value",
+      "label"
+    ],
+    "stableIdField": "value",
+    "typicalCount": 6
+  },
+  "version": "2.0.1"
+}

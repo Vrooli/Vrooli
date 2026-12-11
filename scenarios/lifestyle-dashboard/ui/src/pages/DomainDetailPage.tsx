@@ -10,7 +10,8 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, RefreshCw, Activity, Heart } from "lucide-react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 
-import { StatusBadge, EventRow } from "../components/dashboard";
+import { EventRow } from "../components/dashboard";
+import { StatusBadge } from "@vrooli/react-component-library/StatusBadge/1";
 import { Card } from "../components/ui";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { fetchDomain, fetchDomainHealth, fetchEvents, APIError } from "../lib/api";
@@ -94,7 +95,11 @@ export default function DomainDetailPage() {
         <div className="flex-1">
           <div className="flex items-center gap-3">
             <h1 className="text-2xl font-bold">{domain.display_name}</h1>
-            <StatusBadge status={domain.status} />
+            <StatusBadge
+              tone={domain.status === "active" ? "success" : domain.status === "unhealthy" ? "danger" : "neutral"}
+            >
+              {domain.status}
+            </StatusBadge>
           </div>
           <p className="text-slate-400">{domain.name}</p>
         </div>

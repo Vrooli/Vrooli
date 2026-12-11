@@ -1,0 +1,11 @@
+{
+  "children": {
+    "allowedChildComponents": [
+      "any-content-composition"
+    ],
+    "maximumCount": 3,
+    "typicalCount": 1
+  },
+  "componentId": "react-component-library:PageHeader",
+  "version": "2.0.3"
+}

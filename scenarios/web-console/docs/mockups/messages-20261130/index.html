@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aquila · Messages · Flight Log decision</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --page: #020617;
+    --panel: #0a1220;
+    --soft: #0f172a;
+    --line: rgba(255, 255, 255, 0.10);
+    --ink: #f8fafc;
+    --muted: #94a3b8;
+    --faint: #64748b;
+    --accent: #22d3ee;
+    --on-accent: #05232b;
+    --warning: #fbbf24;
+    --good: #34d399;
+    --radius: 14px;
+    --font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      color-scheme: light;
+      --page: #f8fafc;
+      --panel: #ffffff;
+      --soft: #f1f5f9;
+      --line: #cbd5e1;
+      --ink: #0f172a;
+      --muted: #52657e;
+      --faint: #64748b;
+      --accent: #0891b2;
+      --on-accent: #ffffff;
+      --warning: #a16207;
+      --good: #0f8a61;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(900px 420px at 84% -12%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 64%),
+      var(--page);
+    color: var(--ink);
+    font-family: var(--font);
+    -webkit-font-smoothing: antialiased;
+  }
+  .page { max-width: 1180px; margin: 0 auto; padding: 34px 24px 64px; }
+  .eyebrow { display: inline-flex; align-items: center; gap: 8px; color: var(--accent); font-size: 11px; font-weight: 720; letter-spacing: .12em; text-transform: uppercase; }
+  .eyebrow::before { content: ""; width: 7px; height: 7px; border-radius: 2px; background: currentColor; }
+  h1 { max-width: 20ch; margin: 12px 0 10px; font-size: clamp(30px, 4.2vw, 48px); line-height: 1.04; letter-spacing: -.045em; text-wrap: balance; }
+  h2 { margin: 0 0 10px; font-size: 21px; line-height: 1.18; letter-spacing: -.025em; }
+  h3 { margin: 0 0 6px; font-size: 14px; letter-spacing: -.01em; }
+  p { margin: 0 0 10px; color: var(--muted); font-size: 14px; line-height: 1.55; }
+  .lede { max-width: 74ch; font-size: 16px; line-height: 1.55; color: var(--ink); }
+  .lede strong { color: var(--ink); }
+  .status { display: inline-flex; align-items: center; gap: 7px; padding: 4px 9px; border: 1px solid color-mix(in srgb, var(--warning) 45%, var(--line)); border-radius: 999px; color: var(--warning); font-size: 11px; font-weight: 650; }
+  .status i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .hero-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 18px 0 0; color: var(--faint); font-size: 12px; }
+  .hero-meta .chip { border: 1px solid var(--line); border-radius: 999px; padding: 4px 9px; color: var(--muted); }
+  .section { margin-top: 42px; }
+  .section-head { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+  .section-head p { max-width: 64ch; margin: 0; }
+  .compare { display: grid; grid-template-columns: 390px 390px; gap: 22px; justify-content: center; align-items: start; }
+  .shot { margin: 0; }
+  .shot .frame { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: var(--soft); box-shadow: 0 20px 60px rgba(0,0,0,.24); }
+  .shot img { display: block; width: 100%; height: auto; }
+  .shot .label { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; color: var(--muted); font-size: 11.5px; font-weight: 620; }
+  .fid { display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px; border: 1px solid var(--line); border-radius: 999px; color: var(--faint); font-size: 9.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+  .fid.captured { color: var(--good); border-color: color-mix(in srgb, var(--good) 40%, var(--line)); }
+  .fid.rendered { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+  .caption { margin-top: 7px; color: var(--faint); font-size: 11.5px; line-height: 1.45; }
+  .desktop-shot { margin-top: 18px; }
+  .desktop-shot .frame { border-radius: 18px; }
+  .desktop-shot img { width: 100%; height: auto; }
+  .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+  .card { padding: 14px; border: 1px solid var(--line); border-radius: var(--radius); background: color-mix(in srgb, var(--panel) 78%, transparent); }
+  .card p { margin: 0; font-size: 12.5px; line-height: 1.5; }
+  .card .num { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-bottom: 9px; border: 1px solid var(--accent); border-radius: 7px; color: var(--accent); font: 11px var(--mono); font-weight: 700; }
+  .split { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 22px; align-items: start; }
+  .panel { padding: 18px; border: 1px solid var(--line); border-radius: var(--radius); background: color-mix(in srgb, var(--panel) 82%, transparent); }
+  .panel h2 { margin-bottom: 8px; }
+  .panel p:last-child { margin-bottom: 0; }
+  .list { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+  .list li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+  .list li::before { content: "✓"; color: var(--good); font-weight: 800; font-size: 12px; }
+  .list.warn li::before { content: "→"; color: var(--accent); }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12px; }
+  th, td { padding: 8px 9px; border-top: 1px solid var(--line); text-align: start; vertical-align: top; }
+  th { color: var(--faint); font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+  td { color: var(--muted); line-height: 1.45; }
+  td:first-child { color: var(--ink); font-weight: 560; white-space: nowrap; }
+  .details { margin-top: 22px; }
+  details { border-top: 1px solid var(--line); padding: 12px 0; }
+  summary { cursor: pointer; color: var(--muted); font-size: 12px; font-weight: 650; }
+  details p, details li { font-size: 12px; line-height: 1.55; color: var(--muted); }
+  .light-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 10px; }
+  .light-grid img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; }
+  .ask { margin-top: 34px; padding: 18px 20px; border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line)); border-radius: var(--radius); background: color-mix(in srgb, var(--accent) 6%, var(--panel)); }
+  .ask h2 { margin-bottom: 6px; }
+  .ask p { margin-bottom: 0; color: var(--ink); }
+  .ask .hint { margin-top: 8px; color: var(--faint); font-size: 11.5px; }
+  code { font-family: var(--mono); font-size: .92em; }
+  a { color: var(--accent); text-underline-offset: 3px; }
+  @media (max-width: 900px) {
+    .compare { grid-template-columns: minmax(0, 390px); }
+    .split { grid-template-columns: 1fr; }
+    .cards { grid-template-columns: 1fr; }
+    .light-grid { grid-template-columns: 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div class="eyebrow">Flight Log · Messages redesign</div>
+    <h1>One rail. One reading column. One quiet status line.</h1>
+    <p class="lede">Messages is where the operator supervises a long agent session. The redesign keeps every capability and changes the composition of the Messages view: a slim mission-log rail, quiet work capsules, a command card for the operator, and one status strip above the existing composer. The shell around Messages is not part of the change.</p>
+    <div class="hero-meta">
+      <span class="status"><i></i> Ratified with amendment · Messages view only</span>
+      <span class="chip">Desktop + phone, composed separately</span>
+      <span class="chip">Dark + light</span>
+      <span class="chip">All capabilities preserved</span>
+    </div>
+    <div class="panel scope" style="margin-top:22px">
+      <h2>Only the Messages view changes</h2>
+      <p>The sessions rail, phone top bar, and mobile toolbar/composer are the existing shell. They appear in the mockups for context and must stay untouched. The command dock pictured in the proposal is a composition study, not a target; the shipped composer bar remains as it is today. In scope: the Messages control strip, transcript rows, rail, work capsules, notices, threads, status strip, and the drawers that open inside Messages (reader, thread, search, filters, actions, selection/export, rewind, snippets, Mermaid).</p>
+    </div>
+  </header>
+
+  <section class="section">
+    <div class="section-head">
+      <div>
+        <h2>Today beside the proposal</h2>
+        <p>The phone view is the pressure point: five equal-weight Messages controls and work lines that read as dividers. The proposal gives the Messages layer one job. The shell top bar and composer are out of scope and stay as they are.</p>
+      </div>
+    </div>
+    <div class="compare">
+      <figure class="shot">
+        <div class="label">Today <span class="fid captured">captured</span></div>
+        <div class="frame"><img src="current-phone-dark.png" alt="Current phone Messages view"></div>
+        <figcaption class="caption">Operator capture, 2026-11-30. Working state, three messages, collapsed work, command input, four secondary buttons.</figcaption>
+      </figure>
+      <figure class="shot">
+        <div class="label">Proposal <span class="fid rendered">rendered</span></div>
+        <div class="frame"><img src="phone-dark.png" alt="Proposed phone Messages view"></div>
+        <figcaption class="caption">Flight Log. A slim rail with no left timestamp, readable prose, quiet work capsules, one instrument strip. The top bar and composer are existing shell and are unchanged.</figcaption>
+      </figure>
+    </div>
+
+    <figure class="shot desktop-shot">
+      <div class="label">Desktop proposal <span class="fid rendered">rendered</span></div>
+      <div class="frame"><img src="desktop-dark.png" alt="Proposed desktop Messages view"></div>
+      <figcaption class="caption">1440 × 900. The sessions rail and composer stay as they are; the Messages transcript becomes a readable column with a slim rail. Shell shown for context.</figcaption>
+    </figure>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div>
+        <h2>Implemented in the live app</h2>
+        <p>The in-scope Messages changes are in the built app and captured on the live GPU session. The sessions rail, phone top bar, composer, and other shell surfaces are unchanged. The phone capture inherits the session's existing header tint.</p>
+      </div>
+    </div>
+    <figure class="shot desktop-shot">
+      <div class="label">Built Messages view · desktop <span class="fid captured">captured</span></div>
+      <div class="frame"><img src="implemented-desktop-dark.png" alt="Implemented desktop Messages view"></div>
+      <figcaption class="caption">Slim rail, no left timestamps, neutral agent mark, compact work capsules, centered full-width column, flat status strip. The sidebar header is the navbar; composer is existing shell.</figcaption>
+    </figure>
+    <figure class="shot" style="max-width:390px;margin:18px auto 0">
+      <div class="label">Built Messages view · phone <span class="fid captured">captured</span></div>
+      <div class="frame"><img src="implemented-phone-dark.png" alt="Implemented phone Messages view"></div>
+      <figcaption class="caption">390 × 844. The rail is slim, the message column uses the reclaimed width, the status row is flush, and the shell top bar and composer are untouched.</figcaption>
+    </figure>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div>
+        <h2>What changes, in one read</h2>
+        <p>Each change removes competing weight without removing a control.</p>
+      </div>
+    </div>
+    <div class="cards">
+      <div class="card">
+        <span class="num">01</span>
+        <h3>Hierarchy</h3>
+        <p>Search is primary. Filters keep an active-count badge. Select, Browser, and Terminal group as secondary; on phone the two lowest-frequency actions move into More.</p>
+      </div>
+      <div class="card">
+        <span class="num">02</span>
+        <h3>Sequence</h3>
+        <p>Messages, work, notices, and threads share one rail. Work folds into a capsule; notices become a quiet annotation; a subagent gets a card where it began.</p>
+      </div>
+      <div class="card">
+        <span class="num">03</span>
+        <h3>Status</h3>
+        <p>Working moves to one instrument strip above the existing composer. Waiting stays a card at the end of the transcript. No duplicate header pill, no shell composer change.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="split">
+      <div class="panel">
+        <h2>Capabilities kept</h2>
+        <p>The complete inventory is in <a href="BRIEF.md">BRIEF.md</a>. The short version:</p>
+        <ul class="list">
+          <li>Search, filters, select, export, browser, and Terminal</li>
+          <li>Markdown, plain text, long-message reader, find, copy, and reply stepping</li>
+          <li>Work spans, notices, attachments, agent threads, and thread paging</li>
+          <li>Working, waiting, answerable prompt, interruption, echo rows, and send status</li>
+          <li>Actions: copy, read, open in reader, snippet, handoff, send to composer, rewind, render mode, playback mode</li>
+          <li>Rewind preflight, snippet save, Mermaid, file preview, and export drawer</li>
+          <li>Attachments, camera, host files, voice, history, snippets, AI, expand, and the full-screen composer</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h2>Deliberate moves</h2>
+        <ul class="list warn">
+          <li>The sidebar header is the desktop navbar; no separate Messages header.</li>
+          <li>Messages / Terminal becomes a labelled segmented control.</li>
+          <li>Messages control strip becomes search-led; shell-owned trailing actions stay put.</li>
+          <li>Phone Select may move to a Messages-owned More; the shell top bar and composer do not change.</li>
+          <li>Phone search and filters become bottom sheets.</li>
+          <li>Working becomes a persistent strip; waiting stays a card.</li>
+        </ul>
+        <p style="margin-top:12px;color:var(--faint);font-size:11.5px">Applied in this pass: header, slim rail, neutral marks, command cards, work capsules, notice/thread treatment, status strip. Open Message-view refinements: phone search sheet, Select-in-More, explicit view control. The shell stays untouched.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div>
+        <h2>The states that used to interrupt reading</h2>
+        <p>Search, filters, the action list, a blocking prompt, the reader, and selection/export. On phone the first three are sheets; the prompt stays in the transcript at the end, above the dock.</p>
+      </div>
+    </div>
+    <figure class="shot">
+      <div class="frame"><img src="states-dark.png" alt="Phone state atlas: waiting prompt, search sheet, action sheet, filter sheet"></div>
+      <figcaption class="caption">Rendered state atlas. Light version: <a href="states-light.png">states-light.png</a>.</figcaption>
+    </figure>
+  </section>
+
+  <section class="section">
+    <div class="split">
+      <div class="panel">
+        <h2>Why this is not decoration</h2>
+        <p>The rail is structure: it carries time, authorship, and event type, and it makes a 5,000-row session scannable without opening anything. The agent callsign marks identify the writer before the prose. The work capsule is the only place tool noise appears until the operator asks to open it.</p>
+        <p>The command card marks operator intent. The slim rail keeps time beside the author, so the transcript gets the width. The status strip keeps the session state visible while the reader is anywhere in the transcript. The composer below is existing shell and stays untouched.</p>
+      </div>
+      <div class="panel">
+        <h2>What the pictures cannot prove</h2>
+        <p>These are rendered design studies, not screenshots of the shipped app. They use the app's semantic tokens and type stack, but they do not prove React behavior, virtualized scrolling, API states, or focus management. They also show the sessions rail, phone top bar, and composer as context; those are shell and out of scope. After ratification, implementation is verified against operated behavior at L4, not against a pixel count.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div>
+        <h2>Light and dark</h2>
+        <p>The same composition under the app's light contract.</p>
+      </div>
+    </div>
+    <div class="light-grid">
+      <figure class="shot"><div class="frame"><img src="desktop-light.png" alt="Proposed desktop Messages view, light theme"></div><figcaption class="caption">Desktop, light.</figcaption></figure>
+      <figure class="shot"><div class="frame"><img src="phone-light.png" alt="Proposed phone Messages view, light theme"></div><figcaption class="caption">Phone, light.</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="panel">
+      <h2>Feature map, by layer</h2>
+      <table>
+        <thead><tr><th>Layer</th><th>Kept</th><th>New home</th></tr></thead>
+        <tbody>
+          <tr><td>Toolbar</td><td>Search, results, filters, select, browser, Terminal, approvals, settings</td><td>Search + filter + grouped secondary actions; More on phone</td></tr>
+          <tr><td>Transcript</td><td>Messages, work, notices, attachments, threads, echo, state</td><td>One rail; work capsule; thread card; command card</td></tr>
+          <tr><td>Reader</td><td>Find, copy, actions, reply stepping, scrub, pending send, font size</td><td>Same overlay, Flight Log type scale</td></tr>
+          <tr><td>Composer</td><td>Draft, send/submit/enter, attachments, voice, history, snippets, AI, expand</td><td>Existing shell — not changed by this target</td></tr>
+          <tr><td>Selection</td><td>Checkboxes, shift range, select all/visible, clear, export, tokens</td><td>Same selection mode and floating bar</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="ask">
+      <h2>Ratified with one amendment</h2>
+      <p>The concept and mockups are ratified with the operator's rail amendment: the rail stays, the left timestamp is gone, and the time stays beside the author. The sessions rail, phone top bar, and composer are shell and will not be touched. The next step is implementation inside the Messages view.</p>
+      <p class="hint">Status: concept and mockups ratified. The rail amendment is applied; shell stays untouched. Implementation can proceed.</p>
+    </div>
+  </section>
+
+  <div class="details">
+    <details>
+      <summary>Where these pictures come from</summary>
+      <p><strong>Today (phone):</strong> operator capture <code>current-phone-dark.png</code>, 2026-11-30. <strong>Today (desktop):</strong> captured from the 2026-11-27 build in <code>../browser-device-workspace-20261127/integration/messages-desktop-dark.png</code>; that build predates the work capsules, so it proves shell and toolbar placement, not the current transcript.</p>
+      <p><strong>Proposal:</strong> <code>mockup.html</code> and <code>states.html</code>, rendered with Playwright at 1440 × 900 and 390 × 844, device scale 2. The mockups use the app's semantic tokens: slate surfaces, cyan accent, 44 px phone targets, system sans, monospace metadata. They are HTML/CSS studies, not the React app.</p>
+      <p><strong>Fidelity terms:</strong> <code>captured</code> means pixels from a running app; <code>rendered</code> means a design study drawn from the app's tokens; <code>composited</code> and <code>sketch</code> are not used here.</p>
+      <p><strong>Files:</strong> <a href="BRIEF.md">BRIEF.md</a> (concept, full feature inventory, implementation plan) · <a href="mockup.html">mockup.html</a> · <a href="states.html">states.html</a> · <a href="desktop-dark.png">desktop-dark.png</a> · <a href="phone-dark.png">phone-dark.png</a> · <a href="states-dark.png">states-dark.png</a></p>
+    </details>
+  </div>
+</div>
+</body>
+</html>

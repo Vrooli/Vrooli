@@ -1,0 +1,52 @@
+{
+  "$schema": "../../../program-runtime/schemas/program-contract.schema.json",
+  "name": "math-research.priority-preflight",
+  "version": "1",
+  "purpose": "Review saved prior-work observations for an exact claim before allocating research or preparing a public submission.",
+  "helpers": {"program": "1"},
+  "inputs": {
+    "claim_id": {"type": "string", "required": true, "description": "Exact reviewed claim identified by Math Research."},
+    "max_age_hours": {"type": "integer", "default": 48, "description": "Maximum age of the prior-work searches for this decision, from 1 to 8760 hours."}
+  },
+  "assumptions": ["The reviewed claim records the search scope and explains how matched work relates to the exact question."],
+  "invariants": [
+    "An earlier direct match remains relevant when other observations become stale.",
+    "Missing, incomplete, future-dated or stale search observations are surfaced for review.",
+    "Reviewed search coverage is evidence about the searches performed and does not establish novelty."
+  ],
+  "bindings": [
+    {"id": "math-research/claim/get", "effect": "read", "note": "Read the exact claim with dated active-work and published-result observations."}
+  ],
+  "verbs": [],
+  "outputs": {
+    "status": {
+      "enum": ["ok", "partial", "unavailable", "refused", "failed"],
+      "note": "Ok reports a completed reviewed search or a recorded direct match. Partial requires a search refresh. Inspect disposition before acting."
+    },
+    "phase": {"enum": ["validate", "collect", "report"]},
+    "signals": {
+      "claim_id": "Exact reviewed claim ID.",
+      "subproblem": "Exact subproblem considered.",
+      "source_locator": "Exact primary document locator.",
+      "source_version": "Pinned primary document version.",
+      "claim_pin_sha256": "Same canonical nine-field exact claim digest as priority discovery.",
+      "source_document_sha256": "Digest of the pinned source document.",
+      "disposition": "reviewed_search, prior_work_found or refresh_required.",
+      "direct_matches": "Preview of recorded direct matches and their dated source links.",
+      "direct_match_count": "Total recorded direct matches.",
+      "coverage_gaps": "Preview of missing, stale, future-dated and incomplete observations.",
+      "coverage_gap_count": "Total coverage gaps.",
+      "coverage_gap_reasons": "Distinct reasons across all gaps.",
+      "reviewed_observations": "Dated owner observations with source, outcome, attribution, candidate and packet/evidence digests when recorded.",
+      "reviewed_observation_count": "Total saved observation count."
+    },
+    "errors": {"classes": ["invalid_input", "invalid_response", "not_found", "no_grant", "not_run_eligible", "ambiguous_response", "deadline_exceeded", "binding_error", "kernel_runtime", "remote_error", "no_governed_binding"]},
+    "evidence": "Content-addressed Math Research claim."
+  },
+  "budget": {"wall_ms": 30000, "inference_calls": 0, "delegated_runs": 0, "materialize_limit": 1, "output_bytes": 65536},
+  "fixtures": [
+    {"id": "invalid-age", "inputs": {"claim_id": "fixture", "max_age_hours": 0}, "expect": {"status": ["failed"], "signals": {"disposition": ""}}}
+  ],
+  "rung": "S3",
+  "owner_skill": "math-research-proof-research"
+}

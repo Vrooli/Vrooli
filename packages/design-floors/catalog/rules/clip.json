@@ -1,0 +1,64 @@
+{
+  "id": "clip",
+  "order": 4,
+  "detector": "buildFixtureChecks",
+  "severity": "error",
+  "threshold": {
+    "slackPixels": 1
+  },
+  "fixTemplate": "Allow text to fit or declare an intentional clamp.",
+  "pastFailure": "clipped label",
+  "source": "fixture://clip",
+  "calibration": "clip.json",
+  "appliesTo": "every-reading",
+  "core": true,
+  "copy": {
+    "labelKey": "workbench.component.fitLabelClip",
+    "label": "Text is not clipped",
+    "detailKey": "workbench.component.fitDetailClipFail",
+    "detail": "Cut-off text ({{count}}): “{{sample}}”",
+    "report": {
+      "template": "{{clipped}} text element(s) cut off, e.g. {{sample:q}}",
+      "probes": [
+        "{\"clipped\":2,\"sample\":\"Sample\"}"
+      ]
+    },
+    "details": [
+      {
+        "verdict": "na",
+        "key": "workbench.component.fitDetailClipNone",
+        "fallback": "No readable text."
+      },
+      {
+        "verdict": "pass",
+        "key": "workbench.component.fitDetailClipPass",
+        "fallback": "No visible text is cut off."
+      },
+      {
+        "verdict": "fail",
+        "key": "workbench.component.fitDetailClipFail",
+        "fallback": "Cut-off text ({{count}}): “{{sample}}”",
+        "values": {
+          "count": {
+            "field": "clipped"
+          },
+          "sample": {
+            "field": "sample"
+          }
+        }
+      },
+      {
+        "verdict": "unmeasured",
+        "key": "workbench.component.fitDetailNoStage",
+        "fallback": "Nothing was rendered to measure.",
+        "reason": "no-stage"
+      },
+      {
+        "verdict": "unmeasured",
+        "key": "workbench.component.fitDetailUnreported",
+        "fallback": "The preview harness did not report this check."
+      }
+    ]
+  },
+  "display": "core"
+}

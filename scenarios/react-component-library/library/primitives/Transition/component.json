@@ -1,0 +1,42 @@
+{
+  "$schema": "../../../../../.vrooli/schemas/component-manifest.schema.json",
+  "assetKind": "primitive",
+  "catalogId": "motion.transition",
+  "deprecatedVersions": [
+    "1.0.2",
+    "1.0.4",
+    "1.0.3",
+    "1.0.10",
+    "1.0.5",
+    "1.0.6",
+    "1.0.7",
+    "1.0.8",
+    "1.0.9"
+  ],
+  "description": "The compact family of tokenized fade, scale, slide, blur, and crossfade transitions sharing one presence lifecycle and one reduced-motion policy.",
+  "designStyles": [
+    {
+      "affinity": "native",
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
+    }
+  ],
+  "displayName": "Transition",
+  "draft": "",
+  "evictedVersions": [
+    "1.0.4",
+    "1.0.3",
+    "1.0.2",
+    "1.0.10",
+    "1.0.5",
+    "1.0.6",
+    "1.0.7",
+    "1.0.8",
+    "1.0.9",
+    "1.0.11",
+    "1.0.12"
+  ],
+  "latest": "1.0.13",
+  "libraryId": "react-component-library:Transition",
+  "tags": []
+}

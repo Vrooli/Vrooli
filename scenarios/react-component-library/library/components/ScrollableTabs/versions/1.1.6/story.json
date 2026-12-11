@@ -1,0 +1,349 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": []
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "ariaLabel": "Sections",
+        "defaultActive": "sessions",
+        "density": "comfortable",
+        "items": [
+          {
+            "id": "sessions",
+            "label": "Sessions"
+          },
+          {
+            "id": "workspace",
+            "label": "Workspace"
+          },
+          {
+            "id": "input",
+            "label": "Input"
+          }
+        ],
+        "mode": "uncontrolled",
+        "variant": "underline"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Sections",
+          "role": "tablist"
+        },
+        {
+          "kind": "role",
+          "name": "Sessions",
+          "role": "tab"
+        },
+        {
+          "kind": "count",
+          "selector": "[role='tab'][aria-selected='true']",
+          "value": "1"
+        }
+      ],
+      "id": "default",
+      "name": "Three tabs, first selected",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "ariaLabel": "Sections",
+        "defaultActive": "sessions",
+        "density": "compact",
+        "items": [
+          {
+            "id": "sessions",
+            "label": "Sessions"
+          },
+          {
+            "id": "workspace",
+            "label": "Workspace"
+          },
+          {
+            "id": "input",
+            "label": "Input"
+          }
+        ],
+        "mode": "uncontrolled",
+        "variant": "underline"
+      },
+      "axis": "density",
+      "covers": {
+        "density": [
+          "compact"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-rcl-tabs-density",
+          "kind": "attribute",
+          "selector": "[data-rcl-tabs-density]",
+          "value": "compact"
+        }
+      ],
+      "id": "density-compact",
+      "name": "Compact density",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "ariaLabel": "Sections",
+        "defaultActive": "sessions",
+        "density": "comfortable",
+        "items": [
+          {
+            "id": "sessions",
+            "label": "Sessions"
+          },
+          {
+            "id": "workspace",
+            "label": "Workspace"
+          },
+          {
+            "id": "input",
+            "label": "Input"
+          }
+        ],
+        "mode": "uncontrolled",
+        "variant": "segmented"
+      },
+      "axis": "variant",
+      "covers": {
+        "variant": [
+          "segmented"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-rcl-tabs-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-tabs-variant]",
+          "value": "segmented"
+        }
+      ],
+      "id": "variant-segmented",
+      "name": "Segmented variant",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "active": "workspace",
+        "ariaLabel": "Sections",
+        "density": "comfortable",
+        "items": [
+          {
+            "id": "sessions",
+            "label": "Sessions"
+          },
+          {
+            "id": "workspace",
+            "label": "Workspace"
+          },
+          {
+            "id": "input",
+            "label": "Input"
+          }
+        ],
+        "mode": "controlled",
+        "variant": "underline"
+      },
+      "axis": "mode",
+      "covers": {
+        "mode": [
+          "controlled"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "aria-selected",
+          "kind": "attribute",
+          "selector": "[data-testid='navigation.tabs.workspace']",
+          "value": "true"
+        }
+      ],
+      "id": "mode-controlled",
+      "name": "Controlled selection follows active",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "ariaLabel": "Sections",
+        "defaultActive": "",
+        "density": "comfortable",
+        "items": [],
+        "mode": "uncontrolled",
+        "variant": "underline"
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[role='tab']",
+          "value": "0"
+        }
+      ],
+      "id": "items-empty",
+      "name": "No tabs",
+      "reason": "A tab strip given no items has no tabs to paint, so the story declares that nothing renders.",
+      "rendersNothing": true,
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "ariaLabel": "Sections",
+        "defaultActive": "sessions",
+        "density": "comfortable",
+        "items": [
+          {
+            "id": "sessions",
+            "label": "Sessions"
+          }
+        ],
+        "mode": "uncontrolled",
+        "variant": "underline"
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[role='tab']",
+          "value": "1"
+        }
+      ],
+      "id": "items-one",
+      "name": "One tab",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "ariaLabel": "Sections",
+        "defaultActive": "links",
+        "density": "comfortable",
+        "items": [
+          {
+            "id": "sessions",
+            "label": "Sessions"
+          },
+          {
+            "id": "workspace",
+            "label": "Workspace"
+          },
+          {
+            "id": "input",
+            "label": "Input"
+          },
+          {
+            "id": "output",
+            "label": "Output"
+          },
+          {
+            "id": "shortcuts",
+            "label": "Shortcuts"
+          },
+          {
+            "id": "defaults",
+            "label": "Defaults"
+          },
+          {
+            "id": "links",
+            "label": "Links"
+          }
+        ],
+        "mode": "uncontrolled",
+        "variant": "underline"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Links",
+          "role": "tab"
+        },
+        {
+          "attribute": "aria-selected",
+          "kind": "attribute",
+          "selector": "[data-testid='navigation.tabs.links']",
+          "value": "true"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='navigation.scrollable-tabs']"
+        }
+      ],
+      "id": "items-many",
+      "name": "Seven tabs, the last selected",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "ariaLabel": "Sections",
+        "defaultActive": "sessions",
+        "density": "comfortable",
+        "items": [
+          {
+            "id": "workspace settings page",
+            "label": "Workspace settings page"
+          },
+          {
+            "id": "shared defaults, rules",
+            "label": "Shared defaults, rules"
+          },
+          {
+            "id": "connected integrations",
+            "label": "Connected integrations"
+          },
+          {
+            "id": "billing and invoices now",
+            "label": "Billing and invoices now"
+          },
+          {
+            "id": "security and sign-in log",
+            "label": "Security and sign-in log"
+          },
+          {
+            "id": "notification schedules",
+            "label": "Notification schedules"
+          },
+          {
+            "id": "data retention windows",
+            "label": "Data retention windows"
+          },
+          {
+            "id": "audit_export_archives_x",
+            "label": "Audit_export_archives_x"
+          }
+        ],
+        "mode": "uncontrolled",
+        "variant": "underline"
+      },
+      "expect": [
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='navigation.scrollable-tabs']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Eight tabs at the longest label scroll inside the strip",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "ScrollableTabs"
+}

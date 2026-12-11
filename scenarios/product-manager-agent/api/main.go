@@ -7,13 +7,16 @@ import (
 	"log"
 	"net/http"
 	"os"
+	schema "product-manager-api/internal/product"
 	"time"
 
 	_ "github.com/lib/pq"
 	"github.com/redis/go-redis/v9"
+	"github.com/vrooli/api-core/apihttp"
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/health"
 	"github.com/vrooli/api-core/preflight"
+	redisconfig "github.com/vrooli/api-core/redis"
 	"github.com/vrooli/api-core/server"
 )
 
@@ -21,7 +24,6 @@ import (
 type App struct {
 	DB          *sql.DB
 	RedisClient *redis.Client
-	OllamaURL   string
 	QdrantURL   string
 }
 
@@ -42,12 +44,6 @@ func main() {
 	// Initialize Redis
 	redisClient := initRedis()
 
-	// Ollama URL - REQUIRED, no defaults
-	ollamaURL := os.Getenv("OLLAMA_URL")
-	if ollamaURL == "" {
-		log.Fatal("❌ OLLAMA_URL environment variable is required")
-	}
-
 	// Qdrant URL - REQUIRED, no defaults
 	qdrantURL := os.Getenv("QDRANT_URL")
 	if qdrantURL == "" {
@@ -58,11 +54,28 @@ func main() {
 	app := &App{
 		DB:          db,
 		RedisClient: redisClient,
-		OllamaURL:   ollamaURL,
 		QdrantURL:   qdrantURL,
 	}
 
-	// Setup routes
+	handler := newApplicationHandler(app)
+
+	// Start server with graceful shutdown
+
+	if err := database.EnsureSchemas(context.Background(), db, database.SchemaProviderFunc(schema.Schema)); err != nil {
+		log.Fatalf("database schema initialization failed: %v", err)
+	}
+	if err := server.Run(server.Config{
+		Handler: handler,
+		Cleanup: func(ctx context.Context) error {
+			redisClient.Close()
+			return db.Close()
+		},
+	}); err != nil {
+		log.Fatalf("Server error: %v", err)
+	}
+}
+
+func newApplicationHandler(app *App) http.Handler {
 	mux := http.NewServeMux()
 
 	// Health endpoint
@@ -92,16 +105,7 @@ func main() {
 	// Dashboard
 	mux.HandleFunc("/api/dashboard", corsMiddleware(app.dashboardHandler))
 
-	// Start server with graceful shutdown
-	if err := server.Run(server.Config{
-		Handler: mux,
-		Cleanup: func(ctx context.Context) error {
-			redisClient.Close()
-			return db.Close()
-		},
-	}); err != nil {
-		log.Fatalf("Server error: %v", err)
-	}
+	return apihttp.SecurityHeaders(mux)
 }
 
 func initDB() (*sql.DB, error) {
@@ -111,18 +115,12 @@ func initDB() (*sql.DB, error) {
 }
 
 func initRedis() *redis.Client {
-	redisURL := os.Getenv("REDIS_URL")
-	if redisURL == "" {
-		redisURL = "redis://localhost:6379"
-	}
-
-	opt, err := redis.ParseURL(redisURL)
+	resolved, err := redisconfig.Resolve(os.Getenv)
 	if err != nil {
-		log.Printf("Failed to parse Redis URL, using defaults: %v", err)
-		opt = &redis.Options{
-			Addr: "localhost:6379",
-		}
+		log.Printf("Redis is unavailable: %v", err)
+		return redis.NewClient(&redis.Options{Addr: "127.0.0.1:6379"})
 	}
+	opt := &redis.Options{Addr: resolved.Addr, Password: resolved.Password, DB: resolved.DB}
 
 	client := redis.NewClient(opt)
 

@@ -1,5 +1,5 @@
 import type { KeyboardEvent } from "react";
-import { Card } from "../ui/card";
+import { Card } from "../ui/card-adapter";
 import { selectors } from "../../consts/selectors";
 import type { PromptCatalogEntry } from "../../types";
 

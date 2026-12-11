@@ -1,4 +1,5 @@
 package services
+
 // DOC: docs/concepts/ARCHITECTURE.md#reporting
 
 import (
@@ -9,17 +10,27 @@ import (
 	"sort"
 	"time"
 
-	"system-monitor-api/internal/apierrors"
-	"system-monitor-api/internal/config"
-	"system-monitor-api/internal/models"
-	"system-monitor-api/internal/repository"
+	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/apierrors"
+	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/config"
+	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/models"
+	"github.com/vrooli/vrooli/scenarios/system-monitor/api/internal/repository"
 )
 
 // ReportService handles report generation and analysis
 type ReportService struct {
-	config *config.Config
-	repo   repository.Repository
-	clock  Clock
+	config            *config.Config
+	repo              repository.Repository
+	clock             Clock
+	currentVRAMSource interface {
+		Overview(context.Context) (CapacityOverview, error)
+	}
+}
+
+// WithCurrentVRAMSource adds a live capacity snapshot to generated reports.
+func WithCurrentVRAMSource(source interface {
+	Overview(context.Context) (CapacityOverview, error)
+}) ReportOption {
+	return func(s *ReportService) { s.currentVRAMSource = source }
 }
 
 // ReportOption configures a ReportService.
@@ -48,7 +59,10 @@ func (s *ReportService) GenerateReport(ctx context.Context, reportType string) (
 	reportID := fmt.Sprintf("report_%s_%d", reportType, s.clock.Now().Unix())
 
 	// Determine time range based on report type
-	timeRange := s.calculateTimeRange(reportType)
+	timeRange, err := s.calculateTimeRange(ctx, reportType)
+	if err != nil {
+		return nil, apierrors.Internal("Unable to determine report time range", err)
+	}
 
 	// Gather historical metrics from repository
 	historicalMetrics, err := s.gatherHistoricalMetrics(ctx, timeRange)
@@ -61,11 +75,19 @@ func (s *ReportService) GenerateReport(ctx context.Context, reportType string) (
 	// Get recent investigations for context
 	investigations, err := s.repo.ListInvestigations(ctx, repository.InvestigationFilter{
 		TimeRange: timeRange,
-		Limit:     10,
+		Limit:     50,
 	})
 	if err != nil {
 		warnings = append(warnings, fmt.Sprintf("Investigation data unavailable: %v", err))
 		investigations = []*models.Investigation{}
+	}
+	var staleInvestigations int
+	investigations, staleInvestigations = investigationsInRange(investigations, timeRange)
+	if len(investigations) > 10 {
+		investigations = investigations[len(investigations)-10:]
+	}
+	if staleInvestigations > 0 {
+		warnings = append(warnings, fmt.Sprintf("Ignored %d investigation rows outside the report window", staleInvestigations))
 	}
 
 	// Get alerts from the time period
@@ -79,11 +101,28 @@ func (s *ReportService) GenerateReport(ctx context.Context, reportType string) (
 		alerts = []*models.Alert{}
 	}
 
+	ownerResources, ownerResourceErr := s.ownerResourceReport(ctx, timeRange)
+	if ownerResourceErr != nil {
+		warnings = append(warnings, fmt.Sprintf("Owner resource data unavailable: %v", ownerResourceErr))
+	}
+	hostResources, hostResourceErr := s.hostResourceWindow(ctx, timeRange)
+	if hostResourceErr != nil {
+		warnings = append(warnings, fmt.Sprintf("Host RAM/swap history unavailable: %v", hostResourceErr))
+	}
+
 	// Analyze the data
 	executiveSummary := s.generateExecutiveSummary(historicalMetrics, investigations, alerts, reportType)
+	if len(historicalMetrics) > 0 {
+		executiveSummary.KeyFindings = append(executiveSummary.KeyFindings, healthBasis(executiveSummary.OverallHealth, historicalMetrics, len(alerts), timeRange))
+	}
 	performanceAnalysis := s.analyzePerformance(historicalMetrics, timeRange)
 	trends := s.analyzeTrends(historicalMetrics)
 	recommendations := s.generateRecommendations(performanceAnalysis, trends, alerts)
+	if ownerResourceErr == nil {
+		recommendations = append(recommendations, ownerResourceFollowUps(ownerResources)...)
+		recommendations = append(recommendations, ownerRankRecommendations(ownerResources.Rankings)...)
+	}
+	recommendations = append(recommendations, hostResourceRecommendations(hostResources)...)
 	highlights := s.generateHighlights(historicalMetrics, investigations, alerts, reportType)
 
 	// Calculate actual duration and date range display
@@ -93,6 +132,31 @@ func (s *ReportService) GenerateReport(ctx context.Context, reportType string) (
 		timeRange.StartTime.Format("January 2, 2006 3:04 PM MST"),
 		timeRange.EndTime.Format("January 2, 2006 3:04 PM MST"))
 
+	currentVRAM := models.CurrentVRAMSnapshot{Status: "unavailable", ObservedAt: s.clock.Now(), Interpretation: "Device used/free are live observations; claim bytes are capacity reservations and must not be added to observed use."}
+	if s.currentVRAMSource != nil {
+		if overview, err := s.currentVRAMSource.Overview(ctx); err != nil {
+			currentVRAM.Warnings = []string{err.Error()}
+		} else {
+			currentVRAM.SensingAvailable, currentVRAM.Warnings = overview.SensingAvailable, overview.Warnings
+			currentVRAM.Status = "measured"
+			if !overview.SensingAvailable {
+				currentVRAM.Status = "partial"
+			}
+			for _, gpu := range overview.GPUs {
+				currentVRAM.Devices = append(currentVRAM.Devices, models.CurrentVRAMDevice{Index: gpu.Index, Name: gpu.Name, TotalBytes: gpu.TotalBytes, UsedBytes: gpu.UsedBytes, FreeBytes: gpu.FreeBytes, ClaimedBytes: gpu.ClaimedBytes})
+			}
+			for _, claim := range overview.Claims {
+				if claim.ResourceKind != "vram" {
+					continue
+				}
+				item := models.CurrentVRAMClaim{OwnerKind: claim.OwnerKind, OwnerID: claim.OwnerID, AmountBytes: claim.AmountBytes, Status: claim.Status, ActivityState: claim.ActivityState}
+				if claim.GPUIndex != nil {
+					item.GPUIndex, item.GPUIndexKnown = *claim.GPUIndex, true
+				}
+				currentVRAM.Claims = append(currentVRAM.Claims, item)
+			}
+		}
+	}
 	report := &models.EnhancedSystemReport{
 		ReportID:            reportID,
 		ReportType:          reportType,
@@ -109,6 +173,9 @@ func (s *ReportService) GenerateReport(ctx context.Context, reportType string) (
 		AlertsCount:         len(alerts),
 		InvestigationsCount: len(investigations),
 		Warnings:            warnings,
+		OwnerResources:      ownerResources,
+		CurrentVRAM:         currentVRAM,
+		HostResources:       hostResources,
 	}
 
 	// Store the report
@@ -120,44 +187,385 @@ func (s *ReportService) GenerateReport(ctx context.Context, reportType string) (
 	return report, nil
 }
 
-// calculateTimeRange determines the time range for the report
-func (s *ReportService) calculateTimeRange(reportType string) repository.TimeRange {
-	now := s.clock.Now()
-
-	// Get earliest metrics time to ensure we don't request data before collection started
-	earliest, err := s.repo.GetEarliestMetricTime(context.Background())
-	if err == nil {
-		// Determine the intended start time
-		var intendedStart time.Time
-		switch reportType {
-		case "daily":
-			intendedStart = now.AddDate(0, 0, -1) // Last 24 hours
-		case "weekly":
-			intendedStart = now.AddDate(0, 0, -7) // Last 7 days
-		default:
-			intendedStart = now.AddDate(0, 0, -1) // Default to daily
-		}
-
-		// Use the later of intended start or earliest available data
-		if earliest.After(intendedStart) {
-			return repository.TimeRange{StartTime: earliest, EndTime: now}
-		}
-		return repository.TimeRange{StartTime: intendedStart, EndTime: now}
+// ownerResourceFollowUps turns incomplete accounting into bounded, runnable
+// next steps. It deliberately does not describe sampled process sums as host
+// swap or reclaimed bytes.
+func ownerResourceFollowUps(report models.OwnerResourceReport) []string {
+	if report.SwapCoverageComplete && report.AttributionComplete {
+		return nil
 	}
+	actions := make([]string, 0, 2)
+	if !report.SwapCoverageComplete {
+		actions = append(actions, fmt.Sprintf(
+			"Swap coverage is partial (%d measured samples, %d unknown). These process-group readings are not a host-wide swap total. Collect a fresh 15-minute window with `system-monitor metrics process-timeline --window 15m --rank swap --top 100`; preserve the measured/unknown counts and compare the coverage timestamps before making reclaim decisions.",
+			report.SwapMeasuredSamples, report.SwapUnknownSamples,
+		))
+	}
+	if !report.AttributionComplete {
+		b := report.UnknownOwnerBreakdown
+		unknownGroups := b.RecentGroups + b.OlderGroups
+		actions = append(actions, fmt.Sprintf(
+			"Owner attribution is incomplete across this retained report window (%d unknown owner groups: %d last seen in the final 15 minutes, %d older). These groups are excluded from named-owner rankings and reported separately. Historical samples keep the owner label captured at collection time and may predate current host-identity rules. Inspect a fresh tail with `system-monitor metrics process-timeline --window 15m --owner unknown --rank swap --top 100`; repair the resolver only if current user, app, service, or agent processes still appear unknown. Preserve legacy rows and do not assign their bytes to a scenario by inference.",
+			unknownGroups, b.RecentGroups, b.OlderGroups,
+		))
+	}
+	return actions
+}
 
-	// Fallback to standard time ranges if we can't get earliest time
-	switch reportType {
-	case "daily":
-		start := now.AddDate(0, 0, -1) // Last 24 hours
-		return repository.TimeRange{StartTime: start, EndTime: now}
-	case "weekly":
-		start := now.AddDate(0, 0, -7) // Last 7 days
-		return repository.TimeRange{StartTime: start, EndTime: now}
+func ownerRankRecommendations(rankings models.OwnerResourceRankings) []string {
+	var out []string
+	if len(rankings.CoreHours) > 0 {
+		x := rankings.CoreHours[0]
+		out = append(out, fmt.Sprintf("Review CPU allocation for %s: %.2f core-hours in the selected process groups. Inspect `system-monitor metrics process-timeline --window 7d --owner %s --rank cpu --top 20`; this is accumulated CPU time, not a host-wide utilization percentage.", x.Owner, x.CoreHours, x.Owner))
+	}
+	if len(rankings.RSSGiB) > 0 {
+		x := rankings.RSSGiB[0]
+		out = append(out, fmt.Sprintf("Review resident memory for %s: %.2f GiB mean process-group sum. Inspect `system-monitor metrics process-timeline --window 15m --owner %s --rank rss --top 20` before considering an owner-side change; this is not simultaneous host RSS.", x.Owner, x.MeanRSSGiBProcessSum, x.Owner))
+	}
+	if len(rankings.SwapGiB) > 0 {
+		x := rankings.SwapGiB[0]
+		out = append(out, fmt.Sprintf("Review swap for %s: %.2f GiB mean process-group sum across measured rows. Inspect `system-monitor metrics process-timeline --window 15m --owner %s --rank swap --top 20` and preserve measured/unknown coverage before changing the owner.", x.Owner, x.MeanSwapGiBProcessSum, x.Owner))
+	}
+	return out
+}
+
+func investigationsInRange(rows []*models.Investigation, r repository.TimeRange) ([]*models.Investigation, int) {
+	kept := make([]*models.Investigation, 0, len(rows))
+	stale := 0
+	for _, row := range rows {
+		if row == nil || row.StartTime.IsZero() || row.StartTime.After(r.EndTime) || (row.EndTime != nil && row.EndTime.Before(r.StartTime)) {
+			stale++
+			continue
+		}
+		kept = append(kept, row)
+	}
+	return kept, stale
+}
+
+func healthBasis(health string, metrics []*models.MetricsResponse, alerts int, r repository.TimeRange) string {
+	var cpu, mem float64
+	var nc, nm int
+	for _, m := range metrics {
+		if m.CPUState.Status == "measured" {
+			cpu += m.CPUUsage
+			nc++
+		}
+		if m.MemoryState.Status == "measured" {
+			mem += m.MemoryUsage
+			nm++
+		}
+	}
+	if nc > 0 {
+		cpu /= float64(nc)
+	}
+	if nm > 0 {
+		mem /= float64(nm)
+	}
+	cause := "no report threshold was crossed"
+	if alerts > 10 || cpu > 95 || mem > 95 {
+		cause = "critical threshold: more than 10 active alerts, average CPU above 95%, or average memory above 95%"
+	} else if alerts > 5 || cpu > 80 || mem > 85 {
+		cause = "warning threshold: more than 5 active alerts, average CPU above 80%, or average memory above 85%"
+	}
+	return fmt.Sprintf("Health label %q for window ending %s: %s; observed averages were CPU %.1f%% and memory %.1f%% (%d active alerts). This report-level label summarizes these thresholds and does not set individual alert severity.", health, r.EndTime.Format(time.RFC3339), cause, cpu, mem, alerts)
+}
+
+const ownerResourceReportTop = repository.MaxProcessTimelineGroups
+
+// Process sampling is configured at 20 seconds by default. Two minutes allows
+// a few delayed cycles while still exposing a truncated weekly history.
+const ownerResourceCoverageEdgeTolerance = 2 * time.Minute
+
+func (s *ReportService) ownerResourceReport(ctx context.Context, timeRange repository.TimeRange) (models.OwnerResourceReport, error) {
+	report := models.OwnerResourceReport{
+		WindowStart: timeRange.StartTime, WindowEnd: timeRange.EndTime, Owners: []models.OwnerResourceSummary{},
+		SelectionMethod:          "union of the report window's top-5,000 CPU-seconds, RSS, and swap process-group queries",
+		RankingAttributionPolicy: "unknown-owner groups are excluded from named-owner rankings and are reported separately in unknown_owner_breakdown",
+		InventoryHint:            "Full per-owner process timeline is queryable with `system-monitor metrics process-timeline --window 168h --owner <owner> --rank <cpu_seconds|rss|swap> --top 5000`; each query remains capped.",
+	}
+	queryRows := make(map[string][]repository.ProcessTimelineEntry, 3)
+	ranks := []string{"cpu_seconds", "rss", "swap"}
+	queryRows, err := s.repo.QueryProcessTimelineRanks(ctx, repository.ProcessTimelineQuery{Start: timeRange.StartTime, End: timeRange.EndTime.Add(time.Nanosecond), Top: ownerResourceReportTop}, ranks)
+	if err != nil {
+		return report, fmt.Errorf("query owner ranking union: %w", err)
+	}
+	selected := make(map[string]repository.ProcessTimelineEntry)
+	for _, rank := range []string{"cpu_seconds", "rss", "swap"} {
+		for _, row := range queryRows[rank] {
+			if row.Owner == "" {
+				row.Owner = "unknown"
+			}
+			key := row.Owner + "\x00" + row.Comm
+			if previous, ok := selected[key]; ok {
+				if row.FirstSeen.Before(previous.FirstSeen) {
+					previous.FirstSeen = row.FirstSeen
+				}
+				if row.LastSeen.After(previous.LastSeen) {
+					previous.LastSeen = row.LastSeen
+				}
+				selected[key] = previous
+			} else {
+				selected[key] = row
+			}
+		}
+	}
+	entries := make([]repository.ProcessTimelineEntry, 0, len(selected))
+	for _, row := range selected {
+		entries = append(entries, row)
+	}
+	sort.Slice(entries, func(i, j int) bool {
+		if entries[i].Owner != entries[j].Owner {
+			return entries[i].Owner < entries[j].Owner
+		}
+		return entries[i].Comm < entries[j].Comm
+	})
+	report.ReturnedProcessGroups = len(entries)
+	if len(entries) > 0 {
+		report.SampleCoverageStart = entries[0].FirstSeen
+		report.SampleCoverageEnd = entries[0].LastSeen
+		for _, entry := range entries[1:] {
+			if !entry.FirstSeen.IsZero() && (report.SampleCoverageStart.IsZero() || entry.FirstSeen.Before(report.SampleCoverageStart)) {
+				report.SampleCoverageStart = entry.FirstSeen
+			}
+			if entry.LastSeen.After(report.SampleCoverageEnd) {
+				report.SampleCoverageEnd = entry.LastSeen
+			}
+		}
+	}
+	coverageComplete := !report.SampleCoverageStart.IsZero() && !report.SampleCoverageEnd.IsZero() &&
+		!report.SampleCoverageStart.After(timeRange.StartTime.Add(ownerResourceCoverageEdgeTolerance)) &&
+		!report.SampleCoverageEnd.Before(timeRange.EndTime.Add(-ownerResourceCoverageEdgeTolerance))
+	report.Complete = len(entries) > 0 && len(queryRows["cpu_seconds"]) < ownerResourceReportTop && len(queryRows["rss"]) < ownerResourceReportTop && len(queryRows["swap"]) < ownerResourceReportTop && coverageComplete
+	report.AttributionComplete = len(entries) > 0
+	report.SwapCoverageComplete = len(entries) > 0
+	byOwner := make(map[string]*models.OwnerResourceSummary)
+	unknownCutoff := timeRange.EndTime.Add(-15 * time.Minute)
+	for _, entry := range entries {
+		owner := entry.Owner
+		if owner == "" {
+			owner = "unknown"
+		}
+		if owner == "unknown" {
+			report.AttributionComplete = false
+			b := &report.UnknownOwnerBreakdown
+			recent := !entry.LastSeen.Before(unknownCutoff)
+			if recent {
+				b.RecentGroups++
+				b.RecentSamples += entry.SampleCount
+				b.RecentCoreHours += entry.CPUSeconds / 3600
+				b.RecentRSSGiB += float64(entry.RSSKB) / 1024 / 1024
+				b.RecentSwapGiB += float64(entry.SwapKB) / 1024 / 1024
+			} else {
+				b.OlderGroups++
+				b.OlderSamples += entry.SampleCount
+				b.OlderCoreHours += entry.CPUSeconds / 3600
+				b.OlderRSSGiB += float64(entry.RSSKB) / 1024 / 1024
+				b.OlderSwapGiB += float64(entry.SwapKB) / 1024 / 1024
+			}
+		}
+		summary := byOwner[owner]
+		if summary == nil {
+			summary = &models.OwnerResourceSummary{Owner: owner}
+			byOwner[owner] = summary
+		}
+		summary.ProcessGroups++
+		summary.Samples += entry.SampleCount
+		summary.SwapMeasuredSamples += entry.SwapMeasuredSamples
+		summary.SwapUnknownSamples += entry.SwapUnknownSamples
+		summary.CoreHours += entry.CPUSeconds / 3600
+		summary.MeanRSSGiBProcessSum += float64(entry.RSSKB) / 1024 / 1024
+		summary.MeanSwapGiBProcessSum += float64(entry.SwapKB) / 1024 / 1024
+		report.SwapMeasuredSamples += entry.SwapMeasuredSamples
+		report.SwapUnknownSamples += entry.SwapUnknownSamples
+		if entry.SwapMeasuredSamples > 0 {
+			if report.SwapCoverageStart.IsZero() || entry.SwapCoverageStart.Before(report.SwapCoverageStart) {
+				report.SwapCoverageStart = entry.SwapCoverageStart
+			}
+			if entry.SwapCoverageEnd.After(report.SwapCoverageEnd) {
+				report.SwapCoverageEnd = entry.SwapCoverageEnd
+			}
+		}
+		if entry.SwapUnknownSamples > 0 || entry.SwapMeasuredSamples == 0 {
+			report.SwapCoverageComplete = false
+		}
+		vramGiB := entry.GPUVRAMMB / 1024
+		if vramGiB > summary.PeakSingleProcessVRAMGiB {
+			summary.PeakSingleProcessVRAMGiB = vramGiB
+		}
+	}
+	report.UnknownOwnerBreakdown.RecentCutoff = unknownCutoff
+	ownerRows := make([]models.OwnerResourceSummary, 0, len(byOwner))
+	for _, summary := range byOwner {
+		if summary.Samples > 0 {
+			summary.CPUMetricState, summary.RSSMetricState = "measured", "measured"
+		} else {
+			summary.CPUMetricState, summary.RSSMetricState = "unavailable", "unavailable"
+		}
+		if summary.SwapMeasuredSamples == 0 {
+			summary.SwapMetricState = "unavailable"
+		} else if summary.SwapUnknownSamples > 0 {
+			summary.SwapMetricState = "partial"
+		} else {
+			summary.SwapMetricState = "measured"
+		}
+		if summary.PeakSingleProcessVRAMGiB > 0 {
+			summary.HistoricalVRAMMetricState = "measured"
+		} else {
+			summary.HistoricalVRAMMetricState = "not_observed_in_process_timeline"
+		}
+		if summary.Owner != "unknown" {
+			ownerRows = append(ownerRows, *summary)
+		}
+	}
+	report.SwapCoverageComplete = report.SwapCoverageComplete && report.SwapMeasuredSamples > 0 &&
+		!report.SwapCoverageStart.IsZero() && !report.SwapCoverageEnd.IsZero() &&
+		!report.SwapCoverageStart.After(timeRange.StartTime.Add(ownerResourceCoverageEdgeTolerance)) &&
+		!report.SwapCoverageEnd.Before(timeRange.EndTime.Add(-ownerResourceCoverageEdgeTolerance))
+	report.Rankings = models.OwnerResourceRankings{
+		CoreHours: rankOwnerSummaries(ownerRows, "cpu"), RSSGiB: rankOwnerSummaries(ownerRows, "rss"), SwapGiB: rankOwnerSummaries(ownerRows, "swap"),
+		CoreHoursProcessGroups: len(queryRows["cpu_seconds"]), RSSProcessGroups: len(queryRows["rss"]), SwapProcessGroups: len(queryRows["swap"]),
+		SelectedProcessGroups: len(ownerRows),
+		CoreHoursCapped:       len(queryRows["cpu_seconds"]) >= ownerResourceReportTop, RSSCapped: len(queryRows["rss"]) >= ownerResourceReportTop, SwapCapped: len(queryRows["swap"]) >= ownerResourceReportTop,
+	}
+	report.OwnerCount = len(ownerRows)
+	report.Owners = rankOwnerSummaries(ownerRows, "cpu")
+	report.OwnersTruncated = report.OwnerCount > len(report.Owners)
+	return report, nil
+}
+
+func (s *ReportService) hostResourceWindow(ctx context.Context, r repository.TimeRange) (models.HostResourceWindow, error) {
+	window := models.HostResourceWindow{Status: "unavailable", MemoryStatus: "unavailable", SwapStatus: "unavailable"}
+	keys := []string{"total", "available", "swap.total", "swap.used"}
+	series := make([]map[time.Time]float64, len(keys))
+	pointsByKey, err := s.repo.GetHistoricalMetricFields(ctx, keys, r)
+	if err != nil {
+		return window, fmt.Errorf("read host memory window: %w", err)
+	}
+	for i, key := range keys {
+		points := pointsByKey[key]
+		series[i] = make(map[time.Time]float64, len(points))
+		for _, p := range points {
+			series[i][p.Timestamp] = p.Value
+		}
+	}
+	type sample struct {
+		at                                    time.Time
+		total, available, swapTotal, swapUsed float64
+	}
+	samples := make([]sample, 0, len(series[0]))
+	for at, total := range series[0] {
+		available, ok1 := series[1][at]
+		swapTotal, ok2 := series[2][at]
+		swapUsed, ok3 := series[3][at]
+		if ok1 && ok2 && ok3 && total > 0 && swapTotal >= 0 {
+			samples = append(samples, sample{at, total, available, swapTotal, swapUsed})
+		}
+	}
+	sort.Slice(samples, func(i, j int) bool { return samples[i].at.Before(samples[j].at) })
+	if len(samples) == 0 {
+		return window, nil
+	}
+	const gib = float64(1 << 30)
+	first, last := samples[0], samples[len(samples)-1]
+	window.CoverageStart, window.CoverageEnd, window.SampleCount = first.at, last.at, len(samples)
+	window.TotalRAMStartGiB, window.TotalRAMEndGiB = first.total/gib, last.total/gib
+	window.AvailableRAMStartGiB, window.AvailableRAMEndGiB = first.available/gib, last.available/gib
+	window.AvailableRAMMinGiB, window.AvailableRAMMaxGiB = first.available/gib, first.available/gib
+	window.SwapTotalStartGiB, window.SwapTotalEndGiB = first.swapTotal/gib, last.swapTotal/gib
+	window.SwapUsedStartGiB, window.SwapUsedEndGiB = first.swapUsed/gib, last.swapUsed/gib
+	window.SwapUsedMinGiB, window.SwapUsedMaxGiB = first.swapUsed/gib, first.swapUsed/gib
+	for _, x := range samples[1:] {
+		a := x.available / gib
+		sw := x.swapUsed / gib
+		if a < window.AvailableRAMMinGiB {
+			window.AvailableRAMMinGiB = a
+		}
+		if a > window.AvailableRAMMaxGiB {
+			window.AvailableRAMMaxGiB = a
+		}
+		if sw < window.SwapUsedMinGiB {
+			window.SwapUsedMinGiB = sw
+		}
+		if sw > window.SwapUsedMaxGiB {
+			window.SwapUsedMaxGiB = sw
+		}
+	}
+	window.AvailableRAMChangeGiB = window.AvailableRAMEndGiB - window.AvailableRAMStartGiB
+	window.SwapUsedChangeGiB = window.SwapUsedEndGiB - window.SwapUsedStartGiB
+	window.MemoryStatus, window.SwapStatus = "measured", "measured"
+	window.CompatibleWithReportWindow = !first.at.After(r.StartTime.Add(ownerResourceCoverageEdgeTolerance)) && !last.at.Before(r.EndTime.Add(-ownerResourceCoverageEdgeTolerance))
+	window.Status = "partial"
+	if window.CompatibleWithReportWindow {
+		window.Status = "measured"
+	}
+	switch {
+	case window.SwapUsedChangeGiB > 0.10:
+		window.SwapTrend = "increasing"
+	case window.SwapUsedChangeGiB < -0.10:
+		window.SwapTrend = "decreasing"
 	default:
-		// Default to daily
-		start := now.AddDate(0, 0, -1)
-		return repository.TimeRange{StartTime: start, EndTime: now}
+		window.SwapTrend = "flat"
 	}
+	return window, nil
+}
+
+func hostResourceRecommendations(host models.HostResourceWindow) []string {
+	if host.Status == "unavailable" {
+		return []string{"Host-wide RAM headroom and swap trend are unavailable in the retained compatible sample set; preserve this as unknown instead of substituting process-group sums."}
+	}
+	compatibility := "partial coverage"
+	if host.CompatibleWithReportWindow {
+		compatibility = "report-window compatible coverage"
+	}
+	return []string{
+		fmt.Sprintf("Host RAM headroom: %.2f GiB available at the start and %.2f GiB at the end (change %+.2f GiB; min %.2f GiB) over %s. These are whole-host samples and %s; use owner rankings to target follow-up.", host.AvailableRAMStartGiB, host.AvailableRAMEndGiB, host.AvailableRAMChangeGiB, host.AvailableRAMMinGiB, host.CoverageStart.Format(time.RFC3339)+" to "+host.CoverageEnd.Format(time.RFC3339), compatibility),
+		fmt.Sprintf("Host-wide swap: %.2f GiB used of %.2f GiB total at start, %.2f GiB of %.2f GiB at end; trend %s (%+.2f GiB). This is host swap usage, separate from per-owner process swap sums.", host.SwapUsedStartGiB, host.SwapTotalStartGiB, host.SwapUsedEndGiB, host.SwapTotalEndGiB, host.SwapTrend, host.SwapUsedChangeGiB),
+	}
+}
+
+func rankOwnerSummaries(owners []models.OwnerResourceSummary, metric string) []models.OwnerResourceSummary {
+	out := append([]models.OwnerResourceSummary(nil), owners...)
+	sort.Slice(out, func(i, j int) bool {
+		var a, b float64
+		switch metric {
+		case "cpu":
+			a, b = out[i].CoreHours, out[j].CoreHours
+		case "rss":
+			a, b = out[i].MeanRSSGiBProcessSum, out[j].MeanRSSGiBProcessSum
+		default:
+			a, b = out[i].MeanSwapGiBProcessSum, out[j].MeanSwapGiBProcessSum
+		}
+		if a != b {
+			return a > b
+		}
+		return out[i].Owner < out[j].Owner
+	})
+	if len(out) > 10 {
+		out = out[:10]
+	}
+	return out
+}
+
+// calculateTimeRange determines the time range for the report
+func (s *ReportService) calculateTimeRange(ctx context.Context, reportType string) (repository.TimeRange, error) {
+	now := s.clock.Now()
+	start := reportStart(now, reportType)
+	// Clamp the requested window to the first retained sample when available.
+	earliest, err := s.repo.GetEarliestMetricTime(ctx)
+	if err != nil && ctx.Err() != nil {
+		return repository.TimeRange{}, ctx.Err()
+	}
+	if err == nil && earliest.After(start) {
+		start = earliest
+	}
+	return repository.TimeRange{StartTime: start, EndTime: now}, nil
+}
+
+func reportStart(now time.Time, reportType string) time.Time {
+	if reportType == "weekly" {
+		return now.AddDate(0, 0, -7)
+	}
+	return now.AddDate(0, 0, -1)
 }
 
 // gatherHistoricalMetrics retrieves all metrics within the time range
@@ -185,21 +593,37 @@ func (s *ReportService) generateExecutiveSummary(metrics []*models.MetricsRespon
 	var highCPUCount, highMemoryCount int
 
 	for _, metric := range metrics {
-		totalCPU += metric.CPUUsage
-		totalMemory += metric.MemoryUsage
-		totalTCP += metric.TCPConnections
+		if metric.CPUState.Status == "measured" {
+			totalCPU += metric.CPUUsage
+		}
+		if metric.MemoryState.Status == "measured" {
+			totalMemory += metric.MemoryUsage
+		}
+		if metric.ConnectionsState.Status == "measured" {
+			totalTCP += metric.TCPConnections
+		}
 
-		if metric.CPUUsage > 80 {
+		if metric.CPUState.Status == "measured" && metric.CPUUsage > 80 {
 			highCPUCount++
 		}
-		if metric.MemoryUsage > 85 {
+		if metric.MemoryState.Status == "measured" && metric.MemoryUsage > 85 {
 			highMemoryCount++
 		}
 	}
 
-	avgCPU := totalCPU / float64(len(metrics))
-	avgMemory := totalMemory / float64(len(metrics))
-	avgTCP := float64(totalTCP) / float64(len(metrics))
+	cpuMetrics := measuredCPU(metrics)
+	memoryMetrics := measuredMemory(metrics)
+	networkMetrics := measuredConnections(metrics)
+	avgCPU, avgMemory, avgTCP := 0.0, 0.0, 0.0
+	if len(cpuMetrics) > 0 {
+		avgCPU = totalCPU / float64(len(cpuMetrics))
+	}
+	if len(memoryMetrics) > 0 {
+		avgMemory = totalMemory / float64(len(memoryMetrics))
+	}
+	if len(networkMetrics) > 0 {
+		avgTCP = float64(totalTCP) / float64(len(networkMetrics))
+	}
 
 	// Determine overall health
 	health := "healthy"
@@ -250,8 +674,8 @@ func (s *ReportService) analyzePerformance(metrics []*models.MetricsResponse, ti
 	}
 
 	// Calculate performance statistics with timestamps
-	cpuStats := calculateStatsWithTime(metrics, func(m *models.MetricsResponse) float64 { return m.CPUUsage })
-	memoryStats := calculateStatsWithTime(metrics, func(m *models.MetricsResponse) float64 { return m.MemoryUsage })
+	cpuStats := calculateStatsWithTime(measuredCPU(metrics), func(m *models.MetricsResponse) float64 { return m.CPUUsage })
+	memoryStats := calculateStatsWithTime(measuredMemory(metrics), func(m *models.MetricsResponse) float64 { return m.MemoryUsage })
 
 	return models.PerformanceAnalysis{
 		CPU: models.MetricStats{
@@ -332,6 +756,28 @@ func calculateStatsWithTime(metrics []*models.MetricsResponse, valueExtractor fu
 		minTime: minTime,
 		maxTime: maxTime,
 	}
+}
+
+func measuredCPU(metrics []*models.MetricsResponse) []*models.MetricsResponse {
+	return measuredMetric(metrics, func(m *models.MetricsResponse) bool { return m.CPUState.Status == "measured" })
+}
+
+func measuredMemory(metrics []*models.MetricsResponse) []*models.MetricsResponse {
+	return measuredMetric(metrics, func(m *models.MetricsResponse) bool { return m.MemoryState.Status == "measured" })
+}
+
+func measuredConnections(metrics []*models.MetricsResponse) []*models.MetricsResponse {
+	return measuredMetric(metrics, func(m *models.MetricsResponse) bool { return m.ConnectionsState.Status == "measured" })
+}
+
+func measuredMetric(metrics []*models.MetricsResponse, keep func(*models.MetricsResponse) bool) []*models.MetricsResponse {
+	result := make([]*models.MetricsResponse, 0, len(metrics))
+	for _, metric := range metrics {
+		if keep(metric) {
+			result = append(result, metric)
+		}
+	}
+	return result
 }
 
 // formatDuration formats a duration in a human-readable format

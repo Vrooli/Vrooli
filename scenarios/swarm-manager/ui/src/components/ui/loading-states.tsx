@@ -1,7 +1,7 @@
 import { Loader2 } from "lucide-react";
 import * as config from "../../config";
 import { cn } from "../../lib";
-import { Card } from "./card";
+import { Card } from "./card-adapter";
 
 interface SkeletonBlockProps {
   className?: string;

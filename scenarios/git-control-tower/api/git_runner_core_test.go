@@ -1,9 +1,25 @@
 package main
 
 import (
+	"errors"
 	"strings"
 	"testing"
 )
+
+func TestParseCommitIdentityReadsHashAndTreeWithoutGit(t *testing.T) {
+	got, err := parseCommitIdentity([]byte("abc123\x00tree456\n"))
+	if err != nil || got.Hash != "abc123" || got.Tree != "tree456" {
+		t.Fatalf("parsed identity = %#v, %v", got, err)
+	}
+}
+
+func TestParseCommitIdentityRejectsMissingFieldsWithoutGit(t *testing.T) {
+	for _, raw := range [][]byte{nil, []byte("abc123\n"), []byte("\x00tree456\n"), []byte("abc123\x00\n")} {
+		if _, err := parseCommitIdentity(raw); !errors.Is(err, ErrCommitOutcomeUnknown) {
+			t.Errorf("parse %q error = %v, want outcome unknown", raw, err)
+		}
+	}
+}
 
 func TestReadArgs_PrependsNoOptionalLocks(t *testing.T) {
 	args := readArgs("/repo", "status", "--porcelain=v2")

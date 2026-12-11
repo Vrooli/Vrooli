@@ -70,6 +70,13 @@ type PlatformDisplay interface {
 	Stop()
 }
 
+func displayX11Authority(display PlatformDisplay) string {
+	if authenticated, ok := display.(interface{ X11AuthorityFile() string }); ok {
+		return authenticated.X11AuthorityFile()
+	}
+	return ""
+}
+
 // RemoteAccessInfo contains connection details returned by StartRemoteAccess.
 type RemoteAccessInfo struct {
 	Protocol string // "vnc", "rdp", "scrcpy"
@@ -89,7 +96,10 @@ type PlatformProcess interface {
 
 // LaunchOptions collects platform-agnostic launch parameters.
 type LaunchOptions struct {
-	EnvVars       map[string]string
+	EnvVars map[string]string
+	// ExtraArgs are target-owned executable arguments. They are passed as an
+	// argv slice so Electron validation flags cannot be shell-injected.
+	ExtraArgs     []string
 	DarkMode      bool
 	Locale        string
 	NetworkMode   string // "normal", "offline", "slow"

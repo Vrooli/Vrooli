@@ -4,8 +4,15 @@ package main
 import (
 	"context"
 	"errors"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/vrooli/api-core/storage"
 )
 
 // -----------------------------------------------------------------------------
@@ -28,11 +35,13 @@ func TestManifestBuilder_Build_ContextCancelled(t *testing.T) {
 	cancel() // Cancel immediately
 
 	req := DeploymentManifestRequest{Scenario: "test", Tier: "desktop"}
-	_, err := builder.Build(ctx, req)
+	manifest, err := builder.Build(ctx, req)
 
-	// Cancelled context should cause Build to return (may succeed if fast or fail with context error)
-	if err != nil && !errors.Is(err, context.Canceled) {
-		t.Logf("Build with cancelled context returned: %v (acceptable)", err)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("Build() error = %v, want context.Canceled", err)
+	}
+	if manifest != nil {
+		t.Fatalf("Build() manifest = %#v, want nil for cancelled context", manifest)
 	}
 }
 
@@ -48,19 +57,17 @@ func TestManifestBuilder_Build_ContextTimeout(t *testing.T) {
 	}
 	builder := NewManifestBuilderWithDeps(store, analyzer, resolver, nil)
 
-	// Very short timeout
-	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Nanosecond)
+	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
 	defer cancel()
 
-	// Allow some time for timeout to trigger
-	time.Sleep(1 * time.Millisecond)
-
 	req := DeploymentManifestRequest{Scenario: "test", Tier: "desktop"}
-	_, err := builder.Build(ctx, req)
+	manifest, err := builder.Build(ctx, req)
 
-	// Timeout context may cause Build to return with context deadline exceeded
-	if err != nil && !errors.Is(err, context.DeadlineExceeded) {
-		t.Logf("Build with expired context returned: %v (acceptable)", err)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("Build() error = %v, want context.DeadlineExceeded", err)
+	}
+	if manifest != nil {
+		t.Fatalf("Build() manifest = %#v, want nil for expired context", manifest)
 	}
 }
 
@@ -75,6 +82,14 @@ type mockSecretStore struct {
 	persistErr  error
 	persistedAt []string // tracks scenario+tier combinations persisted
 }
+
+type fixedManifestClock struct {
+	now time.Time
+}
+
+func (c fixedManifestClock) Now() time.Time { return c.now }
+
+var _ ManifestClock = fixedManifestClock{}
 
 func (m *mockSecretStore) FetchSecrets(ctx context.Context, scenario, tier string, resources []string, includeOptional bool) ([]DeploymentSecretEntry, error) {
 	if m.fetchErr != nil {
@@ -109,6 +124,19 @@ type mockResourceResolver struct {
 	resolved ResolvedResources
 }
 
+type fakeHTTPDoer struct {
+	request  *http.Request
+	response *http.Response
+	err      error
+}
+
+func (d *fakeHTTPDoer) Do(request *http.Request) (*http.Response, error) {
+	d.request = request
+	return d.response, d.err
+}
+
+var _ HTTPDoer = (*fakeHTTPDoer)(nil)
+
 func (m *mockResourceResolver) ResolveResources(ctx context.Context, scenario string, requestedResources []string) ResolvedResources {
 	return m.resolved
 }
@@ -117,6 +145,7 @@ func (m *mockResourceResolver) ResolveResources(ctx context.Context, scenario st
 // ManifestBuilder Tests
 // -----------------------------------------------------------------------------
 
+// [REQ:SEC-DEP-002] Tier-aware deployment manifest
 func TestManifestBuilder_Build_Success(t *testing.T) {
 	secrets := []DeploymentSecretEntry{
 		{
@@ -279,6 +308,7 @@ func TestManifestBuilder_Build_WithAnalyzerReport(t *testing.T) {
 		GeneratedAt: time.Now(),
 		Dependencies: []analyzerDependency{
 			{Name: "postgres", Type: "resource"},
+			{Name: "redis", Type: "resource"},
 		},
 		Aggregates: map[string]analyzerAggregate{
 			"desktop": {FitnessScore: 0.85},
@@ -288,7 +318,10 @@ func TestManifestBuilder_Build_WithAnalyzerReport(t *testing.T) {
 	store := &mockSecretStore{secrets: secrets}
 	analyzer := &mockAnalyzerClient{report: report}
 	resolver := &mockResourceResolver{
-		resolved: ResolvedResources{Effective: []string{"postgres"}},
+		resolved: ResolvedResources{
+			Effective:    []string{"postgres"},
+			FromAnalyzer: []string{"redis", "postgres"},
+		},
 	}
 	builder := NewManifestBuilderWithDeps(store, analyzer, resolver, nil)
 
@@ -298,6 +331,9 @@ func TestManifestBuilder_Build_WithAnalyzerReport(t *testing.T) {
 		t.Fatalf("Build() error = %v", err)
 	}
 
+	if got, want := strings.Join(manifest.Resources, ","), "postgres,redis"; got != want {
+		t.Errorf("Resources = %v, want [postgres redis]", manifest.Resources)
+	}
 	if len(manifest.Dependencies) == 0 {
 		t.Error("Expected dependencies from analyzer report")
 	}
@@ -376,6 +412,82 @@ func TestSummaryBuilder_BlockingDetailsSource(t *testing.T) {
 				t.Errorf("Source = %q, want %q", summary.BlockingSecretDetails[0].Source, tt.wantSource)
 			}
 		})
+	}
+}
+
+func TestDefaultResourceResolverResolveScenarioResourcesUsesContractScenarioPath(t *testing.T) {
+	root := newContractFixtureRepo(t)
+	nested := filepath.Join(root, "scenarios", "secrets-manager", "api")
+	if err := os.MkdirAll(nested, 0o755); err != nil {
+		t.Fatalf("mkdir nested: %v", err)
+	}
+	servicePath := filepath.Join(root, "scenarios", "alpha", ".vrooli", "service.json")
+	if err := os.MkdirAll(filepath.Dir(servicePath), 0o755); err != nil {
+		t.Fatalf("mkdir service dir: %v", err)
+	}
+	if err := os.WriteFile(servicePath, []byte(`{"service":{"dependencies":{"resources":{"postgres":{}}}}}`), 0o644); err != nil {
+		t.Fatalf("write service.json: %v", err)
+	}
+
+	t.Setenv("VROOLI_SOURCE_ROOT", nested)
+	t.Setenv("VROOLI_ROOT", "")
+
+	resolver := &DefaultResourceResolver{}
+	got := resolver.resolveScenarioResources("alpha")
+	if len(got) != 1 || got[0] != "postgres" {
+		t.Fatalf("resolveScenarioResources() = %v, want [postgres]", got)
+	}
+}
+
+func TestHTTPAnalyzerClientReportPathUsesContractScenarioPath(t *testing.T) {
+	root := newContractFixtureRepo(t)
+	nested := filepath.Join(root, "scenarios", "secrets-manager", "api")
+	if err := os.MkdirAll(nested, 0o755); err != nil {
+		t.Fatalf("mkdir nested: %v", err)
+	}
+	t.Setenv("VROOLI_SOURCE_ROOT", nested)
+	t.Setenv("VROOLI_ROOT", "")
+
+	client := &HTTPAnalyzerClient{}
+	got := client.reportPath("alpha")
+	resolver, err := storage.NewResolver(storage.ResolverConfig{
+		AppID:   "vrooli",
+		Profile: storage.ProfileAuto,
+	})
+	if err != nil {
+		t.Fatalf("create storage resolver: %v", err)
+	}
+	want, err := resolver.Path(
+		storage.Options{ScenarioID: "alpha"},
+		storage.ClassData,
+		filepath.Join("deployment", "deployment-report.json"),
+	)
+	if err != nil {
+		t.Fatalf("resolve report path: %v", err)
+	}
+	if got != want {
+		t.Fatalf("reportPath() = %q, want %q", got, want)
+	}
+}
+
+func TestHTTPAnalyzerClientFetchFromServiceUsesInjectedHTTPDependencies(t *testing.T) {
+	doer := &fakeHTTPDoer{response: &http.Response{
+		StatusCode: http.StatusOK,
+		Body:       io.NopCloser(strings.NewReader(`{"scenario":"demo"}`)),
+	}}
+	client := NewHTTPAnalyzerClientWithDeps(nil, doer, func(context.Context) (string, error) {
+		return "http://analyzer.test", nil
+	})
+
+	report, err := client.fetchFromService(context.Background(), "demo")
+	if err != nil {
+		t.Fatalf("fetchFromService() error = %v", err)
+	}
+	if report == nil || report.Scenario != "demo" {
+		t.Fatalf("fetchFromService() report = %#v, want scenario demo", report)
+	}
+	if doer.request == nil || doer.request.URL.String() != "http://analyzer.test/api/v1/scenarios/demo/deployment" {
+		t.Fatalf("request URL = %v, want analyzer deployment endpoint", doer.request)
 	}
 }
 
@@ -673,11 +785,30 @@ func TestManifestBuilder_PersistError(t *testing.T) {
 	builder := NewManifestBuilderWithDeps(store, analyzer, resolver, nil)
 
 	req := DeploymentManifestRequest{Scenario: "test", Tier: "desktop"}
-	_, err := builder.Build(context.Background(), req)
-
-	// Persist error may or may not fail the build depending on implementation
+	manifest, err := builder.Build(context.Background(), req)
 	if err != nil {
-		t.Logf("Build with persist error returned: %v (implementation-dependent)", err)
+		t.Fatalf("Build() error = %v, want nil because persistence is non-blocking", err)
+	}
+	if manifest == nil {
+		t.Fatal("Build() manifest = nil, want manifest despite persistence error")
+	}
+	if got := store.persistedAt; len(got) != 1 || got[0] != "test:desktop" {
+		t.Fatalf("PersistManifest calls = %v, want [test:desktop]", got)
+	}
+}
+
+func TestManifestBuilder_Build_UsesInjectedClock(t *testing.T) {
+	wantTime := time.Date(2026, time.July, 23, 5, 0, 0, 0, time.UTC)
+	store := &mockSecretStore{secrets: []DeploymentSecretEntry{{ID: "s1", SecretKey: "KEY", HandlingStrategy: "prompt"}}}
+	resolver := &mockResourceResolver{resolved: ResolvedResources{Effective: []string{"vault"}}}
+	builder := NewManifestBuilderWithDepsAndClock(store, &mockAnalyzerClient{}, resolver, fixedManifestClock{now: wantTime}, nil)
+
+	manifest, err := builder.Build(context.Background(), DeploymentManifestRequest{Scenario: "secrets-manager", Tier: "tier-2-desktop"})
+	if err != nil {
+		t.Fatalf("Build() error = %v", err)
+	}
+	if !manifest.GeneratedAt.Equal(wantTime) {
+		t.Fatalf("GeneratedAt = %s, want %s", manifest.GeneratedAt, wantTime)
 	}
 }
 
@@ -1015,55 +1146,13 @@ func TestSummaryBuilder_StrategyBreakdown(t *testing.T) {
 }
 
 // -----------------------------------------------------------------------------
-// Scenario Override Integration Tests
+// Store-Resolved Strategy Tests
 // -----------------------------------------------------------------------------
 
-// mockSecretStoreWithOverrides is a mock that simulates override behavior.
-type mockSecretStoreWithOverrides struct {
-	secrets          []DeploymentSecretEntry
-	overrideScenario string
-	overriddenEntry  DeploymentSecretEntry
-	fetchErr         error
-	persistErr       error
-	persistedAt      []string
-}
-
-func (m *mockSecretStoreWithOverrides) FetchSecrets(ctx context.Context, scenario, tier string, resources []string, includeOptional bool) ([]DeploymentSecretEntry, error) {
-	if m.fetchErr != nil {
-		return nil, m.fetchErr
-	}
-
-	// If scenario matches, apply the override
-	if scenario == m.overrideScenario && m.overriddenEntry.SecretKey != "" {
-		result := make([]DeploymentSecretEntry, len(m.secrets))
-		copy(result, m.secrets)
-		for i := range result {
-			if result[i].SecretKey == m.overriddenEntry.SecretKey {
-				result[i].HandlingStrategy = m.overriddenEntry.HandlingStrategy
-				if m.overriddenEntry.Prompt != nil {
-					result[i].Prompt = m.overriddenEntry.Prompt
-				}
-				result[i].RequiresUserInput = m.overriddenEntry.RequiresUserInput
-			}
-		}
-		return result, nil
-	}
-
-	return m.secrets, nil
-}
-
-func (m *mockSecretStoreWithOverrides) PersistManifest(ctx context.Context, scenario, tier string, manifest *DeploymentManifest) error {
-	if m.persistedAt == nil {
-		m.persistedAt = []string{}
-	}
-	m.persistedAt = append(m.persistedAt, scenario+":"+tier)
-	return m.persistErr
-}
-
-// TestManifestBuilder_WithScenarioOverrides verifies that scenario-specific
-// overrides correctly change the handling strategy in the manifest.
-func TestManifestBuilder_WithScenarioOverrides(t *testing.T) {
-	// Base secrets with default handling
+// TestManifestBuilder_UsesStoreResolvedStrategy verifies the builder carries
+// the strategy returned by SecretStore into the manifest. SQL override
+// resolution is outside this manifest-builder test boundary.
+func TestManifestBuilder_UsesStoreResolvedStrategy(t *testing.T) {
 	secrets := []DeploymentSecretEntry{
 		{
 			ID:               "secret-1",
@@ -1072,7 +1161,7 @@ func TestManifestBuilder_WithScenarioOverrides(t *testing.T) {
 			SecretType:       "password",
 			Required:         true,
 			Classification:   "service",
-			HandlingStrategy: "generate", // Default strategy
+			HandlingStrategy: "strip",
 		},
 		{
 			ID:               "secret-2",
@@ -1085,15 +1174,7 @@ func TestManifestBuilder_WithScenarioOverrides(t *testing.T) {
 		},
 	}
 
-	// Override: scenario "desktop-app" changes POSTGRES_PASSWORD from "generate" to "strip"
-	store := &mockSecretStoreWithOverrides{
-		secrets:          secrets,
-		overrideScenario: "desktop-app",
-		overriddenEntry: DeploymentSecretEntry{
-			SecretKey:        "POSTGRES_PASSWORD",
-			HandlingStrategy: "strip", // Override
-		},
-	}
+	store := &mockSecretStore{secrets: secrets}
 
 	analyzer := &mockAnalyzerClient{report: nil}
 	resolver := &mockResourceResolver{
@@ -1105,7 +1186,6 @@ func TestManifestBuilder_WithScenarioOverrides(t *testing.T) {
 
 	builder := NewManifestBuilderWithDeps(store, analyzer, resolver, nil)
 
-	// Test WITH override scenario
 	req := DeploymentManifestRequest{
 		Scenario: "desktop-app",
 		Tier:     "tier-2-desktop",
@@ -1116,7 +1196,7 @@ func TestManifestBuilder_WithScenarioOverrides(t *testing.T) {
 		t.Fatalf("Build() error = %v, want nil", err)
 	}
 
-	// Find the POSTGRES_PASSWORD secret and verify it was overridden
+	// Find the POSTGRES_PASSWORD secret and verify the store's value was retained.
 	var passwordSecret *DeploymentSecretEntry
 	for i := range manifest.Secrets {
 		if manifest.Secrets[i].SecretKey == "POSTGRES_PASSWORD" {
@@ -1130,13 +1210,13 @@ func TestManifestBuilder_WithScenarioOverrides(t *testing.T) {
 	}
 
 	if passwordSecret.HandlingStrategy != "strip" {
-		t.Errorf("POSTGRES_PASSWORD strategy = %q, want %q (should be overridden)", passwordSecret.HandlingStrategy, "strip")
+		t.Errorf("POSTGRES_PASSWORD strategy = %q, want %q", passwordSecret.HandlingStrategy, "strip")
 	}
 }
 
-// TestManifestBuilder_WithoutScenarioOverrides verifies that non-overridden
-// scenarios use the default resource strategies.
-func TestManifestBuilder_WithoutScenarioOverrides(t *testing.T) {
+// TestManifestBuilder_UsesStoreDefaultStrategy verifies the default strategy
+// returned by SecretStore is preserved.
+func TestManifestBuilder_UsesStoreDefaultStrategy(t *testing.T) {
 	secrets := []DeploymentSecretEntry{
 		{
 			ID:               "secret-1",
@@ -1149,15 +1229,7 @@ func TestManifestBuilder_WithoutScenarioOverrides(t *testing.T) {
 		},
 	}
 
-	// Override only applies to "desktop-app" scenario
-	store := &mockSecretStoreWithOverrides{
-		secrets:          secrets,
-		overrideScenario: "desktop-app",
-		overriddenEntry: DeploymentSecretEntry{
-			SecretKey:        "POSTGRES_PASSWORD",
-			HandlingStrategy: "strip",
-		},
-	}
+	store := &mockSecretStore{secrets: secrets}
 
 	analyzer := &mockAnalyzerClient{report: nil}
 	resolver := &mockResourceResolver{
@@ -1166,9 +1238,8 @@ func TestManifestBuilder_WithoutScenarioOverrides(t *testing.T) {
 
 	builder := NewManifestBuilderWithDeps(store, analyzer, resolver, nil)
 
-	// Test with a DIFFERENT scenario (no override)
 	req := DeploymentManifestRequest{
-		Scenario: "web-app", // Different scenario - no override
+		Scenario: "web-app",
 		Tier:     "tier-1-local",
 	}
 
@@ -1189,16 +1260,14 @@ func TestManifestBuilder_WithoutScenarioOverrides(t *testing.T) {
 		t.Fatal("POSTGRES_PASSWORD not found in manifest")
 	}
 
-	// Should use the DEFAULT strategy, not the override
 	if passwordSecret.HandlingStrategy != "generate" {
-		t.Errorf("POSTGRES_PASSWORD strategy = %q, want %q (should use default)", passwordSecret.HandlingStrategy, "generate")
+		t.Errorf("POSTGRES_PASSWORD strategy = %q, want %q", passwordSecret.HandlingStrategy, "generate")
 	}
 }
 
-// TestManifestBuilder_OverridePrecedence verifies that scenario overrides
-// take precedence over resource defaults in the COALESCE order.
-func TestManifestBuilder_OverridePrecedence(t *testing.T) {
-	// Secret with both a resource default and a scenario override
+// TestManifestBuilder_UsesStoreResolvedPrompt verifies the builder preserves
+// the strategy and prompt metadata supplied by SecretStore.
+func TestManifestBuilder_UsesStoreResolvedPrompt(t *testing.T) {
 	secrets := []DeploymentSecretEntry{
 		{
 			ID:               "secret-1",
@@ -1207,27 +1276,15 @@ func TestManifestBuilder_OverridePrecedence(t *testing.T) {
 			SecretType:       "password",
 			Required:         true,
 			Classification:   "service",
-			HandlingStrategy: "delegate", // Resource default
-			Prompt: &PromptMetadata{
-				Label:       "Default Label",
-				Description: "Default description from resource",
-			},
-		},
-	}
-
-	store := &mockSecretStoreWithOverrides{
-		secrets:          secrets,
-		overrideScenario: "offline-app",
-		overriddenEntry: DeploymentSecretEntry{
-			SecretKey:         "REDIS_PASSWORD",
-			HandlingStrategy:  "prompt", // Override for offline use
-			RequiresUserInput: true,
+			HandlingStrategy: "prompt",
 			Prompt: &PromptMetadata{
 				Label:       "Override Label",
 				Description: "Offline apps need user to provide Redis password",
 			},
+			RequiresUserInput: true,
 		},
 	}
+	store := &mockSecretStore{secrets: secrets}
 
 	analyzer := &mockAnalyzerClient{}
 	resolver := &mockResourceResolver{
@@ -1258,9 +1315,8 @@ func TestManifestBuilder_OverridePrecedence(t *testing.T) {
 		t.Fatal("REDIS_PASSWORD not found in manifest")
 	}
 
-	// Verify override took precedence
 	if redisSecret.HandlingStrategy != "prompt" {
-		t.Errorf("HandlingStrategy = %q, want %q (override)", redisSecret.HandlingStrategy, "prompt")
+		t.Errorf("HandlingStrategy = %q, want %q", redisSecret.HandlingStrategy, "prompt")
 	}
 	if !redisSecret.RequiresUserInput {
 		t.Error("RequiresUserInput should be true (from override)")
@@ -1270,9 +1326,9 @@ func TestManifestBuilder_OverridePrecedence(t *testing.T) {
 	}
 }
 
-// TestManifestBuilder_BundleSecretsWithOverride verifies that bundle secret
-// plans correctly reflect overridden strategies.
-func TestManifestBuilder_BundleSecretsWithOverride(t *testing.T) {
+// TestManifestBuilder_BundleSecretsExcludeStoreStrippedSecrets verifies that
+// bundle plans omit entries the store resolved to the strip strategy.
+func TestManifestBuilder_BundleSecretsExcludeStoreStrippedSecrets(t *testing.T) {
 	secrets := []DeploymentSecretEntry{
 		{
 			ID:               "secret-1",
@@ -1281,18 +1337,10 @@ func TestManifestBuilder_BundleSecretsWithOverride(t *testing.T) {
 			SecretType:       "string",
 			Required:         true,
 			Classification:   "service",
-			HandlingStrategy: "generate",
+			HandlingStrategy: "strip",
 		},
 	}
-
-	store := &mockSecretStoreWithOverrides{
-		secrets:          secrets,
-		overrideScenario: "demo-app",
-		overriddenEntry: DeploymentSecretEntry{
-			SecretKey:        "API_KEY",
-			HandlingStrategy: "strip", // Exclude from bundle for demo
-		},
-	}
+	store := &mockSecretStore{secrets: secrets}
 
 	analyzer := &mockAnalyzerClient{}
 	resolver := &mockResourceResolver{

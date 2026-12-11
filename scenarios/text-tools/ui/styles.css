@@ -83,7 +83,7 @@ body {
 }
 
 .nav-tab:hover {
-    background: var(--bg-tertiary);
+    background: var(--bg-hover);
     color: var(--text-primary);
 }
 
@@ -376,7 +376,7 @@ select {
 
 .char-count {
     font-size: 0.75rem;
-    color: var(--text-muted);
+    color: var(--text-secondary);
 }
 
 .transform-chain {
@@ -423,7 +423,7 @@ select {
 
 .file-upload-area:hover {
     border-color: var(--accent-primary);
-    background: var(--bg-tertiary);
+    background: var(--bg-hover);
 }
 
 .file-upload-area.dragover {
@@ -432,7 +432,7 @@ select {
 }
 
 .upload-icon {
-    fill: var(--text-muted);
+    fill: var(--text-secondary);
     margin-bottom: 1rem;
 }
 
@@ -501,7 +501,7 @@ select {
 
 .stat-label {
     font-size: 0.75rem;
-    color: var(--text-muted);
+    color: var(--text-secondary);
     text-transform: uppercase;
     margin-bottom: 0.5rem;
 }
@@ -595,7 +595,7 @@ select {
     display: flex;
     align-items: center;
     justify-content: center;
-    color: var(--text-muted);
+    color: var(--text-secondary);
     font-size: 0.875rem;
 }
 
@@ -749,7 +749,7 @@ select {
 }
 
 ::-webkit-scrollbar-thumb {
-    background: var(--bg-hover);
+    background: var(--bg-tertiary);
     border-radius: 4px;
 }
 

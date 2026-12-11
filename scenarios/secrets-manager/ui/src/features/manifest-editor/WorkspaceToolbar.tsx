@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Search, Filter, Copy, Save, Download, AlertTriangle, Layers, FileCode, HelpCircle } from "lucide-react";
-import { Button } from "../../components/ui/button";
+import { Button } from '@vrooli/react-component-library/Button/2.2.14';
 import type { FilterMode } from "./types";
 
 interface WorkspaceToolbarProps {
@@ -164,12 +164,12 @@ export function WorkspaceToolbar({
         {onCopyFromTier && otherTiers.length > 0 && (
           <div className="relative">
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={() => setShowCopyDropdown(!showCopyDropdown)}
               disabled={isCopying || !scenario}
               className="gap-1.5"
-            >
+             style={({ background: "transparent" })}>
               <Copy className="h-3.5 w-3.5" />
               {isCopying ? "Copying..." : "Copy from tier"}
             </Button>
@@ -203,7 +203,7 @@ export function WorkspaceToolbar({
             {isSaving ? "Saving..." : "Save All"}
           </Button>
         )}
-        <Button variant="outline" size="sm" onClick={onExport} disabled={!scenario} className="gap-1.5">
+        <Button variant="secondary" size="sm" onClick={onExport} disabled={!scenario} className="gap-1.5" style={({ background: "transparent" })}>
           <Download className="h-3.5 w-3.5" />
           Export
         </Button>

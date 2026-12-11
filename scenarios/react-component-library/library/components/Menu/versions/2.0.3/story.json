@@ -1,0 +1,198 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": [
+      {
+        "kind": "boolean",
+        "label": "Open initially",
+        "path": "defaultOpen"
+      }
+    ]
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "defaultOpen": true
+      },
+      "composition": {
+        "specimen": {
+          "export": "Workspace",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Workspace actions",
+          "role": "menu"
+        },
+        {
+          "kind": "role",
+          "name": "Open workspace Enter",
+          "role": "menuitem"
+        },
+        {
+          "attribute": "aria-checked",
+          "kind": "attribute",
+          "selector": "[role='menuitemcheckbox']",
+          "value": "true"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-menu-separator]",
+          "value": "1"
+        }
+      ],
+      "host": {
+        "element": "button",
+        "reason": "A menu is anchored to the trigger that opens it; the content is inert and unpositioned without that button."
+      },
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Label, items, separator and a checked item",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "defaultOpen": true
+      },
+      "composition": {
+        "specimen": {
+          "export": "Empty",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Workspace actions",
+          "role": "menu"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-menu-part]",
+          "value": "0"
+        }
+      ],
+      "host": {
+        "element": "button",
+        "reason": "A menu is anchored to the trigger that opens it; the content is inert and unpositioned without that button."
+      },
+      "id": "empty",
+      "name": "Menu without items",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "defaultOpen": true
+      },
+      "composition": {
+        "specimen": {
+          "export": "LongLabels",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Move every selected scenario into the archived workspace and notify all collaborators"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-menu-content]"
+        }
+      ],
+      "host": {
+        "element": "button",
+        "reason": "A menu is anchored to the trigger that opens it; the content is inert and unpositioned without that button."
+      },
+      "id": "overflow",
+      "name": "Long item labels wrap inside the menu",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    },
+    {
+      "args": {
+        "defaultOpen": true
+      },
+      "composition": {
+        "specimen": {
+          "export": "Density",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Comfortable",
+          "role": "menuitemradio"
+        },
+        {
+          "attribute": "data-rcl-menu-part",
+          "kind": "attribute",
+          "selector": "[role='menuitemradio'][aria-checked='true']",
+          "value": "radio-item"
+        },
+        {
+          "kind": "count",
+          "selector": "[role='menuitemradio'][aria-checked='true']",
+          "value": "1"
+        }
+      ],
+      "host": {
+        "element": "button",
+        "reason": "A menu is anchored to the trigger that opens it; the content is inert and unpositioned without that button."
+      },
+      "id": "radio-group",
+      "name": "Radio items mark the current choice",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "defaultOpen": true
+      },
+      "composition": {
+        "specimen": {
+          "export": "WithSubmenu",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Share",
+          "role": "menuitem"
+        },
+        {
+          "attribute": "aria-haspopup",
+          "kind": "attribute",
+          "selector": "[data-rcl-menu-submenu-trigger]",
+          "value": "menu"
+        }
+      ],
+      "host": {
+        "element": "button",
+        "reason": "A menu is anchored to the trigger that opens it; the content is inert and unpositioned without that button."
+      },
+      "id": "submenu",
+      "name": "Item that opens a nested menu",
+      "role": "boundary"
+    }
+  ],
+  "title": "Menu"
+}

@@ -1,10 +1,20 @@
-
 package main
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"testing"
 )
+
+func callHandler(t *testing.T, handler http.HandlerFunc, request HTTPTestRequest) *httptest.ResponseRecorder {
+	t.Helper()
+	w, req, err := makeHTTPRequest(request)
+	if err != nil {
+		t.Fatalf("Failed to create request: %v", err)
+	}
+	handler(w, req)
+	return w
+}
 
 // TestHealthHandler tests the health endpoint
 func TestHealthHandlerComprehensive(t *testing.T) {
@@ -12,15 +22,10 @@ func TestHealthHandlerComprehensive(t *testing.T) {
 	defer cleanup()
 
 	t.Run("Success", func(t *testing.T) {
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w := callHandler(t, healthHandler, HTTPTestRequest{
 			Method: "GET",
 			Path:   "/health",
 		})
-		if err != nil {
-			t.Fatalf("Failed to create request: %v", err)
-		}
-
-		healthHandler(w, httpReq)
 
 		response := assertJSONResponse(t, w, http.StatusOK, map[string]interface{}{
 			"status":  "healthy",
@@ -60,16 +65,11 @@ func TestSearchAPIsHandlerComprehensive(t *testing.T) {
 			Limit: 10,
 		}
 
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w := callHandler(t, searchAPIsHandler, HTTPTestRequest{
 			Method: "POST",
 			Path:   "/api/v1/search",
 			Body:   searchReq,
 		})
-		if err != nil {
-			t.Fatalf("Failed to create request: %v", err)
-		}
-
-		searchAPIsHandler(w, httpReq)
 
 		response := assertJSONResponse(t, w, http.StatusOK, nil)
 		if response != nil {
@@ -84,31 +84,21 @@ func TestSearchAPIsHandlerComprehensive(t *testing.T) {
 			Limit: 10,
 		}
 
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w := callHandler(t, searchAPIsHandler, HTTPTestRequest{
 			Method: "POST",
 			Path:   "/api/v1/search",
 			Body:   searchReq,
 		})
-		if err != nil {
-			t.Fatalf("Failed to create request: %v", err)
-		}
-
-		searchAPIsHandler(w, httpReq)
 
 		assertErrorResponse(t, w, http.StatusBadRequest, "query")
 	})
 
 	t.Run("Error_invalid_JSON", func(t *testing.T) {
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w := callHandler(t, searchAPIsHandler, HTTPTestRequest{
 			Method: "POST",
 			Path:   "/api/v1/search",
 			Body:   `{"invalid": json}`,
 		})
-		if err != nil {
-			t.Fatalf("Failed to create request: %v", err)
-		}
-
-		searchAPIsHandler(w, httpReq)
 
 		if w.Code != http.StatusBadRequest && w.Code != http.StatusInternalServerError {
 			t.Errorf("Expected error status for invalid JSON, got %d", w.Code)
@@ -121,16 +111,11 @@ func TestSearchAPIsHandlerComprehensive(t *testing.T) {
 			Limit: -1,
 		}
 
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w := callHandler(t, searchAPIsHandler, HTTPTestRequest{
 			Method: "POST",
 			Path:   "/api/v1/search",
 			Body:   searchReq,
 		})
-		if err != nil {
-			t.Fatalf("Failed to create request: %v", err)
-		}
-
-		searchAPIsHandler(w, httpReq)
 
 		// Should either reject or normalize to valid limit
 		if w.Code != http.StatusOK && w.Code != http.StatusBadRequest {
@@ -156,15 +141,10 @@ func TestListAPIsHandlerComprehensive(t *testing.T) {
 	defer testAPI.Cleanup()
 
 	t.Run("Success_list_all", func(t *testing.T) {
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w := callHandler(t, listAPIsHandler, HTTPTestRequest{
 			Method: "GET",
 			Path:   "/api/v1/apis",
 		})
-		if err != nil {
-			t.Fatalf("Failed to create request: %v", err)
-		}
-
-		listAPIsHandler(w, httpReq)
 
 		response := assertJSONResponse(t, w, http.StatusOK, nil)
 		if response != nil {
@@ -177,16 +157,11 @@ func TestListAPIsHandlerComprehensive(t *testing.T) {
 	})
 
 	t.Run("Success_with_category_filter", func(t *testing.T) {
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w := callHandler(t, listAPIsHandler, HTTPTestRequest{
 			Method:      "GET",
 			Path:        "/api/v1/apis",
 			QueryParams: map[string]string{"category": "testing"},
 		})
-		if err != nil {
-			t.Fatalf("Failed to create request: %v", err)
-		}
-
-		listAPIsHandler(w, httpReq)
 
 		assertJSONResponse(t, w, http.StatusOK, nil)
 	})
@@ -207,16 +182,11 @@ func TestCreateAPIHandlerComprehensive(t *testing.T) {
 	t.Run("Success_create_API", func(t *testing.T) {
 		apiData := TestData.CreateAPIRequest("New Test API")
 
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w := callHandler(t, createAPIHandler, HTTPTestRequest{
 			Method: "POST",
 			Path:   "/api/v1/apis",
 			Body:   apiData,
 		})
-		if err != nil {
-			t.Fatalf("Failed to create request: %v", err)
-		}
-
-		createAPIHandler(w, httpReq)
 
 		if w.Code == http.StatusCreated || w.Code == http.StatusOK {
 			response := assertJSONResponse(t, w, w.Code, nil)
@@ -235,16 +205,11 @@ func TestCreateAPIHandlerComprehensive(t *testing.T) {
 			// Missing required fields like provider, base_url, etc.
 		}
 
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w := callHandler(t, createAPIHandler, HTTPTestRequest{
 			Method: "POST",
 			Path:   "/api/v1/apis",
 			Body:   apiData,
 		})
-		if err != nil {
-			t.Fatalf("Failed to create request: %v", err)
-		}
-
-		createAPIHandler(w, httpReq)
 
 		if w.Code == http.StatusOK || w.Code == http.StatusCreated {
 			// Some implementations may have defaults, so we accept success
@@ -253,16 +218,11 @@ func TestCreateAPIHandlerComprehensive(t *testing.T) {
 	})
 
 	t.Run("Error_invalid_JSON", func(t *testing.T) {
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w := callHandler(t, createAPIHandler, HTTPTestRequest{
 			Method: "POST",
 			Path:   "/api/v1/apis",
 			Body:   `{"invalid": json}`,
 		})
-		if err != nil {
-			t.Fatalf("Failed to create request: %v", err)
-		}
-
-		createAPIHandler(w, httpReq)
 
 		if w.Code != http.StatusBadRequest && w.Code != http.StatusInternalServerError {
 			t.Errorf("Expected error status for invalid JSON, got %d", w.Code)
@@ -286,16 +246,11 @@ func TestGetAPIHandlerComprehensive(t *testing.T) {
 	defer testAPI.Cleanup()
 
 	t.Run("Success_get_existing_API", func(t *testing.T) {
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w := callHandler(t, getAPIHandler, HTTPTestRequest{
 			Method:  "GET",
 			Path:    "/api/v1/apis/" + testAPI.API.ID,
 			URLVars: map[string]string{"id": testAPI.API.ID},
 		})
-		if err != nil {
-			t.Fatalf("Failed to create request: %v", err)
-		}
-
-		getAPIHandler(w, httpReq)
 
 		response := assertJSONResponse(t, w, http.StatusOK, map[string]interface{}{
 			"id":   testAPI.API.ID,
@@ -345,17 +300,12 @@ func TestUpdateAPIHandlerComprehensive(t *testing.T) {
 			"description": "Updated description",
 		}
 
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w := callHandler(t, updateAPIHandler, HTTPTestRequest{
 			Method:  "PUT",
 			Path:    "/api/v1/apis/" + testAPI.API.ID,
 			URLVars: map[string]string{"id": testAPI.API.ID},
 			Body:    updateData,
 		})
-		if err != nil {
-			t.Fatalf("Failed to create request: %v", err)
-		}
-
-		updateAPIHandler(w, httpReq)
 
 		if w.Code == http.StatusOK {
 			response := assertJSONResponse(t, w, http.StatusOK, nil)
@@ -399,16 +349,11 @@ func TestDeleteAPIHandlerComprehensive(t *testing.T) {
 		// Create API specifically for deletion
 		testAPI := setupTestAPI(t, env.DB, "Delete Test API")
 
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w := callHandler(t, deleteAPIHandler, HTTPTestRequest{
 			Method:  "DELETE",
 			Path:    "/api/v1/apis/" + testAPI.API.ID,
 			URLVars: map[string]string{"id": testAPI.API.ID},
 		})
-		if err != nil {
-			t.Fatalf("Failed to create request: %v", err)
-		}
-
-		deleteAPIHandler(w, httpReq)
 
 		if w.Code != http.StatusOK && w.Code != http.StatusNoContent {
 			t.Errorf("Expected 200 or 204 for successful deletion, got %d", w.Code)
@@ -416,8 +361,7 @@ func TestDeleteAPIHandlerComprehensive(t *testing.T) {
 
 		// Verify deletion
 		var count int
-		err = env.DB.QueryRow("SELECT COUNT(*) FROM apis WHERE id = $1", testAPI.API.ID).Scan(&count)
-		if err == nil && count > 0 {
+		if err := env.DB.QueryRow("SELECT COUNT(*) FROM apis WHERE id = $1", testAPI.API.ID).Scan(&count); err == nil && count > 0 {
 			t.Error("API was not deleted from database")
 		}
 	})
@@ -459,17 +403,12 @@ func TestNotesHandlersComprehensive(t *testing.T) {
 			"created_by": "test_user",
 		}
 
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w := callHandler(t, addNoteHandler, HTTPTestRequest{
 			Method:  "POST",
 			Path:    "/api/v1/apis/" + testAPI.API.ID + "/notes",
 			URLVars: map[string]string{"id": testAPI.API.ID},
 			Body:    noteData,
 		})
-		if err != nil {
-			t.Fatalf("Failed to create request: %v", err)
-		}
-
-		addNoteHandler(w, httpReq)
 
 		if w.Code == http.StatusCreated || w.Code == http.StatusOK {
 			response := assertJSONResponse(t, w, w.Code, nil)
@@ -483,16 +422,11 @@ func TestNotesHandlersComprehensive(t *testing.T) {
 	})
 
 	t.Run("Success_get_notes", func(t *testing.T) {
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w := callHandler(t, getNotesHandler, HTTPTestRequest{
 			Method:  "GET",
 			Path:    "/api/v1/apis/" + testAPI.API.ID + "/notes",
 			URLVars: map[string]string{"id": testAPI.API.ID},
 		})
-		if err != nil {
-			t.Fatalf("Failed to create request: %v", err)
-		}
-
-		getNotesHandler(w, httpReq)
 
 		assertJSONResponse(t, w, http.StatusOK, nil)
 	})
@@ -504,17 +438,12 @@ func TestNotesHandlersComprehensive(t *testing.T) {
 			"created_by": "test_user",
 		}
 
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w := callHandler(t, addNoteHandler, HTTPTestRequest{
 			Method:  "POST",
 			Path:    "/api/v1/apis/" + testAPI.API.ID + "/notes",
 			URLVars: map[string]string{"id": testAPI.API.ID},
 			Body:    noteData,
 		})
-		if err != nil {
-			t.Fatalf("Failed to create request: %v", err)
-		}
-
-		addNoteHandler(w, httpReq)
 
 		// May accept or reject - implementation dependent
 		if w.Code == http.StatusBadRequest {
@@ -543,17 +472,12 @@ func TestMarkConfiguredHandlerComprehensive(t *testing.T) {
 			"configured": true,
 		}
 
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w := callHandler(t, markConfiguredHandler, HTTPTestRequest{
 			Method:  "POST",
 			Path:    "/api/v1/apis/" + testAPI.API.ID + "/configure",
 			URLVars: map[string]string{"id": testAPI.API.ID},
 			Body:    configData,
 		})
-		if err != nil {
-			t.Fatalf("Failed to create request: %v", err)
-		}
-
-		markConfiguredHandler(w, httpReq)
 
 		if w.Code == http.StatusOK {
 			assertJSONResponse(t, w, http.StatusOK, nil)
@@ -574,29 +498,19 @@ func TestCategoriesAndTagsHandlersComprehensive(t *testing.T) {
 	defer env.Cleanup()
 
 	t.Run("Success_get_categories", func(t *testing.T) {
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w := callHandler(t, getCategoriesHandler, HTTPTestRequest{
 			Method: "GET",
 			Path:   "/api/v1/categories",
 		})
-		if err != nil {
-			t.Fatalf("Failed to create request: %v", err)
-		}
-
-		getCategoriesHandler(w, httpReq)
 
 		assertJSONResponse(t, w, http.StatusOK, nil)
 	})
 
 	t.Run("Success_get_tags", func(t *testing.T) {
-		w, httpReq, err := makeHTTPRequest(HTTPTestRequest{
+		w := callHandler(t, getTagsHandler, HTTPTestRequest{
 			Method: "GET",
 			Path:   "/api/v1/tags",
 		})
-		if err != nil {
-			t.Fatalf("Failed to create request: %v", err)
-		}
-
-		getTagsHandler(w, httpReq)
 
 		assertJSONResponse(t, w, http.StatusOK, nil)
 	})

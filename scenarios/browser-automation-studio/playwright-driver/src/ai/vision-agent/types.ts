@@ -9,12 +9,35 @@
 
 import type { Page } from 'rebrowser-playwright';
 import type { BrowserAction } from '../action/types';
-import type { TokenUsage, ElementLabel } from '../vision-client/types';
+import type {
+  ElementLabel,
+  InferenceReceipt,
+  TokenUsage,
+  VisionAnalysisRequest,
+  VisionAnalysisResponse,
+  VisionModelSpec,
+} from '../vision-client/types';
 
 /**
  * Configuration for a navigation session.
  */
+export interface NavigationPostcondition {
+  selector: string;
+  mode: 'exists' | 'ASSERTION_MODE_EXISTS' | 'text_equals' | 'text_contains' | 'count_equals';
+  expected?: string;
+}
+export interface NavigationExtraction {
+  name: string;
+  selector: string;
+  attribute?: string;
+  limit?: number;
+}
 export interface NavigationConfig {
+  /** Selects which current-page observations are sent to AI Gateway. */
+  observationMode?: 'hybrid' | 'accessibility-first' | 'accessibility-only' | 'image-only';
+  effectPolicy?: 'explicit' | 'read_only';
+  postconditions?: NavigationPostcondition[];
+  extraction?: NavigationExtraction[];
   /** User's goal prompt */
   prompt: string;
 
@@ -24,11 +47,8 @@ export interface NavigationConfig {
   /** Maximum steps before stopping */
   maxSteps: number;
 
-  /** Model identifier (e.g., "qwen3-vl-30b") */
+  /** Provider-neutral AI Gateway route profile. */
   model: string;
-
-  /** API key for the model provider */
-  apiKey: string;
 
   /** Callback invoked after each step */
   onStep: (step: NavigationStep) => Promise<void>;
@@ -38,6 +58,9 @@ export interface NavigationConfig {
 
   /** Navigation session ID for correlation */
   navigationId: string;
+
+  /** Caller idempotency root. Never logged or exposed to the browser. */
+  rootOperationId: string;
 
   /** Optional: Abort signal for cancellation */
   abortSignal?: AbortSignal;
@@ -75,6 +98,14 @@ export interface NavigationStep {
   annotatedScreenshot?: Buffer;
   currentUrl: string;
   tokensUsed: TokenUsage;
+  inferenceReceipt?: InferenceReceipt;
+  /** Whether this navigation step attempted a Gateway inference call. */
+  inferenceAttempted?: boolean;
+  observationMode?: NavigationConfig['observationMode'];
+  observationSelection?: string;
+  observationReason?: string;
+  observationMs?: number;
+  inferenceMs?: number;
   durationMs: number;
   goalAchieved: boolean;
   error?: string;
@@ -90,6 +121,9 @@ export interface NavigationStep {
  * Final result of a navigation session.
  */
 export interface NavigationResult {
+  verifiedSuccess?: boolean;
+  extractedData?: Record<string, string[]>;
+  verificationError?: string;
   navigationId: string;
   status: NavigationStatus;
   totalSteps: number;
@@ -189,10 +223,7 @@ export interface ScreenshotOptions {
  * Testing seam: Mock for unit tests.
  */
 export interface ElementAnnotatorInterface {
-  annotate(
-    screenshot: Buffer,
-    elements: ElementLabel[]
-  ): Promise<AnnotatedScreenshot>;
+  annotate(screenshot: Buffer, elements: ElementLabel[]): Promise<AnnotatedScreenshot>;
 }
 
 /**
@@ -266,38 +297,11 @@ export interface VisionModelClientInterface {
   getModelSpec(): VisionModelSpecInterface;
 }
 
-// Re-export types for convenience
-export interface VisionAnalysisRequestInterface {
-  screenshot: Buffer;
-  annotatedScreenshot?: Buffer;
-  elementLabels?: ElementLabel[];
-  goal: string;
-  conversationHistory: ConversationMessageInterface[];
-  currentUrl: string;
-}
-
-export interface VisionAnalysisResponseInterface {
-  action: BrowserAction;
-  reasoning: string;
-  goalAchieved: boolean;
-  confidence: number;
-  tokensUsed: TokenUsage;
-  rawResponse?: string;
-}
-
-export interface VisionModelSpecInterface {
-  id: string;
-  apiModelId: string;
-  displayName: string;
-  provider: 'openrouter' | 'anthropic' | 'ollama';
-  inputCostPer1MTokens: number;
-  outputCostPer1MTokens: number;
-  maxContextTokens: number;
-  supportsComputerUse: boolean;
-  supportsElementLabels: boolean;
-  recommended: boolean;
-  tier: 'budget' | 'standard' | 'premium';
-}
+// These aliases keep the agent and provider client on one request/response
+// contract instead of maintaining parallel modality declarations.
+export type VisionAnalysisRequestInterface = VisionAnalysisRequest;
+export type VisionAnalysisResponseInterface = VisionAnalysisResponse;
+export type VisionModelSpecInterface = VisionModelSpec;
 
 export interface ConversationMessageInterface {
   role: 'user' | 'assistant' | 'system';

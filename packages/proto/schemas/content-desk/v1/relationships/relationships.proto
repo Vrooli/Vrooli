@@ -1,0 +1,57 @@
+syntax = "proto3";
+
+package vrooli.content_desk.v1.relationships;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/content-desk/v1/relationships;relationships_v1";
+
+// Relationships stores pinned editorial references and non-owning saved
+// collections. Impact previews are informational and never apply mutations.
+service RelationshipsService {
+  rpc CreateRelation(CreateRelationRequest) returns (CreateRelationResponse);
+  rpc ListRelations(ListRelationsRequest) returns (ListRelationsResponse);
+  rpc CreateCollection(CreateCollectionRequest) returns (CreateCollectionResponse);
+  rpc ListCollections(ListCollectionsRequest) returns (ListCollectionsResponse);
+  rpc AddCollectionItem(AddCollectionItemRequest) returns (AddCollectionItemResponse);
+  rpc RemoveCollectionItem(RemoveCollectionItemRequest) returns (RemoveCollectionItemResponse);
+  rpc ListCollectionItems(ListCollectionItemsRequest) returns (ListCollectionItemsResponse);
+  rpc PreviewImpact(PreviewImpactRequest) returns (PreviewImpactResponse);
+}
+
+message Relation {
+  string id = 1;
+  string source_draft_id = 2;
+  string source_revision_id = 3;
+  string target_draft_id = 4;
+  string target_revision_id = 5;
+  string project_id = 6;
+  string kind = 7;
+  bool primary = 8;
+}
+message CreateRelationRequest { Relation relation = 1; }
+message CreateRelationResponse { Relation relation = 1; }
+message ListRelationsRequest { string draft_id = 1; }
+message ListRelationsResponse { repeated Relation relations = 1; }
+message Collection { string id = 1; string project_id = 2; string name = 3; }
+message CreateCollectionRequest { string project_id = 1; string name = 2; }
+message CreateCollectionResponse { Collection collection = 1; }
+message ListCollectionsRequest { string project_id = 1; }
+message ListCollectionsResponse { repeated Collection collections = 1; }
+message CollectionItem { string collection_id = 1; string draft_id = 2; string revision_id = 3; }
+message AddCollectionItemRequest { CollectionItem item = 1; }
+message AddCollectionItemResponse { CollectionItem item = 1; }
+message RemoveCollectionItemRequest { CollectionItem item = 1; }
+message RemoveCollectionItemResponse { CollectionItem item = 1; }
+message ListCollectionItemsRequest { string collection_id = 1; }
+message ListCollectionItemsResponse { repeated CollectionItem items = 1; }
+message PreviewImpactRequest { string draft_id = 1; string operation = 2; }
+message PreviewImpactResponse {
+  string draft_id = 1;
+  string operation = 2;
+  int64 relationships = 3;
+  int64 collection_memberships = 4;
+  int64 attachments = 5;
+  bool has_draft_slot = 6;
+  bool has_approval = 7;
+  bool preview_only = 8;
+  bool cascades_applied = 9;
+}

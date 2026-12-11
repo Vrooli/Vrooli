@@ -1,0 +1,21 @@
+# Keep default secret detection active. These are integrity/test fixtures, not
+# credentials: pinned model-file digests and a deterministic test idempotency key.
+[extend]
+useDefault = true
+
+[[rules]]
+id = "generic-api-key"
+
+  [[rules.allowlists]]
+  description = "Pinned model file digests are integrity metadata, not credentials"
+  condition = "AND"
+  regexTarget = "line"
+  paths = ['''^api/internal/models/registry\.seed\.json$''']
+  regexes = ['''^\s*"[^"]+\.(safetensors|json|model|bin)":\s*"[a-f0-9]{64}",?$''']
+
+  [[rules.allowlists]]
+  description = "Deterministic idempotency key in a unit test"
+  condition = "AND"
+  regexTarget = "line"
+  paths = ['''^ui/src/api/ai\.test\.ts$''']
+  regexes = ['''Idempotency-Key.*[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}''']

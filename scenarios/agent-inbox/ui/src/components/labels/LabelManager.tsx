@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { Dialog, DialogHeader, DialogBody, DialogFooter } from "../ui/dialog";
-import { Button } from "../ui/button";
-import { Input } from "../ui/input";
+import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
+import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1.0.1";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Input } from "@vrooli/react-component-library/Input/1.3.6";
 import { Badge } from "../ui/badge";
 import type { Label } from "../../lib/api";
 
@@ -54,9 +55,18 @@ export function LabelManager({
   };
 
   return (
-    <Dialog open={open} onClose={onClose} className="max-w-md">
-      <DialogHeader onClose={onClose}>Manage Labels</DialogHeader>
-      <DialogBody className="space-y-6">
+    <ResponsiveDialog
+      open={open}
+      onOpenChange={(next) => { if (!next) onClose(); }}
+      title="Manage Labels"
+      closeLabel="Close"
+      dismissAffordance="close"
+      size="md"
+      testId="label-manager-dialog"
+      panelClassName="max-w-md"
+      contentClassName="space-y-6 p-4"
+      footer={<OverlayActionBar actions={[{ id: "close", label: "Close", onSelect: onClose, primary: true }]} />}
+    >
         {/* Create New Label */}
         <div className="space-y-3">
           <label className="text-sm font-medium text-white">Create New Label</label>
@@ -75,6 +85,7 @@ export function LabelManager({
               onClick={handleCreateLabel}
               disabled={!newLabelName.trim()}
               size="icon"
+              shape="square"
               data-testid="create-label-button"
             >
               <Plus className="h-4 w-4" />
@@ -141,14 +152,16 @@ export function LabelManager({
                       <Button
                         variant="ghost"
                         size="sm"
+                        shape="square"
                         onClick={() => setConfirmDelete(null)}
                         className="text-xs h-7 px-2"
                       >
                         No
                       </Button>
                       <Button
-                        variant="destructive"
+                        variant="danger"
                         size="sm"
+                        shape="square"
                         onClick={() => handleDeleteLabel(label.id)}
                         className="text-xs h-7 px-2"
                         data-testid={`confirm-delete-label-${label.id}`}
@@ -160,6 +173,7 @@ export function LabelManager({
                     <Button
                       variant="ghost"
                       size="icon"
+                      shape="square"
                       className="h-7 w-7"
                       onClick={() => setConfirmDelete(label.id)}
                       data-testid={`delete-label-${label.id}`}
@@ -172,12 +186,6 @@ export function LabelManager({
             </div>
           )}
         </div>
-      </DialogBody>
-      <DialogFooter>
-        <Button variant="ghost" onClick={onClose}>
-          Close
-        </Button>
-      </DialogFooter>
-    </Dialog>
+    </ResponsiveDialog>
   );
 }

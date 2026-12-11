@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vrooli.local/schemas/source-rule.schema.json",
+  "title": "Source design rule",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "kind", "source", "detector", "severity", "pastFailure", "threshold", "calibration"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+    "kind": { "enum": ["source"] },
+    "source": { "type": "string", "minLength": 1 },
+    "detector": { "type": "string", "minLength": 1 },
+    "severity": { "enum": ["info", "warning", "error"] },
+    "pastFailure": { "type": "string", "minLength": 1 },
+    "threshold": { "type": "object", "minProperties": 1 },
+    "calibration": { "type": "string", "pattern": "^[a-z][a-z0-9-]*\\.json$" }
+  }
+}

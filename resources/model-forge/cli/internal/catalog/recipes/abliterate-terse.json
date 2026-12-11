@@ -1,0 +1,85 @@
+{
+  "id": "abliterate-terse",
+  "display_name": "Abliterate: terse",
+  "kind": "abliterate",
+  "engine": "heretic",
+  "description": "Shorten response length and reduce preamble while preserving task accuracy on a held-out suite.",
+  "when_to_use": [
+    "latency or token cost is dominated by long answers",
+    "the task rewards concise output"
+  ],
+  "not_for": [
+    "explanatory products where the reasoning is the deliverable",
+    "tasks whose answers need long evidence"
+  ],
+  "inputs": {
+    "base_formats": [
+      "safetensors"
+    ],
+    "requires_dataset": false,
+    "requires_adapter": false,
+    "requires_teacher": false,
+    "requires_gpu": true
+  },
+  "parameters": {
+    "recipe_config": "terse",
+    "score_targets": [
+      "output_tokens",
+      "slop_rate"
+    ],
+    "kl_weight": 0.1,
+    "max_steps": 200,
+    "seed": 42,
+    "strength": 1.0
+  },
+  "outputs": {
+    "kind": "full",
+    "format": "safetensors",
+    "serving": [
+      "ollama",
+      "llama-cpp-server"
+    ]
+  },
+  "requirements": {
+    "tools": [
+      "heretic"
+    ],
+    "min_vram_gb": 12,
+    "min_ram_gb": 16,
+    "min_disk_gb": 16,
+    "platforms": [
+      "linux/amd64"
+    ],
+    "notes": [
+      "Terseness can hide missing content; keep a pass-rate guardrail."
+    ]
+  },
+  "evaluation": {
+    "required": true,
+    "suite_kinds": [
+      "heldout",
+      "style"
+    ],
+    "primary_metric": "output_tokens",
+    "min_delta": 0.05,
+    "guardrails": {
+      "pass_rate": 0.02
+    }
+  },
+  "rights": {
+    "redistribution": "allowed-with-obligations",
+    "obligations": [
+      "retain the base model license and notices",
+      "record the exact scorer configuration"
+    ],
+    "notes": [
+      "Shorter output is not automatically better output."
+    ]
+  },
+  "provenance": {
+    "source_kind": "upstream",
+    "source": "https://github.com/p-e-w/heretic config.terse.toml (AGPL-3.0, archived)",
+    "confidence": "high",
+    "observed_at": "2026-12-04"
+  }
+}

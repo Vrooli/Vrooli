@@ -598,6 +598,49 @@ td {
     font-size: 0.875rem;
 }
 
+/* Daily measurement archive */
+.measurement-eyebrow { color: var(--primary-dark); font-size: .72rem; font-weight: 800; letter-spacing: .13em; margin-bottom: .45rem; }
+.measurement-toolbar { align-items: end; display: flex; flex-wrap: wrap; gap: 1rem; margin: 1.25rem 0; }
+.measurement-toolbar label, .provider-drill label { color: var(--text-secondary); display: grid; font-size: .75rem; font-weight: 700; gap: .35rem; }
+.measurement-toolbar select, .provider-drill select, .url-check-controls input { background: white; border: 1px solid var(--border); border-radius: .55rem; color: var(--text-primary); min-height: 2.55rem; padding: .55rem .75rem; }
+.measurement-date { color: var(--text-secondary); font-size: .8rem; margin-right: auto; padding-bottom: .6rem; }
+.measurement-status { color: var(--text-secondary); font-size: .84rem; min-height: 1.4rem; margin-bottom: .75rem; }
+.measurement-status.notice { color: #8A5B00; }
+.measurement-status.error, .measurement-alert.error { color: var(--error); }
+.keyword-evidence { display: grid; gap: .7rem; margin-top: 1rem; }
+.keyword-evidence-item { background: var(--surface); border: 1px solid var(--border); border-radius: .7rem; padding: .9rem 1rem; }
+.keyword-evidence-item a { color: var(--primary-dark); font-weight: 700; }
+.keyword-evidence-item p { color: var(--text-secondary); font-size: .84rem; line-height: 1.5; margin: .35rem 0 0; }
+.measurement-cards { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: .9rem; margin-bottom: 1rem; }
+.measurement-card, .measurement-panel { background: var(--surface); border: 1px solid var(--border); border-radius: .85rem; box-shadow: var(--shadow-sm); }
+.measurement-card { display: grid; gap: .3rem; padding: 1rem 1.1rem; }
+.measurement-card span { color: var(--text-secondary); font-size: .78rem; font-weight: 650; }
+.measurement-card strong { font-size: 1.65rem; line-height: 1.2; }
+.measurement-card small { color: var(--text-tertiary); font-size: .7rem; line-height: 1.4; }
+.measurement-grid { display: grid; grid-template-columns: minmax(0,1.4fr) minmax(280px,1fr); gap: .9rem; margin-bottom: .9rem; }
+.measurement-panel { padding: 1.05rem; }
+.measurement-panel-heading { align-items: start; display: flex; justify-content: space-between; gap: .75rem; margin-bottom: .7rem; }
+.measurement-panel-heading h3 { font-size: 1rem; }
+.measurement-panel-heading p { color: var(--text-secondary); font-size: .8rem; margin-top: .25rem; }
+.source-pill { background: #ECFDF5; border: 1px solid #BBF7D0; border-radius: 99px; color: #166534; font-size: .65rem; padding: .22rem .55rem; white-space: nowrap; }
+.measurement-table-wrap { overflow-x: auto; }
+.measurement-table-wrap table { border-collapse: collapse; font-size: .8rem; width: 100%; }
+.measurement-table-wrap th, .measurement-table-wrap td { border-bottom: 1px solid var(--border); padding: .65rem .5rem; text-align: left; }
+.measurement-table-wrap th { color: var(--text-secondary); font-size: .68rem; letter-spacing: .04em; text-transform: uppercase; }
+.citation-list { display: grid; gap: .55rem; list-style: none; min-height: 4rem; }
+.citation-list li { border-left: 2px solid var(--primary-color); display: grid; gap: .1rem; padding-left: .65rem; }
+.citation-list strong { font-size: .78rem; }
+.citation-list span { color: var(--text-secondary); font-size: .68rem; overflow-wrap: anywhere; }
+.provider-drill { align-items: end; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: .55rem; margin-top: 1rem; padding-top: .85rem; }
+.provider-drill label { flex: 1 1 100%; }
+.url-check-panel { margin-top: .1rem; }
+.url-check-controls { display: flex; gap: .55rem; }
+.url-check-controls input { flex: 1; min-width: 0; }
+.measurement-alert { color: var(--text-secondary); font-size: .82rem; margin-top: .7rem; min-height: 1.25rem; }
+.measurement-alert.alerted { background: #FEF2F2; border-left: 3px solid var(--error); color: #991B1B; padding: .55rem .7rem; }
+.btn-secondary { background: white; border: 1px solid var(--border); border-radius: .55rem; color: var(--text-primary); cursor: pointer; font-weight: 650; min-height: 2.55rem; padding: .55rem .8rem; }
+.btn-secondary:hover { border-color: var(--primary-color); }
+
 /* Responsive */
 @media (max-width: 768px) {
     .header-content {
@@ -642,4 +685,19 @@ td {
     .rankings-overview {
         grid-template-columns: 1fr 1fr;
     }
+
+    .measurement-cards { grid-template-columns: 1fr 1fr; }
+    .measurement-grid { grid-template-columns: 1fr; }
+    .measurement-toolbar { align-items: stretch; }
+    .measurement-date { flex: 1 1 100%; }
+    .url-check-controls { flex-direction: column; }
 }
+
+.demand-score-panel { margin-top: 1.25rem; padding: 1rem; border: 1px solid var(--border-color, #d7dce2); border-radius: 8px; }
+.demand-score-panel summary { cursor: pointer; font-weight: 600; }
+.demand-factor-row { display: grid; grid-template-columns: minmax(10rem, 0.8fr) 6rem minmax(12rem, 1fr) minmax(12rem, 1fr); gap: .5rem; margin: .75rem 0; align-items: center; }
+.demand-factor-row label { font-weight: 500; }
+.demand-factor-row input { min-width: 0; }
+@media (max-width: 800px) { .demand-factor-row { grid-template-columns: 1fr 1fr; } }
+.demand-score-guidance { margin: .5rem 0 1rem; padding-left: 1.25rem; color: var(--text-muted, #59636e); font-size: .9rem; }
+.demand-score-guidance li { margin: .35rem 0; }

@@ -1,0 +1,106 @@
+{
+  "status": "offline-retained-evidence-reconciled",
+  "inputs": {
+    "phase_A7_summary": "/home/matthalloran8/.vrooli/research/topics/crypto-infrastructure/runs/research-renewal-20261027T043008Z/evidence/A7/SUMMARY.json",
+    "phase_A16_summary": "/home/matthalloran8/.vrooli/research/topics/crypto-infrastructure/runs/research-renewal-20261027T043008Z/evidence/A16/SUMMARY.json",
+    "A7_observed_at": "2026-10-27T08:50:14.981123+00:00",
+    "A16_finalized_slot": 462026495
+  },
+  "current_root_target_from_retained_A16": "kQJt49W-uYw_E7YSqQqkUARNZPg4H38hFnOMP4hf9MA",
+  "current_live_turbo_observation": {
+    "http_status": 200,
+    "response_bytes": 176,
+    "response_sha256": "2c536debb97f5809267d3f4f3afb45dfd1d7e24b8335be0d693efee5e1d33f7a",
+    "cache_control": "public, max-age=30",
+    "txId": "kQJt49W-uYw_E7YSqQqkUARNZPg4H38hFnOMP4hf9MA",
+    "antId": "FQ3S4TsZRB3msjyM1R2Zu7ydoHZ9ZiMoszD8xnbPyvQN",
+    "ttl_seconds": 3600,
+    "resolved_at_utc": "2026-10-28T14:07:09.879000+00:00",
+    "age_at_response_seconds": 3313.189738,
+    "within_ttl": true,
+    "matches_prior_A16_chain_target": true,
+    "fresh_chain_confirmation": false
+  },
+  "g8way_attempt": {
+    "http_response": "none",
+    "error": "URLError: <urlopen error [Errno -3] Temporary failure in name resolution>",
+    "http_retries": 0
+  },
+  "solana_rpc_attempted": false,
+  "freshness": [
+    {
+      "surface": "resolver API",
+      "age_seconds": 2501.9627079963684,
+      "ttl_seconds": 3600,
+      "age_over_ttl": 0.6949896411101023,
+      "within_ttl": true,
+      "resolved_id_matches_finalized_root_from_A16": true
+    },
+    {
+      "surface": "named page",
+      "age_seconds": 27741.922223091125,
+      "ttl_seconds": 3600,
+      "age_over_ttl": 7.706089506414202,
+      "within_ttl": false,
+      "resolved_id_matches_finalized_root_from_A16": true
+    }
+  ],
+  "quorum_scenarios": [
+    {
+      "scenario": "all_agree_current",
+      "responses": [
+        "current",
+        "current",
+        "current"
+      ],
+      "threshold": 2,
+      "accepted_value": "current",
+      "decision": "accept"
+    },
+    {
+      "scenario": "one_stale_or_bad",
+      "responses": [
+        "current",
+        "current",
+        "stale"
+      ],
+      "threshold": 2,
+      "accepted_value": "current",
+      "decision": "accept"
+    },
+    {
+      "scenario": "two_colluding_or_correlated_stale",
+      "responses": [
+        "current",
+        "stale",
+        "stale"
+      ],
+      "threshold": 2,
+      "accepted_value": "stale",
+      "decision": "accept"
+    },
+    {
+      "scenario": "all_share_stale_cache",
+      "responses": [
+        "stale",
+        "stale",
+        "stale"
+      ],
+      "threshold": 2,
+      "accepted_value": "stale",
+      "decision": "accept"
+    },
+    {
+      "scenario": "only_one_reply",
+      "responses": [
+        "current"
+      ],
+      "threshold": 2,
+      "accepted_value": null,
+      "decision": "fail_closed"
+    }
+  ],
+  "quorum_model_limit": "Truth-table of documented threshold only; not Wayfinder source execution or a gateway independence test.",
+  "network_requests": 0,
+  "external_spend_usd": 0
+}

@@ -1,0 +1,28 @@
+{
+  "$schema": "../../../../../.vrooli/schemas/component-manifest.schema.json",
+  "assetKind": "component",
+  "catalogId": "controls.pressable",
+  "deprecatedVersions": [
+    "1.0.0",
+    "1.0.2",
+    "1.0.1"
+  ],
+  "description": "The canonical interaction primitive unifying pointer, touch, and keyboard activation with pressed, hovered, focus-visible, selected, disabled, and busy state exposed as stable data attributes.",
+  "designStyles": [
+    {
+      "affinity": "native",
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
+    }
+  ],
+  "displayName": "Pressable",
+  "draft": "1.0.9-draft.1",
+  "evictedVersions": [
+    "1.0.2",
+    "1.0.1",
+    "1.0.5"
+  ],
+  "latest": "1.0.8",
+  "libraryId": "react-component-library:Pressable",
+  "tags": []
+}

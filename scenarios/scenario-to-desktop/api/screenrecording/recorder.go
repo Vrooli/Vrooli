@@ -21,11 +21,19 @@ type Recorder interface {
 
 // CaptureConfig holds parameters for a screen capture session.
 type CaptureConfig struct {
-	Display    string // X display, e.g. ":99"
-	Width      int
-	Height     int
-	FPS        int
-	OutputPath string
+	Display          string // X display, e.g. ":99"
+	X11AuthorityFile string // supplied by the owner of a private display
+	Width            int
+	Height           int
+	FPS              int
+	OutputPath       string
+}
+
+func (cfg CaptureConfig) privateDisplayEnvironment() []string {
+	if cfg.X11AuthorityFile == "" {
+		return nil
+	}
+	return []string{"DISPLAY=" + cfg.Display, "XAUTHORITY=" + cfg.X11AuthorityFile}
 }
 
 // CaptureResult holds the outcome of a completed capture.
@@ -72,7 +80,7 @@ func (r *FFmpegRecorder) StartCapture(ctx context.Context, cfg CaptureConfig) (s
 		args = append(args, "--output", cfg.OutputPath)
 	}
 
-	result, err := r.executor.ExecuteWithResult(ctx, "", "resource-ffmpeg", args, nil, 30*time.Second)
+	result, err := r.executor.ExecuteWithResult(ctx, "", "resource-ffmpeg", args, cfg.privateDisplayEnvironment(), 30*time.Second)
 	if err != nil {
 		// Include stderr in the error when available (the adapter passes through
 		// the result even on error so we can report diagnostic details).

@@ -1,0 +1,29 @@
+syntax = "proto3";
+package vrooli.react_component_library.v1.workspacevisualcomparison;
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/react-component-library/v1/workspacevisualcomparison;workspacevisualcomparison_v1";
+
+// WorkspaceVisualComparisonService owns persisted comparison operations over immutable capture receipts.
+service WorkspaceVisualComparisonService {
+  rpc CompareWorkspaceCaptureReceipts(CompareWorkspaceCaptureReceiptsRequest) returns (WorkspaceVisualComparison);
+  rpc ListWorkspaceVisualComparisons(ListWorkspaceVisualComparisonsRequest) returns (ListWorkspaceVisualComparisonsResponse);
+  rpc CompareWorkspaceSourceBaseline(CompareWorkspaceSourceBaselineRequest) returns (WorkspaceSourceVisualComparison);
+  rpc ListWorkspaceSourceBaselineComparisons(ListWorkspaceSourceBaselineComparisonsRequest) returns (ListWorkspaceSourceBaselineComparisonsResponse);
+}
+message CompareWorkspaceCaptureReceiptsRequest { string workspace_id = 1; string state_id = 2; string baseline_receipt_id = 3; string current_receipt_id = 4; }
+message ListWorkspaceVisualComparisonsRequest { string workspace_id = 1; string state_id = 2; }
+message WorkspaceVisualComparison { string comparison_id = 1; string workspace_id = 2; string state_id = 3; string baseline_receipt_id = 4; string current_receipt_id = 5; string created_at = 6; string result_json = 7; }
+message ListWorkspaceVisualComparisonsResponse { repeated WorkspaceVisualComparison comparisons = 1; }
+
+message CompareWorkspaceSourceBaselineRequest { string workspace_id = 1; string state_id = 2; string current_receipt_id = 3; }
+message ListWorkspaceSourceBaselineComparisonsRequest { string workspace_id = 1; string state_id = 2; }
+message WorkspaceSourceVisualComparison {
+  string comparison_id = 1;
+  string workspace_id = 2;
+  string state_id = 3;
+  string source_baseline_id = 4;
+  string source_asset_id = 5;
+  string current_receipt_id = 6;
+  string created_at = 7;
+  string result_json = 8;
+}
+message ListWorkspaceSourceBaselineComparisonsResponse { repeated WorkspaceSourceVisualComparison comparisons = 1; }

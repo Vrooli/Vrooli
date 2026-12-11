@@ -1,0 +1,129 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": []
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "Default",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-card]",
+          "value": "1"
+        },
+        {
+          "kind": "text",
+          "value": "Adoption health"
+        },
+        {
+          "attribute": "data-rcl-surface-elevation",
+          "kind": "attribute",
+          "selector": "[data-rcl-card]",
+          "value": "flat"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Header and content",
+      "role": "anatomy"
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "HeaderOnly",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "No drift detected"
+        },
+        {
+          "kind": "count",
+          "selector": ".rcl-card__content",
+          "value": "0"
+        }
+      ],
+      "id": "empty",
+      "name": "Header without content",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "LongContent",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Review and apply all pending workspace configuration changes"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-card]"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long title and body wrap inside the card",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    },
+    {
+      "args": {},
+      "composition": {
+        "specimen": {
+          "export": "Raised",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Adoption health",
+          "role": "region"
+        },
+        {
+          "attribute": "data-rcl-surface-elevation",
+          "kind": "attribute",
+          "selector": "[data-rcl-card]",
+          "value": "raised"
+        }
+      ],
+      "host": {
+        "element": "provider",
+        "reason": "Card reads its elevation from the surrounding surface context; outside a provider it is always flat."
+      },
+      "id": "raised",
+      "name": "Raised surface context",
+      "role": "boundary"
+    }
+  ],
+  "title": "Card"
+}

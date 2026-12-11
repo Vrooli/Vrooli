@@ -6,68 +6,78 @@
  * - 'ads_only': Blocks advertisements only (EasyList + uBlock filters)
  * - 'ads_and_tracking': Blocks ads + tracking scripts (includes privacy lists)
  *
- * Uses Ghostery's native enableBlockingInPage() which injects blocking scripts
- * directly into pages. This approach:
- * - Does NOT use route interception (avoids conflicts with service workers)
- * - Works like browser extension ad blockers
- * - Supports domain whitelisting at the page level
+ * Uses Ghostery's enableBlockingInPage() for network and cosmetic filters.
+ * Supports domain whitelisting at the page level.
  */
 
 import { PlaywrightBlocker } from '@ghostery/adblocker-playwright';
 import type { BrowserContext, Page } from 'rebrowser-playwright';
 import type { AdBlockingMode } from '../types/browser-profile';
 import { logger } from '../utils';
+import { DEFAULT_ANTI_DETECTION } from './presets';
 
-// Cache for blocker instances by mode (avoids reloading filter lists)
-const blockerCache: Map<string, PlaywrightBlocker> = new Map();
+type EnabledMode = Exclude<AdBlockingMode, 'none'>;
+const FILTER_LOAD_TIMEOUT_MS = 2_000;
+const FILTER_RETRY_DELAY_MS = 30_000;
 
-// Track in-flight blocker creation to prevent duplicate initialization
-const blockerPromises: Map<string, Promise<PlaywrightBlocker>> = new Map();
+type BlockerLoad = { result: Promise<PlaywrightBlocker | undefined>; retryAt?: number };
+const blockerLoads = new Map<EnabledMode, BlockerLoad>();
 
-/**
- * Get or create a blocker instance for the specified mode.
- * Uses a cache to avoid reloading filter lists on every context.
- *
- * @param mode - The blocking mode ('ads_only' or 'ads_and_tracking')
- * @returns A configured PlaywrightBlocker instance
- */
-async function getBlocker(mode: 'ads_only' | 'ads_and_tracking'): Promise<PlaywrightBlocker> {
-  // Return cached instance if available
-  const cached = blockerCache.get(mode);
-  if (cached) {
-    return cached;
-  }
-
-  // Check if creation is already in progress (prevent duplicate fetches)
-  const pending = blockerPromises.get(mode);
-  if (pending) {
-    return pending;
-  }
-
-  // Create new blocker instance
-  const promise = (async (): Promise<PlaywrightBlocker> => {
-    logger.debug('Initializing ad blocker', { mode });
-    const startTime = Date.now();
-
-    const blocker =
-      mode === 'ads_only'
-        ? await PlaywrightBlocker.fromPrebuiltAdsOnly(fetch)
-        : await PlaywrightBlocker.fromPrebuiltAdsAndTracking(fetch);
-
-    const elapsed = Date.now() - startTime;
-    logger.info('Ad blocker initialized', { mode, elapsedMs: elapsed });
-
-    blockerCache.set(mode, blocker);
-    return blocker;
-  })();
-
-  blockerPromises.set(mode, promise);
-
+async function loadBlocker(mode: EnabledMode): Promise<PlaywrightBlocker> {
+  const startedAt = Date.now();
+  const controller = new AbortController();
+  const deadline = setTimeout(
+    () => controller.abort(new Error('Filter list initialization timed out')),
+    FILTER_LOAD_TIMEOUT_MS
+  );
+  const timedOut = new Promise<never>((_, reject) => {
+    controller.signal.addEventListener('abort', () => reject(controller.signal.reason), {
+      once: true,
+    });
+  });
+  const fetchFilter: typeof fetch = async (input, init) => {
+    const response = await fetch(input, { ...init, signal: controller.signal });
+    if (!response.ok) throw new Error(`Filter download returned HTTP ${response.status}`);
+    return response;
+  };
   try {
-    return await promise;
+    // Bound the entire load, including Ghostery's retry delays.
+    const load =
+      mode === 'ads_only'
+        ? PlaywrightBlocker.fromPrebuiltAdsOnly(fetchFilter)
+        : PlaywrightBlocker.fromPrebuiltAdsAndTracking(fetchFilter);
+    const blocker = await Promise.race([load, timedOut]);
+    logger.info('Ad blocker initialized', { mode, elapsedMs: Date.now() - startedAt });
+    return blocker;
   } finally {
-    blockerPromises.delete(mode);
+    clearTimeout(deadline);
   }
+}
+
+function getBlocker(mode: EnabledMode): Promise<PlaywrightBlocker | undefined> {
+  const previous = blockerLoads.get(mode);
+  if (previous && (previous.retryAt === undefined || Date.now() < previous.retryAt)) {
+    return previous.result;
+  }
+
+  const attempt: BlockerLoad = {
+    result: loadBlocker(mode).catch((error: unknown) => {
+      attempt.retryAt = Date.now() + FILTER_RETRY_DELAY_MS;
+      logger.warn('Ad blocker unavailable, opening browser without filters', {
+        mode,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return undefined;
+    }),
+  };
+  blockerLoads.set(mode, attempt);
+  return attempt.result;
+}
+
+/** Begin loading the ordinary browser's filters while Chromium starts. */
+export function warmDefaultAdBlocking(): void {
+  const mode = DEFAULT_ANTI_DETECTION.ad_blocking_mode;
+  if (isAdBlockingEnabled(mode)) void getBlocker(mode);
 }
 
 /**
@@ -125,7 +135,6 @@ async function enableBlockingOnPage(
       return;
     }
 
-    // Enable blocking using Ghostery's native method (script injection, not route interception)
     await blocker.enableBlockingInPage(page);
 
     logger.debug('Ad blocker: enabled on page', { url });
@@ -139,24 +148,21 @@ async function enableBlockingOnPage(
 }
 
 /**
- * Apply ad blocking to a browser context using Ghostery's native script injection.
- *
- * This implementation uses Ghostery's enableBlockingInPage() which injects
- * blocking scripts directly into pages. Unlike route interception:
- * - Does NOT conflict with service workers
- * - Does NOT intercept/delay network requests
- * - Works like how browser extension ad blockers work
+ * Apply Ghostery filters to the context's pages when the filter engine is available.
  *
  * @param context - The browser context to apply blocking to
  * @param mode - The blocking mode ('ads_only' or 'ads_and_tracking')
  * @param whitelist - Optional array of domain patterns to exclude from blocking
+ * @returns Whether the filter engine was available to attach to the context
  */
 export async function applyAdBlocking(
   context: BrowserContext,
-  mode: 'ads_only' | 'ads_and_tracking',
+  mode: EnabledMode,
   whitelist?: string[]
-): Promise<void> {
+): Promise<boolean> {
   const blocker = await getBlocker(mode);
+  if (!blocker) return false;
+
   const domainWhitelist = whitelist ?? [];
 
   // Enable blocking on existing pages
@@ -179,11 +185,12 @@ export async function applyAdBlocking(
     });
   });
 
-  logger.debug('Ad blocking applied to context (script injection)', {
+  logger.debug('Ad blocking configured for context pages', {
     mode,
     whitelistDomains: domainWhitelist.length,
     whitelist: domainWhitelist,
   });
+  return true;
 }
 
 /**
@@ -192,6 +199,6 @@ export async function applyAdBlocking(
  * @param mode - The ad blocking mode to check
  * @returns True if the mode enables ad blocking
  */
-export function isAdBlockingEnabled(mode: AdBlockingMode | undefined): boolean {
+export function isAdBlockingEnabled(mode: AdBlockingMode | undefined): mode is EnabledMode {
   return mode !== undefined && mode !== 'none';
 }

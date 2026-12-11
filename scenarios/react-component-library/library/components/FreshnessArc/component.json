@@ -1,0 +1,24 @@
+{
+  "catalogId": "data-display.freshness-arc",
+  "deprecatedVersions": [
+    "0.1.1",
+    "0.1.0"
+  ],
+  "description": "The board's own pulse: a hairline that drains over a source TTL and refills on fetch, dashed when the reading is cached.",
+  "designStyles": [
+    {
+      "affinity": "native",
+      "reason": "Shows freshness as a quiet display hairline.",
+      "styleId": "vrooli-command-display"
+    }
+  ],
+  "displayName": "FreshnessArc",
+  "draft": "",
+  "evictedVersions": [
+    "0.1.0",
+    "0.1.3"
+  ],
+  "latest": "0.1.6",
+  "libraryId": "react-component-library:FreshnessArc",
+  "tags": []
+}

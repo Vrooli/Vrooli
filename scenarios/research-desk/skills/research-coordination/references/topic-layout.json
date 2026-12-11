@@ -1,0 +1,103 @@
+{
+  "schema": "research-desk.topic-layout/v1",
+  "note": "The one topic-folder standard. research_hygiene.py checks the research home against it and renders the generated blocks of topic-folder.md from it (standard --write), so the page and the check cannot drift. Edit here, then re-render.",
+  "names": {
+    "pattern": "^[A-Za-z0-9][A-Za-z0-9._+-]*$",
+    "rule": "Letters, digits, dot, dash, underscore or plus; starts with a letter or digit; no spaces."
+  },
+  "dated": {
+    "pattern": "(?<![0-9])(?:20[0-9]{6}|20[0-9]{2}-[0-9]{2}-[0-9]{2})(?![0-9])",
+    "rule": "A folder named for a date is one run: it lives in runs/."
+  },
+  "topic": {
+    "required": ["README.md", "MISSION.md"],
+    "entries": [
+      {"name": "README.md", "type": "file", "answers": "Where the topic stands and the next proof; one screen."},
+      {"name": "MISSION.md", "type": "file", "answers": "The operator's words verbatim, end state, scorecard, workstreams (mission.md)."},
+      {"name": "CURRENT.md", "type": "file", "answers": "Live state when README.md cannot hold it."},
+      {"name": "INBOX.md", "type": "file", "answers": "Messages for an agent that is not running; only through scripts/inbox.py."},
+      {"name": "DECISIONS.md", "type": "file", "answers": "Open operator decisions, each with its work/<ID>/ packet; answered ones move to history/."},
+      {"name": "LEDGER.md", "type": "file", "answers": "Dated receipts, newest first."},
+      {"name": "TOOLS.md", "type": "file", "answers": "Capabilities whose failure changes the work, each with a Fallback:."},
+      {"name": "OPERATOR-WORDS.md", "type": "file", "answers": "Longer verbatim operator quotations; private to search."},
+      {"name": "REVIEW.md", "type": "file", "answers": "The latest research review."},
+      {"name": "REVIEW.html", "type": "file", "answers": "Its visual companion."},
+      {"name": "feeds.json", "type": "file", "answers": "Search-indexing overrides."},
+      {"name": "work", "type": "dir", "answers": "<ID>/BRIEF.md a fresh owner starts from; README.md orders them (planned, active, waiting, landed) with the risks."},
+      {"name": "runs", "type": "dir", "answers": "<run>/: one run's brief, entry page, scripts, evidence and outputs; anything dated or made by one commission."},
+      {"name": "knowledge", "type": "dir", "answers": "What was learned, by subject; claims marked observed (linked), inferred, proposed or unknown."},
+      {"name": "feedback", "type": "dir", "answers": "<slug>.md: an operator concern verbatim, dated recurrences, a disposition (untriaged, investigating, addressed, verified, recurring, declined) and what verifies it."},
+      {"name": "skills", "type": "dir", "answers": "<name>/SKILL.md: a method the topic repeats."},
+      {"name": "programs", "type": "dir", "answers": "<name>.json with <name>.py: maintained automation."},
+      {"name": "inputs", "type": "dir", "answers": "Source material several runs read, with source and licence."},
+      {"name": "support", "type": "dir", "answers": "<work-id>/: repairs done for the topic's work."},
+      {"name": "background", "type": "dir", "answers": "Prior research brought in from elsewhere."},
+      {"name": "reviews", "type": "dir", "answers": "Earlier reviews and audits."},
+      {"name": "reporting", "type": "dir", "answers": "State behind the Hub's research-report card."},
+      {"name": ".deliverables", "type": "dir", "answers": "Registered output versions, written only by deliverable_records.py."},
+      {"name": "history", "type": "dir", "answers": "Superseded pages."}
+    ],
+    "unit_dirs": ["runs", "work", "support"],
+    "run_entry_points": ["README.md", "CHECKPOINT.md"]
+  },
+  "home": {
+    "entries": [
+      {"name": "README.md", "type": "file", "answers": "Entry point and the generated mission table."},
+      {"name": "ATTENTION.md", "type": "file", "answers": "The research home's own asks to the operator."},
+      {"name": "INBOX.md", "type": "file", "answers": "Messages for the research supervisor."},
+      {"name": "feeds.json", "type": "file", "answers": "Search-indexing policy for the whole home."},
+      {"name": "topics", "type": "dir", "answers": "topics/<topic>/: one folder per programme. A symbolic link here is an old topic name records still cite, not a topic: tools skip it and a new packet names its owner."},
+      {"name": "cohorts", "type": "dir", "answers": "cohorts/<id>/: one commission's packet, state and closeout."},
+      {"name": "reviews", "type": "dir", "answers": "reviews/<id>/: one research review (REVIEW.md, or <topic>/REVIEW.md per topic) and its VERDICTS.md; an audit or architect pass has README.md as its page."},
+      {"name": "navigation", "type": "dir", "answers": "Generated run and commission indexes, and the selected-evidence page."},
+      {"name": "work", "type": "dir", "answers": "work/<ID>/: the supervisor's own packets."},
+      {"name": "programs", "type": "dir", "answers": "Research-home health programs."},
+      {"name": "migrations", "type": "dir", "answers": "migrations/<id>/: relocation maps and their verification."},
+      {"name": "history", "type": "dir", "answers": "Superseded research-home pages."},
+      {"name": "decisions", "type": "dir", "answers": "Compatibility only: links kept because recorded consents name them."},
+      {"name": ".legacy-paths", "type": "dir", "answers": "Compatibility only: old run paths resolving to their owners."}
+    ]
+  },
+  "caches": ["__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache"],
+  "skip_dirs": ["node_modules", ".git", ".venv", "venv", ".deliverables"],
+  "repository_copies": [[".git"], ["AGENTS.md", "scenarios"], ["AGENTS.md", "docs"]],
+  "record_dirs": ["history", "reviews", "migrations", "evidence", "receipts", "replay", "verdicts", "before-navigation", "navigation-before"],
+  "hand_indexes": {
+    "home": ["CATALOG.json", "HISTORY.md"],
+    "topic": ["INDEX.md", "RUNS.md", "runs/README.md", "runs/INDEX.md"],
+    "covered_by": "navigation/RUNS.md, navigation/COMMISSIONS.md, the README mission table and steward.py deliverable list"
+  },
+  "generated_indexes": [
+    {"path": "navigation/RUNS.md", "generator": "runs"},
+    {"path": "navigation/COMMISSIONS.md", "generator": "commissions"},
+    {"path": "README.md", "generator": "mission-table"}
+  ],
+  "reviewable": {
+    "recent_days": 14,
+    "disposition": "Deliverables:",
+    "disposition_pages": ["README.md", "CHECKPOINT.md", "BRIEF.md"],
+    "extensions": [".pdf", ".mp4", ".webm", ".mov", ".m4v"],
+    "names": ["*walkthrough*.html", "*proposal*.html", "PROPOSALS.md", "*REGISTER*.md"],
+    "ignore_dirs": ["inputs", "input", "pdf-input", "attachments", "fixture", "fixtures", "source", "sources", "dist", "build", "builds", "frames", "cache", "tmp", "history"]
+  },
+  "quiet_hours": 6,
+  "review_grace_days": 2,
+  "review_pages": ["REVIEW.md", "README.md"],
+  "findings": {
+    "outside-layout": {"repair": "judgment", "plain": "Entry outside the topic standard", "fix": "Move it to the home the standard names (knowledge/, runs/<run>/, programs/, inputs/ or history/) with `research_hygiene.py move`, which keeps links working."},
+    "malformed-name": {"repair": "judgment", "plain": "Malformed name", "fix": "Rename it to match the name rule with `research_hygiene.py move`, or archive it if it is an accident."},
+    "missing-required": {"repair": "judgment", "plain": "Required file missing", "fix": "Write the missing README.md or MISSION.md (references/mission.md)."},
+    "dated-one-off": {"repair": "safe", "plain": "Dated one-off folder outside runs/", "fix": "`research_hygiene.py apply` moves it into runs/ once it has been quiet; if it is refused, the finding says why."},
+    "bytecode-cache": {"repair": "safe", "plain": "Bytecode cache", "fix": "`research_hygiene.py apply` moves it to the rebuildable research archive."},
+    "hand-index": {"repair": "judgment", "plain": "Hand-maintained index that a generated one covers", "fix": "Move it to history/ and link the generated view instead."},
+    "stale-index": {"repair": "safe", "plain": "Generated index out of date", "fix": "`research_hygiene.py apply` regenerates it."},
+    "unregistered-output": {"repair": "judgment", "plain": "Recent reviewable output with no deliverable record", "fix": "Register the strongest version with tools/deliverable-records (a sentence saying what it proves and the line it serves), or add a `Deliverables:` line to the unit's README.md (a work packet's BRIEF.md) saying what is registered or why the files are intermediate."},
+    "duplicate-deliverable-id": {"repair": "judgment", "plain": "One deliverable ID registered in several topics", "fix": "Keep the ID in the topic that owns the output; register the other under its own ID."},
+    "run-no-entry": {"repair": "judgment", "plain": "Run with no entry point", "fix": "Write runs/<run>/README.md (what it was, result, where the evidence is) or add the run to navigation/run-entry-points.json."},
+    "root-orphan": {"repair": "judgment", "plain": "Research-home entry outside the layout", "fix": "Move it into the topic that owns it (runs/ or history/) with `research_hygiene.py move`."},
+    "stray-entry": {"repair": "judgment", "plain": "Stray file among topic folders", "fix": "Archive it, or move it into its topic."},
+    "dangling-link": {"repair": "judgment", "plain": "Symbolic link to a missing target", "fix": "Point it at the owner's current path or archive it."},
+    "review-without-page": {"repair": "judgment", "plain": "reviews/ entry with no review page", "fix": "Finish the review, or move the material to the topic it serves (history/ or runs/)."},
+    "empty-folder": {"repair": "safe", "plain": "Empty folder (a review or a top-level topic entry)", "fix": "`research_hygiene.py apply` moves it to the rebuildable research archive."}
+  }
+}

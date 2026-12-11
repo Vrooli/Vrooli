@@ -1,0 +1,40 @@
+{
+  "$schema": "../../../../../.vrooli/schemas/component-manifest.schema.json",
+  "assetKind": "component",
+  "catalogId": "data-display.bulk-action-bar",
+  "deprecatedVersions": [
+    "1.0.1",
+    "1.0.3",
+    "1.0.2",
+    "1.0.5",
+    "1.0.6",
+    "1.0.7",
+    "1.0.8",
+    "1.0.4"
+  ],
+  "description": "The contextual action surface activated by selection, showing counts and scope, guarding destructive operations, and reporting progress, partial failure, and cancellation.",
+  "designStyles": [
+    {
+      "affinity": "native",
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
+    }
+  ],
+  "displayName": "BulkActionBar",
+  "draft": "1.0.16-draft.1",
+  "evictedVersions": [
+    "1.0.3",
+    "1.0.1",
+    "1.0.2",
+    "1.0.5",
+    "1.0.6",
+    "1.0.7",
+    "1.0.8",
+    "1.0.4",
+    "1.0.11",
+    "1.0.13"
+  ],
+  "latest": "1.0.15",
+  "libraryId": "react-component-library:BulkActionBar",
+  "tags": []
+}

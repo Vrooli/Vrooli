@@ -1,0 +1,627 @@
+{
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "disabled": false,
+        "label": "Font size",
+        "max": 32,
+        "min": 8,
+        "shape": "rounded",
+        "size": "md",
+        "step": 1,
+        "unit": "px",
+        "value": 14
+      },
+      "composition": {
+        "specimen": {
+          "export": "Stepper",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Font size",
+          "role": "spinbutton"
+        },
+        {
+          "attribute": "aria-valuemin",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.number-field-value']",
+          "value": "8"
+        },
+        {
+          "attribute": "aria-valuemax",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.number-field-value']",
+          "value": "32"
+        },
+        {
+          "attribute": "aria-valuenow",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.number-field-value']",
+          "value": "14"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-input-group-segment]",
+          "value": "2"
+        },
+        {
+          "kind": "text",
+          "value": "px"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Value, unit and steppers in one field",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "disabled": false,
+        "label": "Font size",
+        "max": 32,
+        "min": 8,
+        "shape": "pill",
+        "size": "md",
+        "step": 1,
+        "unit": "px",
+        "value": 14
+      },
+      "axis": "shape",
+      "composition": {
+        "specimen": {
+          "export": "Stepper",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "shape": [
+          "pill"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Font size",
+          "role": "spinbutton"
+        }
+      ],
+      "id": "shape-pill",
+      "name": "Pill shape",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "disabled": false,
+        "label": "Font size",
+        "max": 32,
+        "min": 8,
+        "shape": "rounded",
+        "size": "sm",
+        "step": 1,
+        "unit": "px",
+        "value": 14
+      },
+      "axis": "size",
+      "composition": {
+        "specimen": {
+          "export": "Stepper",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "size": [
+          "sm"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Font size",
+          "role": "spinbutton"
+        }
+      ],
+      "id": "size-sm",
+      "name": "Small",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "disabled": false,
+        "label": "Font size",
+        "max": 32,
+        "min": 8,
+        "shape": "rounded",
+        "size": "lg",
+        "step": 1,
+        "unit": "px",
+        "value": 14
+      },
+      "axis": "size",
+      "composition": {
+        "specimen": {
+          "export": "Stepper",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "size": [
+          "lg"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Font size",
+          "role": "spinbutton"
+        }
+      ],
+      "id": "size-lg",
+      "name": "Large",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "disabled": false,
+        "label": "Font size",
+        "max": 32,
+        "min": 8,
+        "shape": "rounded",
+        "size": "md",
+        "step": 1,
+        "unit": "px",
+        "value": 14
+      },
+      "composition": {
+        "specimen": {
+          "export": "Stepper",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "aria-valuenow",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.number-field-value']",
+          "value": "15"
+        }
+      ],
+      "id": "increment",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "selector": "[aria-label='Increase']"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "A stepper moves the value it is joined to",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "disabled": false,
+        "label": "Font size",
+        "max": 32,
+        "min": 8,
+        "shape": "rounded",
+        "size": "md",
+        "step": 1,
+        "unit": "px",
+        "value": 14
+      },
+      "composition": {
+        "specimen": {
+          "export": "Stepper",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "aria-valuenow",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.number-field-value']",
+          "value": "15"
+        }
+      ],
+      "id": "arrow-keys",
+      "interactions": [
+        {
+          "kind": "key",
+          "target": {
+            "selector": "[data-testid='forms.number-field-value']"
+          },
+          "text": "ArrowUp"
+        },
+        {
+          "kind": "key",
+          "target": {
+            "selector": "[data-testid='forms.number-field-value']"
+          },
+          "text": "ArrowUp"
+        },
+        {
+          "kind": "key",
+          "target": {
+            "selector": "[data-testid='forms.number-field-value']"
+          },
+          "text": "ArrowDown"
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Arrow keys step the value",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "disabled": false,
+        "label": "Font size",
+        "max": 32,
+        "min": 8,
+        "shape": "rounded",
+        "size": "md",
+        "step": 1,
+        "unit": "px",
+        "value": 32
+      },
+      "composition": {
+        "specimen": {
+          "export": "Stepper",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "disabled",
+          "kind": "attribute",
+          "selector": "[aria-label='Increase']"
+        },
+        {
+          "attribute": "aria-valuenow",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.number-field-value']",
+          "value": "32"
+        }
+      ],
+      "id": "at-maximum",
+      "name": "The ceiling disables its stepper",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "disabled": false,
+        "label": "Font size",
+        "max": 32,
+        "min": 8,
+        "shape": "rounded",
+        "size": "md",
+        "step": 1,
+        "unit": "px",
+        "value": 8
+      },
+      "composition": {
+        "specimen": {
+          "export": "Stepper",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "disabled",
+          "kind": "attribute",
+          "selector": "[aria-label='Decrease']"
+        },
+        {
+          "attribute": "aria-valuenow",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.number-field-value']",
+          "value": "8"
+        }
+      ],
+      "id": "at-minimum",
+      "name": "The floor disables its stepper",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "disabled": false,
+        "label": "Font size",
+        "max": 32,
+        "min": 8,
+        "shape": "rounded",
+        "size": "md",
+        "step": 1,
+        "unit": "px",
+        "value": 14
+      },
+      "composition": {
+        "specimen": {
+          "export": "Stepper",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "aria-valuenow",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.number-field-value']",
+          "value": "32"
+        }
+      ],
+      "id": "typed-over-maximum",
+      "interactions": [
+        {
+          "kind": "focus",
+          "target": {
+            "selector": "[data-testid='forms.number-field-value']"
+          }
+        },
+        {
+          "kind": "type",
+          "target": {
+            "selector": "[data-testid='forms.number-field-value']"
+          },
+          "text": "999"
+        },
+        {
+          "kind": "blur",
+          "target": {
+            "selector": "[data-testid='forms.number-field-value']"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Typing past the ceiling commits the ceiling",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "disabled": false,
+        "label": "Font size",
+        "max": 32,
+        "min": 8,
+        "shape": "rounded",
+        "size": "md",
+        "step": 1,
+        "unit": "px",
+        "value": 14
+      },
+      "composition": {
+        "specimen": {
+          "export": "Stepper",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "aria-valuenow",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.number-field-value']",
+          "value": "14"
+        }
+      ],
+      "id": "typed-empty",
+      "interactions": [
+        {
+          "kind": "focus",
+          "target": {
+            "selector": "[data-testid='forms.number-field-value']"
+          }
+        },
+        {
+          "kind": "type",
+          "target": {
+            "selector": "[data-testid='forms.number-field-value']"
+          },
+          "text": "   "
+        },
+        {
+          "kind": "blur",
+          "target": {
+            "selector": "[data-testid='forms.number-field-value']"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "A blank field reverts, it does not resolve to zero",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "disabled": false,
+        "label": "Font size",
+        "max": 4,
+        "min": 0.1,
+        "shape": "rounded",
+        "size": "md",
+        "step": 0.1,
+        "unit": "x",
+        "value": 1
+      },
+      "composition": {
+        "specimen": {
+          "export": "Stepper",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "aria-valuenow",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.number-field-value']",
+          "value": "1.3"
+        }
+      ],
+      "id": "fractional-step",
+      "interactions": [
+        {
+          "kind": "key",
+          "target": {
+            "selector": "[data-testid='forms.number-field-value']"
+          },
+          "text": "ArrowUp"
+        },
+        {
+          "kind": "key",
+          "target": {
+            "selector": "[data-testid='forms.number-field-value']"
+          },
+          "text": "ArrowUp"
+        },
+        {
+          "kind": "key",
+          "target": {
+            "selector": "[data-testid='forms.number-field-value']"
+          },
+          "text": "ArrowUp"
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "A fractional step stays decimal-clean",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "disabled": true,
+        "label": "Font size",
+        "max": 32,
+        "min": 8,
+        "shape": "rounded",
+        "size": "md",
+        "step": 1,
+        "unit": "px",
+        "value": 14
+      },
+      "composition": {
+        "specimen": {
+          "export": "Stepper",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "disabled",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.number-field-value']"
+        },
+        {
+          "attribute": "disabled",
+          "kind": "attribute",
+          "selector": "[aria-label='Increase']"
+        },
+        {
+          "attribute": "disabled",
+          "kind": "attribute",
+          "selector": "[aria-label='Decrease']"
+        }
+      ],
+      "id": "disabled",
+      "name": "Disabled",
+      "role": "boundary",
+      "states": [
+        "disabled"
+      ]
+    },
+    {
+      "args": {
+        "disabled": false,
+        "label": "Font size",
+        "max": 32,
+        "min": 8,
+        "shape": "rounded",
+        "size": "md",
+        "step": 1,
+        "unit": "",
+        "value": 14
+      },
+      "composition": {
+        "specimen": {
+          "export": "Stepper",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Font size",
+          "role": "spinbutton"
+        },
+        {
+          "attribute": "aria-valuenow",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.number-field-value']",
+          "value": "14"
+        }
+      ],
+      "id": "empty",
+      "name": "No unit",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "disabled": false,
+        "label": "Maximum permitted font size for the component preview and the generated documentation pages",
+        "max": 32,
+        "min": 8,
+        "shape": "rounded",
+        "size": "md",
+        "step": 1,
+        "unit": "pixels-per-em-at-the-reference-viewport-width-of-the-design-system-baseline",
+        "value": 14
+      },
+      "composition": {
+        "specimen": {
+          "export": "Stepper",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "pixels-per-em-at-the-reference"
+        },
+        {
+          "attribute": "aria-valuenow",
+          "kind": "attribute",
+          "selector": "[data-testid='forms.number-field-value']",
+          "value": "14"
+        }
+      ],
+      "geometry": {
+        "width": "320px"
+      },
+      "id": "overflow",
+      "name": "Long unit and label",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "NumberField"
+}

@@ -9,6 +9,7 @@
 
 import type { Page } from 'rebrowser-playwright';
 import type { FrameWebSocket } from '../types';
+import type { FrameSource } from '../frame';
 
 /**
  * CDP-specific configuration options.
@@ -58,6 +59,8 @@ export const DEFAULT_CDP_CONFIG: CdpStreamingConfig = {
  * Configuration for starting a streaming strategy.
  */
 export interface StreamingStrategyConfig {
+  /** Returns the current source only while this stream still owns its lease/page. */
+  sourceForPage(page: Page): FrameSource | null;
   /** Session ID for logging and metrics */
   sessionId: string;
   /** Frame quality 1-100 */
@@ -68,6 +71,12 @@ export interface StreamingStrategyConfig {
   scale: 'css' | 'device';
   /** Whether to include performance timing headers */
   includePerfHeaders: boolean;
+  /** Observe viewport changes made outside the WebSocket stream manager. */
+  followViewport?: boolean;
+  /** Discard buffered frames after the caller's document changes. */
+  document?: () => { revision: number; url: string };
+  /** Let an observer with its own recovery path replace a failed capture. */
+  stopOnAckFailure?: boolean;
   /**
    * CDP-specific configuration (optional).
    * If not provided, DEFAULT_CDP_CONFIG is used.
@@ -81,7 +90,7 @@ export interface StreamingStrategyConfig {
  */
 export interface WebSocketProvider {
   /** Get current WebSocket (may be null if not connected) */
-  getWebSocket(): FrameWebSocket | null;
+  getWebSocket(): Pick<FrameWebSocket, 'readyState' | 'bufferedAmount' | 'send'> | null;
   /** Check if WebSocket is ready to send */
   isReady(): boolean;
 }
@@ -93,7 +102,7 @@ export interface FrameStatsReporter {
   /** Report a successfully sent frame */
   onFrameSent(stats: FrameStats): void;
   /** Report a skipped frame */
-  onFrameSkipped(reason: 'unchanged' | 'timeout' | 'ws_not_ready'): void;
+  onFrameSkipped(reason: 'unchanged' | 'timeout' | 'ws_not_ready' | 'ws_backpressure'): void;
 }
 
 /**
@@ -121,20 +130,13 @@ export interface StreamingHandle {
   /** Check if streaming is currently active */
   isActive(): boolean;
   /** Update quality setting (if supported) */
-  updateQuality?(quality: number): void;
-  /** Update target FPS (polling only) */
+  updateQuality?(quality: number): void | Promise<void>;
+  /** Update the effective delivery FPS limit */
   updateTargetFps?(fps: number): void;
-  /**
-   * Update viewport dimensions.
-   * For CDP screencast, this requires restarting the screencast.
-   * Returns a promise that resolves when the new viewport is active.
-   */
-  updateViewport?(width: number, height: number): Promise<void>;
-  /**
-   * Check if a viewport update is currently in progress.
-   * UI can use this to show a transition state.
-   */
-  isViewportUpdatePending?(): boolean;
+  /** Change outgoing performance framing before acknowledging the update. */
+  updatePerfMode?(enabled: boolean): void;
+  /** Refresh capture after the command owner applies this Page's viewport. */
+  updateViewport?(page: Page): Promise<void>;
 }
 
 /**

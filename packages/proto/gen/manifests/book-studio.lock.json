@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "scenario": "book-studio",
+  "input_digest": "sha256:9a404e9883ca0eeed98dbefecda23c16d2192e7b7d65d1c62af666f391055f68",
+  "input_files": [
+    "schemas/book-studio/v1/notes/attachments.proto",
+    "schemas/book-studio/v1/notes/notes.proto",
+    "schemas/book-studio/v1/shared/errors.proto",
+    "schemas/book-studio/v1/shared/health.proto",
+    "schemas/measures/v1/measures.proto",
+    "vendor/protovalidate/buf/validate/validate.proto"
+  ],
+  "toolchain": {
+    "buf": "1.37.0",
+    "buf_gen_yaml_digest": "sha256:0006e0ffb2ba47a8abd22f21bcd0646e9aaa7a47f8bc8cd028bc17c74a5b346d",
+    "generator_digest": "sha256:afb27ace72138a23b6637bfb46bc6aaee9958659539564a694557c22324607de",
+    "plugins": {
+      "protoc": "34.1",
+      "protoc-gen-connect-go": "v1.19.2",
+      "protoc-gen-es": "2.12.0",
+      "protoc-gen-go": "v1.36.11"
+    }
+  },
+  "outputs": {
+    "gen/go/book-studio/v1/notes/attachments.pb.go": "sha256:a9b393fb963830a16eb5e10905c026a63b72e2c6b4ae408df249c99ab44e0d46",
+    "gen/go/book-studio/v1/notes/notes.pb.go": "sha256:aa7d5ac639513686f6eddca60bbb42c0634071dee75a279c2ecf0a087b986388",
+    "gen/go/book-studio/v1/notes/notes_v1connect/notes.connect.go": "sha256:14fdc209ab169e36426fe1b8abc96c8cca3936521908ee47dc29f69184515c02",
+    "gen/go/book-studio/v1/shared/errors.pb.go": "sha256:8fbc3ef9a00e0d8be28078cd6741a2b4f8d4f9f19dce5e69ddc373ad657cc9aa",
+    "gen/go/book-studio/v1/shared/health.pb.go": "sha256:2043dc6ba1c1a4d3200423b5a74861c8ab2c1e88a5dd93934fc8bcd544e39732",
+    "gen/python/book_studio/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "gen/python/book_studio/v1/notes/attachments_pb2.py": "sha256:4571b51bcef24025919e051f68424adc6cc2e4e19424a9b56120a80a2b35f809",
+    "gen/python/book_studio/v1/notes/attachments_pb2.pyi": "sha256:5594188beec26dac8bb0ab7d1ece27e28d425bc57b7544c9e509610cbb5e37fa",
+    "gen/python/book_studio/v1/notes/notes_pb2.py": "sha256:d45f42a9870eb2f0af7668010ee67f03b8ced63ce8f00e99ee0be54cb446264f",
+    "gen/python/book_studio/v1/notes/notes_pb2.pyi": "sha256:359aac5d47799ae41e88608988e03caee63bd56ec270e6b9959e4bcd3b139386",
+    "gen/python/book_studio/v1/notes/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "gen/python/book_studio/v1/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "gen/python/book_studio/v1/shared/errors_pb2.py": "sha256:3013a67b7a2335f81cca0fa400e1848436b122da4536b8a688cd78793988dbcc",
+    "gen/python/book_studio/v1/shared/errors_pb2.pyi": "sha256:4fab4b85533131b72b50e57a69d84a6878a0c10aa64e5b6791a598b7b9716dd1",
+    "gen/python/book_studio/v1/shared/health_pb2.py": "sha256:0792f8faaac048c03f442647d06fc4a7cf2175ccfb475cb8616ab6e4a9a62cc6",
+    "gen/python/book_studio/v1/shared/health_pb2.pyi": "sha256:b9ec00d86e0bdde26187240212eb1746c8be4ebac7b5320be40d8097822a8a04",
+    "gen/python/book_studio/v1/shared/py.typed": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "gen/typescript/book-studio/v1/notes/attachments_pb.ts": "sha256:57ad198a720b101c2cd0e4e33980d800ae9d5f8ed99606c36a9c49ab5aa745de",
+    "gen/typescript/book-studio/v1/notes/notes_pb.ts": "sha256:3fcc0b1e5f95c4ca473303cdf26ac64ef772c73435fd62ce93f9403dc31a69f5",
+    "gen/typescript/book-studio/v1/shared/errors_pb.ts": "sha256:2a42d0d0539ef9deea5026b27ef440592fe5be2668ef6d95b88c7a5f837ab81a",
+    "gen/typescript/book-studio/v1/shared/health_pb.ts": "sha256:b9599dbb729bb1d8cae822d86c215ccbc657722cbe6b289661270ae6ba742f09",
+    "gen/typescript/package.json": "sha256:38b76848f796e16016e4352948043589cd110b50304aa2da0be9c104a1382331"
+  }
+}

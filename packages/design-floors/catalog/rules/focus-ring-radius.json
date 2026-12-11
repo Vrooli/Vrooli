@@ -1,0 +1,25 @@
+{
+  "id": "focus-ring-radius",
+  "order": 12,
+  "detector": "pageRuleCheck",
+  "severity": "info",
+  "threshold": { "maxViolations": 0, "radiusTolerancePx": 1 },
+  "fixTemplate": "Set the focus or selection ring radius to the host corner radius plus its gap.",
+  "pastFailure": "A separately drawn focus or selection ring used a corner radius unrelated to the control it outlined.",
+  "source": "L01.58",
+  "calibration": "focus-ring-radius.json",
+  "core": true,
+  "copy": {
+    "labelKey": "workbench.component.fitLabelFocusRingRadius",
+    "label": "Focus ring follows the corner",
+    "detailKey": "workbench.component.fitDetailFocusRingRadiusFail",
+    "detail": "A separate focus or selection ring radius equals its corner radius plus the gap.",
+    "report": { "probes": ["{\"violations\":1,\"sample\":\"8px host, 8px ring, 4px gap\"}"] },
+    "details": [
+      { "verdict": "fail", "key": "workbench.component.fitDetailFocusRingRadiusFail", "fallback": "A focus or selection ring corner does not follow its host corner." },
+      { "verdict": "pass", "key": "workbench.component.fitDetailFocusRingRadiusPass", "fallback": "Measured focus and selection rings follow their host corners." },
+      { "verdict": "unmeasured", "key": "workbench.component.fitDetailNoStage", "fallback": "Nothing was rendered to measure.", "reason": "no-stage" },
+      { "verdict": "unmeasured", "key": "workbench.component.fitDetailUnreported", "fallback": "The preview harness did not report this check." }
+    ]
+  }
+}

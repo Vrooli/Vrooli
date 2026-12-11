@@ -1,0 +1,376 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": [
+      {
+        "format": "plain-text",
+        "kind": "text",
+        "label": "Label",
+        "path": "label"
+      },
+      {
+        "format": "plain-text",
+        "kind": "text",
+        "label": "Description",
+        "path": "description"
+      },
+      {
+        "format": "plain-text",
+        "kind": "text",
+        "label": "Error",
+        "path": "error"
+      },
+      {
+        "kind": "enum",
+        "label": "Label placement",
+        "options": [
+          "start",
+          "end"
+        ],
+        "path": "labelPlacement"
+      },
+      {
+        "kind": "boolean",
+        "label": "Default checked",
+        "path": "defaultChecked"
+      },
+      {
+        "kind": "boolean",
+        "label": "Indeterminate",
+        "path": "indeterminate"
+      },
+      {
+        "kind": "boolean",
+        "label": "Disabled",
+        "path": "disabled"
+      },
+      {
+        "format": "plain-text",
+        "kind": "text",
+        "label": "Accessible name",
+        "path": "aria-label"
+      }
+    ]
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "retired": [
+    {
+      "id": "invalid",
+      "reason": "Renamed error: the checkbox's error prop is what renders it, and the story now sits under the state name.",
+      "replacedBy": "error"
+    }
+  ],
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "defaultChecked": false,
+        "description": "Use this only on a private device.",
+        "disabled": false,
+        "label": "Keep me signed in",
+        "labelPlacement": "start"
+      },
+      "description": "A labelled checkbox with a hint, at rest and unchecked.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Keep me signed in",
+          "role": "checkbox"
+        },
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-selection-row]",
+          "value": "unchecked"
+        },
+        {
+          "attribute": "data-label-placement",
+          "kind": "attribute",
+          "selector": "[data-rcl-selection-row]",
+          "value": "start"
+        },
+        {
+          "kind": "text",
+          "value": "Use this only on a private device."
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Unchecked",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "defaultChecked": true,
+        "description": "Use this only on a private device.",
+        "disabled": false,
+        "label": "Keep me signed in",
+        "labelPlacement": "start"
+      },
+      "description": "The tick mark is drawn when the box is checked.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Keep me signed in",
+          "role": "checkbox"
+        },
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-selection-row]",
+          "value": "checked"
+        }
+      ],
+      "id": "checked",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Checked",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "defaultChecked": false,
+        "description": "Use this only on a private device.",
+        "disabled": false,
+        "indeterminate": true,
+        "label": "Keep me signed in",
+        "labelPlacement": "start"
+      },
+      "description": "A parent choice with some children selected shows a dash instead of a tick.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Keep me signed in",
+          "role": "checkbox"
+        },
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-selection-row]",
+          "value": "mixed"
+        }
+      ],
+      "id": "indeterminate",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Indeterminate",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "defaultChecked": false,
+        "description": "Use this only on a private device.",
+        "disabled": false,
+        "label": "Keep me signed in",
+        "labelPlacement": "start"
+      },
+      "description": "Pressing the checkbox checks it.",
+      "expect": [
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-selection-row]",
+          "value": "checked"
+        }
+      ],
+      "id": "checking",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "name": "Keep me signed in",
+            "role": "checkbox"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Checking it",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "defaultChecked": false,
+        "description": "Use this only on a private device.",
+        "disabled": false,
+        "label": "Keep me signed in",
+        "labelPlacement": "end"
+      },
+      "axis": "labelPlacement",
+      "covers": {
+        "labelPlacement": [
+          "end"
+        ]
+      },
+      "description": "The indicator moves after the copy, as in a settings row.",
+      "expect": [
+        {
+          "attribute": "data-label-placement",
+          "kind": "attribute",
+          "selector": "[data-rcl-selection-row]",
+          "value": "end"
+        }
+      ],
+      "id": "label-placement-end",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Box on the trailing edge",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "aria-label": "Select row",
+        "defaultChecked": false,
+        "disabled": false
+      },
+      "description": "A table cell or toolbar owns the labelling, so the box renders none and takes its name from aria-label.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Select row",
+          "role": "checkbox"
+        },
+        {
+          "attribute": "data-bare",
+          "kind": "attribute",
+          "selector": "[data-rcl-selection-row]",
+          "value": "true"
+        }
+      ],
+      "id": "bare",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Bare checkbox",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "defaultChecked": false,
+        "description": "Receive important account notices.",
+        "disabled": false,
+        "error": "Choose at least one alert channel.",
+        "label": "Billing alerts",
+        "labelPlacement": "start"
+      },
+      "description": "An error message turns the box red and is announced with the control.",
+      "expect": [
+        {
+          "attribute": "data-invalid",
+          "kind": "attribute",
+          "selector": "[data-rcl-selection-row]",
+          "value": "true"
+        },
+        {
+          "kind": "role",
+          "role": "alert"
+        },
+        {
+          "kind": "text",
+          "value": "Choose at least one alert channel."
+        }
+      ],
+      "id": "error",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Invalid",
+      "role": "boundary",
+      "states": [
+        "error"
+      ]
+    },
+    {
+      "args": {
+        "defaultChecked": true,
+        "description": "Use this only on a private device.",
+        "disabled": true,
+        "label": "Keep me signed in",
+        "labelPlacement": "start"
+      },
+      "description": "A disabled checkbox keeps its label and cannot be changed.",
+      "expect": [
+        {
+          "attribute": "data-disabled",
+          "kind": "attribute",
+          "selector": "[data-rcl-selection-row]",
+          "value": "true"
+        },
+        {
+          "attribute": "disabled",
+          "kind": "attribute",
+          "selector": "[data-rcl-selection-input]",
+          "value": ""
+        }
+      ],
+      "id": "disabled",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Disabled",
+      "role": "boundary",
+      "states": [
+        "disabled"
+      ]
+    },
+    {
+      "args": {
+        "defaultChecked": false,
+        "description": "Applies to the whole account, including projects other members create later, until you turn it off again from the notification preferences page.",
+        "disabled": false,
+        "label": "Send me a weekly digest of every comment, mention and review request across all of the projects I belong to, delivered to https://example.com/accounts/preferences/notifications/digest",
+        "labelPlacement": "start"
+      },
+      "description": "A long label and hint, ending in an unbroken URL, wrap inside the control instead of spilling.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "checkbox"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-selection-row]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long label and hint",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "Checkbox"
+}

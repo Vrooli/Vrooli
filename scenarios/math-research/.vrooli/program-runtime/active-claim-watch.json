@@ -1,0 +1,60 @@
+{
+  "$schema": "../../../program-runtime/schemas/program-contract.schema.json",
+  "name": "math-research.active-claim-watch",
+  "version": "1",
+  "purpose": "Refresh public priority evidence for one reviewed claim and compare the observed source revisions, candidate work, retractions and venue status against a bounded dated receipt.",
+  "helpers": {"program": "2"},
+  "rung": "S3",
+  "owner_skill": "math-research-proof-research",
+  "inputs": {
+    "claim_id": {"type": "string", "required": true, "description": "Exact immutable Math Research reviewed claim ID."},
+    "public_queries": {"type": "array", "required": true, "description": "One to four public citations, theorem names or distinctive search phrases. Identical normalized queries define a watch scope."},
+    "arxiv_category": {"type": "string", "default": "", "description": "Optional exact public arXiv category for this claim, such as math.CO. Changing it creates a new watch scope."},
+    "previous_receipt": {"type": "object", "default": {}, "description": "Prior owner-retained receipt from the same watch scope. An empty object establishes a baseline."},
+    "previous_program_id": {"type": "string", "default": "", "description": "Optional Runtime execution locator associated with the supplied prior receipt. The caller supplies this provenance."}
+  },
+  "assumptions": [
+    "The caller authorizes the exact reviewed claim read and supplies queries derived from public research sources.",
+    "The supplied prior receipt is a caller-authorized comparison basis; its digest checks integrity and does not grant cross-run access."
+  ],
+  "invariants": [
+    "Only the catalog, Palomar, GitHub, arXiv, OpenAlex and distinct Delphi records can originate material watch changes.",
+    "When the selected claim pins an arXiv paper, the accepted exact lookup must share that paper identity. Its current revision is compared with the pinned version and dated prior observation.",
+    "Global feed revisions, search ordering, and timestamps cannot generate a material change.",
+    "A missing, paginated or failed result cannot remove a known candidate or imply retraction.",
+    "Unknown metadata never erases an older explicit observation.",
+    "A material observed change can coexist with incomplete coverage; provider results are leads for exact claim review."
+  ],
+  "bindings": [
+    {"id": "math-research/claim/get", "effect": "read", "optional": true},
+    {"id": "math-research/catalog/get", "effect": "read", "optional": true},
+    {"id": "math-research/catalog/preview", "effect": "read", "optional": true, "note": "Read current catalog statement, selected definitions and publisher status with priority searches disabled."},
+    {"id": "math-research/catalog/search-priority", "effect": "read", "optional": true},
+    {"id": "web-search/search/search", "effect": "read", "optional": true},
+    {"id": "web-search/scholarly/papers", "effect": "read", "optional": true},
+    {"id": "web-search/scholarly/paper", "effect": "read", "optional": true, "note": "Check the latest version and explicit withdrawal metadata for the exact pinned arXiv paper."}
+  ],
+  "verbs": ["lib"],
+  "outputs": {
+    "status": {"enum": ["ok", "partial", "unavailable", "refused", "failed"]},
+    "phase": {"enum": ["validate", "collect", "report"]},
+    "signals": {
+      "receipt": "Dated claim-scoped comparison artifact with a stable watch ID, content-addressed receipt ID, previous receipt and execution locators, coverage, bounded material changes, and the retained comparison state."
+    },
+    "errors": {"classes": ["invalid_input", "invalid_response", "collection_unavailable", "incomplete_coverage", "no_grant", "not_run_eligible", "scenario_unreachable", "deadline_exceeded", "binding_error", "kernel_runtime", "remote_error", "no_governed_binding"]},
+    "evidence": "Collected packet digest and invoked discovery contract artifact."
+  },
+  "budget": {"wall_ms": 120000, "inference_calls": 0, "delegated_runs": 0, "materialize_limit": 24, "output_bytes": 65536},
+  "fixtures": [
+    {
+      "id": "missing-public-query",
+      "inputs": {"claim_id": "fixture", "public_queries": []},
+      "expect": {"status": ["failed"]}
+    },
+    {
+      "id": "reject-another-watch",
+      "inputs": {"claim_id": "fixture", "public_queries": ["public theorem"], "previous_receipt": {"claim_id": "different"}},
+      "expect": {"status": ["failed"]}
+    }
+  ]
+}

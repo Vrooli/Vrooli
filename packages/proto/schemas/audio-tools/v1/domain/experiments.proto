@@ -1,0 +1,13 @@
+syntax = "proto3";
+
+package audio_tools.v1.domain;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/audio-tools/v1/domain;domain_v1";
+
+// Experiment is a persisted, reproducible evaluation lifecycle record.
+message Experiment {
+  string id = 1;
+  string name = 2;
+  string status = 3;
+  string created_at = 4;
+}

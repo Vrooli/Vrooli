@@ -1,0 +1,23 @@
+{
+  "catalogId": "ai.prompt-composer",
+  "deprecatedVersions": [],
+  "description": "The message composer with auto-resizing entry, attachments, slash commands, mentions, model and tool context, submit, stop, retry, draft persistence, and keyboard behavior that never traps the user.",
+  "designStyles": [
+    {
+      "affinity": "native",
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
+    }
+  ],
+  "displayName": "PromptComposer",
+  "draft": "1.0.7-draft.1",
+  "evictedVersions": [
+    "0.1.0",
+    "1.0.3",
+    "1.0.5",
+    "1.0.2"
+  ],
+  "latest": "1.0.6",
+  "libraryId": "react-component-library:PromptComposer",
+  "tags": []
+}

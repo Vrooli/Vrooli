@@ -1,12 +1,24 @@
 // Orchestration settings tab - configure run lifecycle, safety, health detection, and termination
 
 import * as React from "react";
-import { useCallback, useEffect, useState } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../ui/card";
-import { Input } from "../../ui/input";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { Label } from "../../ui/label";
 import { Checkbox } from "../../ui/checkbox";
 import type { OrchestrationSettings } from "../../../hooks/useOrchestrationSettings";
+import { queryClient } from "../../../providers/QueryProvider";
+import { apiRequest } from "../../../hooks/useApiTransport";
+
+const temporaryBypassOperations = [
+  { operation: "run.create", field: "runCreation", label: "Create runs and tasks" },
+  { operation: "agent.manage", field: "runManagement", label: "Manage runs and tasks" },
+  { operation: "run.delete", field: "runDeletion", label: "Delete runs" },
+  { operation: "agent.investigate", field: "investigation", label: "Investigate runs" },
+  { operation: "effort.delivery", field: "effortDelivery", label: "Manage delivery" },
+  { operation: "effort.reconcile", field: "effortMetadata", label: "Change effort metadata" },
+] as const;
 
 export interface OrchestrationTabHandle {
   hasChanges: boolean;
@@ -34,11 +46,28 @@ export const OrchestrationTab = React.forwardRef<OrchestrationTabHandle, Orchest
     const [saving, setSaving] = useState(false);
     const [localError, setLocalError] = useState<string | null>(null);
     const [validationErrors, setValidationErrors] = useState<string[]>([]);
+    const [temporaryOperation, setTemporaryOperation] = useState("run.create");
+    const [temporaryDurationMinutes, setTemporaryDurationMinutes] = useState("60");
+    const [temporaryBusy, setTemporaryBusy] = useState(false);
+    const temporaryBypassSettingsUpdate = useRef<OrchestrationSettings | null>(null);
 
     // Sync draft from settings when they load
     useEffect(() => {
       if (settings) {
-        setDraft(cloneSettings(settings));
+        const pendingBypassUpdate = temporaryBypassSettingsUpdate.current;
+        if (pendingBypassUpdate && JSON.stringify(settings) === JSON.stringify(pendingBypassUpdate)) {
+          temporaryBypassSettingsUpdate.current = null;
+          setDraft((current) => {
+            if (!current) return cloneSettings(settings);
+            const next = cloneSettings(current);
+            next.operationApprovals.temporaryBypassUntil = settings.operationApprovals.temporaryBypassUntil
+              ? { ...settings.operationApprovals.temporaryBypassUntil }
+              : undefined;
+            return next;
+          });
+        } else {
+          setDraft(cloneSettings(settings));
+        }
       }
     }, [settings]);
 
@@ -136,6 +165,32 @@ export const OrchestrationTab = React.forwardRef<OrchestrationTabHandle, Orchest
       },
       [],
     );
+
+    const setTemporaryBypass = useCallback(async (durationMinutes: number) => {
+      if (!draft || temporaryBusy) return;
+      setTemporaryBusy(true);
+      setLocalError(null);
+      try {
+        const updated = await apiRequest<OrchestrationSettings>("/orchestration-settings/temporary-operation-bypass", {
+          method: "POST",
+          body: JSON.stringify({ operation: temporaryOperation, durationMinutes }),
+        });
+        temporaryBypassSettingsUpdate.current = updated;
+        setDraft((current) => {
+          if (!current) return cloneSettings(updated);
+          const next = cloneSettings(current);
+          next.operationApprovals.temporaryBypassUntil = updated.operationApprovals.temporaryBypassUntil
+            ? { ...updated.operationApprovals.temporaryBypassUntil }
+            : undefined;
+          return next;
+        });
+        queryClient.setQueryData(["orchestration-settings"], updated);
+      } catch (err) {
+        setLocalError((err as Error).message);
+      } finally {
+        setTemporaryBusy(false);
+      }
+    }, [draft, temporaryBusy, temporaryOperation]);
 
     if (loading && !settings) {
       return (
@@ -235,6 +290,29 @@ export const OrchestrationTab = React.forwardRef<OrchestrationTabHandle, Orchest
                   increase cost and time.
                 </p>
               </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="maxChildDepth">Max Child Depth</Label>
+                <div className="flex items-center gap-2">
+                  <Input
+                    id="maxChildDepth"
+                    type="number"
+                    min={0}
+                    max={10}
+                    step={1}
+                    value={draft.runExecution.maxChildDepth}
+                    onChange={(e) =>
+                      updateDraft("runExecution", "maxChildDepth", Number(e.target.value))
+                    }
+                    className="h-8"
+                  />
+                  <span className="text-xs text-muted-foreground shrink-0">levels</span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Deepest nesting of child runs (a root run is 0). Deeper children are refused, and
+                  agents fall back to native sub-agents. 0 disables Agent Manager child runs.
+                </p>
+              </div>
             </div>
           </CardContent>
         </Card>
@@ -265,18 +343,19 @@ export const OrchestrationTab = React.forwardRef<OrchestrationTabHandle, Orchest
                 </div>
               </label>
 
-              <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-accent/50">
+              <label className="flex items-start gap-3 rounded-lg border border-border p-3">
                 <Checkbox
                   checked={draft.safetyIsolation.requireApproval}
+                  disabled
                   onCheckedChange={(checked) =>
                     updateDraft("safetyIsolation", "requireApproval", checked === true)
                   }
                 />
                 <div>
-                  <div className="text-sm font-medium">Require Approval</div>
+                  <div className="text-sm font-medium">Sandbox change review</div>
                   <p className="text-xs text-muted-foreground">
-                    Require human review before applying changes. Disabling enables fully autonomous
-                    operation.
+                    This saved setting is not currently applied to runs. Sandbox review is governed
+                    by each run's configuration. This does not control permission to start or manage runs.
                   </p>
                 </div>
               </label>
@@ -304,6 +383,86 @@ export const OrchestrationTab = React.forwardRef<OrchestrationTabHandle, Orchest
                   and APIs but increases exfiltration risk.
                 </p>
               </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium">Operation permissions</CardTitle>
+            <CardDescription className="text-xs">
+              Require an additional operator grant for these agent operations. Identity,
+              run scope, existing direct-lineage permissions, and human-only review decisions still apply.
+              {!draft.operationApprovals && " These controls require an updated Agent Manager server."}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3 sm:grid-cols-2">
+            {([
+              ["runCreation", "Create runs and tasks"],
+              ["runManagement", "Manage runs and tasks"],
+              ["runDeletion", "Delete runs"],
+              ["investigation", "Investigate runs"],
+              ["effortDelivery", "Manage delivery"],
+              ["effortMetadata", "Change effort metadata"],
+            ] as const).map(([field, label]) => (
+              <label key={field} className="flex items-center gap-3 rounded-lg border border-border p-3">
+                <Checkbox
+                  checked={draft.operationApprovals?.[field] ?? false}
+                  disabled={!draft.operationApprovals}
+                  onCheckedChange={(checked) => updateDraft("operationApprovals", field, checked === true)}
+                />
+                <span className="text-sm">{label}</span>
+              </label>
+            ))}
+            <div className="rounded-lg border border-border p-3 sm:col-span-2">
+              <p className="font-medium">Temporarily suspend an additional approval</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Applies only to verified agent requests for the selected operation. Identity, scope, ownership, budgets, and human review still apply. It does not change runner prompts, sandbox, or browser permissions. The override expires automatically within 24 hours.
+              </p>
+              <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_10rem_auto] sm:items-end">
+                <label className="space-y-1">
+                  <span className="text-xs font-medium">Operation</span>
+                  <select
+                    aria-label="Temporary approval operation"
+                    value={temporaryOperation}
+                    onChange={(event) => setTemporaryOperation(event.target.value)}
+                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                    disabled={temporaryBusy}
+                  >
+                    {temporaryBypassOperations.map((item) => <option key={item.operation} value={item.operation}>{item.label}</option>)}
+                  </select>
+                </label>
+                <label className="space-y-1">
+                  <span className="text-xs font-medium">Duration (minutes)</span>
+                  <Input
+                    aria-label="Temporary approval duration in minutes"
+                    type="number"
+                    min={1}
+                    max={1440}
+                    step={1}
+                    value={temporaryDurationMinutes}
+                    onChange={(event) => setTemporaryDurationMinutes(event.target.value)}
+                    disabled={temporaryBusy}
+                  />
+                </label>
+                <Button
+                  type="button"
+                  disabled={temporaryBusy || !draft.operationApprovals?.[temporaryBypassOperations.find((item) => item.operation === temporaryOperation)!.field] || !Number.isInteger(Number(temporaryDurationMinutes)) || Number(temporaryDurationMinutes) < 1 || Number(temporaryDurationMinutes) > 1440}
+                  onClick={() => void setTemporaryBypass(Number(temporaryDurationMinutes))}
+                >
+                  {temporaryBusy ? "Saving…" : "Suspend approval"}
+                </Button>
+              </div>
+              {(() => {
+                const expiry = draft.operationApprovals?.temporaryBypassUntil?.[temporaryOperation];
+                if (!expiry || new Date(expiry).getTime() <= Date.now()) {
+                  return <p className="mt-2 text-xs text-muted-foreground">No active temporary override for this operation.</p>;
+                }
+                return <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span role="status">Approval suspended until {new Date(expiry).toLocaleString()}.</span>
+                  <Button type="button" variant="secondary" size="sm" disabled={temporaryBusy} onClick={() => void setTemporaryBypass(0)}>Restore approval now</Button>
+                </div>;
+              })()}
             </div>
           </CardContent>
         </Card>

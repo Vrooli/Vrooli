@@ -1,9 +1,9 @@
 // DOC: docs/concepts/ARCHITECTURE.md#ui-surface
 import { type ReactNode, useEffect, useState } from "react";
-import { Activity, Database, FolderTree, GitGraph, Menu, Search, X } from "lucide-react";
+import { Activity, Database, FolderTree, GitGraph, ListChecks, Menu, Search, X } from "lucide-react";
 import { selectors } from "../../consts/selectors";
 import { routeToHash, type Route } from "../controllers/routeController";
-import { useIsMobile } from "../hooks/useViewportSize";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 
 const NAV_ITEMS: Array<{ route: Route; label: string; icon: ReactNode; testId: string }> = [
   {
@@ -36,6 +36,12 @@ const NAV_ITEMS: Array<{ route: Route; label: string; icon: ReactNode; testId: s
     label: "Metrics",
     icon: <Database className="h-4 w-4" />,
     testId: selectors.nav.metrics,
+  },
+  {
+    route: "maintenance",
+    label: "Maintenance",
+    icon: <ListChecks className="h-4 w-4" />,
+    testId: "ko-nav-maintenance",
   },
 ];
 
@@ -81,7 +87,7 @@ function TabLink({ route, activeRoute, label, icon, testId }: TabLinkProps) {
 }
 
 export function AppHeader({ route, pageTitle, statusPulse, statusLabel }: AppHeaderProps) {
-  const isMobile = useIsMobile();
+  const isMobile = useMediaQuery("(max-width: 639px)");
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   useEffect(() => {

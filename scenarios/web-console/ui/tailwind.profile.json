@@ -1,0 +1,55 @@
+{
+  "theme": {
+    "extend": {
+      "colors": {
+        "wc": {
+          "surface-base": "rgb(var(--wc-surface-base) / <alpha-value>)",
+          "surface-raised": "rgb(var(--wc-surface-raised) / <alpha-value>)",
+          "surface-header": "rgb(var(--wc-surface-header) / <alpha-value>)",
+          "surface-input": "rgb(var(--wc-surface-input) / <alpha-value>)",
+          "text-primary": "rgb(var(--wc-text-primary) / <alpha-value>)",
+          "text-secondary": "rgb(var(--wc-text-secondary) / <alpha-value>)",
+          "text-muted": "rgb(var(--wc-text-muted) / <alpha-value>)",
+          "text-faint": "rgb(var(--wc-text-faint) / <alpha-value>)",
+          "accent": "rgb(var(--wc-accent) / <alpha-value>)",
+          "accent-fg": "rgb(var(--wc-accent-fg) / <alpha-value>)",
+          "error-text": "rgb(var(--wc-error-text) / <alpha-value>)",
+          "error-detail": "rgb(var(--wc-error-detail) / <alpha-value>)",
+          "success": "rgb(var(--wc-success) / <alpha-value>)",
+          "warning": "rgb(var(--wc-warning) / <alpha-value>)"
+        }
+      },
+      "borderColor": {
+        "wc-default": "rgb(var(--wc-border-default))",
+        "wc-hover": "rgb(var(--wc-border-hover))",
+        "wc-accent": "rgb(var(--wc-accent-border))",
+        "wc-error": "rgb(var(--wc-error-border))"
+      },
+      "height": {
+        "wc-app": "var(--wc-app-height, 100dvh)"
+      },
+      "backgroundColor": {
+        "wc-backdrop": "rgb(var(--wc-backdrop))",
+        "wc-backdrop-heavy": "rgb(var(--wc-backdrop-heavy))",
+        "wc-error-surface": "rgb(var(--wc-error-surface))",
+        "wc-accent-active": "rgb(var(--wc-accent-active))"
+      },
+      "zIndex": {
+        "wc-chrome": "var(--layer-sticky)",
+        "wc-chrome-raised": "var(--layer-dropdown)",
+        "wc-popover-backdrop": "var(--layer-overlay)",
+        "wc-popover": "var(--layer-overlay)",
+        "wc-drawer": "var(--layer-modal)",
+        "wc-menu-backdrop": "var(--layer-overlay)",
+        "wc-menu": "var(--layer-menu)",
+        "wc-confirm": "var(--layer-alert)",
+        "wc-toolbar": "var(--layer-dropdown)",
+        "wc-tooltip": "var(--layer-tooltip)"
+      }
+    }
+  },
+  "contentAfterLibrary": [
+    "./node_modules/@vrooli/file-viewer/dist/**/*.js"
+  ],
+  "includeLibraryDist": true
+}

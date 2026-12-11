@@ -1,0 +1,49 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage[margin=1.15in]{geometry}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+
+\title{An arithmetic--geometric mean inequality}
+\author{Math Research}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We prove the arithmetic--geometric mean inequality for two nonnegative real
+numbers by expressing the difference between the two means as a square. This
+also identifies the equality case.
+\end{abstract}
+
+\section{The inequality}
+
+For two nonnegative real numbers, the geometric mean is the square root of
+their product. Theorem~\ref{thm:mean} compares this mean with their ordinary
+average.
+
+\begin{theorem}\label{thm:mean}
+If $x,y\geq 0$, then
+\[
+  \sqrt{xy} \leq \frac{x+y}{2},
+\]
+with equality if and only if $x=y$.
+\end{theorem}
+
+\begin{proof}
+Since $x$ and $y$ are nonnegative, $\sqrt{xy}=\sqrt{x}\sqrt{y}$. It follows that
+\[
+  \frac{x+y}{2}-\sqrt{xy}
+    = \frac{(\sqrt{x}-\sqrt{y})^2}{2} \geq 0.
+\]
+The difference vanishes exactly when $\sqrt{x}=\sqrt{y}$, which is equivalent
+to $x=y$.
+\end{proof}
+
+\end{document}

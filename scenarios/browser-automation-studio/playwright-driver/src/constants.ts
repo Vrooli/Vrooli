@@ -77,25 +77,6 @@ export const SCROLL_STEP_MIN_DELAY_MS = 10;
 export const SCROLL_STEP_MAX_DELAY_MS = 30;
 
 /**
- * Base duration for smooth scroll animation (ms).
- * Final duration = base + (distance / SCROLL_DURATION_DISTANCE_FACTOR).
- */
-export const SMOOTH_SCROLL_BASE_DURATION_MS = 300;
-
-/**
- * Distance factor for smooth scroll duration calculation.
- * Duration increases by 1ms per this many pixels of distance.
- * Trade-off: Lower = faster long scrolls, higher = more time for content to load.
- */
-export const SMOOTH_SCROLL_DISTANCE_FACTOR = 10;
-
-/**
- * Maximum smooth scroll duration cap (ms).
- * Prevents extremely long scroll animations on very tall pages.
- */
-export const SMOOTH_SCROLL_MAX_DURATION_MS = 1000;
-
-/**
  * Default number of points in a natural mouse movement path.
  * Trade-off: Higher = smoother curves, more realistic; lower = faster.
  */
@@ -140,6 +121,9 @@ export const LOOP_DETECTION_HISTORY_SIZE = 10;
  * Trade-off: Lower = fresher frames, higher = less CPU usage.
  */
 export const RECORDING_FRAME_CACHE_TTL_MS = 150;
+// Aquila starts an active read every 100 ms. Keep a small coalescing window
+// for duplicate viewers without reusing the image from the prior read.
+export const MANAGED_TARGET_FRAME_CACHE_TTL_MS = 60;
 
 /**
  * Timeout for page event handlers in recording lifecycle (ms).

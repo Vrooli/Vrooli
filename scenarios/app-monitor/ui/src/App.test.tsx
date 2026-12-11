@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, waitFor } from '@testing-library/react';
 import App from './App';
 
+// provider-free-exception: App owns the production BrowserRouter; wrapping it
+// in the shared MemoryRouter would create an invalid nested router.
+
 const loadAppsMock = vi.fn(async () => undefined);
 const updateAppMock = vi.fn();
 const loadResourcesMock = vi.fn(async () => undefined);
@@ -88,5 +91,20 @@ describe('App routing', () => {
     expect(params.get('workspaceMode')).toBe('replace-focused');
     expect(params.get('paneLogs')).toBe('1');
     expect(params.get('source')).toBe('legacy');
+  });
+
+  it('routes logs without an app id to the apps tab overlay and preserves query state', async () => {
+    window.history.replaceState({}, '', '/logs?source=legacy&filter=running');
+    render(<App />);
+
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/apps/workspace');
+    });
+
+    const params = new URLSearchParams(window.location.search);
+    expect(params.get('overlay')).toBe('tabs');
+    expect(params.get('segment')).toBe('apps');
+    expect(params.get('source')).toBe('legacy');
+    expect(params.get('filter')).toBe('running');
   });
 });

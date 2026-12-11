@@ -1,0 +1,6 @@
+{
+  "components/AlertDialog/versions/2.0.14": {
+    "reason": "The German confirmation label exceeds the composed OverlayActionBar 1.0.5 label limit; its usage-contract advisory is expected for this active story.",
+    "stories": ["long-actions"]
+  }
+}

@@ -1,0 +1,147 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "budget": 100,
+        "label": "Mount",
+        "unit": "ms",
+        "value": 42
+      },
+      "description": "A measured cost under its budget reads as healthy.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Mount cost",
+          "role": "meter"
+        },
+        {
+          "kind": "text",
+          "value": "42ms"
+        },
+        {
+          "kind": "text",
+          "value": "42ms / 100ms budget"
+        },
+        {
+          "attribute": "data-status",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.budget-bar']",
+          "value": "within-budget"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Within budget",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "budget": 100,
+        "label": "Mount",
+        "unit": "ms",
+        "value": 130
+      },
+      "description": "A cost beyond its budget is flagged as over budget.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Mount cost",
+          "role": "meter"
+        },
+        {
+          "kind": "text",
+          "value": "130ms / 100ms budget"
+        },
+        {
+          "attribute": "data-status",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.budget-bar']",
+          "value": "over-budget"
+        },
+        {
+          "attribute": "data-tone",
+          "kind": "attribute",
+          "selector": "[data-testid='data-display.budget-bar']",
+          "value": "danger"
+        }
+      ],
+      "id": "over-budget",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Over budget",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "budget": 100,
+        "label": "",
+        "unit": "ms",
+        "value": 42
+      },
+      "description": "A blank label falls back to the localized default name.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Mount cost",
+          "role": "meter"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Blank label",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "budget": 5000,
+        "label": "Time to first meaningful paint after the workspace shell mounts on a cold cache https://example.test/records/0123456789abcdef0123456789abcdef0123456789abcdef",
+        "unit": " milliseconds measured at p95 across every region",
+        "value": 4200
+      },
+      "description": "A long label and unit wrap inside the bar instead of spilling out.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "meter"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='data-display.budget-bar']"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long label and unit",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "BudgetBar"
+}

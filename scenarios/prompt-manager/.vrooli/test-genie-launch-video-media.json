@@ -1,0 +1,72 @@
+{
+  "$schema": "https://vrooli.dev/schemas/test-genie-phase-descriptor.schema.json",
+  "schemaVersion": "1.0.0",
+  "scenario": "prompt-manager",
+  "phase": "launch-video-media",
+  "displayName": "Launch Video Media Gates",
+  "description": "Consumes catalog-published LV3 production-gate evidence and verifies the synthetic planted-defect matrix plus exact score-A baseline.",
+  "source": "validation-provider",
+  "orderHint": 19,
+  "timeout": "10m",
+  "findingSource": "skills",
+  "phaseClass": "quality",
+  "runtimeClass": "execution",
+  "dimensions": ["tests"],
+  "evidenceKinds": ["launch-video.production-gate-report"],
+  "validation": {
+    "contract": "scenario-validation/v1",
+    "endpointVariant": "lv3-media",
+    "includeExecution": true,
+    "deliveryMode": "inline"
+  },
+  "evidenceProducers": {
+    "launch-video-production-gate-corpus": {
+      "argv": [
+        "python3",
+        "store/skills/packs/core/launch-video/scripts/test_production_gate_corpus.py",
+        "--run-root",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/steward-engine-o5-20261124",
+        "--compact-evidence",
+        "--score-a-root",
+        "/home/matthalloran8/.vrooli/research/topics/launch-video/runs/20261029-ending-concepts/score-a",
+        "--output-dir",
+        "{output_dir}"
+      ],
+      "workingDirectory": ".",
+      "timeout": "20m",
+      "maximumOutputBytes": 16777216
+    }
+  },
+  "targets": {"kinds": ["scenario"], "selection": "enumerate"},
+  "applicability": {"default": "applies"},
+  "policy": {
+    "selection": "explicit_only",
+    "providerReadiness": "required_when_applicable",
+    "providerLifecycle": "check_only",
+    "freshness": "require_live_contract",
+    "resultGating": "gating",
+    "unavailable": "fail"
+  },
+  "runnability": {"needsAPI": true, "mutatesLifecycle": false},
+  "concurrency": {"mode": "provider-serial"},
+  "docs": {"path": "scenarios/prompt-manager/docs/test-genie-launch-video-media.md"},
+  "maturity": {
+    "version": "1.0.0",
+    "levels": [
+      {"id": "L0", "name": "Retained media evidence unavailable", "description": "A producer catalog and report cannot be verified.", "status_label": "Unavailable", "next_unlock": "A catalog-published production-gate report."},
+      {"id": "L1", "name": "Media matrix inspectable", "description": "Retained report and expected findings can be read.", "status_label": "Foundation", "next_unlock": "All exact planted-defect expectations and score-A statuses match."},
+      {"id": "L2", "name": "Media gate matrix verified", "description": "Every retained synthetic case matches its planted expectation and the exact score-A status inventory is unchanged.", "status_label": "Complete", "capability_summary": "The retained LV3 media gate matrix is internally consistent."}
+    ],
+    "capabilities": [
+      {"id": "production_gate_matrix", "label": "Production Gate Matrix", "description": "Verifies the retained composed-media and decoded-audio planted-defect outcomes.", "levels": [
+        {"id": "L0", "name": "Unavailable", "description": "Retained producer evidence is unavailable.", "next_unlock": "Readable retained artifacts."},
+        {"id": "L1", "name": "Inspectable", "description": "Retained matrix evidence can be inspected.", "next_unlock": "Expected planted findings match."},
+        {"id": "L2", "name": "Verified", "description": "All expected planted findings match.", "capability_summary": "Every matrix case matches its expected outcome."}
+      ]}
+    ],
+    "findings": {
+      "launch-video-media.matrix_mismatch": {"capability_id": "production_gate_matrix", "local_level_impact": "L1", "global_impact": "advisory", "dimension": "tests", "severity_default": "SEVERITY_ERROR", "clean_requirement": "required", "recommended_skill_ids": []}
+    },
+    "fallback": {"capability_id": "production_gate_matrix", "local_level_impact": "L0", "global_impact": "advisory", "dimension": "tests", "severity_default": "SEVERITY_WARNING", "clean_requirement": "required"}
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "id": "words",
+  "order": 6,
+  "detector": "wordsCheck",
+  "severity": "error",
+  "threshold": {
+    "maximumSplitWords": 0
+  },
+  "fixTemplate": "Keep long words readable at narrow widths.",
+  "pastFailure": "word split across a constrained row",
+  "source": "fixture://words",
+  "calibration": "words.json",
+  "appliesTo": "every-reading",
+  "core": true,
+  "copy": {
+    "labelKey": "workbench.component.fitLabelWords",
+    "label": "Words stay whole",
+    "detailKey": "workbench.component.fitDetailWordsFail",
+    "detail": "{{count}} word(s) split across lines: “{{sample}}”",
+    "report": {
+      "template": "{{split}} word(s) split across lines, e.g. {{sample:q}}",
+      "probes": [
+        "{\"words\":4,\"split\":1,\"sample\":\"Esc\"}"
+      ]
+    },
+    "details": [
+      {
+        "verdict": "na",
+        "key": "workbench.component.fitDetailWordsNone",
+        "fallback": "No readable text."
+      },
+      {
+        "verdict": "pass",
+        "key": "workbench.component.fitDetailWordsPass",
+        "fallback": "No word is split across lines."
+      },
+      {
+        "verdict": "fail",
+        "key": "workbench.component.fitDetailWordsFail",
+        "fallback": "{{count}} word(s) split across lines: “{{sample}}”",
+        "values": {
+          "count": {
+            "field": "split"
+          },
+          "sample": {
+            "field": "sample"
+          }
+        }
+      },
+      {
+        "verdict": "unmeasured",
+        "key": "workbench.component.fitDetailNoStage",
+        "fallback": "Nothing was rendered to measure.",
+        "reason": "no-stage"
+      },
+      {
+        "verdict": "unmeasured",
+        "key": "workbench.component.fitDetailUnreported",
+        "fallback": "The preview harness did not report this check."
+      }
+    ]
+  },
+  "display": "optional"
+}

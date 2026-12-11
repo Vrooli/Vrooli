@@ -1,0 +1,26 @@
+{
+    "logs": [
+        {
+            "outputFile": "com.vrooli.devicecontrol.capture.app-mergeDebugResources-2:/values/values.xml",
+            "map": [
+                {
+                    "source": "/home/matthalloran8/Vrooli/scenarios/device-control/android-capture/app/src/main/res/values/strings.xml",
+                    "from": {
+                        "startLines": "1",
+                        "startColumns": "4",
+                        "startOffsets": "16",
+                        "endColumns": "192",
+                        "endOffsets": "204"
+                    },
+                    "to": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endColumns": "192",
+                        "endOffsets": "243"
+                    }
+                }
+            ]
+        }
+    ]
+}

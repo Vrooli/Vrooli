@@ -1,0 +1,98 @@
+{
+  "id": "image-lora-sft",
+  "display_name": "Image LoRA supervised fine-tune",
+  "kind": "image_lora_sft",
+  "engine": "diffusers-lora",
+  "description": "Train a low-rank adapter on a pinned, rights-reviewed image dataset while holding the diffusion base fixed. The adapter is exported as safetensors for the image-tools owner to import and gate.",
+  "when_to_use": [
+    "teach a diffusion model a recurring character, object, or visual style",
+    "keep one base model reusable across several adapters",
+    "produce a standard LoRA file that image-tools can import and compose"
+  ],
+  "not_for": [
+    "training a diffusion base from scratch",
+    "datasets without documented consent for depicted people or characters",
+    "adapters that have not been proven ready on a specific base architecture"
+  ],
+  "inputs": {
+    "base_formats": [
+      "safetensors"
+    ],
+    "requires_dataset": true,
+    "requires_adapter": false,
+    "requires_teacher": false,
+    "requires_gpu": true
+  },
+  "parameters": {
+    "rank": 8,
+    "alpha": 16,
+    "dropout": 0.05,
+    "epochs": 4,
+    "learning_rate": 0.0001,
+    "batch_size": 1,
+    "gradient_accumulation": 4,
+    "max_seq_len": 77,
+    "target_modules": [
+      "to_q",
+      "to_k",
+      "to_v",
+      "to_out.0"
+    ],
+    "seed": 42,
+    "resolution": 512,
+    "architecture": "sd15"
+  },
+  "outputs": {
+    "kind": "adapter",
+    "format": "safetensors",
+    "serving": [
+      "image-tools"
+    ]
+  },
+  "requirements": {
+    "tools": [
+      "image-lora-trainer"
+    ],
+    "min_vram_gb": 8,
+    "min_ram_gb": 16,
+    "min_disk_gb": 6,
+    "platforms": [
+      "linux/amd64"
+    ],
+    "notes": [
+      "The trainer executable is owner-pinned through MODEL_FORGE_IMAGE_LORA_TRAINER and must accept the image adapter argv contract.",
+      "The base must be a pinned diffusers snapshot (or a single-file checkpoint with a known architecture), not a prompt-only model tag.",
+      "image-tools owns adapter import, architecture compatibility, readiness, and composition; this recipe only produces the weights and lineage.",
+      "The reference SD1.5 run at rank 4, 512px, batch 1 allocated ~2.6 GiB VRAM; the 8 GiB floor leaves headroom for larger ranks or batches. Replace it with a measured peak when one exists."
+    ]
+  },
+  "evaluation": {
+    "required": true,
+    "suite_kinds": [
+      "heldout",
+      "visual"
+    ],
+    "primary_metric": "concept_similarity",
+    "min_delta": 0.02,
+    "guardrails": {
+      "diversity": 0.2
+    }
+  },
+  "rights": {
+    "redistribution": "allowed-with-obligations",
+    "obligations": [
+      "retain the diffusion base license and notices",
+      "retain the dataset rights receipt, consent evidence, and split identity",
+      "keep the adapter's training and hold consumed by image-tools until a readiness run proves the kind and architecture"
+    ],
+    "notes": [
+      "An image adapter can carry a real person's likeness; consent weight remains an image-tools import decision."
+    ]
+  },
+  "provenance": {
+    "source_kind": "operator",
+    "source": "model-forge image adapter catalog",
+    "confidence": "high",
+    "observed_at": "2026-12-04"
+  }
+}

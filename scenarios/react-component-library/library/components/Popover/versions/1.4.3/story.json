@@ -1,0 +1,513 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": []
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "retired": [
+    {
+      "id": "inline-in-prose",
+      "reason": "The story wrapped the trigger in a sentence of invented prose and declared the paragraph a host; the inline anchor is now drawn by a bare paragraph.",
+      "replacedBy": "inline-anchor"
+    }
+  ],
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "defaultOpen": true,
+        "inline": false,
+        "placement": "bottom-start",
+        "responsive": "auto"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Details",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Workspace details",
+          "role": "dialog"
+        },
+        {
+          "kind": "role",
+          "name": "Open workspace",
+          "role": "button"
+        },
+        {
+          "attribute": "data-placement",
+          "kind": "attribute",
+          "selector": "[data-rcl-popover]",
+          "value": "bottom-start"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Anchored details with an action",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "defaultOpen": true,
+        "inline": false,
+        "placement": "top",
+        "responsive": "auto"
+      },
+      "axis": "placement",
+      "composition": {
+        "specimen": {
+          "export": "Details",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "placement": [
+          "top"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Workspace details",
+          "role": "dialog"
+        },
+        {
+          "attribute": "data-placement",
+          "kind": "attribute",
+          "selector": "[data-rcl-popover]",
+          "value": "top"
+        }
+      ],
+      "id": "placement-top",
+      "name": "Requests placement top",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "defaultOpen": true,
+        "inline": false,
+        "placement": "top-start",
+        "responsive": "auto"
+      },
+      "axis": "placement",
+      "composition": {
+        "specimen": {
+          "export": "Details",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "placement": [
+          "top-start"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Workspace details",
+          "role": "dialog"
+        },
+        {
+          "attribute": "data-placement",
+          "kind": "attribute",
+          "selector": "[data-rcl-popover]",
+          "value": "top-start"
+        }
+      ],
+      "id": "placement-top-start",
+      "name": "Requests placement top start",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "defaultOpen": true,
+        "inline": false,
+        "placement": "top-end",
+        "responsive": "auto"
+      },
+      "axis": "placement",
+      "composition": {
+        "specimen": {
+          "export": "Details",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "placement": [
+          "top-end"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Workspace details",
+          "role": "dialog"
+        },
+        {
+          "attribute": "data-placement",
+          "kind": "attribute",
+          "selector": "[data-rcl-popover]",
+          "value": "top-end"
+        }
+      ],
+      "id": "placement-top-end",
+      "name": "Requests placement top end",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "defaultOpen": true,
+        "inline": false,
+        "placement": "bottom",
+        "responsive": "auto"
+      },
+      "axis": "placement",
+      "composition": {
+        "specimen": {
+          "export": "Details",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "placement": [
+          "bottom"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Workspace details",
+          "role": "dialog"
+        },
+        {
+          "attribute": "data-placement",
+          "kind": "attribute",
+          "selector": "[data-rcl-popover]",
+          "value": "bottom"
+        }
+      ],
+      "id": "placement-bottom",
+      "name": "Requests placement bottom",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "defaultOpen": true,
+        "inline": false,
+        "placement": "bottom-end",
+        "responsive": "auto"
+      },
+      "axis": "placement",
+      "composition": {
+        "specimen": {
+          "export": "Details",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "placement": [
+          "bottom-end"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Workspace details",
+          "role": "dialog"
+        },
+        {
+          "attribute": "data-placement",
+          "kind": "attribute",
+          "selector": "[data-rcl-popover]",
+          "value": "bottom-end"
+        }
+      ],
+      "id": "placement-bottom-end",
+      "name": "Requests placement bottom end",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "defaultOpen": true,
+        "inline": false,
+        "placement": "right-start",
+        "responsive": "auto"
+      },
+      "axis": "placement",
+      "composition": {
+        "specimen": {
+          "export": "Details",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "placement": [
+          "right-start"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Workspace details",
+          "role": "dialog"
+        },
+        {
+          "attribute": "data-placement",
+          "kind": "attribute",
+          "selector": "[data-rcl-popover]",
+          "value": "right-start"
+        }
+      ],
+      "id": "placement-right-start",
+      "name": "Requests placement right start",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "defaultOpen": true,
+        "inline": false,
+        "placement": "right-end",
+        "responsive": "auto"
+      },
+      "axis": "placement",
+      "composition": {
+        "specimen": {
+          "export": "Details",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "placement": [
+          "right-end"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Workspace details",
+          "role": "dialog"
+        },
+        {
+          "attribute": "data-placement",
+          "kind": "attribute",
+          "selector": "[data-rcl-popover]",
+          "value": "right-end"
+        }
+      ],
+      "id": "placement-right-end",
+      "name": "Requests placement right end",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "defaultOpen": true,
+        "inline": false,
+        "placement": "left-start",
+        "responsive": "auto"
+      },
+      "axis": "placement",
+      "composition": {
+        "specimen": {
+          "export": "Details",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "placement": [
+          "left-start"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Workspace details",
+          "role": "dialog"
+        },
+        {
+          "attribute": "data-placement",
+          "kind": "attribute",
+          "selector": "[data-rcl-popover]",
+          "value": "left-start"
+        }
+      ],
+      "id": "placement-left-start",
+      "name": "Requests placement left start",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "defaultOpen": true,
+        "inline": false,
+        "placement": "left-end",
+        "responsive": "auto"
+      },
+      "axis": "placement",
+      "composition": {
+        "specimen": {
+          "export": "Details",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "placement": [
+          "left-end"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Workspace details",
+          "role": "dialog"
+        },
+        {
+          "attribute": "data-placement",
+          "kind": "attribute",
+          "selector": "[data-rcl-popover]",
+          "value": "left-end"
+        }
+      ],
+      "id": "placement-left-end",
+      "name": "Requests placement left end",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "defaultOpen": true,
+        "inline": false,
+        "placement": "bottom-start",
+        "responsive": "none"
+      },
+      "axis": "responsive",
+      "composition": {
+        "specimen": {
+          "export": "Details",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "responsive": [
+          "none"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Workspace details",
+          "role": "dialog"
+        },
+        {
+          "attribute": "data-responsive",
+          "kind": "attribute",
+          "selector": "[data-rcl-popover-content]",
+          "value": "none"
+        }
+      ],
+      "id": "responsive-none",
+      "name": "Stays anchored on narrow screens",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "defaultOpen": false,
+        "inline": true,
+        "placement": "bottom-start",
+        "responsive": "auto"
+      },
+      "composition": {
+        "specimen": {
+          "export": "InlineAnchor",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "span[data-rcl-popover][data-inline]",
+          "value": "1"
+        },
+        {
+          "kind": "role",
+          "name": "Open cutoff details",
+          "role": "button"
+        }
+      ],
+      "id": "inline-anchor",
+      "name": "Inline anchor in phrasing content",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "defaultOpen": true,
+        "inline": false,
+        "placement": "bottom-start",
+        "responsive": "auto"
+      },
+      "composition": {
+        "specimen": {
+          "export": "EmptyContent",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Workspace details",
+          "role": "dialog"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-popover-content] button",
+          "value": "0"
+        }
+      ],
+      "id": "empty",
+      "name": "Popover without content",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "defaultOpen": true,
+        "inline": false,
+        "placement": "bottom-start",
+        "responsive": "auto"
+      },
+      "composition": {
+        "specimen": {
+          "export": "LongContent",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Review and apply every pending workspace configuration change before publishing the next adoption report to all collaborators."
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-popover-content]"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long content wraps inside the popover",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "Popover"
+}

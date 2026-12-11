@@ -1,0 +1,369 @@
+{
+  "$schema": "../../.vrooli/schemas/resource.schema.json",
+  "name": "speech-activity",
+  "display_name": "Speech Activity",
+  "description": "Optional local CPU Silero ONNX speech activity scoring for 16 kHz audio streams.",
+  "category": "ai",
+  "driver": "managed-service",
+  "bundling": "vendorable",
+  "privilege": "user",
+  "template_version": "2",
+  "cli": {
+    "enabled": true,
+    "command": "resource-speech-activity",
+    "adapter": { "kind": "go_module", "module_dir": "cli" },
+    "artifacts": {
+      "manifest": { "location": "sibling" },
+      "build_metadata": { "location": "sibling" }
+    },
+    "distribution": {
+      "kind": "prebuilt_artifact",
+      "artifact_name": "resource-speech-activity_${os}_${arch}"
+    },
+    "invoke": { "kind": "installed_command", "command": "resource-speech-activity" },
+    "freshness": { "inputs": ["cli/**", "docs/**", "README.md", "resource.json"] },
+    "source_build": { "kind": "go_module" }
+  },
+  "storage": {
+    "entries": {
+      "models": {
+        "subpath": "models",
+        "rung": "pinned",
+        "kind": "dir",
+        "class": "cache",
+        "regenerable": true,
+        "platforms": ["linux"],
+        "budget": { "max_bytes": "16MiB", "rationale": "Stores the single checksum-pinned Silero speech activity model." },
+        "rationale": "The model is reacquired from the immutable official Silero v6.2.3 source revision."
+      }
+    }
+  },
+  "managed_service": {
+    "artifact_role": "managed-service",
+    "provenance_class": "upstream-digest",
+    "provider_policy": {
+      "target_defaults": { "control-plane": "managed-private", "desktop-bundle": "managed-private" },
+      "allowed_modes": ["managed-private", "managed-shared", "attach-only", "remote-vrooli", "managed-discovered"],
+      "shared_reuse_requires_consent": true,
+      "external_management": "forbidden",
+      "external_access_capabilities": ["read-only"]
+    },
+    "artifact": {
+      "path": "server/speech-activity",
+      "version": "silero-vad-6.2.3-5cd7945-python-3.12.14-ort-1.22.0-wsproto-1.3.2",
+      "layout": "dir",
+      "entry_path": "runtime/bin/python3.12",
+      "sha256_by_platform": { "linux-amd64": "3a421c8669fd3ea17d30f5de7b353d9ed41e838d9b8638f58c0517af208350f0" },
+      "bundle_artifact": "speech-activity_${os}_${arch}"
+    },
+    "acquisition": {
+      "kind": "composed",
+      "license": "MIT (Silero VAD v6.2.3 ONNX model; maintainer-confirmed for pinned model revision); PSF-2.0 (CPython); MIT (ONNX Runtime); MIT (FastAPI/Starlette/Uvicorn/wsproto 1.3.2); NumPy BSD-3-Clause",
+      "provenance": { "kind": "none" },
+      "targets": [
+        {
+          "when": { "os": "linux", "arch": "amd64" },
+          "layout": "dir",
+          "artifact_sha256": "3a421c8669fd3ea17d30f5de7b353d9ed41e838d9b8638f58c0517af208350f0",
+          "runtime_env": {
+            "OMP_NUM_THREADS": "1",
+            "OPENBLAS_NUM_THREADS": "1",
+            "MKL_NUM_THREADS": "1",
+            "NUMEXPR_NUM_THREADS": "1"
+          },
+          "compose": [
+            {
+              "role": "runtime",
+              "kind": "url",
+              "dest": "runtime",
+              "bin_path": "python",
+              "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20260814/cpython-3.12.14%2B20260814-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
+              "sha256": "5acfa3e9ba26b51ae161c83aff278da915b590d22373a424b2ba55b8afe91fcc",
+              "download_bytes": 34143739,
+              "max_expanded_bytes": 134217728,
+              "max_entries": 5000,
+              "archive": "tar.gz"
+            },
+            {
+              "role": "python-wheels",
+              "kind": "python-wheels",
+              "dest": "wheels",
+              "lockfile": "requirements.lock",
+              "module_only": true,
+              "wheels": [
+                {
+                  "url": "https://files.pythonhosted.org/packages/5e/b1/9530d6bee606979d54501adcc767d958a38929827f11a524b0d93429d2ad/annotated_doc-0.0.7-py3-none-any.whl",
+                  "sha256": "6bc31bbbec6dfaaedc1676dbc11dbda96fe22a2b5c400e9ebad113fec44a9dc6",
+                  "download_bytes": 5286,
+                  "max_expanded_bytes": 9448,
+                  "max_entries": 8
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/99/91/8acff4f5e50511b911bbccb72b8628a49c68ce14148cd9f6431094859a90/annotated_types-0.8.0-py3-none-any.whl",
+                  "sha256": "f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0",
+                  "download_bytes": 13427,
+                  "max_expanded_bytes": 36347,
+                  "max_entries": 7
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/a9/16/7757fb84c819accc7d7e9af5291b261e4abb8627ee040f99e7d35ef2457a/anyio-4.16.0-py3-none-any.whl",
+                  "sha256": "c66ae634e0b8228396b801741beb3294326d4b6102f7bba4041c0dfb58c29026",
+                  "download_bytes": 134521,
+                  "max_expanded_bytes": 553035,
+                  "max_entries": 53
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/31/7d/164b7ffc8624fe9efb4221bf9af485d5c1e41b9ae118045d2b6dc5457d8b/click-8.5.1-py3-none-any.whl",
+                  "sha256": "8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37",
+                  "download_bytes": 126163,
+                  "max_expanded_bytes": 449840,
+                  "max_entries": 22
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/a7/06/3d6badcf13db419e25b07041d9c7b4a2c331d3f4e7134445ec5df57714cd/coloredlogs-15.0.1-py2.py3-none-any.whl",
+                  "sha256": "612ee75c546f53e92e70049c9dbfcc18c935a2b9a53b66085ce9ef6a6e5c0934",
+                  "download_bytes": 46018,
+                  "max_expanded_bytes": 151043,
+                  "max_entries": 14
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/cb/03/10388a42375ee7e4ac9b94eb2c5c569c8b5795e377e701c9ac3ad63de890/fastapi-0.141.1-py3-none-any.whl",
+                  "sha256": "bfb91aa2d334c61cb35ba9a116fc123b3d3df31640b801cf57a7a78ec3f603b3",
+                  "download_bytes": 131954,
+                  "max_expanded_bytes": 822483,
+                  "max_entries": 61
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/e8/2d/d2a548598be01649e2d46231d151a6c56d10b964d94043a335ae56ea2d92/flatbuffers-25.12.19-py2.py3-none-any.whl",
+                  "sha256": "7634f50c427838bb021c2d66a3d1168e9d199b0607e6329399f04846d42e20b4",
+                  "download_bytes": 26661,
+                  "max_expanded_bytes": 87988,
+                  "max_entries": 14
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/04/4b/29cac41a4d98d144bf5f6d33995617b185d14b22401f75ca86f384e87ff1/h11-0.16.0-py3-none-any.whl",
+                  "sha256": "63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86",
+                  "download_bytes": 37515,
+                  "max_expanded_bytes": 103935,
+                  "max_entries": 17
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/f0/0f/310fb31e39e2d734ccaa2c0fb981ee41f7bd5056ce9bc29b2248bd569169/humanfriendly-10.0-py2.py3-none-any.whl",
+                  "sha256": "1697e1a8a8f550fd43c2865cd84542fc175a61dcb779b6fee18cf6b6ccba1477",
+                  "download_bytes": 86794,
+                  "max_expanded_bytes": 298660,
+                  "max_entries": 22
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/1a/b2/3b613e8a32f9de30d202ae40031f4946248eb716797a3ecb4fc9d9610ef5/idna-3.21-py3-none-any.whl",
+                  "sha256": "387ab0bbea1ee7a196ea5b24eb007bad0242cc3127fe96713939942bc9e720d7",
+                  "download_bytes": 69750,
+                  "max_expanded_bytes": 342777,
+                  "max_entries": 16
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/43/e3/7d92a15f894aa0c9c4b49b8ee9ac9850d6e63b03c9c32c0367a13ae62209/mpmath-1.3.0-py3-none-any.whl",
+                  "sha256": "a0b2b9fe80bbcd81a6647ff13108738cfb482d481d826cc0e02f5b35e5c88d2c",
+                  "download_bytes": 536198,
+                  "max_expanded_bytes": 1950197,
+                  "max_entries": 92
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/8c/3d/1e1db36cfd41f895d266b103df00ca5b3cbe965184df824dec5c08c6b803/numpy-2.2.6-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl",
+                  "sha256": "fd83c01228a688733f1ded5201c678f0c53ecc1006ffbc404db9f7a899ac6249",
+                  "download_bytes": 16527618,
+                  "max_expanded_bytes": 57790150,
+                  "max_entries": 967
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/8c/60/16d219b8868cc8e8e51a68519873bdb9f5f24af080b62e917a13fff9989b/onnxruntime-1.22.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+                  "sha256": "6964a975731afc19dc3418fad8d4e08c48920144ff590149429a5ebe0d15fb3c",
+                  "download_bytes": 16406377,
+                  "max_expanded_bytes": 46812409,
+                  "max_entries": 339
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/ba/7b/5504f91c9c2733f693d7759e50ede5d27119d4da7e5836c46d3b5ff81d56/packaging-26.4-py3-none-any.whl",
+                  "sha256": "81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2",
+                  "download_bytes": 140049,
+                  "max_expanded_bytes": 533676,
+                  "max_entries": 29
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/db/f3/3996583dd2906297a637af12114deddf7658af6e683fedb83be061983fb5/protobuf-7.36.2-cp310-abi3-manylinux2014_x86_64.whl",
+                  "sha256": "89f23aa53c24553a2416fd4fd1ec06f74fa42b14b546d8883128813f775bbfd2",
+                  "download_bytes": 343223,
+                  "max_expanded_bytes": 1388238,
+                  "max_entries": 63
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/8a/8c/824a686c4ba815ddb0722f9e66272088bccd4e1ae1d2f7015375e4a4fc7f/pydantic-2.14.4-py3-none-any.whl",
+                  "sha256": "653a2ad9f6d8858529c77c72717d0ea991d6c6837fe683246b2f4b2bbfc3fadc",
+                  "download_bytes": 494865,
+                  "max_expanded_bytes": 1990898,
+                  "max_entries": 112
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/be/5b/897bf2e3cc5f65dc01507d90323c13cab659c0432cc3c70b353e5be40f2f/pydantic_core-2.50.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+                  "sha256": "470bbc2495367f60d3ca849a8039e4c164701d10637e7743f4427d92651bdb6d",
+                  "download_bytes": 2264846,
+                  "max_expanded_bytes": 5403863,
+                  "max_entries": 11
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/88/2e/947cfe02def9371c07cd5bf5b6b61c829e9aecb9904db02a66cfafbc1eec/starlette-1.10.0-py3-none-any.whl",
+                  "sha256": "478c0ab3b4ced6e82719849c118fa406f0278a3499c1a898cd15cd31bdc38ce4",
+                  "download_bytes": 80571,
+                  "max_expanded_bytes": 275681,
+                  "max_entries": 41
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/a2/09/77d55d46fd61b4a135c444fc97158ef34a095e5681d0a6c10b75bf356191/sympy-1.14.0-py3-none-any.whl",
+                  "sha256": "e091cc3e99d2141a0ba2847328f5479b05d94a6635cb96148ccb3f34671bd8f5",
+                  "download_bytes": 6299353,
+                  "max_expanded_bytes": 26841861,
+                  "max_entries": 1570
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl",
+                  "sha256": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8",
+                  "download_bytes": 45571,
+                  "max_expanded_bytes": 182767,
+                  "max_entries": 5
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/de/0c/ea2544850a7c135e15033a5c7a8e7211136184b7ae63e2239d557c2b3019/typing_inspection-0.4.5-py3-none-any.whl",
+                  "sha256": "bc210535442b39e1bf2805e0c7a17dfd6a4ace760c84c7f7d16245d23a6b1c39",
+                  "download_bytes": 14874,
+                  "max_expanded_bytes": 55266,
+                  "max_entries": 9
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/76/18/0eea75741ee812e9f598b687619ce2454f6c3a1c5cd21ea990ec6bd26f45/uvicorn-0.53.0-py3-none-any.whl",
+                  "sha256": "e8dca71ec86dce5f04e333f0d56cdedf942446e6643b9cea1af0d6d3a02cb03e",
+                  "download_bytes": 87081,
+                  "max_expanded_bytes": 292279,
+                  "max_entries": 51
+                },
+                {
+                  "url": "https://files.pythonhosted.org/packages/a4/f5/10b68b7b1544245097b2a1b8238f66f2fc6dcaeb24ba5d917f52bd2eed4f/wsproto-1.3.2-py3-none-any.whl",
+                  "sha256": "61eea322cdf56e8cc904bd3ad7573359a242ba65688716b0710a5eb12beab584",
+                  "download_bytes": 24405,
+                  "max_expanded_bytes": 102400,
+                  "max_entries": 16
+                }
+              ]
+            },
+            {
+              "role": "adapter",
+              "kind": "local",
+              "dest": "source/server.py",
+              "source": "server/server.py",
+              "max_expanded_bytes": 65536,
+              "max_entries": 1
+            }
+          ]
+        },
+        { "unsupported": "Speech Activity currently has a checksum-pinned Python/ONNX runtime for Linux amd64 only." }
+      ]
+    },
+    "data_artifacts": [
+      {
+        "name": "silero-vad-onnx-v6.2.3",
+        "path": "models/silero-vad-v6.2.3/silero_vad.onnx",
+        "size_bytes": 2327524,
+        "group": "silero-vad-v6-2-3",
+        "acquisition_mode": "eager",
+        "acquisition": {
+          "kind": "url",
+          "license": "MIT; model-file license confirmed by upstream maintainer in Discussion #817",
+          "provenance": { "kind": "none" },
+          "targets": [
+            {
+              "url": "https://raw.githubusercontent.com/snakers4/silero-vad/5cd7945676eb32225748052e2e6a0580e4686a08/src/silero_vad/data/silero_vad.onnx",
+              "sha256": "1a153a22f4509e292a94e67d6f9b85e8deb25b4988682b7e174c65279d8788e3",
+              "layout": "file"
+            }
+          ]
+        }
+      }
+    ],
+    "arguments": [
+      "-B", "-m", "uvicorn", "server:app",
+      "--host", "127.0.0.1", "--port", "${RESOURCE_PORT_HTTP}",
+      "--ws", "wsproto", "--workers", "1", "--limit-concurrency", "16", "--backlog", "16",
+      "--timeout-keep-alive", "5"
+    ],
+    "attach_health_path": "/healthz",
+    "environment": {
+      "PYTHONPATH": "${RESOURCE_ARTIFACT_DIR}/source:${RESOURCE_ARTIFACT_DIR}/wheels",
+      "PYTHONDONTWRITEBYTECODE": "1",
+      "PYTHONNOUSERSITE": "1",
+      "OMP_NUM_THREADS": "1",
+      "OPENBLAS_NUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1",
+      "NUMEXPR_NUM_THREADS": "1",
+      "SPEECH_ACTIVITY_MODEL_PATH": "${RESOURCE_DATA_DIR}/models/silero-vad-v6.2.3/silero_vad.onnx"
+    },
+    "shutdown": { "signal": "terminate" }
+  },
+  "platforms": { "linux": "supported", "macos": "unsupported", "windows": "unsupported" },
+  "deployment": {
+    "profiles": {
+      "desktop": {
+        "linux": {
+          "support": "conditional",
+          "mode": "bundled-service",
+          "architectures": ["amd64"],
+          "limitations": [
+            "The composed CPython, wheel, and model artifact is Linux amd64 only; this contract verifies composition and checksums but does not record a desktop launch/health smoke."
+          ],
+          "evidence": ["manifest-validation", "artifact-checksum"]
+        },
+        "macos": {
+          "support": "unsupported",
+          "mode": "bundled-service",
+          "reason": "The managed artifact composes a Linux x86_64 CPython runtime and manylinux wheels; there is no macOS acquisition target.",
+          "limitations": ["No macOS runtime artifact or native wheel catalog is declared."]
+        },
+        "windows": {
+          "support": "unsupported",
+          "mode": "bundled-service",
+          "reason": "The managed artifact composes a Linux x86_64 CPython runtime and manylinux wheels; there is no Windows acquisition target.",
+          "limitations": ["No Windows runtime artifact or native wheel catalog is declared."]
+        }
+      }
+    }
+  },
+  "requirements": {
+    "ram_mb": 512,
+    "disk_mb": 1024,
+    "cpu_cores": 1,
+    "network": "offline",
+    "bucket": "small",
+    "source": "estimated",
+    "confidence": "low",
+    "class": "ai",
+    "weight": 1
+  },
+  "ports": [{ "name": "http", "container": 0, "host": 11455, "protocol": "tcp" }],
+  "environment_exports": {
+    "static": { "SPEECH_ACTIVITY_HOST": "127.0.0.1" },
+    "from_ports": { "SPEECH_ACTIVITY_PORT": "http" },
+    "derived": { "SPEECH_ACTIVITY_URL": { "template": "http://${SPEECH_ACTIVITY_HOST}:${SPEECH_ACTIVITY_PORT}" } }
+  },
+  "health_checks": [
+    { "type": "http", "target": "http://127.0.0.1:${RESOURCE_PORT_HTTP}/ready", "kind": "readiness", "interval_seconds": 10, "timeout_seconds": 5 },
+    { "type": "http", "target": "http://127.0.0.1:${RESOURCE_PORT_HTTP}/healthz", "kind": "liveness", "interval_seconds": 30, "timeout_seconds": 5 }
+  ],
+  "orchestration": {
+    "startup_order": 570,
+    "startup_timeout_seconds": 90,
+    "startup_time_estimate": "A cold install stages a checksum-pinned CPython runtime, wheel-only dependency closure, and Silero model; warm starts load the local model before readiness.",
+    "dependencies": [],
+    "recovery_attempts": 2,
+    "priority": "low"
+  },
+  "lifecycle": { "start_timeout_seconds": 90, "stop_timeout_seconds": 10 },
+  "capabilities": { "supports_logs": true }
+}

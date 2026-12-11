@@ -1,0 +1,59 @@
+{
+  "$schema": "../../../.vrooli/schemas/service.schema.json",
+  "version": "1.0.0",
+  "maturity": "pilot",
+  "service": {
+    "parent": "vrooli",
+    "name": "model-studio",
+    "displayName": "Model Studio",
+    "description": "Interactive operator surface for the model transformation plane: jobs, experiments, adapters, variants, serving plans, and repairs.",
+    "version": "0.1.0",
+    "type": "interface-enabler",
+    "category": "ai_tools",
+    "tags": ["model-transformation", "lora", "abliteration", "evaluation", "go-api"]
+  },
+  "ports": {
+    "api": {
+      "env_var": "API_PORT",
+      "description": "Model Studio API and dashboard",
+      "range": "15000-19999"
+    }
+  },
+  "cli": {
+    "enabled": true,
+    "command": "model-studio",
+    "adapter": { "kind": "go_module", "module_dir": "cli" },
+    "source_build": { "kind": "go_module" },
+    "invoke": { "kind": "installed_command", "command": "model-studio" },
+    "freshness": { "inputs": ["cli/**", ".vrooli/service.json"] }
+  },
+  "lifecycle": {
+    "version": "2.0.0",
+    "health": {
+      "description": "Model Studio API and dashboard readiness",
+      "endpoints": { "api": "/health" },
+      "checks": [
+        {
+          "name": "api_endpoint",
+          "type": "http",
+          "target": "http://localhost:${API_PORT}/health",
+          "critical": true,
+          "timeout": 10000,
+          "interval": 30000
+        }
+      ],
+      "startup_grace_period": 10000
+    }
+  },
+  "environment": {
+    "MODEL_FORGE_BIN": "resource-model-forge"
+  },
+  "dependencies": { "resources": {}, "scenarios": {} },
+  "components": {
+    "api": {
+      "role": "api",
+      "build": { "kind": "go_module", "dir": "api" },
+      "run": { "argv": ["{{bin.api}}"], "cwd": "api", "port": "api" }
+    }
+  }
+}

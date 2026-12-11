@@ -1,0 +1,43 @@
+{
+  "schema_version": "1",
+  "kind": "profile",
+  "key": "prose-studio/human-voice",
+  "created_by": "prose-studio",
+  "record": {
+    "style_refs": [
+      "prose-studio/human-voice-style"
+    ],
+    "sampler": {
+      "kind": "direct",
+      "k": 1,
+      "temperature_stance": "role_default",
+      "max_output_tokens": 1024
+    },
+    "selection_policy": "take_first",
+    "gateway_role": "write.human",
+    "locality": "remote_only",
+    "privacy_class": "INTERNAL",
+    "budget": {
+      "max_output_tokens": 1024,
+      "max_session_cost_micros": 1000000
+    },
+    "context_policy": {
+      "full_text_token_budget": 4096,
+      "summarize_beyond": 4096,
+      "always_full_previous": true
+    },
+    "constraints": {
+      "min_words": 40,
+      "max_words": 1200,
+      "required_format": "paragraph"
+    },
+    "composition": {
+      "target_section_words": 400,
+      "min_sections": 1,
+      "max_sections": 3,
+      "section_word_tolerance": 0.3,
+      "section_format": "paragraph",
+      "max_repair_rounds": 1
+    }
+  }
+}

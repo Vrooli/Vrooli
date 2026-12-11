@@ -1,5 +1,5 @@
 import { Key, AlertTriangle, CircleDot, ExternalLink } from "lucide-react";
-import { Button } from "../../components/ui/button";
+import { Button } from '@vrooli/react-component-library/Button/2.2.14';
 import { HelpDialog } from "../../components/ui/HelpDialog";
 import type { DeploymentManifestSecret } from "../../lib/api";
 import type { OverrideFields, PendingOverrideEdit } from "./types";
@@ -25,6 +25,10 @@ const STRATEGY_OPTIONS = [
   { value: "strip", label: "Strip (exclude from bundle)" },
   { value: "delegate", label: "Delegate (use cloud provider secret)" }
 ];
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
 
 export function ManifestSecretDetailPanel({
   secret,
@@ -66,8 +70,10 @@ export function ManifestSecretDetailPanel({
       return;
     }
     try {
-      const parsed = JSON.parse(value);
-      onUpdatePendingChange({ generator_template: parsed });
+      const parsed: unknown = JSON.parse(value);
+      if (isRecord(parsed)) {
+        onUpdatePendingChange({ generator_template: parsed });
+      }
     } catch {
       // Keep the string in state even if invalid JSON - user is still typing
       // We'll validate on save
@@ -279,12 +285,12 @@ export function ManifestSecretDetailPanel({
           </Button>
           {isOverridden && (
             <Button
-              variant="outline"
+              variant="secondary"
               size="sm"
               onClick={onReset}
               disabled={isDeleting}
               className="text-red-300 hover:text-red-200"
-            >
+             style={({ background: "transparent" })}>
               {isDeleting ? "Reverting..." : "Reset to Default"}
             </Button>
           )}

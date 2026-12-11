@@ -1,0 +1,16 @@
+{
+  "principals": [
+    {
+      "name": "ai-gateway-provider-account-resolver",
+      "resource": "integration-hub",
+      "audience": "scenario-authenticator:integration-hub",
+      "scopes": ["integration-hub:provider-account.resolve"]
+    },
+    {
+      "name": "ai-gateway-agent-manager-run-credit-issuer",
+      "resource": "landing-page-business-suite",
+      "audience": "scenario-authenticator:landing-page-business-suite",
+      "scopes": ["lpbs:ai-inference.run-assertion.issue"]
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+syntax = "proto3";
+
+package vrooli.git_control_tower.v1.shared;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/git-control-tower/v1/shared;shared_v1";
+
+// Owner resolution of one trailer. Resolution never blocks a proposal.
+enum TrailerResolution {
+  // Unset.
+  TRAILER_RESOLUTION_UNSPECIFIED = 0;
+  // The owner confirmed the exact reference.
+  TRAILER_RESOLUTION_RESOLVED = 1;
+  // No owner confirmed the reference, or no resolver exists for its kind.
+  TRAILER_RESOLUTION_UNRESOLVED = 2;
+  // The owner matched more than one item.
+  TRAILER_RESOLUTION_AMBIGUOUS = 3;
+  // The item exists but is private to this caller. No title is shown.
+  TRAILER_RESOLUTION_INACCESSIBLE = 4;
+  // The owner reports the item as deleted.
+  TRAILER_RESOLUTION_DELETED = 5;
+  // An unknown Vrooli key, kept as written and never mapped without owner
+  // evidence.
+  TRAILER_RESOLUTION_LEGACY = 6;
+  // A non-Vrooli trailer such as Signed-off-by. Kept as written.
+  TRAILER_RESOLUTION_NOT_APPLICABLE = 7;
+}
+
+// One commit-message trailer.
+message ProposalTrailer {
+  // Trailer key. Known Vrooli keys use canonical case.
+  // @example "Vrooli-Epoch"
+  string key = 1;
+  // Unfolded single-line value.
+  string value = 2;
+  // Work-reference kind for Vrooli keys (effort, epoch, run, plan, backlog,
+  // commit, proposal, or the kind named by Vrooli-Work). Empty otherwise.
+  string kind = 3;
+  // Owner resolution. Computed on read.
+  TrailerResolution resolution = 4;
+  // Resolution detail. Never contains a private item's title.
+  string detail = 5;
+  // True when the key is in the supported Vrooli trailer registry.
+  bool known = 6;
+}

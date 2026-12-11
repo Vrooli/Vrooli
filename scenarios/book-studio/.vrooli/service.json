@@ -1,0 +1,185 @@
+{
+  "$schema": "../../../../.vrooli/schemas/service.schema.json",
+  "components": {
+    "api": {
+      "role": "api",
+      "build": {
+        "kind": "go_module",
+        "dir": "api"
+      },
+      "run": {
+        "argv": [
+          "{{bin.api}}"
+        ],
+        "cwd": "api",
+        "port": "api"
+      }
+    },
+    "ui": {
+      "role": "ui",
+      "build": {
+        "kind": "pnpm_vite",
+        "dir": "ui"
+      },
+      "run": {
+        "argv": [
+          "node",
+          "server.js"
+        ],
+        "cwd": "ui",
+        "port": "ui"
+      }
+    }
+  },
+  "credentials": {},
+  "dependencies": {
+    "resources": {},
+    "scenarios": {
+      "scenario-authenticator": {
+        "type": "scenario",
+        "enabled": true,
+        "required": true,
+        "startup_policy": "try_start",
+        "description": "Verifies the audience-specific account identity for private Book Studio review.",
+        "supervision_precedence": "required",
+        "degraded_behavior": "Private edition routes fail closed when account identity cannot be verified."
+      }
+    }
+  },
+  "generation": {
+    "content_sha": "5d48d0ac341f7d4433589b3012737004803ef6ca0c4854ca7b890053019a02ff",
+    "design": {
+      "adapter": "react-vite-tailwind",
+      "id": "vrooli-default",
+      "version": "0.2.0"
+    },
+    "generated_at": "2026-12-01T06:13:56Z",
+    "manifest_sha": "667fbb127ceb4af1571c132d83d42fda67096b913828aab3f4cd8f8786cd54b7",
+    "template": {
+      "id": "python-uv-react-vite",
+      "version": "1.0.1"
+    }
+  },
+  "hostTools": [
+    {
+      "name": "uv",
+      "required": true,
+      "reason": "Runs the private Python edition repository worker",
+      "when": [
+        "setup",
+        "develop",
+        "test"
+      ],
+      "platforms": [
+        "linux",
+        "macos",
+        "windows"
+      ]
+    }
+  ],
+  "lifecycle": {
+    "version": "2.0.0",
+    "health": {
+      "description": "Standard API/UI health checks",
+      "endpoints": {
+        "api": "/health",
+        "ui": "/health"
+      },
+      "startup_grace_period": 15000,
+      "checks": [
+        {
+          "name": "api_endpoint",
+          "type": "http",
+          "target": "http://localhost:${API_PORT}/health",
+          "critical": true,
+          "timeout": 10000,
+          "interval": 30000
+        },
+        {
+          "name": "ui_endpoint",
+          "type": "http",
+          "target": "http://localhost:${UI_PORT}/health",
+          "timeout": 5000,
+          "interval": 30000
+        }
+      ]
+    }
+  },
+  "ports": {
+    "api": {
+      "env_var": "API_PORT",
+      "description": "Python API server",
+      "range": "15000-19999"
+    },
+    "ui": {
+      "env_var": "UI_PORT",
+      "description": "React UI",
+      "range": "20000-24999"
+    }
+  },
+  "service": {
+    "parent": "vrooli",
+    "name": "book-studio",
+    "displayName": "Book Studio",
+    "description": "Review exact book editions, anchored notes, and reproducible proofs.",
+    "version": "0.0.1",
+    "type": "business-application",
+    "category": "ai_tools",
+    "tags": [
+      "python-api",
+      "react-ui"
+    ]
+  },
+  "version": "1.0.0",
+  "cli": {
+    "enabled": true,
+    "command": "book-studio",
+    "adapter": {
+      "kind": "go_module",
+      "module_dir": "cli"
+    },
+    "source_build": {
+      "kind": "go_module"
+    },
+    "invoke": {
+      "kind": "installed_command",
+      "command": "book-studio"
+    },
+    "freshness": {
+      "inputs": [
+        "cli/**",
+        ".vrooli/service.json"
+      ]
+    }
+  },
+  "authentication": {
+    "version": 1,
+    "profile": "scenario_authenticator",
+    "default_mode": "local_multi_user",
+    "supported_modes": [
+      "local_multi_user",
+      "remote_vrooli"
+    ],
+    "human_sign_in": "required",
+    "provider": "scenario-authenticator",
+    "resource": "book-studio",
+    "audience": "scenario-authenticator:book-studio",
+    "offline": false,
+    "protected_routes": [
+      "/api/editions"
+    ],
+    "capabilities": [
+      {
+        "id": "book-studio:read",
+        "effect": "read",
+        "agent_eligible": true
+      },
+      {
+        "id": "book-studio:write",
+        "effect": "write",
+        "agent_eligible": true
+      }
+    ],
+    "requires_authenticator": true
+  }
+}

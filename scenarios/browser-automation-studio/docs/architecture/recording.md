@@ -11,223 +11,56 @@ The browser-automation-studio has two distinct but integrated recording mechanis
 
 Both flow through a **unified Timeline** that interleaves actions and page events chronologically.
 
-## High-Level Architecture
+## Runtime Ownership
 
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                              UNIFIED TIMELINE                                │
-│  ┌─────────┐  ┌─────────┐  ┌──────────┐  ┌─────────┐  ┌──────────┐         │
-│  │ Action  │  │ Page    │  │  Action  │  │ Action  │  │ Page     │   ...   │
-│  │ (click) │→ │ (nav)   │→ │  (type)  │→ │ (click) │→ │ (close)  │         │
-│  └─────────┘  └─────────┘  └──────────┘  └─────────┘  └──────────┘         │
-│       ↑             ↑                                       ↑               │
-└───────┼─────────────┼───────────────────────────────────────┼───────────────┘
-        │             │                                       │
-   ACTION RECORDING   │                              HISTORY RECORDING
-        │             │                                       │
-┌───────┴───────┐     │                              ┌────────┴────────┐
-│ User Actions  │     │                              │  Page Events    │
-│ • click       │     │                              │  • page_created │
-│ • type        │     │                              │  • page_navigated│
-│ • scroll      │     │                              │  • page_closed  │
-│ • hover       │     │                              └─────────────────┘
-│ • dragDrop    │     │
-└───────────────┘     │
-                      │
-              ┌───────┴───────┐
-              │  Navigation   │
-              │  Actions      │
-              │  (both!)      │
-              │  • navigate   │
-              │  • reload     │
-              │  • goBack     │
-              │  • goForward  │
-              └───────────────┘
-```
+Action observations and page lifecycle events share the durable timeline, while
+remaining distinct inputs. A navigation can produce both an action and a page
+event; the later sections describe that relationship and its history rules.
 
-## Data Flow: CLI → API → Storage
+The [system architecture index](../SYSTEM_ARCHITECTURE.md) owns the UI/CLI/API/
+driver request path. This spoke owns recording behavior: `live-capture` accepts
+driver observations and page identity, the recording service appends timeline
+entries and broadcasts them, and the session-profile repository owns saved tab
+and browser-profile state. The [BAS owner map](owner-map.md) records current
+composition and caller boundaries; [Data](../concepts/DATA.md) owns storage
+architecture.
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                    USER/CLI LAYER                               │
-├─────────────────────────────────────────────────────────────────┤
-│  cli/                                                           │
-│  - recordings/command.go                                        │
-│  - executions/command.go                                        │
-│  - internal/api/request.go (HTTP client wrapper)                │
-└──────────────────────┬──────────────────────────────────────────┘
-                       │ HTTP Requests
-                       ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                    API HANDLER LAYER                            │
-├─────────────────────────────────────────────────────────────────┤
-│  api/handlers/                                                  │
-│  - record_mode.go (main handler, ~2000 lines)                   │
-│  - record_mode_types.go (request/response types)                │
-│  - record_mode_pages.go (page lifecycle)                        │
-│  - recordings.go (import/export)                                │
-│  - session_profiles.go (history/tab persistence)                │
-└──────────────────────┬──────────────────────────────────────────┘
-                       │ Delegates to Service Layer
-                       ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                    SERVICE LAYER                                │
-├─────────────────────────────────────────────────────────────────┤
-│  api/services/live-capture/                                     │
-│  - service.go (orchestrator, routes to unified recording)       │
-│  - workflow_generator.go (convert actions → workflows)          │
-│  - action_registry.go (action type mapping)                     │
-│                                                                  │
-│  api/services/recording/                                        │
-│  - service.go (unified recording: dedup, cache, persistence)    │
-│  - persistence/ (SQLite repository)                             │
-└──────────────────────┬──────────────────────────────────────────┘
-                       │
-         ┌─────────────┼─────────────┐
-         ▼             ▼             ▼
-┌──────────────┐ ┌──────────────┐ ┌──────────────────┐
-│  Session     │ │  Unified     │ │  Playwright      │
-│  Manager     │ │  Recording   │ │  Driver Client   │
-│              │ │  Service     │ │  (Forward calls) │
-└──────────────┘ └──────────────┘ └──────────────────┘
-         │             │                      │
-         └─────────────┼──────────────────────┘
-                       │ WebSocket Broadcasts & Storage
-                       ▼
-┌─────────────────────────────────────────────────────────────────┐
-│                    STORAGE LAYER                                │
-├─────────────────────────────────────────────────────────────────┤
-│  - api/services/archive-ingestion/session_profiles.go           │
-│  - Database (SQLite via recording/persistence)                  │
-│  - Session profile storage (cookies, storage state, history)    │
-└─────────────────────────────────────────────────────────────────┘
-```
+### Service Layer
+
+The recording service owns action identity, durable append, and timeline query
+behavior; live-capture owns session orchestration and workflow generation.
 
 ## Data Structures
 
 ### Action Recording - RecordedAction
 
-**File**: [CODE: api/automation/driver/types.go:149-171]
-
-```
-┌─────────────────────────┐
-│ RecordedAction          │
-├─────────────────────────┤
-│ ID: uuid                │
-│ SessionID               │
-│ SequenceNum: 1,2,3...   │
-│ Timestamp               │
-│ ActionType: click|type  │
-│ Confidence: 0.0-1.0     │
-│ Selector: {             │
-│   Primary: "css"        │
-│   Candidates: [...]     │
-│ }                       │
-│ ElementMeta: tag,id,etc │
-│ BoundingBox: x,y,w,h    │
-│ Payload: {action data}  │
-│ URL                     │
-│ PageID                  │
-│ PageTitle               │
-└─────────────────────────┘
-```
+The driver wire type is [CODE: api/automation/driver/types.go]. It carries the
+observed action payload; live-capture adds resolved page identity and the
+recording service assigns durable ordering when appending.
 
 ### History Recording - PageEvent + SessionProfile
 
-**File**: [CODE: api/domain/page.go]
-
-```
-┌─────────────────────────┐             ┌─────────────────────────┐
-│ PageEvent               │             │ SessionProfile          │
-├─────────────────────────┤             │ (persistence)           │
-│ ID: uuid                │             ├─────────────────────────┤
-│ Type: page_created      │             │ ID                      │
-│       page_navigated    │             │ Name                    │
-│       page_closed       │             │ StorageState (cookies,  │
-│ PageID                  │────────────▶│   localStorage)         │
-│ URL                     │             │ History: [              │
-│ Title                   │             │   {URL, Title, Time}    │
-│ Timestamp               │             │ ]                       │
-└─────────────────────────┘             │ OpenTabs: [{state}]     │
-                                        └─────────────────────────┘
-```
+Page lifecycle events are owned by [CODE: api/domain/page.go]. Saved browser
+state and tab history are owned separately by
+[CODE: api/services/session-profile/persistence/].
 
 ### Unified Timeline Entry
 
-**File**: [CODE: api/domain/timeline.go]
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│                      TimelineEntry                           │
-├─────────────────────────────────────────────────────────────┤
-│ ID: uuid                                                     │
-│ Type: "action" | "page_event"                                │
-│ Timestamp: time.Time                                         │
-│ PageID: uuid                                                 │
-├─────────────────────────────────────────────────────────────┤
-│ Action: *RecordedActionEntry    (if Type == "action")        │
-│   └─ ID, ActionType, URL, SequenceNum, Timestamp,            │
-│      Selector, Payload, Confidence, PageTitle                │
-├─────────────────────────────────────────────────────────────┤
-│ PageEvent: *PageEvent           (if Type == "page_event")    │
-│   └─ ID, Type, PageID, URL, Title, OpenerID, Timestamp       │
-└─────────────────────────────────────────────────────────────┘
-```
+The durable repository representation is
+[CODE: api/services/recording/persistence/types.go]. The API response projection
+is [CODE: api/domain/timeline.go]; current action payloads use the generated
+timeline proto, while lifecycle events remain separate page-event payloads.
 
 ## Recording Flow in Detail
 
-```
-                    USER INTERACTS WITH BROWSER
-                              │
-              ┌───────────────┴───────────────┐
-              ▼                               ▼
-     ┌─────────────────┐             ┌─────────────────┐
-     │ Mouse/Keyboard  │             │ Navigation      │
-     │ Events          │             │ Events          │
-     └────────┬────────┘             └────────┬────────┘
-              │                               │
-              ▼                               ▼
-     ┌─────────────────┐             ┌─────────────────┐
-     │ Playwright      │             │ Page Lifecycle  │
-     │ Driver Capture  │             │ Monitoring      │
-     └────────┬────────┘             └────────┬────────┘
-              │                               │
-              │  POST /action                 │  WebSocket broadcast
-              ▼                               ▼
-     ┌─────────────────────────────────────────────────┐
-     │            record_mode.go Handler               │
-     │  ┌─────────────────┐   ┌─────────────────────┐  │
-     │  │ReceiveRecording │   │ Page Event Handlers │  │
-     │  │Action()         │   │ (create/nav/close)  │  │
-     │  └────────┬────────┘   └──────────┬──────────┘  │
-     └───────────┼────────────────────────┼────────────┘
-                 │                        │
-                 ▼                        ▼
-     ┌─────────────────────────────────────────────────┐
-     │      services/recording/service.go             │
-     │  ┌─────────────────────────────────────────┐    │
-     │  │ RecordAction()    RecordPageEvent()     │    │
-     │  │  • Dedup navigate  • Track page state   │    │
-     │  │  • Assign PageID   • Emit page_created  │    │
-     │  │  • Hot cache +     • Emit page_navigated│    │
-     │  │    DB persist      • Emit page_closed   │    │
-     │  └─────────────────────────────────────────┘    │
-     └────────────────────────┬────────────────────────┘
-                              │
-                              ▼
-     ┌─────────────────────────────────────────────────┐
-     │           HOT CACHE + DATABASE                  │
-     │  In-memory cache + SQLite persistence           │
-     └────────────────────────┬────────────────────────┘
-                              │
-              ┌───────────────┴───────────────┐
-              ▼                               ▼
-     ┌─────────────────┐             ┌─────────────────┐
-     │ WebSocket       │             │ Workflow        │
-     │ Broadcast to UI │             │ Generation      │
-     │ (real-time)     │             │ (on demand)     │
-     └─────────────────┘             └─────────────────┘
-```
+Manual action ingress enters through the recording handler; AI navigation and
+page lifecycle observations also use live-capture. Each path resolves page
+identity and appends through the recording service before acknowledging or
+notifying clients. Workflow generation reads the durable timeline on demand.
+The exact routes and ordering are owned by
+[CODE: api/handlers/record_mode_actions.go],
+[CODE: api/services/live-capture/service.go], and
+[CODE: api/services/recording/service.go].
 
 ## Key Distinction: Action vs History Recording
 
@@ -236,13 +69,13 @@ Both flow through a **unified Timeline** that interleaves actions and page event
 | **What** | User interactions | Page lifecycle |
 | **Examples** | click, type, scroll, hover | page_created, page_navigated, page_closed |
 | **Source** | Playwright event capture | Page lifecycle hooks |
-| **Storage** | Hot cache + SQLite DB | Hot cache + SQLite DB + SessionProfile |
+| **Storage** | Durable timeline journal | Durable timeline journal; saved browser state remains in SessionProfile |
 | **Purpose** | Replay interactions | Restore tabs/cookies, track navigation |
-| **Deduplication** | Navigate actions within 500ms | None needed |
+| **Identity** | Retries reuse the action ID; distinct action IDs remain distinct | Created/closed events use stable page identity; navigation/activation use observation time |
 
 ## Navigation Events: The Overlap
 
-Navigation creates BOTH an action AND a page event:
+An observed navigation action may accompany a page event:
 
 ```
 User clicks link or API handler called
@@ -262,8 +95,8 @@ User clicks link or API handler called
 │  └─────────────────────┘    └─────────────────────────────┘ │
 │            │                           │                     │
 │            ▼                           ▼                     │
-│      Timeline Entry              WebSocket Broadcast         │
-│      (for replay)                (for UI update)             │
+│      Timeline Entries            WebSocket Broadcasts        │
+│      (action + page event)        (action + page event)        │
 └─────────────────────────────────────────────────────────────┘
 ```
 
@@ -288,101 +121,50 @@ User clicks link or API handler called
                                     └────────────────────┘
 ```
 
-### PageTracker Implementation
+## Action Persistence
 
-```go
-type PageTracker struct {
-    pages          map[uuid.UUID]*domain.Page     // All pages by Vrooli ID
-    activePageID   uuid.UUID                      // Currently active page
-    driverToVrooli map[string]uuid.UUID          // Driver ID → Vrooli ID
-    vrooliToDriver map[uuid.UUID]string          // Vrooli ID → Driver ID
-}
-```
+### Journal Identity
 
-## Deduplication Logic
-
-**Problem**: When user navigates via API handler AND browser JavaScript, two navigate events fire.
-
-**Solution**: Deduplicate within 500ms window (in [CODE: api/services/recording/service.go])
-
-```go
-const duplicateNavigateThreshold = 500 * time.Millisecond
-
-// Skip duplicate navigate actions to the same URL
-if action.ActionType == "navigate" && action.URL != "" {
-    for i := len(entries) - 1; i >= len(entries)-5; i-- {  // Check last 5
-        existing := entries[i]
-        if existing.Action.ActionType == "navigate" &&
-           existing.Action.URL == action.URL &&
-           ts.Sub(existing.Timestamp) < duplicateNavigateThreshold {
-            return  // Duplicate! Skip it
-        }
-    }
-}
-```
+Retries use the observed action ID. The repository assigns one durable sequence
+inside the insert and rejects conflicting reuse of an ID. Separate observations
+to the same URL remain separate; timestamp proximity is not a deduplication key.
 
 ## Session Profile Persistence
 
-**File**: [CODE: api/services/archive-ingestion/session_profiles.go]
-
-```go
-type SessionProfile struct {
-    ID              string
-    Name            string
-    CreatedAt       time.Time
-    UpdatedAt       time.Time
-    LastUsedAt      time.Time
-    StorageState    json.RawMessage       // Cookies, localStorage, etc
-    BrowserProfile  *BrowserProfile       // Fingerprint, behavior, proxy
-    History         []HistoryEntry        // Navigation history (newest first)
-    HistorySettings *HistorySettings      // When to capture history
-    OpenTabs        []TabState            // Tabs to restore
-}
-```
-
-### When History is Captured
-
-| Event | Handler | Purpose |
-|-------|---------|---------|
-| Tab Restoration | `CreateRecordingSession` | Restore previously open tabs |
-| Session Close | `CloseRecordingSession` | Save final state |
-| Navigation (initial) | `CreateRecordingSession` | Capture starting URL |
-| Stop Recording | `StopLiveRecording` | Persist timeline |
-| Manual Persist | `PersistRecordingSession` | On-demand save |
+Saved browser state, navigation history, and restorable tabs are owned by
+[CODE: api/services/session-profile/persistence/types.go] and its persistence
+service. They are a separate concern from timeline event persistence.
 
 ## Supported Action Types
 
-**File**: [CODE: api/automation/actions/types.go]
+This is the recording/execution action vocabulary owned by the API. The
+user-facing palette and per-node guides are listed separately in the generated
+[Node Index](../NODE_INDEX.md).
+`custom` is the parser fallback for unrecognized recorded labels; it is not a
+palette node, and validators still reject other unknown action values.
 
-| Category | Action Types |
-|----------|-------------|
-| **Navigation** | `navigate` |
-| **Mouse** | `click`, `hover`, `dragDrop`, `scroll` |
-| **Keyboard** | `type`, `keyboard`, `shortcut` |
-| **Focus** | `focus`, `blur` |
-| **Forms** | `select`, `uploadFile` |
-| **Waiting** | `wait`, `assert`, `screenshot` |
-| **Data** | `extract`, `evaluate`, `setVariable` |
-| **Page Mgmt** | `tabSwitch`, `frameSwitch` |
-| **Control** | `conditional`, `loop`, `subflow` |
-| **Storage** | `setCookie`, `getCookie`, `clearCookie`, `setStorage`, `getStorage`, `clearStorage` |
-| **Network** | `networkMock` |
-| **Custom** | `custom` |
+<!-- BEGIN GENERATED ACTION TYPES source=api/automation/actions/types.go source_sha256=eb5662cbb5c7965d27134c0e5e63e175dc69a9fc882f122278ecce58fc6739d6 block_sha256=884099af5b224554e2f83a1dbed410dfd92c9eb9875799e3c2f721ab8d07cc56 -->
+| Category | Supported action types |
+| --- | --- |
+| Navigation | `navigate` |
+| Mouse interactions | `click`, `dragDrop`, `gesture`, `hover`, `rotate`, `scroll` |
+| Keyboard/input | `keyboard`, `shortcut`, `type` |
+| Focus management | `blur`, `focus` |
+| Form interactions | `select`, `uploadFile` |
+| Waiting and assertions | `assert`, `screenshot`, `wait` |
+| Data extraction and manipulation | `evaluate`, `extract`, `setVariable`, `useVariable` |
+| Context switching | `frameSwitch`, `tabSwitch` |
+| Control flow | `conditional`, `loop`, `subflow` |
+| Cookie and storage management | `clearCookie`, `clearStorage`, `getCookie`, `getStorage`, `setCookie`, `setStorage` |
+| Network | `networkMock` |
+| Custom/extensibility | `custom` |
+<!-- END GENERATED ACTION TYPES -->
 
 ## Key Files Summary
 
-| Layer | File | Purpose |
-|-------|------|---------|
-| **Handler** | [CODE: api/handlers/record_mode.go] | Routes actions & page events |
-| **Handler Types** | [CODE: api/handlers/record_mode_types.go] | Request/response types |
-| **Service** | [CODE: api/services/recording/service.go] | Unified recording + dedup + persistence |
-| **Service** | [CODE: api/services/live-capture/service.go] | Session orchestration, routes to unified recording |
-| **Service** | [CODE: api/services/live-capture/workflow_generator.go] | Action → workflow conversion |
-| **Types** | [CODE: api/automation/driver/types.go:149-171] | RecordedAction struct |
-| **Domain** | [CODE: api/domain/timeline.go] | TimelineEntry, PageEvent types |
-| **Domain** | [CODE: api/domain/page.go] | Page, PageStatus types |
-| **Session** | [CODE: api/automation/session/pages.go] | Multi-page tracking |
-| **Persist** | [CODE: api/services/archive-ingestion/session_profiles.go] | History persistence |
+Current service, handler, and session owners are indexed in the
+[BAS owner map](owner-map.md). The [execution architecture](execution.md)
+owns workflow sequencing and durable execution evidence.
 
 ## Workflow Generation from Recording
 
@@ -391,587 +173,139 @@ type SessionProfile struct {
 ```
 1. User calls POST /api/v1/recordings/live/{sessionId}/generate-workflow
 2. Fetch recorded actions from timeline
-3. Apply action merging:
-   - Consecutive type actions → merge text
-   - Consecutive scrolls → use final position
-   - Remove focus events before type on same element
-4. Insert smart wait nodes between actions
-5. Build flow definition (nodes + edges for visual workflow)
+3. Validate replay context and join complete drag phases. Unknown action types
+   and incomplete drags fail explicitly. Multi-page targets require logical page
+   bindings and deterministic opener ordering; frame observations require a
+   bounded captured selector path. Missing or ambiguous identities fail closed.
+4. Coalesce full snapshots only within the same page/frame/URL/selector:
+   - Input snapshots → final complete value (including empty), preserving submit boundaries
+   - Absolute scroll snapshots with matching axes → final coordinates
+   - Focus immediately before input on the same target → input supplies focus
+   Raw recording payloads remain unchanged.
+5. Use compiler parameter builders to create typed WorkflowDefinitionV2 nodes and
+   insert typed smart waits. Modifiers, click counts, focus/blur and drag/drop
+   retain their action semantics through compilation.
 6. Create workflow via catalog service
 7. Return workflow ID to user
 ```
 
+The generated candidate may switch among pages when each target has a logical
+binding and popup opener timing is unambiguous. Captured frames become frame
+transitions when their selector path is present. These generation checks do not
+qualify full saved-workflow replay across tabs or frames in a fresh context;
+see the [scenario architecture map](../concepts/ARCHITECTURE.md#recorded-action-conversion-target-bas-work-011).
+
 ## Telemetry Pipeline
 
 ```
-driver.RecordedAction
+driver receipt / RecordedAction
          │
          ▼
-RecordedActionToTelemetry()
-         │
-         ▼
-ActionTelemetry (unified intermediate)
-         │
-         ▼
-TelemetryToTimelineEntry()
+BuildRecordingTimelineEntry()
          │
          ▼
 bastimeline.TimelineEntry (proto)
-         │
-         ▼
-protojson.Marshal() with snake_case names
-         │
-         ▼
-WebSocket broadcast to UI
+    ┌────┴────────┐
+    ▼             ▼
+SQLite journal   WebSocket broadcast
+    │             │
+    └──────┬──────┘
+           ▼
+UI generated proto decode; TimelineItem projection at the view boundary
 ```
 
 ## Architectural Patterns
 
-1. **Unified Timeline**: Actions AND page events interleaved chronologically
-2. **Deduplication**: Navigate actions deduplicated within 500ms window
-3. **Multi-Page**: Bidirectional mapping between driver page IDs and Vrooli UUIDs
-4. **Dual Format Broadcast**: WebSocket sends both legacy RecordedAction AND proto TimelineEntry
-5. **Smart Merging**: Consecutive type/scroll actions merged during workflow generation
-6. **Persistence**: Session profiles store cookies, history, browser profile, open tabs
-7. **Mode-Aware Session**: Same Session wrapper used for recording OR execution
+1. **Shared journal**: Actions and page events use one ordered durable timeline,
+   with separate entry payloads.
+2. **Retry identity**: Replaying an action ID is idempotent; distinct action IDs
+   remain distinct even when they target the same URL close together.
+3. **Commit before delivery**: Repository failure prevents success and timeline
+   broadcast; delivery metrics do not alter the durable commit.
+4. **Workflow projection**: Live-capture converts the journal into workflow
+   nodes on demand; the UI timeline continues to display the recorded history.
+5. **Separate profile state**: SessionProfile owns browser state and restorable
+   tabs; it is not the action journal.
 
-## Unified Recording Architecture
+## Unified Recording
 
-The recording system uses a **unified recording service** that handles all action and page event
-persistence. Both manual recording (user interactions) and AI navigation actions flow through
-the same recording pipeline, ensuring consistency.
-
-### Architecture
-
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                         UNIFIED RECORDING ARCHITECTURE                       │
-├─────────────────────────────────────────────────────────────────────────────┤
-│                                                                              │
-│   MANUAL RECORDING              AI NAVIGATION                               │
-│   (user clicks in browser)      (navigator issues commands)                 │
-│          │                              │                                    │
-│          │ HTTP callback                │ Step callback                      │
-│          ▼                              ▼                                    │
-│   ┌─────────────────────────────────────────────────────────────────┐       │
-│   │         LIVE-CAPTURE SERVICE (api/services/live-capture/)        │       │
-│   │                                                                  │       │
-│   │   AddTimelineAction(sessionID, action, pageID)                  │       │
-│   │     • Routes to unified recording service                       │       │
-│   │     • Source determined from payload["source"]                  │       │
-│   │       - "ai" → ActionSourceAI                                   │       │
-│   │       - default → ActionSourceManual                            │       │
-│   │                                                                  │       │
-│   └─────────────────────────────────────────────────────────────────┘       │
-│                              │                                               │
-│                              ▼                                               │
-│   ┌─────────────────────────────────────────────────────────────────┐       │
-│   │           UNIFIED RECORDING SERVICE                              │       │
-│   │           (api/services/recording/service.go)                    │       │
-│   │                                                                  │       │
-│   │   • RecordAction(sessionID, action, pageID, source)             │       │
-│   │   • RecordPageEvent(sessionID, event)                           │       │
-│   │   • Single deduplication (500ms navigate threshold)             │       │
-│   │   • Hot cache + DB persistence (timeline_entries)               │       │
-│   │   • WebSocket broadcast                                         │       │
-│   └─────────────────────────────────────────────────────────────────┘       │
-│                              │                                               │
-│                              ▼                                               │
-│   ┌─────────────────────────────────────────────────────────────────┐       │
-│   │           PERSISTENCE LAYER                                      │       │
-│   │           (api/services/recording/persistence/)                  │       │
-│   │                                                                  │       │
-│   │   Database Table: timeline_entries                               │       │
-│   │   • id, session_id, page_id, sequence                           │       │
-│   │   • type (action | page_event)                                  │       │
-│   │   • action_data, page_event_data (JSON)                         │       │
-│   │   • timestamp, created_at                                       │       │
-│   └─────────────────────────────────────────────────────────────────┘       │
-│                                                                              │
-└─────────────────────────────────────────────────────────────────────────────┘
-```
-
-### Data Flow
-
-1. **Driver/Navigator Callback**: Actions arrive via HTTP POST (manual) or step callback (AI)
-2. **Live-Capture Service**: [CODE: api/services/live-capture/service.go] routes to unified recording
-3. **Deduplication**: [CODE: api/services/recording/service.go] filters duplicate navigate actions (500ms)
-4. **Persistence**: Writes to DB via persistence layer + maintains hot cache
-5. **Broadcast**: WebSocket listeners notified of new actions
+Manual recording and AI navigation use the same recording service boundary.
 
 ### Database Schema
 
-**File**: [CODE: initialization/postgres/schema_sqlite.sql]
-
-```sql
--- Recording sessions (aggregate root)
-CREATE TABLE recording_sessions (
-    id TEXT PRIMARY KEY,
-    profile_id TEXT,                              -- Optional link to SessionProfile
-    status TEXT NOT NULL DEFAULT 'active',        -- active | closed
-    viewport_width INTEGER,
-    viewport_height INTEGER,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    closed_at TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-
--- Recording actions (persisted interactions)
-CREATE TABLE recording_actions (
-    id TEXT PRIMARY KEY,
-    session_id TEXT NOT NULL REFERENCES recording_sessions(id) ON DELETE CASCADE,
-    page_id TEXT NOT NULL,
-    sequence_num INTEGER NOT NULL,
-    action_type TEXT NOT NULL,                    -- click, type, navigate, etc.
-    timestamp TIMESTAMP NOT NULL,
-    duration_ms INTEGER,
-    selector TEXT,                                -- JSON: SelectorSet
-    element_meta TEXT,                            -- JSON: ElementMeta
-    bounding_box TEXT,                            -- JSON: BoundingBox
-    payload TEXT,                                 -- JSON: action-specific data
-    url TEXT,
-    page_title TEXT,
-    confidence REAL DEFAULT 1.0,
-    source TEXT DEFAULT 'auto',                   -- auto | manual | ai_suggested
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE(session_id, sequence_num)
-);
-```
+The owner schema is [CODE: api/internal/recording/schema.sql]. It defines session
+metadata and the ordered `timeline_entries` journal. New action writes and page
+events share that journal; action payloads use the canonical timeline proto.
+Follow the owner file for exact columns and indexes.
 
 ### Domain Entities
 
-#### RecordingAction
-**File**: [CODE: api/domain/action.go]
+#### Recording Action
+See [CODE: api/domain/action.go]. `RecordingAction` remains the domain
+representation used when reading legacy action payloads; current journal
+writes use generated timeline-proto entries. Its exact fields and provenance
+values belong to the Go type.
 
-```go
-type RecordingAction struct {
-    ID              uuid.UUID
-    SessionID       string
-    PageID          uuid.UUID
-    SequenceNum     int
-    ActionType      string                 // click, type, navigate, etc.
-    Timestamp       time.Time
-    DurationMs      int
-    Selector        *SelectorSet
-    ElementMeta     *ElementMeta
-    BoundingBox     *BoundingBox
-    Payload         map[string]interface{}
-    URL             string
-    PageTitle       string
-    Confidence      float64
-    Source          ActionSource           // auto, manual, ai_suggested
-    CreatedAt       time.Time
-}
-```
+#### Action Source
+The owner defines `auto`, `manual`, and `ai_suggested` provenance values in
+[CODE: api/domain/action.go].
 
-#### RecordingSession
-**File**: [CODE: api/domain/session.go]
+#### Recording Session
+See [CODE: api/domain/session.go]. The domain type owns the active-to-closed
+transition; `ActionCount` is computed on read and is not a stored session
+column.
 
-```go
-type RecordingSession struct {
-    ID              string
-    ProfileID       string                 // Optional link to SessionProfile
-    Status          SessionStatus          // active | closed
-    ViewportWidth   int
-    ViewportHeight  int
-    CreatedAt       time.Time
-    ClosedAt        *time.Time
-    ActionCount     int                    // Computed on read
-}
-```
+#### Session Status
+The only persisted statuses are `active` and `closed`; the domain permits
+active-to-closed and idempotent closed-to-closed transitions.
 
-### Repository Interface
+### Persistence Layer
 
-**File**: [CODE: api/recording/persistence/repository.go]
+[CODE: api/services/recording/persistence/repository.go] owns session lifecycle,
+atomic sequence assignment, entry reads, filtered timeline queries, counts and
+cleanup. [CODE: api/services/recording/persistence/types.go] defines the query
+contract: session or validated session-set scope, optional page/time/type
+filters, offset pagination, and a default limit of 100 capped at 1,000. The
+SQLite adapter hides the engine from the service. Production and leased test
+pools install the embedded `api/internal/recording/schema.sql`.
 
-```go
-type ActionRepository interface {
-    // Session lifecycle
-    CreateSession(ctx context.Context, session *domain.RecordingSession) error
-    GetSession(ctx context.Context, sessionID string) (*domain.RecordingSession, error)
-    CloseSession(ctx context.Context, sessionID string, closedAt time.Time) error
-    ListSessions(ctx context.Context, profileID *string, limit, offset int) ([]*domain.RecordingSession, error)
-    DeleteSession(ctx context.Context, sessionID string) error
+### Commit and Query Authority
 
-    // Action persistence
-    SaveAction(ctx context.Context, action *domain.RecordingAction) error
-    SaveActions(ctx context.Context, actions []*domain.RecordingAction) error
-    GetAction(ctx context.Context, actionID uuid.UUID) (*domain.RecordingAction, error)
-
-    // Queries
-    ListActions(ctx context.Context, query ActionQuery) ([]*domain.RecordingAction, error)
-    CountActions(ctx context.Context, sessionID string) (int, error)
-
-    // Cleanup
-    DeleteSessionActions(ctx context.Context, sessionID string) error
-    PruneOldSessions(ctx context.Context, olderThan time.Time) (int, error)
-}
-```
-
-### Query Patterns
-
-**File**: [CODE: api/recording/persistence/repository.go]
-
-```go
-type ActionQuery struct {
-    SessionID     string              // Required: filter by session
-    PageID        *uuid.UUID          // Optional: filter by page
-    ActionTypes   []string            // Optional: filter by action type
-    StartTime     *time.Time          // Optional: actions after this time
-    EndTime       *time.Time          // Optional: actions before this time
-    Source        *domain.ActionSource // Optional: filter by source
-    MinConfidence *float64            // Optional: minimum confidence threshold
-    Limit         int                 // Max results (default 100, max 1000)
-    Offset        int                 // Pagination offset
-}
-```
-
-### Dual-Write Strategy
-
-The service maintains both:
-1. **Hot Cache** (memory): Last N actions per session for WebSocket speed
-2. **Database** (SQLite): Full persistence for durability
-
-```go
-// On each action:
-1. Persist to database via ActionRepository
-2. Update hot cache (bounded to 1000 actions)
-3. Broadcast to WebSocket listeners
-
-// On timeline query:
-1. If hot cache has data AND no filters → return from cache (fast path)
-2. Otherwise → query database (accurate path)
-```
+The service appends through the repository before returning success or notifying
+subscribers. Storage failure propagates through HTTP ingestion and suppresses its
+broadcast. Query totals and offsets always come from durable history; there is no
+process-local history or sequence cache. A missing repository is an error.
 
 ### Relationship to Existing Components
 
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                               SessionProfile                                 │
-│                         [CODE: api/services/archive-ingestion/]             │
-│   - History[] (navigation breadcrumbs)                                      │
-│   - StorageState (cookies, localStorage)                                    │
-│   - BrowserProfile (anti-detection)                                         │
-│   - OpenTabs[] (tab restoration)                                            │
-└──────────────────────────────────┬──────────────────────────────────────────┘
-                                   │ 1:N (profile has many sessions)
-                                   ▼
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                           RecordingSession                                   │
-│                     [CODE: api/services/recording/]                         │
-│   - ID, ProfileID (optional link)                                           │
-│   - Status (active/closed)                                                  │
-│   - ViewportWidth/Height                                                    │
-│   - CreatedAt/ClosedAt                                                      │
-└──────────────────────────────────┬──────────────────────────────────────────┘
-                                   │ 1:N (session has many actions)
-                                   ▼
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                           RecordingAction                                    │
-│                     [CODE: api/services/recording/]                         │
-│   - ID, SessionID, PageID, SequenceNum                                      │
-│   - ActionType (click, type, navigate, etc.)                                │
-│   - Selector, ElementMeta, Payload                                          │
-│   - Confidence, Source (manual | ai)                                        │
-└──────────────────────────────────┬──────────────────────────────────────────┘
-                                   │ Timeline view
-                                   ▼
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                            TimelineEntry                                     │
-│                         [CODE: api/domain/timeline.go]                      │
-│   - Unified view of Action + PageEvent                                      │
-│   - Used for UI display and workflow generation                             │
-└─────────────────────────────────────────────────────────────────────────────┘
-```
+A recording session may reference one saved profile. The session owns ordered
+journal entries of either action or page-event type; generated workflow nodes
+are a derived consumer of the action history. Session profile persistence stays
+separate and is linked above.
 
-### Key Files for Persistence
-
-| Layer | File | Purpose |
-|-------|------|---------|
-| **Domain** | [CODE: api/domain/action.go] | RecordingAction, ActionSource, SelectorSet |
-| **Domain** | [CODE: api/domain/session.go] | RecordingSession, SessionStatus |
-| **Service** | [CODE: api/services/recording/service.go] | Unified recording: dedup, hot cache, persistence, broadcast |
-| **Service** | [CODE: api/services/recording/recorder.go] | ActionRecorder interface and types |
-| **Persist** | [CODE: api/services/recording/persistence/repository.go] | Repository interface |
-| **Persist** | [CODE: api/services/recording/persistence/sqlite.go] | SQLite implementation |
-| **Live-Capture** | [CODE: api/services/live-capture/service.go] | Session management, routes to unified recording |
-| **Wire** | [CODE: api/internal/wire/wire.go] | Dependency injection |
-
-## ActionRecorder Interface & Observability
-
-_Added: 2026-01-31_
-
-The recording pipeline now provides **full observability** through the `ActionRecorder` interface, which unifies persistence and WebSocket broadcast into a single operation with detailed metrics.
-
-### Problem Solved
-
-Previously, recording had a **dual-write anti-pattern**:
-
-```go
-// OLD: Two separate writes with silent failure modes
-h.recordModeService.AddTimelineAction(sessionID, &action, pageID)  // Write 1: Persistence
-h.wsHub.BroadcastRecordingEntry(sessionID, entry)                  // Write 2: WebSocket
-// Either could fail silently with no visibility into which failed
-```
-
-### ActionRecorder Interface
-
-**File**: [CODE: api/services/recording/recorder.go]
-
-```go
-type ActionRecorder interface {
-    RecordActionUnified(ctx context.Context, req RecordActionRequest) (*ActionRecordResult, error)
-    RecordPageEventUnified(ctx context.Context, req RecordPageEventRequest) (*ActionRecordResult, error)
-}
-
-type RecordActionRequest struct {
-    SessionID     string
-    Action        *driver.RecordedAction
-    PageID        uuid.UUID
-    Source        ActionSource      // ActionSourceManual, ActionSourceAuto, ActionSourceAI
-    CorrelationID string            // For tracing through pipeline
-}
-
-type ActionRecordResult struct {
-    ActionID        uuid.UUID
-    CorrelationID   string
-    SequenceNum     int
-    Persisted       bool              // Did persistence succeed?
-    BroadcastSent   bool              // Did broadcast reach any clients?
-    SubscriberCount int               // How many clients were subscribed?
-    SentCount       int               // How many clients received the message?
-    DroppedCount    int               // How many clients had full buffers?
-    Errors          []ActionRecordError
-}
-
-func (r *ActionRecordResult) HasErrors() bool
-```
-
-### Observability Pipeline
-
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                      RECORDING OBSERVABILITY PIPELINE                        │
-├─────────────────────────────────────────────────────────────────────────────┤
-│                                                                              │
-│   HTTP ENTRY POINT                                                           │
-│   ────────────────                                                           │
-│   POST /recordings/live/{sessionId}/action                                   │
-│        │                                                                     │
-│        ├─► generateCorrelationID(sessionID)                                  │
-│        │   Format: rec-{session[:8]}-{unix_nano_timestamp}                   │
-│        │   Example: rec-abc12345-1706745600123456789                         │
-│        │                                                                     │
-│        └─► log.WithField("correlation_id", corrID).Debug("Action received")  │
-│                                                                              │
-│   UNIFIED RECORDING                                                          │
-│   ─────────────────                                                          │
-│        │                                                                     │
-│        ├─► 1. Validate request                                               │
-│        │      - Check session exists                                         │
-│        │      - Validate action data                                         │
-│        │      - Return validation error in result if invalid                 │
-│        │                                                                     │
-│        ├─► 2. Check deduplication (500ms navigate threshold)                 │
-│        │      - If duplicate: result.Persisted = false, return early         │
-│        │                                                                     │
-│        ├─► 3. Persist to hot cache + DB                                      │
-│        │      - result.Persisted = true on success                           │
-│        │      - Append error to result.Errors on failure                     │
-│        │                                                                     │
-│        └─► 4. Broadcast to WebSocket                                         │
-│               - result.SubscriberCount = N                                   │
-│               - result.SentCount = M (successful)                            │
-│               - result.DroppedCount = N-M (buffer full)                      │
-│               - result.BroadcastSent = (M > 0)                               │
-│                                                                              │
-│   RESULT RETURNED                                                            │
-│   ───────────────                                                            │
-│        │                                                                     │
-│        └─► ActionRecordResult with full metrics                              │
-│                                                                              │
-└─────────────────────────────────────────────────────────────────────────────┘
-```
+## Commit Acknowledgment and Observability
 
 ### BroadcastResult Metrics
 
-**File**: [CODE: api/websocket/hub.go]
+The service records actions and page events through one durable repository.
+HTTP ingestion rejects unknown sessions and returns a storage error before any
+timeline broadcast. Delivery counts describe WebSocket delivery; they do not
+change the durable commit. Failed browser-operation recording is reported
+explicitly after the browser effect, which cannot be rolled back.
 
-```go
-type BroadcastResult struct {
-    SubscriberCount int   // Number of clients subscribed to this session
-    SentCount       int   // Successfully sent messages
-    DroppedCount    int   // Dropped due to full client buffers
-}
-```
-
-The WebSocket hub now returns `BroadcastResult` with detailed delivery metrics:
-
-```go
-func (h *Hub) BroadcastRecordingEntry(sessionID string, entry *UnifiedTimelineEntry) BroadcastResult {
-    result := BroadcastResult{}
-
-    // Log nil entry (observability)
-    if entry == nil {
-        h.log.WithField("session_id", sessionID).Warn("BroadcastRecordingEntry: nil entry")
-        return result
-    }
-
-    for client := range h.clients {
-        if client.RecordingSessionID != nil && *client.RecordingSessionID == sessionID {
-            result.SubscriberCount++
-            select {
-            case client.Send <- message:
-                result.SentCount++
-            default:
-                result.DroppedCount++
-                h.log.WithField("client_id", client.ID).Warn("client buffer full")
-            }
-        }
-    }
-
-    if result.SubscriberCount == 0 {
-        h.log.WithField("session_id", sessionID).Debug("no recording subscribers")
-    }
-
-    return result
-}
-```
-
-### Observability Benefits
-
-| Pipeline Step | Old Visibility | New Visibility |
-|---------------|----------------|----------------|
-| HTTP entry | Debug log | Debug log + **correlation ID** |
-| Validation | None | **Error in result.Errors** |
-| Deduplication | None | **result.Persisted = false** |
-| DB persistence | Warn on error | **result.Persisted + error details** |
-| WebSocket broadcast | **None** | **result.BroadcastSent, SubscriberCount** |
-| Client delivery | **None** | **result.SentCount, DroppedCount** |
-
-### Correlation ID Tracing
-
-Correlation IDs enable tracing actions through the entire pipeline:
-
-```
-# Searching logs for a "lost" action:
-
-$ grep "rec-abc12345-1706745600" api.log
-
-# What to look for:
-# 1. "Action received" with correlation_id → HTTP entry OK
-# 2. "Persisting action" → Validation passed
-# 3. "Action persisted" → DB write OK
-# 4. "Broadcast complete" with subscriber_count → WebSocket OK
-
-# Diagnosing issues:
-# - No "Persisting action" → validation/normalization failed
-# - No "Broadcast complete" → persistence failed
-# - subscriber_count=0 → no UI connected
-# - sent_count < subscriber_count → client buffers full
-```
-
-### Testing the ActionRecorder
-
-**File**: [CODE: api/handlers/record_mode_integration_test.go]
-
-```go
-func TestRecordingPipeline_EndToEnd(t *testing.T) {
-    repo := persistence.NewMockRepository()
-    hub := NewTestRecordingHub(logger)
-    recordingSvc := recording.NewService(repo, hub, logger, recording.ServiceConfig{})
-
-    // Subscribe test client
-    clientCh := hub.Subscribe(sessionID)
-    defer hub.Unsubscribe(sessionID)
-
-    // Record action via unified interface
-    result, err := recordingSvc.RecordActionUnified(ctx, recording.RecordActionRequest{
-        SessionID:     sessionID,
-        Action:        action,
-        PageID:        pageID,
-        Source:        recording.ActionSourceManual,
-        CorrelationID: "test-corr-123",
-    })
-
-    // Verify full observability
-    require.NoError(t, err)
-    assert.True(t, result.Persisted)
-    assert.True(t, result.BroadcastSent)
-    assert.Equal(t, 1, result.SubscriberCount)
-    assert.Equal(t, 1, result.SentCount)
-    assert.Equal(t, 0, result.DroppedCount)
-    assert.False(t, result.HasErrors())
-
-    // Verify WebSocket delivery
-    select {
-    case entry := <-clientCh:
-        assert.Equal(t, "click", entry.Action.ActionType)
-    case <-time.After(time.Second):
-        t.Fatal("Action did not appear in WebSocket")
-    }
-}
-```
-
-### Related Seams
-
-For testing and architecture details, see:
-- [DOC: docs/SEAMS.md#actionrecorder-seam] - ActionRecorder seam (#28)
-- [DOC: docs/SEAMS.md#recording-bounded-context] - Recording bounded context (#27)
-- [DOC: docs/SEAMS.md#websocket-hub-seam] - WebSocket hub seam (#8)
+Tests in services/recording/service_test.go use production SQLite schema, injected
+write failure, more than 1,000 events, reopen, concurrent connections and retries.
+handlers/record_mode_integration_test.go exercises the actual HTTP ingestion
+boundary. Full driver retry/reconnect and callback gap reporting remain separate
+qualification work.
 
 ## Manual Recording WebSocket Flow
 
-The following diagram shows the complete WebSocket message flow during a manual recording session:
-
-```
-BROWSER CLIENT                    API                      PLAYWRIGHT-DRIVER
-     |                             |                              |
-     | subscribe_recording         |                              |
-     | --------------------------> |                              |
-     |                             |                              |
-     |                             |  StartRecording(callbacks)   |
-     |                             |  ------------------------->  |
-     |                             |                              |
-     |                             |                              |
-     |  ================================================================
-     |  RECORDING ACTIVE
-     |  ================================================================
-     |                             |                              |
-     |                             |    <---- User clicks in      |
-     |                             |          browser             |
-     |                             |                              |
-     |                             |    POST /action (callback)   |
-     |                             |  <------------------------   |
-     |                             |                              |
-     |  recording_action           |                              |
-     |  <------------------------- |                              |
-     |  { type: "click", ... }     |                              |
-     |                             |                              |
-     |                             |    POST /frame (callback)    |
-     |                             |  <------------------------   |
-     |                             |                              |
-     |  binary frame (JPEG)        |                              |
-     |  <------------------------- |                              |
-     |                             |                              |
-     |  recording_input            |                              |
-     |  { type: "pointerMove" }    |                              |
-     |  -------------------------> |                              |
-     |                             |  POST /record/input          |
-     |                             |  ------------------------->  |
-     |                             |                              |
-     |  ================================================================
-     |  USER STOPS RECORDING
-     |  ================================================================
-     |                             |                              |
-     |                             |  GenerateWorkflow()          |
-     |                             |  ------------->              |
-     |                             |                              |
-     |  workflow_created           |                              |
-     |  { workflowId: "..." }      |                              |
-     |  <------------------------- |                              |
-     |                             |                              |
-```
+The client subscribes to a recording session while the API starts driver
+callbacks. The driver sends action and page observations to the API and streams
+frames; the hub delivers timeline events and frames according to the client's
+subscription choice. Client input travels through the API to the driver. The
+message table and frame-source section below define the protocol details.
 
 ### WebSocket Message Types
 
@@ -979,7 +313,7 @@ BROWSER CLIENT                    API                      PLAYWRIGHT-DRIVER
 
 | Message Type | Purpose |
 |--------------|---------|
-| `subscribe_recording` | Join a recording session |
+| `subscribe_recording` | Join a recording session; `frames: false` selects events only (timeline), omission or `true` also receives binary frames (viewer) |
 | `unsubscribe_recording` | Leave a recording session |
 | `recording_input` | Forward mouse/keyboard input to driver |
 | `subscribe_driver_status` | Subscribe to driver health status |
@@ -989,88 +323,53 @@ BROWSER CLIENT                    API                      PLAYWRIGHT-DRIVER
 | Message Type | Purpose |
 |--------------|---------|
 | `recording_action` | Action captured (click, type, etc.) |
-| `binary frame` | Raw JPEG frame data |
+| `binary frame` | Four-byte big-endian header length, version 1 JSON source header, JPEG bytes |
 | `page_event` | Page lifecycle (created, navigated, closed) |
 | `page_switch` | Active page changed |
 | `perf_stats` | Performance data (debug mode) |
 
-## Complete Recording Flow
+## Recording and Workflow Boundaries
 
-```
-┌─────────────────────────────────────────────────────────────────────┐
-│ USER INTERACTIONS IN BROWSER                                        │
-│ - Click, type, drag, navigate, etc.                                │
-└──────────────────────┬──────────────────────────────────────────────┘
-                       | (Native Playwright capture)
-                       v
-┌─────────────────────────────────────────────────────────────────────┐
-│ PLAYWRIGHT-DRIVER                                                   │
-│ - Observes actions via browser events                              │
-│ - Collects metadata: selectors, element info                       │
-│ - POSTs action JSON to callback URL                                │
-│ - Captures frames on interval or demand                            │
-│ - POSTs frames via WebSocket or HTTP                               │
-│ - Emits page lifecycle events                                      │
-└──────────────────────┬──────────────────────────────────────────────┘
-                       | (HTTP POST / WebSocket)
-                       v
-┌─────────────────────────────────────────────────────────────────────┐
-│ API HANDLER LAYER                                                   │
-│ - ReceiveRecordingAction: Parse and store action                   │
-│ - ReceiveRecordingFrame: Store/broadcast frame                     │
-│ - HandleDriverFrameStream: WebSocket binary streaming              │
-│ - ForwardRecordingInput: Forward input to driver                   │
-└──────────────────────┬──────────────────────────────────────────────┘
-                       | (Delegates to service)
-                       v
-┌─────────────────────────────────────────────────────────────────────┐
-│ SERVICE LAYER                                                       │
-│ - Route to unified recording service                               │
-│ - Deduplicate navigate actions (500ms window)                      │
-│ - Store in hot cache + persist to database                         │
-│ - Track pages with PageTracker                                     │
-└──────────────────────┬──────────────────────────────────────────────┘
-                       | (Broadcasts via WebSocket Hub)
-                       v
-┌─────────────────────────────────────────────────────────────────────┐
-│ WEBSOCKET HUB                                                       │
-│ - Broadcast action to subscribed clients                           │
-│ - Broadcast frames (binary or base64)                              │
-│ - Broadcast page events                                            │
-│ - Forward input from clients to driver                             │
-└──────────────────────┬──────────────────────────────────────────────┘
-                       | (WebSocket messages)
-                       v
-┌─────────────────────────────────────────────────────────────────────┐
-│ BROWSER CLIENT (UI)                                                 │
-│ - Display recording timeline                                       │
-│ - Show live video stream                                           │
-│ - Accept user input (manual interaction)                           │
-│ - Allow user to generate workflow from recording                   │
-└─────────────────────────────────────────────────────────────────────┘
-
-When user requests workflow generation:
-  |
-  v
-recordModeService.GenerateWorkflow()
-  |-- Get recorded actions
-  |-- Convert to action nodes
-  |-- Insert smart waits
-  |-- Build flow definition
-  v
-catalogService.CreateWorkflow()
-  |-- Persist workflow
-  |-- Return ID
-  v
-Workflow available for execution
-```
+The recording ingress accepts the legacy driver action DTO or canonical timeline
+proto, validates page attribution, commits, and then broadcasts a typed entry.
+The live-capture service owns action-to-workflow generation; the catalog owns
+workflow creation. WebSocket frame and subscriber contracts are described in
+the following sections and implemented by [CODE: api/websocket/hub.go].
 
 ## Related Documentation
 
 - [DOC: docs/architecture/driver-interface.md] - Driver interface and navigator architecture
 - [DOC: docs/architecture/execution.md] - Workflow execution architecture
 - [DOC: docs/architecture/ai-navigation.md] - AI navigation architecture
-- [DOC: docs/SYSTEM_ARCHITECTURE.md] - Complete system overview
-- [DOC: docs/plans/RECORD_MODE_IMPLEMENTATION_PLAN.md] - Original implementation plan
-- [DOC: docs/plans/multi-tab-recording-implementation.md] - Multi-tab support
-- [DOC: docs/internal/SEAMS.md#recording-bounded-context] - Recording integration seams
+- [DOC: docs/concepts/ARCHITECTURE.md] - Authoritative architecture map
+- [DOC: docs/SYSTEM_ARCHITECTURE.md] - Architecture navigation index
+- [DOC: docs/plans/README.md#historical-source-files] - Original implementation plan
+- [DOC: docs/plans/README.md#historical-source-files] - Multi-tab support
+- [DOC: docs/SEAMS.md] - Current recording journal and delivery seam
+
+
+### Frame source boundary (2026-09-23)
+
+Both driver streaming strategies send `[uint32 BE header length][JSON][JPEG]`.
+The mandatory version 1 header carries `source` (`session_id`, `execution_id`,
+`lease_id`, driver `page_id`) and `captured_at`. The optional `timing` object
+carries performance telemetry independently. The API accepts a header of at
+most 16 KiB, validates the current session lease and active driver page, and
+publishes a new header with `version`, `session_id`, canonical `page_id`, and
+`captured_at`. Driver credentials never reach viewers. The viewer validates
+identity before image decoding. Anonymous and timestamp-only frames are rejected.
+
+HTTP previews translate the requested canonical page to its driver identity.
+The driver snapshots source before capture and keys its cache by that source;
+the API revalidates the returned source before returning image data or an ETag
+hit. The HTTP response includes canonical `page_id` without the producer source.
+An omitted page ID follows the active page for miniature previews. The unused
+JSON frame-push endpoint and `recording_frame` broadcast facade have been removed.
+Same-page navigation epochs and cross-transport ordering remain separate work.
+
+
+Recording subscriber intent is explicit: the timeline requests `frames: false`
+on its event socket. The canvas retains its separate frame subscription and
+fallback lifetime. Hub gates binary delivery and frame-subscriber presence on
+that choice under the subscription lock. Page/timeline/performance events are
+preserved. Resubscription replaces the choice; unsubscribe clears it.

@@ -1,0 +1,77 @@
+{
+  "id": "lora-sft",
+  "display_name": "LoRA supervised fine-tune",
+  "kind": "lora_sft",
+  "engine": "peft-sft",
+  "description": "Train a low-rank adapter on a pinned, rights-reviewed dataset while holding the base weights fixed.",
+  "when_to_use": [
+    "specialize a compact model on your own workflow traces",
+    "improve a narrow task such as extraction, titles, commit messages, or review notes",
+    "keep the base model reusable across experiments"
+  ],
+  "not_for": [
+    "removing refusals or changing global tone (use abliterate)",
+    "teaching a model a new language or a large capability gap",
+    "datasets without a held-out split"
+  ],
+  "inputs": {
+    "base_formats": ["safetensors"],
+    "requires_dataset": true,
+    "requires_adapter": false,
+    "requires_teacher": false,
+    "requires_gpu": true
+  },
+  "parameters": {
+    "rank": 16,
+    "alpha": 32,
+    "dropout": 0.05,
+    "epochs": 2,
+    "learning_rate": 0.0002,
+    "batch_size": 4,
+    "gradient_accumulation": 4,
+    "max_seq_len": 2048,
+    "target_modules": ["q_proj", "v_proj"],
+    "seed": 42
+  },
+  "outputs": {
+    "kind": "adapter",
+    "format": "safetensors",
+    "serving": ["ollama", "llama-cpp-server"]
+  },
+  "requirements": {
+    "tools": ["peft-trainer"],
+    "min_vram_gb": 12,
+    "min_ram_gb": 16,
+    "min_disk_gb": 8,
+    "platforms": ["linux/amd64"],
+    "notes": [
+      "The trainer executable is owner-pinned through MODEL_FORGE_PEFT_TRAINER.",
+      "Prefer a small base first; a LoRA run on a 1-4B model is the cheapest useful experiment."
+    ]
+  },
+  "evaluation": {
+    "required": true,
+    "suite_kinds": ["heldout"],
+    "primary_metric": "pass_rate",
+    "min_delta": 0.02,
+    "guardrails": {
+      "refusal_rate": 0.01,
+      "p95_latency_ms": 0.10
+    }
+  },
+  "rights": {
+    "redistribution": "allowed-with-obligations",
+    "obligations": [
+      "retain the base model license and notices",
+      "retain the dataset rights receipt and split identity",
+      "do not claim monetized or hosted rights from a local-use dataset review"
+    ],
+    "notes": ["The candidate carries its own rights record with lineage."]
+  },
+  "provenance": {
+    "source_kind": "operator",
+    "source": "model-forge initial catalog",
+    "confidence": "high",
+    "observed_at": "2026-12-04"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "catalogId": "visualization.sample-series",
+  "deprecatedVersions": [
+    "0.1.1",
+    "0.1.0"
+  ],
+  "description": "A six-point series beside a figure; authored series are stamped illustrative and drawn dashed with hollow points.",
+  "designStyles": [
+    {
+      "styleId": "vrooli-command-display",
+      "affinity": "native",
+      "reason": "Renders sampled trend evidence in the board's visual language."
+    }
+  ],
+  "displayName": "SampleSeries",
+  "draft": "",
+  "evictedVersions": [
+    "0.1.0"
+  ],
+  "latest": "0.1.3",
+  "libraryId": "react-component-library:SampleSeries",
+  "tags": []
+}

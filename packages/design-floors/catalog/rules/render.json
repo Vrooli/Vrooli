@@ -1,0 +1,62 @@
+{
+  "id": "render",
+  "order": 0,
+  "detector": "buildFixtureChecks",
+  "severity": "error",
+  "threshold": {
+    "minimumPaintedNodes": 1
+  },
+  "fixTemplate": "Render the component in the story fixture.",
+  "pastFailure": "empty rendered component",
+  "source": "fixture://render",
+  "calibration": "render.json",
+  "appliesTo": "every-reading",
+  "core": true,
+  "copy": {
+    "labelKey": "workbench.component.fitLabelRender",
+    "label": "Renders content",
+    "detailKey": "workbench.component.fitDetailRenderNothing",
+    "detail": "The fixture rendered nothing visible.",
+    "report": {
+      "probes": [
+        "{}"
+      ]
+    },
+    "details": [
+      {
+        "verdict": "fail",
+        "key": "workbench.component.fitDetailNotRendered",
+        "fallback": "The fixture failed to render.",
+        "reason": "not-rendered"
+      },
+      {
+        "verdict": "fail",
+        "key": "workbench.component.fitDetailRenderNothing",
+        "fallback": "The fixture rendered nothing visible."
+      },
+      {
+        "verdict": "na",
+        "key": "workbench.component.fitDetailRenderEmpty",
+        "fallback": "This fixture renders no visible content by design.",
+        "reason": "renders-nothing"
+      },
+      {
+        "verdict": "na",
+        "key": "workbench.component.fitDetailNotApplicable",
+        "fallback": "This check does not apply to this fixture."
+      },
+      {
+        "verdict": "unmeasured",
+        "key": "workbench.component.fitDetailNoStage",
+        "fallback": "Nothing was rendered to measure.",
+        "reason": "no-stage"
+      },
+      {
+        "verdict": "unmeasured",
+        "key": "workbench.component.fitDetailUnreported",
+        "fallback": "The preview harness did not report this check."
+      }
+    ]
+  },
+  "display": "core"
+}

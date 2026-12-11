@@ -1,0 +1,28 @@
+{
+  "$schema": "../../../../../.vrooli/schemas/component-manifest.schema.json",
+  "assetKind": "component",
+  "catalogId": "visualization.evidence-carousel",
+  "deprecatedVersions": [
+    "1.0.12",
+    "1.0.13",
+    "1.0.9"
+  ],
+  "description": "A compact evidence reference strip for captures and diagnostics.",
+  "designStyles": [
+    {
+      "affinity": "native",
+      "reason": "token-native operational-console baseline",
+      "styleId": "vrooli-default"
+    }
+  ],
+  "displayName": "EvidenceCarousel",
+  "draft": "",
+  "evictedVersions": [
+    "1.0.12",
+    "1.0.14",
+    "1.0.15"
+  ],
+  "latest": "1.0.17",
+  "libraryId": "react-component-library:EvidenceCarousel",
+  "tags": []
+}

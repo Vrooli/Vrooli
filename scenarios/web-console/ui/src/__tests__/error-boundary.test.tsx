@@ -1,6 +1,8 @@
+import { renderWithProviders as render } from "../test-utils";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { screen, fireEvent } from "@testing-library/react";
 import ErrorBoundary from "../components/ErrorBoundary";
+import { strings } from "../consts/strings";
 
 // [REQ:P0-002d] Error Boundary — isolates runtime crashes to UI regions
 
@@ -27,6 +29,7 @@ describe("ErrorBoundary", () => {
   });
 
   it("renders default fallback panel when child throws", () => {
+    const logStart = vi.mocked(console.error).mock.calls.length;
     render(
       <ErrorBoundary region="workspace">
         <ThrowingChild shouldThrow={true} />
@@ -35,9 +38,17 @@ describe("ErrorBoundary", () => {
 
     // Should show the error boundary panel with region name
     expect(screen.getByTestId("error-boundary-workspace")).toBeTruthy();
-    expect(screen.getByText("Something went wrong in workspace")).toBeTruthy();
+    expect(screen.getByText(strings.errorBoundary.somethingWentWrong)).toBeTruthy();
     expect(screen.getByText("test crash")).toBeTruthy();
-    expect(screen.getByText("Try Again")).toBeTruthy();
+    expect(screen.getByText(strings.errorBoundary.tryAgain)).toBeTruthy();
+
+    const failureLog = vi.mocked(console.error).mock.calls
+      .slice(logStart)
+      .map(([entry]) => {
+        try { return JSON.parse(String(entry)) as Record<string, unknown>; } catch { return null; }
+      })
+      .find((entry) => entry?.event === "web_console_action_failure");
+    expect(failureLog).toMatchObject({ operation: "ui.render.boundary", region: "workspace" });
   });
 
   it("renders custom fallback when provided", () => {
@@ -75,7 +86,7 @@ describe("ErrorBoundary", () => {
     // Stop throwing before clicking reset
     shouldThrow = false;
 
-    fireEvent.click(screen.getByText("Try Again"));
+    fireEvent.click(screen.getByText(strings.errorBoundary.tryAgain));
 
     // Children should render again
     expect(screen.getByTestId("recovered")).toBeTruthy();

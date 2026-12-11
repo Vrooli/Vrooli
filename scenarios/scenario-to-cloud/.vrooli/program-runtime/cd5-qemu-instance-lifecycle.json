@@ -1,0 +1,65 @@
+{
+  "$schema": "../../../program-runtime/schemas/program-contract.schema.json",
+  "name": "scenario-to-cloud.cd5-qemu-instance-lifecycle",
+  "version": "1",
+  "helpers": {"program": "1"},
+  "purpose": "Acquire exactly one pinned QEMU lane image through Scenario-to-Cloud's generated Compute Manager API, resolve its manager-owned identity, and release that same instance with a stable idempotency key.",
+  "inputs": {
+    "request_id": {"type": "string", "required": true, "description": "Stable CD5 request identity; retries reuse this exact value."},
+    "qemu_image": {"type": "string", "required": true, "enum": ["/var/lib/vm/ubuntu-24.04-server-cloudimg-amd64.img", "/var/lib/vm/ubuntu-24.04-server-cloudimg-arm64.img"]},
+    "qemu_image_sha256": {"type": "string", "required": true, "description": "Exact image digest from certification/lanes/qemu-images.json."},
+    "qemu_profile": {"type": "string", "required": true, "enum": ["headless-linux", "desktop-linux"]},
+    "authorization_ref": {"type": "string", "required": true, "description": "Existing operator authorization for one disposable local-QEMU instance; caller must not infer or mint it."},
+    "capacity_review_id": {"type": "string", "required": true, "description": "Exact current capacity-owner review ID, validated from its receipt by work/CD5/qemu-lane.py before this program is submitted."},
+    "capacity_review_sha256": {"type": "string", "required": true, "description": "Digest of the capacity-owner receipt used by the caller-side gate."}
+  },
+  "assumptions": [
+    "the caller passes the read-only CD5 preflight for setup, host tools, image bytes, Credential Authority public-key readiness, and exact current capacity-owner admission for this profile/image",
+    "the caller supplies the existing operator authorization reference and destructive Program Runtime grants",
+    "Scenario-to-Cloud resolves the SSH public key through credential authority; no key is supplied by the caller",
+    "Compute Manager is the only local-QEMU provider and its own broker performs non-reclaimable RAM/CPU and 120-GiB-floor disk admission"
+  ],
+  "invariants": [
+    "invalid identity, image digest, profile, missing operator authorization, or missing capacity review refuses before qemu.acquire",
+    "qemu.acquire always requests provider local-qemu, region local, with a stable key derived from request_id",
+    "every known acquired manager instance reaches qemu.release even when the subsequent get fails",
+    "release uses a deterministic Compute Manager destroy idempotency key derived only from the acquired manager instance ID",
+    "only an acquired local-qemu manager ID followed by a matching destroyed receipt can produce status ok",
+    "unknown acquire/release outcome remains failed and carries the stable request or manager ID for owner reconciliation; it is never reported as released"
+  ],
+  "bindings": [
+    {"id": "scenario-to-cloud/qemu/acquire", "effect": "destructive", "note": "One capacity-gated local-qemu request through Compute Manager."},
+    {"id": "scenario-to-cloud/qemu/get", "effect": "read", "note": "Read back the exact acquired manager instance ID."},
+    {"id": "scenario-to-cloud/qemu/release", "effect": "destructive", "note": "Release the exact acquired manager instance through Compute Manager with an idempotent release key."}
+  ],
+  "verbs": ["validate"],
+  "outputs": {
+    "status": {"enum": ["ok", "refused", "failed"]},
+    "phase": {"enum": ["validate", "collect", "act", "report"]},
+    "signals": {
+      "request_id": "stable acquisition identity",
+      "provider": "must be local-qemu",
+      "instance": "manager_instance_id, manager state and typed target identity from the generated QEMU API",
+      "release": "manager_instance_id plus manager API status destroyed",
+      "capacity_review": "review ID and receipt digest used by caller-side gate",
+      "next_action": "one owner reconciliation action when lifecycle standing is unknown"
+    },
+    "errors": {"classes": ["binding_error", "capacity_review_missing", "image_mismatch", "invalid_input", "instance_identity_mismatch", "release_unverified"]},
+    "evidence": "stable request ID, pinned image digest, exact Compute Manager instance ID, release receipt and capacity-review ID/digest"
+  },
+  "budget": {"wall_ms": 90000, "inference_calls": 0, "delegated_runs": 0, "materialize_limit": 1, "async": true, "async_reason": "capacity-gated VM acquisition plus startup and release may exceed synchronous execution bounds", "output_bytes": 65536},
+  "fixtures": [
+    {
+      "id": "missing-operator-authorization",
+      "inputs": {
+        "request_id": "fixture-no-operator-auth",
+        "qemu_image": "/var/lib/vm/ubuntu-24.04-server-cloudimg-amd64.img",
+        "qemu_image_sha256": "04e8f2461a16a44e78a370284471f29616cdd9baf1893df25807b71f985b6c94",
+        "qemu_profile": "headless-linux",
+        "capacity_review_id": "fixture-only-not-an-admission",
+        "capacity_review_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "expect": {"admission_error": "invalid_argument"}
+    }
+  ]
+}

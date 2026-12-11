@@ -1,0 +1,301 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": [
+      {
+        "format": "plain-text",
+        "kind": "text",
+        "label": "Label",
+        "path": "children",
+        "required": true
+      },
+      {
+        "kind": "boolean",
+        "label": "Default pressed",
+        "path": "defaultPressed"
+      },
+      {
+        "kind": "boolean",
+        "label": "Pressed",
+        "path": "pressed"
+      },
+      {
+        "kind": "boolean",
+        "label": "Disabled",
+        "path": "disabled"
+      }
+    ]
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "notApplicable": {
+    "empty": "Children is the toggle's only accessible name, so an empty value would be an unnamed button; the component does not support rendering one."
+  },
+  "retired": [
+    {
+      "id": "empty",
+      "reason": "A toggle with empty children has no accessible name; the state is waived in notApplicable instead of rendered."
+    },
+    {
+      "id": "interactive",
+      "reason": "The specimen only echoed the toggle state into a status line; toggle-press asserts the pressed state directly.",
+      "replacedBy": "toggle-press"
+    },
+    {
+      "id": "shared-controlled",
+      "reason": "The harness composition shared one pressed value; controlled now renders the controlled prop through args.",
+      "replacedBy": "controlled"
+    }
+  ],
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "children": "Pin to dashboard",
+        "defaultPressed": false,
+        "disabled": false
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Pin to dashboard",
+          "role": "button"
+        },
+        {
+          "attribute": "aria-pressed",
+          "kind": "attribute",
+          "selector": "[data-rcl-toggle]",
+          "value": "false"
+        },
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-toggle]",
+          "value": "off"
+        }
+      ],
+      "id": "default",
+      "name": "Pin to dashboard",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "children": "Show grid",
+        "defaultPressed": true,
+        "disabled": false
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Show grid",
+          "role": "button"
+        },
+        {
+          "attribute": "aria-pressed",
+          "kind": "attribute",
+          "selector": "[data-rcl-toggle]",
+          "value": "true"
+        },
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-toggle]",
+          "value": "on"
+        }
+      ],
+      "id": "pressed",
+      "name": "Pressed",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "Pin to dashboard",
+        "defaultPressed": false,
+        "disabled": false
+      },
+      "expect": [
+        {
+          "attribute": "aria-pressed",
+          "kind": "attribute",
+          "selector": "[data-rcl-toggle]",
+          "value": "true"
+        },
+        {
+          "attribute": "data-state",
+          "kind": "attribute",
+          "selector": "[data-rcl-toggle]",
+          "value": "on"
+        }
+      ],
+      "id": "toggle-press",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "name": "Pin to dashboard",
+            "role": "button"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Pressing the toggle",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "Pin to dashboard",
+        "disabled": false,
+        "pressed": false
+      },
+      "expect": [
+        {
+          "attribute": "aria-pressed",
+          "kind": "attribute",
+          "selector": "[data-rcl-toggle]",
+          "value": "false"
+        }
+      ],
+      "id": "controlled",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "name": "Pin to dashboard",
+            "role": "button"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Controlled, ignores clicks",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "Pin to dashboard",
+        "defaultPressed": false,
+        "disabled": true
+      },
+      "expect": [
+        {
+          "attribute": "disabled",
+          "kind": "attribute",
+          "selector": "[data-rcl-toggle]",
+          "value": ""
+        }
+      ],
+      "id": "disabled",
+      "name": "Disabled",
+      "role": "boundary",
+      "states": [
+        "disabled"
+      ]
+    },
+    {
+      "args": {
+        "children": "Pin this report to the shared dashboard so every member of the workspace sees it first when they sign in tomorrow",
+        "defaultPressed": false,
+        "disabled": false
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Pin this report to the shared dashboard so every member of the workspace sees it first when they sign in tomorrow",
+          "role": "button"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-toggle]"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long label",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    },
+    {
+      "args": {
+        "children": "Pin to dashboard",
+        "defaultPressed": false,
+        "disabled": false,
+        "size": "xs"
+      },
+      "axis": "size",
+      "covers": {
+        "size": [
+          "xs"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-control-size",
+          "kind": "attribute",
+          "selector": "[data-rcl-toggle]",
+          "value": "xs"
+        }
+      ],
+      "id": "size-xs",
+      "name": "Extra small",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Pin to dashboard",
+        "defaultPressed": false,
+        "disabled": false,
+        "size": "lg"
+      },
+      "axis": "size",
+      "covers": {
+        "size": [
+          "lg"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-control-size",
+          "kind": "attribute",
+          "selector": "[data-rcl-toggle]",
+          "value": "lg"
+        }
+      ],
+      "id": "size-lg",
+      "name": "Large",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Pin to dashboard",
+        "defaultPressed": false,
+        "disabled": false,
+        "shape": "pill"
+      },
+      "axis": "shape",
+      "covers": {
+        "shape": [
+          "pill"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-control-shape",
+          "kind": "attribute",
+          "selector": "[data-rcl-toggle]",
+          "value": "pill"
+        }
+      ],
+      "id": "shape-pill",
+      "name": "Pill",
+      "role": "axis"
+    }
+  ],
+  "title": "Toggle"
+}

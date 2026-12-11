@@ -10,8 +10,8 @@
  */
 import { useState, useMemo, useCallback, useRef, useEffect } from "react";
 import { Search, Plus, ChevronLeft, RefreshCw } from "lucide-react";
-import { Dialog, DialogHeader, DialogBody, DialogFooter } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
+import { ResponsiveDialog } from "@vrooli/react-component-library/ResponsiveDialog/1";
+import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1.0.1";
 import type { Skill } from "@/lib/types/templates";
 import { SkillEditorModal } from "@/components/settings/SkillEditorModal";
 import { createSkill as apiCreateSkill } from "@/data/skills";
@@ -46,7 +46,7 @@ export function SkillSelector({
   const searchInputRef = useRef<HTMLInputElement>(null);
   const skillRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const previewRefs = useRef<(HTMLButtonElement | null)[]>([]);
-  const doneButtonRef = useRef<HTMLButtonElement>(null);
+  const doneButtonRef = useRef<HTMLDivElement>(null);
   const [currentModePath, setCurrentModePath] = useState<string[]>([]);
   const [previewSkill, setPreviewSkill] = useState<Skill | null>(null);
   const [previewReadOnly, setPreviewReadOnly] = useState(true);
@@ -94,7 +94,9 @@ export function SkillSelector({
   const skillsByCategory = useMemo(() => {
     const grouped = new Map<string, Skill[]>();
     for (const skill of displaySkills) {
-      const category = skill.modes?.[0] || skill.category || "Other";
+      const skillRecord = skill as unknown as Record<string, unknown>;
+      const legacyCategory = typeof skillRecord.category === "string" ? skillRecord.category : undefined;
+      const category = skill.modes?.[0] || legacyCategory || "Other";
       const categorySkills = grouped.get(category) ?? [];
       if (!grouped.has(category)) grouped.set(category, categorySkills);
       categorySkills.push(skill);
@@ -136,14 +138,17 @@ export function SkillSelector({
         case "Tab":
           if (!e.shiftKey && focusedIndex === -1) { if (displaySkills.length > 0) { e.preventDefault(); setFocusedIndex(0); setFocusedElement("skill"); } }
           else if (e.shiftKey && focusedIndex === 0) { e.preventDefault(); setFocusedIndex(-1); }
-          else if (!e.shiftKey && focusedIndex === maxIndex) { e.preventDefault(); doneButtonRef.current?.focus(); }
+          else if (!e.shiftKey && focusedIndex === maxIndex) { e.preventDefault(); doneButtonRef.current?.querySelector("button")?.focus(); }
           else if (focusedIndex >= 0) { e.preventDefault(); setFocusedIndex((prev) => e.shiftKey ? prev - 1 : prev + 1); }
           break;
         case "Enter": case " ":
           if (focusedIndex >= 0) {
             e.preventDefault();
             const skill = skillsWithIndices.find((s) => s.index === focusedIndex)?.skill;
-            if (skill) { focusedElement === "preview" ? setPreviewSkill(skill) : onToggle(skill.id); }
+            if (skill) {
+              if (focusedElement === "preview") setPreviewSkill(skill);
+              else onToggle(skill.id);
+            }
           }
           break;
         case "Escape": if (focusedElement === "preview") { e.preventDefault(); setFocusedElement("skill"); } break;
@@ -155,8 +160,8 @@ export function SkillSelector({
   useEffect(() => {
     if (!open) return;
     if (focusedIndex === -1) { searchInputRef.current?.focus(); }
-    else if (focusedElement === "preview" && previewRefs.current[focusedIndex]) { previewRefs.current[focusedIndex]?.focus(); }
-    else if (skillRefs.current[focusedIndex]) { skillRefs.current[focusedIndex]?.focus(); skillRefs.current[focusedIndex]?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+    else if (focusedElement === "preview" && previewRefs.current[focusedIndex]) { previewRefs.current[focusedIndex].focus(); }
+    else if (skillRefs.current[focusedIndex]) { skillRefs.current[focusedIndex].focus(); skillRefs.current[focusedIndex].scrollIntoView({ block: "nearest", behavior: "smooth" }); }
   }, [focusedIndex, focusedElement, open]);
 
   const handleCreateSkill = useCallback(async (skillData: Omit<Skill, "id" | "createdAt" | "updatedAt">) => {
@@ -168,15 +173,19 @@ export function SkillSelector({
 
   return (
     <>
-      <Dialog open={open} onClose={handleClose} className="max-w-lg">
-        <DialogHeader onClose={handleClose}>
-          <div className="flex items-center gap-2">
+      <ResponsiveDialog
+        open={open}
+        onOpenChange={(next) => { if (!next) handleClose(); }}
+        title={(
+          <span className="flex items-center gap-2">
             <span>Attach Skills</span>
             {selectedCount > 0 && <span className="text-sm font-normal text-amber-400">({selectedCount} selected)</span>}
-          </div>
+          </span>
+        )}
+        headerActions={(
           <div className="flex items-center gap-1">
             {onSyncSkills && (
-              <button onClick={onSyncSkills} disabled={isSyncing} className="p-1.5 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white transition-colors disabled:opacity-50" title="Sync skills from prompt-manager">
+              <button onClick={() => { void onSyncSkills(); }} disabled={isSyncing} className="p-1.5 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white transition-colors disabled:opacity-50" title="Sync skills from prompt-manager">
                 <RefreshCw className={`h-4 w-4 ${isSyncing ? "animate-spin" : ""}`} />
               </button>
             )}
@@ -184,9 +193,17 @@ export function SkillSelector({
               <Plus className="h-4 w-4" />
             </button>
           </div>
-        </DialogHeader>
+        )}
+        closeLabel="Close"
+        dismissAffordance="close"
+        size="md"
+        testId="skill-selector-dialog"
+        panelClassName="max-w-lg"
+        contentClassName="p-4"
+        footer={<div ref={doneButtonRef}><OverlayActionBar actions={[{ id: "done", label: "Done", onSelect: handleClose, primary: true }]} /></div>}
+      >
 
-        <DialogBody className="space-y-4" onKeyDown={handleKeyDown}>
+        <div className="space-y-4" onKeyDown={handleKeyDown}>
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
             <input ref={searchInputRef} type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search skills..." className="w-full pl-10 pr-4 py-2 bg-slate-800 border border-white/10 rounded-lg text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500/50 focus:border-amber-500/50" data-testid="skill-search-input" autoFocus />
@@ -221,7 +238,7 @@ export function SkillSelector({
                   <div className="space-y-2">
                     <p>No skills available</p>
                     {onSyncSkills && (
-                      <button onClick={onSyncSkills} disabled={isSyncing} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm bg-slate-700 hover:bg-slate-600 text-white rounded-lg transition-colors disabled:opacity-50">
+                      <button onClick={() => { void onSyncSkills(); }} disabled={isSyncing} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm bg-slate-700 hover:bg-slate-600 text-white rounded-lg transition-colors disabled:opacity-50">
                         <RefreshCw className={`h-3.5 w-3.5 ${isSyncing ? "animate-spin" : ""}`} />
                         {isSyncing ? "Syncing..." : "Sync from prompt-manager"}
                       </button>
@@ -261,12 +278,8 @@ export function SkillSelector({
               ))
             )}
           </div>
-        </DialogBody>
-
-        <DialogFooter>
-          <Button ref={doneButtonRef} variant="ghost" onClick={handleClose}>Done</Button>
-        </DialogFooter>
-      </Dialog>
+        </div>
+      </ResponsiveDialog>
 
       <SkillEditorModal
         open={!!previewSkill}
@@ -274,20 +287,22 @@ export function SkillSelector({
         skill={previewSkill || undefined}
         readOnly={previewReadOnly}
         onEdit={() => setPreviewReadOnly(false)}
-        onSave={async (skillData) => {
+        onSave={(skillData) => {
           if (!previewSkill) return;
-          try {
-            const { updateSkill } = await import("@/data/skills");
-            await updateSkill(previewSkill.id, skillData);
-            onSkillCreated?.();
-          } catch (error) { console.error("Failed to update skill:", error); }
+          void (async () => {
+            try {
+              const { updateSkill } = await import("@/data/skills");
+              await updateSkill(previewSkill.id, skillData);
+              onSkillCreated?.();
+            } catch (error) { console.error("Failed to update skill:", error); }
+          })();
         }}
       />
 
       <SkillEditorModal
         open={showCreateModal}
         onClose={() => setShowCreateModal(false)}
-        onSave={handleCreateSkill}
+        onSave={(skillData) => { void handleCreateSkill(skillData); }}
       />
     </>
   );

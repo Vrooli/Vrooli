@@ -1,0 +1,66 @@
+.what-if {
+  display: grid;
+  gap: 1rem;
+  min-inline-size: 0;
+  padding: clamp(.85rem, 3vw, 1.25rem);
+  border: 1px solid var(--color-border);
+  border-radius: .7rem;
+  background: var(--color-surface-raised);
+  overflow-wrap: anywhere;
+}
+
+.what-if :is(h3, h4, h5, p, dl, dd) { margin: 0; }
+.what-if h3 { color: var(--color-foreground); font: 1.45rem Georgia, serif; }
+.what-if :is(h4, h5) { color: var(--color-foreground); font-weight: 650; }
+.what-if p { color: var(--color-muted-foreground); line-height: 1.5; }
+.what-if .what-if-scope { font-size: .85rem; }
+.what-if-intro, .what-if-form, .what-if-results, .what-if-impacts { display: grid; gap: .55rem; }
+
+.what-if-fields, .what-if-outlooks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  align-items: start;
+  gap: .65rem;
+}
+
+.what-if-fields [data-rcl-form-field], .what-if-fields :is(input, select) {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.what-if-midnight, .what-if-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .55rem .75rem;
+}
+
+.what-if-midnight { align-self: end; min-block-size: 2.75rem; }
+.what-if-actions { margin-block-start: .3rem; }
+.what-if-actions button { min-block-size: 2.75rem; }
+.what-if [role="alert"] { color: var(--color-danger); }
+
+.what-if-results { padding-block-start: 1rem; border-block-start: 1px solid var(--color-border); }
+.what-if .what-if-limitation { color: var(--color-foreground); }
+.what-if-outlooks { align-items: stretch; }
+
+.what-if-outlook {
+  display: grid;
+  align-content: start;
+  gap: .5rem;
+  padding: .75rem;
+  border: 1px solid var(--color-border);
+  border-radius: .55rem;
+  background: var(--color-surface-muted);
+}
+
+.what-if-outlook[data-draft="true"] { border-inline-start: 3px solid var(--color-accent); }
+.what-if-outlook dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto); gap: .35rem .6rem; }
+.what-if-outlook dt { color: var(--color-muted-foreground); }
+.what-if-outlook dd { color: var(--color-foreground); text-align: end; font-variant-numeric: tabular-nums; }
+
+.what-if-impacts { margin-block-start: .35rem; }
+.what-if-impacts ul { display: grid; gap: .5rem; padding: 0; margin: 0; list-style: none; }
+.what-if-impacts li { padding: .65rem .75rem; border: 1px solid var(--color-border); border-radius: .55rem; }
+.what-if-impacts strong { color: var(--color-foreground); }

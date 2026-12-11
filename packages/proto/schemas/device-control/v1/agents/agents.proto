@@ -1,0 +1,35 @@
+syntax = "proto3";
+package vrooli.device_control.v1.agents;
+
+import "google/protobuf/struct.proto";
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/device-control/v1/agents;agents_v1";
+
+service AgentService {
+  // Starts one bounded, owner-controlled device agent run. The structured run
+  // record preserves the scenario's independently observed outcome and evidence.
+  rpc StartAgent(StartAgentRequest) returns (StartAgentResponse);
+}
+
+message StartAgentRequest {
+  string goal = 1;
+  string device_id = 2;
+  string actor = 3;
+  bool skill_available = 4;
+  bool dry_run = 5;
+  string expect_selected = 6;
+  string expect_foreground_package = 7;
+  string expect_screen_state = 8;
+  string ai_source = 9;
+  int32 max_iterations = 10;
+  int32 max_duration_ms = 11;
+  // Validated owner planning route. Research-only direct-agent baselines are
+  // intentionally kept out of the public typed API.
+  string planning_mode = 12;
+  // Selects the owner's authorized semantic/image observation order.
+  string observation_preference = 13;
+}
+
+message StartAgentResponse {
+  google.protobuf.Struct agent = 1;
+}

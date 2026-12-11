@@ -1,0 +1,183 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {},
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "children": "Current",
+        "tone": "neutral"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Current"
+        }
+      ],
+      "id": "neutral",
+      "name": "Neutral",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "children": "Scheduled",
+        "tone": "primary"
+      },
+      "axis": "tone",
+      "covers": {
+        "tone": [
+          "primary"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Scheduled"
+        }
+      ],
+      "id": "primary",
+      "name": "Primary",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Current",
+        "tone": "success"
+      },
+      "axis": "tone",
+      "covers": {
+        "tone": [
+          "success"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Current"
+        }
+      ],
+      "id": "success",
+      "name": "Success",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Behind",
+        "tone": "warning"
+      },
+      "axis": "tone",
+      "covers": {
+        "tone": [
+          "warning"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Behind"
+        }
+      ],
+      "id": "warning",
+      "name": "Warning",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Needs review",
+        "tone": "info"
+      },
+      "axis": "tone",
+      "covers": {
+        "tone": [
+          "info"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Needs review"
+        }
+      ],
+      "id": "info",
+      "name": "Info",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Blocked",
+        "tone": "danger"
+      },
+      "axis": "tone",
+      "covers": {
+        "tone": [
+          "danger"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Blocked"
+        }
+      ],
+      "id": "danger",
+      "name": "Danger",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "children": "Requires manual review",
+        "tone": "info"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Requires manual review"
+        }
+      ],
+      "id": "long-label",
+      "name": "Long label",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "children": "",
+        "tone": "neutral"
+      },
+      "expect": [
+        {
+          "kind": "visible",
+          "selector": "[data-rcl-status-badge]"
+        }
+      ],
+      "id": "empty",
+      "name": "Empty status",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "children": "Requires manual review by the release owner before this release can proceed to production",
+        "tone": "warning"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Requires manual review by the release owner before this release can proceed to production"
+        }
+      ],
+      "id": "overflow",
+      "name": "Overflow status",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "Status Badge"
+}

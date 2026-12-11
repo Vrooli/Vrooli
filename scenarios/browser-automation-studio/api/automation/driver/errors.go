@@ -3,9 +3,36 @@
 package driver
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 )
+
+const InputSourceChanged = "INPUT_SOURCE_CHANGED"
+
+// IsInputSourceChanged distinguishes a driver rejection from a transport error.
+func IsInputSourceChanged(err error) bool {
+	return isConflictCode(err, InputSourceChanged)
+}
+
+// IsInputViewportChanged reports when positional input was rejected because
+// its displayed viewport differed from the current browser viewport.
+func IsInputViewportChanged(err error) bool {
+	return isConflictCode(err, "VIEWPORT_CHANGED")
+}
+
+func isConflictCode(err error, code string) bool {
+	var driverErr *Error
+	if !errors.As(err, &driverErr) || driverErr.Status != http.StatusConflict {
+		return false
+	}
+	var body struct {
+		Code string `json:"error"`
+	}
+	return json.Unmarshal([]byte(driverErr.Message), &body) == nil && body.Code == code
+}
 
 // Error represents a structured error from the playwright driver.
 // It provides operation context, hints for troubleshooting, and wraps underlying errors.
@@ -40,6 +67,10 @@ func (e *Error) Error() string {
 func (e *Error) Unwrap() error {
 	return e.Cause
 }
+
+// HTTPStatusCode lets resilience classify transport outcomes without taking a
+// dependency on the driver package.
+func (e *Error) HTTPStatusCode() int { return e.Status }
 
 // IsConnectionError returns true if the error is due to driver connectivity issues.
 func (e *Error) IsConnectionError() bool {

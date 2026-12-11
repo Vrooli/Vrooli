@@ -1,0 +1,19 @@
+{
+  "rule": "clip",
+  "broken": {
+    "input": {
+      "measurement": {
+        "clippedPixels": 2
+      }
+    },
+    "expected": "fail"
+  },
+  "clean": {
+    "input": {
+      "measurement": {
+        "clippedPixels": 0
+      }
+    },
+    "expected": "pass"
+  }
+}

@@ -1,14 +1,14 @@
-import type { VaultResourceStatus } from "../../lib/api";
+import type { CredentialResourceStatus } from "../../lib/api";
 import { percentage } from "../../lib/formatters";
 import type { Intent } from "../../lib/constants";
 import { SeverityBadge } from "./SeverityBadge";
-import { Button } from "./button";
+import { Button } from '@vrooli/react-component-library/Button/2.2.14';
 
 export const SecretsRow = ({
   status,
   onOpenResource
 }: {
-  status: VaultResourceStatus;
+  status: CredentialResourceStatus;
   onOpenResource?: (resourceName: string, secretKey?: string) => void;
 }) => {
   const configuredPercent = percentage(status.secrets_found, status.secrets_total);
@@ -50,10 +50,10 @@ export const SecretsRow = ({
         {onOpenResource && missingCount > 0 ? (
           <Button
             size="sm"
-            variant="outline"
+            variant="secondary"
             className="text-[11px]"
             onClick={() => onOpenResource(status.resource_name)}
-          >
+           style={({ background: "transparent" })}>
             Open Workbench
           </Button>
         ) : null}

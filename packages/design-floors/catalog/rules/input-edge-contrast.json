@@ -1,0 +1,25 @@
+{
+  "id": "input-edge-contrast",
+  "order": 15,
+  "detector": "pageRuleCheck",
+  "severity": "info",
+  "threshold": { "maxViolations": 0, "minimumContrastRatio": 3 },
+  "fixTemplate": "Make each visible form-field edge at least 3:1 against its field surface.",
+  "pastFailure": "A text field boundary blended into its surface and was difficult to locate visually.",
+  "source": "L01.71",
+  "calibration": "input-edge-contrast.json",
+  "core": true,
+  "copy": {
+    "labelKey": "workbench.component.fitLabelInputEdgeContrast",
+    "label": "Input edges ≥ 3:1",
+    "detailKey": "workbench.component.fitDetailInputEdgeContrastFail",
+    "detail": "A visible input edge falls below 3:1 against its field surface.",
+    "report": { "probes": ["{\"violations\":1,\"minimumRatio\":1.36,\"sample\":\"Email\"}"] },
+    "details": [
+      { "verdict": "fail", "key": "workbench.component.fitDetailInputEdgeContrastFail", "fallback": "A visible input edge falls below 3:1 against its field surface." },
+      { "verdict": "pass", "key": "workbench.component.fitDetailInputEdgeContrastPass", "fallback": "Every measured input edge meets 3:1." },
+      { "verdict": "unmeasured", "key": "workbench.component.fitDetailNoStage", "fallback": "Nothing was rendered to measure.", "reason": "no-stage" },
+      { "verdict": "unmeasured", "key": "workbench.component.fitDetailUnreported", "fallback": "The preview harness did not report this check." }
+    ]
+  }
+}

@@ -285,7 +285,7 @@ class ProductManagerApp {
             top: 20px;
             right: 20px;
             padding: 1rem 1.5rem;
-            background: ${type === 'success' ? 'var(--success)' : 'var(--danger)'};
+            background: ${type === 'success' ? 'var(--color-success)' : 'var(--color-danger)'};
             color: white;
             border-radius: 0.5rem;
             z-index: 2000;
@@ -345,11 +345,11 @@ style.textContent = `
     
     .feature-card h3 {
         margin-bottom: 0.75rem;
-        color: var(--text-primary);
+        color: var(--color-foreground);
     }
     
     .feature-card p {
-        color: var(--text-secondary);
+        color: var(--color-muted-foreground);
         font-size: 0.875rem;
         margin-bottom: 1rem;
     }
@@ -359,7 +359,7 @@ style.textContent = `
         grid-template-columns: 1fr 1fr;
         gap: 0.5rem;
         padding-top: 1rem;
-        border-top: 1px solid var(--border-color);
+        border-top: 1px solid var(--color-border);
     }
     
     .feature-metrics .metric {
@@ -369,24 +369,24 @@ style.textContent = `
     }
     
     .feature-metrics .label {
-        color: var(--text-secondary);
+        color: var(--color-muted-foreground);
     }
     
     .feature-metrics .value {
-        color: var(--text-primary);
+        color: var(--color-foreground);
         font-weight: 500;
     }
     
     .empty-state {
         text-align: center;
         padding: 3rem;
-        color: var(--text-secondary);
+        color: var(--color-muted-foreground);
     }
     
     .loading {
         text-align: center;
         padding: 2rem;
-        color: var(--text-secondary);
+        color: var(--color-muted-foreground);
     }
 `;
 document.head.appendChild(style);

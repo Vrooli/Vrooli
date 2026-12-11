@@ -1,0 +1,55 @@
+{
+  "metadata": {
+    "name": "perf-example-scroll",
+    "description": "Capture scrolling below the meal hero on Today.",
+    "labels": {
+      "intent": "performance",
+      "reset": "none",
+      "requires_confirmation": "true",
+      "routed_isolation": "true"
+    },
+    "version": "1",
+    "execution_mode": "mutating"
+  },
+  "settings": {
+    "viewport_width": 1440,
+    "viewport_height": 900
+  },
+  "nodes": [
+    {
+      "id": "wait-shell",
+      "action": {
+        "type": "ACTION_TYPE_WAIT",
+        "wait": {
+          "selector": "@selector/layout.main",
+          "state": "WAIT_STATE_VISIBLE",
+          "timeout_ms": 15000
+        },
+        "metadata": {
+          "label": "Wait for app shell to mount"
+        }
+      }
+    },
+    {
+      "id": "scroll-main",
+      "action": {
+        "type": "ACTION_TYPE_SCROLL",
+        "scroll": {
+          "selector": "@selector/layout.main",
+          "delta_y": 2000
+        },
+        "metadata": {
+          "label": "Scroll the Today content"
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-wait-scroll",
+      "source": "wait-shell",
+      "target": "scroll-main",
+      "type": "WORKFLOW_EDGE_TYPE_SMOOTHSTEP"
+    }
+  ]
+}

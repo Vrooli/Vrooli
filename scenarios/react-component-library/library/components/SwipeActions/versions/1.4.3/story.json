@@ -1,0 +1,485 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": []
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "actionLabels": "show",
+        "actions": [
+          {
+            "id": "unread",
+            "label": "Unread"
+          },
+          {
+            "id": "close",
+            "label": "Close",
+            "tone": "destructive"
+          }
+        ],
+        "children": "Credential blast radius",
+        "disabled": false,
+        "label": "Actions for credential blast radius",
+        "releaseMode": "rest"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Row",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "data-open",
+          "kind": "attribute",
+          "selector": "[data-testid='patterns.swipe-actions']",
+          "value": "false"
+        },
+        {
+          "attribute": "data-reveal",
+          "kind": "attribute",
+          "selector": "[data-testid='patterns.swipe-actions']",
+          "value": "right"
+        },
+        {
+          "attribute": "data-swipe",
+          "kind": "attribute",
+          "selector": "[data-testid='patterns.swipe-actions']",
+          "value": "true"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-swipe-actions][data-rcl-pan-x]",
+          "value": "1"
+        },
+        {
+          "kind": "text",
+          "value": "Credential blast radius"
+        }
+      ],
+      "id": "rows",
+      "name": "A swipeable row",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "actionLabels": "show",
+        "actions": [
+          {
+            "id": "unread",
+            "label": "Unread"
+          },
+          {
+            "id": "close",
+            "label": "Close",
+            "tone": "destructive"
+          }
+        ],
+        "children": "Credential blast radius",
+        "disabled": false,
+        "label": "Actions for credential blast radius",
+        "releaseMode": "commit"
+      },
+      "axis": "releaseMode",
+      "composition": {
+        "specimen": {
+          "export": "Row",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "releaseMode": [
+          "commit"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-open",
+          "kind": "attribute",
+          "selector": "[data-testid='patterns.swipe-actions']",
+          "value": "false"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-swipe-action]",
+          "value": "2"
+        }
+      ],
+      "id": "release-mode",
+      "name": "Release past the threshold commits",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "actionLabels": "hidden",
+        "actions": [
+          {
+            "id": "unread",
+            "label": "Unread"
+          },
+          {
+            "id": "close",
+            "label": "Close",
+            "tone": "destructive"
+          }
+        ],
+        "children": "Credential blast radius",
+        "disabled": false,
+        "label": "Actions for credential blast radius",
+        "releaseMode": "rest"
+      },
+      "axis": "actionLabels",
+      "composition": {
+        "specimen": {
+          "export": "Row",
+          "module": "./story.tsx"
+        }
+      },
+      "covers": {
+        "actionLabels": [
+          "hidden"
+        ]
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-swipe-action] span",
+          "value": "0"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-swipe-action][aria-label]",
+          "value": "2"
+        }
+      ],
+      "id": "action-labels",
+      "name": "Marks without words",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "actionLabels": "show",
+        "actions": [
+          {
+            "id": "unread",
+            "label": "Unread"
+          },
+          {
+            "id": "close",
+            "label": "Close",
+            "tone": "destructive"
+          }
+        ],
+        "children": "Credential blast radius",
+        "defaultOpen": true,
+        "disabled": false,
+        "label": "Actions for credential blast radius",
+        "releaseMode": "rest"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Row",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "data-open",
+          "kind": "attribute",
+          "selector": "[data-testid='patterns.swipe-actions']",
+          "value": "true"
+        },
+        {
+          "kind": "role",
+          "name": "Close",
+          "role": "button"
+        }
+      ],
+      "id": "open",
+      "name": "Actions already revealed",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "actionLabels": "show",
+        "actions": [
+          {
+            "id": "unread",
+            "label": "Unread"
+          },
+          {
+            "id": "close",
+            "label": "Close",
+            "tone": "destructive"
+          }
+        ],
+        "children": "Credential blast radius",
+        "disabled": true,
+        "label": "Actions for credential blast radius",
+        "releaseMode": "rest"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Row",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-swipe]",
+          "value": "0"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-pan-x]",
+          "value": "0"
+        }
+      ],
+      "id": "disabled",
+      "name": "Swiping switched off",
+      "role": "boundary",
+      "states": [
+        "disabled"
+      ]
+    },
+    {
+      "args": {
+        "actionLabels": "show",
+        "actions": [
+          {
+            "id": "unread",
+            "label": "Unread"
+          },
+          {
+            "id": "close",
+            "label": "Close",
+            "tone": "destructive"
+          }
+        ],
+        "children": "Credential blast radius",
+        "disabled": false,
+        "label": "Actions for credential blast radius",
+        "releaseMode": "rest"
+      },
+      "composition": {
+        "specimen": {
+          "export": "EndAnchored",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "attribute": "data-reveal",
+          "kind": "attribute",
+          "selector": "[data-testid='patterns.swipe-actions']",
+          "value": "left"
+        }
+      ],
+      "host": {
+        "element": "provider",
+        "reason": "Reveal direction is read from the handedness context, so the story supplies that provider and nothing else."
+      },
+      "id": "end-anchored",
+      "name": "Anchored to the inline end",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "actionLabels": "show",
+        "actions": [],
+        "children": "Credential blast radius",
+        "disabled": false,
+        "label": "Actions for credential blast radius",
+        "releaseMode": "rest"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Row",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-swipe-action]",
+          "value": "0"
+        }
+      ],
+      "id": "items-empty",
+      "name": "No actions",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "actionLabels": "show",
+        "actions": [
+          {
+            "id": "unread",
+            "label": "Unread"
+          }
+        ],
+        "children": "Credential blast radius",
+        "disabled": false,
+        "label": "Actions for credential blast radius",
+        "releaseMode": "rest"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Row",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-swipe-action]",
+          "value": "1"
+        }
+      ],
+      "id": "items-one",
+      "name": "One action",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "actionLabels": "show",
+        "actions": [
+          {
+            "id": "unread",
+            "label": "Unread"
+          },
+          {
+            "id": "close",
+            "label": "Close",
+            "tone": "destructive"
+          },
+          {
+            "id": "archive",
+            "label": "Archive",
+            "tone": "primary"
+          }
+        ],
+        "children": "Credential blast radius",
+        "disabled": false,
+        "label": "Actions for credential blast radius",
+        "releaseMode": "rest"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Row",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-swipe-action]",
+          "value": "3"
+        }
+      ],
+      "id": "items-many",
+      "name": "Three actions",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "actionLabels": "show",
+        "actions": [
+          {
+            "id": "unread",
+            "label": "Unread"
+          },
+          {
+            "id": "close",
+            "label": "Close",
+            "tone": "destructive"
+          }
+        ],
+        "children": "Credential blast radius review for every scope the agent was granted last quarter, including the ones it never used",
+        "disabled": false,
+        "label": "Actions for credential blast radius",
+        "releaseMode": "rest"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Row",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Credential blast radius review for every scope the agent was granted last quarter, including the ones it never used"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='patterns.swipe-actions']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long row content wraps in the face",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    },
+    {
+      "args": {
+        "actionLabels": "show",
+        "actions": [
+          {
+            "id": "unread",
+            "label": "Mark every message in the thread unread"
+          },
+          {
+            "id": "close",
+            "label": "Close",
+            "tone": "destructive"
+          }
+        ],
+        "children": "Credential blast radius",
+        "disabled": false,
+        "label": "Actions for credential blast radius",
+        "releaseMode": "rest"
+      },
+      "composition": {
+        "specimen": {
+          "export": "Row",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Mark every message in the thread unread"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='patterns.swipe-actions']"
+        }
+      ],
+      "id": "long-action-label",
+      "name": "A long action label stays inside its slot",
+      "role": "boundary"
+    }
+  ],
+  "title": "SwipeActions"
+}

@@ -1,6 +1,6 @@
 import { Target } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Button } from "../components/ui/button";
+import { Button } from '@vrooli/react-component-library/Button/2.2.14';
 import { LoadingResourceCard } from "../components/ui/LoadingStates";
 import { HelpDialog } from "../components/ui/HelpDialog";
 import { classificationTone } from "../lib/constants";
@@ -81,11 +81,11 @@ const ResourceCard = ({ resource, onOpenResource }: { resource: ResourceInsight;
         </p>
       </div>
       <Button
-        variant="outline"
+        variant="secondary"
         size="sm"
         className="text-[10px] uppercase tracking-[0.2em]"
         onClick={() => onOpenResource(resource.resource_name)}
-      >
+       style={({ background: "transparent" })}>
         Manage
       </Button>
     </div>
@@ -137,7 +137,7 @@ export const ResourceWorkbench = ({ resourceInsights, resourceStatuses, isLoadin
           <h2 className="text-2xl font-semibold text-white">Per-Resource Secret Management</h2>
           <HelpDialog title="Resource Workbench">
             <p>
-              Each resource (postgres, redis, vault, etc.) requires specific secrets to function. This workbench shows the configuration status per resource.
+              Each resource (postgres, redis, and other declared services) requires specific credentials to function. This workbench shows the configuration status per resource.
             </p>
             <div className="mt-3 space-y-2">
                 <p><strong className="text-white">Secret Classifications:</strong></p>
@@ -171,7 +171,7 @@ export const ResourceWorkbench = ({ resourceInsights, resourceStatuses, isLoadin
               view full list to confirm coverage.
             </p>
           </div>
-          <Button variant="outline" size="sm" onClick={() => setShowAllResources((value) => !value)}>
+          <Button variant="secondary" size="sm" onClick={() => setShowAllResources((value) => !value)} style={({ background: "transparent" })}>
             {showAllResources ? "Hide" : "Show"} all resources
           </Button>
         </div>

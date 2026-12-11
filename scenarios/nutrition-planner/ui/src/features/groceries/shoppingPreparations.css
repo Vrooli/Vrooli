@@ -1,0 +1,51 @@
+.groceries-preparation {
+  margin-block: 6px 14px;
+}
+
+.groceries-preparation + .groceries-preparation {
+  padding-block-start: 6px;
+}
+
+.groceries-summary .groceries-preparation-recipe {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  margin-block: 2px 10px;
+}
+
+.groceries-preparation-recipe p { margin: 0; }
+
+.groceries-preparation-open-recipe {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+  color: var(--color-link, var(--color-focus));
+  font-size: .85rem;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.groceries-summary .groceries-preparation-allocations > div {
+  align-items: baseline;
+  padding-block: 11px;
+}
+
+.groceries-preparation-allocations dt strong {
+  display: block;
+  color: var(--color-foreground);
+  font-size: 14px;
+}
+
+.groceries-preparation-allocations dt small {
+  display: block;
+  margin-block-start: 3px;
+  font-size: 12px;
+}
+
+.groceries-summary .groceries-preparation-allocations dd {
+  flex-shrink: 0;
+  color: var(--color-muted-foreground);
+  font-weight: 500;
+}
+

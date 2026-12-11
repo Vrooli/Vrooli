@@ -1,0 +1,104 @@
+syntax = "proto3";
+
+package vrooli.personal_planner.v1.sharing;
+
+option go_package = "github.com/vrooli/vrooli/packages/proto/gen/go/personal-planner/v1/sharing;sharing_v1";
+
+enum SharedField {
+  SHARED_FIELD_UNSPECIFIED = 0;
+  SHARED_FIELD_RESULT = 1;
+  SHARED_FIELD_PROMISED_BOUNDARY = 2;
+  SHARED_FIELD_STATUS = 3;
+  SHARED_FIELD_UPDATED_AT = 4;
+  SHARED_FIELD_FORECAST = 5;
+  SHARED_FIELD_COMPLETION_CRITERIA = 6;
+  SHARED_FIELD_REASON = 7;
+  SHARED_FIELD_NOTE = 8;
+  SHARED_FIELD_HISTORY = 9;
+}
+
+message ShareSelection {
+  string commitment_id = 1;
+  string public_result = 2;
+  string public_completion_criteria = 3;
+  string public_reason = 4;
+  string public_note = 5;
+}
+
+message ShareDraft {
+  string recipient_code = 1;
+  int64 expires_at_unix_seconds = 2;
+  repeated SharedField fields = 3;
+  repeated ShareSelection records = 4;
+}
+
+message PromisedBoundary {
+  string value = 1;
+  string timezone = 2;
+}
+
+message SharedPromiseRevision {
+  PromisedBoundary promised_boundary = 1;
+  int64 recorded_at_unix_seconds = 2;
+}
+
+message SharedHistory {
+  repeated SharedPromiseRevision revisions = 1;
+}
+
+message SharedCommitment {
+  optional string result = 1;
+  PromisedBoundary promised_boundary = 2;
+  optional string status = 3;
+  optional int64 updated_at_unix_seconds = 4;
+  optional string forecast_date = 5;
+  optional string completion_criteria = 6;
+  optional string reason = 7;
+  optional string note = 8;
+  SharedHistory history = 9;
+}
+
+message ViewerProjection {
+  repeated SharedCommitment commitments = 1;
+}
+
+message ShareGrant {
+  string grant_id = 1;
+  string owner_code = 2;
+  ShareDraft draft = 3;
+  int64 created_at_unix_seconds = 4;
+  optional int64 revoked_at_unix_seconds = 5;
+  int64 version = 6;
+}
+
+message PreviewProjectionRequest { ShareDraft draft = 1; }
+message PreviewProjectionResponse {
+  ViewerProjection projection = 1;
+  string preview_digest = 2;
+}
+
+message CreateGrantRequest {
+  ShareDraft draft = 1;
+  string preview_digest = 2;
+}
+message CreateGrantResponse { ShareGrant grant = 1; }
+message ListOwnerGrantsRequest {}
+message ListOwnerGrantsResponse { repeated ShareGrant grants = 1; }
+message RevokeGrantRequest { string grant_id = 1; }
+message RevokeGrantResponse { ShareGrant grant = 1; }
+message ViewGrantedRecordsRequest {
+  string owner_code = 1;
+  string grant_id = 2;
+}
+message ViewGrantedRecordsResponse { ViewerProjection projection = 1; }
+
+service SharingService {
+  rpc PreviewProjection(PreviewProjectionRequest) returns (PreviewProjectionResponse);
+  rpc CreateGrant(CreateGrantRequest) returns (CreateGrantResponse);
+  rpc ListOwnerGrants(ListOwnerGrantsRequest) returns (ListOwnerGrantsResponse);
+  rpc RevokeGrant(RevokeGrantRequest) returns (RevokeGrantResponse);
+}
+
+service SharedViewerService {
+  rpc ViewGrantedRecords(ViewGrantedRecordsRequest) returns (ViewGrantedRecordsResponse);
+}

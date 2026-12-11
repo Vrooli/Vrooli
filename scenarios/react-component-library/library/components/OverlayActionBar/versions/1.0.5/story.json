@@ -1,0 +1,799 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "retired": [
+    {
+      "id": "pseudo-localised-labels",
+      "reason": "Accented pseudo-locale labels duplicated five-german-actions, which already proves long translated labels overflow; the unbroken-token story covers the case prose cannot."
+    }
+  ],
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "actions": [
+          {
+            "icon": "save-icon",
+            "id": "save",
+            "label": "Save changes",
+            "primary": true
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel"
+          }
+        ]
+      },
+      "composition": {
+        "specimen": {
+          "export": "Actions",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A primary action keeps its decorative icon and one secondary action sits in the same row.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Save changes",
+          "role": "button"
+        },
+        {
+          "kind": "role",
+          "name": "Cancel",
+          "role": "button"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-overlay-action-bar] \u003e button",
+          "value": "2"
+        },
+        {
+          "attribute": "data-action-id",
+          "kind": "attribute",
+          "selector": "[data-rcl-overlay-action-bar] \u003e [data-primary='true']",
+          "value": "save"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "sameRow": true,
+          "selector": "[data-rcl-overlay-action-bar]"
+        },
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-overlay-action-bar] \u003e [data-action-id='save'][data-rcl-button]",
+          "value": "primary"
+        },
+        {
+          "centered": true,
+          "contentSelector": "[data-rcl-button-content]",
+          "kind": "layout",
+          "minHeight": 44,
+          "minInset": 3,
+          "minWidth": 44,
+          "selector": "[data-rcl-overlay-action-bar] \u003e [data-action-id='save'][data-rcl-button]"
+        },
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-rcl-overlay-action-bar] \u003e [data-action-id='cancel'][data-rcl-button]",
+          "value": "secondary"
+        },
+        {
+          "centered": true,
+          "contentSelector": "[data-rcl-button-content]",
+          "kind": "layout",
+          "minHeight": 44,
+          "minInset": 3,
+          "minWidth": 44,
+          "selector": "[data-rcl-overlay-action-bar] \u003e [data-action-id='cancel'][data-rcl-button]"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-overlay-action-bar] \u003e button:last-child[data-primary=\"true\"]",
+          "value": "1"
+        },
+        {
+          "attribute": "aria-hidden",
+          "kind": "attribute",
+          "selector": "[data-action-id=\"save\"] [data-action-icon]",
+          "value": "true"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Save settings",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "actions": [
+          {
+            "id": "delete",
+            "label": "Delete",
+            "primary": true,
+            "tone": "destructive"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel"
+          }
+        ]
+      },
+      "composition": {
+        "specimen": {
+          "export": "Actions",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A destructive action is styled apart from a default one.",
+      "expect": [
+        {
+          "attribute": "data-tone",
+          "kind": "attribute",
+          "selector": "[data-action-id='delete']",
+          "value": "destructive"
+        },
+        {
+          "attribute": "data-tone",
+          "kind": "attribute",
+          "selector": "[data-action-id='cancel']",
+          "value": "default"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "sameRow": true,
+          "selector": "[data-rcl-overlay-action-bar]"
+        }
+      ],
+      "id": "action-tones",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Confirm permanent deletion",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "actions": [
+          {
+            "disabled": true,
+            "id": "save",
+            "label": "Save changes",
+            "primary": true
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel"
+          }
+        ]
+      },
+      "composition": {
+        "specimen": {
+          "export": "Actions",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A disabled primary action stays in the row and cannot be pressed.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-overlay-action-bar] \u003e button:disabled",
+          "value": "1"
+        }
+      ],
+      "id": "disabled",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Disabled primary action",
+      "role": "boundary",
+      "states": [
+        "disabled"
+      ]
+    },
+    {
+      "args": {
+        "actions": [
+          {
+            "id": "de-action-1",
+            "label": "Änderungen dauerhaft speichern",
+            "primary": true
+          },
+          {
+            "id": "de-action-2",
+            "label": "Arbeitsbereich sicher verlassen"
+          },
+          {
+            "id": "de-action-3",
+            "label": "Einstellungen zurücksetzen"
+          },
+          {
+            "id": "de-action-4",
+            "label": "Änderungen zur Überprüfung senden"
+          },
+          {
+            "id": "de-action-5",
+            "label": "Diese Sitzung schließen und verwerfen"
+          }
+        ]
+      },
+      "composition": {
+        "specimen": {
+          "export": "Actions",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "Five long actions keep one row; the rest move into the overflow menu.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-overlay-action-bar] \u003e button",
+          "value": "2"
+        },
+        {
+          "kind": "role",
+          "role": "button"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-overlay-action-bar]"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "sameRow": true,
+          "selector": "[data-rcl-overlay-action-bar]"
+        }
+      ],
+      "id": "five-german-actions",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Five long German actions",
+      "role": "boundary",
+      "states": [
+        "many",
+        "overflow"
+      ]
+    },
+    {
+      "args": {
+        "actions": [
+          {
+            "id": "de-action-1",
+            "label": "Änderungen dauerhaft speichern",
+            "primary": true
+          },
+          {
+            "id": "de-action-2",
+            "label": "Arbeitsbereich sicher verlassen"
+          },
+          {
+            "id": "de-action-3",
+            "label": "Einstellungen zurücksetzen"
+          },
+          {
+            "id": "de-action-4",
+            "label": "Änderungen zur Überprüfung senden"
+          },
+          {
+            "id": "de-action-5",
+            "label": "Diese Sitzung schließen und verwerfen"
+          }
+        ]
+      },
+      "composition": {
+        "specimen": {
+          "export": "Actions",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "Opening the overflow lists the remaining three actions.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-overflow-menu] [role='menuitem']",
+          "value": "3"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-overlay-action-bar]"
+        }
+      ],
+      "geometry": {
+        "height": "240px"
+      },
+      "id": "overflow-open",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "selector": "[data-overflow-trigger]"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Overflow menu open",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "actions": [
+          {
+            "id": "archive",
+            "label": "Archive_req_7f3a9c1e5b2d4a6",
+            "primary": true
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel"
+          }
+        ]
+      },
+      "composition": {
+        "specimen": {
+          "export": "Actions",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A label that is one unbroken identifier at the 28-character label limit keeps its action inside one row.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-overlay-action-bar] \u003e button",
+          "value": "2"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-overlay-action-bar]"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "sameRow": true,
+          "selector": "[data-rcl-overlay-action-bar]"
+        }
+      ],
+      "id": "long-unbroken-label",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long unbroken label",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    },
+    {
+      "args": {
+        "actions": [
+          {
+            "label": "Continue",
+            "primary": true
+          }
+        ]
+      },
+      "composition": {
+        "specimen": {
+          "export": "Actions",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "An action with no id is still rendered; the usage-contract advisory reports it.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Continue",
+          "role": "button"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-overlay-action-bar]"
+        }
+      ],
+      "id": "missing-ids",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Action without a stable id",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "actions": [
+          {
+            "id": "de-action-1",
+            "label": "Änderungen dauerhaft speichern",
+            "primary": true
+          },
+          {
+            "id": "de-action-2",
+            "label": "Arbeitsbereich sicher verlassen"
+          },
+          {
+            "id": "de-action-3",
+            "label": "Einstellungen zurücksetzen"
+          },
+          {
+            "id": "de-action-4",
+            "label": "Änderungen zur Überprüfung senden"
+          },
+          {
+            "id": "de-action-5",
+            "label": "Diese Sitzung schließen und verwerfen"
+          }
+        ]
+      },
+      "composition": {
+        "specimen": {
+          "export": "Actions",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "Escape closes the menu and restores focus to More.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-overflow-menu]",
+          "value": "0"
+        },
+        {
+          "attribute": "aria-expanded",
+          "kind": "attribute",
+          "selector": "[data-overflow-trigger]",
+          "value": "false"
+        }
+      ],
+      "geometry": {
+        "height": "240px"
+      },
+      "id": "overflow-escape",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "selector": "[data-overflow-trigger]"
+          }
+        },
+        {
+          "kind": "settle"
+        },
+        {
+          "kind": "key",
+          "target": {
+            "selector": "[data-overflow-menu] [role=menuitem]:not(:disabled)"
+          },
+          "text": "Escape"
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Escape returns focus",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "actions": [
+          {
+            "id": "done",
+            "label": "Done",
+            "primary": true
+          }
+        ]
+      },
+      "composition": {
+        "specimen": {
+          "export": "Actions",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "One action stays at the trailing edge.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Done",
+          "role": "button"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "sameRow": false,
+          "selector": "[data-rcl-overlay-action-bar]"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-overlay-action-bar] \u003e button:last-child[data-primary=\"true\"]",
+          "value": "1"
+        }
+      ],
+      "id": "single-action",
+      "name": "Acknowledge a notice",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "actions": [
+          {
+            "id": "save",
+            "label": "Save changes",
+            "pending": true,
+            "pendingLabel": "Saving changes…",
+            "primary": true
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel"
+          }
+        ]
+      },
+      "composition": {
+        "specimen": {
+          "export": "Actions",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "The footer surfaces progress while the secondary action remains available.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Saving changes…",
+          "role": "button"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "sameRow": true,
+          "selector": "[data-rcl-overlay-action-bar]"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-overlay-action-bar] \u003e button:last-child[data-primary=\"true\"]",
+          "value": "1"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-action-id=\"save\"][aria-busy=\"true\"]:disabled",
+          "value": "1"
+        }
+      ],
+      "id": "pending-save",
+      "name": "Save in progress",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "actions": [
+          {
+            "id": "keep",
+            "label": "Keep draft",
+            "primary": true
+          },
+          {
+            "id": "discard",
+            "label": "Discard",
+            "tone": "destructive"
+          }
+        ]
+      },
+      "composition": {
+        "specimen": {
+          "export": "Actions",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "The primary action retains the only solid fill.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Keep draft",
+          "role": "button"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "sameRow": true,
+          "selector": "[data-rcl-overlay-action-bar]"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-overlay-action-bar] \u003e button:last-child[data-primary=\"true\"]",
+          "value": "1"
+        },
+        {
+          "attribute": "data-control-variant",
+          "kind": "attribute",
+          "selector": "[data-action-id=\"discard\"]",
+          "value": "secondary"
+        }
+      ],
+      "id": "quiet-destructive",
+      "name": "Secondary destructive action",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "actions": [
+          {
+            "id": "save",
+            "label": "Save settings",
+            "primary": true
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel"
+          }
+        ],
+        "style": {
+          "inlineSize": "17rem"
+        }
+      },
+      "composition": {
+        "specimen": {
+          "export": "Actions",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A 272px footer retains both named actions on one row.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Save settings",
+          "role": "button"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "sameRow": true,
+          "selector": "[data-rcl-overlay-action-bar]"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-overlay-action-bar] \u003e button:last-child[data-primary=\"true\"]",
+          "value": "1"
+        }
+      ],
+      "id": "compact-footer",
+      "name": "Narrow save footer",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "actions": [
+          {
+            "id": "send",
+            "label": "Send invite",
+            "primary": true
+          },
+          {
+            "id": "copy",
+            "label": "Copy link"
+          },
+          {
+            "id": "preview",
+            "label": "Preview"
+          }
+        ],
+        "maxVisible": 1
+      },
+      "composition": {
+        "specimen": {
+          "export": "Actions",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "A caller can reserve the main row for the primary action and More.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Send invite",
+          "role": "button"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "sameRow": true,
+          "selector": "[data-rcl-overlay-action-bar]"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-overlay-action-bar] \u003e button:last-child[data-primary=\"true\"]",
+          "value": "1"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-overflow-trigger][aria-expanded=\"false\"]",
+          "value": "1"
+        }
+      ],
+      "id": "collapsed-secondary",
+      "name": "More replaces secondary",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "actions": [
+          {
+            "id": "send",
+            "label": "Send invite",
+            "primary": true
+          },
+          {
+            "id": "copy",
+            "label": "Copy link"
+          },
+          {
+            "id": "preview",
+            "label": "Preview invitation"
+          }
+        ],
+        "maxVisible": 1
+      },
+      "composition": {
+        "specimen": {
+          "export": "Actions",
+          "module": "./story.tsx"
+        }
+      },
+      "description": "The overflow menu names Copy link and Preview invitation in full.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Copy link",
+          "role": "menuitem"
+        },
+        {
+          "kind": "role",
+          "name": "Preview invitation",
+          "role": "menuitem"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-overflow-menu]"
+        }
+      ],
+      "id": "invite-overflow-open",
+      "interactions": [
+        {
+          "kind": "click",
+          "target": {
+            "selector": "[data-overflow-trigger]"
+          }
+        },
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Invite actions expanded",
+      "role": "boundary"
+    }
+  ],
+  "title": "OverlayActionBar"
+}

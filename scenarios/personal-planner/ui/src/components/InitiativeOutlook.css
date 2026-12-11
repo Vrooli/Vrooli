@@ -1,0 +1,54 @@
+.initiative-outlook {
+  display: grid;
+  gap: .6rem;
+  padding: 1.1rem;
+  border-block: 1px solid var(--color-border);
+  overflow-wrap: anywhere;
+}
+
+.initiative-outlook h3 {
+  margin: 0;
+  color: var(--color-foreground);
+  font: 1.35rem Georgia, serif;
+}
+
+.initiative-outlook ul {
+  display: grid;
+  gap: .6rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.initiative-outlook li {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  align-items: start;
+  gap: .5rem 1rem;
+  padding: .75rem;
+  border: 1px solid var(--color-border);
+  border-radius: .55rem;
+  background: color-mix(in srgb, var(--color-surface-muted) 55%, transparent);
+}
+
+.initiative-outlook p,
+.initiative-outlook dl,
+.initiative-outlook dd {
+  margin: 0;
+}
+
+.initiative-outlook :is(p, dt) {
+  color: var(--color-muted-foreground);
+  line-height: 1.4;
+}
+
+.initiative-outlook dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .25rem .75rem;
+}
+
+.initiative-outlook dd {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}

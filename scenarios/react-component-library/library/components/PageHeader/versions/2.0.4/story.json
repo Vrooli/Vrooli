@@ -1,0 +1,201 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "args": {
+    "fields": []
+  },
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "density": "comfortable",
+        "description": "Every agent this install operates: where each is reachable and what it may do.",
+        "level": 1,
+        "title": "Agents",
+        "titleTestId": "page-title"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Agents",
+          "role": "heading"
+        },
+        {
+          "attribute": "data-testid",
+          "kind": "attribute",
+          "selector": "[data-rcl-page-header-title]",
+          "value": "page-title"
+        },
+        {
+          "attribute": "data-level",
+          "kind": "attribute",
+          "selector": "[data-testid='navigation.page-header']",
+          "value": "1"
+        },
+        {
+          "attribute": "data-density",
+          "kind": "attribute",
+          "selector": "[data-testid='navigation.page-header']",
+          "value": "comfortable"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Title and description",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "density": "comfortable",
+        "description": "Every agent this install operates: where each is reachable and what it may do.",
+        "level": 2,
+        "title": "Agents"
+      },
+      "axis": "level",
+      "covers": {
+        "level": [
+          2
+        ]
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Agents",
+          "role": "heading"
+        },
+        {
+          "attribute": "data-level",
+          "kind": "attribute",
+          "selector": "[data-testid='navigation.page-header']",
+          "value": "2"
+        },
+        {
+          "kind": "count",
+          "selector": "h2[data-rcl-page-header-title]",
+          "value": "1"
+        }
+      ],
+      "id": "level-2",
+      "name": "Section heading",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "density": "compact",
+        "description": "Every agent this install operates: where each is reachable and what it may do.",
+        "level": 1,
+        "title": "Agents"
+      },
+      "axis": "density",
+      "covers": {
+        "density": [
+          "compact"
+        ]
+      },
+      "expect": [
+        {
+          "attribute": "data-density",
+          "kind": "attribute",
+          "selector": "[data-testid='navigation.page-header']",
+          "value": "compact"
+        }
+      ],
+      "id": "density-compact",
+      "name": "Compact inside a pane",
+      "role": "axis"
+    },
+    {
+      "args": {
+        "density": "comfortable",
+        "description": "Every agent this install operates: where each is reachable and what it may do.",
+        "level": 1,
+        "title": "Agents"
+      },
+      "composition": {
+        "specimen": {
+          "export": "WithSlots",
+          "module": "./story.tsx"
+        }
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Agents",
+          "role": "link"
+        },
+        {
+          "kind": "role",
+          "name": "New agent",
+          "role": "button"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-page-header-leading]",
+          "value": "1"
+        }
+      ],
+      "id": "with-slots",
+      "name": "Eyebrow, leading mark and actions",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "density": "comfortable",
+        "description": "",
+        "level": 1,
+        "title": "Agents"
+      },
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Agents",
+          "role": "heading"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-page-header-description]",
+          "value": "0"
+        }
+      ],
+      "id": "empty",
+      "name": "Title without a description",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "density": "comfortable",
+        "description": "A deliberately long page title that has to wrap on a phone without pushing the actions off the screen. A deliberately long page title that has to wrap on a phone without pushing the actions off the screen.",
+        "level": 1,
+        "title": "A deliberately long page title that has to wrap on a phone without pushing the actions off the screen"
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "A deliberately long page title that has to wrap on a phone without pushing the actions off the screen"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='navigation.page-header']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long title and description wrap",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "PageHeader"
+}

@@ -1,0 +1,22 @@
+{
+  "$schema": "../../../../../.vrooli/schemas/component-manifest.schema.json",
+  "assetKind": "component",
+  "catalogId": "react-component-library:Meter",
+  "deprecatedVersions": [
+    "1.0.0"
+  ],
+  "description": "The bounded-value visualization for capacity, quota, strength, or health, using semantic thresholds and explicitly not implying task progress.",
+  "designStyles": [
+    {
+      "styleId": "vrooli-default",
+      "affinity": "native",
+      "reason": "token-native operational-console baseline"
+    }
+  ],
+  "displayName": "Meter",
+  "draft": "",
+  "evictedVersions": [],
+  "latest": "1.0.1",
+  "libraryId": "react-component-library:Meter",
+  "tags": []
+}

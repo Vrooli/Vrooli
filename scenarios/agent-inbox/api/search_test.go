@@ -23,8 +23,7 @@ func TestSearchChats_MultipleResultsPerChat(t *testing.T) {
 
 	// Search with per_chat=5 — should find multiple matches
 	req := httptest.NewRequest("GET", "/api/v1/search?q=skill&per_chat=5", nil)
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("Expected 200, got %d: %s", w.Code, w.Body.String())
@@ -65,8 +64,7 @@ func TestSearchChats_SnippetCentersOnMatch(t *testing.T) {
 	addTestMessage(t, ts, chat.ID, "user", longPrefix)
 
 	req := httptest.NewRequest("GET", "/api/v1/search?q=skill&per_chat=5", nil)
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("Expected 200, got %d: %s", w.Code, w.Body.String())
@@ -121,8 +119,7 @@ func TestSearchChats_MatchStartEndCorrect(t *testing.T) {
 	addTestMessage(t, ts, chat.ID, "user", "hello world skill test")
 
 	req := httptest.NewRequest("GET", "/api/v1/search?q=skill", nil)
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("Expected 200, got %d: %s", w.Code, w.Body.String())
@@ -170,8 +167,7 @@ func TestSearchChats_MultipleMatchesSameLine(t *testing.T) {
 		"The skill system is great. Every skill can be composed with other skill definitions to create advanced skill workflows.")
 
 	req := httptest.NewRequest("GET", "/api/v1/search?q=skill&per_chat=5", nil)
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("Expected 200, got %d: %s", w.Code, w.Body.String())
@@ -214,8 +210,7 @@ func TestSearchChats_MatchStartNeverOmitted(t *testing.T) {
 	addTestMessage(t, ts, chat.ID, "user", "skill is at the beginning")
 
 	req := httptest.NewRequest("GET", "/api/v1/search?q=skill", nil)
-	w := httptest.NewRecorder()
-	ts.router.ServeHTTP(w, req)
+	w := dispatchTestRequest(t, ts, req)
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("Expected 200, got %d: %s", w.Code, w.Body.String())

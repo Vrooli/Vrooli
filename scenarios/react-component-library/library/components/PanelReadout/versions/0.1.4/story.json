@@ -1,0 +1,321 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "maxRows": 6,
+        "reading": {
+          "id": "cost",
+          "label": "Cost by stage",
+          "rows": [
+            {
+              "key": "a",
+              "label": "Mount",
+              "share": 0.82,
+              "value": 4210
+            },
+            {
+              "key": "b",
+              "label": "Hydrate",
+              "share": 0.32,
+              "value": 1630
+            },
+            {
+              "key": "c",
+              "label": "Paint",
+              "share": 0.08,
+              "value": 420
+            }
+          ]
+        }
+      },
+      "description": "Rows are ranked with their value and a share bar.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Cost by stage",
+          "role": "region"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-panel-row]",
+          "value": "3"
+        },
+        {
+          "kind": "text",
+          "value": "4,210"
+        }
+      ],
+      "id": "default",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Ranked figure",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "reading": {
+          "id": "cost",
+          "label": "Cost by stage",
+          "rows": []
+        }
+      },
+      "description": "A reading with no rows shows a quiet placeholder.",
+      "expect": [
+        {
+          "kind": "role",
+          "name": "Cost by stage",
+          "role": "region"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-panel-row]",
+          "value": "0"
+        }
+      ],
+      "id": "empty",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "No observations",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "reading": {
+          "id": "cost",
+          "label": "Cost by stage",
+          "rows": [
+            {
+              "key": "a",
+              "label": "Mount",
+              "share": 0.82,
+              "value": 4210
+            }
+          ]
+        }
+      },
+      "description": "A single observation is still a ranked row.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-panel-row]",
+          "value": "1"
+        }
+      ],
+      "id": "one",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "One row",
+      "role": "boundary",
+      "states": [
+        "one"
+      ]
+    },
+    {
+      "args": {
+        "maxRows": 6,
+        "reading": {
+          "id": "cost",
+          "label": "Cost by stage",
+          "rows": [
+            {
+              "key": "r0",
+              "label": "Stage 0",
+              "share": 1,
+              "value": 1000
+            },
+            {
+              "key": "r1",
+              "label": "Stage 1",
+              "share": 0.9,
+              "value": 910
+            },
+            {
+              "key": "r2",
+              "label": "Stage 2",
+              "share": 0.8,
+              "value": 820
+            },
+            {
+              "key": "r3",
+              "label": "Stage 3",
+              "share": 0.7,
+              "value": 730
+            },
+            {
+              "key": "r4",
+              "label": "Stage 4",
+              "share": 0.6,
+              "value": 640
+            },
+            {
+              "key": "r5",
+              "label": "Stage 5",
+              "share": 0.5,
+              "value": 550
+            },
+            {
+              "key": "r6",
+              "label": "Stage 6",
+              "share": 0.4,
+              "value": 460
+            },
+            {
+              "key": "r7",
+              "label": "Stage 7",
+              "share": 0.3,
+              "value": 370
+            },
+            {
+              "key": "r8",
+              "label": "Stage 8",
+              "share": 0.2,
+              "value": 280
+            }
+          ]
+        }
+      },
+      "description": "Rows beyond the cap are dropped, not squeezed in.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-panel-row]",
+          "value": "6"
+        }
+      ],
+      "id": "many",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "More rows than the cap",
+      "role": "boundary",
+      "states": [
+        "many"
+      ]
+    },
+    {
+      "args": {
+        "reading": {
+          "id": "cost",
+          "label": "Cost by stage",
+          "rows": [
+            {
+              "ink": "solid",
+              "key": "a",
+              "label": "Mount",
+              "share": 0.82,
+              "value": 4210
+            },
+            {
+              "ink": "reduced",
+              "key": "b",
+              "label": "Hydrate",
+              "share": 0.32,
+              "value": 1630
+            },
+            {
+              "ink": "hollow",
+              "key": "c",
+              "label": "Paint",
+              "share": 0.08,
+              "value": 420
+            },
+            {
+              "ink": "dotted",
+              "key": "d",
+              "label": "Idle",
+              "share": 0.02,
+              "value": 90
+            }
+          ]
+        }
+      },
+      "description": "Material, not hue, tells measured rows from reduced, hollow and dotted ones.",
+      "expect": [
+        {
+          "kind": "count",
+          "selector": "[data-rcl-panel-row][data-ink='hollow']",
+          "value": "1"
+        },
+        {
+          "kind": "count",
+          "selector": "[data-rcl-panel-row][data-ink='dotted']",
+          "value": "1"
+        }
+      ],
+      "id": "provenance",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Row provenance ink",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "reading": {
+          "id": "cost",
+          "label": "Cost by stage across every region and every release channel record-0123456789abcdef",
+          "rows": [
+            {
+              "key": "a",
+              "label": "Time to first meaningful paint after the workspace shell mounts record-0123456789abcdef",
+              "share": 0.9,
+              "value": 123456789012
+            },
+            {
+              "key": "b",
+              "label": "Hydration of the delegated administrator console for the regional operations group",
+              "share": 0.4,
+              "value": 98765432
+            }
+          ]
+        }
+      },
+      "description": "Long labels wrap and large values stay inside the row.",
+      "expect": [
+        {
+          "kind": "role",
+          "role": "region"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-rcl-panel-readout]"
+        }
+      ],
+      "id": "overflow",
+      "interactions": [
+        {
+          "kind": "settle"
+        }
+      ],
+      "name": "Long labels and large values",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "PanelReadout"
+}

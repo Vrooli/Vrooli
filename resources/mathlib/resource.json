@@ -1,0 +1,116 @@
+{
+  "$schema": "../../.vrooli/schemas/resource.schema.json",
+  "name": "mathlib",
+  "display_name": "Mathlib (Lean)",
+  "description": "Pinned local Lean toolchain and Mathlib proof environment with proof-based readiness and machine-readable library paths.",
+  "cli": {
+    "enabled": true,
+    "command": "resource-mathlib",
+    "adapter": {
+      "kind": "go_module",
+      "module_dir": "cli"
+    },
+    "artifacts": {
+      "manifest": { "location": "sibling" },
+      "build_metadata": { "location": "sibling" }
+    },
+    "distribution": {
+      "kind": "prebuilt_artifact",
+      "artifact_name": "resource-mathlib_${os}_${arch}"
+    },
+    "source_build": { "kind": "go_module" },
+    "invoke": {
+      "kind": "installed_command",
+      "command": "resource-mathlib"
+    },
+    "freshness": {
+      "inputs": ["cli/**", "README.md", "resource.json"]
+    }
+  },
+  "driver": "native-cli",
+  "binary": "resource-mathlib",
+  "version_args": ["version"],
+  "category": "developer-tooling",
+  "privilege": "user",
+  "bundling": "host-required",
+  "deployment": {
+    "profiles": {
+      "desktop": {
+        "linux": {
+          "support": "conditional",
+          "mode": "native-host-tool",
+          "architectures": ["amd64"],
+          "limitations": [
+            "Lean proof execution is qualified on Linux amd64 only. First install requires host Elan, Git, curl, network access, and about 16 GiB of free space per profile."
+          ],
+          "evidence": ["manifest-validation", "target-smoke"]
+        },
+        "macos": {
+          "support": "unsupported",
+          "mode": "manual",
+          "reason": "The resource's Go CLI has macOS build coverage, but the pinned Lean/Mathlib installation and proof replay have only been qualified on Linux amd64.",
+          "limitations": ["No macOS Lean toolchain install or Mathlib proof replay is recorded for this resource."]
+        },
+        "windows": {
+          "support": "unsupported",
+          "mode": "manual",
+          "reason": "The resource's Go CLI has Windows build coverage, but the pinned Lean/Mathlib installation and proof replay have only been qualified on Linux amd64.",
+          "limitations": ["No Windows Lean toolchain install or Mathlib proof replay is recorded for this resource."]
+        }
+      }
+    }
+  },
+  "platforms": {
+    "linux": "supported",
+    "macos": "build-verified",
+    "windows": "build-verified"
+  },
+  "storage": {
+    "entries": {
+      "profile_cache": {
+        "rung": "relocatable",
+        "path": {
+          "linux": "$USER_HOME/.cache/vrooli/resources/mathlib",
+          "macos": "$USER_HOME/Library/Caches/vrooli/resources/mathlib",
+          "windows": "$USER_HOME/AppData/Local/vrooli/resources/mathlib"
+        },
+        "kind": "dir",
+        "class": "cache",
+        "regenerable": true,
+        "relocation": {
+          "key": "VROOLI_MATHLIB_CACHE_DIR",
+          "scope": "process-tree"
+        },
+        "budget": {
+          "max_bytes": "24GiB",
+          "rationale": "The two pinned workspaces each use about 7 GiB. The ceiling also accommodates compressed downloads and replacement staging."
+        },
+        "rationale": "Git checkout, compiled Lake dependencies, and downloaded Mathlib build artifacts are regenerated from pinned upstream sources."
+      }
+    }
+  },
+  "requirements": {
+    "ram_mb": 4096,
+    "disk_mb": 16384,
+    "cpu_cores": 2,
+    "network": "optional",
+    "bucket": "large",
+    "source": "estimated",
+    "confidence": "medium",
+    "class": "medium",
+    "weight": 1
+  },
+  "install": {
+    "command": ["resource-mathlib", "install-direct"]
+  },
+  "health_checks": [
+    {
+      "type": "command",
+      "kind": "readiness",
+      "command": ["resource-mathlib", "health"],
+      "timeout_seconds": 65
+    }
+  ],
+  "capabilities": { "supports_logs": false },
+  "template_version": "2"
+}

@@ -1,0 +1,183 @@
+{
+  "$schema": "../../../../../../.vrooli/schemas/story-contract.schema.json",
+  "environment": {
+    "fixtures": []
+  },
+  "kind": "component",
+  "schemaVersion": 5,
+  "stories": [
+    {
+      "args": {
+        "label": "Quality score",
+        "threshold": 90,
+        "value": 92
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Quality score"
+        },
+        {
+          "kind": "text",
+          "value": "92%"
+        },
+        {
+          "kind": "text",
+          "value": "passing · threshold 90%"
+        },
+        {
+          "kind": "role",
+          "name": "Quality score value",
+          "role": "meter"
+        }
+      ],
+      "id": "default",
+      "name": "Passing score",
+      "role": "anatomy"
+    },
+    {
+      "args": {
+        "label": "Quality score",
+        "threshold": 90,
+        "value": 60
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "60%"
+        },
+        {
+          "kind": "text",
+          "value": "watch · threshold 90%"
+        }
+      ],
+      "id": "watch",
+      "name": "Score on watch",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "label": "Quality score",
+        "threshold": 90,
+        "value": 20
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "20%"
+        },
+        {
+          "kind": "text",
+          "value": "blocked · threshold 90%"
+        }
+      ],
+      "id": "blocked",
+      "name": "Blocked score",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "label": "Coverage",
+        "threshold": 70,
+        "value": 75
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "75%"
+        },
+        {
+          "kind": "text",
+          "value": "passing · threshold 70%"
+        }
+      ],
+      "id": "threshold",
+      "name": "Custom threshold",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "label": "Quality score",
+        "threshold": 90,
+        "value": 0
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "0%"
+        },
+        {
+          "kind": "text",
+          "value": "blocked · threshold 90%"
+        }
+      ],
+      "id": "zero",
+      "name": "Zero score",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "label": "Quality score",
+        "threshold": 90,
+        "value": 140
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "100%"
+        }
+      ],
+      "id": "clamped",
+      "name": "Value above the scale",
+      "role": "boundary"
+    },
+    {
+      "args": {
+        "label": "",
+        "threshold": 90,
+        "value": 92
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "92%"
+        },
+        {
+          "kind": "text",
+          "value": "passing · threshold 90%"
+        }
+      ],
+      "id": "empty",
+      "name": "Unlabelled score",
+      "role": "boundary",
+      "states": [
+        "empty"
+      ]
+    },
+    {
+      "args": {
+        "label": "Release readiness across every workspace, scenario and shared package that reports to the evidence panel",
+        "threshold": 90,
+        "value": 92
+      },
+      "expect": [
+        {
+          "kind": "text",
+          "value": "Release readiness across every workspace"
+        },
+        {
+          "kind": "layout",
+          "noOverflow": true,
+          "selector": "[data-testid='data-display.score-gauge']"
+        }
+      ],
+      "id": "overflow",
+      "name": "Long label wraps",
+      "role": "boundary",
+      "states": [
+        "overflow"
+      ]
+    }
+  ],
+  "title": "ScoreGauge"
+}

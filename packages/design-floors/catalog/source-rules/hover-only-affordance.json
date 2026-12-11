@@ -1,0 +1,10 @@
+{
+  "id": "hover-only-affordance",
+  "kind": "source",
+  "source": "L02.88",
+  "detector": "source-rule/hover-only-affordance",
+  "severity": "error",
+  "pastFailure": "An essential action was hidden until pointer hover, leaving touch and keyboard users unable to discover it.",
+  "threshold": { "requiresKeyboardAlternative": true },
+  "calibration": "source-hover-only-affordance.json"
+}

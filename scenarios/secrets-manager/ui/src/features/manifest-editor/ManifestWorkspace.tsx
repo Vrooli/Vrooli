@@ -1,5 +1,5 @@
 import { FileEdit, RefreshCw, Loader2, AlertCircle, HelpCircle, ChevronRight, ChevronDown } from "lucide-react";
-import { Button } from "../../components/ui/button";
+import { Button } from '@vrooli/react-component-library/Button/2.2.14';
 import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import { JsonCodePreview } from "../../components/ui/JsonCodePreview";
 import { useManifestWorkspace } from "./useManifestWorkspace";
@@ -8,7 +8,6 @@ import { ResourceTree } from "./ResourceTree";
 import { ManifestSecretDetailPanel } from "./ManifestSecretDetailPanel";
 import { ManifestSummaryBar } from "./ManifestSummaryBar";
 import { secretIdToString } from "./types";
-import type { DeploymentManifestResponse } from "../../lib/api";
 
 interface ManifestWorkspaceProps {
   initialScenario?: string;
@@ -172,7 +171,7 @@ export function ManifestWorkspace({
               <p className="text-sm text-white/60">
                 {workspace.manifestError?.message || "An error occurred while generating the manifest"}
               </p>
-              <Button variant="outline" size="sm" onClick={workspace.refreshManifest}>
+              <Button variant="secondary" size="sm" onClick={workspace.refreshManifest} style={({ background: "transparent" })}>
                 Try again
               </Button>
             </div>

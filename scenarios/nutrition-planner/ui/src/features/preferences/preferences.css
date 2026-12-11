@@ -1,0 +1,135 @@
+.meal-feedback-card {
+  display: grid;
+  gap: 0.9rem;
+  padding: clamp(1rem, 2.5vw, 1.4rem);
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: var(--radius, 0.85rem);
+  color: var(--app-foreground);
+  scroll-margin-top: 1rem;
+}
+
+.meal-feedback-card h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 650;
+}
+
+.meal-feedback-card p,
+.meal-feedback-content p {
+  margin: 0;
+  color: var(--app-muted-foreground);
+  font-size: 0.9rem;
+}
+
+.meal-feedback-content,
+.meal-preference-duration,
+.meal-preference-reset {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.meal-feedback-content fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.meal-feedback-content legend,
+.meal-preference-duration label {
+  padding: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.meal-feedback-content legend span {
+  margin-inline-start: 0.4rem;
+  font-weight: 400;
+  color: var(--app-muted-foreground);
+}
+
+.meal-feedback-actions,
+.meal-feedback-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.meal-feedback-content fieldset .meal-feedback-actions {
+  margin-top: 0.4rem;
+}
+
+.meal-feedback-footer {
+  justify-content: space-between;
+}
+
+.meal-feedback-footer a {
+  min-height: 2.75rem;
+  align-content: center;
+  font-size: 0.875rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.meal-feedback-card button,
+.meal-feedback-content button,
+.meal-preference-duration input {
+  min-height: 2.75rem;
+  border: 1px solid var(--app-border);
+  border-radius: 0.5rem;
+  padding: 0.4rem 0.75rem;
+  background: var(--app-surface-muted);
+  color: var(--app-foreground);
+  font-size: 0.875rem;
+}
+
+.meal-feedback-card button:hover:not(:disabled),
+.meal-feedback-content button:hover:not(:disabled),
+.meal-feedback-content button[aria-pressed="true"] {
+  border-color: var(--app-accent);
+}
+
+.meal-feedback-card button:disabled,
+.meal-feedback-content button:disabled {
+  opacity: 0.65;
+}
+
+.meal-preference-duration input {
+  width: 5.25rem;
+}
+
+.meal-feedback-card > button {
+  justify-self: start;
+}
+
+.meal-preference-list {
+  display: grid;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.meal-preference-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  border-top: 1px solid var(--app-border);
+  padding: 0.7rem 0;
+}
+
+.meal-feedback-card p[role="alert"],
+.meal-feedback-content p[role="alert"] {
+  color: var(--app-danger);
+}
+
+.meal-deviation-feedback > summary {
+  width: fit-content;
+  cursor: pointer;
+  min-height: 2.75rem;
+  align-content: center;
+  font-weight: 600;
+}

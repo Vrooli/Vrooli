@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Git Control Tower source mirror — concept mockup</title>
+  <style>
+    :root { color-scheme: dark; --ink:#e5edf5; --muted:#9aadc0; --line:#2b3b50; --wash:#17263a; --paper:#0d1726; --blue:#38bdf8; --blue-dark:#7dd3fc; --teal:#12364a; --amber:#3b3019; --green:#103b30; --shadow:0 20px 55px #0008; }
+    * { box-sizing:border-box }
+    body { margin:0; background:linear-gradient(145deg,#0b1220,#0f172a 55%,#111c2e); color:var(--ink); font:14px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif }
+    .board { max-width:1480px; margin:auto; padding:28px clamp(16px,3vw,44px) 48px }
+    .eyebrow { color:var(--blue-dark); font-size:11px; font-weight:800; letter-spacing:.13em; text-transform:uppercase }
+    h1 { margin:7px 0 5px; font-size:clamp(24px,3vw,36px); letter-spacing:-.035em }
+    .intro { max-width:760px; margin:0; color:var(--muted) }
+    .frames { display:grid; grid-template-columns:minmax(0,1fr) 370px; gap:26px; align-items:start; margin-top:26px }
+    .frame-label { margin:0 0 9px 4px; color:#405766; font-size:12px; font-weight:750 }
+    .desktop,.phone { overflow:hidden; border:1px solid #cfdae0; background:var(--paper); box-shadow:var(--shadow) }
+    .desktop { min-height:650px; border-radius:15px }
+    .phone-wrap { display:flex; justify-content:center }
+    .phone { width:350px; min-height:690px; border:7px solid #183345; border-radius:32px; box-shadow:0 20px 55px #17394b25 }
+    .appbar { display:flex; align-items:center; justify-content:space-between; min-height:54px; border-bottom:1px solid var(--line); padding:0 20px; background:#111f33 }
+    .brand { display:flex; align-items:center; gap:9px; font-weight:760 }
+    .mark { display:grid; place-items:center; width:27px; height:27px; border-radius:8px; color:white; background:var(--blue); font-size:12px; font-weight:900 }
+    .appbar small,.crumb { color:var(--muted); font-size:12px }
+    .user { width:28px; height:28px; display:grid; place-items:center; border-radius:50%; color:var(--blue-dark); background:var(--teal); font-weight:750 }
+    .main { padding:22px }
+    .pagehead { display:flex; justify-content:space-between; gap:18px; align-items:flex-start; margin-bottom:19px }
+    h2 { margin:3px 0 4px; font-size:22px; letter-spacing:-.025em }
+    .sub { margin:0; color:var(--muted); max-width:580px }
+    .step-chip { flex:none; border:1px solid #b9dce3; border-radius:99px; padding:5px 10px; color:var(--blue-dark); background:#eff9fa; font-size:11px; font-weight:720 }
+    .grid { display:grid; grid-template-columns:1.07fr .93fr; gap:14px }
+    .card { border:1px solid var(--line); border-radius:11px; background:var(--paper); padding:15px }
+    .card h3 { margin:0 0 4px; font-size:14px }
+    .hint { margin:0 0 12px; color:var(--muted); font-size:12px }
+    .select { display:flex; align-items:center; justify-content:space-between; border:1px solid #30445d; border-radius:8px; padding:10px 11px; font-weight:650; background:#111f33 }
+    .select span:last-child { color:var(--muted) }
+    .tree { margin-top:12px; padding:0; list-style:none; color:#334e5e; font-size:12px }
+    .tree li { position:relative; padding:7px 5px 7px 24px; border-left:1px solid var(--line); margin-left:8px }
+    .tree li:before { position:absolute; left:-1px; top:16px; width:12px; border-top:1px solid var(--line); content:"" }
+    .tree .root { margin:0; border:0; padding-left:0; font-weight:750 }
+    .tree .root:before { content:none }
+    .node { display:inline-flex; gap:7px; align-items:center }
+    .dot { width:7px; height:7px; border-radius:50%; background:#22a184 }
+    .tag { margin-left:5px; border-radius:99px; padding:2px 7px; background:var(--wash); color:#536a78; font-size:10px }
+    .statrow { display:flex; gap:7px; flex-wrap:wrap; margin-top:13px }
+    .stat { border:1px solid var(--line); border-radius:7px; padding:6px 8px; color:#c0d0de; font-size:11px }
+    .gate { display:flex; gap:10px; align-items:flex-start; border-radius:8px; padding:10px; margin-top:9px; background:#111f33 }
+    .gate-icon { flex:none; display:grid; place-items:center; width:22px; height:22px; border-radius:50%; background:var(--green); color:#147147; font-weight:900 }
+    .gate.warn .gate-icon { background:var(--amber); color:#8a6410 }
+    .gate strong { display:block; font-size:12px }
+    .gate small { display:block; margin-top:2px; color:var(--muted); font-size:11px }
+    .destination { margin-top:14px }
+    .destrow { display:grid; grid-template-columns:1fr 1fr; gap:9px }
+    .field label { display:block; margin-bottom:5px; color:#536a78; font-size:11px; font-weight:700 }
+    .field .select { min-height:38px; padding:8px 9px; font-size:12px; font-weight:560 }
+    .preview { margin-top:11px; border-radius:8px; padding:10px 11px; background:#111f33; color:#b4c4d1; font-size:11px }
+    .preview b { color:var(--ink) }
+    .footer { display:flex; align-items:center; justify-content:space-between; gap:12px; border-top:1px solid var(--line); margin-top:17px; padding-top:14px }
+    .footnote { color:var(--muted); font-size:11px }
+    .button { border:0; border-radius:8px; padding:10px 15px; color:#fff; background:#2563eb; font:inherit; font-weight:750; box-shadow:0 3px 8px #2563eb35 }
+    .button:after { content:"  →" }
+    .mobile .appbar { min-height:45px; padding:0 13px }
+    .mobile .appbar small { display:none }
+    .mobile .main { padding:17px 14px 13px }
+    .mobile .pagehead { display:block; margin-bottom:14px }
+    .mobile h2 { font-size:20px }
+    .mobile .sub { font-size:12px }
+    .mobile .step-chip { display:inline-block; margin-top:9px }
+    .mobile .grid { display:flex; flex-direction:column; gap:10px }
+    .mobile .card { padding:12px }
+    .mobile .card h3 { font-size:13px }
+    .mobile .tree { margin-top:7px }
+    .mobile .tree li { padding-top:5px; padding-bottom:5px }
+    .mobile .statrow { margin-top:8px }
+    .mobile .destination { margin-top:10px }
+    .mobile .destrow { grid-template-columns:1fr }
+    .mobile .destrow .field:nth-child(2) { display:none }
+    .mobile .preview { margin-top:8px }
+    .mobile .footer { position:sticky; bottom:0; margin:13px -14px -13px; padding:10px 14px max(10px,env(safe-area-inset-bottom)); background:#0d1726; box-shadow:0 -8px 18px #0005 }
+    .mobile .footnote { max-width:130px }
+    .mobile .button { min-height:44px; padding:10px 13px; white-space:nowrap }
+    @media(max-width:980px) { .frames { grid-template-columns:1fr } .phone-wrap { justify-content:flex-start } }
+    @media(max-width:520px) { .board { padding:20px 12px 34px } .frames { gap:20px } .desktop { min-height:0 } .desktop .main { padding:14px } .desktop .grid { grid-template-columns:1fr } .desktop .pagehead { display:block } .desktop .step-chip { display:inline-block; margin-top:8px } .phone { width:min(350px,100%); min-height:0 } }
+  </style>
+</head>
+<body>
+  <main class="board">
+    <div class="eyebrow">Git Control Tower · concept 01</div>
+    <h1>One capability, with its real dependencies.</h1>
+    <p class="intro">A source workbench for selecting a Vrooli scenario, understanding the closure, and reviewing a focused destination mirror. The desktop view keeps evidence in sight; the phone view guides one decision at a time.</p>
+    <div class="frames">
+      <section aria-label="Desktop concept">
+        <p class="frame-label">Desktop · inspect in parallel</p>
+        <div class="desktop">
+          <header class="appbar"><div class="brand"><span class="mark">G</span> Git Control Tower <small>· scenario mirror</small></div><span class="user">M</span></header>
+          <div class="main">
+            <div class="pagehead"><div><div class="crumb">Workspaces / Source mirror</div><h2>Prepare a scenario mirror</h2><p class="sub">Choose one capability. We’ll show its source, required dependencies, and exclusions before preparing the destination.</p></div><span class="step-chip">1 of 4 · Source</span></div>
+            <div class="grid">
+              <article class="card"><h3>Source scenario</h3><p class="hint">The monorepo remains the source of truth.</p><div class="select"><span>scenario-to-repository</span><span>⌄</span></div>
+                <ul class="tree"><li class="root"><span class="node"><span class="dot"></span>scenario-to-repository <span class="tag">selected</span></span></li><li>Scenario-owned API, UI, CLI, and contracts</li><li>Resolved local dependencies <span class="tag">from analyzer</span></li><li>External runtime requirements <span class="tag">listed separately</span></li></ul>
+                <div class="statrow"><span class="stat">Closure review · pending</span><span class="stat">Privacy policy · required</span></div>
+              </article>
+              <article class="card"><h3>Closure and policy</h3><p class="hint">Every included path needs an explainable reason.</p>
+                <div class="gate"><span class="gate-icon">✓</span><span><strong>Dependency closure</strong><small>Resolved by Scenario Dependency Analyzer</small></span></div>
+                <div class="gate warn"><span class="gate-icon">…</span><span><strong>Publishability scan</strong><small>Private paths and secret-like content checked before assembly</small></span></div>
+                <div class="gate"><span class="gate-icon">i</span><span><strong>Runtime obligations</strong><small>Visible in the package manifest; not silently bundled</small></span></div>
+                <div class="destination"><h3>Destination plan</h3><p class="hint">Choose the receiving repository and folder.</p><div class="destrow"><div class="field"><label>Repository</label><div class="select">Choose repository <span>⌄</span></div></div><div class="field"><label>Folder</label><div class="select">packages/source/ <span>⌄</span></div></div></div><div class="preview"><b>Review preview</b> · included and excluded paths, format, and destination changes appear before any apply step.</div></div>
+              </article>
+            </div>
+            <div class="footer"><span class="footnote">No destination changes until the reviewed plan is explicitly applied.</span><button class="button">Review closure</button></div>
+          </div>
+        </div>
+      </section>
+      <section aria-label="Mobile concept">
+        <p class="frame-label">Mobile · guided, thumb-ready steps</p>
+        <div class="phone-wrap"><div class="phone mobile">
+          <header class="appbar"><div class="brand"><span class="mark">G</span> Git Control Tower</div><span class="user">M</span></header>
+          <div class="main">
+            <div class="pagehead"><div class="crumb">Source mirror</div><h2>Choose a capability</h2><p class="sub">The monorepo stays canonical. Review what travels with this scenario.</p><span class="step-chip">Step 1 of 4</span></div>
+            <div class="grid">
+              <article class="card"><h3>Scenario</h3><p class="hint">Select one Vrooli capability.</p><div class="select"><span>scenario-to-repository</span><span>⌄</span></div></article>
+              <article class="card"><h3>What is included</h3><p class="hint">Dependency closure · awaiting analysis</p><ul class="tree"><li class="root">Selected scenario</li><li>Scenario code and contracts</li><li>Required local dependencies</li><li>Runtime needs listed separately</li></ul><div class="statrow"><span class="stat">Policy check pending</span></div></article>
+              <article class="card"><h3>Destination</h3><p class="hint">Set the receiving repo in the next step.</p></article>
+            </div>
+            <div class="footer"><span class="footnote">No changes applied yet</span><button class="button">Review closure</button></div>
+          </div>
+        </div></div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
