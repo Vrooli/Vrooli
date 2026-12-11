@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { fromJsonString, toJsonString } from "@bufbuild/protobuf";
 import { SurfaceRefSchema } from "@vrooli/proto-types/common/v1/surface_pb";
 import { listSurfaces, SurfaceKind, SurfaceCapabilityState, type SurfaceRef, type SurfaceDescriptor } from "../../api/surfaces";
-import { Button } from "../../components/ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { portalLearningSensor } from "../../lib/learningSensors";
@@ -90,7 +90,7 @@ export function SurfaceCatalog() {
   return <section aria-labelledby="surfaces-heading" className="rounded-xl border border-app-border bg-app-card p-4">
     <div className="flex items-center justify-between gap-3">
       <h3 id="surfaces-heading" className="font-semibold">{t(strings.surfaces.title)}</h3>
-      <Button type="button" variant="outline" size="sm" onClick={() => void query.refetch()} disabled={query.isFetching}>{t(strings.surfaces.refresh)}</Button>
+      <Button shape="square" type="button" variant="outline" size="sm" onClick={() => void query.refetch()} disabled={query.isFetching}>{t(strings.surfaces.refresh)}</Button>
     </div>
     <p className="mt-2 text-sm text-app-muted-foreground">{t(strings.surfaces.description)}</p>
     {query.isPending && <p role="status">{t(strings.surfaces.loading)}</p>}

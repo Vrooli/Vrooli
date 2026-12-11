@@ -1,27 +1,69 @@
 # Portal Android TV launcher
 
-Last recorded installed daily release: **0.4.19/code37**, installed through
-Device Control run `43074659-b8e1-4775-a4dc-9f30e93bde0a` and qualified through
-boot 75 on 1 November 2026. The current installed version is unknown: the
-17:49 UTC Device Control inventory on 2 November did not contain the previously
-recorded SmartTV identity, and Android TV Remote discovery found no reachable
-`_androidtvremote._tcp` service. This does not establish that the TV is off or
-that the launcher failed. Earlier daily25 fixed catalogue continuation and
-viewport clipping. A prior direct-LAN connection used a setup-installed,
-verified persistent admission rule. Trusted local HTTPS and endpoint-change/
-travel qualification remain separate work.
+## Native TV visual language
+
+The launcher uses a calm, cinematic presentation built around its app artwork.
+Cards stay rounded and border-free at rest, with the title treated as an attached
+tab that overlaps the card corner and appears only on focus. The weather/time
+popover follows the same quiet surfaces and soft elevation: a concise overview
+for weather and the clock, with customization on a separate step. Resting
+controls stay visually quiet; remote focus supplies the clear high-contrast
+outline. `TvTheme` owns shared colors, surfaces, focus treatment, and title-tab
+geometry so page composition does not grow its own near-duplicate styles. The
+living landscape remains a separate background layer and does not own launcher
+chrome.
+
+## Operator feedback — 11 December 2026
+
+- Home: moving back from lower app rows should return to the top tabs without
+  repeated remote presses, and the initially visible row needs breathing room
+  below it. Preserve the mostly hidden app grid and existing card design.
+- Header: temperature and time should share a clear baseline and type size.
+- Weather/time: the anchored panel needs a substantial visual and interaction
+  refinement while keeping detailed weather, clock face, timer, and customization
+  available.
+
+Previously recorded daily release: **0.4.31/code49**, built as
+`android-release:a8b183acd9fe6769bdb7dfa865f47be8fa9f1b41abcbd67ceab0a417ea604daa`
+and installed through Device Control run `bbcf846e-59a1-47c4-8f0b-46208f4ff51f`.
+The install verified package `com.vrooli.portal.tv.home`, version, and signing
+certificate `0f16fb79ea5dad2c6190f0221eef25e856c9e5683c15ba20c02da5bb1574c6d1`.
+After waking the TV from its screensaver, Device Control confirmed
+Portal foreground and a semantic Home snapshot with the weather/time control and
+first app row. No screenshots were captured. This qualifies the in-place update
+and awake Home surface, not cold boot or reboot behavior. Earlier daily25 fixed
+catalogue continuation and viewport clipping. A prior direct-LAN connection used
+a setup-installed, verified persistent admission rule. Trusted local HTTPS and
+endpoint-change/travel qualification remain separate work.
+
+The 0.4.36/code54 release is installed as
+`android-release:b1dd7dfdfd224980c1671edc5a1ca5a59158450c90aba5490db2f798cfb0d101`
+through Device Control run `4ea83fdc-62b9-443a-8fe7-3b95b20b3993`. The verified
+APK checksum is `sha256:a564d77c059980810056a94bf85f93fb0d8386eae87b67a2bdaef0a9d69942fe`;
+the package and signing certificate match the in-place update identity. On the
+physical TV, the Home grid was exercised through row 1 → row 2 → row 1 → Home
+tab. A single Up from row 1 now focuses the Home tab and restores the one-row
+viewport in that same key press; the row remains inset from the bottom edge.
+Header temperature and time were also confirmed with matching size and vertical
+alignment. The weather/time panel exposed its weather details, clock controls,
+and a separately focusable Open timer action. Timer activation itself was not
+confirmed in this qualification. No screenshots were captured.
 
 ## Launcher startup and Home scene — 10 December 2026
 
 Android remains the authority for selecting the Home app. Portal does not
 self-launch at boot or silently change that selection. The native Home screen
-renders its packaged scene first; seasonal and weather treatments are optional
-local decoration and never hold app launch or initial paint on network access.
-The automatic/manual seasons select locally packaged, distinct seasonal art
-over the accepted Horizon photograph; the base photograph remains shared. The
-calendar season is selected automatically, with a manual season choice in
-Settings → Preferences. A time-of-day wash updates from the TV clock. Cached
-weather adds local condition-specific scene art and tint. The Home weather icon
+renders its packaged scene first and never waits for network access. The default
+background is a lightweight, locally drawn living mountain scene. Time of day
+changes its sky and sun or moon; the calendar season changes the mountain
+snowpack and forest palette; cached weather changes cloud cover, fog, rain, or
+snowfall. Snow is confined to realistic mountain caps by season, with falling
+flakes shown only for snowy weather. Slow cloud drift and sparse weather motion
+use a native canvas view, without video, remote assets, or network work on the
+launch path. Animation pauses while the Activity is backgrounded or a full-screen
+browser/loading surface covers it. Settings → Preferences →
+Background style switches to the existing static seasonal photograph, with no
+animated weather layer. Season can be automatic or manual. The Home weather icon
 can follow the saved condition or use a fixed cloud/sun style, and can be hidden
 from Preferences. Portal's Vrooli and TV-app cards use full-card artwork, a
 corner favorite marker, and a reserved title line that appears on focus without
@@ -39,8 +81,8 @@ Successful results refresh every 30 minutes; failed or interrupted lookups
 retry after five minutes. The cached condition is applied before lookup; a
 lookup failure keeps the last scene in place. Weather can be turned off, and
 its Home icon style and visibility are configurable. Weather data loads off the
-first-frame path; cached scene art is applied before any refresh. Place names
-use GeoNames.
+first-frame path; the living scene uses cached condition data before any
+refresh. Place names use GeoNames.
 Open-Meteo's free API is for non-commercial use and its data require CC BY 4.0
 attribution; commercial deployment must use an eligible plan or another data
 source ([terms](https://open-meteo.com/en/terms), [geocoding API](https://open-meteo.com/en/docs/geocoding-api),
@@ -58,8 +100,11 @@ adb shell content query --uri content://com.vrooli.portal.tv.home.vrooli.status/
 
 An Android process exit is evidence of process termination, not necessarily
 the reason a Home intent failed. Use system log/Device Control evidence for
-stack traces and OEM/system-server startup failures. The current machine has
-not yet qualified this change on the physical TV.
+stack traces and OEM/system-server startup failures. The 0.4.36 update has been
+installed and its awake Home surface verified on the physical TV. The
+weather/time details panel has also been opened and inspected. Cold boot,
+reboot, sleep/wake persistence, and timer-view activation remain separate
+qualification work.
 
 ## Interaction polish target — 23 October 2026
 

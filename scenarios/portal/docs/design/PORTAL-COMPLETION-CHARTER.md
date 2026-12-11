@@ -16,10 +16,10 @@ Read current source before implementation or claims:
 
 - [Portal PRD](../../PRD.md), [requirements registry](../../requirements/README.md), [P0 module](../../requirements/02-everywhere/module.json), [foundation module](../../requirements/01-foundation/module.json)
 - [Studio handoff](PORTAL-STUDIO.md), [selected prototype](../mockups/portal-redesign.html), [UI architecture](../concepts/UI-ARCHITECTURE.md), [successor path](../concepts/SUCCESSOR-PATH.md)
-- Experiment record: `/home/matthalloran8/.vrooli/research/topics/experience-engineering/operator-experiments/portal-redesign-20261121/{README.md,FEEDBACK.md,RESULT.json}`
+- Experiment record: `~/.vrooli/research/topics/experience-engineering/operator-experiments/portal-redesign-20261121/{README.md,FEEDBACK.md,RESULT.json}`
 - [Agent Inbox PRD](../../../agent-inbox/PRD.md), [README/migration pointer](../../../agent-inbox/README.md), [requirements](../../../agent-inbox/requirements/), [Agent Manager boundary](../../../agent-inbox/docs/reference/agent-manager-boundary.md)
 - [App Monitor PRD](../../../app-monitor/PRD.md), [README/migration pointer](../../../app-monitor/README.md), [requirements](../../../app-monitor/requirements/), [maintained architecture](../../../app-monitor/docs/concepts/ARCHITECTURE.md)
-- Existing v0 plan: `/home/matthalloran8/.vrooli/plans/portal-v0-core-scaffold-chat-transplant-readiness-registry.md`. It is `draft`, `needs_review`, and predates Studio. Treat it as historical evidence only; it does not define this effort's design or scope.
+- Existing v0 plan: `~/.vrooli/plans/portal-v0-core-scaffold-chat-transplant-readiness-registry.md`. It is `draft`, `needs_review`, and predates Studio. Treat it as historical evidence only; it does not define this effort's design or scope.
 
 The 2026-11-21 experiment selected Studio (“Love it!”) as the implementation direction. That selection is not product acceptance. The static prototype's simulated app frames, sample state, and Playwright results do not prove product behavior.
 

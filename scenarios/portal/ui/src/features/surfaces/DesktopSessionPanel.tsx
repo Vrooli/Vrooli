@@ -4,7 +4,7 @@ import type { SurfaceRef } from "@vrooli/proto-types/common/v1/surface_pb";
 import type { ObserveResponse, ApplicationsResponse } from "@vrooli/proto-types/device-control/v1/desktop/desktop_pb";
 import { PointerAction_Kind, PointerAction_Button } from "@vrooli/proto-types/device-control/v1/desktop/desktop_pb";
 import { desktopClient, operatorClient, operatorHeaders } from "../../api/desktop";
-import { Button } from "../../components/ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { useTranslation } from "../../i18n";
 import { strings } from "../../consts/strings";
 
@@ -173,24 +173,24 @@ export function DesktopSessionPanel({ surface, onActive }: { surface?: SurfaceRe
     {(!account || needsAuthentication) ? <form onSubmit={event => void signIn(event)} className="space-y-2">
       <label className="block">{t(strings.desktop.email)}<input className="block w-full rounded border border-app-border bg-app-background p-2 text-app-foreground" type="email" autoComplete="username" required value={email} onChange={event => setEmail(event.target.value)} disabled={busy} /></label>
       <label className="block">{t(strings.desktop.password)}<input className="block w-full rounded border border-app-border bg-app-background p-2 text-app-foreground" type="password" autoComplete={register ? "new-password" : "current-password"} required value={password} onChange={event => setPassword(event.target.value)} disabled={busy} /></label>
-      <Button type="submit" disabled={busy}>{t(register ? strings.desktop.register : strings.desktop.signIn)}</Button>
-      <Button type="button" variant="outline" disabled={busy} onClick={() => setRegister(!register)}>{t(register ? strings.desktop.signIn : strings.desktop.register)}</Button>
+      <Button variant="primary" size="lg" shape="square" type="submit" disabled={busy}>{t(register ? strings.desktop.register : strings.desktop.signIn)}</Button>
+      <Button size="lg" shape="square" type="button" variant="outline" disabled={busy} onClick={() => setRegister(!register)}>{t(register ? strings.desktop.signIn : strings.desktop.register)}</Button>
     </form> : <>
       <p>{t(strings.desktop.signedIn, { email: account.email })}</p>
-      {recoveryRequired && !active && <Button type="button" disabled={recovering || opening} onClick={() => void store.recover()}>{t(strings.companion.checkStatus)}</Button>}
+      {recoveryRequired && !active && <Button variant="primary" size="lg" shape="square" type="button" disabled={recovering || opening} onClick={() => void store.recover()}>{t(strings.companion.checkStatus)}</Button>}
       {!active ? <div className="flex flex-wrap gap-2">
-        <Button type="button" disabled={!surface || busy || opening || recoveryRequired} onClick={() => void open(false)}>{t(strings.desktop.observe)}</Button>
-        <Button type="button" variant="outline" disabled={!surface || busy || opening || recoveryRequired} onClick={() => void open(true)}>{t(strings.desktop.control)}</Button>
-        <Button type="button" variant="outline" disabled={busy || opening || recoveryRequired} onClick={() => void signOut()}>{t(strings.desktop.signOut)}</Button>
+        <Button variant="primary" size="lg" shape="square" type="button" disabled={!surface || busy || opening || recoveryRequired} onClick={() => void open(false)}>{t(strings.desktop.observe)}</Button>
+        <Button size="lg" shape="square" type="button" variant="outline" disabled={!surface || busy || opening || recoveryRequired} onClick={() => void open(true)}>{t(strings.desktop.control)}</Button>
+        <Button size="lg" shape="square" type="button" variant="outline" disabled={busy || opening || recoveryRequired} onClick={() => void signOut()}>{t(strings.desktop.signOut)}</Button>
       </div> : <div className="flex flex-wrap gap-2">
         <p>{t(active.control ? strings.desktop.controlActive : strings.desktop.observeActive)}</p>
-        <Button type="button" variant="outline" disabled={busy} onClick={() => void refreshFrame()}>{t(strings.desktop.refresh)}</Button>
-        <Button type="button" disabled={stopping} onClick={() => void stop()}>{t(stopRequested ? strings.companion.checkStatus : strings.desktop.stop)}</Button>
+        <Button size="lg" shape="square" type="button" variant="outline" disabled={busy} onClick={() => void refreshFrame()}>{t(strings.desktop.refresh)}</Button>
+        <Button variant="primary" size="lg" shape="square" type="button" disabled={stopping} onClick={() => void stop()}>{t(stopRequested ? strings.companion.checkStatus : strings.desktop.stop)}</Button>
       </div>}
     </>}
     {active && !needsAuthentication && <details className="space-y-2">
       <summary>{t(strings.desktop.applicationFields)}</summary>
-      <Button type="button" disabled={busy} onClick={() => void discoverApplications()}>{t(strings.desktop.discoverApplications)}</Button>
+      <Button variant="primary" size="lg" shape="square" type="button" disabled={busy} onClick={() => void discoverApplications()}>{t(strings.desktop.discoverApplications)}</Button>
       {applications && <>
         <label className="block">{t(strings.desktop.application)}<select aria-label={t(strings.desktop.application)} className={fieldClass} value={applicationId} disabled={busy || !applicationsFresh} onChange={event => { setApplicationId(event.target.value); setElementId(""); setFrame(previous => previous ? { ...previous, semantic: undefined } : previous); }}>
           <option value="">{t(strings.desktop.chooseApplication)}</option>
@@ -200,7 +200,7 @@ export function DesktopSessionPanel({ surface, onActive }: { surface?: SurfaceRe
         {!applicationsFresh && <p role="status">{t(strings.desktop.applicationsExpired)}</p>}
       </>}
       <label className="block">{t(strings.desktop.insertDraft)}<textarea className={fieldClass} value={textDraft} maxLength={4096} disabled={!active.control || busy} onChange={event => setTextDraft(event.target.value)} /></label>
-      <Button type="button" disabled={busy || !selectedApplication || !applicationsFresh} onClick={() => void inspectApplication()}>{t(strings.desktop.inspectApplication)}</Button>
+      <Button variant="primary" size="lg" shape="square" type="button" disabled={busy || !selectedApplication || !applicationsFresh} onClick={() => void inspectApplication()}>{t(strings.desktop.inspectApplication)}</Button>
       {frame?.semantic && <>
         <label className="block">{t(strings.desktop.window)}<select aria-label={t(strings.desktop.window)} className={fieldClass} value={windowId} disabled={busy || !semanticFresh} onChange={event => { setWindowId(event.target.value); setElementId(""); }}>
           <option value="">{t(strings.desktop.chooseWindow)}</option>
@@ -214,17 +214,17 @@ export function DesktopSessionPanel({ surface, onActive }: { surface?: SurfaceRe
         </select></label>
         <label className="block">{t(strings.desktop.characterPosition)}<input className={fieldClass} type="number" min="0" max="2147483647" value={position} disabled={busy} onChange={event => setPosition(Number(event.target.value))} /></label>
         {!semanticFresh && <p role="status">{t(strings.desktop.fieldsExpired)}</p>}
-        <Button type="button" disabled={!active.control || busy || uncertain || !semanticFresh || !fields.some(item => item.elementId === elementId) || !textDraft || !Number.isInteger(position) || position < 0 || position > 2147483647} onClick={() => void insertText()}>{t(strings.desktop.insertText)}</Button>
+        <Button variant="primary" size="lg" shape="square" type="button" disabled={!active.control || busy || uncertain || !semanticFresh || !fields.some(item => item.elementId === elementId) || !textDraft || !Number.isInteger(position) || position < 0 || position > 2147483647} onClick={() => void insertText()}>{t(strings.desktop.insertText)}</Button>
       </>}
     </details>}
     {account && !needsAuthentication && <DesktopFlowPanel key={account.email} token={account.token} session={active?.ref} control={Boolean(active?.control)} applicationId={applicationId} applicationRevision={applications?.revision ?? ""} applicationFresh={applicationsFresh} windowName={selectedWindow?.name ?? ""} fieldName={fields.find(item => item.elementId === elementId)?.name ?? ""} busy={busy} blocked={uncertain} onUncertain={setUncertain} onBusy={setBusy} />}
     {uncertain && <p role="alert">{t(strings.desktop.uncertain)}</p>}
     {imageURL && active?.control && <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t(strings.desktop.scrollCenter)}>
       <span>{t(strings.desktop.scrollCenter)}</span>
-      <Button type="button" variant="outline" disabled={busy || uncertain} onClick={() => void scroll(0, -3)}>{t(strings.desktop.scrollUp)}</Button>
-      <Button type="button" variant="outline" disabled={busy || uncertain} onClick={() => void scroll(0, 3)}>{t(strings.desktop.scrollDown)}</Button>
-      <Button type="button" variant="outline" disabled={busy || uncertain} onClick={() => void scroll(-3, 0)}>{t(strings.desktop.scrollLeft)}</Button>
-      <Button type="button" variant="outline" disabled={busy || uncertain} onClick={() => void scroll(3, 0)}>{t(strings.desktop.scrollRight)}</Button>
+      <Button size="lg" shape="square" type="button" variant="outline" disabled={busy || uncertain} onClick={() => void scroll(0, -3)}>{t(strings.desktop.scrollUp)}</Button>
+      <Button size="lg" shape="square" type="button" variant="outline" disabled={busy || uncertain} onClick={() => void scroll(0, 3)}>{t(strings.desktop.scrollDown)}</Button>
+      <Button size="lg" shape="square" type="button" variant="outline" disabled={busy || uncertain} onClick={() => void scroll(-3, 0)}>{t(strings.desktop.scrollLeft)}</Button>
+      <Button size="lg" shape="square" type="button" variant="outline" disabled={busy || uncertain} onClick={() => void scroll(3, 0)}>{t(strings.desktop.scrollRight)}</Button>
     </div>}
     {imageURL && <button type="button" className="block max-w-full border-0 p-0" aria-label={t(strings.desktop.clickImage)} disabled={!active?.control || busy || uncertain} onClick={event => void click(event)}><img src={imageURL} alt={t(strings.desktop.image)} className="block h-auto max-w-full" draggable={false} /></button>}
   </section>;

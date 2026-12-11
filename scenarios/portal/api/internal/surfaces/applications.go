@@ -4,13 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os/exec"
 	"regexp"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/vrooli/api-core/discovery"
+	vroolicli "github.com/vrooli/vrooli-cli-go"
 )
 
 type Application struct {
@@ -31,10 +31,12 @@ type Applications struct {
 }
 
 func DefaultApplications() *Applications {
+	cli := vroolicli.New()
 	return &Applications{Run: func(ctx context.Context) ([]byte, error) {
-		return exec.CommandContext(ctx, "vrooli", "scenario", "list", "--json").Output()
+		return cli.Output(ctx, "scenario", "list", "--json")
 	}, ResolveURL: discovery.ResolveExternalURL, ResolvePort: discovery.ResolveScenarioPort, Branding: DefaultApplicationBranding(), RunLifecycle: func(ctx context.Context, name, action string) error {
-		return exec.CommandContext(ctx, "vrooli", "scenario", action, name, "--json").Run()
+		_, err := cli.Output(ctx, "scenario", action, name, "--json")
+		return err
 	}}
 }
 

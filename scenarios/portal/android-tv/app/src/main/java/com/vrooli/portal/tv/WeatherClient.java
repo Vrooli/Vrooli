@@ -18,7 +18,18 @@ final class WeatherClient {
     static final class Current {
         final String place;
         final String condition;
-        Current(String place, String condition) { this.place = place; this.condition = condition; }
+        final double temperatureC;
+        final double feelsLikeC;
+        final double highC;
+        final double lowC;
+        final int humidity;
+        final double windKmh;
+        Current(String place, String condition, double temperatureC, double feelsLikeC,
+                double highC, double lowC, int humidity, double windKmh) {
+            this.place = place; this.condition = condition; this.temperatureC = temperatureC;
+            this.feelsLikeC = feelsLikeC; this.highC = highC; this.lowC = lowC;
+            this.humidity = humidity; this.windKmh = windKmh;
+        }
     }
 
     static Current current(String query) throws Exception {
@@ -42,9 +53,14 @@ final class WeatherClient {
     static Current current(double latitude, double longitude, String place) throws Exception {
         if (!Double.isFinite(latitude) || !Double.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180)
             throw new IllegalArgumentException("invalid_coordinates");
-        JSONObject forecast = new JSONObject(get("https://api.open-meteo.com/v1/forecast?latitude=" + latitude + "&longitude=" + longitude + "&current=weather_code&timezone=auto&forecast_days=1"));
-        int code = forecast.getJSONObject("current").getInt("weather_code");
-        return new Current(place, WeatherPolicy.condition(code));
+        JSONObject forecast = new JSONObject(get("https://api.open-meteo.com/v1/forecast?latitude=" + latitude + "&longitude=" + longitude
+                + "&current=weather_code,temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m"
+                + "&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1"));
+        JSONObject current = forecast.getJSONObject("current"), daily = forecast.getJSONObject("daily");
+        return new Current(place, WeatherPolicy.condition(current.getInt("weather_code")),
+                current.getDouble("temperature_2m"), current.getDouble("apparent_temperature"),
+                daily.getJSONArray("temperature_2m_max").getDouble(0), daily.getJSONArray("temperature_2m_min").getDouble(0),
+                current.getInt("relative_humidity_2m"), current.getDouble("wind_speed_10m"));
     }
 
     static void cancelRequest(Thread worker) {

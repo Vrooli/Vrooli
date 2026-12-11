@@ -58,6 +58,8 @@ public final class MainActivity extends Activity {
     private TextView librarySummary, openingCaption, openingCancel;
     private LinearLayout openingPanel;
     private final Map<String, View> tabs = new HashMap<>();
+    private final Set<String> homeFirstRowFocusTags = new HashSet<>();
+    private boolean homeUpKeyPending;
     private final List<JSONObject> catalogue = new ArrayList<>();
     private SharedPreferences preferences;
     private TvApps tvApplications;
@@ -71,9 +73,42 @@ public final class MainActivity extends Activity {
     private LinearLayout shell;
     private View libraryShade;
     private View ambientWash;
-    private View weatherShade;
-    private ImageView weatherArtwork;
-    private android.widget.ImageButton weatherButton;
+    private ImageView staticSceneImage;
+    private LivingSceneView livingScene;
+    private String appliedWallpaperSeason;
+    private LinearLayout weatherButton;
+    private LinearLayout weatherSegment;
+    private ImageView weatherIconView;
+    private View weatherDivider;
+    private TextView weatherTemperatureView;
+    private TextClock headerClock;
+    private android.widget.PopupWindow weatherTimePopup;
+    private boolean weatherCustomizeVisible;
+    private AnalogClockFace popupAnalogClock;
+    private TextClock popupDigitalClock;
+    private TextView popupDateLabel;
+    private java.time.LocalDate popupDate;
+    private TextView timerDisplay, timerStatus, timerStartPause;
+    private final android.os.Handler weatherTimeHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private boolean timerRunning;
+    private boolean timerCompletionPending;
+    private boolean timerPanelVisible;
+    private boolean activityResumed;
+    private long timerRemainingMs = 5 * 60 * 1000L;
+    private long timerDeadlineElapsed;
+    private final Runnable weatherTimeTick = new Runnable() {
+        @Override public void run() {
+            if (popupAnalogClock != null && weatherTimePopup != null && weatherTimePopup.isShowing()) popupAnalogClock.invalidate();
+            if (popupDigitalClock != null && weatherTimePopup != null && weatherTimePopup.isShowing()) popupDigitalClock.invalidate();
+            java.time.LocalDate today = java.time.LocalDate.now();
+            if (popupDateLabel != null && !today.equals(popupDate)) { popupDate = today; popupDateLabel.setText(dateText(today)); }
+            if (timerRunning) {
+                if (timerRemainingNow() <= 0) finishTimer();
+                else if (timerDisplay != null && timerPanelVisible) updateTimerDisplay();
+            }
+            if ((weatherTimePopup != null && weatherTimePopup.isShowing()) || timerRunning) weatherTimeHandler.postDelayed(this, 1000);
+        }
+    };
     private boolean weatherRefreshing;
     private volatile Thread weatherThread;
     private int weatherRequestVersion;
@@ -102,12 +137,13 @@ public final class MainActivity extends Activity {
     private FrameLayout settingsPane;
     private final Map<String, TextView> settingsCategories = new LinkedHashMap<>();
     private final BroadcastReceiver timeChanged = new BroadcastReceiver() {
-        @Override public void onReceive(android.content.Context context, Intent intent) { refreshTimeWash(); refreshWeather(false); }
+        @Override public void onReceive(android.content.Context context, Intent intent) { refreshTimeWash(); refreshSceneForCurrentTime(); refreshWeatherHeader(); refreshWeather(false); }
     };
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
         preferences = getSharedPreferences("portal-tv", MODE_PRIVATE);
+        restoreTimerState();
         tvApplications = new TvApps(getPackageManager(), getPackageName());
         homeIntegration = new HomeIntegration(this, preferences);
         if (BuildConfig.HOME_ENABLED) homeIntegration.rememberPrevious();
@@ -151,12 +187,32 @@ public final class MainActivity extends Activity {
     private void applyAmbientScene(ImageView scene) {
         String selected = preferences.getString("wallpaper-season", "auto");
         String season = "auto".equals(selected) ? automaticSeason() : selected;
+        appliedWallpaperSeason = season;
         int image = R.drawable.horizon_dusk;
         if ("spring".equals(season)) image = R.drawable.horizon_spring;
         else if ("summer".equals(season)) image = R.drawable.horizon_summer;
         else if ("autumn".equals(season)) image = R.drawable.horizon_autumn;
         else if ("winter".equals(season)) image = R.drawable.horizon_winter;
         scene.setImageResource(image);
+    }
+    private String selectedSeason() {
+        String selected = preferences.getString("wallpaper-season", "auto");
+        return "auto".equals(selected) ? automaticSeason() : selected;
+    }
+    private void refreshSceneForCurrentTime() {
+        String season = selectedSeason();
+        if (staticSceneImage != null && !season.equals(appliedWallpaperSeason)) applyAmbientScene(staticSceneImage);
+        if (livingScene != null) livingScene.setScene(season, preferences.getString("weather-condition", ""));
+    }
+    private boolean livingBackgroundEnabled() { return "scene".equals(preferences.getString("background-style", "scene")); }
+    private void applyBackgroundStyle() {
+        if (staticSceneImage == null || livingScene == null) return;
+        applyAmbientScene(staticSceneImage);
+        livingScene.setScene(selectedSeason(), preferences.getString("weather-condition", ""));
+        boolean living = livingBackgroundEnabled();
+        staticSceneImage.setVisibility(living ? View.GONE : View.VISIBLE);
+        ambientWash.setVisibility(living ? View.GONE : View.VISIBLE);
+        livingScene.setVisibility(living ? View.VISIBLE : View.GONE);
     }
     private TextView text(String value, int size, int color) { return TvTheme.text(this, value, size, color); }
     private LinearLayout column() { return TvTheme.column(this); }
@@ -168,23 +224,19 @@ public final class MainActivity extends Activity {
     }
     private void buildShell() {
         root = new FrameLayout(this);
-        ImageView scene = new ImageView(this);
-        applyAmbientScene(scene);
-        scene.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        scene.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        root.addView(scene, new FrameLayout.LayoutParams(-1, -1));
-        weatherShade = new View(this);
-        weatherShade.setBackgroundColor(weatherTint(preferences.getString("weather-condition", "")));
-        root.addView(weatherShade, new FrameLayout.LayoutParams(-1, -1));
-        weatherArtwork = new ImageView(this);
-        weatherArtwork.setScaleType(ImageView.ScaleType.FIT_XY);
-        weatherArtwork.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        root.addView(weatherArtwork, new FrameLayout.LayoutParams(-1, -1));
-        applyWeatherVisuals(preferences.getString("weather-condition", ""));
+        staticSceneImage = new ImageView(this);
+        applyAmbientScene(staticSceneImage);
+        staticSceneImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        staticSceneImage.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        root.addView(staticSceneImage, new FrameLayout.LayoutParams(-1, -1));
         View wash = new View(this);
         ambientWash = wash;
         refreshTimeWash();
         root.addView(wash, new FrameLayout.LayoutParams(-1, -1));
+        livingScene = new LivingSceneView(this);
+        livingScene.setScene(selectedSeason(), preferences.getString("weather-condition", ""));
+        root.addView(livingScene, new FrameLayout.LayoutParams(-1, -1));
+        applyBackgroundStyle();
         libraryShade = new View(this); libraryShade.setBackgroundColor(0xE6081425);
         root.addView(libraryShade, new FrameLayout.LayoutParams(-1, -1));
         shell = column(); shell.setPadding(dp(48), dp(28), dp(48), dp(30)); shell.setClipChildren(false); shell.setClipToPadding(false);
@@ -203,27 +255,37 @@ public final class MainActivity extends Activity {
                 return true;
             });
             tab.setOnFocusChangeListener((v, focused) -> {
-                tab.setBackground(focused ? TvTheme.surface(this, 0xAD1F3448, true) : null);
+                tab.setBackground(TvTheme.navigationSelection(this, focused));
             });
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, dp(44)); params.rightMargin = dp(20);
             navigation.addView(tab, params); tabs.put(name, tab);
         }
         View space = new View(this); navigation.addView(space, new LinearLayout.LayoutParams(0, 1, 1));
-        weatherButton = new ImageButton(this); weatherButton.setImageResource(weatherIconResource(preferences.getString("weather-condition", ""))); weatherButton.setId(View.generateViewId());
-        weatherButton.setContentDescription("Weather settings"); weatherButton.setFocusable(true); weatherButton.setClickable(true);
-        weatherButton.setPadding(dp(10), dp(10), dp(10), dp(10)); weatherButton.setBackground(null); weatherButton.setStateListAnimator(null);
-        weatherButton.setImageTintList(ColorStateList.valueOf(TvTheme.SECONDARY));
+        weatherButton = row(); weatherButton.setId(View.generateViewId()); weatherButton.setGravity(Gravity.CENTER_VERTICAL);
+        weatherButton.setFocusable(true); weatherButton.setClickable(true); weatherButton.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        weatherButton.setPadding(dp(10), dp(5), dp(10), dp(5)); weatherButton.setBackground(null); weatherButton.setStateListAnimator(null);
+        weatherSegment = row(); weatherSegment.setGravity(Gravity.CENTER_VERTICAL);
+        weatherIconView = new ImageView(this); weatherIconView.setImageResource(weatherIconResource(preferences.getString("weather-condition", "")));
+        weatherIconView.setScaleType(ImageView.ScaleType.FIT_CENTER); weatherIconView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        weatherSegment.addView(weatherIconView, new LinearLayout.LayoutParams(dp(27), dp(27)));
+        weatherTemperatureView = text("—", 18, TvTheme.SECONDARY); weatherTemperatureView.setGravity(Gravity.CENTER_VERTICAL); weatherTemperatureView.setPadding(dp(7), 0, dp(10), 0);
+        weatherSegment.addView(weatherTemperatureView, new LinearLayout.LayoutParams(-2, dp(44)));
+        weatherButton.addView(weatherSegment, new LinearLayout.LayoutParams(-2, dp(44)));
+        weatherDivider = new View(this); weatherDivider.setBackgroundColor(0x557F94A9);
+        LinearLayout.LayoutParams dividerParams = new LinearLayout.LayoutParams(dp(1), dp(24)); dividerParams.leftMargin = dp(3); dividerParams.rightMargin = dp(10);
+        weatherButton.addView(weatherDivider, dividerParams);
+        headerClock = new TextClock(this); headerClock.setFormat12Hour(clockFormat()); headerClock.setFormat24Hour(clockFormat());
+        headerClock.setTextSize(18); headerClock.setIncludeFontPadding(false); headerClock.setTextColor(TvTheme.SECONDARY); headerClock.setGravity(Gravity.CENTER_VERTICAL);
+        weatherButton.addView(headerClock, new LinearLayout.LayoutParams(-2, dp(44)));
         weatherButton.setOnFocusChangeListener((view, focused) -> {
-            weatherButton.setForeground(focused ? TvTheme.surface(this, android.graphics.Color.TRANSPARENT, true) : null);
-            weatherButton.setImageTintList(ColorStateList.valueOf(focused ? TvTheme.FOCUS : TvTheme.SECONDARY));
-            if (focused) state.focused.put("Home", "home-weather-icon");
+            weatherButton.setBackground(TvTheme.navigationSelection(this, focused));
+            weatherTemperatureView.setTextColor(focused ? TvTheme.FOCUS : TvTheme.SECONDARY);
+            headerClock.setTextColor(focused ? TvTheme.FOCUS : TvTheme.SECONDARY);
+            if (focused) state.focused.put(state.page, "header-weather-time");
         });
-        weatherButton.setOnClickListener(view -> openWeatherSettings());
-        navigation.addView(weatherButton, new LinearLayout.LayoutParams(dp(44), dp(44)));
-        TextClock clock = new TextClock(this);
-        clock.setFormat12Hour("h:mm a"); clock.setFormat24Hour("HH:mm");
-        clock.setTextSize(21); clock.setTextColor(TvTheme.SECONDARY); clock.setGravity(Gravity.CENTER_VERTICAL);
-        navigation.addView(clock, new LinearLayout.LayoutParams(-2, dp(44)));
+        weatherButton.setOnClickListener(view -> showWeatherTimePanel());
+        navigation.addView(weatherButton, new LinearLayout.LayoutParams(-2, dp(46)));
+        refreshWeatherHeader();
         ImageButton settings = new ImageButton(this); settings.setId(View.generateViewId()); settings.setImageResource(R.drawable.ic_settings);
         settings.setContentDescription("Settings"); settings.setFocusable(true); settings.setClickable(true); settings.setPadding(dp(10), dp(10), dp(10), dp(10));
         settings.setBackground(null); settings.setStateListAnimator(null);
@@ -246,55 +308,44 @@ public final class MainActivity extends Activity {
         int sky = hour < 6 || hour >= 21 ? 0x80071322 : hour < 10 ? 0x602F3852 : hour < 16 ? 0x3019273A : hour < 20 ? 0x703A2939 : 0x80071322;
         ambientWash.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{sky, 0x00071322, 0xE0081320}));
     }
-    private int weatherTint(String condition) {
-        switch (condition) {
-            case "clear": return 0x12F0B35A;
-            case "cloudy": return 0x1E708397;
-            case "fog": return 0x247A8A93;
-            case "rain": return 0x38436C91;
-            case "snow": return 0x287BA6BC;
-            case "storm": return 0x44403D59;
-            default: return android.graphics.Color.TRANSPARENT;
-        }
-    }
-    private int weatherEffectResource(String condition) {
-        switch (condition) {
-            case "clear": return R.drawable.horizon_weather_clear;
-            case "fog": return R.drawable.horizon_weather_fog;
-            case "rain": return R.drawable.horizon_weather_rain;
-            case "snow": return R.drawable.horizon_weather_snow;
-            case "storm": return R.drawable.horizon_weather_storm;
-            default: return 0;
-        }
-    }
     private void applyWeatherVisuals(String condition) {
-        if (weatherShade != null) weatherShade.setBackgroundColor(weatherTint(condition));
-        if (weatherArtwork == null) return;
-        int image = weatherEffectResource(condition);
-        if (image == 0) {
-            weatherArtwork.setImageDrawable(null);
-            weatherArtwork.setVisibility(View.GONE);
-        } else {
-            weatherArtwork.setImageResource(image);
-            weatherArtwork.setVisibility(View.VISIBLE);
-        }
+        if (livingScene != null) livingScene.setScene(selectedSeason(), condition);
     }
     private String weatherMode() {
         String mode = preferences.getString("weather-location-mode", "");
         if (!mode.isEmpty()) return mode;
         return preferences.getString("weather-query", "").trim().isEmpty() ? "none" : "city";
     }
-    private String weatherIconDescription() {
-        if (!preferences.getBoolean("weather-icon-enabled", true)) return "Weather icon hidden";
+    private boolean celsiusEnabled() { return "C".equals(preferences.getString("weather-temperature-unit", "F")); }
+    private boolean clock24HourEnabled() { return preferences.getBoolean("clock-24-hour", false); }
+    private String clockFormat() { return clock24HourEnabled() ? "HH:mm" : "h:mm a"; }
+    private String dateText(java.time.LocalDate date) {
+        return date.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.getDefault()));
+    }
+    private String temperature(double celsius) {
+        double value = celsiusEnabled() ? celsius : celsius * 9.0 / 5.0 + 32.0;
+        return Math.round(value) + "°" + (celsiusEnabled() ? "C" : "F");
+    }
+    private String windSpeed(double kmh) {
+        if (celsiusEnabled()) return Math.round(kmh) + " km/h";
+        return Math.round(kmh * 0.621371) + " mph";
+    }
+    private void refreshWeatherHeader() {
+        if (weatherButton == null) return;
+        boolean shown = preferences.getBoolean("weather-icon-enabled", true);
+        weatherSegment.setVisibility(shown ? View.VISIBLE : View.GONE);
+        weatherDivider.setVisibility(shown ? View.VISIBLE : View.GONE);
+        weatherIconView.setImageResource(weatherIconResource(preferences.getString("weather-condition", "")));
+        weatherTemperatureView.setText(preferences.contains("weather-temperature-c")
+                ? temperature(preferences.getFloat("weather-temperature-c", 0)) : "—");
+        String time = headerClock == null ? "" : headerClock.getText().toString();
         String place = preferences.getString("weather-place", "");
         String condition = preferences.getString("weather-condition", "");
-        String style = preferences.getString("weather-icon-style", "condition");
-        String iconLabel = "cloud".equals(style) ? "Simple cloud icon" : "sun".equals(style) ? "Fixed sun icon" : "";
-        String scene = !iconLabel.isEmpty()
-                ? place.isEmpty() ? "Weather setup" : "Weather for " + place
-                : condition.isEmpty() ? place.isEmpty() ? "Set up weather" : "saved scene for " + place
-                : conditionLabel(condition) + (place.isEmpty() ? "" : " · " + place);
-        return (iconLabel.isEmpty() ? "" : iconLabel + " · ") + scene + " · open weather settings";
+        String freshness = weatherRefreshing ? "updating weather · saved values shown" : preferences.contains("weather-error") ? "saved weather" : "";
+        weatherButton.setContentDescription((shown ? weatherTemperatureView.getText() + " · " + conditionLabel(condition) + (place.isEmpty() ? "" : " · " + place) : "Weather hidden")
+                + (freshness.isEmpty() ? "" : " · " + freshness)
+                + " · " + time + " · open weather and clock details");
+        weatherButton.setVisibility(View.VISIBLE); weatherButton.setFocusable(true);
     }
     private int weatherIconResource(String condition) {
         String style = preferences.getString("weather-icon-style", "condition");
@@ -309,10 +360,383 @@ public final class MainActivity extends Activity {
             default: return R.drawable.ic_weather;
         }
     }
+    private String nextWeatherIconStyle() {
+        String current = preferences.getString("weather-icon-style", "condition");
+        return "condition".equals(current) ? "cloud" : "cloud".equals(current) ? "sun" : "condition";
+    }
+    private void cycleWeatherIconStyle() {
+        preferences.edit().putString("weather-icon-style", nextWeatherIconStyle()).apply();
+    }
     private void openWeatherSettings() {
+        if (weatherTimePopup != null && weatherTimePopup.isShowing()) weatherTimePopup.dismiss();
         settingsSection = "Preferences";
-        state.focused.put("Settings", "settings-control:weather-device-location");
+        state.focused.put("Settings", "settings-control:weather-location");
         navigate("Settings");
+    }
+    private void showWeatherTimePanel() {
+        if (weatherTimePopup != null && weatherTimePopup.isShowing()) { weatherTimePopup.dismiss(); return; }
+        timerPanelVisible = false;
+        weatherCustomizeVisible = false;
+        View panel = weatherTimePanel();
+        int screenWidth = getResources().getDisplayMetrics().widthPixels;
+        int screenHeight = getResources().getDisplayMetrics().heightPixels;
+        int[] anchorPosition = new int[2]; weatherButton.getLocationOnScreen(anchorPosition);
+        int width = Math.min(dp(720), screenWidth - dp(48));
+        int spaceBelowAnchor = screenHeight - anchorPosition[1] - weatherButton.getHeight() - dp(40);
+        int height = Math.max(dp(220), Math.min(dp(500), spaceBelowAnchor));
+        weatherTimePopup = new android.widget.PopupWindow(panel, width, height, true);
+        weatherTimePopup.setBackgroundDrawable(TvTheme.overlay(this));
+        weatherTimePopup.setElevation(dp(14)); weatherTimePopup.setOutsideTouchable(true); weatherTimePopup.setClippingEnabled(true);
+        weatherTimePopup.setOnDismissListener(() -> {
+            if (!timerRunning) weatherTimeHandler.removeCallbacks(weatherTimeTick);
+            timerPanelVisible = false;
+            popupAnalogClock = null; popupDigitalClock = null; popupDateLabel = null; popupDate = null;
+            timerDisplay = null; timerStatus = null; timerStartPause = null;
+            if (weatherButton != null && !destroyed) weatherButton.requestFocus();
+        });
+        int leftMargin = dp(24);
+        int desiredLeft = anchorPosition[0] + weatherButton.getWidth() - width;
+        int maxLeft = Math.max(leftMargin, screenWidth - width - leftMargin);
+        int clampedLeft = Math.max(leftMargin, Math.min(desiredLeft, maxLeft));
+        weatherTimePopup.showAsDropDown(weatherButton, clampedLeft - anchorPosition[0], dp(8), Gravity.START);
+        weatherTimeHandler.removeCallbacks(weatherTimeTick); weatherTimeHandler.postDelayed(weatherTimeTick, 1000);
+        View first = findTaggedView(panel, "panel-clock-card");
+        if (first == null) first = findFirstFocusable(panel);
+        if (first != null) first.requestFocus();
+    }
+    private View findFirstFocusable(View view) {
+        if (view.isFocusable()) return view;
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View found = findFirstFocusable(group.getChildAt(i)); if (found != null) return found;
+            }
+        }
+        return null;
+    }
+    private LinearLayout panelColumn() {
+        LinearLayout panel = column(); panel.setPadding(dp(26), dp(22), dp(26), dp(22));
+        panel.setClipChildren(false); panel.setClipToPadding(false); return panel;
+    }
+    private TextView panelLabel(String label, int size, int color) { return text(label, size, color); }
+    private View panelMetric(String label, String value) {
+        LinearLayout metric = column(); metric.setGravity(Gravity.CENTER_VERTICAL); metric.setPadding(dp(4), dp(8), dp(4), dp(8));
+        metric.addView(panelLabel(label, 13, TvTheme.SECONDARY)); metric.addView(panelLabel(value, 17, TvTheme.TEXT)); return metric;
+    }
+    private View panelAction(String label, Runnable action) { return panelAction(label, null, action); }
+    private View panelAction(String label, String focusTag, Runnable action) {
+        TextView button = TvTheme.action(this, label, action);
+        if (focusTag != null) button.setTag(focusTag);
+        return button;
+    }
+    private void panelRow(LinearLayout panel, String label, String focusTag, Runnable action) {
+        TextView row = (TextView) panelAction(label, focusTag, action);
+        row.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT);
+        row.setPadding(dp(14), dp(8), dp(14), dp(8));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(54));
+        params.topMargin = dp(4);
+        panel.addView(row, params);
+    }
+    private LinearLayout panelActions(View... controls) {
+        LinearLayout line = row();
+        for (int i = 0; i < controls.length; i++) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(54), 1);
+            if (i > 0) lp.leftMargin = dp(8);
+            line.addView(controls[i], lp);
+        }
+        return line;
+    }
+    private View weatherTimePanel() {
+        if (weatherCustomizeVisible) return weatherCustomizePanel();
+        LinearLayout panel = panelColumn();
+        LinearLayout top = row(); top.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout titleBlock = column();
+        TextView heading = panelLabel("Weather & time", 23, TvTheme.TEXT);
+        heading.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        titleBlock.addView(heading);
+        titleBlock.addView(panelLabel("A quiet look at your day", 13, TvTheme.SECONDARY));
+        top.addView(titleBlock, new LinearLayout.LayoutParams(0, -2, 1));
+        top.addView(panelAction("Done", "panel-close", () -> weatherTimePopup.dismiss()), new LinearLayout.LayoutParams(dp(92), dp(44)));
+        panel.addView(top);
+
+        String place = preferences.getString("weather-place", "");
+        String condition = preferences.getString("weather-condition", "");
+        boolean hasWeather = preferences.contains("weather-temperature-c") && !place.isEmpty();
+        LinearLayout columns = row(); columns.setGravity(Gravity.FILL_VERTICAL);
+        LinearLayout weather = column(); weather.setPadding(dp(20), dp(18), dp(20), dp(16));
+        weather.setBackground(TvTheme.surface(this, TvTheme.quietSurface(), false));
+        LinearLayout weatherHeading = row(); weatherHeading.setGravity(Gravity.CENTER_VERTICAL);
+        ImageView icon = new ImageView(this); icon.setImageResource(weatherIconResource(condition));
+        icon.setScaleType(ImageView.ScaleType.FIT_CENTER); icon.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        weatherHeading.addView(icon, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        LinearLayout summary = column(); summary.setGravity(Gravity.CENTER_VERTICAL); summary.setPadding(dp(12), 0, 0, 0);
+        summary.addView(panelLabel(hasWeather ? temperature(preferences.getFloat("weather-temperature-c", 0)) : "—", 32, TvTheme.TEXT));
+        summary.addView(panelLabel(hasWeather ? conditionLabel(condition) : "Weather unavailable", 15, TvTheme.SECONDARY));
+        weatherHeading.addView(summary, new LinearLayout.LayoutParams(0, -2, 1));
+        weather.addView(weatherHeading);
+        TextView location = panelLabel(hasWeather ? place : "Choose a city or enable device location", 14, TvTheme.SECONDARY);
+        location.setSingleLine(true); location.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams locationParams = new LinearLayout.LayoutParams(-1, dp(24)); locationParams.topMargin = dp(5); weather.addView(location, locationParams);
+        if (hasWeather) {
+            LinearLayout metrics = row(); metrics.setPadding(0, dp(12), 0, 0);
+            metrics.addView(panelMetric("Feels like", temperature(preferences.getFloat("weather-feels-like-c", 0))), new LinearLayout.LayoutParams(0, dp(58), 1));
+            metrics.addView(panelMetric("High / low", temperature(preferences.getFloat("weather-high-c", 0)) + " / " + temperature(preferences.getFloat("weather-low-c", 0))), new LinearLayout.LayoutParams(0, dp(58), 1));
+            weather.addView(metrics);
+            LinearLayout.LayoutParams metrics2Params = new LinearLayout.LayoutParams(-1, -2); metrics2Params.topMargin = dp(2);
+            LinearLayout metrics2 = row();
+            metrics2.addView(panelMetric("Humidity", preferences.getInt("weather-humidity", 0) + "%"), new LinearLayout.LayoutParams(0, dp(58), 1));
+            metrics2.addView(panelMetric("Wind", windSpeed(preferences.getFloat("weather-wind-kmh", 0))), new LinearLayout.LayoutParams(0, dp(58), 1));
+            weather.addView(metrics2, metrics2Params);
+        } else {
+            String error = preferences.getString("weather-error", "");
+            if (!error.isEmpty()) { TextView message = panelLabel(error, 13, TvTheme.SECONDARY); LinearLayout.LayoutParams messageParams = new LinearLayout.LayoutParams(-1, -2); messageParams.topMargin = dp(12); weather.addView(message, messageParams); }
+        }
+        long fetched = preferences.getLong("weather-fetched-at-ms", 0);
+        long ageMinutes = fetched <= 0 ? -1 : Math.max(0, (System.currentTimeMillis() - fetched) / 60000);
+        String freshness = weatherRefreshing ? "Refreshing · saved conditions remain visible"
+                : preferences.contains("weather-error") ? "Update unavailable · saved values shown"
+                : ageMinutes < 0 ? "Waiting for the first weather update"
+                : ageMinutes == 0 ? "Updated just now" : "Updated " + ageMinutes + " min ago";
+        TextView freshnessLabel = panelLabel(freshness, 12, TvTheme.SECONDARY);
+        LinearLayout.LayoutParams freshnessParams = new LinearLayout.LayoutParams(-1, -2); freshnessParams.topMargin = dp(10); weather.addView(freshnessLabel, freshnessParams);
+
+        LinearLayout clockColumn = column();
+        LinearLayout clockCard = column(); clockCard.setGravity(Gravity.CENTER); clockCard.setFocusable(true); clockCard.setClickable(true);
+        clockCard.setTag("panel-clock-card"); clockCard.setPadding(dp(20), dp(18), dp(20), dp(16));
+        clockCard.setBackground(TvTheme.surface(this, TvTheme.quietSurface(), false));
+        clockCard.addView(panelLabel("LOCAL TIME", 12, TvTheme.SECONDARY));
+        String face = preferences.getString("clock-face", "digital");
+        if ("analog".equals(face)) {
+            popupAnalogClock = new AnalogClockFace(this);
+            LinearLayout.LayoutParams analogParams = new LinearLayout.LayoutParams(dp(144), dp(144)); analogParams.topMargin = dp(8);
+            clockCard.addView(popupAnalogClock, analogParams);
+        } else {
+            popupDigitalClock = new TextClock(this);
+            String fullClockFormat = clock24HourEnabled() ? "HH:mm" : "h:mm a";
+            popupDigitalClock.setFormat12Hour(fullClockFormat); popupDigitalClock.setFormat24Hour(fullClockFormat);
+            popupDigitalClock.setTextSize(40); popupDigitalClock.setIncludeFontPadding(false); popupDigitalClock.setTextColor(TvTheme.TEXT);
+            popupDigitalClock.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+            LinearLayout.LayoutParams timeParams = new LinearLayout.LayoutParams(-1, -2); timeParams.topMargin = dp(14);
+            popupDigitalClock.setMinHeight(dp(90));
+            popupDigitalClock.setGravity(Gravity.CENTER); clockCard.addView(popupDigitalClock, timeParams);
+        }
+        popupDate = java.time.LocalDate.now(); popupDateLabel = panelLabel(dateText(popupDate), 14, TvTheme.SECONDARY);
+        LinearLayout.LayoutParams dateParams = new LinearLayout.LayoutParams(-1, dp(26)); dateParams.topMargin = dp(5);
+        popupDateLabel.setGravity(Gravity.CENTER); clockCard.addView(popupDateLabel, dateParams);
+        clockCard.setContentDescription("Local time " + (headerClock == null ? "" : headerClock.getText())
+                + ", " + dateText(popupDate) + ". Press to open timer.");
+        clockCard.setOnFocusChangeListener((view, focused) -> clockCard.setBackground(TvTheme.surface(this, focused ? TvTheme.focusSurface() : TvTheme.quietSurface(), focused)));
+        clockCard.setOnClickListener(view -> showTimerPanel());
+        clockColumn.addView(clockCard, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams timerActionParams = new LinearLayout.LayoutParams(-1, dp(48));
+        timerActionParams.topMargin = dp(8);
+        clockColumn.addView(panelAction("Open timer", "panel-open-timer", this::showTimerPanel), timerActionParams);
+
+        boolean stacked = getResources().getDisplayMetrics().widthPixels < dp(800);
+        if (stacked) columns.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams weatherParams = stacked
+                ? new LinearLayout.LayoutParams(-1, -2)
+                : new LinearLayout.LayoutParams(0, -2, 1);
+        LinearLayout.LayoutParams clockParams = stacked
+                ? new LinearLayout.LayoutParams(-1, -2)
+                : new LinearLayout.LayoutParams(0, -2, 1);
+        if (stacked) clockParams.topMargin = dp(12); else clockParams.leftMargin = dp(12);
+        columns.addView(weather, weatherParams); columns.addView(clockColumn, clockParams);
+        LinearLayout.LayoutParams columnsParams = new LinearLayout.LayoutParams(-1, -2); columnsParams.topMargin = dp(14); panel.addView(columns, columnsParams);
+
+        LinearLayout actions = panelActions(
+                panelAction("Customize", "panel-customize", () -> { weatherCustomizeVisible = true; showWeatherTimePanelRefresh("panel-units"); }),
+                panelAction(hasWeather ? "Refresh weather" : "Set up weather", hasWeather ? "panel-refresh-weather" : "panel-weather-setup", hasWeather
+                        ? () -> { refreshWeather(true); showWeatherTimePanelRefresh("panel-refresh-weather"); }
+                        : this::openWeatherSettings));
+        LinearLayout.LayoutParams actionsParams = new LinearLayout.LayoutParams(-1, dp(54)); actionsParams.topMargin = dp(12); panel.addView(actions, actionsParams);
+        ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true); scroll.setVerticalScrollBarEnabled(false);
+        scroll.setClipToPadding(true); scroll.addView(panel, new ScrollView.LayoutParams(-1, -2));
+        return scroll;
+    }
+    private View weatherCustomizePanel() {
+        LinearLayout panel = panelColumn();
+        LinearLayout top = row();
+        TextView heading = panelLabel("Customize", 22, TvTheme.TEXT);
+        top.addView(heading, new LinearLayout.LayoutParams(0, dp(42), 1));
+        top.addView(panelAction("Back", "panel-customize-back", () -> {
+            weatherCustomizeVisible = false; showWeatherTimePanelRefresh("panel-customize");
+        }), new LinearLayout.LayoutParams(dp(90), dp(42)));
+        panel.addView(top);
+        panel.addView(panelLabel("Weather and clock", 14, TvTheme.SECONDARY));
+        panelRow(panel, "Temperature units · " + (celsiusEnabled() ? "Celsius" : "Fahrenheit"), "panel-units", () -> {
+            preferences.edit().putString("weather-temperature-unit", celsiusEnabled() ? "F" : "C").apply();
+            refreshWeatherHeader(); showWeatherTimePanelRefresh("panel-units");
+        });
+        panelRow(panel, "Clock face · " + ("analog".equals(preferences.getString("clock-face", "digital")) ? "Analog" : "Digital"), "panel-clock-face", () -> {
+            preferences.edit().putString("clock-face", "analog".equals(preferences.getString("clock-face", "digital")) ? "digital" : "analog").apply();
+            showWeatherTimePanelRefresh("panel-clock-face");
+        });
+        panelRow(panel, "Weather in header · " + (preferences.getBoolean("weather-icon-enabled", true) ? "Shown" : "Hidden"), "panel-weather-display", () -> {
+            preferences.edit().putBoolean("weather-icon-enabled", !preferences.getBoolean("weather-icon-enabled", true)).apply();
+            refreshWeatherHeader(); showWeatherTimePanelRefresh("panel-weather-display");
+        });
+        String currentIcon = preferences.getString("weather-icon-style", "condition");
+        String iconLabel = "cloud".equals(currentIcon) ? "Cloud" : "sun".equals(currentIcon) ? "Sun" : "Conditions";
+        panelRow(panel, "Weather icon · " + iconLabel, "panel-icon-style", () -> {
+            cycleWeatherIconStyle(); refreshWeatherHeader(); showWeatherTimePanelRefresh("panel-icon-style");
+        });
+        panelRow(panel, "Time format · " + (clock24HourEnabled() ? "24 hour" : "12 hour"), "panel-time-format", () -> {
+            preferences.edit().putBoolean("clock-24-hour", !clock24HourEnabled()).apply();
+            if (headerClock != null) { headerClock.setFormat12Hour(clockFormat()); headerClock.setFormat24Hour(clockFormat()); }
+            refreshWeatherHeader();
+            showWeatherTimePanelRefresh("panel-time-format");
+        });
+        panelRow(panel, "Refresh weather", "panel-refresh-weather", () -> { refreshWeather(true); showWeatherTimePanelRefresh("panel-refresh-weather"); });
+        panelRow(panel, "Location and weather settings", "panel-weather-settings", this::openWeatherSettings);
+        ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true); scroll.setVerticalScrollBarEnabled(false);
+        scroll.setClipToPadding(true); scroll.addView(panel, new ScrollView.LayoutParams(-1, -2));
+        return scroll;
+    }
+    private View findTaggedView(View view, String tag) {
+        if (tag.equals(view.getTag())) return view;
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View found = findTaggedView(group.getChildAt(i), tag); if (found != null) return found;
+            }
+        }
+        return null;
+    }
+    private void showWeatherTimePanelRefresh() { showWeatherTimePanelRefresh(null); }
+    private void showWeatherTimePanelRefresh(String focusTag) {
+        if (weatherTimePopup == null || !weatherTimePopup.isShowing()) return;
+        timerPanelVisible = false;
+        timerDisplay = null; timerStatus = null; timerStartPause = null;
+        View panel = weatherTimePanel(); weatherTimePopup.setContentView(panel);
+        View target = focusTag == null ? null : findTaggedView(panel, focusTag);
+        if (target == null) target = findFirstFocusable(panel);
+        if (target != null) target.requestFocus();
+        weatherTimeHandler.removeCallbacks(weatherTimeTick); weatherTimeHandler.postDelayed(weatherTimeTick, 1000);
+    }
+    private void refreshOpenWeatherPanel() {
+        if (weatherTimePopup == null || !weatherTimePopup.isShowing() || timerPanelVisible) return;
+        View oldContent = weatherTimePopup.getContentView();
+        View oldFocus = oldContent == null ? null : oldContent.findFocus();
+        Object oldTag = oldFocus == null ? null : oldFocus.getTag();
+        int oldScroll = oldContent instanceof ScrollView ? ((ScrollView) oldContent).getScrollY() : 0;
+        View panel = weatherTimePanel(); weatherTimePopup.setContentView(panel);
+        View target = oldTag instanceof String ? findTaggedView(panel, (String) oldTag) : null;
+        if (target == null) target = findFirstFocusable(panel);
+        if (target != null) target.requestFocus();
+        if (panel instanceof ScrollView && oldScroll > 0) panel.post(() -> ((ScrollView) panel).scrollTo(0, oldScroll));
+    }
+    private void showTimerPanel() {
+        if (weatherTimePopup == null || !weatherTimePopup.isShowing()) return;
+        timerPanelVisible = true;
+        popupAnalogClock = null; popupDigitalClock = null; popupDateLabel = null; popupDate = null;
+        LinearLayout panel = panelColumn();
+        LinearLayout top = row();
+        top.addView(panelLabel("Timer", 23, TvTheme.TEXT), new LinearLayout.LayoutParams(0, dp(42), 1));
+        top.addView(panelAction("Back", "panel-timer-back", () -> showWeatherTimePanelRefresh("panel-clock-card")), new LinearLayout.LayoutParams(dp(92), dp(42))); panel.addView(top);
+        timerDisplay = panelLabel("", 62, TvTheme.TEXT); timerDisplay.setGravity(Gravity.CENTER); timerDisplay.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        LinearLayout.LayoutParams timerParams = new LinearLayout.LayoutParams(-1, dp(126)); timerParams.topMargin = dp(16); panel.addView(timerDisplay, timerParams);
+        timerStatus = panelLabel("Countdown", 15, TvTheme.SECONDARY); timerStatus.setGravity(Gravity.CENTER);
+        panel.addView(timerStatus, new LinearLayout.LayoutParams(-1, dp(30)));
+        View minus = panelAction("− 1 minute", () -> adjustTimer(-60_000));
+        View plus = panelAction("+ 1 minute", () -> adjustTimer(60_000));
+        LinearLayout.LayoutParams adjustParams = new LinearLayout.LayoutParams(-1, -2); adjustParams.topMargin = dp(12); panel.addView(panelActions(minus, plus), adjustParams);
+        timerStartPause = (TextView) panelAction(timerRunning ? "Pause" : "Start", this::toggleTimer);
+        View reset = panelAction("Reset", this::resetTimer);
+        LinearLayout.LayoutParams controlParams = new LinearLayout.LayoutParams(-1, -2); controlParams.topMargin = dp(10);
+        panel.addView(panelActions(timerStartPause, reset), controlParams);
+        weatherTimePopup.setContentView(panel);
+        updateTimerDisplay(); timerStartPause.requestFocus();
+        weatherTimeHandler.removeCallbacks(weatherTimeTick); weatherTimeHandler.postDelayed(weatherTimeTick, 1000);
+    }
+    private void restoreTimerState() {
+        timerRunning = preferences.getBoolean("timer-running", false);
+        timerRemainingMs = Math.max(0, preferences.getLong("timer-remaining-ms", 5 * 60 * 1000L));
+        timerCompletionPending = preferences.getBoolean("timer-completion-pending", false);
+        if (!timerRunning) return;
+        long remaining = preferences.getLong("timer-deadline-wall-ms", 0) - System.currentTimeMillis();
+        if (remaining <= 0) {
+            timerRunning = false; timerRemainingMs = 0; timerCompletionPending = true; persistTimerState();
+        } else {
+            timerRemainingMs = remaining;
+            timerDeadlineElapsed = android.os.SystemClock.elapsedRealtime() + remaining;
+        }
+    }
+    private void persistTimerState() {
+        long remaining = timerRunning ? Math.max(0, timerDeadlineElapsed - android.os.SystemClock.elapsedRealtime()) : timerRemainingMs;
+        preferences.edit().putBoolean("timer-running", timerRunning).putLong("timer-remaining-ms", remaining)
+                .putLong("timer-deadline-wall-ms", timerRunning ? System.currentTimeMillis() + remaining : 0)
+                .putBoolean("timer-completion-pending", timerCompletionPending).apply();
+    }
+    private long timerRemainingNow() { return timerRunning ? Math.max(0, timerDeadlineElapsed - android.os.SystemClock.elapsedRealtime()) : timerRemainingMs; }
+    private void deliverTimerCompletion() {
+        if (!timerCompletionPending || !activityResumed) return;
+        timerCompletionPending = false; persistTimerState(); notice("Timer complete");
+    }
+    private void finishTimer() {
+        if (!timerRunning) return;
+        timerRunning = false; timerRemainingMs = 0; timerDeadlineElapsed = 0; timerCompletionPending = true;
+        persistTimerState(); renderTimerDisplay(0); deliverTimerCompletion();
+    }
+    private void renderTimerDisplay(long remaining) {
+        if (timerDisplay == null) return;
+        long seconds = (remaining + 999) / 1000;
+        timerDisplay.setText(String.format(Locale.ROOT, "%02d:%02d", seconds / 60, seconds % 60));
+        timerDisplay.setContentDescription("Timer " + seconds / 60 + " minutes " + seconds % 60 + " seconds");
+        if (timerStatus != null) timerStatus.setText(remaining == 0 ? "Time is up" : timerRunning ? "Running" : "Ready");
+        if (timerStartPause != null) timerStartPause.setText(timerRunning ? "Pause" : "Start");
+    }
+    private void updateTimerDisplay() {
+        if (timerDisplay == null) return;
+        long remaining = timerRemainingNow();
+        if (timerRunning && remaining <= 0) { finishTimer(); return; }
+        renderTimerDisplay(remaining);
+    }
+    private void toggleTimer() {
+        if (timerRunning) { timerRemainingMs = timerRemainingNow(); timerRunning = false; }
+        else { if (timerRemainingMs <= 0) timerRemainingMs = 5 * 60 * 1000L; timerDeadlineElapsed = android.os.SystemClock.elapsedRealtime() + timerRemainingMs; timerRunning = true; timerCompletionPending = false; }
+        persistTimerState();
+        updateTimerDisplay();
+    }
+    private void adjustTimer(long deltaMs) {
+        long remaining = timerRemainingNow();
+        timerRemainingMs = Math.max(0, Math.min(99 * 60 * 1000L, remaining + deltaMs));
+        if (timerRunning) timerDeadlineElapsed = android.os.SystemClock.elapsedRealtime() + timerRemainingMs;
+        persistTimerState();
+        updateTimerDisplay();
+    }
+    private void resetTimer() { timerRunning = false; timerRemainingMs = 5 * 60 * 1000L; timerCompletionPending = false; persistTimerState(); updateTimerDisplay(); }
+    @Override public boolean dispatchKeyEvent(android.view.KeyEvent event) {
+        if (weatherTimePopup != null && weatherTimePopup.isShowing()
+                && (event.getKeyCode() == android.view.KeyEvent.KEYCODE_BACK || event.getKeyCode() == android.view.KeyEvent.KEYCODE_ESCAPE)) {
+            if (event.getAction() == android.view.KeyEvent.ACTION_UP) {
+                if (timerPanelVisible) showWeatherTimePanelRefresh("panel-clock-card");
+                else if (weatherCustomizeVisible) {
+                    weatherCustomizeVisible = false;
+                    showWeatherTimePanelRefresh("panel-customize");
+                } else weatherTimePopup.dismiss();
+            }
+            return true;
+        }
+        if (event.getKeyCode() == android.view.KeyEvent.KEYCODE_DPAD_UP && homeUpKeyPending) {
+            if (event.getAction() == android.view.KeyEvent.ACTION_UP) homeUpKeyPending = false;
+            return true;
+        }
+        if ("Home".equals(state.page) && browser == null
+                && event.getKeyCode() == android.view.KeyEvent.KEYCODE_DPAD_UP
+                && event.getAction() == android.view.KeyEvent.ACTION_DOWN) {
+            View focused = getCurrentFocus();
+            Object focusTag = focused == null ? null : focused.getTag();
+            if (focusTag instanceof String && homeFirstRowFocusTags.contains((String) focusTag)) {
+                homeUpKeyPending = true;
+                state.scroll.put("Home", 0);
+                if (currentScroll != null) currentScroll.scrollTo(0, 0);
+                View homeTab = tabs.get("Home");
+                if (homeTab != null) homeTab.requestFocus();
+                return true;
+            }
+        }
+        return super.dispatchKeyEvent(event);
     }
     private boolean hasCoarseLocationPermission() {
         return checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
@@ -359,7 +783,9 @@ public final class MainActivity extends Activity {
             if (retryAge >= 0 && retryAge < 5 * 60 * 1000L) return;
         } else if (!force) {
             long successAge = now - fetchedAt;
-            if (successAge >= 0 && successAge < 30 * 60 * 1000L) return;
+            boolean hasDetails = preferences.contains("weather-temperature-c") && preferences.contains("weather-feels-like-c")
+                    && preferences.contains("weather-humidity") && preferences.contains("weather-wind-kmh");
+            if (hasDetails && successAge >= 0 && successAge < 30 * 60 * 1000L) return;
         }
         weatherRefreshing = true;
         int generation = ++weatherRequestVersion;
@@ -376,12 +802,14 @@ public final class MainActivity extends Activity {
                     if (destroyed || generation != weatherRequestVersion) return;
                     weatherRefreshing = false;
                     preferences.edit().putString("weather-place", result.place).putString("weather-condition", result.condition)
+                            .putFloat("weather-temperature-c", (float) result.temperatureC)
+                            .putFloat("weather-feels-like-c", (float) result.feelsLikeC)
+                            .putFloat("weather-high-c", (float) result.highC).putFloat("weather-low-c", (float) result.lowC)
+                            .putInt("weather-humidity", result.humidity).putFloat("weather-wind-kmh", (float) result.windKmh)
                             .putLong("weather-fetched-at-ms", System.currentTimeMillis()).remove("weather-attempted-at-ms").remove("weather-error").apply();
                     applyWeatherVisuals(result.condition);
-                    if (weatherButton != null) {
-                        weatherButton.setContentDescription(weatherIconDescription());
-                        weatherButton.setImageResource(weatherIconResource(result.condition));
-                    }
+                    refreshWeatherHeader();
+                    refreshOpenWeatherPanel();
                     if (!destroyed && "Settings".equals(state.page) && "Preferences".equals(settingsSection)) { dirtyPages.add("Settings"); showPage(false); }
                 });
             } catch (Exception failure) {
@@ -402,6 +830,7 @@ public final class MainActivity extends Activity {
         if (destroyed || generation != weatherRequestVersion) return;
         weatherRefreshing = false;
         preferences.edit().putString("weather-error", message).apply();
+        refreshOpenWeatherPanel();
         if (!destroyed && "Settings".equals(state.page) && "Preferences".equals(settingsSection)) { dirtyPages.add("Settings"); showPage(false); }
     }
     private void requestWeatherLocation(int generation) {
@@ -505,13 +934,12 @@ public final class MainActivity extends Activity {
         if ("Settings".equals(state.page) && "Preferences".equals(settingsSection)) render(false);
     }
     private void clearWeatherScene() {
-        preferences.edit().remove("weather-place").remove("weather-condition").remove("weather-fetched-at-ms")
+        preferences.edit().remove("weather-place").remove("weather-condition").remove("weather-temperature-c")
+                .remove("weather-feels-like-c").remove("weather-high-c").remove("weather-low-c").remove("weather-humidity").remove("weather-wind-kmh").remove("weather-fetched-at-ms")
                 .remove("weather-attempted-at-ms").remove("weather-error").apply();
         applyWeatherVisuals("");
-        if (weatherButton != null) {
-            weatherButton.setContentDescription(weatherIconDescription());
-            weatherButton.setImageResource(weatherIconResource(""));
-        }
+        refreshWeatherHeader();
+        refreshOpenWeatherPanel();
     }
     private void savePosition() {
         if (currentScroll != null) state.scroll.put(state.page, currentScroll.getScrollY());
@@ -552,11 +980,9 @@ public final class MainActivity extends Activity {
             }
             item.getValue().setSelected(selected);
         }
-        boolean weatherVisible = "Home".equals(state.page) && preferences.getBoolean("weather-icon-enabled", true);
-        weatherButton.setVisibility(weatherVisible ? View.VISIBLE : View.GONE); weatherButton.setFocusable(weatherVisible);
-        weatherButton.setContentDescription(weatherIconDescription());
-        tabs.get("Inputs").setNextFocusRightId(weatherVisible ? weatherButton.getId() : tabs.get("Settings").getId());
-        tabs.get("Settings").setNextFocusLeftId(weatherVisible ? weatherButton.getId() : tabs.get("Inputs").getId());
+        refreshWeatherHeader();
+        tabs.get("Inputs").setNextFocusRightId(weatherButton.getId());
+        tabs.get("Settings").setNextFocusLeftId(weatherButton.getId());
         if (!cached) {
             if ("Home".equals(state.page)) home();
             else if ("TV apps".equals(state.page)) tvApps();
@@ -637,8 +1063,7 @@ public final class MainActivity extends Activity {
     private void restoreFocus(String fallback) {
         if (retainTabFocus) return;
         String id = state.focused.get(state.page);
-        View target = "Home".equals(state.page) && "home-weather-icon".equals(id)
-                && weatherButton != null && weatherButton.getVisibility() == View.VISIBLE ? weatherButton : targets.get(id);
+        View target = "header-weather-time".equals(id) && weatherButton != null ? weatherButton : targets.get(id);
         if (target == null) target = targets.get(fallback);
         if (target == null && !targets.isEmpty()) target = targets.values().iterator().next();
         if (target != null) target.requestFocus();
@@ -651,19 +1076,45 @@ public final class MainActivity extends Activity {
     private List<ResolveInfo> installedApps() {
         return tvApplications.installed();
     }
-    private View appTile(ResolveInfo app, boolean compact) {
+    private TextView focusedTitle(String label) {
+        TextView title = text(label, 15, TvTheme.TEXT);
+        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        title.setGravity(Gravity.CENTER_VERTICAL);
+        title.setPadding(dp(16), dp(4), dp(14), dp(4)); title.setMaxLines(1);
+        title.setEllipsize(TextUtils.TruncateAt.END); title.setAlpha(0f);
+        TvTheme.focusTitleTab(title, false);
+        title.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        return title;
+    }
+    private int cardTopInset(int titleHeight) { return titleHeight - dp(4); }
+    private TextView addFocusedTitle(FrameLayout tile, String label, int titleHeight) {
+        TextView title = focusedTitle(label);
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(-2, titleHeight + dp(4), Gravity.TOP | Gravity.LEFT);
+        params.leftMargin = -dp(4);
+        tile.addView(title, params);
+        tile.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) ->
+                title.setMaxWidth(Math.max(dp(80), right - left - dp(8))));
+        return title;
+    }
+    private void updateFocusedTitle(TextView title, boolean focused) {
+        title.animate().cancel();
+        title.setAlpha(focused ? 1f : 0f);
+        TvTheme.focusTitleTab(title, focused);
+    }
+    private View appTile(ResolveInfo app, boolean compact) { return appTile(app, compact, false); }
+    private View appTile(ResolveInfo app, boolean compact, boolean moreBelow) {
         String identity = app.activityInfo.packageName;
         String label = tvApplications.label(app);
         FrameLayout tile = new FrameLayout(this); tile.setClipChildren(false); tile.setClipToPadding(false);
-        int titleHeight = dp(24);
+        int titleHeight = dp(30);
         FrameLayout card = new FrameLayout(this); card.setBackground(TvTheme.surface(this, TvTheme.SURFACE, false)); card.setClipToOutline(true);
-        FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(-1, -1); cardParams.topMargin = titleHeight;
+        FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(-1, -1); cardParams.topMargin = cardTopInset(titleHeight);
         tile.addView(card, cardParams);
         ImageView image = new ImageView(this); image.setScaleType(ImageView.ScaleType.CENTER_CROP); image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         Drawable banner = tvApplications.artwork(app, getResources());
         image.setImageDrawable(banner);
         card.addView(image, new FrameLayout.LayoutParams(-1, -1));
-        View shade = new View(this); shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x68071322, 0x00071322, 0x68071322}));
+        View shade = new View(this); shade.setBackground(TvTheme.artworkShade(0x68071322));
         card.addView(shade, new FrameLayout.LayoutParams(-1, -1));
         if (favoriteApps.contains(identity)) {
             ImageView favorite = new ImageView(this); favorite.setImageResource(R.drawable.ic_favorite);
@@ -672,16 +1123,29 @@ public final class MainActivity extends Activity {
             FrameLayout.LayoutParams favoriteParams = new FrameLayout.LayoutParams(dp(20), dp(20), Gravity.TOP | Gravity.RIGHT); favoriteParams.setMargins(0, dp(8), dp(8), 0);
             card.addView(favorite, favoriteParams);
         }
-        TextView name = text(label, compact ? 18 : 17, TvTheme.TEXT); name.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT); name.setMaxLines(1); name.setEllipsize(TextUtils.TruncateAt.END); name.setAlpha(0f);
-        name.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        name.setShadowLayer(dp(3), 0, dp(1), 0xCC000000);
-        FrameLayout.LayoutParams nameParams = new FrameLayout.LayoutParams(-1, titleHeight, Gravity.TOP); nameParams.leftMargin = dp(4); nameParams.rightMargin = dp(4);
-        tile.addView(name, nameParams);
+        TextView name = addFocusedTitle(tile, label, titleHeight);
+        TextView downHint = null;
+        if (moreBelow) {
+            downHint = text("⌄", 22, TvTheme.TEXT); downHint.setGravity(Gravity.CENTER); downHint.setAlpha(0.34f);
+            downHint.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            FrameLayout.LayoutParams hintParams = new FrameLayout.LayoutParams(dp(28), dp(24), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+            hintParams.bottomMargin = dp(3); tile.addView(downHint, hintParams); downHint.setVisibility(View.INVISIBLE);
+        }
+        final TextView scrollHint = downHint;
         remember(tile, "app:" + identity, label + (favoriteApps.contains(identity) ? ", favorite" : "") + ", hold OK for options");
         tile.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         registerFocusHandler(tile, (v, focused) -> {
-            TvTheme.focus(card, focused);
-            name.animate().cancel(); name.setAlpha(focused ? 1f : 0f);
+            TvTheme.focus(card, tile, focused);
+            updateFocusedTitle(name, focused);
+            if (scrollHint != null) {
+                scrollHint.animate().cancel();
+                if (focused) {
+                    scrollHint.setVisibility(View.VISIBLE); scrollHint.setAlpha(0f); scrollHint.setTranslationY(dp(6));
+                    scrollHint.animate().alpha(0.34f).translationY(0).setDuration(180).start();
+                } else {
+                    scrollHint.setAlpha(0f); scrollHint.setTranslationY(dp(6)); scrollHint.setVisibility(View.INVISIBLE);
+                }
+            }
             if (focused) state.focused.put(state.page, "app:" + identity);
         });
         tile.setOnLongClickListener(v -> { appOptions(app); return true; });
@@ -708,46 +1172,74 @@ public final class MainActivity extends Activity {
         return tile;
     }
     private void home() {
-        LinearLayout body = column(); body.setGravity(Gravity.BOTTOM); body.setClipChildren(false); body.setClipToPadding(false);
-        TextView title = text("Your apps", 18, TvTheme.TEXT); title.setContentDescription("Your apps"); title.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-        if (android.os.Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
-        title.setPadding(dp(6), 0, 0, dp(14)); body.addView(title);
-        HorizontalScrollView strip = new HorizontalScrollView(this); strip.setHorizontalScrollBarEnabled(false); strip.setClipToPadding(false); strip.setClipChildren(false); strip.setSmoothScrollingEnabled(true);
-        LinearLayout apps = row(); apps.setPadding(dp(8), dp(5), dp(8), dp(5)); apps.setClipChildren(false); apps.setClipToPadding(false);
+        LinearLayout body = column(); body.setClipChildren(false); body.setClipToPadding(false);
+        ScrollView viewport = new ScrollView(this); viewport.setFillViewport(false);
+        viewport.setVerticalScrollBarEnabled(false); viewport.setClipToPadding(true); viewport.setClipChildren(true);
+        LinearLayout grid = column(); grid.setPadding(dp(48), dp(12), dp(48), 0); grid.setClipChildren(false); grid.setClipToPadding(false);
+        View topSpacer = new View(this); grid.addView(topSpacer, new LinearLayout.LayoutParams(1, 0));
         List<ResolveInfo> installed = installedApps();
         Map<String, ResolveInfo> byPackage = new LinkedHashMap<>(); for (ResolveInfo app : installed) byPackage.put(app.activityInfo.packageName, app);
         List<String> identities = NavigationState.homeApps(new ArrayList<>(byPackage.keySet()), recentApps, favoriteApps);
-        for (String identity : identities) {
-            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(dp(176), dp(100)); tp.rightMargin = dp(16);
-            apps.addView(appTile(byPackage.get(identity), true), tp);
-        }
+        int columns = 5;
+        homeFirstRowFocusTags.clear();
+        for (int i = 0; i < Math.min(columns, identities.size()); i++) homeFirstRowFocusTags.add("app:" + identities.get(i));
+        List<View> cards = new ArrayList<>();
+        for (int i = 0; i < identities.size(); i++) cards.add(appTile(byPackage.get(identities.get(i)), true, i + columns < identities.size()));
         if (identities.isEmpty() && !packagesLoaded) {
-            for (int i = 0; i < 5; i++) { LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(dp(176), dp(100)); tp.rightMargin = dp(16); apps.addView(appSkeletonTile(), tp); }
+            for (int i = 0; i < columns; i++) cards.add(appSkeletonTile());
         }
-        apps.addView(homeDestination("All TV apps", "all-tv", android.R.drawable.ic_menu_agenda, () -> navigate("TV apps")), homeCardParams());
-        apps.addView(homeDestination("All Vrooli apps", "all-vrooli", R.drawable.portal, () -> {
-            state.filter = ""; state.focused.remove(LIBRARY); state.scroll.put(LIBRARY, 0); dirtyPages.add(LIBRARY); navigate(LIBRARY);
-        }), homeCardParams());
-        for (int index = 0; index < apps.getChildCount(); index++) {
-            View tile = apps.getChildAt(index);
-            tile.setNextFocusLeftId(apps.getChildAt(Math.max(0, index - 1)).getId());
-            tile.setNextFocusRightId(apps.getChildAt(Math.min(apps.getChildCount() - 1, index + 1)).getId());
+        for (int offset = 0; offset < cards.size(); offset += columns) {
+            LinearLayout line = row(); line.setClipChildren(false);
+            for (int col = 0; col < columns; col++) {
+                int index = offset + col;
+                View card = index < cards.size() ? cards.get(index) : new View(this);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(128), 1);
+                if (col < columns - 1) lp.rightMargin = dp(16);
+                line.addView(card, lp);
+                if (index < cards.size()) {
+                    if (col > 0) card.setNextFocusLeftId(cards.get(index - 1).getId());
+                    if (col + 1 < columns && index + 1 < cards.size()) card.setNextFocusRightId(cards.get(index + 1).getId());
+                    if (index >= columns) card.setNextFocusUpId(cards.get(index - columns).getId());
+                    if (index + columns < cards.size()) card.setNextFocusDownId(cards.get(index + columns).getId());
+                }
+            }
+            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
+            if (offset > 0) rp.topMargin = dp(14);
+            grid.addView(line, rp);
         }
-        strip.addView(apps, new HorizontalScrollView.LayoutParams(-2, -1));
-        body.addView(strip, new LinearLayout.LayoutParams(-1, dp(114)));
+        viewport.addView(grid, new ScrollView.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams viewportParams = new LinearLayout.LayoutParams(-1, 0, 1);
+        viewportParams.bottomMargin = dp(48);
+        body.addView(viewport, viewportParams);
         pageHost.addView(body, new FrameLayout.LayoutParams(-1, -1));
-        wireUpToNavigation(apps);
+        viewport.setOnScrollChangeListener((view, x, y, oldX, oldY) -> state.scroll.put("Home", y));
+        viewport.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (viewport.getChildCount() == 0) return;
+            LinearLayout.LayoutParams spacer = (LinearLayout.LayoutParams) topSpacer.getLayoutParams();
+            int firstRowHeight = grid.getChildCount() > 1 ? grid.getChildAt(1).getHeight() : 0;
+            int wantedHeight = Math.max(0, viewport.getHeight() - grid.getPaddingTop() - grid.getPaddingBottom() - firstRowHeight);
+            if (spacer.height != wantedHeight) { spacer.height = wantedHeight; topSpacer.setLayoutParams(spacer); }
+            int scrollY = state.scroll.getOrDefault("Home", 0);
+            if (scrollY > 0) viewport.scrollTo(0, scrollY);
+        });
+        for (int i = 0; i < Math.min(columns, cards.size()); i++) {
+            View firstRowCard = cards.get(i);
+            firstRowCard.setNextFocusUpId(tabs.get("Home").getId());
+            addFocusHandler(firstRowCard, (view, focused) -> {
+                if (focused && viewport.getScrollY() > 0) {
+                    state.scroll.put("Home", 0);
+                    viewport.scrollTo(0, 0);
+                }
+            });
+        }
         if (identities.isEmpty()) { if (!retainTabFocus) tabs.get("Home").requestFocus(); }
-        else restoreFocus("app:" + identities.get(0));
-    }
-    private LinearLayout.LayoutParams homeCardParams() {
-        LinearLayout.LayoutParams value = new LinearLayout.LayoutParams(dp(176), dp(100)); value.rightMargin = dp(16); return value;
-    }
-    private View homeDestination(String label, String identity, int icon, Runnable open) {
-        LinearLayout tile = column(); tile.setGravity(Gravity.CENTER); tile.setPadding(dp(10), dp(10), dp(10), dp(10));
-        ImageView mark = new ImageView(this); mark.setImageResource(icon); mark.setScaleType(ImageView.ScaleType.FIT_CENTER); tile.addView(mark, new LinearLayout.LayoutParams(dp(44), dp(44)));
-        TextView caption = text(label, 18, TvTheme.TEXT); caption.setGravity(Gravity.CENTER); tile.addView(caption);
-        remember(tile, identity, label); tile.setOnClickListener(v -> open.run()); return tile;
+        else {
+            String remembered = state.focused.get("Home");
+            for (int i = 0; i < Math.min(columns, identities.size()); i++) {
+                if (("app:" + identities.get(i)).equals(remembered)) { state.scroll.put("Home", 0); break; }
+            }
+            restoreFocus("app:" + identities.get(0));
+        }
     }
     private void heading(LinearLayout body, String title, String description) {
         TextView name = text(title, 28, TvTheme.TEXT); body.addView(name);
@@ -765,7 +1257,7 @@ public final class MainActivity extends Activity {
         // a real viewport so offscreen rows cannot cover the fixed controls.
         body.setClipChildren(true); body.setClipToPadding(true);
         ScrollView scroll = new ScrollView(this); scroll.setClipChildren(true); scroll.setClipToPadding(true); scroll.setFillViewport(false); scroll.setVerticalScrollBarEnabled(false);
-        LinearLayout rows = column(); rows.setPadding(dp(8), dp(14), dp(8), dp(14));
+        LinearLayout rows = column(); rows.setPadding(dp(48), dp(14), dp(48), dp(14));
         List<View> cards = new ArrayList<>();
         Runnable append = new Runnable() {
             @Override public void run() {
@@ -816,7 +1308,7 @@ public final class MainActivity extends Activity {
         LinearLayout body = column(); List<View> cards = new ArrayList<>();
         for (ResolveInfo app : NavigationState.libraryApps(installedApps(), value -> value.activityInfo.packageName, tvApplications::label, favoriteApps)) cards.add(appTile(app, false));
         if (cards.isEmpty() && !packagesLoaded) for (int i = 0; i < 10; i++) cards.add(appSkeletonTile());
-        grid(body, cards, 5, 98); pageHost.addView(body, new FrameLayout.LayoutParams(-1, -1));
+        grid(body, cards, 5, 128); pageHost.addView(body, new FrameLayout.LayoutParams(-1, -1));
         for (int i = 0; i < Math.min(5, cards.size()); i++) cards.get(i).setNextFocusUpId(tabs.get("TV apps").getId());
         if (!cards.isEmpty()) restoreFocus((String) cards.get(0).getTag());
     }
@@ -877,7 +1369,7 @@ public final class MainActivity extends Activity {
             List<View> placeholders = new ArrayList<>();
             for (int i = 0; i < 6; i++) placeholders.add(experienceSkeletonTile());
             grid(body, placeholders, 3, 108);
-        } else grid(body, matches.size(), index -> experienceTile(matches.get(index)), 3, 108,
+        } else grid(body, matches.size(), index -> experienceTile(matches.get(index)), 3, 132,
                 new CatalogueWindow(matches.size(), restoredIndex), search);
         LinearLayout footer = row();
         TextView retry = TvTheme.action(this, server.isEmpty() ? "Find Portal" : "Refresh", () -> { beginDiscovery(); if (!server.isEmpty()) { cancelRequest(); catalogueError = null; refreshCatalogue(); } });
@@ -909,9 +1401,9 @@ public final class MainActivity extends Activity {
 
     private View appSkeletonTile() {
         FrameLayout tile = new FrameLayout(this); tile.setFocusable(false);
-        int titleHeight = dp(24);
+        int titleHeight = dp(30);
         FrameLayout card = new FrameLayout(this); card.setBackground(TvTheme.surface(this, 0xB817293C, false));
-        FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(-1, -1); cardParams.topMargin = titleHeight; tile.addView(card, cardParams);
+        FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(-1, -1); cardParams.topMargin = cardTopInset(titleHeight); tile.addView(card, cardParams);
         View art = new View(this); art.setBackground(TvTheme.surface(this, 0x553E566D, false));
         FrameLayout.LayoutParams artParams = new FrameLayout.LayoutParams(-1, -1); artParams.setMargins(dp(8), dp(8), dp(8), dp(8)); card.addView(art, artParams);
         View label = new View(this); label.setBackground(TvTheme.surface(this, 0x554E657A, false));
@@ -924,16 +1416,16 @@ public final class MainActivity extends Activity {
         String identity = app.optString("scenario"), label = app.optString("label", identity);
         PageView owner = pages.get(LIBRARY); PortalClient connection = client;
         FrameLayout tile = new FrameLayout(this); tile.setClipChildren(false); tile.setClipToPadding(false);
-        int titleHeight = dp(24);
+        int titleHeight = dp(30);
         FrameLayout card = new FrameLayout(this); card.setBackground(TvTheme.surface(this, TvTheme.SURFACE, false)); card.setClipToOutline(true);
-        FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(-1, -1); cardParams.topMargin = titleHeight; tile.addView(card, cardParams);
+        FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(-1, -1); cardParams.topMargin = cardTopInset(titleHeight); tile.addView(card, cardParams);
         TextView letter = text(label.isEmpty() ? "V" : label.substring(0, 1).toUpperCase(Locale.ROOT), 38, TvTheme.ACCENT);
         letter.setGravity(Gravity.CENTER); letter.setBackgroundColor(0xFF15293A); letter.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO); card.addView(letter, new FrameLayout.LayoutParams(-1, -1));
         ImageView image = new ImageView(this); image.setScaleType(ImageView.ScaleType.CENTER_CROP); image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO); card.addView(image, new FrameLayout.LayoutParams(-1, -1));
         if ("web-console".equals(identity)) { image.setImageResource(R.drawable.aquila); letter.setVisibility(View.GONE); }
         String icon = app.optString("iconPath");
-        if (!icon.isEmpty()) artwork.load(connection, icon, bitmap -> { if (!destroyed && pages.get(LIBRARY) == owner && client == connection) { image.setImageBitmap(bitmap); letter.setVisibility(View.GONE); } });
-        View shade = new View(this); shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x68071322, 0x00071322, 0x9A071322}));
+        if (!icon.isEmpty()) artwork.load(connection, icon, bitmap -> { if (!destroyed && pages.get(LIBRARY) == owner && client == connection) { image.setImageBitmap(bitmap); image.setScaleType(bitmap.getWidth() <= bitmap.getHeight() * 1.25f ? ImageView.ScaleType.CENTER_INSIDE : ImageView.ScaleType.CENTER_CROP); letter.setVisibility(View.GONE); } });
+        View shade = new View(this); shade.setBackground(TvTheme.artworkShade(0x9A071322));
         card.addView(shade, new FrameLayout.LayoutParams(-1, -1));
         TextView subtitle = text(app.optString("description"), 14, TvTheme.SECONDARY); subtitle.setMaxLines(1); subtitle.setEllipsize(TextUtils.TruncateAt.END);
         subtitle.setShadowLayer(dp(3), 0, dp(1), 0xCC000000);
@@ -950,10 +1442,7 @@ public final class MainActivity extends Activity {
             favorite.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             FrameLayout.LayoutParams star = new FrameLayout.LayoutParams(dp(20), dp(20), Gravity.TOP | Gravity.RIGHT); star.setMargins(0, dp(8), dp(8), 0); card.addView(favorite, star);
         }
-        TextView title = text(label, 18, TvTheme.TEXT); title.setTypeface(null, Typeface.BOLD); title.setMaxLines(1); title.setEllipsize(TextUtils.TruncateAt.END); title.setAlpha(0f);
-        title.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        title.setShadowLayer(dp(3), 0, dp(1), 0xCC000000);
-        FrameLayout.LayoutParams titleParams = new FrameLayout.LayoutParams(-1, titleHeight, Gravity.TOP); titleParams.leftMargin = dp(4); titleParams.rightMargin = dp(4); tile.addView(title, titleParams);
+        TextView title = addFocusedTitle(tile, label, titleHeight);
         String accessibleStatus = availability;
         if (android.os.Build.VERSION.SDK_INT >= 30 && !availability.isEmpty()) accessibleStatus = "";
         else if (availability.isEmpty()) accessibleStatus = app.optString("description");
@@ -962,8 +1451,8 @@ public final class MainActivity extends Activity {
                 + (accessibleStatus.isEmpty() ? "" : ", " + accessibleStatus));
         tile.setBackgroundColor(android.graphics.Color.TRANSPARENT);
         registerFocusHandler(tile, (view, focused) -> {
-            TvTheme.focus(card, focused);
-            title.animate().cancel(); title.setAlpha(focused ? 1f : 0f);
+            TvTheme.focus(card, tile, focused);
+            updateFocusedTitle(title, focused);
             if (focused) state.focused.put(LIBRARY, "experience:" + identity);
         });
         if (android.os.Build.VERSION.SDK_INT >= 30 && !availability.isEmpty()) tile.setStateDescription(availability);
@@ -1213,27 +1702,29 @@ public final class MainActivity extends Activity {
             String[] labels = new String[]{"Automatic · " + automaticSeason(), "Spring", "Summer", "Autumn", "Winter"};
             int selected = 0; for (int i = 0; i < choices.length; i++) if (choices[i].equals(season)) selected = i;
             final int selectedIndex = selected;
-            settingsAction(body, "wallpaper-season", "Seasonal wallpaper", labels[selected], () -> {
+            settingsAction(body, "background-style", "Background style", livingBackgroundEnabled() ? "Living nature scene" : "Static seasonal wallpaper", () -> {
+                preferences.edit().putString("background-style", livingBackgroundEnabled() ? "static" : "scene").apply();
+                applyBackgroundStyle();
+                render(false);
+            });
+            settingsAction(body, "wallpaper-season", "Scene season", labels[selected], () -> {
                 int next = (selectedIndex + 1) % choices.length;
                 preferences.edit().putString("wallpaper-season", choices[next]).apply();
-                applyAmbientScene((ImageView) root.getChildAt(0));
+                applyAmbientScene(staticSceneImage);
+                livingScene.setScene(selectedSeason(), preferences.getString("weather-condition", ""));
                 render(false);
             });
             boolean iconEnabled = preferences.getBoolean("weather-icon-enabled", true);
-            settingsAction(body, "weather-icon", "Home weather icon", iconEnabled ? "Shown · focus it to open weather settings" : "Hidden", () -> {
+            settingsAction(body, "weather-icon", "Weather and temperature", iconEnabled ? "Shown in the header on every page" : "Weather hidden · clock remains available", () -> {
                 preferences.edit().putBoolean("weather-icon-enabled", !iconEnabled).apply();
-                if (weatherButton != null) {
-                    boolean visible = "Home".equals(state.page) && !iconEnabled;
-                    weatherButton.setVisibility(visible ? View.VISIBLE : View.GONE); weatherButton.setFocusable(visible);
-                }
+                refreshWeatherHeader();
                 render(false);
             });
             String iconStyle = preferences.getString("weather-icon-style", "condition");
             settingsAction(body, "weather-icon-style", "Weather icon style",
                     "cloud".equals(iconStyle) ? "Simple cloud" : "sun".equals(iconStyle) ? "Fixed sun" : "Current conditions", () -> {
-                        String next = "condition".equals(iconStyle) ? "cloud" : "cloud".equals(iconStyle) ? "sun" : "condition";
-                        preferences.edit().putString("weather-icon-style", next).apply();
-                        if (weatherButton != null) weatherButton.setImageResource(weatherIconResource(preferences.getString("weather-condition", "")));
+                        cycleWeatherIconStyle();
+                        refreshWeatherHeader();
                         render(false);
                     });
             String mode = weatherMode();
@@ -1401,6 +1892,7 @@ public final class MainActivity extends Activity {
         } catch (Exception ignored) { return false; }
     }
     private void showLoading(String message, Runnable cancel) {
+        if (livingScene != null) livingScene.setAnimationEnabled(false);
         if (browser == null) {
             browser = new FrameLayout(this); browser.setBackgroundColor(TvTheme.INK);
             openingPanel = column(); openingPanel.setGravity(Gravity.CENTER); openingPanel.setBackgroundColor(TvTheme.INK);
@@ -1445,6 +1937,7 @@ public final class MainActivity extends Activity {
         if (web != null && !server.isEmpty()) client.setCookie(CookieManager.getInstance().getCookie(server));
         state.appReturned();
         destroyWeb(); root.removeView(browser); browser = null; openingPanel = null; openingCaption = null; openingCancel = null; shell.setVisibility(View.VISIBLE); webIsSignIn = false;
+        if (livingScene != null) livingScene.setAnimationEnabled(activityResumed);
         restoreFocus(LIBRARY.equals(state.page) ? "experience:web-console" : "library");
         UiTimings.surface(state.page, false, false);
         if (retry && LIBRARY.equals(state.page)) { catalogueError = null; refreshCatalogue(); }
@@ -1492,16 +1985,21 @@ public final class MainActivity extends Activity {
         super.onSaveInstanceState(out);
     }
     @Override protected void onPause() {
+        activityResumed = false; persistTimerState();
         if (preferences != null) preferences.edit().putBoolean("launcher.foreground", false)
                 .putLong("launcher.last_paused_at_ms", System.currentTimeMillis()).apply();
         if (timeReceiverRegistered) { unregisterReceiver(timeChanged); timeReceiverRegistered = false; }
+        if (livingScene != null) livingScene.setAnimationEnabled(false);
         savePosition(); if (web != null) web.onPause(); super.onPause();
     }
     @Override protected void onResume() {
         super.onResume();
+        if (livingScene != null) livingScene.setAnimationEnabled(true);
+        activityResumed = true; deliverTimerCompletion();
+        if (timerRunning) { weatherTimeHandler.removeCallbacks(weatherTimeTick); weatherTimeHandler.postDelayed(weatherTimeTick, 1000); }
         if (preferences != null) preferences.edit().putBoolean("launcher.foreground", true)
                 .putLong("launcher.last_resumed_at_ms", System.currentTimeMillis()).apply();
-        refreshTimeWash(); refreshWeather(false);
+        refreshTimeWash(); refreshSceneForCurrentTime(); refreshWeather(false);
         if (!timeReceiverRegistered) {
             IntentFilter filter = new IntentFilter(Intent.ACTION_TIME_TICK);
             filter.addAction(Intent.ACTION_TIME_CHANGED); filter.addAction(Intent.ACTION_TIMEZONE_CHANGED);
@@ -1526,7 +2024,13 @@ public final class MainActivity extends Activity {
         savePosition(); state.appOpened();
         try { startActivity(intent); } catch (RuntimeException error) { state.appReturned(); throw error; }
     }
+    @Override protected void onStop() {
+        if (weatherTimePopup != null && weatherTimePopup.isShowing()) weatherTimePopup.dismiss();
+        super.onStop();
+    }
     @Override protected void onDestroy() {
-        destroyed = true; cancelWeatherRequest(); discovery.stop(); cancelRequest(); network.shutdownNow(); packageWorker.shutdownNow(); weatherWorker.shutdownNow(); artwork.close(); destroyWeb(); super.onDestroy();
+        destroyed = true; persistTimerState(); weatherTimeHandler.removeCallbacksAndMessages(null);
+        if (weatherTimePopup != null && weatherTimePopup.isShowing()) weatherTimePopup.dismiss();
+        cancelWeatherRequest(); discovery.stop(); cancelRequest(); network.shutdownNow(); packageWorker.shutdownNow(); weatherWorker.shutdownNow(); artwork.close(); destroyWeb(); super.onDestroy();
     }
 }

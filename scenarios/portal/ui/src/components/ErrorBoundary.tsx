@@ -1,5 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
-import { Button } from "./ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
@@ -64,7 +64,7 @@ function DefaultFallback({ onRetry }: { onRetry: () => void }) {
       <div className="w-full max-w-md rounded-2xl border border-red-500/40 bg-red-950/30 p-6 text-center backdrop-blur-sm">
         <h1 className="text-2xl font-semibold">{t(strings.errorBoundary.title)}</h1>
         <p className="mt-3 text-slate-300">{t(strings.errorBoundary.message)}</p>
-        <Button
+        <Button variant="primary" shape="square" size="lg"
           data-testid={selectors.errorBoundary.retryButton}
           className="mt-5"
           onClick={onRetry}

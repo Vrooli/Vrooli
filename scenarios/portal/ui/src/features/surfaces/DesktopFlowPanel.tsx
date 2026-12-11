@@ -8,7 +8,7 @@ import type { SessionRef } from "@vrooli/proto-types/common/v1/surface_pb";
 import { FlowSchema } from "@vrooli/proto-types/device-control/v1/shared/flow_pb";
 import type { FlowRecord, OwnerRunFlowRequest, OwnerRunSavedFlowRequest, SavedDesktopFlow } from "@vrooli/proto-types/device-control/v1/desktop/desktop_pb";
 import { desktopClient, operatorHeaders } from "../../api/desktop";
-import { Button } from "../../components/ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { useTranslation } from "../../i18n";
 import { strings } from "../../consts/strings";
 
@@ -77,24 +77,24 @@ export function DesktopFlowPanel(props: Props) {
    <label>{t(strings.desktopFlows.field)}<input className={inputClass} value={step.field} maxLength={4096} onChange={event => edit(index, { field: event.target.value })} /></label>
    <label>{t(step.kind === "desktop-text" ? strings.desktopFlows.text : strings.desktopFlows.expected)}<textarea className={inputClass} value={step.text} maxLength={4096} onChange={event => edit(index, { text: event.target.value })} /></label>
    {step.kind === "desktop-text" && <label>{t(strings.desktopFlows.position)}<input className={inputClass} type="number" min={0} max={2147483647} value={step.position} onChange={event => edit(index, { position: Number(event.target.value) })} /></label>}
-   <Button type="button" variant="outline" onClick={() => change(steps.filter((_, i) => i !== index))}>{t(strings.desktopFlows.remove)}</Button>
+   <Button size="lg" shape="square" type="button" variant="outline" onClick={() => change(steps.filter((_, i) => i !== index))}>{t(strings.desktopFlows.remove)}</Button>
   </fieldset>)}
   <div className="flex flex-wrap gap-2">
-   <Button type="button" disabled={props.busy || uncertain || steps.length >= 32} onClick={() => add("desktop-text")}>{t(strings.desktopFlows.addInsert)}</Button>
-   <Button type="button" disabled={props.busy || uncertain || steps.length >= 32} onClick={() => add("desktop-text-assert")}>{t(strings.desktopFlows.addAssert)}</Button>
-   <Button type="button" disabled={props.busy || uncertain || !runnable || !valid} onClick={() => void execute()}>{t(strings.desktopFlows.run)}</Button>
-   {uncertain && <Button type="button" disabled={props.busy || !admitted} onClick={() => void execute(pending)}>{t(strings.desktopFlows.check)}</Button>}
+   <Button variant="primary" size="lg" shape="square" type="button" disabled={props.busy || uncertain || steps.length >= 32} onClick={() => add("desktop-text")}>{t(strings.desktopFlows.addInsert)}</Button>
+   <Button variant="primary" size="lg" shape="square" type="button" disabled={props.busy || uncertain || steps.length >= 32} onClick={() => add("desktop-text-assert")}>{t(strings.desktopFlows.addAssert)}</Button>
+   <Button variant="primary" size="lg" shape="square" type="button" disabled={props.busy || uncertain || !runnable || !valid} onClick={() => void execute()}>{t(strings.desktopFlows.run)}</Button>
+   {uncertain && <Button variant="primary" size="lg" shape="square" type="button" disabled={props.busy || !admitted} onClick={() => void execute(pending)}>{t(strings.desktopFlows.check)}</Button>}
   </div>
   {pending && <p role="status">{t(result?.disposition === "passed" ? strings.desktopFlows.passed : strings.desktopFlows.uncertain, { count: result?.confirmed ?? 0 })}</p>}
   <label>{t(strings.desktopFlows.context)}<input className={inputClass} value={contextKey} maxLength={256} disabled={props.busy} onChange={event => { setContextKey(event.target.value); setSaved(undefined); }} /></label>
-  <Button type="button" disabled={props.busy || !admitted || !verified || !contextKey.trim()} onClick={() => void library(true)}>{t(strings.desktopFlows.save)}</Button>
+  <Button variant="primary" size="lg" shape="square" type="button" disabled={props.busy || !admitted || !verified || !contextKey.trim()} onClick={() => void library(true)}>{t(strings.desktopFlows.save)}</Button>
   <label>{t(strings.desktopFlows.savedId)}<input className={inputClass} value={savedId} disabled={props.busy} onChange={event => { setSavedId(event.target.value); setSaved(undefined); }} /></label>
   <label>{t(strings.desktopFlows.version)}<input className={inputClass} type="number" min={1} value={version} disabled={props.busy} onChange={event => { setVersion(Number(event.target.value)); setSaved(undefined); }} /></label>
-  <Button type="button" disabled={props.busy || !props.session || !savedId || !Number.isInteger(version) || version < 1 || !contextKey.trim()} onClick={() => void library(false)}>{t(strings.desktopFlows.load)}</Button>
+  <Button variant="primary" size="lg" shape="square" type="button" disabled={props.busy || !props.session || !savedId || !Number.isInteger(version) || version < 1 || !contextKey.trim()} onClick={() => void library(false)}>{t(strings.desktopFlows.load)}</Button>
   {saved && <>
    <p>{t(strings.desktopFlows.loaded, { id: saved.id, version: saved.version })}</p>
    <ol className="list-decimal pl-5">{saved.flow?.steps.map(step => <li key={step.id}>{step.kind === "desktop-text-assert" ? t(strings.desktopFlows.assert) : t(strings.desktopFlows.insert)}: {step.target}<p className="whitespace-pre-wrap">{t(strings.desktopFlows.window)}: {(typeof step.arguments?.window === "string" ? step.arguments.window : "")}<br />{t(step.kind === "desktop-text-assert" ? strings.desktopFlows.expected : strings.desktopFlows.text)}: {(typeof step.arguments?.text === "string" ? step.arguments.text : "")}</p></li>)}</ol>
-   <Button type="button" disabled={props.busy || uncertain || !runnable} onClick={() => props.session && void execute({ kind: "saved", request: { session: props.session, id: saved.id, version: saved.version, contextKey: saved.contextKey, runId: crypto.randomUUID(), applicationId: props.applicationId, applicationRevision: props.applicationRevision } })}>{t(strings.desktopFlows.replay)}</Button>
+   <Button variant="primary" size="lg" shape="square" type="button" disabled={props.busy || uncertain || !runnable} onClick={() => props.session && void execute({ kind: "saved", request: { session: props.session, id: saved.id, version: saved.version, contextKey: saved.contextKey, runId: crypto.randomUUID(), applicationId: props.applicationId, applicationRevision: props.applicationRevision } })}>{t(strings.desktopFlows.replay)}</Button>
   </>}
  </details>;
 }

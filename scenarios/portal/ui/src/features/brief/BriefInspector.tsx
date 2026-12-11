@@ -9,7 +9,7 @@ import {
   recordPortalBriefUse,
   type Brief,
 } from "../../api/brief";
-import { Button } from "../../components/ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { cn } from "../../lib/utils";
 
 function verdictLabel(brief: Brief): string {
@@ -82,7 +82,7 @@ export function BriefInspector({ chatId }: { chatId: string }) {
           <p className="text-sm text-app-muted-foreground">One Portal-owned verdict for this chat</p>
         </div>
         <div className="flex items-center gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={() => void refresh()}>Refresh</Button>
+          <Button shape="square" type="button" variant="outline" size="sm" onClick={() => void refresh()}>Refresh</Button>
           <select
             aria-label="Filter context briefs"
             className="h-9 rounded-control border border-app-border bg-app-background px-2 text-sm"
@@ -100,8 +100,8 @@ export function BriefInspector({ chatId }: { chatId: string }) {
             <option value="" disabled>Select brief</option>
             {briefs.map((brief) => <option key={brief.id} value={brief.id}>{verdictLabel(brief)} · {consumerLabel(brief.consumer)} · {brief.createdAt}</option>)}
           </select>
-          <Button type="button" variant="outline" size="sm" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-            <ChevronDown className={cn("h-4 w-4 transition-transform", open && "rotate-180")} aria-hidden />
+          <Button shape="square" type="button" variant="outline" size="sm" aria-expanded={open} onClick={() => setOpen((value) => !value)}
+            ><ChevronDown className={cn("h-4 w-4 transition-transform", open && "rotate-180")} aria-hidden />
             Details
           </Button>
         </div>
@@ -128,9 +128,9 @@ export function BriefInspector({ chatId }: { chatId: string }) {
               <div className="flex items-start justify-between gap-2">
                 <div><p className="font-medium">{item.title || item.path || item.providerId}</p><p className="flex items-center gap-2 text-xs text-app-muted-foreground"><span>{item.providerId} · {item.type || "item"}</span><TrustChip value={item.trustClass} /></p></div>
                 <div className="flex flex-wrap justify-end gap-2">
-                  {item.path ? <Button type="button" variant="outline" size="sm" onClick={() => void openItem(selected, index)} aria-label={`Open ${item.path}`}>Open item</Button> : null}
-                  {item.suggestedCommand ? <Button type="button" variant="outline" size="sm" onClick={() => void copyItem(selected, index, item.suggestedCommand)}><Copy className="mr-1 h-3.5 w-3.5" aria-hidden />Copy command</Button> : null}
-                  <Button type="button" variant="outline" size="sm" onClick={() => void rejectItem(selected, index)}>Reject</Button>
+                  {item.path ? <Button shape="square" type="button" variant="outline" size="sm" onClick={() => void openItem(selected, index)} aria-label={`Open ${item.path}`}>Open item</Button> : null}
+                  {item.suggestedCommand ? <Button shape="square" type="button" variant="outline" size="sm" onClick={() => void copyItem(selected, index, item.suggestedCommand)}><Copy className="mr-1 h-3.5 w-3.5" aria-hidden />Copy command</Button> : null}
+                  <Button shape="square" type="button" variant="outline" size="sm" onClick={() => void rejectItem(selected, index)}>Reject</Button>
                 </div>
               </div>
               {item.snippet ? <p className="mt-1 text-sm text-app-muted-foreground">{item.snippet}</p> : null}
@@ -168,7 +168,7 @@ export function BriefMessage({ briefId }: { briefId: string }) {
           {brief.items.map((item, index) => (
             <div key={`${brief.id}-${index}`} className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-app-border p-2">
               <span>{item.title || item.path || item.providerId} <TrustChip value={item.trustClass} /></span>
-              {item.path ? <Button type="button" variant="outline" size="sm" onClick={() => void recordPortalBriefUse(brief.id, index, BriefUseKind.OPENED)} aria-label={`Open ${item.path}`}>Open item</Button> : null}
+              {item.path ? <Button shape="square" type="button" variant="outline" size="sm" onClick={() => void recordPortalBriefUse(brief.id, index, BriefUseKind.OPENED)} aria-label={`Open ${item.path}`}>Open item</Button> : null}
             </div>
           ))}
         </div>

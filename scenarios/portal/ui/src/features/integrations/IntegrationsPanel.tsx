@@ -20,7 +20,7 @@ import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { getCurrentLocale, useTranslation } from "../../i18n";
 import { useIntegrationStatus } from "./useIntegrationStatus";
-import { Button } from "../../components/ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 
 const S = strings.integrations.settings;
 
@@ -234,7 +234,7 @@ export function IntegrationsPanel() {
               }
               hint={profileError ? <span className="text-app-danger">{profileError}</span> : profileSaved ? t(S.profileSaved) : undefined}
             >
-              <Button data-testid={selectors.integrations.deploymentProfileSave} type="button" onClick={saveProfile}>
+              <Button variant="primary" size="lg" shape="square" data-testid={selectors.integrations.deploymentProfileSave} type="button" onClick={saveProfile}>
                 {t(S.saveProfile)}
               </Button>
             </SettingsList.Row>

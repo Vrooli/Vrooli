@@ -2,7 +2,7 @@ import { Mic, MicOff } from "lucide-react";
 import { useCallback, useRef } from "react";
 import { useVoiceInput } from "@vrooli/react-component-library/useVoiceInput/3";
 
-import { Button } from "../../components/ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { portalVoice } from "./portalVoice";
@@ -62,7 +62,7 @@ export function VoiceComposerButton({ onTranscript, disabled = false }: VoiceCom
       : t(strings.chat.composer.voiceStart);
 
   return (
-    <Button
+    <Button size="lg" shape="square"
       type="button"
       variant="outline"
       aria-label={label}
@@ -72,8 +72,8 @@ export function VoiceComposerButton({ onTranscript, disabled = false }: VoiceCom
         if (active) voice.stopRecording();
         else void voice.startRecording();
       }}
-    >
-      {active ? <MicOff aria-hidden className="mr-2 h-4 w-4" /> : <Mic aria-hidden className="mr-2 h-4 w-4" />}
+
+      >{active ? <MicOff aria-hidden className="mr-2 h-4 w-4" /> : <Mic aria-hidden className="mr-2 h-4 w-4" />}
       {label}
     </Button>
   );

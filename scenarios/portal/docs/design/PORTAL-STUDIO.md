@@ -3,7 +3,7 @@
 **Status:** Selected 2026-11-21. The repaired Studio Home/Chat/Apps frontend has a served responsive matrix, keyboard path and reduced-motion receipt. Vite preview evidence covers frontend behavior only; API/lifecycle and full owner-control acceptance are tracked separately. See [the latest Studio shell evidence](../evidence/completion/2026-11-22-studio-shell-repair-4/README.md), [prior route/search receipt](../evidence/completion/2026-11-21-studio-shell-repair-2/README.md), and [owner checkpoint](owners/studio-shell.md).
 **Prototype:** [portal-redesign.html](../mockups/portal-redesign.html) (self-contained HTML; selected direction)
 **Alternate:** [portal-redesign-editorial.html](../mockups/portal-redesign-editorial.html) (retained, not selected)
-**Operator evidence:** `/home/matthalloran8/.vrooli/research/topics/experience-engineering/operator-experiments/portal-redesign-20261121/`
+**Operator evidence:** `~/.vrooli/research/topics/experience-engineering/operator-experiments/portal-redesign-20261121/`
 
 ![Studio home](../mockups/assets/studio/studio-home.png)
 
@@ -216,6 +216,6 @@ The prototype uses simulated app surfaces, sample data and same-origin iframes. 
 
 - Selected artifact: [portal-redesign.html](../mockups/portal-redesign.html)
 - Alternate: [portal-redesign-editorial.html](../mockups/portal-redesign-editorial.html)
-- Experiment: [Portal redesign operator experiment](/home/matthalloran8/.vrooli/research/topics/experience-engineering/operator-experiments/portal-redesign-20261121/README.md)
+- Experiment: Portal redesign operator experiment (`~/.vrooli/research/topics/experience-engineering/operator-experiments/portal-redesign-20261121/README.md`)
 - Full-size screenshots and QA scripts: `.../portal-redesign-20261121/data/`
 - Reference images supplied by the operator: `.../data/references/`

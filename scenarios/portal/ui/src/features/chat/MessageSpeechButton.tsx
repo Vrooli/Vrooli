@@ -1,7 +1,7 @@
 import { Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { Button } from "../../components/ui/button";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
 import { portalSpeech } from "./portalVoice";
@@ -71,8 +71,8 @@ export function MessageSpeechButton({ text }: Props) {
   const active = state === "checking" || state === "speaking";
   const label = state === "unavailable" ? t(strings.chat.message.speechUnavailable) : state === "failed" ? t(strings.chat.message.speechFailed) : active ? t(strings.chat.message.stopSpeaking) : t(strings.chat.message.speak);
   return (
-    <Button type="button" size="sm" variant="outline" aria-label={label} title={label} disabled={state === "unavailable"} onClick={() => active ? stop() : void speak()}>
-      {active ? <VolumeX aria-hidden className="h-4 w-4" /> : <Volume2 aria-hidden className="h-4 w-4" />}
+    <Button shape="square" type="button" size="sm" variant="outline" aria-label={label} title={label} disabled={state === "unavailable"} onClick={() => active ? stop() : void speak()}
+      >{active ? <VolumeX aria-hidden className="h-4 w-4" /> : <Volume2 aria-hidden className="h-4 w-4" />}
     </Button>
   );
 }

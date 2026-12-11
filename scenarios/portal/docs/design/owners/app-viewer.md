@@ -74,4 +74,3 @@ The screenshot URL is a 32-byte random bearer capability. Portal persists the UR
 # Historical target note — 2026-11-30
 
 Agent Buyer Range was retired on 2026-11-30. Its viewer captures below are retained as historical evidence; do not treat `/apps/agent-buyer-range` as a current app target.
-

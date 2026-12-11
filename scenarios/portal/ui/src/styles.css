@@ -1,5 +1,4 @@
 @import "./design-tokens.css";
-@import "./theme/tokens.css";
 
 @tailwind base;
 @tailwind components;
@@ -7,10 +6,10 @@
 
 :root {
   color-scheme: light;
-  --safe-area-inset-top: env(safe-area-inset-top);
-  --safe-area-inset-right: env(safe-area-inset-right);
-  --safe-area-inset-bottom: env(safe-area-inset-bottom);
-  --safe-area-inset-left: env(safe-area-inset-left);
+  --rcl-safe-top: env(safe-area-inset-top);
+  --rcl-safe-right: env(safe-area-inset-right);
+  --rcl-safe-bottom: env(safe-area-inset-bottom);
+  --rcl-safe-left: env(safe-area-inset-left);
 }
 
 body {
@@ -18,7 +17,7 @@ body {
   color: var(--color-foreground);
   font-family: var(--font-sans);
   margin: 0;
-  padding: var(--safe-area-inset-top) var(--safe-area-inset-right) var(--safe-area-inset-bottom) var(--safe-area-inset-left);
+  padding: var(--rcl-safe-top) var(--rcl-safe-right) var(--rcl-safe-bottom) var(--rcl-safe-left);
 }
 
 html, body, #root { min-height: 100%; }

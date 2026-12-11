@@ -11,7 +11,7 @@ export function AgentRunReviewButton({ chatId, messageId, runId }: Props) {
   const navigate = useNavigate();
   const { t } = useTranslation();
   if (!runId) return null;
-  return <Button 
+  return <Button
     type="button"
     variant="secondary"
     data-testid={selectors.chat.reviewAgentRunButton}

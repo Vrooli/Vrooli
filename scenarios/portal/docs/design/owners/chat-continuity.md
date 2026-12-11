@@ -1,7 +1,7 @@
 # Chat continuity owner checkpoint
 
-**Owner:** workstream C — chat, companion and equivalent routes  
-**Operator stance:** “the portal is meant to be a successor and replacement to agent-inbox and app-monitor”  
+**Owner:** workstream C — chat, companion and equivalent routes
+**Operator stance:** “the portal is meant to be a successor and replacement to agent-inbox and app-monitor”
 **Destination:** Complete Portal as the unified, production-ready chat and app surface, implement the selected Studio redesign, close its current P0 requirements with evidence, and establish a safe, explicit disposition for every user-facing capability and owner boundary inherited from Agent Inbox and App Monitor.
 
 ## Current outcome

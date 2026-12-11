@@ -35,8 +35,8 @@ import {
   type ChatGroup,
   type Message,
 } from "../../api/chat";
-import { Button } from "../../components/ui/button";
-import { Textarea } from "../../components/ui/textarea";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Textarea } from "@vrooli/react-component-library/Textarea/1.1.1";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
@@ -462,19 +462,19 @@ function ChatWorkspaceBody() {
             </h2>
             <p className="text-xs text-app-muted-foreground">{t(strings.chat.sidebar.description)}</p>
           </div>
-          <Button
+          <Button shape="square"
             type="button"
             size="sm"
             variant="outline"
             data-testid={selectors.chat.newGroupButton}
             aria-label={t(strings.chat.sidebar.newGroup)}
             onClick={() => void handleCreateGroup()}
-          >
-            <FolderPlus aria-hidden className="h-4 w-4" />
+
+            ><FolderPlus aria-hidden className="h-4 w-4" />
           </Button>
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <Button
+          <Button variant="primary" shape="square"
             type="button"
             size="sm"
             data-testid={selectors.chat.newChatButton}
@@ -483,14 +483,14 @@ function ChatWorkspaceBody() {
             <Plus aria-hidden className="mr-2 h-4 w-4" />
             {t(strings.chat.sidebar.newChat)}
           </Button>
-          <Button
+          <Button shape="square"
             type="button"
             size="sm"
             variant="outline"
             data-testid={selectors.chat.newAgentChatButton}
             onClick={() => void handleCreateChat(ChatMode.AGENT)}
-          >
-            <Bot aria-hidden className="mr-2 h-4 w-4" />
+
+            ><Bot aria-hidden className="mr-2 h-4 w-4" />
             {t(strings.chat.sidebar.newAgent)}
           </Button>
         </div>
@@ -630,7 +630,7 @@ function ChatWorkspaceBody() {
                       <div className="flex items-center gap-1">
                         {branch.total > 1 ? (
                           <>
-                            <Button
+                            <Button shape="square"
                               type="button"
                               size="sm"
                               variant="outline"
@@ -638,10 +638,10 @@ function ChatWorkspaceBody() {
                               aria-label={t(strings.chat.message.previousBranch)}
                               disabled={branch.index === 0}
                               onClick={() => setActiveLeafMessageId(branchSiblingId(message, messages, -1))}
-                            >
-                              <ChevronLeft aria-hidden className="h-4 w-4" />
+
+                              ><ChevronLeft aria-hidden className="h-4 w-4" />
                             </Button>
-                            <Button
+                            <Button shape="square"
                               type="button"
                               size="sm"
                               variant="outline"
@@ -649,33 +649,33 @@ function ChatWorkspaceBody() {
                               aria-label={t(strings.chat.message.nextBranch)}
                               disabled={branch.index >= branch.total - 1}
                               onClick={() => setActiveLeafMessageId(branchSiblingId(message, messages, 1))}
-                            >
-                              <ChevronRight aria-hidden className="h-4 w-4" />
+
+                              ><ChevronRight aria-hidden className="h-4 w-4" />
                             </Button>
                           </>
                         ) : null}
                         {message.role === MessageRole.USER ? (
-                          <Button
+                          <Button shape="square"
                             type="button"
                             size="sm"
                             variant="outline"
                             data-testid={selectors.chat.editButton}
                             aria-label={t(strings.chat.message.edit)}
                             onClick={() => void handleEdit(message)}
-                          >
-                            <Pencil aria-hidden className="h-4 w-4" />
+
+                            ><Pencil aria-hidden className="h-4 w-4" />
                           </Button>
                         ) : null}
                         {message.role !== MessageRole.USER ? (
-                          <Button
+                          <Button shape="square"
                             type="button"
                             size="sm"
                             variant="outline"
                             data-testid={selectors.chat.regenerateButton}
                             aria-label={t(strings.chat.message.regenerate)}
                             onClick={() => void handleRegenerate(message)}
-                          >
-                            <RefreshCcw aria-hidden className="h-4 w-4" />
+
+                            ><RefreshCcw aria-hidden className="h-4 w-4" />
                           </Button>
                         ) : null}
                         {message.role !== MessageRole.USER ? <MessageSpeechButton text={message.content} /> : null}
@@ -741,22 +741,22 @@ function ChatWorkspaceBody() {
                 />
               </label>
               {agentRecovering && <p role="status">{t(agentRecoveryFailed ? strings.companion.recoveryFailed : strings.companion.recovering)}</p>}
-              {agentRecoveryFailed && <Button type="button" variant="outline" onClick={() => void recoverAgents()}>{t(strings.companion.checkStatus)}</Button>}
+              {agentRecoveryFailed && <Button size="lg" shape="square" type="button" variant="outline" onClick={() => void recoverAgents()}>{t(strings.companion.checkStatus)}</Button>}
               {agentUncertain && <p role="status">{t(strings.companion.agentUncertain)}</p>}
               <div className="mt-auto flex gap-2">
                 {streaming || agentTask ? (
-                  <Button
+                  <Button size="lg" shape="square"
                     type="button"
                     variant="outline"
                     data-testid={selectors.chat.stopButton}
                     disabled={agentBusy}
                     onClick={() => void handleStop()}
-                  >
-                    <Square aria-hidden className="mr-2 h-4 w-4" />
+
+                    ><Square aria-hidden className="mr-2 h-4 w-4" />
                     {t(agentUncertain ? strings.companion.checkStatus : strings.chat.composer.stop)}
                   </Button>
                 ) : (
-                  <Button
+                  <Button variant="primary" size="lg" shape="square"
                     type="submit"
                     data-testid={selectors.chat.sendButton}
                     disabled={agentRecovering || !selectedChatId || draft.trim().length === 0}

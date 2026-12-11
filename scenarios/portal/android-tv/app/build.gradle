@@ -26,6 +26,7 @@ tasks.register('compilePortalPolicyVerification', JavaCompile) {
  source file('src/main/java/com/vrooli/portal/tv/CatalogueFocusPolicy.java')
  source file('src/main/java/com/vrooli/portal/tv/ApplicationActionPolicy.java'), rootProject.file('verification/ApplicationActionPolicyTest.java')
  source file('src/main/java/com/vrooli/portal/tv/WeatherPolicy.java'), rootProject.file('verification/WeatherPolicyTest.java')
+ source file('src/main/java/com/vrooli/portal/tv/LivingSceneModel.java'), rootProject.file('verification/LivingSceneModelTest.java')
  source file('src/main/java/com/vrooli/portal/tv/ProcessDiagnosticsPolicy.java'), rootProject.file('verification/ProcessDiagnosticsPolicyTest.java')
  source file('src/main/java/com/vrooli/portal/tv/RemoteVoiceKeyPolicy.java'), rootProject.file('verification/RemoteVoiceKeyTest.java')
  source file('src/main/java/com/vrooli/portal/tv/TvAppsMetadataPolicy.java'), rootProject.file('verification/TvAppsMetadataPolicyTest.java')
@@ -83,6 +84,12 @@ tasks.register('verifyWeatherPolicy', JavaExec) {
  mainClass = 'com.vrooli.portal.tv.WeatherPolicyTest'
 }
 tasks.named('preBuild').configure { dependsOn 'verifyWeatherPolicy' }
+tasks.register('verifyLivingSceneModel', JavaExec) {
+ dependsOn 'compilePortalPolicyVerification'
+ classpath = files(policyClasses)
+ mainClass = 'com.vrooli.portal.tv.LivingSceneModelTest'
+}
+tasks.named('preBuild').configure { dependsOn 'verifyLivingSceneModel' }
 tasks.register('verifyProcessDiagnosticsPolicy', JavaExec) {
  dependsOn 'compilePortalPolicyVerification'
  classpath = files(policyClasses)
