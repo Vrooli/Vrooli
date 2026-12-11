@@ -25,39 +25,22 @@
 import "@testing-library/jest-dom/vitest";
 import { afterEach, beforeEach, vi } from "vitest";
 import { createElement } from "react";
-import { configureTestProviders } from "@vrooli/api-base/testing";
+import { configureTestProviders, installConsoleGuard} from "@vrooli/api-base/testing";
 import { i18n } from "./i18n";
 import { ThemeProvider } from "./theme/ThemeProvider";
 
 configureTestProviders((children) => createElement(ThemeProvider, null, children));
 
-let consoleError: ReturnType<typeof vi.spyOn>;
-let consoleWarn: ReturnType<typeof vi.spyOn>;
+let finishConsoleGuard: () => void;
 
 beforeEach(async () => {
   window.localStorage.clear();
   await i18n.changeLanguage("cimode");
-  consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
-  consoleWarn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  finishConsoleGuard = installConsoleGuard();
 });
 
 afterEach(() => {
-  // jsdom's CSS parser cannot handle modern declarations from the released
-  // RCL Select stylesheet; keep the strict console check for every other error.
-  const errorCalls = consoleError.mock.calls.filter(
-    (args) => !args.some((arg) => String(arg).includes("Could not parse CSS stylesheet")),
-  );
-  const warnCalls = consoleWarn.mock.calls;
-  consoleError.mockRestore();
-  consoleWarn.mockRestore();
-
-  if (errorCalls.length > 0 || warnCalls.length > 0) {
-    const formatted = [
-      ...errorCalls.map((args) => `console.error: ${args.map(String).join(" ")}`),
-      ...warnCalls.map((args) => `console.warn: ${args.map(String).join(" ")}`),
-    ].join("\n");
-    throw new Error(`Unexpected console output during test:\n${formatted}`);
-  }
+  finishConsoleGuard();
 });
 
 // Process-wide spy by intent — axe-core probes canvas during every a11y

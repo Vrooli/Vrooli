@@ -3,12 +3,12 @@ import { describe, expect, it } from "vitest";
 
 import { renderWithProviders } from "../test-utils";
 import { strings } from "../consts/strings";
-import { StatusBadge } from "./StatusBadge";
+import { PlanStatusChip } from "./PlanStatusChip";
 
-describe("StatusBadge", () => {
+describe("PlanStatusChip", () => {
   it("renders the icon branch and custom classes", () => {
     const { getByTestId } = renderWithProviders(
-      <StatusBadge
+      <PlanStatusChip
         data-testid="badge"
         className="extra-class"
         descriptor={{ tone: "success", labelKey: strings.verdict.pass }}

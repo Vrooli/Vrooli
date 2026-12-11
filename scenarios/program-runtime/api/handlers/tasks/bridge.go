@@ -695,20 +695,33 @@ func (b *Bridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			current.Outcome = req.Outcome
 			current.State = "completed"
 			current.Delivery = "pending"
+			if req.Outcome == "unknown" {
+				// A caller that observed an effect followed by an unresolved failure
+				// cannot claim domain completion. Preserve the result for inspection,
+				// but block both finish delivery and a fresh attempt until an owner
+				// reconciles the effect.
+				current.State = "uncertain"
+				current.Delivery = "blocked"
+				current.LastError = "domain_effect_outcome_unknown"
+			}
 			current.FinishedAt = time.Now().UTC().Format(time.RFC3339Nano)
-			current.LastError = ""
-			attempt, _ := req.FinishInputs["attempt"].(map[string]any)
-			if attempt["recall_status"] == nil {
-				current.Delivery = "blocked"
-				current.LastError = "advice_decision_required"
+			if current.State == "completed" {
+				current.LastError = ""
 			}
-			if current.Provenance != "operator" && current.Provenance != "test" && current.Provenance != "agent" {
-				current.Delivery = "blocked"
-				current.LastError = "memory_provenance_unsupported"
-			}
-			if current.FinishDigest == "" {
-				current.Delivery = "blocked"
-				current.LastError = "memory_not_installed"
+			if current.State == "completed" {
+				attempt, _ := req.FinishInputs["attempt"].(map[string]any)
+				if attempt["recall_status"] == nil {
+					current.Delivery = "blocked"
+					current.LastError = "advice_decision_required"
+				}
+				if current.Provenance != "operator" && current.Provenance != "test" && current.Provenance != "agent" {
+					current.Delivery = "blocked"
+					current.LastError = "memory_provenance_unsupported"
+				}
+				if current.FinishDigest == "" {
+					current.Delivery = "blocked"
+					current.LastError = "memory_not_installed"
+				}
 			}
 			current.NextAttemptAt = current.FinishedAt
 		default:

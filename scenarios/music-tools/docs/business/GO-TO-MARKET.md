@@ -28,7 +28,7 @@ running the `music-generation` skill.
 
 **Positioning, internally:** the music layer that consuming scenarios compose
 instead of reimplementing, in the same relationship `image-tools` has to
-`backdrop-studio` and `asset-studio`.
+`graphics-studio` and `asset-studio`.
 
 **The claim that travels outward**, carried by products rather than by this
 scenario: *original music with no licence to resolve, generated on hardware you

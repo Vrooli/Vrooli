@@ -77,7 +77,9 @@ shared and no two heavyweight models co-reside.
   `caption_as_authored` and `caption_as_sent`.
 - Failure modes: composition runtime stopped (fail explicitly — never silently
   substitute a cloud provider); budget exhausted (evict, then proceed); GPU
-  contended (degrade to the `offload-dit` rung and record it, per
+  contended (admission is refused with its reason and the job fails or queues;
+  a job is admitted for its full VRAM request or not at all, and the applied
+  rung is recorded per
   [`../reference/resource-ace-step.md`](../reference/resource-ace-step.md)).
 
 ### Take reservation — `composition`

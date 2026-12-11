@@ -274,7 +274,40 @@ func (h *handlers) list(ctx cliapp.OperationContext) (*programsv1.ListProgramsRe
 }
 
 func (h *handlers) mine(ctx cliapp.OperationContext) (*programsv1.MineFailuresResponse, error) {
-	r, e := h.client.MineFailures(context.Background(), connect.NewRequest(&programsv1.MineFailuresRequest{IncludeOperator: ctx.BoolFlag("include-operator")}))
+	since, until := strings.TrimSpace(ctx.Flag("since")), strings.TrimSpace(ctx.Flag("until"))
+	days, limit := int64(0), int64(0)
+	if raw := strings.TrimSpace(ctx.Flag("window-days")); raw != "" {
+		parsed, err := strconv.ParseInt(raw, 10, 32)
+		if err != nil || parsed < 1 || parsed > 90 {
+			return nil, fmt.Errorf("window-days must be an integer from 1 to 90")
+		}
+		days = parsed
+	}
+	if since != "" || until != "" {
+		if since == "" || until == "" || days != 0 {
+			return nil, fmt.Errorf("supply both --since and --until, or --window-days, not both")
+		}
+		if _, err := time.Parse(time.RFC3339Nano, since); err != nil {
+			return nil, fmt.Errorf("since must be RFC3339")
+		}
+		if _, err := time.Parse(time.RFC3339Nano, until); err != nil {
+			return nil, fmt.Errorf("until must be RFC3339")
+		}
+	}
+	if raw := strings.TrimSpace(ctx.Flag("top-limit")); raw != "" {
+		parsed, err := strconv.ParseInt(raw, 10, 32)
+		if err != nil || parsed < 1 || parsed > 5 {
+			return nil, fmt.Errorf("top-limit must be an integer from 1 to 5")
+		}
+		limit = parsed
+	}
+	if limit > 0 && since == "" && days == 0 {
+		return nil, fmt.Errorf("--top-limit requires --since/--until or --window-days")
+	}
+	r, e := h.client.MineFailures(context.Background(), connect.NewRequest(&programsv1.MineFailuresRequest{
+		IncludeOperator: ctx.BoolFlag("include-operator"), Since: since, Until: until,
+		WindowDays: int32(days), TopLimit: int32(limit),
+	}))
 	if e != nil {
 		return nil, cliapp.WrapAPIError("mine failures", e, nil)
 	}
@@ -345,19 +378,36 @@ func (*handlers) listReport(_ cliapp.OperationContext, r *programsv1.ListProgram
 
 func (*handlers) failureReport(_ cliapp.OperationContext, r *programsv1.MineFailuresResponse) cliapp.ListReport {
 	shapes := r.GetShapes()
-	results := make([]string, 0, len(shapes))
+	results := make([]string, 0, len(r.GetTopClasses())+len(shapes))
+	if r.GetWindowStart() != "" || r.GetWindowEnd() != "" {
+		for _, class := range r.GetTopClasses() {
+			if class == nil {
+				continue
+			}
+			results = append(results, fmt.Sprintf("class %s — count=%d first_seen=%s last_seen=%s cause=%s receipt=%s recovery=%s", class.GetShape(), class.GetCount(), class.GetFirstSeen(), class.GetLastSeen(), class.GetDominantFailureCause().String(), class.GetEffectReceiptStatus(), class.GetRetryRecoveryStatus()))
+		}
+	}
 	for _, s := range shapes {
 		if s == nil {
 			continue
 		}
-		results = append(results, fmt.Sprintf("%s — count=%d last_seen=%s sample=%s", s.GetShape(), s.GetCount(), s.GetLastSeen(), s.GetSampleProgramId()))
+		results = append(results, fmt.Sprintf("group %s caller=%s provenance=%s count=%d first_seen=%s last_seen=%s sample=%s receipt=%s recovery=%s", s.GetShape(), s.GetCallerRef(), s.GetProvenance().String(), s.GetCount(), s.GetFirstSeen(), s.GetLastSeen(), s.GetSampleProgramId(), s.GetEffectReceiptStatus(), s.GetRetryRecoveryStatus()))
+	}
+	summary := []string{fmt.Sprintf("%d recurring failure group(s), %d distinct failure class(es).", len(shapes), r.GetTotalFailureClasses())}
+	if r.GetWindowStart() == "" && r.GetWindowEnd() == "" {
+		summary[0] = fmt.Sprintf("%d recurring failure shape(s).", r.GetCount())
+	}
+	if r.GetWindowStart() != "" || r.GetWindowEnd() != "" {
+		summary = append(summary, fmt.Sprintf("Window: [%s, %s).", r.GetWindowStart(), r.GetWindowEnd()))
+		summary = append(summary, fmt.Sprintf("Eligible runs=%d terminal denominator=%d failed=%d unsettled=%d ambiguous identity=%d.", r.GetWindowRunCount(), r.GetRunDenominator(), r.GetFailedRunCount(), r.GetUnsettledRunCount(), r.GetAmbiguousIdentityRunCount()))
+		summary = append(summary, fmt.Sprintf("Excluded test runs=%d (failures=%d), other provenance runs=%d; class truncated=%t, detail groups truncated=%t.", r.GetTestRunsExcluded(), r.GetTestFailuresExcluded(), r.GetOtherProvenanceRunsExcluded(), r.GetClassTruncated(), r.GetTruncated()))
 	}
 	return cliapp.ListReport{
-		Summary:        []string{fmt.Sprintf("%d recurring failure shape(s).", len(shapes))},
-		ResultsHeading: "Failure shapes",
+		Summary:        summary,
+		ResultsHeading: "Failure classes and detailed groups",
 		Results:        results,
 		ListShaped:     true,
-		ResultCount:    len(shapes),
+		ResultCount:    len(results),
 	}
 }
 

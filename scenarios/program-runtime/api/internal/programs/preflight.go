@@ -204,6 +204,41 @@ func DeclaredNames(source, analyzerPath string) []string {
 	return names
 }
 
+// DeclaredBindingNames returns the exact Python call paths exposed by a
+// selected binding set. It shares the kernel's canonical underscore spelling
+// and deliberately excludes namespace roots; callers that need roots add them
+// from the same binding projection.
+func DeclaredBindingNames(bindings []BindingSpec) []string {
+	names := make([]string, 0, len(bindings))
+	seen := make(map[string]struct{}, len(bindings))
+	for _, binding := range bindings {
+		namespace := strings.ReplaceAll(strings.TrimSpace(binding.Namespace), "-", "_")
+		if namespace == "" {
+			namespace = strings.ReplaceAll(strings.TrimSpace(binding.Scenario), "-", "_")
+		}
+		if namespace == "" {
+			continue
+		}
+		parts := []string{namespace}
+		if group := strings.ReplaceAll(strings.TrimSpace(binding.Group), "-", "_"); group != "" {
+			parts = append(parts, group)
+		}
+		if command := strings.ReplaceAll(strings.TrimSpace(binding.Command), "-", "_"); command != "" {
+			parts = append(parts, command)
+		}
+		if len(parts) == 1 {
+			continue
+		}
+		name := strings.Join(parts, ".")
+		if _, ok := seen[name]; ok {
+			continue
+		}
+		seen[name] = struct{}{}
+		names = append(names, name)
+	}
+	return names
+}
+
 func runAnalyzer(source, analyzerPath string) (*analysis, error) {
 	if strings.TrimSpace(analyzerPath) == "" {
 		return nil, fmt.Errorf("analyzer path is not configured")

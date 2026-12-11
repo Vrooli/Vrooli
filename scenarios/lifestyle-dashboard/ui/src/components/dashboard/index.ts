@@ -7,7 +7,6 @@
  * codebase "scream" its purpose.
  */
 
-export { StatusBadge } from "./StatusBadge";
 export { DomainCard } from "./DomainCard";
 export { EventRow } from "./EventRow";
 export { TimelineChart } from "./TimelineChart";

@@ -3,7 +3,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Activity, Database, FolderTree, GitGraph, ListChecks, Menu, Search, X } from "lucide-react";
 import { selectors } from "../../consts/selectors";
 import { routeToHash, type Route } from "../controllers/routeController";
-import { useIsMobile } from "../hooks/useViewportSize";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 
 const NAV_ITEMS: Array<{ route: Route; label: string; icon: ReactNode; testId: string }> = [
   {
@@ -87,7 +87,7 @@ function TabLink({ route, activeRoute, label, icon, testId }: TabLinkProps) {
 }
 
 export function AppHeader({ route, pageTitle, statusPulse, statusLabel }: AppHeaderProps) {
-  const isMobile = useIsMobile();
+  const isMobile = useMediaQuery("(max-width: 639px)");
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   useEffect(() => {

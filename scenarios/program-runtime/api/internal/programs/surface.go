@@ -12,7 +12,7 @@ var runtimeVerbNames = []string{
 // a typo such as `program.clasify` is refused before the kernel runs it.
 // TestProgramHelperMembersMatchKernel keeps the two lists identical.
 var ProgramHelperMembers = []string{
-	"VERSION", "inputs", "child_envelope", "deadline_refusal", "fail_exception", "envelope", "attach", "current", "fail", "guarded",
+	"VERSION", "inputs", "child_envelope", "deadline_refusal", "fail_exception", "envelope", "current", "fail", "guarded",
 	"classify", "select_field", "coerce_int", "coerce_float", "run", "report", "write_artifact",
 	"BindingError", "ScenarioUnreachable",
 	"Refused", "InvalidInput", "AmbiguousResponse", "DeadlineExceeded",

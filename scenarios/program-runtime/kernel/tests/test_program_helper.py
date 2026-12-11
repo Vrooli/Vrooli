@@ -249,8 +249,8 @@ CHILD_OUTPUTS = {
 
 def test_child_envelope_preserves_valid_status_and_domain_payload_without_mutating_parent():
     helper = ProgramHelper("2", PARENT_OUTPUTS)
-    parent = {"program": "demo.parent", "version": "1", "status": "ok", "phase": "report", "signals": {}, "errors": [], "evidence": []}
-    helper.attach(parent)
+    parent = helper.envelope("demo.parent", "1", phase="report", inputs={})
+    parent["status"] = "ok"
     child = {"program": "demo.child", "version": "1", "status": "partial", "phase": "report",
              "signals": {"local_candidates": ["owned-1"], "sibling_count": 2},
              "errors": [{"class": "child_error", "detail": "one leg failed", "where": "collect"}],

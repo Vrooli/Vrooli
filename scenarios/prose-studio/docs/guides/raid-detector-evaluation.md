@@ -47,8 +47,8 @@ source ID or adversarial source ID appearing in both partitions is rejected.
 
 ## Run
 
-After host memory admission and a disk reservation at the required 120 GiB
-free-space floor, stage the pinned inputs in a public benchmark directory. Use
+After host memory admission and a disk reservation held to the host disk
+floor, stage the pinned inputs in a public benchmark directory. Use
 a pre-created scratch directory on the same admitted storage:
 
 ```sh

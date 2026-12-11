@@ -70,7 +70,8 @@ Program Runtime marks in-flight programs interrupted after its own restart and d
   `delegated-run`/`watch-set` territory, not a read program.
 - **A complete delivery-team progress decision** — the observation program above is a
   bounded read, not a substitute for examining owner evidence, judging outcomes, or
-  making the supervisor's decision. Follow the `large-effort-supervision` skill.
+  making the manager's decision. Research commissions follow `research-coordination`;
+  finite delivery is retired (`docs/agent-system/RULES.md`).
 
 ## Efficiency accounting
 

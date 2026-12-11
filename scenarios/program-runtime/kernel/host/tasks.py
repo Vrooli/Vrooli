@@ -37,7 +37,10 @@ def library_result_metadata(spec):
     if not spec.get("digest"):
         schema = {"state": "unknown", "reason": "artifact_digest_unavailable"}
     elif declaration.get("output_schema"):
-        schema = {"state": "unavailable", "reason": "nested_schema_validation_unavailable"}
+        if isinstance(declaration.get("_runtime_output_schema"), dict):
+            schema = {"state": "checkable"}
+        else:
+            schema = {"state": "unavailable", "reason": "nested_schema_validation_unavailable"}
     else:
         schema = {"state": "not_declared"}
     return {"program": declaration.get("name", identity), "version": declaration.get("version", ""),
@@ -290,8 +293,17 @@ class Tasks:
 
     def run(self, *, operation, inputs, task_id="", attempt_id="", resume_token="", expected_digest=""):
         spec = self._spec(operation, expected_digest)
-        if not spec.get("declaration", {}).get("learning_task"):
+        declaration = spec.get("declaration") or {}
+        if not declaration.get("learning_task"):
             raise ValueError("operation has no learning_task registration")
+        schema_state = library_result_metadata(spec)["output_schema_validation"]["state"]
+        if declaration.get("output_schema") and schema_state in ("unknown", "unavailable"):
+            identity = str(declaration.get("name") or operation)
+            raise BindingError(
+                f"declared output schema is unavailable for {identity}",
+                binding_id=identity,
+                klass="invalid_response",
+            )
         if ACTIVE_TASK.get():
             if task_id or attempt_id or resume_token:
                 raise ValueError("nested task cannot override inherited identity")

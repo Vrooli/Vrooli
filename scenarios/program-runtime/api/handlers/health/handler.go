@@ -41,6 +41,7 @@ func NewHandler(d Deps) http.HandlerFunc {
 	}
 	base := apihealth.New(d.Service).
 		Version(d.Version).
+		ArtifactBuildIdentity(sourceIdentity).
 		Metric("source_identity", func(time.Time) any { return sourceIdentity }).
 		Check(apihealth.Func("database", func(ctx context.Context) error {
 			return d.Pinger.PingContext(ctx)

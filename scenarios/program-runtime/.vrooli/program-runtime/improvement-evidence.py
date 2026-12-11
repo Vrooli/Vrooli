@@ -6,8 +6,8 @@ independent validation; neither a candidate nor an agent report grants credit.
 import json
 inputs = program.inputs()
 
-envelope = {"program":"program-runtime.improvement-evidence", "version":"1", "status":"failed", "phase":"validate", "inputs":{}, "signals":{"children":[], "reserved":False, "mutation_authorized":False}, "errors":[], "evidence":[]}
-program.attach(envelope)
+envelope = program.envelope("program-runtime.improvement-evidence", "1", inputs={})
+envelope["signals"] = {"children":[], "reserved":False, "mutation_authorized":False}
 
 
 def step_validate():

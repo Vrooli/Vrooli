@@ -693,6 +693,47 @@ def test_browser_setpoint_read_preserves_friction_child_error_detail_and_where()
     assert result["errors"] == [{"class": "invalid_response", "detail": "child status is missing or outside its declared enum", "where": "collect:external-friction"}]
 
 
+def test_advisory_lockfile_refresh_uses_shared_envelope_without_apply():
+    contract_path = Path(__file__).resolve().parents[3] / "scenario-dependency-analyzer/.vrooli/program-runtime/advisory-lockfile-refresh.json"
+    source_path = contract_path.with_suffix(".py")
+    contract = json.loads(contract_path.read_text())
+    preview_inputs = {"scenarios": "notification-hub", "advisories": "GHSA-337j-9hxr-rhxg"}
+
+    class PreviewOwner:
+        def __init__(self):
+            self.calls = []
+
+        def update(self, **kwargs):
+            self.calls.append(kwargs)
+            assert kwargs["apply"] is False
+            return Handle([], metadata={
+                "verdict": "current", "blocked": False, "updated": False,
+                "sourceUpdated": False, "message": "", "notes": [],
+            })
+
+    owner = PreviewOwner()
+    namespace = {
+        "inputs": preview_inputs,
+        "scenario_dependency_analyzer": SimpleNamespace(deps=owner),
+    }
+    helper = ProgramHelper(contract["helpers"]["program"], contract["outputs"])
+    helper._bind(namespace)
+    namespace["program"] = helper
+    output = io.StringIO()
+    with contextlib.redirect_stdout(output):
+        exec(compile(source_path.read_text(), str(source_path), "exec"), namespace)
+
+    result = json.loads(output.getvalue())
+    assert result["program"] == contract["name"]
+    assert result["inputs"] == {
+        "scenarios": "notification-hub", "advisories": "GHSA-337j-9hxr-rhxg",
+        "parents": "", "surface": "ui", "apply": False, "lock_only": True,
+    }
+    assert result["status"] == "ok"
+    assert result["signals"]["counts"] == {"already_fixed": 1}
+    assert len(owner.calls) == 1
+
+
 @pytest.mark.parametrize("scenario", ["browser-automation-studio", "knowledge-observatory"])
 def test_memory_learning_read_preserves_child_status_and_reliability(scenario):
     child = {"program": "vrooli-memory.compare-outcomes", "version": "1", "status": "partial", "phase": "report", "signals": {"rows": [], "reliability": {"reliable": False, "reason": "fixture"}}, "errors": [], "evidence": ["memory:fixture"]}

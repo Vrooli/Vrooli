@@ -214,7 +214,7 @@ class ZenNotes {
                     <div class="action-checkbox" onclick="this.classList.toggle('checked')"></div>
                     <div>
                         ${item.task}
-                        ${item.assignee ? `<span style="color: var(--text-secondary); font-size: 0.85rem;"> - ${item.assignee}</span>` : ''}
+                        ${item.assignee ? `<span style="color: var(--color-muted-foreground); font-size: 0.85rem;"> - ${item.assignee}</span>` : ''}
                         ${item.deadline ? `<span style="color: var(--zen-gold); font-size: 0.85rem;"> (${item.deadline})</span>` : ''}
                     </div>
                 </div>
@@ -244,7 +244,7 @@ class ZenNotes {
                 <div style="padding: 0.5rem 0; border-bottom: 1px solid var(--zen-stone); cursor: pointer;" 
                      onclick="zenNotes.loadNote('${note.id}')">
                     <div style="font-weight: 500;">${note.title}</div>
-                    <div style="font-size: 0.85rem; color: var(--text-secondary);">
+                    <div style="font-size: 0.85rem; color: var(--color-muted-foreground);">
                         Score: ${(note.score * 100).toFixed(0)}%
                     </div>
                 </div>
@@ -448,7 +448,7 @@ class ZenNotes {
         const list = document.getElementById('notesList');
         
         if (!notes || notes.length === 0) {
-            list.innerHTML = '<p style="color: var(--text-secondary);">No notes found. Start writing!</p>';
+            list.innerHTML = '<p style="color: var(--color-muted-foreground);">No notes found. Start writing!</p>';
             return;
         }
         
@@ -456,10 +456,10 @@ class ZenNotes {
             <div class="note-item" style="padding: 1rem; margin-bottom: 0.5rem; background: var(--zen-mist); border-radius: 8px; cursor: pointer;"
                  onclick="zenNotes.loadNote('${note.id}')">
                 <h4 style="margin-bottom: 0.25rem;">${note.title || 'Untitled'}</h4>
-                <p style="font-size: 0.9rem; color: var(--text-secondary);">
+                <p style="font-size: 0.9rem; color: var(--color-muted-foreground);">
                     ${note.content ? note.content.substring(0, 100) + '...' : 'Empty note'}
                 </p>
-                <span style="font-size: 0.8rem; color: var(--text-secondary);">
+                <span style="font-size: 0.8rem; color: var(--color-muted-foreground);">
                     ${new Date(note.updated_at).toLocaleDateString()}
                 </span>
             </div>

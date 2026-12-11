@@ -379,6 +379,8 @@ func TestDeclaredRunCarriesPinnedHelperContractToRealKernel(t *testing.T) {
 	require.NoError(t, index.Load(root))
 	child, ok := index.Get("web-console", "native-thread-state")
 	require.True(t, ok)
+	parent, ok := index.Get("program-runtime", "research-supervision-read")
+	require.True(t, ok)
 	engine := filepath.Join(root, "scenarios", "program-runtime", "kernel", "host", "engine.py")
 	runner := programs.NewSubprocessRunner(engine)
 	defer runner.Close()
@@ -399,11 +401,16 @@ print(json.dumps({"program":"web-console.native-thread-state","version":"1","sta
 	inputs, err := structpb.NewStruct(map[string]any{"session_id": "session", "threads": []any{"thread"}})
 	require.NoError(t, err)
 	result, err := h.RunDeclaredProgram(t.Context(), connect.NewRequest(&programsv1.RunDeclaredProgramRequest{
-		Name: "program-runtime.research-supervision-read", Inputs: inputs, Provenance: programspb.Provenance_PROVENANCE_TEST,
+		Name: parent.ID, ExpectedDigest: parent.Digest, Inputs: inputs, Provenance: programspb.Provenance_PROVENANCE_TEST,
 	}))
 	require.NoError(t, err)
 	require.Equal(t, programspb.ProgramStatus_PROGRAM_STATUS_SUCCEEDED, result.Msg.GetProgram().GetStatus(), result.Msg.GetProgram().GetFailureDetail())
+	require.Equal(t, parent.Digest, result.Msg.GetProgram().GetProgramDigest(), "declared parent is executed from its exact pinned artifact")
 	var envelope struct {
+		Evidence []struct {
+			Program  string            `json:"program"`
+			Artifact map[string]string `json:"artifact"`
+		} `json:"evidence"`
 		Signals struct {
 			Sources map[string]struct {
 				Status string `json:"status"`
@@ -412,6 +419,9 @@ print(json.dumps({"program":"web-console.native-thread-state","version":"1","sta
 	}
 	require.NoError(t, json.Unmarshal([]byte(result.Msg.GetProgram().GetStdout()), &envelope))
 	require.Equal(t, "ok", envelope.Signals.Sources["native_state"].Status)
+	require.Len(t, envelope.Evidence, 1)
+	require.Equal(t, "native_state", envelope.Evidence[0].Program)
+	require.Equal(t, child.Digest, envelope.Evidence[0].Artifact["digest"], "composed child evidence names the exact pinned library artifact")
 }
 
 func TestListLibraryWithoutQueryIncludesDeclaredContractRows(t *testing.T) {

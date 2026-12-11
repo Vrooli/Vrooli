@@ -3,16 +3,11 @@
      should prefer the canonical --color/--dur names below, but released
      assets may be adopted into older Vrooli shells. Keeping this bridge in
      the kit prevents a component from silently degrading to browser chrome. */
-  --app-background: var(--color-background);
-  --app-shell: var(--color-shell);
   --app-surface: var(--color-surface);
   --app-surface-muted: var(--color-surface-muted);
-  --app-surface-raised: var(--color-surface-raised);
   --app-foreground: var(--color-foreground);
   --app-muted-foreground: var(--color-muted-foreground);
-  --control-border: 1px solid var(--color-border);
   --motion-fast: var(--dur-quick);
-  --motion-normal: var(--dur-moderate);
   --color-background: #f8fafc;
   --color-shell: #020617;
   --color-surface: #ffffff;
@@ -105,11 +100,6 @@
   --layer-raised: 150;
   --panel-padding: var(--space-md);
   --panel-radius: var(--radius-panel);
-  --radius-lg: 0.75rem;
-  --radius-md: 0.5rem;
-  --radius-none: 0;
-  --radius-sm: 0.25rem;
-  --radius-xl: 1.25rem;
   --text-body: 400 var(--text-body-size) / var(--text-body-line) var(--font-sans);
   --text-caption: 600 var(--text-caption-size) / var(--text-caption-line) var(--font-sans);
   --text-code: 500 0.8125rem/1.25rem var(--font-mono);
@@ -137,7 +127,6 @@
   --control-size-xl: 48px;
   --control-size-xs: 32px;
   --dur-enter: var(--dur-quick);
-  --elev-: initial;
   --elev-subtle: 0 1px 2px rgba(9, 18, 22, 0.04);
   --glow-primary: rgba(51,214,255,.5);
   --icon-size-lg: 24px;
@@ -151,7 +140,6 @@
   --provenance-measured: var(--color-success);
   --provenance-sample: #b7a6ff;
   --radius-overlay: 1rem;
-  --space-: initial;
   --space-4xl: 6rem;
   --space-4xs: 2px;
   --text-body-sm: 400 var(--text-body-sm-size) / var(--text-body-sm-line) var(--font-sans);

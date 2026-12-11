@@ -12,14 +12,10 @@
   --zen-shadow: rgba(44, 62, 59, 0.1);
   
   /* Semantic colors */
-  --bg-primary: var(--zen-sand);
-  --bg-secondary: var(--zen-mist);
-  --text-primary: var(--zen-ink);
-  --text-secondary: #5a6b68;
-  --accent: var(--zen-water);
-  --accent-hover: #6b918f;
-  --success: var(--zen-bamboo);
-  --warning: var(--zen-gold);
+  --color-background: var(--zen-sand);
+  --color-surface: var(--zen-mist);
+  --color-foreground: var(--zen-ink);
+  --color-muted-foreground: #5a6b68;
   
   /* Spacing */
   --space-xs: 0.25rem;
@@ -30,7 +26,7 @@
   --space-2xl: 3rem;
   
   /* Typography */
-  --font-main: 'Noto Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-sans: 'Noto Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-accent: 'Noto Serif', Georgia, serif;
   --font-mono: 'Fira Code', 'Courier New', monospace;
 }
@@ -55,9 +51,9 @@
 }
 
 body {
-  font-family: var(--font-main);
-  background: var(--bg-primary);
-  color: var(--text-primary);
+  font-family: var(--font-sans);
+  background: var(--color-background);
+  color: var(--color-foreground);
   line-height: 1.6;
   overflow: hidden;
   position: relative;
@@ -131,7 +127,7 @@ body {
   transform: translateY(-50%);
   background: transparent;
   border: 1px solid var(--zen-stone);
-  color: var(--text-secondary);
+  color: var(--color-muted-foreground);
   width: 32px;
   height: 32px;
   border-radius: 50%;
@@ -175,7 +171,7 @@ body {
 .zen-logo-text {
   font-family: var(--font-accent);
   font-size: 1.5rem;
-  color: var(--text-primary);
+  color: var(--color-foreground);
   font-weight: 300;
 }
 
@@ -193,7 +189,7 @@ body {
   border-radius: 20px;
   font-size: 0.9rem;
   transition: all 0.3s ease;
-  font-family: var(--font-main);
+  font-family: var(--font-sans);
 }
 
 .zen-search-input:focus {
@@ -214,7 +210,7 @@ body {
   background: transparent;
   border: none;
   border-radius: 12px;
-  color: var(--text-primary);
+  color: var(--color-foreground);
   cursor: pointer;
   transition: all 0.3s ease;
   display: flex;
@@ -307,7 +303,7 @@ body {
   font-family: var(--font-accent);
   font-size: 2rem;
   font-weight: 300;
-  color: var(--text-primary);
+  color: var(--color-foreground);
   border: none;
   background: transparent;
   outline: none;
@@ -315,7 +311,7 @@ body {
 }
 
 .note-title-zen::placeholder {
-  color: var(--text-secondary);
+  color: var(--color-muted-foreground);
   opacity: 0.5;
 }
 
@@ -336,7 +332,7 @@ body {
   cursor: pointer;
   transition: all 0.2s ease;
   font-size: 0.9rem;
-  color: var(--text-primary);
+  color: var(--color-foreground);
 }
 
 .zen-tool:hover {
@@ -364,10 +360,10 @@ body {
   width: 100%;
   max-width: 800px;
   margin: 0 auto;
-  font-family: var(--font-main);
+  font-family: var(--font-sans);
   font-size: 1.1rem;
   line-height: 1.8;
-  color: var(--text-primary);
+  color: var(--color-foreground);
   border: none;
   outline: none;
   resize: none;
@@ -376,7 +372,7 @@ body {
 }
 
 .editor-content-zen::placeholder {
-  color: var(--text-secondary);
+  color: var(--color-muted-foreground);
   opacity: 0.4;
   font-style: italic;
 }
@@ -456,14 +452,14 @@ body {
 
 .insight-title {
   font-size: 0.85rem;
-  color: var(--text-secondary);
+  color: var(--color-muted-foreground);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   margin-bottom: var(--space-sm);
 }
 
 .insight-content {
-  color: var(--text-primary);
+  color: var(--color-foreground);
   font-size: 0.95rem;
   line-height: 1.5;
 }
@@ -473,7 +469,7 @@ body {
   display: inline-block;
   padding: var(--space-xs) var(--space-sm);
   background: var(--zen-stone);
-  color: var(--text-primary);
+  color: var(--color-foreground);
   border-radius: 20px;
   font-size: 0.85rem;
   margin: var(--space-xs);

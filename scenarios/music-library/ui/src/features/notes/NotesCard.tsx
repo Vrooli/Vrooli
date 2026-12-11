@@ -5,7 +5,7 @@ import { CreateNoteRequestSchema } from "@vrooli/proto-types/music-library/v1/no
 import type { Note } from "../../api/notes";
 
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1.3.1";
+import { Card, CardContent, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
 import { DataTable, type DataTableColumn } from "@vrooli/react-component-library/DataTable/1";
 import { EmptyState } from "@vrooli/react-component-library/EmptyState/1";
 import { selectors } from "../../consts/selectors";

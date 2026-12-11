@@ -721,6 +721,8 @@ class Namespace:
         note_kinds = (spec.get("declaration", {}).get("learning", {}) or {}).get("note_kinds", {})
         bindings = spec.get("declaration", {}).get("bindings", [])
         declaration = spec.get("declaration", {})
+        if declaration.get("output_schema") and not isinstance(declaration.get("_runtime_output_schema"), dict):
+            raise exception_for("invalid_response", f"declared output schema is unavailable for {identity}", binding_id=identity)
         declared_helper = str((declaration.get("helpers") or {}).get("program", "")).strip() or HELPER_VERSION
         if declared_helper not in SUPPORTED_HELPER_VERSIONS:
             supported = ", ".join(sorted(SUPPORTED_HELPER_VERSIONS))

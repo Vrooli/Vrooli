@@ -1194,6 +1194,22 @@
               "name": "include-operator",
               "bool": true,
               "description": "Include operator submissions."
+            },
+            {
+              "name": "since",
+              "description": "Inclusive RFC3339 start of the half-open failure cohort window; requires --until."
+            },
+            {
+              "name": "until",
+              "description": "Exclusive RFC3339 end of the half-open failure cohort window; requires --since."
+            },
+            {
+              "name": "window-days",
+              "description": "Look back this many service-clock days (1..90); mutually exclusive with --since/--until."
+            },
+            {
+              "name": "top-limit",
+              "description": "Bound both distinct classes and detailed groups (1..5); windowed requests only."
             }
           ],
           "binding": {

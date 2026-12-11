@@ -389,7 +389,7 @@ def step_browser():
     browser_source_violation = False
     try:
         if inputs.get("browser_mode", "typed-actions") == "vision-navigation":
-            started_handle = browser.vision_navigation.start(
+            started_handle = browser_automation_studio.vision_navigation.start(
                 session=inputs["browser_session_id"], prompt=inputs["browser_prompt"],
                 max_steps=inputs.get("browser_max_steps", 10), model=inputs.get("browser_model", "local_first"), navigator="playwright",
                 observation_mode=inputs.get("browser_observation_mode", "available"),
@@ -447,7 +447,7 @@ def step_browser():
             if source_violation:
                 envelope["errors"].append({"class": "source_policy_violation", "where": "browser", "detail": "BAS reported an inference source different from the requested source"})
         else:
-            handle = browser.run_task(
+            handle = browser_automation_studio.task.run_task(
                 session_id=inputs["browser_session_id"],
                 instructions=inputs["browser_instructions"],
             )

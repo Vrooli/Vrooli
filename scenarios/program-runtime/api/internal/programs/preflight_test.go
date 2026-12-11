@@ -129,6 +129,18 @@ func TestDeclaredNamesReturnsPersistentModuleBindings(t *testing.T) {
 	}
 }
 
+func TestDeclaredBindingNamesUseCanonicalQualifiedPaths(t *testing.T) {
+	got := DeclaredBindingNames([]BindingSpec{
+		{Namespace: "browser", Scenario: "browser-automation-studio", Command: "run-task"},
+		{Namespace: "browser", Scenario: "browser-automation-studio", Group: "vision-navigation", Command: "start"},
+		{Namespace: "browser", Scenario: "browser-automation-studio", Group: "vision-navigation", Command: "start"},
+	})
+	want := []string{"browser.run_task", "browser.vision_navigation.start"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("DeclaredBindingNames() = %v, want %v", got, want)
+	}
+}
+
 // TestResolveSourceAcceptsWithheldBuiltins guards the second half of the same
 // defect: builtins the kernel does supply must never be reported as unresolved.
 func TestResolveSourceAcceptsWithheldBuiltins(t *testing.T) {

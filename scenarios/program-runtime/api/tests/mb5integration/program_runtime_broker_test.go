@@ -29,6 +29,7 @@ import (
 	basfixture "github.com/vrooli/browser-automation-studio/testsupport/agentaccess"
 	"github.com/vrooli/cli-core/cliutil"
 	repocontract "github.com/vrooli/repo-contract-go"
+	actionsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/actions"
 	agentaccessv1 "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/agentaccess"
 	agentaccessconnect "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/agentaccess/agentaccessv1connect"
 	basapi "github.com/vrooli/vrooli/packages/proto/gen/go/browser-automation-studio/v1/api"
@@ -79,6 +80,7 @@ func TestProgramRuntimeMCPAndCLIShareOneBrokerSessionAndTrace(t *testing.T) {
 	var amCalls atomic.Int32
 	var effects atomic.Int32
 	var starts atomic.Int32
+	var navigations atomic.Int32
 	var closes atomic.Int32
 	var currentURL atomic.Value
 	currentURL.Store("https://example.test/start")
@@ -139,6 +141,22 @@ func TestProgramRuntimeMCPAndCLIShareOneBrokerSessionAndTrace(t *testing.T) {
 		case strings.HasSuffix(r.URL.Path, "/record/screenshot"):
 			_ = json.NewEncoder(w).Encode(driver.CaptureScreenshotResponse{MediaType: "image/png", Width: 1, Height: 1, CapturedAt: "2026-11-19T00:00:00Z"})
 		case strings.HasSuffix(r.URL.Path, "/run"):
+			body, _ := io.ReadAll(r.Body)
+			var request struct {
+				Instruction struct {
+					Action struct {
+						Type     actionsv1.ActionType `json:"type"`
+						Navigate struct {
+							URL string `json:"url"`
+						} `json:"navigate"`
+					} `json:"action"`
+				} `json:"instruction"`
+			}
+			if err := json.Unmarshal(body, &request); err == nil &&
+				request.Instruction.Action.Type == actionsv1.ActionType_ACTION_TYPE_NAVIGATE &&
+				request.Instruction.Action.Navigate.URL == "https://example.test/next" {
+				navigations.Add(1)
+			}
 			effects.Add(1)
 			_ = json.NewEncoder(w).Encode(contracts.StepOutcome{Success: true, StepType: "click"})
 		case strings.HasSuffix(r.URL.Path, "/close"):
@@ -277,14 +295,26 @@ func TestProgramRuntimeMCPAndCLIShareOneBrokerSessionAndTrace(t *testing.T) {
 	if strings.Contains(fmt.Sprint(openResult), identityToken) || strings.Contains(fmt.Sprint(openResult), grantReceipt) {
 		t.Fatalf("Program Runtime result exposed credentials: %v", openResult)
 	}
+	navigationsBeforeProgramAction := navigations.Load()
 
 	observeResult := programCall(t, prServer.Client(), prServer.URL, prSessionID, "browser-automation-studio/session/observe", map[string]any{"session_id": browserID})
 	if observeResult["sessionId"] != browserID {
 		t.Fatalf("Program Runtime observe result=%v", observeResult)
 	}
-	programCall(t, prServer.Client(), prServer.URL, prSessionID, "browser-automation-studio/session/act", map[string]any{"session_id": browserID, "action": map[string]any{"type": "ACTION_TYPE_CLICK", "click": map[string]any{"selector": "#pr-button"}}})
+	programCall(t, prServer.Client(), prServer.URL, prSessionID, "browser-automation-studio/session/act", map[string]any{
+		"session_id": browserID,
+		"action":     map[string]any{"type": "ACTION_TYPE_NAVIGATE", "navigate": map[string]any{"url": "https://example.test/next"}},
+	})
 	if effects.Load() != 1 {
 		t.Fatalf("typed Program Runtime action effects=%d", effects.Load())
+	}
+	if navigations.Load() != navigationsBeforeProgramAction+1 {
+		t.Fatalf("typed Program Runtime navigation dispatches=%d, want prior %d plus 1", navigations.Load(), navigationsBeforeProgramAction)
+	}
+	allowedNavigationCount := navigations.Load()
+	navigationTrace := programCall(t, prServer.Client(), prServer.URL, prSessionID, "browser-automation-studio/session/read-trace", map[string]any{"session_id": browserID})
+	if err := assertProgramNavigationTrace(navigationTrace, browserID, "https://example.test"); err != nil {
+		t.Fatal(err)
 	}
 
 	// Run MCP through the real CLI stdio dispatcher and the production BAS REST
@@ -395,6 +425,16 @@ func TestProgramRuntimeMCPAndCLIShareOneBrokerSessionAndTrace(t *testing.T) {
 
 	// Scope loss and a full grant revocation are checked before any further
 	// driver effect. The profile-narrowing case still permits only owner cleanup.
+	currentURL.Store("https://example.test/start")
+	if _, err := programCallError(t, prServer.Client(), prServer.URL, prSessionID, "browser-automation-studio/session/act", map[string]any{
+		"session_id": browserID,
+		"action":     map[string]any{"type": "ACTION_TYPE_NAVIGATE", "navigate": map[string]any{"url": "https://blocked.test/private"}},
+	}); err == nil {
+		t.Fatal("Program Runtime navigation succeeded outside the exact granted origin")
+	}
+	if effects.Load() != 3 || navigations.Load() != allowedNavigationCount {
+		t.Fatalf("out-of-scope navigation reached the driver: effects=%d navigations=%d", effects.Load(), navigations.Load())
+	}
 	currentURL.Store("https://blocked.test/redirect")
 	if _, err := programCallError(t, prServer.Client(), prServer.URL, prSessionID, "browser-automation-studio/session/act", map[string]any{"session_id": browserID, "action": map[string]any{"type": "ACTION_TYPE_CLICK"}}); err == nil {
 		t.Fatal("Program Runtime action succeeded after out-of-scope redirect")
@@ -453,6 +493,31 @@ func TestProgramRuntimeMCPAndCLIShareOneBrokerSessionAndTrace(t *testing.T) {
 	if closes.Load() != 1 {
 		t.Fatalf("repeat CLI close redispatched driver close: %d", closes.Load())
 	}
+}
+
+func assertProgramNavigationTrace(trace map[string]any, sessionID, targetOrigin string) error {
+	if trace["sessionId"] != sessionID {
+		return fmt.Errorf("Program Runtime navigation trace session=%v want %q", trace["sessionId"], sessionID)
+	}
+	events, ok := trace["events"].([]any)
+	if !ok {
+		return fmt.Errorf("Program Runtime navigation trace has no events: %v", trace)
+	}
+	for _, raw := range events {
+		event, ok := raw.(map[string]any)
+		if !ok || event["kind"] != "action" {
+			continue
+		}
+		instruction, _ := event["instruction"].(map[string]any)
+		navigate, _ := instruction["navigate"].(map[string]any)
+		redactedTarget, _ := navigate["url"].(string)
+		if event["permissionClass"] == "act" && event["effectClass"] == "navigation" &&
+			event["targetOrigin"] == targetOrigin && instruction["type"] == "ACTION_TYPE_NAVIGATE" &&
+			strings.HasPrefix(redactedTarget, "{{@params/navigation_") && event["actionSucceeded"] == true {
+			return nil
+		}
+	}
+	return fmt.Errorf("Program Runtime trace omitted navigation target/effect linked to session %q: %v", sessionID, trace)
 }
 
 func programCall(t *testing.T, client *http.Client, base, sessionID, bindingID string, args map[string]any) map[string]any {
@@ -575,6 +640,7 @@ func invokeBrowserMCP(t *testing.T, binary, basAPI, token, grant string, calls [
 func isolatedCLIEnv(basAPI, token, grant string) []string {
 	blocked := map[string]struct{}{
 		"BAS_BROWSER_API_URL": {}, "VROOLI_AGENT_IDENTITY_TOKEN": {}, "VROOLI_BROWSER_GRANT_RECEIPT": {},
+		"VROOLI_LOCAL_REFRESH": {},
 	}
 	env := make([]string, 0, len(os.Environ())+3)
 	for _, item := range os.Environ() {
@@ -583,7 +649,12 @@ func isolatedCLIEnv(basAPI, token, grant string) []string {
 			env = append(env, item)
 		}
 	}
-	env = append(env, "BAS_BROWSER_API_URL="+basAPI, "VROOLI_AGENT_IDENTITY_TOKEN="+token, "VROOLI_BROWSER_GRANT_RECEIPT="+grant)
+	// The test already builds this exact source CLI into its temp directory.
+	// Disable repository freshness self-refresh only for the subprocess so a
+	// concurrent shared-checkout edit cannot prevent the authorization path
+	// under test from running.
+	env = append(env, "BAS_BROWSER_API_URL="+basAPI, "VROOLI_AGENT_IDENTITY_TOKEN="+token,
+		"VROOLI_BROWSER_GRANT_RECEIPT="+grant, "VROOLI_LOCAL_REFRESH=off")
 	return env
 }
 

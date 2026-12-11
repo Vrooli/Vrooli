@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { ClipboardList, FlaskConical, GaugeCircle, ListChecks } from "lucide-react";
 
 import { listEntries } from "../api/log";
-import { StatusBadge } from "../components/StatusBadge";
+import { PlanStatusChip } from "../components/PlanStatusChip";
 import { Card, SectionPanel } from "../components/Surfaces";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
@@ -96,7 +96,7 @@ export function DashboardPage() {
                       <span className="min-w-0 truncate font-medium text-app-foreground">
                         {plan.title}
                       </span>
-                      <StatusBadge descriptor={planStatusDescriptor(plan.status)} />
+                      <PlanStatusChip descriptor={planStatusDescriptor(plan.status)} />
                     </Link>
                   </li>
                 ))}

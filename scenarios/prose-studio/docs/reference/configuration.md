@@ -27,6 +27,7 @@ scenario starts a separate listener process.
 | `API_TOKEN` | unset | Shared bearer token for CLI ↔ API auth (only enforce in production deployments). |
 | `UI_BASE_URL` | (resolved by `@vrooli/api-base`) | External UI URL when the scenario is iframe-embedded. |
 | `PROSE_STUDIO_JOB_SOURCES` | built-in public search links | JSON array of `{ "id", "name", "url_template" }` objects for job search links. Each URL template must contain `{query}`; that value is URL-encoded. Missing or invalid configuration falls back to LinkedIn, Indeed, and Google Jobs links. |
+| `PROSE_STUDIO_ATS_BOARDS` | unset | Up to 12 employer job boards. Set a JSON array of objects with `provider` (`ashby`, `greenhouse`, or `lever`), `board` (the employer token), and `company` (display name). Reads public feeds, uses no API credential, and filters the search on this host. With no process override, managed launches read the scenario config directory’s `ats-boards.json`. |
 
 The browser UI does not read `API_PORT` directly. It resolves API calls through
 the UI origin, and `ui/server.js` proxies `/api/*` plus the scenario's Connect

@@ -8,9 +8,9 @@ import {
   type StalenessReport,
 } from "../../api/validation";
 import { PlanSelect } from "../../components/PlanSelect";
-import { StatusBadge } from "../../components/StatusBadge";
+import { PlanStatusChip } from "../../components/PlanStatusChip";
 import { SectionPanel } from "../../components/Surfaces";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { type StringKey } from "../../consts/stringKey";
@@ -145,7 +145,7 @@ export function ValidationBoard() {
                       <span className="text-xs text-app-muted-foreground">
                         {t(RESOLUTION_LABELS[ref.resolution])}
                       </span>
-                      <StatusBadge descriptor={stalenessDescriptor(ref.staleness)} />
+                      <PlanStatusChip descriptor={stalenessDescriptor(ref.staleness)} />
                     </li>
                   ))}
                 </ul>
@@ -185,7 +185,7 @@ export function ValidationBoard() {
                 <span className="text-app-muted-foreground">
                   {t(strings.pages.validation.overallStaleness)}
                 </span>
-                <StatusBadge descriptor={stalenessDescriptor(staleness.overall)} />
+                <PlanStatusChip descriptor={stalenessDescriptor(staleness.overall)} />
               </div>
             </div>
           ) : (

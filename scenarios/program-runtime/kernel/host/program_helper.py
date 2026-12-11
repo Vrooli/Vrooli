@@ -48,7 +48,6 @@ PUBLIC_MEMBERS = (
     "child_envelope",
     "deadline_refusal", "fail_exception",
     "envelope",
-    "attach",
     "current",
     "fail",
     "guarded",
@@ -516,13 +515,6 @@ class ProgramHelper:
         self._reported = False
         return self._envelope
 
-    def attach(self, envelope: dict[str, Any]) -> dict[str, Any]:
-        """Adopt an envelope the program built itself."""
-        if not isinstance(envelope, dict):
-            raise TypeError("program.attach expects the envelope dict")
-        self._envelope = envelope
-        return envelope
-
     def current(self) -> dict[str, Any]:
         if self._envelope is not None:
             return self._envelope
@@ -531,7 +523,7 @@ class ProgramHelper:
         if isinstance(candidate, dict):
             self._envelope = candidate
             return candidate
-        raise RuntimeError("no envelope: call program.envelope(name, version) or program.attach(envelope) before program.fail, program.run or program.report")
+        raise RuntimeError("no envelope: call program.envelope(name, version) before program.fail, program.run or program.report")
 
     def write_artifact(self, *, scenario: str, run_id: str, artifact_id: str, path: str, overwrite: bool = False) -> dict[str, Any]:
         """Stream one pinned Test Genie artifact into the admitted workspace."""

@@ -38,31 +38,9 @@ func (p *RemoteOKProvider) Search(ctx context.Context, query string) ([]Opening,
 		q.Set("tags", tags)
 		u.RawQuery = q.Encode()
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "Prose-Studio-Job-Readiness/1.0")
-	resp, err := p.doer.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-		return nil, fmt.Errorf("Remote OK returned HTTP %d", resp.StatusCode)
-	}
-	const maxFeedBytes = 8 << 20
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxFeedBytes+1))
-	if err != nil {
-		return nil, fmt.Errorf("read Remote OK feed: %w", err)
-	}
-	if len(body) > maxFeedBytes {
-		return nil, fmt.Errorf("Remote OK feed exceeds %d bytes", maxFeedBytes)
-	}
 	var feed []remoteOKJob
-	if err := json.Unmarshal(body, &feed); err != nil {
-		return nil, fmt.Errorf("decode Remote OK feed: %w", err)
+	if err := readJobFeed(ctx, p.doer, p.Name(), u.String(), &feed); err != nil {
+		return nil, err
 	}
 	openings := make([]Opening, 0, len(feed))
 	for _, job := range feed {
@@ -81,6 +59,35 @@ func (p *RemoteOKProvider) Search(ctx context.Context, query string) ([]Opening,
 		})
 	}
 	return openings, nil
+}
+
+func readJobFeed(ctx context.Context, doer httpc.Doer, name, endpoint string, feed any) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("User-Agent", "Prose-Studio-Job-Readiness/1.0")
+	resp, err := doer.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+		return fmt.Errorf("%s returned HTTP %d", name, resp.StatusCode)
+	}
+	const maxFeedBytes = 8 << 20
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxFeedBytes+1))
+	if err != nil {
+		return fmt.Errorf("read %s feed: %w", name, err)
+	}
+	if len(body) > maxFeedBytes {
+		return fmt.Errorf("%s feed exceeds %d bytes", name, maxFeedBytes)
+	}
+	if err := json.Unmarshal(body, feed); err != nil {
+		return fmt.Errorf("decode %s feed: %w", name, err)
+	}
+	return nil
 }
 
 type remoteOKJob struct {

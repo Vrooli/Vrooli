@@ -98,6 +98,22 @@ func main() {
 		}
 	}
 
+	discoveryClient := &http.Client{Timeout: 5 * time.Second}
+	jobProviders := []jobs.DiscoveryProvider{jobs.NewRemoteOKProvider(discoveryClient)}
+	atsConfig := strings.TrimSpace(os.Getenv("PROSE_STUDIO_ATS_BOARDS"))
+	if atsConfig == "" {
+		data, readErr := os.ReadFile(filepath.Join(primaryFileRoots.ConfigDir, "ats-boards.json"))
+		if readErr != nil && !os.IsNotExist(readErr) {
+			log.Printf("employer job feed configuration could not be read: %v", readErr)
+		}
+		atsConfig = string(data)
+	}
+	ats, err := jobs.ATSProviders(atsConfig, discoveryClient)
+	if err != nil {
+		log.Printf("employer job feeds are disabled: %v", err)
+	}
+	jobProviders = append(jobProviders, ats...)
+
 	srv := server.New(
 		server.Deps{Clock: schedule.System(), Logger: log.Default()},
 		healthH.Module(db, "prose-studio-api", "1.0.0"),
@@ -105,7 +121,7 @@ func main() {
 		jobsH.Module(jobs.New(
 			db.Primary(),
 			jobs.ConfiguredSourcesFromEnv(),
-			jobs.NewRemoteOKProvider(&http.Client{Timeout: 5 * time.Second}),
+			jobProviders...,
 		)),
 	)
 

@@ -9,7 +9,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parents[1]))
 from host import engine
 from host.engine import Handle, SessionKernel
-from tasks import library_result_metadata
+from tasks import Tasks, library_result_metadata
 
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -106,3 +106,48 @@ program.report()"""
     assert "declared output schema is unavailable for program-runtime.portfolio-audit" in envelope["errors"][0]["detail"]
     assert calls == [], f"child binding invocations preceded the schema refusal: {calls}; source executions={child_execs}"
     assert child_execs == []
+
+
+def test_real_task_schema_missing_refuses_before_task_or_child_effect(monkeypatch):
+    binding_calls = []
+    install_read_only_binding_replies(monkeypatch, binding_calls)
+    task_actions = []
+
+    def record_task_action(self, action, **kwargs):
+        task_actions.append(action)
+        raise AssertionError(f"task action {action} ran before schema refusal")
+
+    monkeypatch.setattr(Tasks, "_bridge", record_task_action)
+    child_execs = []
+    original_exec = builtins.exec
+
+    def tracked_exec(code, *args, **kwargs):
+        if getattr(code, "co_filename", "").startswith("<library:portfolio-audit>"):
+            child_execs.append(code.co_filename)
+        return original_exec(code, *args, **kwargs)
+
+    monkeypatch.setattr(engine, "exec", tracked_exec, raising=False)
+    spec = portfolio_audit_spec(include_runtime_schema=False)
+    spec["declaration"]["learning_task"] = {"scope": "fixture", "operation": "portfolio-audit"}
+    kernel = kernel_for(spec)
+    parent = """envelope = program.envelope('fixture.parent', '1', phase='collect')
+try:
+    tasks.run(operation='program-runtime.portfolio-audit', inputs={'min_rung':'S3','window_days':0})
+except program.BindingError as exc:
+    status, klass = program.classify(exc)
+    envelope['status'] = status
+    envelope['errors'].append({'class': klass, 'detail': str(exc), 'where': 'portfolio-audit'})
+else:
+    envelope['status'] = 'failed'
+envelope['phase'] = 'report'
+program.report()"""
+
+    result = kernel.execute(parent)
+
+    assert result["ok"], result.get("error", result)
+    envelope = json.loads(result["stdout"])
+    assert envelope["errors"][0]["class"] == "invalid_response"
+    assert "declared output schema is unavailable for program-runtime.portfolio-audit" in envelope["errors"][0]["detail"]
+    assert task_actions == [], f"task effects preceded schema refusal: {task_actions}"
+    assert binding_calls == [], f"child binding effects preceded schema refusal: {binding_calls}"
+    assert child_execs == [], f"child execution preceded schema refusal: {child_execs}"

@@ -434,6 +434,26 @@ def _fixture_inputs(contract: dict, source_id: str, scratch: Path) -> dict:
         values["task"] = "inspect current workspace"
     if source_id == "device-control.do-task":
         values.update(device="fixture-device", context_key="fixture-context", actor="fixture-actor")
+    if source_id == "math-research.active-claim-watch":
+        values.update(claim_id="fixture-claim", public_queries=["bounded synthetic public query"])
+    if source_id == "research-desk.claim-search-evidence":
+        values["claim_id"] = "claim-" + "a" * 64
+    if source_id == "program-runtime.cross-surface-task":
+        # Exercise the real child-envelope branch while keeping the fixture local:
+        # the browser binding below returns a generated, assertion-complete result.
+        values.update(
+            browser_session_id="fixture-browser-session",
+            browser_instructions=[{
+                "instruction_index": 0,
+                "node_id": "fixture-assertion",
+                "action": {"type": "ACTION_TYPE_ASSERT"},
+            }],
+            device_id="fixture-device",
+            actor="fixture-actor",
+            device_goal="fixture goal with independent assertion",
+            expect_selected="fixture-control",
+            device_dry_run=True,
+        )
     if source_id == "program-runtime.research-supervision-read":
         values.update(threads=["fixture-thread"], session_id="fixture-session")
     if source_id == "program-runtime.local-work-snapshot":
@@ -453,6 +473,14 @@ def _nested_binding_tree(contract: dict) -> dict:
     def inert(*_args, **_kwargs):
         return RuntimeHandle([], "fault-matrix-binding", metadata={}, raw={})
 
+    def successful_browser_fixture(*_args, **_kwargs):
+        return RuntimeHandle(
+            [{"success": True, "instruction_index": 0}],
+            "fault-matrix-browser",
+            metadata={},
+            raw={"completed": True, "results": [{"success": True, "instruction_index": 0}]},
+        )
+
     for binding in contract.get("bindings", []):
         if binding.get("via") == "lib":
             continue
@@ -465,7 +493,7 @@ def _nested_binding_tree(contract: dict) -> dict:
         current = tree
         for segment in segments[:-1]:
             current = current.setdefault(segment, {})
-        current[segments[-1]] = inert
+        current[segments[-1]] = successful_browser_fixture if binding_id == "browser-automation-studio/task/run-task" else inert
     return tree
 
 

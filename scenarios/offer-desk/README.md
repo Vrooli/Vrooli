@@ -148,3 +148,5 @@ lockfiles yourself before committing. Scripts use `pnpm` directly (no
 
 Open `scenarios/browser-automation-studio/` to see the same template
 shape taken to completion.
+
+For PP9's current commerce-row cross-owner assessment and unresolved record mapping, see the [PP9 schedule ownership map](../../../.vrooli/research/topics/personal-planner-maturity/work/PP9/SCHEDULE-INTEGRATION/OWNER-MAP.md). The map does not classify a schedule row as Offer Desk work or authorize a source read.

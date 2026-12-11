@@ -5,7 +5,7 @@ import { cn } from "../../lib/utils";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 
 /**
  * Shared loading / error / empty state primitives.

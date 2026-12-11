@@ -328,3 +328,14 @@ The canonical construction guide and registry skill describe the new behavior.
 Focused regressions and public CLI generation/baseline smokes passed. The problem
 ledger records exact receipts and failed broader gates; no whole-scenario or
 arbitrary self-healing reliability claim is made.
+
+On 2026-12-10, the health handler was corrected to publish the immutable
+embedded source identity in the standard `artifact_build_identity` response
+field as well as the existing metric. `go test ./handlers/health` passes with
+an assertion on the JSON field. A lifecycle restart after that change did not
+reach API readiness within the configured 15-second window (connection refused);
+the scenario startup grace is now 60 seconds to accommodate slow initialization,
+but this adjustment remains unverified because a later restart was blocked before
+dispatch by changing shared compiler context during local CLI refresh. Program
+Runtime availability still needs a successful lifecycle restart and health
+readback.

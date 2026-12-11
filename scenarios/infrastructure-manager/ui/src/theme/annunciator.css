@@ -72,7 +72,7 @@
  * colour from the one the page declares.
  */
 .top-chrome {
-  padding-top: max(var(--safe-area-inset-top, 0px), 1.5rem);
+  padding-top: max(var(--rcl-safe-top, 0px), 1.5rem);
 }
 
 /*
@@ -89,7 +89,7 @@
  * property twice and resolved to whichever utility the layer emitted last.
  */
 .bottom-nav-safe {
-  padding-bottom: max(var(--safe-area-inset-bottom, 0px), 1.5rem);
+  padding-bottom: max(var(--rcl-safe-bottom, 0px), 1.5rem);
 }
 
 /* ---------------------------------------------------------------- plate -- */

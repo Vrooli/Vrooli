@@ -17,7 +17,7 @@ func TestProgramBindingAddressMatchesPublishedBrowserNamespaces(t *testing.T) {
 		},
 		{
 			id: "browser-automation-studio/vision-navigation/start", group: "vision-navigation", command: "start",
-			want: ProgramAddress{Namespace: "browser", Group: "vision-navigation", Command: "start"},
+			want: ProgramAddress{Namespace: "browser_automation_studio", Group: "vision-navigation", Command: "start"},
 		},
 		{
 			id: "browser-automation-studio/vision-navigation/status", group: "vision-navigation", command: "status",
@@ -25,7 +25,7 @@ func TestProgramBindingAddressMatchesPublishedBrowserNamespaces(t *testing.T) {
 		},
 		{
 			id: "browser-automation-studio/workflows/get", group: "workflows", command: "get",
-			want: ProgramAddress{Namespace: "browser", Group: "workflows", Command: "get"},
+			want: ProgramAddress{Namespace: "browser_automation_studio", Group: "workflows", Command: "get"},
 		},
 	}
 	for _, test := range tests {
@@ -46,9 +46,9 @@ func TestProgramBindingNamesShareTheCallableProjection(t *testing.T) {
 		want               []string
 	}{
 		{"browser-automation-studio/task/run-task", "task", "run-task", []string{"browser", "browser.run_task"}},
-		{"browser-automation-studio/vision-navigation/start", "vision-navigation", "start", []string{"browser", "browser.vision_navigation.start"}},
+		{"browser-automation-studio/vision-navigation/start", "vision-navigation", "start", []string{"browser_automation_studio", "browser_automation_studio.vision_navigation.start"}},
 		{"browser-automation-studio/vision-navigation/status", "vision-navigation", "status", []string{"browser_automation_studio", "browser_automation_studio.vision_navigation.status"}},
-		{"browser-automation-studio/workflows/get", "workflows", "get", []string{"browser", "browser.workflows.get"}},
+		{"browser-automation-studio/workflows/get", "workflows", "get", []string{"browser_automation_studio", "browser_automation_studio.workflows.get"}},
 	}
 	for _, test := range tests {
 		t.Run(test.id, func(t *testing.T) {

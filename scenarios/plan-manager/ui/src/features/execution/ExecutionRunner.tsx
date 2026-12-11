@@ -11,13 +11,13 @@ import {
 } from "../../api/execution";
 import { addBug, addDecision, addFinding, addNote, addRecord, listEntries, syncEntry } from "../../api/log";
 import { PlanSelect } from "../../components/PlanSelect";
-import { StatusBadge } from "../../components/StatusBadge";
+import { PlanStatusChip } from "../../components/PlanStatusChip";
 import { Card, MetaRow, SectionPanel } from "../../components/Surfaces";
 import { GuidedStepPanel } from "../../components/GuidedStepPanel";
 import { InvestigationIncidentHistory } from "../investigation/InvestigationIncidentHistory";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
-import { Textarea } from "@vrooli/react-component-library/Textarea/1.1.1";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import { Textarea } from "@vrooli/react-component-library/Textarea/1";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { type StringKey } from "../../consts/stringKey";
@@ -694,7 +694,7 @@ export function ExecutionRunner() {
             <div className="flex items-center justify-between gap-2">
               <h4 className="text-sm font-semibold">{t(strings.pages.execution.currentPhaseHeading)}</h4>
               {context?.currentPhase ? (
-                <StatusBadge descriptor={phaseStatusDescriptor(context.currentPhase.status)} />
+                <PlanStatusChip descriptor={phaseStatusDescriptor(context.currentPhase.status)} />
               ) : null}
             </div>
             {context?.currentPhase ? (
@@ -787,11 +787,11 @@ export function ExecutionRunner() {
           <Card className="bg-app-surface-muted">
             <dl className="flex flex-col gap-2">
               <MetaRow term={t(strings.pages.execution.stalenessHeading)}>
-                {context ? <StatusBadge descriptor={stalenessDescriptor(context.staleness)} /> : "—"}
+                {context ? <PlanStatusChip descriptor={stalenessDescriptor(context.staleness)} /> : "—"}
               </MetaRow>
               <MetaRow term={t(strings.pages.execution.lastValidationHeading)}>
                 {context?.lastValidation ? (
-                  <StatusBadge descriptor={verdictDescriptor(context.lastValidation.verdict)} />
+                  <PlanStatusChip descriptor={verdictDescriptor(context.lastValidation.verdict)} />
                 ) : (
                   t(strings.common.none)
                 )}
@@ -1221,7 +1221,7 @@ export function ExecutionRunner() {
               {t(COMPLETENESS_LABELS[state.handoff.completeness])}
             </MetaRow>
             <MetaRow term={t(strings.pages.execution.handoffStaleness)}>
-              <StatusBadge descriptor={stalenessDescriptor(state.handoff.staleness)} />
+              <PlanStatusChip descriptor={stalenessDescriptor(state.handoff.staleness)} />
             </MetaRow>
             {state.handoff.resumePhaseId ? (
               <MetaRow term={t(strings.pages.execution.handoffResume)}>

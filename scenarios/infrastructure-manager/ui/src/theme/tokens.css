@@ -73,14 +73,10 @@
   --scrollbar-thumb-hover: var(--color-border-lit);
 
   /* Compatibility aliases consumed by standalone catalog components. */
-  --app-background: var(--color-background);
-  --app-shell: var(--color-shell);
   --app-surface: var(--color-surface);
   --app-surface-muted: var(--color-surface-muted);
-  --app-surface-raised: var(--color-surface-raised);
   --app-foreground: var(--color-foreground);
   --app-muted-foreground: var(--color-muted-foreground);
-  --control-border: 1px solid var(--color-border);
 
   /* ---- type roles ------------------------------------------------------
      No web font is loaded: Vrooli scenarios run locally and must render
@@ -119,24 +115,11 @@
   --instrument-ghost: #a99bd6;
   --instrument-saturated: #e3a13c;
   --instrument-shelved: #93a3a3;
-  --instrument-unit-mismatch: #e07f4a;
-  --instrument-unavailable: #93a3a3;
   --instrument-untrusted: #c0a3e0;
-  --instrument-in-band: #f2a93b;
   --instrument-out-of-band: #e3543c;
-  --instrument-pending-sustain: #4fc7d9;
   --instrument-needs-baseline: #4fc7d9;
-  --instrument-not-evaluated: #93a3a3;
 
   /* ---- surface aliases used by shared components ----------------------- */
-  --surface-app: var(--color-background);
-  --surface-elevated: var(--color-surface);
-  --surface-muted: var(--color-surface-muted);
-  --text-primary: var(--color-foreground);
-  --text-muted: var(--color-muted-foreground);
-  --border-subtle: var(--color-border);
-  --accent: var(--color-primary);
-  --accent-foreground: var(--color-primary-foreground);
 }
 
 /*

@@ -9,9 +9,9 @@ import {
 } from "@vrooli/proto-types/plan-manager/v1/families/families_pb";
 
 import { createFamily, getFamily, getFrontier, listFamilies, proposeGraph, reviewGraph } from "../../api/families";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
-import { Textarea } from "@vrooli/react-component-library/Textarea/1.1.1";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Input } from "@vrooli/react-component-library/Input/1";
+import { Textarea } from "@vrooli/react-component-library/Textarea/1";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { errorMessage } from "../../lib/errorMessage";

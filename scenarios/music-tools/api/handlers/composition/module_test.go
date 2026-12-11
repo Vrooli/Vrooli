@@ -16,10 +16,12 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	sharedcapacity "github.com/vrooli/vrooli/packages/capacity"
 	"music-tools/internal/capacity"
 
 	"github.com/vrooli/api-core/blobstore"
@@ -960,28 +962,38 @@ func wavFixture() []byte {
 	return raw
 }
 
+// admissionBroker grants every VRAM request with a lease that counts its
+// releases, as the shared broker does for one in-process admission.
 type admissionBroker struct {
 	releases atomic.Int32
 	released chan struct{}
-	rung     string
+	works    []sharedcapacity.Work
+	mu       sync.Mutex
 }
 
-func (b *admissionBroker) Claim(context.Context, string, uint64, uint64) (capacity.Verdict, error) {
-	rung := b.rung
-	if rung == "" {
-		rung = "offload-dit"
-	}
-	return capacity.Verdict{Granted: true, ClaimID: "lease", Generation: 11, AppliedRung: rung}, nil
+func (b *admissionBroker) Admit(_ context.Context, work sharedcapacity.Work) (sharedcapacity.RenewableLease, sharedcapacity.Verdict, error) {
+	b.mu.Lock()
+	b.works = append(b.works, work)
+	b.mu.Unlock()
+	return &admissionLease{broker: b, amount: int64(work.Demand.VRAMBytes)}, sharedcapacity.Verdict{Kind: "grant"}, nil
 }
 
-func (b *admissionBroker) Release(context.Context, capacity.ClaimRef) error {
-	b.releases.Add(1)
-	if b.released != nil {
-		b.released <- struct{}{}
+type admissionLease struct {
+	broker *admissionBroker
+	amount int64
+}
+
+func (l *admissionLease) Heartbeat(context.Context) error { return nil }
+func (l *admissionLease) Release(context.Context) error {
+	l.broker.releases.Add(1)
+	if l.broker.released != nil {
+		l.broker.released <- struct{}{}
 	}
 	return nil
 }
-func (b *admissionBroker) Heartbeat(context.Context, capacity.ClaimRef) error { return nil }
+func (l *admissionLease) Claims() []sharedcapacity.ClaimRef {
+	return []sharedcapacity.ClaimRef{{ID: "lease", Generation: 11, ResourceKind: "vram", AmountBytes: l.amount}}
+}
 
 func waitForAdmissionRelease(t *testing.T, broker *admissionBroker) {
 	t.Helper()
@@ -995,83 +1007,29 @@ func waitForAdmissionRelease(t *testing.T, broker *admissionBroker) {
 	}
 }
 
-func TestRestartRequiredDegradationRefusesBeforeGeneration(t *testing.T) {
-	db := testdb.NewSQLite(t)
-	for _, schema := range []string{jobdomain.Schema(), stylesdomain.Schema(), core.Schema()} {
-		if _, err := db.Exec(schema); err != nil {
-			t.Fatal(err)
-		}
-	}
-	root := t.TempDir()
-	blobs := musicstorage.NewWithBlobStore(blobstore.NewFilesystemBlobStore(root), root)
-	broker := &admissionBroker{released: make(chan struct{}, 2)}
-	state, err := NewStateWithCapacityAndStorage(db, broker, blobs)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer state.Close()
-	var calls atomic.Int32
-	resource := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fakeGenerationProfile(t, w, r)
-		calls.Add(1)
-		if r.URL.Path != "/v1/capacity/degrade" {
-			t.Errorf("generation attempted after unapplied rung")
-		}
-		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte(`{"applied_rung":"offload-dit","restart_required":true}`))
-	}))
-	defer resource.Close()
-	state.ResourceURL, state.HTTP = resource.URL, resource.Client()
-	j, err := state.JobManager.Submit(context.Background(), jobdomain.Spec{Operation: "compose", Lane: jobdomain.LaneGPU, Payload: []byte(`{"style_id":"launch-trap","takes":1,"duration":1}`)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	done, err := state.JobManager.Wait(context.Background(), j.ID)
-	if err != nil || done.State != jobdomain.StateFailed || !strings.Contains(done.Error, "managed restart") {
-		t.Fatalf("standing %+v %v", done, err)
-	}
-	waitForAdmissionRelease(t, broker)
-	if calls.Load() != 1 {
-		t.Fatalf("calls=%d", calls.Load())
-	}
-}
-
-func TestDurableAdmissionCompatibilityKeepsActualOutputProvenance(t *testing.T) {
-	for _, tc := range []struct {
-		admitted, actual string
-		allowed          []string
-		success          bool
-	}{
-		{"full", "offload-dit", []string{"full", "offload-dit"}, true},
-		{"full", "full", []string{"full", "offload-dit"}, true},
-		{"offload-dit", "offload-dit", []string{"offload-dit"}, true},
-		{"offload-dit", "full", []string{"offload-dit"}, false},
-		{"unknown", "full", nil, false},
-	} {
-		t.Run(tc.admitted+"/"+tc.actual, func(t *testing.T) {
-			broker := &admissionBroker{rung: tc.admitted, released: make(chan struct{}, 2)}
+// An admission is always for the full amount asked, so a job admitted now
+// records the "full" rung and may be served at either output rung (offload-dit
+// needs less memory than was claimed). The resource's actual rung stays
+// distinct from the admitted one in job and take provenance.
+func TestAdmissionRecordsFullRungAndKeepsActualOutputProvenance(t *testing.T) {
+	for _, actual := range []string{"offload-dit", "full"} {
+		t.Run("full/"+actual, func(t *testing.T) {
+			broker := &admissionBroker{released: make(chan struct{}, 2)}
 			state, db := testStateWithBrokerDB(t, broker)
-			var generationCalls, degradeCalls atomic.Int32
+			var generationCalls atomic.Int32
 			resource := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				fakeGenerationProfile(t, w, r)
-				if r.URL.Path == "/v1/capacity/degrade" {
-					degradeCalls.Add(1)
-					// The forged-full-output case passes acknowledgement first;
-					// the consumer must still reject its incompatible WAV header.
-					w.Write([]byte(`{"applied_rung":"offload-dit","restart_required":false}`))
-					return
-				}
 				generationCalls.Add(1)
 				var payload map[string]any
 				if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 					t.Error(err)
 				}
-				want, _ := json.Marshal(tc.allowed)
-				actual, _ := json.Marshal(payload["admitted_rungs"])
-				if string(actual) != string(want) || payload["expected_rung"] != nil {
+				want, _ := json.Marshal([]string{"full", "offload-dit"})
+				admitted, _ := json.Marshal(payload["admitted_rungs"])
+				if string(admitted) != string(want) || payload["expected_rung"] != nil {
 					t.Errorf("admission payload=%v, want allowed %s without strict selection", payload, want)
 				}
-				w.Header().Set("X-ACE-Step-Profile-Rung", tc.actual)
+				w.Header().Set("X-ACE-Step-Profile-Rung", actual)
 				w.Header().Set("X-ACE-Step-Model-ID", "actual-model:acestep-v15-turbo")
 				w.Header().Set("X-ACE-Step-License-Lane", "permissive")
 				w.Write(wavFixture())
@@ -1083,41 +1041,88 @@ func TestDurableAdmissionCompatibilityKeepsActualOutputProvenance(t *testing.T) 
 				t.Fatal(err)
 			}
 			done, err := state.JobManager.Wait(context.Background(), job.ID)
-			if err != nil || (done.State == jobdomain.StateSucceeded) != tc.success {
+			if err != nil || done.State != jobdomain.StateSucceeded {
 				t.Fatalf("terminal=%+v err=%v", done, err)
 			}
 			waitForAdmissionRelease(t, broker)
-			if tc.admitted == "unknown" {
-				if generationCalls.Load() != 0 || degradeCalls.Load() != 0 {
-					t.Fatal("unknown admission reached resource")
-				}
-			} else if generationCalls.Load() != 1 {
+			if generationCalls.Load() != 1 {
 				t.Fatalf("generation calls=%d", generationCalls.Load())
 			}
+			if len(broker.works) != 1 || broker.works[0] != (sharedcapacity.Work{OwnerID: "music-tools:" + job.ID, Tier: "batch", NoReclaim: true, Demand: sharedcapacity.Demand{VRAMBytes: 7516192768}}) {
+				t.Fatalf("admission request = %+v", broker.works)
+			}
 			available, _, _, _ := state.Pool.Status("launch-trap")
-			if tc.success {
-				if available != 1 || len(state.Blobs.Entries()) != 1 || done.Meta["applied_rung"] != tc.actual || done.Meta["capacity_admitted_rung"] != tc.admitted {
-					t.Fatalf("lost actual/admitted distinction: available=%d blobs=%v job=%+v", available, state.Blobs.Entries(), done)
+			if available != 1 || len(state.Blobs.Entries()) != 1 || done.Meta["applied_rung"] != actual || done.Meta["capacity_admitted_rung"] != "full" || done.Meta["capacity_claim_id"] != "lease" || done.Meta["capacity_claim_generation"] != "11" || done.Meta["capacity_degrade"] != "" {
+				t.Fatalf("lost actual/admitted distinction: available=%d blobs=%v job=%+v", available, state.Blobs.Entries(), done)
+			}
+			rows := state.Pool.List("launch-trap")
+			if len(rows) != 1 || rows[0].Provenance.AppliedRung != actual {
+				t.Fatalf("take provenance=%+v", rows)
+			}
+			persistedPool, err := core.NewPoolWithStore(db)
+			if err != nil {
+				t.Fatal(err)
+			}
+			persistedTakes := persistedPool.ListFiltered("launch-trap", job.ID)
+			if len(persistedTakes) != 1 || persistedTakes[0].Provenance.AppliedRung != actual {
+				t.Fatalf("persisted take provenance=%+v", persistedTakes)
+			}
+			persistedJob, err := jobdomain.New(db, jobdomain.Config{}).Get(context.Background(), job.ID)
+			if err != nil || persistedJob.Meta["applied_rung"] != actual || persistedJob.Meta["capacity_admitted_rung"] != "full" {
+				t.Fatalf("persisted job provenance=%+v err=%v", persistedJob, err)
+			}
+		})
+	}
+}
+
+// Jobs admitted before in-process admission carry the admitted rung they were
+// recorded with, including "offload-dit" from the old degrade ladder. Their
+// durable record is still honored: the resource may only answer at an allowed
+// rung, and an unknown rung never reaches the resource.
+func TestGenerateTakeHonorsDurablyRecordedAdmissionRungs(t *testing.T) {
+	for _, tc := range []struct {
+		admitted, actual string
+		allowed          []string
+		success          bool
+	}{
+		{"offload-dit", "offload-dit", []string{"offload-dit"}, true},
+		{"offload-dit", "full", []string{"offload-dit"}, false},
+		{"unknown", "full", nil, false},
+	} {
+		t.Run(tc.admitted+"/"+tc.actual, func(t *testing.T) {
+			state := testState(t)
+			defer state.JobManager.Close()
+			var calls atomic.Int32
+			resource := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				fakeGenerationProfile(t, w, r)
+				calls.Add(1)
+				var payload map[string]any
+				if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+					t.Error(err)
 				}
-				rows := state.Pool.List("launch-trap")
-				if len(rows) != 1 || rows[0].Provenance.AppliedRung != tc.actual {
-					t.Fatalf("take provenance=%+v", rows)
+				want, _ := json.Marshal(tc.allowed)
+				admitted, _ := json.Marshal(payload["admitted_rungs"])
+				if string(admitted) != string(want) {
+					t.Errorf("admission payload=%v, want allowed %s", payload, want)
 				}
-				persistedPool, err := core.NewPoolWithStore(db)
-				if err != nil {
-					t.Fatal(err)
-				}
-				persistedTakes := persistedPool.ListFiltered("launch-trap", job.ID)
-				if len(persistedTakes) != 1 || persistedTakes[0].Provenance.AppliedRung != tc.actual {
-					t.Fatalf("persisted take provenance=%+v", persistedTakes)
-				}
-				observer := jobdomain.New(db, jobdomain.Config{})
-				persistedJob, err := observer.Get(context.Background(), job.ID)
-				if err != nil || persistedJob.Meta["applied_rung"] != tc.actual || persistedJob.Meta["capacity_admitted_rung"] != tc.admitted {
-					t.Fatalf("persisted job provenance=%+v err=%v", persistedJob, err)
-				}
-			} else if available != 0 || len(state.Blobs.Entries()) != 0 || done.Meta["applied_rung"] != "" {
-				t.Fatalf("failed output retained/fabricated: available=%d blobs=%v job=%+v", available, state.Blobs.Entries(), done)
+				w.Header().Set("X-ACE-Step-Profile-Rung", tc.actual)
+				w.Header().Set("X-ACE-Step-Model-ID", "actual-model:acestep-v15-turbo")
+				w.Header().Set("X-ACE-Step-License-Lane", "permissive")
+				w.Write(wavFixture())
+			}))
+			defer resource.Close()
+			state.ResourceURL, state.HTTP = resource.URL, resource.Client()
+			compiled := stylesdomain.Compiled{Caption: "authored song", Params: stylesdomain.Params{BPM: 120, Variant: "acestep-v15-turbo"}}
+			take := &core.Take{ID: "durable-take", Provenance: core.Provenance{CaptionAsAuthored: "authored song", Seed: 7}}
+			_, err := state.generateTake(context.Background(), take, composeRequest{Duration: 1}, compiled, tc.admitted)
+			if (err == nil) != tc.success {
+				t.Fatalf("generateTake err=%v, want success=%v", err, tc.success)
+			}
+			if tc.admitted == "unknown" && calls.Load() != 0 {
+				t.Fatal("unknown admission reached resource")
+			}
+			if !tc.success && take.Provenance.AppliedRung != "" {
+				t.Fatalf("failed output fabricated provenance: %+v", take.Provenance)
 			}
 		})
 	}
@@ -1132,7 +1137,7 @@ func TestDurableMixedOutputIdentityDoesNotLabelWholeBatchAsFirstTake(t *testing.
 		{"both change", "model-b:acestep-v15-turbo", "full", "", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			broker := &admissionBroker{rung: "full", released: make(chan struct{}, 2)}
+			broker := &admissionBroker{released: make(chan struct{}, 2)}
 			state, db := testStateWithBrokerDB(t, broker)
 			var calls atomic.Int32
 			resource := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

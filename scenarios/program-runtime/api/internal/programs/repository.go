@@ -30,6 +30,7 @@ type Repository interface {
 	List(context.Context, string, bool) ([]*programsv1.Program, error)
 	ListFiltered(context.Context, ListFilter) ([]*programsv1.Program, error)
 	MineFailures(context.Context, bool, time.Time) ([]*programsv1.FailureShape, error)
+	MineFailureCohort(context.Context, FailureCohortFilter) (*programsv1.MineFailuresResponse, error)
 	MineRefusals(context.Context, bool) ([]*programsv1.RefusalShape, error)
 	MineUnresolvedBindings(context.Context, bool) ([]*programsv1.UnresolvedBindingShape, error)
 	GovernanceShare(context.Context, time.Time, bool) (int64, int64, []*programsv1.ObservedCommand, error)

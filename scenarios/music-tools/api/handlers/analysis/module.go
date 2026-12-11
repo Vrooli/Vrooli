@@ -69,7 +69,7 @@ func Module(manager *jobs.Manager, blobs *musicstorage.Store, broker capacity.Br
 				return state.run(ctx, job, emit, operation)
 			},
 			Admit: func(ctx context.Context, cancel context.CancelCauseFunc, job jobs.Job) (func(), map[string]string, error) {
-				return capacity.Admit(ctx, cancel, broker, job.ID, 7516192768, 6442450944)
+				return capacity.Admit(ctx, cancel, broker, job.ID, 7516192768)
 			},
 		}); err != nil {
 			return module.Module{}, err

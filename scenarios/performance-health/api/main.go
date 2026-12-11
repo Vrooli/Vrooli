@@ -88,7 +88,11 @@ func main() {
 	if err != nil {
 		log.Fatalf("resolve home directory for packaged evidence: %v", err)
 	}
-	packagedService := packaged.NewService(packagedStore, &packaged.HTTPLauncher{BaseURL: os.Getenv("SCENARIO_TO_DESKTOP_API_URL"), Port: cliutil.DetectPortFromVrooli("scenario-to-desktop", "API_PORT")}, filepath.Join(home, ".vrooli", "evidence", "desktop-packaging", "E1")).WithBudgetSource(func(ctx context.Context, scenario string) (map[string]float64, error) {
+	evidenceRoot, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyEvidence)
+	if err != nil {
+		log.Fatalf("resolve runtime-home evidence entry for packaged evidence: %v", err)
+	}
+	packagedService := packaged.NewService(packagedStore, &packaged.HTTPLauncher{BaseURL: os.Getenv("SCENARIO_TO_DESKTOP_API_URL"), Port: cliutil.DetectPortFromVrooli("scenario-to-desktop", "API_PORT")}, filepath.Join(evidenceRoot, "desktop-packaging", "E1")).WithBudgetSource(func(ctx context.Context, scenario string) (map[string]float64, error) {
 		budget, _, err := budgetConfig.Get(ctx, scenario)
 		if err != nil {
 			return nil, err

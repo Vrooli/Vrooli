@@ -353,13 +353,20 @@ Previously queued snapshots with blank variant retain their historical semantics
 
 ### ACE job capacity lease identity
 
-Admission metadata retains `capacity_claim_id` and `capacity_claim_generation` from
-the same acquired claim. Job heartbeats send that exact positive generation; a
-stale generation fails/cancels owned work rather than looking up a current claim
-or assuming generation1. Heartbeats do not change generation in the canonical
-protocol. Terminal cleanup joins renewal and releases the captured claim once.
-Canonical release is intentionally ID-only (no generation guard/CLI flag); Music
-retains the reference but does not invent a guarded-release guarantee. Missing
-identity/generation refuses admission. CLI failure errors include at most4KiB of
-stderr plus a truncation marker. These facts concern ACE job claims; SA3 continues
-to use resource-owned residency without a second Music lease.
+A job is admitted in-process through the shared capacity broker: one request
+for 7516192768 bytes of VRAM at the `batch` tier that takes only capacity
+already free and never reclaims from a co-resident tenant. The claim records
+the API process as its holder, so the ledger releases it if the API dies.
+Admission has no smaller form, so every admitted job records
+`capacity_admitted_rung` = `full`; the output may still arrive on the
+`offload-dit` rung, which needs less memory than was claimed, and the applied
+rung is recorded separately. Jobs recorded by earlier versions with an
+`offload-dit` admitted rung keep their recorded rung. Admission metadata
+retains `capacity_claim_id` and `capacity_claim_generation` from the same
+acquired claim. Renewal runs through the shared lease scope for the life of the
+job; losing it fails/cancels owned work rather than looking up a current claim.
+Terminal cleanup joins renewal and releases the claim once. A refusal is a
+`capacity admission` error distinct from a ledger failure. Missing identity or
+generation refuses admission and releases the grant. These facts concern ACE
+job claims; SA3 continues to use resource-owned residency without a second
+Music lease.

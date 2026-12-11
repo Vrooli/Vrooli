@@ -21,7 +21,7 @@
     "scenarios/architecture-cartographer/cli/manifest.json": "sha256:bd4e2fa672778e5e7642ce6e7da8246d4287e1736cd4c6876a05cdebbe309f53",
     "scenarios/asset-studio/cli/manifest.json": "sha256:bd208046cf60f81ac65c764c7a59b4af10471a8f26588ef6f81fc8f1598c550c",
     "scenarios/audio-tools/cli/manifest.json": "sha256:a9c467e7ca9f435cfe06792d7354b2e4586214b9ee3633c8501702eca61c9d33",
-    "scenarios/backdrop-studio/cli/manifest.json": "sha256:0708afaec419bc45320571c36262cba832bb1d15d7c3f419fe931c2c0738a6a5",
+    "scenarios/graphics-studio/cli/manifest.json": "sha256:0708afaec419bc45320571c36262cba832bb1d15d7c3f419fe931c2c0738a6a5",
     "scenarios/bedtime-story-generator/cli/manifest.json": "missing",
     "scenarios/brand-manager/cli/manifest.json": "sha256:b20c5501c745ee1efcb2976169b2370680831bd2053058d2b242e64c16d743c4",
     "scenarios/browser-automation-studio/cli/manifest.json": "sha256:6fe6db87b4fc4add908143959b99aeeac150fe0c007af41d0015a624d0cace53",
@@ -1208,9 +1208,9 @@
     },
     {
       "kind": "scenario",
-      "id": "backdrop-studio",
-      "root": "scenarios/backdrop-studio",
-      "runtime_name": "backdrop-studio"
+      "id": "graphics-studio",
+      "root": "scenarios/graphics-studio",
+      "runtime_name": "graphics-studio"
     },
     {
       "kind": "scenario",
@@ -4516,180 +4516,180 @@
       "signature": "UsageService.GetSummary(vrooli.audio_tools.v1.usage.GetSummaryRequest) -\u003e vrooli.audio_tools.v1.usage.GetSummaryResponse"
     },
     {
-      "id": "backdrop-studio/catalog/list",
+      "id": "graphics-studio/catalog/list",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
-      "target": "backdrop-studio",
+      "target": "graphics-studio",
       "service": "CatalogService",
       "method": "ListStyles",
-      "request_type": "vrooli.backdrop_studio.v1.catalog.ListStylesRequest",
-      "response_type": "vrooli.backdrop_studio.v1.catalog.ListStylesResponse",
-      "signature": "CatalogService.ListStyles(vrooli.backdrop_studio.v1.catalog.ListStylesRequest) -\u003e vrooli.backdrop_studio.v1.catalog.ListStylesResponse"
+      "request_type": "vrooli.graphics_studio.v1.catalog.ListStylesRequest",
+      "response_type": "vrooli.graphics_studio.v1.catalog.ListStylesResponse",
+      "signature": "CatalogService.ListStyles(vrooli.graphics_studio.v1.catalog.ListStylesRequest) -\u003e vrooli.graphics_studio.v1.catalog.ListStylesResponse"
     },
     {
-      "id": "backdrop-studio/compose/device-frame",
+      "id": "graphics-studio/compose/device-frame",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
-      "target": "backdrop-studio",
+      "target": "graphics-studio",
       "service": "ComposeService",
       "method": "ComposeDeviceFrame",
-      "request_type": "vrooli.backdrop_studio.v1.compose.ComposeDeviceFrameRequest",
-      "response_type": "vrooli.backdrop_studio.v1.compose.ComposeDeviceFrameResponse",
-      "signature": "ComposeService.ComposeDeviceFrame(vrooli.backdrop_studio.v1.compose.ComposeDeviceFrameRequest) -\u003e vrooli.backdrop_studio.v1.compose.ComposeDeviceFrameResponse"
+      "request_type": "vrooli.graphics_studio.v1.compose.ComposeDeviceFrameRequest",
+      "response_type": "vrooli.graphics_studio.v1.compose.ComposeDeviceFrameResponse",
+      "signature": "ComposeService.ComposeDeviceFrame(vrooli.graphics_studio.v1.compose.ComposeDeviceFrameRequest) -\u003e vrooli.graphics_studio.v1.compose.ComposeDeviceFrameResponse"
     },
     {
-      "id": "backdrop-studio/compose/plan",
+      "id": "graphics-studio/compose/plan",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
-      "target": "backdrop-studio",
+      "target": "graphics-studio",
       "service": "ComposeService",
       "method": "ResolvePlan",
-      "request_type": "vrooli.backdrop_studio.v1.compose.ResolvePlanRequest",
-      "response_type": "vrooli.backdrop_studio.v1.compose.ResolvedPlan",
-      "signature": "ComposeService.ResolvePlan(vrooli.backdrop_studio.v1.compose.ResolvePlanRequest) -\u003e vrooli.backdrop_studio.v1.compose.ResolvedPlan"
+      "request_type": "vrooli.graphics_studio.v1.compose.ResolvePlanRequest",
+      "response_type": "vrooli.graphics_studio.v1.compose.ResolvedPlan",
+      "signature": "ComposeService.ResolvePlan(vrooli.graphics_studio.v1.compose.ResolvePlanRequest) -\u003e vrooli.graphics_studio.v1.compose.ResolvedPlan"
     },
     {
-      "id": "backdrop-studio/generators/author",
+      "id": "graphics-studio/generators/author",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
-      "target": "backdrop-studio",
+      "target": "graphics-studio",
       "service": "GeneratorsService",
       "method": "AuthorGenerator",
-      "request_type": "vrooli.backdrop_studio.v1.generators.AuthorGeneratorRequest",
-      "response_type": "vrooli.backdrop_studio.v1.generators.AuthorGeneratorResponse",
-      "signature": "GeneratorsService.AuthorGenerator(vrooli.backdrop_studio.v1.generators.AuthorGeneratorRequest) -\u003e vrooli.backdrop_studio.v1.generators.AuthorGeneratorResponse"
+      "request_type": "vrooli.graphics_studio.v1.generators.AuthorGeneratorRequest",
+      "response_type": "vrooli.graphics_studio.v1.generators.AuthorGeneratorResponse",
+      "signature": "GeneratorsService.AuthorGenerator(vrooli.graphics_studio.v1.generators.AuthorGeneratorRequest) -\u003e vrooli.graphics_studio.v1.generators.AuthorGeneratorResponse"
     },
     {
-      "id": "backdrop-studio/generators/delete",
+      "id": "graphics-studio/generators/delete",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
-      "target": "backdrop-studio",
+      "target": "graphics-studio",
       "service": "GeneratorsService",
       "method": "DeleteGenerator",
-      "request_type": "vrooli.backdrop_studio.v1.generators.DeleteGeneratorRequest",
-      "response_type": "vrooli.backdrop_studio.v1.generators.DeleteGeneratorResponse",
-      "signature": "GeneratorsService.DeleteGenerator(vrooli.backdrop_studio.v1.generators.DeleteGeneratorRequest) -\u003e vrooli.backdrop_studio.v1.generators.DeleteGeneratorResponse"
+      "request_type": "vrooli.graphics_studio.v1.generators.DeleteGeneratorRequest",
+      "response_type": "vrooli.graphics_studio.v1.generators.DeleteGeneratorResponse",
+      "signature": "GeneratorsService.DeleteGenerator(vrooli.graphics_studio.v1.generators.DeleteGeneratorRequest) -\u003e vrooli.graphics_studio.v1.generators.DeleteGeneratorResponse"
     },
     {
-      "id": "backdrop-studio/generators/list",
+      "id": "graphics-studio/generators/list",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
-      "target": "backdrop-studio",
+      "target": "graphics-studio",
       "service": "GeneratorsService",
       "method": "ListGenerators",
-      "request_type": "vrooli.backdrop_studio.v1.generators.ListGeneratorsRequest",
-      "response_type": "vrooli.backdrop_studio.v1.generators.ListGeneratorsResponse",
-      "signature": "GeneratorsService.ListGenerators(vrooli.backdrop_studio.v1.generators.ListGeneratorsRequest) -\u003e vrooli.backdrop_studio.v1.generators.ListGeneratorsResponse"
+      "request_type": "vrooli.graphics_studio.v1.generators.ListGeneratorsRequest",
+      "response_type": "vrooli.graphics_studio.v1.generators.ListGeneratorsResponse",
+      "signature": "GeneratorsService.ListGenerators(vrooli.graphics_studio.v1.generators.ListGeneratorsRequest) -\u003e vrooli.graphics_studio.v1.generators.ListGeneratorsResponse"
     },
     {
-      "id": "backdrop-studio/legibility/measure",
+      "id": "graphics-studio/legibility/measure",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
-      "target": "backdrop-studio",
+      "target": "graphics-studio",
       "service": "LegibilityService",
       "method": "Measure",
-      "request_type": "vrooli.backdrop_studio.v1.legibility.MeasureRequest",
-      "response_type": "vrooli.backdrop_studio.v1.legibility.Verdict",
-      "signature": "LegibilityService.Measure(vrooli.backdrop_studio.v1.legibility.MeasureRequest) -\u003e vrooli.backdrop_studio.v1.legibility.Verdict"
+      "request_type": "vrooli.graphics_studio.v1.legibility.MeasureRequest",
+      "response_type": "vrooli.graphics_studio.v1.legibility.Verdict",
+      "signature": "LegibilityService.Measure(vrooli.graphics_studio.v1.legibility.MeasureRequest) -\u003e vrooli.graphics_studio.v1.legibility.Verdict"
     },
     {
-      "id": "backdrop-studio/release/create",
+      "id": "graphics-studio/release/create",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
-      "target": "backdrop-studio",
+      "target": "graphics-studio",
       "service": "ReleaseService",
       "method": "Release",
-      "request_type": "vrooli.backdrop_studio.v1.release.ReleaseRequest",
-      "response_type": "vrooli.backdrop_studio.v1.release.ReleasedBackdrop",
-      "signature": "ReleaseService.Release(vrooli.backdrop_studio.v1.release.ReleaseRequest) -\u003e vrooli.backdrop_studio.v1.release.ReleasedBackdrop"
+      "request_type": "vrooli.graphics_studio.v1.release.ReleaseRequest",
+      "response_type": "vrooli.graphics_studio.v1.release.ReleasedBackdrop",
+      "signature": "ReleaseService.Release(vrooli.graphics_studio.v1.release.ReleaseRequest) -\u003e vrooli.graphics_studio.v1.release.ReleasedBackdrop"
     },
     {
-      "id": "backdrop-studio/release/get",
+      "id": "graphics-studio/release/get",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
-      "target": "backdrop-studio",
+      "target": "graphics-studio",
       "service": "ReleaseService",
       "method": "GetReference",
-      "request_type": "vrooli.backdrop_studio.v1.release.GetReferenceRequest",
-      "response_type": "vrooli.backdrop_studio.v1.release.ReleasedBackdrop",
-      "signature": "ReleaseService.GetReference(vrooli.backdrop_studio.v1.release.GetReferenceRequest) -\u003e vrooli.backdrop_studio.v1.release.ReleasedBackdrop"
+      "request_type": "vrooli.graphics_studio.v1.release.GetReferenceRequest",
+      "response_type": "vrooli.graphics_studio.v1.release.ReleasedBackdrop",
+      "signature": "ReleaseService.GetReference(vrooli.graphics_studio.v1.release.GetReferenceRequest) -\u003e vrooli.graphics_studio.v1.release.ReleasedBackdrop"
     },
     {
-      "id": "backdrop-studio/render/candidates",
+      "id": "graphics-studio/render/candidates",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
-      "target": "backdrop-studio",
+      "target": "graphics-studio",
       "service": "RenderService",
       "method": "ListCandidates",
-      "request_type": "vrooli.backdrop_studio.v1.render.ListCandidatesRequest",
-      "response_type": "vrooli.backdrop_studio.v1.render.ListCandidatesResponse",
-      "signature": "RenderService.ListCandidates(vrooli.backdrop_studio.v1.render.ListCandidatesRequest) -\u003e vrooli.backdrop_studio.v1.render.ListCandidatesResponse"
+      "request_type": "vrooli.graphics_studio.v1.render.ListCandidatesRequest",
+      "response_type": "vrooli.graphics_studio.v1.render.ListCandidatesResponse",
+      "signature": "RenderService.ListCandidates(vrooli.graphics_studio.v1.render.ListCandidatesRequest) -\u003e vrooli.graphics_studio.v1.render.ListCandidatesResponse"
     },
     {
-      "id": "backdrop-studio/render/get",
+      "id": "graphics-studio/render/get",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
-      "target": "backdrop-studio",
+      "target": "graphics-studio",
       "service": "RenderService",
       "method": "GetJob",
-      "request_type": "vrooli.backdrop_studio.v1.render.GetJobRequest",
-      "response_type": "vrooli.backdrop_studio.v1.render.RenderJob",
-      "signature": "RenderService.GetJob(vrooli.backdrop_studio.v1.render.GetJobRequest) -\u003e vrooli.backdrop_studio.v1.render.RenderJob"
+      "request_type": "vrooli.graphics_studio.v1.render.GetJobRequest",
+      "response_type": "vrooli.graphics_studio.v1.render.RenderJob",
+      "signature": "RenderService.GetJob(vrooli.graphics_studio.v1.render.GetJobRequest) -\u003e vrooli.graphics_studio.v1.render.RenderJob"
     },
     {
-      "id": "backdrop-studio/render/select",
+      "id": "graphics-studio/render/select",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
-      "target": "backdrop-studio",
+      "target": "graphics-studio",
       "service": "RenderService",
       "method": "SelectCandidate",
-      "request_type": "vrooli.backdrop_studio.v1.render.SelectCandidateRequest",
-      "response_type": "vrooli.backdrop_studio.v1.render.RenderJob",
-      "signature": "RenderService.SelectCandidate(vrooli.backdrop_studio.v1.render.SelectCandidateRequest) -\u003e vrooli.backdrop_studio.v1.render.RenderJob"
+      "request_type": "vrooli.graphics_studio.v1.render.SelectCandidateRequest",
+      "response_type": "vrooli.graphics_studio.v1.render.RenderJob",
+      "signature": "RenderService.SelectCandidate(vrooli.graphics_studio.v1.render.SelectCandidateRequest) -\u003e vrooli.graphics_studio.v1.render.RenderJob"
     },
     {
-      "id": "backdrop-studio/render/submit",
+      "id": "graphics-studio/render/submit",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
-      "target": "backdrop-studio",
+      "target": "graphics-studio",
       "service": "RenderService",
       "method": "Submit",
-      "request_type": "vrooli.backdrop_studio.v1.render.SubmitRequest",
-      "response_type": "vrooli.backdrop_studio.v1.render.RenderJob",
-      "signature": "RenderService.Submit(vrooli.backdrop_studio.v1.render.SubmitRequest) -\u003e vrooli.backdrop_studio.v1.render.RenderJob"
+      "request_type": "vrooli.graphics_studio.v1.render.SubmitRequest",
+      "response_type": "vrooli.graphics_studio.v1.render.RenderJob",
+      "signature": "RenderService.Submit(vrooli.graphics_studio.v1.render.SubmitRequest) -\u003e vrooli.graphics_studio.v1.render.RenderJob"
     },
     {
-      "id": "backdrop-studio/scaffold/list",
+      "id": "graphics-studio/scaffold/list",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
-      "target": "backdrop-studio",
+      "target": "graphics-studio",
       "service": "ScaffoldService",
       "method": "ListPresets",
-      "request_type": "vrooli.backdrop_studio.v1.scaffold.ListPresetsRequest",
-      "response_type": "vrooli.backdrop_studio.v1.scaffold.ListPresetsResponse",
-      "signature": "ScaffoldService.ListPresets(vrooli.backdrop_studio.v1.scaffold.ListPresetsRequest) -\u003e vrooli.backdrop_studio.v1.scaffold.ListPresetsResponse"
+      "request_type": "vrooli.graphics_studio.v1.scaffold.ListPresetsRequest",
+      "response_type": "vrooli.graphics_studio.v1.scaffold.ListPresetsResponse",
+      "signature": "ScaffoldService.ListPresets(vrooli.graphics_studio.v1.scaffold.ListPresetsRequest) -\u003e vrooli.graphics_studio.v1.scaffold.ListPresetsResponse"
     },
     {
-      "id": "backdrop-studio/scaffold/render",
+      "id": "graphics-studio/scaffold/render",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
-      "target": "backdrop-studio",
+      "target": "graphics-studio",
       "service": "ScaffoldService",
       "method": "Render",
-      "request_type": "vrooli.backdrop_studio.v1.scaffold.RenderRequest",
-      "response_type": "vrooli.backdrop_studio.v1.scaffold.RenderResponse",
-      "signature": "ScaffoldService.Render(vrooli.backdrop_studio.v1.scaffold.RenderRequest) -\u003e vrooli.backdrop_studio.v1.scaffold.RenderResponse"
+      "request_type": "vrooli.graphics_studio.v1.scaffold.RenderRequest",
+      "response_type": "vrooli.graphics_studio.v1.scaffold.RenderResponse",
+      "signature": "ScaffoldService.Render(vrooli.graphics_studio.v1.scaffold.RenderRequest) -\u003e vrooli.graphics_studio.v1.scaffold.RenderResponse"
     },
     {
-      "id": "backdrop-studio/surfaces/list",
+      "id": "graphics-studio/surfaces/list",
       "provenance": "program-runtime-admitted-capability",
       "caller": "program-runtime",
-      "target": "backdrop-studio",
+      "target": "graphics-studio",
       "service": "SurfacesService",
       "method": "ListSurfaces",
-      "request_type": "vrooli.backdrop_studio.v1.surfaces.ListSurfacesRequest",
-      "response_type": "vrooli.backdrop_studio.v1.surfaces.ListSurfacesResponse",
-      "signature": "SurfacesService.ListSurfaces(vrooli.backdrop_studio.v1.surfaces.ListSurfacesRequest) -\u003e vrooli.backdrop_studio.v1.surfaces.ListSurfacesResponse"
+      "request_type": "vrooli.graphics_studio.v1.surfaces.ListSurfacesRequest",
+      "response_type": "vrooli.graphics_studio.v1.surfaces.ListSurfacesResponse",
+      "signature": "SurfacesService.ListSurfaces(vrooli.graphics_studio.v1.surfaces.ListSurfacesRequest) -\u003e vrooli.graphics_studio.v1.surfaces.ListSurfacesResponse"
     },
     {
       "id": "brand-manager/apply/preview",

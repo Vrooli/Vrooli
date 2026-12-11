@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"plan-manager/internal/planmodel"
@@ -79,6 +80,11 @@ var FallbackReadLocations = []string{
 }
 
 const fallbackIndexFilename = "_index.json"
+
+// Dry-run reconciliation is read-only, so filesystem inspections can be
+// parallelized without reordering the report. Keep the worker count bounded to
+// avoid turning a large plan tree into unbounded disk and parser pressure.
+const reconcileDryRunWorkers = 8
 
 // Import canonicalizes a markdown plan (from one of the configured source locations) into
 // the structured model and persists it through Create. When markdown is empty,
@@ -249,11 +255,25 @@ func (s *service) Reconcile(ctx context.Context, req ReconcileRequest) (Reconcil
 		}
 	}
 	if req.RepairMirrors {
+		mirrorPlans := make([]Plan, 0, len(existing))
 		for _, p := range existing {
 			if p.Status == PlanStatusArchived && !req.IncludeArchived {
 				continue
 			}
-			result.Items = append(result.Items, s.reconcileMirrorItem(ctx, p, req.DryRun))
+			mirrorPlans = append(mirrorPlans, p)
+		}
+		if req.DryRun {
+			mirrorItems, err := parallelReconcileItems(ctx, len(mirrorPlans), func(index int) ReconcileItem {
+				return s.reconcileMirrorItem(ctx, mirrorPlans[index], true)
+			})
+			if err != nil {
+				return result, err
+			}
+			result.Items = append(result.Items, mirrorItems...)
+		} else {
+			for _, p := range mirrorPlans {
+				result.Items = append(result.Items, s.reconcileMirrorItem(ctx, p, false))
+			}
 		}
 	}
 	if req.SourceIntake {
@@ -333,7 +353,11 @@ func (s *service) reconcileSourceIntakeItems(ctx context.Context, req ReconcileR
 	index := s.buildSourceIntakeIndex(ctx, allExisting)
 	var out []ReconcileItem
 	for _, dir := range reconcileSourceDirs(req) {
-		out = append(out, s.reconcileSourceIntakeDir(ctx, req, expandPlanLocation(dir), index)...)
+		items, err := s.reconcileSourceIntakeDir(ctx, req, expandPlanLocation(dir), index)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, items...)
 	}
 	return out, nil
 }
@@ -374,17 +398,81 @@ func (s *service) buildSourceIntakeIndex(ctx context.Context, plans []Plan) *sou
 	return index
 }
 
-func (s *service) reconcileSourceIntakeDir(ctx context.Context, req ReconcileRequest, root string, index *sourceIntakeIndex) []ReconcileItem {
+func (s *service) reconcileSourceIntakeDir(ctx context.Context, req ReconcileRequest, root string, index *sourceIntakeIndex) ([]ReconcileItem, error) {
 	paths, err := s.listIntakeSourcePaths(root, req.IncludeArchivedSources)
 	if err != nil {
-		return []ReconcileItem{{Action: ReconcileActionConflict, SourcePath: root, SourceUntouched: true, Error: err.Error()}}
+		return []ReconcileItem{{Action: ReconcileActionConflict, SourcePath: root, SourceUntouched: true, Error: err.Error()}}, nil
 	}
 	sort.Strings(paths)
+	if req.DryRun {
+		return parallelReconcileItems(ctx, len(paths), func(indexPath int) ReconcileItem {
+			return s.reconcileIntakeSource(ctx, req, filepath.Clean(paths[indexPath]), index)
+		})
+	}
 	out := make([]ReconcileItem, 0, len(paths))
 	for _, sourcePath := range paths {
 		out = append(out, s.reconcileIntakeSource(ctx, req, filepath.Clean(sourcePath), index))
 	}
-	return out
+	return out, nil
+}
+
+// parallelReconcileItems evaluates independent read-only work with a fixed
+// worker bound. Results occupy their input slots so callers retain the same
+// ordering as the former sequential loops. A canceled run returns no partial
+// item slice; the caller can therefore distinguish an incomplete report from a
+// complete dry-run result.
+func parallelReconcileItems(ctx context.Context, count int, reconcile func(index int) ReconcileItem) ([]ReconcileItem, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if count == 0 {
+		return nil, nil
+	}
+	workers := min(count, reconcileDryRunWorkers)
+	items := make([]ReconcileItem, count)
+	jobs := make(chan int)
+	var wg sync.WaitGroup
+	for range workers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case index, ok := <-jobs:
+					if !ok {
+						return
+					}
+					if ctx.Err() != nil {
+						return
+					}
+					items[index] = reconcile(index)
+				}
+			}
+		}()
+	}
+
+	dispatchCanceled := false
+	for index := range count {
+		select {
+		case <-ctx.Done():
+			dispatchCanceled = true
+		case jobs <- index:
+		}
+		if dispatchCanceled {
+			break
+		}
+	}
+	close(jobs)
+	wg.Wait()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 func (s *service) reconcileIntakeSource(ctx context.Context, req ReconcileRequest, clean string, index *sourceIntakeIndex) ReconcileItem {

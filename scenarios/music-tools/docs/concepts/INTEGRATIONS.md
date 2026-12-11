@@ -78,7 +78,7 @@ Consumers, in expected order of adoption:
 |---|---|
 | `music-library` | Analysis for every track; composition for candidates; transformation for edits |
 | `asset-studio` | Composition for marketing video beds |
-| `backdrop-studio` | Composition for ambient surfaces |
+| `graphics-studio` | Composition for ambient surfaces |
 | `bedtime-story-generator` | Composition for scored, mood-matched music |
 | `content-desk` | Composition and deterministic delivery operations |
 
@@ -107,7 +107,7 @@ no per-request billing, no service that can change its terms.
 | Condition | Behaviour |
 |---|---|
 | Capacity broker denies admission | Operation queues with a stated reason; never proceeds unclaimed |
-| Contention during a claim | Degrade to the next declared rung; applied rung travels with the result |
+| Contention during a claim | Admission is refused with its reason; a job is admitted for its full request or not at all, and the applied rung travels with the result |
 | Composition resource stopped | Composition fails explicitly; analysis unaffected |
 | `MUSIC_MIR_URL` endpoint unavailable | Analyze and separate jobs fail; the current analysis module has no local fallback |
 | Music Library stopped | Completed analysis remains successful; durable outbox retries until forwarding succeeds |

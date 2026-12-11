@@ -107,6 +107,75 @@ func TestPortfolioPassesExactProgramFilterToReadOnlyService(t *testing.T) {
 	}
 }
 
+type mineFailuresRequestCapture struct {
+	programsconnect.UnimplementedProgramServiceHandler
+	request  *programsv1.MineFailuresRequest
+	response *programsv1.MineFailuresResponse
+}
+
+func (s *mineFailuresRequestCapture) MineFailures(_ context.Context, req *connect.Request[programsv1.MineFailuresRequest]) (*connect.Response[programsv1.MineFailuresResponse], error) {
+	s.request = req.Msg
+	return connect.NewResponse(s.response), nil
+}
+
+func TestMinePassesExactWindowAndReportsClassAndOwnerEvidence(t *testing.T) {
+	service := &mineFailuresRequestCapture{response: &programsv1.MineFailuresResponse{
+		WindowStart: "2026-11-24T18:09:20Z", WindowEnd: "2026-12-08T18:09:20Z",
+		WindowRunCount: 12, RunDenominator: 10, FailedRunCount: 4, UnsettledRunCount: 2,
+		AmbiguousIdentityRunCount: 1, TestRunsExcluded: 3, TestFailuresExcluded: 1,
+		OtherProvenanceRunsExcluded: 2, TotalFailureClasses: 6, ClassTruncated: true,
+		TotalFailureGroups: 8, Truncated: true,
+		TopClasses: []*programsv1.FailureClassSummary{{Shape: "unresolved_name", Count: 3, FirstSeen: "2026-11-25T00:00:00Z", LastSeen: "2026-12-03T00:00:00Z"}},
+		Shapes:     []*programsv1.FailureShape{{Shape: "unresolved_name", Count: 2, CallerRef: "verified-caller-01", Provenance: programsv1.Provenance_PROVENANCE_AGENT, EffectReceiptStatus: "unknown_no_domain_owner_receipt_joined", RetryRecoveryStatus: "unknown_no_linked_retry_or_recovery_record"}},
+	}}
+	_, handler := programsconnect.NewProgramServiceHandler(service)
+	server := httptest.NewServer(handler)
+	t.Cleanup(server.Close)
+	client := programsconnect.NewProgramServiceClient(server.Client(), server.URL)
+	h := &handlers{client: client}
+	ctx, err := cliapp.NewTestRunContextFromArgs(
+		cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "include-operator", Bool: true}, {Name: "since"}, {Name: "until"}, {Name: "window-days"}, {Name: "top-limit"}}},
+		[]string{"--since", "2026-11-24T18:09:20Z", "--until", "2026-12-08T18:09:20Z", "--top-limit", "5"}, nil, nil, nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := h.mine(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if service.request == nil || service.request.GetSince() != "2026-11-24T18:09:20Z" || service.request.GetUntil() != "2026-12-08T18:09:20Z" || service.request.GetTopLimit() != 5 {
+		t.Fatalf("request=%v", service.request)
+	}
+	report := h.failureReport(ctx, response)
+	joined := strings.Join(report.Summary, "\n") + "\n" + strings.Join(report.Results, "\n")
+	for _, expected := range []string{"Window: [2026-11-24T18:09:20Z, 2026-12-08T18:09:20Z).", "terminal denominator=10", "ambiguous identity=1", "class unresolved_name — count=3", "receipt=unknown_no_domain_owner_receipt_joined", "recovery=unknown_no_linked_retry_or_recovery_record"} {
+		if !strings.Contains(joined, expected) {
+			t.Fatalf("failure report missing %q: %s", expected, joined)
+		}
+	}
+}
+
+func TestMineRejectsIncompleteOrConflictingWindowFlags(t *testing.T) {
+	h := &handlers{}
+	for _, args := range [][]string{
+		{"--since", "2026-11-24T18:09:20Z"},
+		{"--until", "2026-12-08T18:09:20Z"},
+		{"--since", "2026-11-24T18:09:20Z", "--until", "2026-12-08T18:09:20Z", "--window-days", "14"},
+		{"--top-limit", "5"},
+	} {
+		ctx, err := cliapp.NewTestRunContextFromArgs(
+			cliapp.ArgSchema{Flags: []cliapp.Flag{{Name: "include-operator", Bool: true}, {Name: "since"}, {Name: "until"}, {Name: "window-days"}, {Name: "top-limit"}}}, args, nil, nil, nil,
+		)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := h.mine(ctx); err == nil {
+			t.Fatalf("args %v: expected invalid window", args)
+		}
+	}
+}
+
 func TestGroupName(t *testing.T) {
 	if GroupName != "programs" {
 		t.Fatal(GroupName)

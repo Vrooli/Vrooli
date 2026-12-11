@@ -91,7 +91,7 @@ class FixtureContracts(unittest.TestCase):
     def test_portfolio_outage_keeps_budget_measurements_unknown(self):
         env = {"inputs": {"min_rung": "S4", "window_days": 1}, "program_runtime": NS(
             library=NS(list=lambda **_: Handle([{"kind": "contract", "rung": "S4", "name": "demo.p", "source": "present"}])),
-            programs=NS(portfolio=unavailable))}
+            programs=NS(portfolio=unavailable)), "program": ProgramHelper()}
         result = execute(ROOT / ".vrooli/program-runtime/portfolio-audit.py", env)
         self.assertEqual(result["status"], "partial")
         for dimension in ("budget_realism", "exercised"):

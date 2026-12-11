@@ -136,6 +136,67 @@ func TestMineFailureCohortUsesHalfOpenWindowVerifiedCallerAndTestExclusion(t *te
 	}
 }
 
+func TestMineFailureCohortRanksDistinctClassesAcrossCallersAndKeepsHalfOpenWindow(t *testing.T) {
+	ctx := context.Background()
+	d := newFailureCohortDB(t)
+	repo := NewRepository(d)
+	start, end := "2026-11-24T00:00:00Z", "2026-12-08T00:00:00Z"
+	for _, call := range []struct {
+		id, created, shape, caller string
+		provenance                 programsv1.Provenance
+		status                     programsv1.ProgramStatus
+		verified                   bool
+	}{
+		{"alpha-a-start", start, "alpha", "caller-a", programsv1.Provenance_PROVENANCE_AGENT, programsv1.ProgramStatus_PROGRAM_STATUS_FAILED, true},
+		{"alpha-a-2", "2026-11-25T00:00:00Z", "alpha", "caller-a", programsv1.Provenance_PROVENANCE_AGENT, programsv1.ProgramStatus_PROGRAM_STATUS_FAILED, true},
+		{"alpha-b-1", "2026-11-26T00:00:00Z", "alpha", "caller-b", programsv1.Provenance_PROVENANCE_AGENT, programsv1.ProgramStatus_PROGRAM_STATUS_FAILED, true},
+		{"alpha-b-2", "2026-11-27T00:00:00Z", "alpha", "caller-b", programsv1.Provenance_PROVENANCE_AGENT, programsv1.ProgramStatus_PROGRAM_STATUS_FAILED, true},
+		{"beta-c-1", "2026-11-28T00:00:00Z", "beta", "caller-c", programsv1.Provenance_PROVENANCE_AGENT, programsv1.ProgramStatus_PROGRAM_STATUS_FAILED, true},
+		{"beta-c-2", "2026-11-29T00:00:00Z", "beta", "caller-c", programsv1.Provenance_PROVENANCE_AGENT, programsv1.ProgramStatus_PROGRAM_STATUS_FAILED, true},
+		{"beta-c-3", "2026-11-30T00:00:00Z", "beta", "caller-c", programsv1.Provenance_PROVENANCE_AGENT, programsv1.ProgramStatus_PROGRAM_STATUS_FAILED, true},
+		{"gamma-d", "2026-12-01T00:00:00Z", "gamma", "caller-d", programsv1.Provenance_PROVENANCE_AGENT, programsv1.ProgramStatus_PROGRAM_STATUS_FAILED, true},
+		{"end-exclusive", end, "alpha", "caller-a", programsv1.Provenance_PROVENANCE_AGENT, programsv1.ProgramStatus_PROGRAM_STATUS_FAILED, true},
+		{"before-window", "2026-11-23T23:59:59.999999999Z", "beta", "caller-c", programsv1.Provenance_PROVENANCE_AGENT, programsv1.ProgramStatus_PROGRAM_STATUS_FAILED, true},
+		{"unverified", "2026-12-02T00:00:00Z", "alpha", "private-caller", programsv1.Provenance_PROVENANCE_AGENT, programsv1.ProgramStatus_PROGRAM_STATUS_FAILED, false},
+		{"unsettled", "2026-12-03T00:00:00Z", "", "caller-e", programsv1.Provenance_PROVENANCE_AGENT, programsv1.ProgramStatus_PROGRAM_STATUS_RUNNING, true},
+		{"test-excluded", "2026-12-04T00:00:00Z", "test-shape", "", programsv1.Provenance_PROVENANCE_TEST, programsv1.ProgramStatus_PROGRAM_STATUS_FAILED, false},
+		{"replay-excluded", "2026-12-05T00:00:00Z", "replay-shape", "", programsv1.Provenance_PROVENANCE_REPLAY, programsv1.ProgramStatus_PROGRAM_STATUS_FAILED, false},
+	} {
+		saveCohortProgram(t, repo, call.id, call.created, call.provenance, call.status, call.shape, call.caller, call.verified)
+	}
+	result, err := repo.MineFailureCohort(ctx, FailureCohortFilter{Since: mustTime(t, start), Until: mustTime(t, end), Limit: 2})
+	require.NoError(t, err)
+	require.Equal(t, start, result.GetWindowStart())
+	require.Equal(t, end, result.GetWindowEnd())
+	require.EqualValues(t, 10, result.GetWindowRunCount(), "end-exclusive, before-window, test, and replay rows are excluded")
+	require.EqualValues(t, 9, result.GetRunDenominator())
+	require.EqualValues(t, 9, result.GetFailedRunCount())
+	require.EqualValues(t, 1, result.GetUnsettledRunCount())
+	require.EqualValues(t, 1, result.GetAmbiguousIdentityRunCount())
+	require.EqualValues(t, 1, result.GetTestRunsExcluded())
+	require.EqualValues(t, 1, result.GetOtherProvenanceRunsExcluded())
+	require.EqualValues(t, 3, result.GetTotalFailureClasses())
+	require.True(t, result.GetClassTruncated())
+	require.Len(t, result.GetTopClasses(), 2)
+	require.Equal(t, "alpha", result.GetTopClasses()[0].GetShape())
+	require.EqualValues(t, 5, result.GetTopClasses()[0].GetCount(), "class ranking aggregates across caller groups")
+	require.Equal(t, "unknown_no_domain_owner_receipt_joined", result.GetTopClasses()[0].GetEffectReceiptStatus())
+	require.Equal(t, "unknown_no_linked_retry_or_recovery_record", result.GetTopClasses()[0].GetRetryRecoveryStatus())
+	require.Equal(t, "beta", result.GetTopClasses()[1].GetShape())
+	require.EqualValues(t, 3, result.GetTopClasses()[1].GetCount())
+	require.EqualValues(t, 5, result.GetTotalFailureGroups())
+	require.True(t, result.GetTruncated())
+	require.Len(t, result.GetShapes(), 2)
+	for _, group := range result.GetShapes() {
+		require.NotContains(t, group.GetCallerRef(), "caller-a")
+		require.NotContains(t, group.GetCallerRef(), "caller-b")
+		require.NotContains(t, group.GetCallerRef(), "caller-c")
+		require.NotContains(t, group.GetCallerRef(), "private-caller")
+		require.NotEmpty(t, group.GetEffectReceiptStatus())
+		require.NotEmpty(t, group.GetRetryRecoveryStatus())
+	}
+}
+
 func TestMineFailureCohortWindowValidationAndDefaultEndpoint(t *testing.T) {
 	d := newFailureCohortDB(t)
 	fixed := time.Date(2026, 12, 2, 15, 20, 0, 123, time.UTC)

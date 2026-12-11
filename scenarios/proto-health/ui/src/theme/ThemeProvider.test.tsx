@@ -1,5 +1,5 @@
 /**
- * ThemeProvider tests — verify the data-theme attribute toggles in response to
+ * ThemeProvider tests — verify the data-resolved-theme attribute toggles in response to
  * user choice and that the choice persists to localStorage. `system` is the
  * only branch that consults matchMedia; covered by stubbing matchMedia.
  */
@@ -19,32 +19,32 @@ const wrapper =
 describe("ThemeProvider", () => {
   beforeEach(() => {
     window.localStorage.clear();
-    document.documentElement.removeAttribute("data-theme");
+    document.documentElement.removeAttribute("data-resolved-theme");
   });
 
   afterEach(() => {
     cleanup();
   });
 
-  it("sets data-theme on the html element for an explicit light choice", () => {
+  it("sets data-resolved-theme on the html element for an explicit light choice", () => {
     renderHook(() => useTheme(), { wrapper: wrapper("light") });
-    expect(document.documentElement.getAttribute("data-theme")).toBe("light");
+    expect(document.documentElement.getAttribute("data-resolved-theme")).toBe("light");
   });
 
-  it("sets data-theme to dark when the user chooses dark", () => {
+  it("sets data-resolved-theme to dark when the user chooses dark", () => {
     const { result } = renderHook(() => useTheme(), { wrapper: wrapper("light") });
     act(() => result.current.setTheme("dark"));
-    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+    expect(document.documentElement.getAttribute("data-resolved-theme")).toBe("dark");
     expect(document.documentElement.getAttribute("data-resolved-theme")).toBe("dark");
     expect(result.current.choice).toBe("dark");
     expect(result.current.resolved).toBe("dark");
   });
 
-  it("removes data-theme when the user chooses system", () => {
+  it("removes data-resolved-theme when the user chooses system", () => {
     // matchMedia in jsdom defaults to no-match; resolved should be "light".
     const { result } = renderHook(() => useTheme(), { wrapper: wrapper("light") });
     act(() => result.current.setTheme("system"));
-    expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
+    expect(document.documentElement.hasAttribute("data-resolved-theme")).toBe(false);
     expect(document.documentElement.getAttribute("data-resolved-theme")).toBe("light");
     expect(result.current.choice).toBe("system");
   });

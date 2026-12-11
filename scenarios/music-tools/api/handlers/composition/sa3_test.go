@@ -20,8 +20,8 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/vrooli/api-core/blobstore"
+	sharedcapacity "github.com/vrooli/vrooli/packages/capacity"
 
-	"music-tools/internal/capacity"
 	core "music-tools/internal/composition"
 	"music-tools/internal/jobs"
 	"music-tools/internal/models"
@@ -330,19 +330,9 @@ func sa3TestWAV(frames int) []byte {
 
 type forbiddenACEBroker struct{ calls atomic.Int32 }
 
-func (b *forbiddenACEBroker) Claim(context.Context, string, uint64, uint64) (capacity.Verdict, error) {
+func (b *forbiddenACEBroker) Admit(context.Context, sharedcapacity.Work) (sharedcapacity.RenewableLease, sharedcapacity.Verdict, error) {
 	b.calls.Add(1)
-	return capacity.Verdict{}, errors.New("ACE admission must not run for SA3")
-}
-
-func (b *forbiddenACEBroker) Release(context.Context, capacity.ClaimRef) error {
-	b.calls.Add(1)
-	return nil
-}
-
-func (b *forbiddenACEBroker) Heartbeat(context.Context, capacity.ClaimRef) error {
-	b.calls.Add(1)
-	return nil
+	return nil, sharedcapacity.Verdict{}, errors.New("ACE admission must not run for SA3")
 }
 
 func TestSA3RealJobAdmissionBypassesACEClaimsAndRetainsDurableProvenance(t *testing.T) {

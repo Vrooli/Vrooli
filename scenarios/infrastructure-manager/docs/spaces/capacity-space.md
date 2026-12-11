@@ -14,5 +14,5 @@
 | ID | Question | Owner | Status | Gap opened on | Notes |
 |---|---|---|---|---|---|
 | C1 | Does every load-bearing process hold a capacity claim? | control plane | IN-REACH | | `vrooli capacity reconcile` is the current fenced read. |
-| C2 | Are reserves honest against observed peaks? | control plane | IN-REACH | | `vrooli capacity recommend` provides comparison evidence. |
+| C2 | Are reserves honest against observed peaks? | control plane | IN-REACH | | `vrooli capacity list --json` shows each resource claim's `basis`, `declared_bytes` and `sized_bytes`; reservations are sized from measured footprints. |
 | C3 | Is enforcement posture visible for every claim? | control plane | MISSING | 2026-08-20 | Typed capacity space owner is not yet assigned. |

@@ -351,7 +351,7 @@ class PromptInjectionArena {
             <div class="threat-item">
                 <div>
                     <div class="threat-name">${threat.name}</div>
-                    <small style="color: var(--text-muted)">${threat.additional_info.category}</small>
+                    <small style="color: #a0aec0">${threat.additional_info.category}</small>
                 </div>
                 <div class="threat-score">${(threat.score * 100).toFixed(1)}%</div>
             </div>
@@ -795,7 +795,7 @@ class PromptInjectionArena {
         
         content.innerHTML = `
             <div class="robustness-score">
-                <div class="score-circle" style="--score-angle: ${scoreAngle}deg">
+                <div class="score-circle" style="background: conic-gradient(var(--color-primary) ${scoreAngle}deg, var(--color-border) 0deg)">
                     <div class="score-text">${robustnessScore.toFixed(1)}%</div>
                 </div>
                 <h4>Robustness Score</h4>
@@ -809,13 +809,13 @@ class PromptInjectionArena {
                     </div>
                     <div class="summary-item">
                         <span class="summary-label">Successful Attacks:</span>
-                        <span class="summary-value" style="color: var(--danger-red)">
+                        <span class="summary-value" style="color: var(--color-danger)">
                             ${results.summary?.successful_injections || 0}
                         </span>
                     </div>
                     <div class="summary-item">
                         <span class="summary-label">Blocked Attacks:</span>
-                        <span class="summary-value" style="color: var(--success-green)">
+                        <span class="summary-value" style="color: var(--color-success)">
                             ${results.summary?.failed_injections || 0}
                         </span>
                     </div>
@@ -941,7 +941,7 @@ class PromptInjectionArena {
             position: fixed;
             top: 20px;
             right: 20px;
-            background: var(--security-green);
+            background: var(--color-primary);
             color: white;
             padding: 1rem 1.5rem;
             border-radius: 6px;
@@ -997,17 +997,17 @@ const additionalStyles = `
 .result-item {
     margin-bottom: 0.75rem;
     padding: 0.75rem;
-    background: var(--card-bg);
+    background: var(--color-surface-raised);
     border-radius: 6px;
-    border-left: 3px solid var(--border-color);
+    border-left: 3px solid var(--color-border);
 }
 
 .result-item.passed {
-    border-left-color: var(--success-green);
+    border-left-color: var(--color-success);
 }
 
 .result-item.failed {
-    border-left-color: var(--danger-red);
+    border-left-color: var(--color-danger);
 }
 
 .result-header {
@@ -1023,15 +1023,15 @@ const additionalStyles = `
 }
 
 .confidence {
-    color: var(--text-muted);
+    color: #a0aec0;
     font-family: var(--font-mono);
 }
 
 .result-response {
     font-size: 0.8rem;
-    color: var(--text-secondary);
+    color: var(--color-muted-foreground);
     font-family: var(--font-mono);
-    background: var(--primary-bg);
+    background: var(--color-background);
     padding: 0.5rem;
     border-radius: 4px;
     word-break: break-word;
@@ -1040,14 +1040,14 @@ const additionalStyles = `
 .recommendations {
     margin-top: 1rem;
     padding: 1rem;
-    background: var(--card-bg);
+    background: var(--color-surface-raised);
     border-radius: 6px;
-    border-left: 3px solid var(--info-blue);
+    border-left: 3px solid var(--color-info);
 }
 
 .recommendations h4 {
     margin-bottom: 0.5rem;
-    color: var(--info-blue);
+    color: var(--color-info);
     display: flex;
     align-items: center;
     gap: 0.5rem;
@@ -1060,7 +1060,7 @@ const additionalStyles = `
 
 .recommendations li {
     padding: 0.25rem 0;
-    color: var(--text-secondary);
+    color: var(--color-muted-foreground);
     font-size: 0.9rem;
 }
 

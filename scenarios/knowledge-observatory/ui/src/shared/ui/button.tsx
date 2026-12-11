@@ -1,6 +1,6 @@
 // DOC: docs/concepts/ARCHITECTURE.md#ui-surface
 import { Slot } from "@radix-ui/react-slot";
-import { Button as RclButton } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "../lib/utils";
 

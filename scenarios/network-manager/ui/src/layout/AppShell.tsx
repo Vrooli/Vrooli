@@ -1,5 +1,5 @@
 import { AppShell as LibraryAppShell } from "@vrooli/react-component-library/AppShell/2";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { SUPPORTED_LOCALES, getCurrentLocale, getLocaleConfig, setLocale, useTranslation } from "../i18n";
@@ -32,7 +32,6 @@ export function AppShell() {
     items={NAV_ITEMS.map((item) => { const Icon = item.icon; return { id: item.key, href: item.path, label: t(item.labelKey), icon: <Icon size={16} aria-hidden />, current: item.end ? pathname === item.path : pathname === item.path || pathname.startsWith(`${item.path}/`), mobile: PHONE_TAB_KEYS.has(item.key),
         testId: selectors.layout.navLink({ key: item.key }) }; })}
     utility={<ShellUtility />}
-    renderLink={(item, { href, children, ...props }) => <NavLink to={href} end={item.id === "brand" || NAV_ITEMS.find((entry) => entry.key === item.id)?.end} {...props}>{children}</NavLink>}
     onNavigate={(item) => navigate(item.href)} navigationLabel={t(strings.layout.sidebarLabel)} mobileNavigationLabel={t(strings.layout.bottomNavLabel)} sidebarStorageKey="network-manager.sidebar-width" testId={selectors.layout.shell}>
     <Outlet />
   </LibraryAppShell>;

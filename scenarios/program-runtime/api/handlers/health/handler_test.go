@@ -101,6 +101,7 @@ func TestHealthHandler(t *testing.T) {
 			got := apihttptest.MustUnmarshalProto[healthv1.Response](t, body)
 			var raw map[string]any
 			require.NoError(t, json.Unmarshal(body, &raw))
+			require.Equal(t, "source-sha256-test", raw["artifact_build_identity"], "response.artifact_build_identity")
 			require.Equal(t, tc.wantStatus, got.Status, "response.status")
 			require.Equal(t, "react-vite-test", got.Service, "response.service")
 			require.Equal(t, "1.0.0", got.Version, "response.version")

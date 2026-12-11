@@ -182,7 +182,17 @@ program-runtime programs get "<id>"
 program-runtime programs wait "<id>" --timeout 90s
 program-runtime programs list --session-id "<session-id>"
 program-runtime programs mine --include-operator
+program-runtime programs mine --since 2026-11-24T18:09:20Z --until 2026-12-08T18:09:20Z --top-limit 5
 ```
+
+`programs mine` without a window preserves its legacy all-time response. For a
+cohort, use both `--since` and `--until` (RFC3339, half-open `[since, until)`)
+or `--window-days 14` (service-clock window), optionally with `--top-limit 1..5`.
+The windowed response reports the top distinct failure classes across callers
+and separately returns bounded privacy-safe caller/provenance detail groups,
+including denominator, exclusions, identity ambiguity, truncation, and explicit
+effect-receipt/recovery status. `unknown_*` receipt or recovery status means no
+owner record was joined; it must not be treated as success or zero effects.
 
 Program output remains bounded by default. `--include-materialized` permits
 explicit materialization but still applies the stated output limit.

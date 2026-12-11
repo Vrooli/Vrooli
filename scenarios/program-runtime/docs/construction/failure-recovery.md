@@ -33,3 +33,9 @@ Fix the named cause and submit a new program:
 
 `program-runtime programs mine` aggregates recurring causes across the corpus,
 which is how repeated friction becomes visible to the readiness board.
+For a bounded class cohort, pass `--since <RFC3339> --until <RFC3339>` or
+`--window-days 14`. The interval is half-open, and the result separates globally
+ranked distinct classes from caller/provenance detail groups. Read the returned
+denominator, exclusions, unsettled and ambiguous identity counts before comparing
+windows. Receipt and recovery fields remain `unknown_*` until owner evidence is
+joined; invocation outcomes do not prove external effects or recovery.

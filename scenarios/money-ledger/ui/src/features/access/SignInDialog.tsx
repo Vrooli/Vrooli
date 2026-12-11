@@ -5,8 +5,8 @@ import { Button } from "@vrooli/react-component-library/Button/2";
 import { PasswordInput } from "@vrooli/react-component-library/PasswordInput/2";
 
 import { signIn } from "../../api/access";
-import { Dialog } from "../../components/ui/dialog";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Dialog } from "@vrooli/react-component-library/Dialog/1";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { selectors } from "../../consts/selectors";
 import { strings } from "../../consts/strings";
 import { useTranslation } from "../../i18n";

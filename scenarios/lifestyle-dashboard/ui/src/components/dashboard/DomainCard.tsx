@@ -6,7 +6,7 @@
  * [REQ:LD-DOMAIN-HEALTH] - Visual health status display
  */
 import { Heart } from "lucide-react";
-import { StatusBadge } from "./StatusBadge";
+import { StatusBadge } from "@vrooli/react-component-library/StatusBadge/1";
 import { Card } from "../ui";
 import { formatRelativeTime } from "../../lib/format";
 import type { Domain } from "../../lib/api";
@@ -35,7 +35,11 @@ export function DomainCard({ domain, onClick }: DomainCardProps) {
             <p className="text-xs text-slate-500">{domain.name}</p>
           </div>
         </div>
-        <StatusBadge status={domain.status} />
+        <StatusBadge
+          tone={domain.status === "active" ? "success" : domain.status === "unhealthy" ? "danger" : "neutral"}
+        >
+          {domain.status}
+        </StatusBadge>
       </div>
       {domain.description && (
         <p className="mt-3 text-sm text-slate-400 line-clamp-2">{domain.description}</p>

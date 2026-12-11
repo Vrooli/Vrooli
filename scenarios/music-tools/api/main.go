@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -9,7 +10,6 @@ import (
 	"path/filepath"
 
 	"music-tools/internal/capabilities"
-	"music-tools/internal/capacity"
 	cleanupdomain "music-tools/internal/cleanup"
 	"music-tools/internal/jobs"
 	"music-tools/internal/librarysync"
@@ -19,6 +19,7 @@ import (
 	musicstorage "music-tools/internal/storage"
 
 	"github.com/vrooli/api-core/schedule"
+	sharedcapacity "github.com/vrooli/vrooli/packages/capacity"
 
 	"github.com/vrooli/api-core/apihttp"
 	"github.com/vrooli/api-core/database"
@@ -106,7 +107,7 @@ func main() {
 	// Scenario Dependency Analyzer admission is currently below the host disk
 	// reserve, so nil deliberately keeps model-backed requests fail-closed until
 	// the canonical policy adapter can be injected here.
-	musicCapacityBroker := capacity.CLICapacityBroker{}
+	musicCapacityBroker := &sharedcapacity.HostBroker{}
 	compositionState, err := compositionH.NewStateWithCapacityStorageAndRightsEvaluatorAndJobSetup(db.Primary(), musicCapacityBroker, musicBlobs, nil, func(manager *jobs.Manager) error {
 		return transformationH.RegisterOperations(manager, musicBlobs)
 	})
@@ -165,7 +166,11 @@ func main() {
 	if err := apiserver.Run(apiserver.Config{
 		Handler:        handler,
 		LifecycleHooks: lifecycle.Hooks{Quiesce: librarySync.Quiesce, Resume: librarySync.Resume},
-		Cleanup:        func(ctx context.Context) error { librarySync.Stop(); compositionState.Close(); return db.Close() },
+		Cleanup: func(ctx context.Context) error {
+			librarySync.Stop()
+			compositionState.Close()
+			return errors.Join(musicCapacityBroker.Close(), db.Close())
+		},
 	}); err != nil {
 		log.Fatalf("Server error: %v", err)
 	}

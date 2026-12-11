@@ -17,7 +17,7 @@ Use this document to answer:
 ## Role In Vrooli
 
 **This scenario is not sold on its own.** It is a capability primitive, in the same
-relationship to saleable products that `image-tools` has to `backdrop-studio` and
+relationship to saleable products that `image-tools` has to `graphics-studio` and
 `asset-studio`. Its commercial role is to make consuming scenarios possible and to
 keep their unit economics intact.
 

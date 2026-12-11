@@ -83,7 +83,7 @@ mistaken for full-quality output.
 
 `music-tools` is a capability primitive with no opinion about taste or libraries,
 in the same relationship to `music-library` that `image-tools` has to
-`backdrop-studio` and `asset-studio`. `audio-tools` owns speech and is not a
+`graphics-studio` and `asset-studio`. `audio-tools` owns speech and is not a
 dependency in either direction.
 
 The scenario depends on no other scenario. A capability primitive that depended on

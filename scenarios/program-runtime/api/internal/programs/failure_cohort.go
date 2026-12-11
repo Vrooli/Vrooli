@@ -122,6 +122,52 @@ func (r *sqliteRepository) MineFailureCohort(ctx context.Context, filter Failure
 		TestFailuresExcluded: testFailures, OtherProvenanceRunsExcluded: otherRuns,
 		UnsettledRunCount: unsettled,
 	}
+	limit := filter.Limit
+	if limit == 0 {
+		limit = maxFailureCohorts
+	}
+	if limit < 1 || limit > maxFailureCohorts {
+		return nil, errors.New("top cohort limit must be between one and five")
+	}
+	classExpr := `CASE WHEN failure_shape = '' THEN 'unclassified' ELSE failure_shape END`
+	classWhere := `created_at >= ? AND created_at < ? AND status = 'failed' AND (` + realClause + `)`
+	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(DISTINCT `+classExpr+`) FROM programs WHERE `+classWhere, start, end).Scan(&response.TotalFailureClasses); err != nil {
+		return nil, fmt.Errorf("count failure classes: %w", err)
+	}
+	outerClassExpr := `CASE WHEN p.failure_shape = '' THEN 'unclassified' ELSE p.failure_shape END`
+	classSQL := `SELECT ` + outerClassExpr + `, COUNT(*), MIN(p.created_at), MAX(p.created_at),
+		(SELECT cause.failure_cause FROM programs cause
+		 WHERE cause.created_at >= ? AND cause.created_at < ? AND cause.status = 'failed'
+		 AND (` + strings.ReplaceAll(realClause, "provenance", "cause.provenance") + `)
+		 AND (CASE WHEN cause.failure_shape = '' THEN 'unclassified' ELSE cause.failure_shape END) = ` + outerClassExpr + `
+		 GROUP BY cause.failure_cause ORDER BY COUNT(*) DESC, cause.failure_cause ASC LIMIT 1)
+		FROM programs p WHERE p.created_at >= ? AND p.created_at < ? AND p.status = 'failed'
+		AND (` + strings.ReplaceAll(realClause, "provenance", "p.provenance") + `)
+		GROUP BY ` + outerClassExpr + ` ORDER BY COUNT(*) DESC, 1 ASC LIMIT ?`
+	classRows, err := r.db.QueryContext(ctx, classSQL, start, end, start, end, limit)
+	if err != nil {
+		return nil, fmt.Errorf("read top failure classes: %w", err)
+	}
+	for classRows.Next() {
+		item := &programsv1.FailureClassSummary{}
+		var cause string
+		if err := classRows.Scan(&item.Shape, &item.Count, &item.FirstSeen, &item.LastSeen, &cause); err != nil {
+			classRows.Close()
+			return nil, fmt.Errorf("scan top failure class: %w", err)
+		}
+		if value, ok := programsv1.FailureCause_value[cause]; ok {
+			item.DominantFailureCause = programsv1.FailureCause(value)
+		}
+		item.EffectReceiptStatus = "unknown_no_domain_owner_receipt_joined"
+		item.RetryRecoveryStatus = "unknown_no_linked_retry_or_recovery_record"
+		response.TopClasses = append(response.TopClasses, item)
+	}
+	if err := classRows.Err(); err != nil {
+		classRows.Close()
+		return nil, fmt.Errorf("iterate top failure classes: %w", err)
+	}
+	classRows.Close()
+	response.ClassTruncated = response.TotalFailureClasses > int64(len(response.TopClasses))
 
 	callerExpr := `CASE WHEN p.provenance = '1' AND p.caller_identity_verified = 1 AND p.caller_run_id <> '' THEN p.caller_run_id ELSE '' END`
 	shapeExpr := `CASE WHEN p.failure_shape = '' THEN 'unclassified' ELSE p.failure_shape END`
@@ -131,7 +177,6 @@ func (r *sqliteRepository) MineFailureCohort(ctx context.Context, filter Failure
 	if err := r.db.QueryRowContext(ctx, groupCountSQL, groupArgs...).Scan(&response.TotalFailureGroups); err != nil {
 		return nil, fmt.Errorf("count failure cohort groups: %w", err)
 	}
-	limit := filter.Limit
 	groupSQL := `SELECT ` + shapeExpr + `, p.provenance, ` + callerExpr + `, COUNT(*), MIN(p.created_at), MAX(p.created_at)
 		FROM programs p WHERE ` + groupWhere + `
 		GROUP BY ` + shapeExpr + `, p.provenance, ` + callerExpr + `
@@ -287,6 +332,7 @@ func (r *memoryRepository) MineFailureCohort(_ context.Context, filter FailureCo
 	}
 	groups := map[failureCohortKey][]*programsv1.Program{}
 	callerTotals := map[string][2]int64{}
+	classGroups := map[string][]*programsv1.Program{}
 	for _, p := range r.programs {
 		created := p.GetCreatedAt()
 		if created < response.WindowStart || created >= response.WindowEnd {
@@ -330,6 +376,7 @@ func (r *memoryRepository) MineFailureCohort(_ context.Context, filter FailureCo
 		if p.GetStatus() == programsv1.ProgramStatus_PROGRAM_STATUS_FAILED {
 			totals[1]++
 			groups[key] = append(groups[key], clone(p))
+			classGroups[key.shape] = append(classGroups[key.shape], clone(p))
 		}
 		callerTotals[callerKeyString(key.provenance, callerID)] = totals
 	}
@@ -356,6 +403,45 @@ func (r *memoryRepository) MineFailureCohort(_ context.Context, filter FailureCo
 	}
 	if limit > maxFailureCohorts {
 		return nil, errors.New("top cohort limit exceeds five")
+	}
+	classNames := make([]string, 0, len(classGroups))
+	for className := range classGroups {
+		classNames = append(classNames, className)
+	}
+	sort.Slice(classNames, func(i, j int) bool {
+		if len(classGroups[classNames[i]]) != len(classGroups[classNames[j]]) {
+			return len(classGroups[classNames[i]]) > len(classGroups[classNames[j]])
+		}
+		return classNames[i] < classNames[j]
+	})
+	response.TotalFailureClasses = int64(len(classNames))
+	response.ClassTruncated = len(classNames) > int(limit)
+	if len(classNames) > int(limit) {
+		classNames = classNames[:limit]
+	}
+	for _, className := range classNames {
+		items := classGroups[className]
+		item := &programsv1.FailureClassSummary{Shape: className, Count: int64(len(items)),
+			EffectReceiptStatus: "unknown_no_domain_owner_receipt_joined", RetryRecoveryStatus: "unknown_no_linked_retry_or_recovery_record"}
+		causes := map[programsv1.FailureCause]int{}
+		for _, p := range items {
+			created := p.GetCreatedAt()
+			if item.FirstSeen == "" || created < item.FirstSeen {
+				item.FirstSeen = created
+			}
+			if created > item.LastSeen {
+				item.LastSeen = created
+			}
+			causes[p.GetFailureCause()]++
+		}
+		bestCount := 0
+		for cause, count := range causes {
+			if count > bestCount || (count == bestCount && count > 0 && (item.DominantFailureCause == programsv1.FailureCause_FAILURE_CAUSE_UNSPECIFIED || cause < item.DominantFailureCause)) {
+				item.DominantFailureCause = cause
+				bestCount = count
+			}
+		}
+		response.TopClasses = append(response.TopClasses, item)
 	}
 	response.Truncated = len(keys) > int(limit)
 	if len(keys) > int(limit) {

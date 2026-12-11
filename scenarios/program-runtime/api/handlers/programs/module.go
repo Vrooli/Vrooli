@@ -179,6 +179,16 @@ func (h *handler) PortfolioStats(ctx context.Context, req *connect.Request[progr
 }
 
 func (h *handler) MineFailures(ctx context.Context, req *connect.Request[programsv1.MineFailuresRequest]) (*connect.Response[programsv1.MineFailuresResponse], error) {
+	if req.Msg.GetSince() != "" || req.Msg.GetUntil() != "" || req.Msg.GetWindowDays() != 0 || req.Msg.GetTopLimit() != 0 {
+		response, err := h.service.MineFailureCohort(ctx, req.Msg)
+		if err != nil {
+			if errors.Is(err, internalprograms.ErrInvalidFailureCohortRequest) {
+				return nil, connect.NewError(connect.CodeInvalidArgument, err)
+			}
+			return nil, connect.NewError(connect.CodeInternal, err)
+		}
+		return connect.NewResponse(response), nil
+	}
 	shapes := h.service.MineFailures(ctx, req.Msg.IncludeOperator)
 	return connect.NewResponse(&programsv1.MineFailuresResponse{Shapes: shapes, Count: int64(len(shapes))}), nil
 }

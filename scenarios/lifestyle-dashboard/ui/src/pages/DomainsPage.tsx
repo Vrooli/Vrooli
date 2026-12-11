@@ -9,7 +9,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Heart, RefreshCw, ChevronLeft } from "lucide-react";
 import { Link } from "react-router-dom";
 
-import { StatusBadge } from "../components/dashboard";
+import { StatusBadge } from "@vrooli/react-component-library/StatusBadge/1";
 import { Card } from "../components/ui";
 import { fetchDomains, type Domain } from "../lib/api";
 import { formatRelativeTime } from "../lib/format";
@@ -82,7 +82,11 @@ export default function DomainsPage() {
                       <h3 className="font-medium text-lg">{domain.display_name}</h3>
                       <p className="text-sm text-slate-400">{domain.name}</p>
                     </div>
-                    <StatusBadge status={domain.status} />
+                    <StatusBadge
+                      tone={domain.status === "active" ? "success" : domain.status === "unhealthy" ? "danger" : "neutral"}
+                    >
+                      {domain.status}
+                    </StatusBadge>
                   </div>
                   {domain.description && (
                     <p className="mt-3 text-sm text-slate-400 line-clamp-2">{domain.description}</p>
@@ -131,7 +135,11 @@ export default function DomainsPage() {
                       <h3 className="font-medium text-lg">{domain.display_name}</h3>
                       <p className="text-sm text-slate-400">{domain.name}</p>
                     </div>
-                    <StatusBadge status={domain.status} />
+                    <StatusBadge
+                      tone={domain.status === "active" ? "success" : domain.status === "unhealthy" ? "danger" : "neutral"}
+                    >
+                      {domain.status}
+                    </StatusBadge>
                   </div>
                   {domain.description && (
                     <p className="mt-3 text-sm text-slate-400 line-clamp-2">{domain.description}</p>

@@ -12,7 +12,7 @@ import type { Route } from "../../shared/controllers/routeController";
 import { buildDocMetaViewModel, type DocViewMode } from "../../shared/controllers/viewerController";
 import { useScenarioExplorer } from "../../shared/hooks/explorerHooks";
 import { useResizableLayout } from "../../shared/hooks/useResizableLayout";
-import { useIsMobileOrTablet } from "../../shared/hooks/useViewportSize";
+import { useMediaQuery } from "@vrooli/react-component-library/useMediaQuery/1";
 import { fetchDocContent } from "../../shared/services/documentationApi";
 import { DocTree } from "./components/DocTree";
 import { DocViewer } from "./components/DocViewer";
@@ -27,7 +27,7 @@ export type ExplorerPageProps = {
 type MobileView = "scenarios" | "tree" | "viewer";
 
 export function ExplorerPage({ onNavigate }: ExplorerPageProps) {
-  const isMobileOrTablet = useIsMobileOrTablet();
+  const isMobileOrTablet = useMediaQuery("(max-width: 1023px)");
   const { state: layoutState, handleScenarioResize, handleViewerResize } = useResizableLayout();
 
   // Mobile navigation state

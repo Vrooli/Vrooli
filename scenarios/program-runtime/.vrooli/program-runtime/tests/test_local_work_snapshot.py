@@ -132,6 +132,9 @@ def test_sample_offsets_disclose_output_coverage():
 
 def test_missing_research_is_unavailable_and_does_not_create_zero_inventory(tmp_path):
     child = Child('research-workspace-review', {'status': 'unavailable', 'signals': {'unique_runs': 0}, 'errors': [{'class': 'workspace_unavailable'}], 'evidence': []})
+    # This consumer pins the research-workspace-review artifact. A generic
+    # fixture digest would correctly make the child envelope fail validation.
+    child.metadata['digest'] = '7370a5f43c74f72277829a370a51221396e75f9a92a24eb1aa6f23cd41d37f97'
     result, _, _ = execute({'research_root': str(tmp_path)}, {'research': child})
     sources = result['signals']['sources']
     assert sources['research_catalog']['status'] == 'unavailable'

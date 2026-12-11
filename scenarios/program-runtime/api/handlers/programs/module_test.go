@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -55,6 +56,23 @@ func TestLearningFindingsProjectionBoundsAndRedactsAuthority(t *testing.T) {
 	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err))
 	_, err = (&handler{}).ListLearningFindings(ctx, connect.NewRequest(&programsv1.ListLearningFindingsRequest{}))
 	require.Equal(t, connect.CodeUnavailable, connect.CodeOf(err))
+}
+
+func TestMineFailuresRoutesExactWindowToCohortService(t *testing.T) {
+	fixed := time.Date(2026, 12, 8, 18, 9, 20, 0, time.UTC)
+	service := internalprograms.NewService(internalprograms.Options{Clock: func() time.Time { return fixed }})
+	h := &handler{service: service}
+	response, err := h.MineFailures(context.Background(), connect.NewRequest(&programsv1.MineFailuresRequest{
+		Since: "2026-11-24T18:09:20Z", Until: "2026-12-08T18:09:20Z", TopLimit: 5,
+	}))
+	require.NoError(t, err)
+	require.Equal(t, "2026-11-24T18:09:20Z", response.Msg.GetWindowStart())
+	require.Equal(t, "2026-12-08T18:09:20Z", response.Msg.GetWindowEnd())
+	require.EqualValues(t, 0, response.Msg.GetWindowRunCount())
+	require.Empty(t, response.Msg.GetTopClasses())
+
+	_, err = h.MineFailures(context.Background(), connect.NewRequest(&programsv1.MineFailuresRequest{Since: "2026-11-24T18:09:20Z"}))
+	require.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err), "one-sided explicit windows must fail closed")
 }
 
 func TestDiscoveryEvalEndpointIsDeclared(t *testing.T) {

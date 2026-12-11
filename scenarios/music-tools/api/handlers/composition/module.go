@@ -14,7 +14,6 @@ import (
 	"maps"
 	"math"
 	"net/http"
-	"net/url"
 	"os"
 	"slices"
 	"strconv"
@@ -114,46 +113,7 @@ func NewStateWithCapacityStorageAndRightsEvaluatorAndJobSetup(db jobs.SQLExecuto
 		if provider == providerACE && input.ResolvedStyle != nil && broker != nil {
 			return state.aceAdmission(ctx, input)
 		}
-		release, meta, err := capacity.Admit(ctx, cancel, broker, job.ID, 7516192768, 6442450944)
-		if err != nil || meta["capacity_degrade"] == "" {
-			return release, meta, err
-		}
-		degradeURL := state.ResourceURL + "/v1/capacity/degrade?to=" + url.QueryEscape(meta["capacity_degrade"])
-		applyCtx, applyCancel := context.WithTimeout(ctx, 10*time.Second)
-		defer applyCancel()
-		request, requestErr := http.NewRequestWithContext(applyCtx, http.MethodPost, degradeURL, nil)
-		if requestErr != nil {
-			if release != nil {
-				release()
-			}
-			return nil, nil, requestErr
-		}
-		response, requestErr := state.HTTP.Do(request)
-		if requestErr != nil {
-			if release != nil {
-				release()
-			}
-			return nil, nil, fmt.Errorf("capacity degrade: %w", requestErr)
-		}
-		defer response.Body.Close()
-		if response.StatusCode >= http.StatusMultipleChoices {
-			body, _ := io.ReadAll(io.LimitReader(response.Body, 2048))
-			if release != nil {
-				release()
-			}
-			return nil, nil, fmt.Errorf("capacity degrade returned %s: %s", response.Status, string(body))
-		}
-		var applied struct {
-			RestartRequired bool   `json:"restart_required"`
-			Rung            string `json:"applied_rung"`
-		}
-		if err := json.NewDecoder(io.LimitReader(response.Body, 4096)).Decode(&applied); err != nil || applied.RestartRequired || applied.Rung != meta["capacity_degrade"] {
-			if release != nil {
-				release()
-			}
-			return nil, nil, fmt.Errorf("resource cannot apply capacity rung without managed restart; no tenant was restarted")
-		}
-		return release, meta, nil
+		return capacity.Admit(ctx, cancel, broker, job.ID, 7516192768)
 	}, OnComplete: func(job jobs.Job) {
 		var replenishment composeRequest
 		if job.Operation == "compose-replenish" && json.Unmarshal(job.Payload, &replenishment) == nil {

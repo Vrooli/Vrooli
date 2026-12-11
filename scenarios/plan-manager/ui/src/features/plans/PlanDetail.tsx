@@ -2,9 +2,9 @@ import { useState } from "react";
 import { Archive } from "lucide-react";
 
 import { AsyncBoundary } from "../../components/AsyncBoundary";
-import { StatusBadge } from "../../components/StatusBadge";
+import { PlanStatusChip } from "../../components/PlanStatusChip";
 import { Card, MetaRow, SectionPanel } from "../../components/Surfaces";
-import { Button } from "@vrooli/react-component-library/Button/2.2.14";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { MarkdownRenderer } from "@vrooli/react-component-library/markdown-renderer/0";
 import { MermaidViewer } from "../../components/markdown/MermaidViewer";
 import { selectors } from "../../consts/selectors";
@@ -121,7 +121,7 @@ function PhaseCard({ phase, onMermaidOpen }: { phase: Phase; onMermaidOpen: (cod
         <h4 className="text-sm font-semibold text-app-foreground">
           {phase.order}. {phase.title}
         </h4>
-        <StatusBadge descriptor={phaseStatusDescriptor(phase.status)} />
+        <PlanStatusChip descriptor={phaseStatusDescriptor(phase.status)} />
       </div>
       {phase.intent ? (
         <p className="mt-2 text-sm text-app-muted-foreground">{phase.intent}</p>
@@ -271,7 +271,7 @@ function PlanBody({ plan }: { plan: Plan }) {
             {plan.title}
           </h2>
           <div className="flex flex-wrap items-center gap-2 text-xs text-app-muted-foreground">
-            <StatusBadge descriptor={planStatusDescriptor(plan.status)} />
+            <PlanStatusChip descriptor={planStatusDescriptor(plan.status)} />
             {plan.slug ? <span className="font-mono">{plan.slug}</span> : null}
             {plan.updatedAt ? (
               <span>
@@ -426,7 +426,7 @@ function PlanBody({ plan }: { plan: Plan }) {
               {plan.references.map((ref) => (
                 <li key={ref.id} className="flex flex-wrap items-center gap-2 text-sm">
                   <span className="break-all font-mono text-xs text-app-foreground">{ref.target}</span>
-                  <StatusBadge descriptor={stalenessDescriptor(ref.staleness)} />
+                  <PlanStatusChip descriptor={stalenessDescriptor(ref.staleness)} />
                 </li>
               ))}
             </ul>
