@@ -42,6 +42,24 @@ async function readJson(path) {
   catch (error) { if (error.code === "ENOENT") return null; throw error; }
 }
 
+async function discoverScenarioUIs(scenariosRoot = SCENARIOS) {
+  const entries = await readdir(scenariosRoot, { withFileTypes: true });
+  const uis = [];
+  for (const entry of entries) {
+    // Hidden directories under scenarios are temporary worktrees and staging
+    // copies, not members of the scenario fleet. They can contain complete UI
+    // packages, so package.json alone is not sufficient to identify a target.
+    if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
+    const uiDir = join(scenariosRoot, entry.name, "ui");
+    const packageJson = await readJson(join(uiDir, "package.json"));
+    if (!packageJson) continue;
+    const declared = { ...(packageJson.dependencies ?? {}), ...(packageJson.devDependencies ?? {}) };
+    if (!declared.react || !declared["react-dom"]) continue;
+    uis.push({ scenario: entry.name, uiDir, packageJson });
+  }
+  return uis;
+}
+
 const SOURCE_EXTENSIONS = [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"];
 
 // Parse each import declaration independently, so bindings cannot bleed across
@@ -300,15 +318,9 @@ async function census() {
       manifestHashes.push(`${assetDir.name}:${createHash("sha256").update(JSON.stringify(manifest)).digest("hex")}`);
     }
   }
-  const scenarios = await readdir(SCENARIOS, { withFileTypes: true });
   const uis = [];
-  for (const entry of scenarios.filter((item) => item.isDirectory())) {
-    const uiDir = join(SCENARIOS, entry.name, "ui");
-    const pkg = await readJson(join(uiDir, "package.json"));
-    if (!pkg) continue;
-    const declared = { ...(pkg.dependencies ?? {}), ...(pkg.devDependencies ?? {}) };
-    if (!declared.react || !declared["react-dom"]) continue;
-    uis.push(await analyzeUI(entry.name, uiDir, pkg, componentAssets));
+  for (const entry of await discoverScenarioUIs()) {
+    uis.push(await analyzeUI(entry.scenario, entry.uiDir, entry.packageJson, componentAssets));
   }
   const adoption = Object.fromEntries(["substantive", "scaffold-only", "none"].map((state) => [state, uis.filter((ui) => ui.adoption === state).length]));
   const countBy = (field) => Object.fromEntries([...new Set(uis.flatMap((ui) => ui[field]))].sort().map((asset) => [asset, uis.filter((ui) => ui[field].includes(asset)).length]));
@@ -384,7 +396,7 @@ async function census() {
   };
 }
 
-export { analyzeUI, importsIn, moduleRequests };
+export { analyzeUI, discoverScenarioUIs, importsIn, moduleRequests };
 
 function summary(report) {
   const { totals, scope } = report;

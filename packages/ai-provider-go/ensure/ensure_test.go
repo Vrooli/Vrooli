@@ -28,7 +28,7 @@ type checker struct {
 	err     error
 }
 
-func (c checker) Present(context.Context, []string, []string) (map[string]bool, error) {
+func (c checker) Present(context.Context, string, []string) (map[string]bool, error) {
 	return c.present, c.err
 }
 

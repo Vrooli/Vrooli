@@ -2,18 +2,19 @@ package commands
 
 import (
 	"context"
-	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/vrooli/cli-core/cliutil/hostsem"
+	"github.com/vrooli/vrooli/internal/hostinventory"
 	"github.com/vrooli/vrooli/internal/process"
 	"github.com/vrooli/vrooli/internal/resources"
+	sharedcapacity "github.com/vrooli/vrooli/packages/capacity"
 	"github.com/vrooli/vrooli/resources/ollaya/cli/internal/policy"
 	"github.com/vrooli/vrooli/resources/ollaya/cli/internal/residency"
 	"github.com/vrooli/vrooli/resources/ollaya/cli/internal/upstream"
@@ -388,40 +389,53 @@ func (h *Handlers) admit(ctx context.Context, kind string, bytes int64) (bool, s
 	if h.CapacityAdmit != nil {
 		return h.CapacityAdmit(ctx, kind, bytes)
 	}
-	args := []string{"capacity", "admit",
-		"--owner-kind", "resource", "--owner-id", "ollaya",
-		"--resource-kind", kind,
-		"--preferred", fmt.Sprintf("%d", bytes), "--floor", fmt.Sprintf("%d", bytes),
-		"--priority", "service", "--json"}
-	if kind == admitKindVRAM {
-		args = append(args, "--gpu-index", "0")
+	work := sharedcapacity.Work{OwnerID: "ollaya", Tier: "service", NoReclaim: true}
+	switch kind {
+	case admitKindVRAM:
+		uuid, err := ollayaGPUUUID(ctx)
+		if err != nil {
+			return false, "", err
+		}
+		work.Demand = sharedcapacity.Demand{VRAMBytes: bytes, GPUUUID: uuid}
+	case admitKindRAM:
+		work.Demand = sharedcapacity.Demand{RAMBytes: bytes}
+	default:
+		return false, "", fmt.Errorf("unknown capacity kind %q", kind)
 	}
-	raw, err := h.controlPlane(ctx, "vrooli", args...)
+	broker, err := sharedcapacity.NewBroker(ctx, "")
 	if err != nil {
 		return false, "", err
 	}
-	var out struct {
-		Admitted bool `json:"admitted"`
-		Verdict  struct {
-			Kind   string `json:"kind"`
-			Reason string `json:"reason"`
-		} `json:"verdict"`
-	}
-	if err := json.Unmarshal(raw, &out); err != nil {
+	verdict, probeErr := broker.Probe(ctx, work)
+	if err := errors.Join(probeErr, broker.Close()); err != nil {
 		return false, "", err
 	}
-	reason := strings.TrimSpace(out.Verdict.Reason)
-	if reason == "" {
-		reason = out.Verdict.Kind
-	}
-	return out.Admitted, reason, nil
+	return probeAnswer(verdict)
 }
 
-func (h *Handlers) controlPlane(ctx context.Context, name string, args ...string) ([]byte, error) {
-	if h.RunControlPlane != nil {
-		return h.RunControlPlane(ctx, name, args...)
+// probeAnswer reads a probe's verdict as the yes/no the placement flow asks,
+// with the reason a no gives.
+func probeAnswer(verdict sharedcapacity.Verdict) (bool, string, error) {
+	reason := strings.TrimSpace(verdict.Reason)
+	if reason == "" {
+		reason = verdict.Kind
 	}
-	return exec.CommandContext(ctx, name, args...).Output()
+	return verdict.Kind == "grant", reason, nil
+}
+
+// ollayaGPUUUID names the device Ollaya's VRAM is admitted on: GPU 0, the one
+// its placement has always been pinned to.
+func ollayaGPUUUID(ctx context.Context) (string, error) {
+	snapshot, err := hostinventory.CollectGPUFacts(ctx)
+	if err != nil {
+		return "", fmt.Errorf("read GPU inventory: %w", err)
+	}
+	for _, gpu := range snapshot.GPUs {
+		if gpu.Index == 0 && strings.TrimSpace(gpu.UUID) != "" {
+			return strings.TrimSpace(gpu.UUID), nil
+		}
+	}
+	return "", errors.New("GPU 0 has no identified UUID in the host inventory")
 }
 
 func humanGiB(bytes int64) string {

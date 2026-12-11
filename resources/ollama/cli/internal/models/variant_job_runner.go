@@ -28,7 +28,7 @@ func (r ownerVariantRunner) Run(ctx context.Context, jobID string) (variantjobs.
 	if err != nil {
 		return variantjobs.Record{}, err
 	}
-	admitter, closeBroker, err := variantjobs.NewSharedWorkerAdmitter(ctx, nil)
+	admitter, closeBroker, err := variantjobs.NewSharedWorkerAdmitter(ctx)
 	if err != nil {
 		return variantjobs.Record{}, fmt.Errorf("open managed variant capacity admission: %w", err)
 	}

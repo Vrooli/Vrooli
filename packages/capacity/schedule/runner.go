@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	clockschedule "github.com/vrooli/api-core/schedule"
+	capacity "github.com/vrooli/vrooli/packages/capacity"
 )
 
 // Result is what an executor reports back: actual cost and resumable progress.
@@ -45,48 +45,55 @@ type CheckpointExecutor interface {
 	ExecuteWithCheckpoint(ctx context.Context, job Job, checkpoint Checkpointer) (Result, error)
 }
 
+// TryLaterError is an executor's answer that the work refused to run for want
+// of capacity. The job returns to the queue without using an attempt.
+type TryLaterError struct{ Reason string }
+
+func (e *TryLaterError) Error() string { return "try later: " + e.Reason }
+
+// TryLater reports that the work refused to run for want of capacity.
+func TryLater(reason string) error { return &TryLaterError{Reason: reason} }
+
 // SchedulerConfig configures a Scheduler.
 type SchedulerConfig struct {
 	// Store is required.
 	Store *Store
 	// Policy is normalized; zero values become documented defaults.
 	Policy Policy
-	// Admission is required. Production use wraps packages/capacity.Broker with
-	// NewBrokerAdmission.
+	// Admission is required. Production use is NewBrokerAdmission over
+	// capacity.NewBroker.
 	Admission Admission
 	// Executor is required.
 	Executor Executor
-	// Observer is required for idle mode and for RequireIdle. In production use
-	// BrokerObserver over the capacity broker.
-	Observer HostObserver
+	// Kinds are the job kinds this scheduler runs; it leaves every other kind
+	// to the scheduler that runs it. Required: one database serves several
+	// runners, and a runner must never hand a job to the wrong executor.
+	Kinds []string
 	// LeaseOwner identifies this runner on job leases. Defaults to a random id.
 	LeaseOwner string
 	// LeaseTTL overrides Policy.LeaseTTL.
 	LeaseTTL time.Duration
 	// Interval overrides Policy.Interval for Run.
 	Interval time.Duration
-	// MaintenanceFile is an optional absolute path to a live maintenance window.
-	MaintenanceFile string
 }
 
-// Scheduler selects, admits, executes and records deferred work.
+// Scheduler selects, starts, executes and records deferred work.
 type Scheduler struct {
-	store           *Store
-	policy          Policy
-	admission       Admission
-	executor        Executor
-	observer        HostObserver
-	leaseOwner      string
-	leaseTTL        time.Duration
-	interval        time.Duration
-	maintenanceFile string
+	store      *Store
+	policy     Policy
+	admission  Admission
+	executor   Executor
+	kinds      []string
+	leaseOwner string
+	leaseTTL   time.Duration
+	interval   time.Duration
 
 	mu sync.Mutex
 }
 
-// New builds a scheduler. The store, admission and executor are required; a
-// scheduler that cannot admit or cannot execute is a configuration bug, not a
-// degraded mode.
+// New builds a scheduler. The store, admission, executor and kinds are
+// required; a scheduler that cannot start or cannot execute is a configuration
+// bug, not a degraded mode.
 func New(cfg SchedulerConfig) (*Scheduler, error) {
 	if cfg.Store == nil {
 		return nil, errors.New("schedule: scheduler requires a store")
@@ -96,6 +103,15 @@ func New(cfg SchedulerConfig) (*Scheduler, error) {
 	}
 	if cfg.Executor == nil {
 		return nil, errors.New("schedule: scheduler requires an executor")
+	}
+	var kinds []string
+	for _, kind := range cfg.Kinds {
+		if kind = strings.TrimSpace(kind); kind != "" {
+			kinds = append(kinds, kind)
+		}
+	}
+	if len(kinds) == 0 {
+		return nil, errors.New("schedule: scheduler requires the job kinds it runs")
 	}
 	policy, err := cfg.Policy.Normalized()
 	if err != nil {
@@ -107,26 +123,19 @@ func New(cfg SchedulerConfig) (*Scheduler, error) {
 	if cfg.Interval > 0 {
 		policy.Interval = cfg.Interval
 	}
-	if policy.Mode == ModeIdle && cfg.Observer == nil {
-		return nil, errors.New("schedule: idle mode requires a host observer")
-	}
-	if policy.RequireIdle && cfg.Observer == nil {
-		return nil, errors.New("schedule: RequireIdle requires a host observer")
-	}
 	owner := strings.TrimSpace(cfg.LeaseOwner)
 	if owner == "" {
 		owner = NewID("scheduler")
 	}
 	return &Scheduler{
-		store:           cfg.Store,
-		policy:          policy,
-		admission:       cfg.Admission,
-		executor:        cfg.Executor,
-		observer:        cfg.Observer,
-		leaseOwner:      owner,
-		leaseTTL:        policy.LeaseTTL,
-		interval:        policy.Interval,
-		maintenanceFile: cfg.MaintenanceFile,
+		store:      cfg.Store,
+		policy:     policy,
+		admission:  cfg.Admission,
+		executor:   cfg.Executor,
+		kinds:      kinds,
+		leaseOwner: owner,
+		leaseTTL:   policy.LeaseTTL,
+		interval:   policy.Interval,
 	}, nil
 }
 
@@ -140,16 +149,18 @@ func (s *Scheduler) LeaseOwner() string { return s.leaseOwner }
 // early or had nothing to do; it is the answer to "why is my queue not moving".
 type TickResult struct {
 	At time.Time
-	// Gate explains why the tick stopped or had nothing to do. It is the
-	// answer to "why is my queue not moving".
+	// Gate explains why the tick stopped or had nothing to do.
 	Gate string
-	// Warnings records non-terminal notes: a degraded admission, a group
-	// skipped for the model-load budget, a lease race lost to another runner.
+	// Warnings records non-terminal notes: a group skipped for the model-load
+	// budget, a lease race lost to another runner.
 	Warnings  []string
 	Recovered int
 	Expired   int
 	Ran       int
-	Deferred  int
+	// Held counts jobs the start rule kept waiting.
+	Held int
+	// Deferred counts jobs returned to the queue after an attempt.
+	Deferred int
 	// Failed counts failed execution attempts. A retry increments both Failed
 	// and Deferred.
 	Failed   int
@@ -182,17 +193,8 @@ func (s *Scheduler) tick(ctx context.Context) (TickResult, error) {
 	}
 	result.Expired = expired
 
-	gate, err := s.gate(ctx)
-	if err != nil {
-		return result, err
-	}
-	if gate != "" {
-		result.Gate = gate
-		return result, nil
-	}
-
 	now := s.store.now()
-	ready, err := s.store.Ready(ctx, 0)
+	ready, err := s.store.Ready(ctx, s.kinds, 0)
 	if err != nil {
 		return result, err
 	}
@@ -200,11 +202,22 @@ func (s *Scheduler) tick(ctx context.Context) (TickResult, error) {
 	if err != nil {
 		return result, err
 	}
+	if s.policy.Mode != ModePassive {
+		// Explicit operator work bypasses budgets: the operator asked for it now.
+		if reason := s.budgetGate(budget); reason != "" {
+			result.Gate = reason
+			return result, nil
+		}
+	}
 	ready = applyShareGate(ready, s.policy, budget)
 	ready = readyForMode(ready, s.policy.Mode)
 	if len(ready) == 0 {
 		result.Gate = "queue: no ready jobs"
 		return result, nil
+	}
+	seconds, err := s.measure(ctx, ready)
+	if err != nil {
+		return result, err
 	}
 
 	groups := groupCandidates(ready)
@@ -223,7 +236,7 @@ func (s *Scheduler) tick(ctx context.Context) (TickResult, error) {
 		if err != nil {
 			return result, err
 		}
-		if reason := s.budgetGate(budget); reason != "" {
+		if reason := s.budgetGate(budget); reason != "" && s.policy.Mode != ModePassive {
 			result.Gate = reason
 			break
 		}
@@ -253,7 +266,7 @@ func (s *Scheduler) tick(ctx context.Context) (TickResult, error) {
 			break
 		}
 
-		note, stop, err := s.dispatch(ctx, batch, &result)
+		note, stop, err := s.dispatch(ctx, batch, seconds, &result)
 		if err != nil {
 			return result, err
 		}
@@ -265,48 +278,38 @@ func (s *Scheduler) tick(ctx context.Context) (TickResult, error) {
 			break
 		}
 	}
-	if result.Gate == "" && result.Ran == 0 && result.Deferred == 0 {
+	if result.Gate == "" && result.Ran == 0 && result.Deferred == 0 && result.Held == 0 {
 		result.Gate = "queue: nothing runnable"
 	}
 	return result, nil
 }
 
-func (s *Scheduler) maintenanceGate() string {
-	return clockschedule.MaintenanceReason(s.maintenanceFile, s.store.now())
-}
-
-// gate evaluates mode, idle and window gating. It returns a reason when the tick
-// must not select, and "" when selection may proceed. A gating error (an
-// unreadable budget, a failed observation) is returned, never turned into a
-// silent "nothing to do".
-func (s *Scheduler) gate(ctx context.Context) (string, error) {
-	if reason := s.maintenanceGate(); reason != "" {
-		return reason, nil
-	}
-	now := s.store.now()
-	checksIdle := s.policy.Mode == ModeIdle || s.policy.RequireIdle
-	if checksIdle {
-		state, err := s.observer.Observe(ctx)
-		if err != nil {
-			return "idle: host observation unavailable: " + err.Error(), nil
+// measure replaces each job's submitted run time with the measured one where
+// completed runs of the same kind, owner and named series exist. The returned map holds the
+// replaced values by job id, for the run record.
+func (s *Scheduler) measure(ctx context.Context, jobs []Job) (map[string]float64, error) {
+	type key struct{ kind, owner, series string }
+	cache := map[key]*float64{}
+	replaced := map[string]float64{}
+	for i := range jobs {
+		k := key{jobs[i].Kind, jobs[i].Owner, jobs[i].Series}
+		measured, seen := cache[k]
+		if !seen {
+			value, ok, err := s.store.MeasuredSeconds(ctx, k.kind, k.owner, k.series)
+			if err != nil {
+				return nil, err
+			}
+			if ok {
+				measured = &value
+			}
+			cache[k] = measured
 		}
-		if !s.policy.idleObservation(&state) {
-			return fmt.Sprintf("idle: host busy (load1=%.2f availableRam=%d)", state.Load1, state.AvailableRAMBytes), nil
+		if measured != nil {
+			jobs[i].Estimate.Seconds = *measured
+			replaced[jobs[i].ID] = *measured
 		}
 	}
-	checksWindows := s.policy.Mode == ModeIdle || s.policy.Mode == ModeBalanced
-	if checksWindows && !s.policy.windowsOpen(now) {
-		return "window: closed", nil
-	}
-	if s.policy.Mode == ModePassive {
-		// Explicit operator work bypasses budgets: the operator asked for it now.
-		return "", nil
-	}
-	budget, err := s.store.budgetSnapshot(ctx, now)
-	if err != nil {
-		return "", fmt.Errorf("read budget for gating: %w", err)
-	}
-	return s.budgetGate(budget), nil
+	return replaced, nil
 }
 
 // budgetGate reports the first exhausted hard budget, if any. Model loads are
@@ -322,160 +325,178 @@ func (s *Scheduler) budgetGate(budget budgetSnapshot) string {
 	return ""
 }
 
-// dispatch admits and runs one batch. stop reports that the tick must end
-// (capacity was refused, so lower-value groups will be refused too).
-func (s *Scheduler) dispatch(ctx context.Context, batch []Job, result *TickResult) (gate string, stop bool, err error) {
-	if reason := s.maintenanceGate(); reason != "" {
-		return reason, true, nil
-	}
+// startRequest is the start question for one batch.
+func startRequest(batch []Job) StartRequest {
 	ids := make([]string, len(batch))
+	var notBefore time.Time
+	var deadline *time.Time
 	for i, job := range batch {
 		ids[i] = job.ID
+		if job.NotBefore.After(notBefore) {
+			notBefore = job.NotBefore
+		}
+		if job.Deadline != nil && (deadline == nil || job.Deadline.Before(*deadline)) {
+			at := *job.Deadline
+			deadline = &at
+		}
 	}
-	request := AdmissionRequest{
-		JobID:         strings.Join(ids, ","),
-		Kind:          batch[0].Kind,
-		Owner:         batch[0].Owner,
-		ResourceClass: batch[0].ResourceClass,
-		Estimate:      aggregateEstimate(batch),
-		Priority:      batch[0].Priority,
-		NoReclaim:     true,
+	demand, seconds := aggregateDemand(batch)
+	return StartRequest{
+		JobIDs:     ids,
+		Kind:       batch[0].Kind,
+		Owner:      batch[0].Owner,
+		Tier:       groupTier(batch),
+		Demand:     demand,
+		Run:        time.Duration(seconds * float64(time.Second)),
+		NotBefore:  notBefore,
+		Deadline:   deadline,
+		NoReclaim:  batch[0].NoReclaim,
+		SelfAdmits: batch[0].SelfAdmits,
 	}
-	lease, verdict, err := s.admission.Acquire(ctx, request)
+}
+
+func groupTier(batch []Job) Tier {
+	tier := TierBatch
+	for _, job := range batch {
+		if job.Tier.rank() > tier.rank() {
+			tier = job.Tier
+		}
+	}
+	return tier
+}
+
+// holdDowntime is the start rule's planned-downtime hold. It holds every job,
+// so a tick that meets it stops asking.
+const holdDowntime = "downtime"
+
+// holdError marks a batch whose start question failed. It is retried like a
+// hold: the failure is the host's, not the job's.
+const holdError = "error"
+
+// dispatch asks whether one batch may start and runs it if so. stop reports
+// that the tick must end: the host is in planned downtime.
+func (s *Scheduler) dispatch(ctx context.Context, batch []Job, seconds map[string]float64, result *TickResult) (gate string, stop bool, err error) {
+	request := startRequest(batch)
+	lease, start, startErr := s.admission.Start(ctx, request)
 	if lease != nil {
 		defer releaseLease(lease)
 	}
-	if err != nil {
-		return "", true, fmt.Errorf("admit batch: %w", err)
+	if startErr != nil {
+		if ctx.Err() != nil {
+			return "", true, ctx.Err()
+		}
+		if err := s.store.Hold(ctx, request.JobIDs, holdError, "the start question failed: "+startErr.Error()); err != nil {
+			return "", true, err
+		}
+		result.Held += len(batch)
+		return "start: " + startErr.Error(), false, nil
 	}
-	if reason := s.maintenanceGate(); reason != "" {
-		return reason, true, nil
-	}
-	if !verdict.Granted() {
-		s.deferBatch(ctx, batch, verdictReason(verdict), result)
-		return "admission: " + verdict.Kind, true, nil
+	if !start.Run {
+		reason := strings.TrimSpace(start.Reason)
+		if reason == "" {
+			reason = start.Hold
+		}
+		if err := s.store.Hold(ctx, request.JobIDs, start.Hold, reason); err != nil {
+			return "", true, err
+		}
+		result.Held += len(batch)
+		if start.Hold == holdDowntime {
+			return "hold: " + holdDowntime + ": " + reason, true, nil
+		}
+		return "", false, nil
 	}
 	if lease == nil {
+		// Work that admits itself holds nothing here.
 		lease = releasedLease{}
 	}
 
 	leased, err := s.store.Lease(ctx, LeaseOptions{
-		JobIDs:     ids,
+		JobIDs:     request.JobIDs,
 		Owner:      s.leaseOwner,
 		TTL:        s.leaseTTL,
 		ModelDwell: s.policy.ModelDwell,
+		Seconds:    seconds,
 	})
 	if err != nil {
 		if errors.Is(err, ErrNotLeasable) || errors.Is(err, ErrJobNotFound) {
 			// Another runner leased the batch between selection and this call.
 			// Losing that race is expected, not an infrastructure failure.
-			return "lease: contended", true, nil
+			return "lease: contended", false, nil
 		}
 		return "", true, err
 	}
+	renewable, _ := lease.(capacity.RenewableLease)
 	for _, item := range leased {
-		if err := s.runJob(ctx, item, lease, result); err != nil {
+		if err := s.runJob(ctx, item, renewable, result); err != nil {
 			return "", true, err
 		}
-	}
-	if verdict.Kind == VerdictDegrade {
-		return "admission: degraded", false, nil
 	}
 	return "", false, nil
 }
 
-func (s *Scheduler) runJob(ctx context.Context, item LeasedJob, admissionLease Lease, result *TickResult) error {
+func (s *Scheduler) runJob(ctx context.Context, item LeasedJob, admission capacity.RenewableLease, result *TickResult) error {
 	execCtx, cancelExec := context.WithCancel(ctx)
 	claim := item.Job.LeaseClaim()
-	stop := s.startRenewals(execCtx, claim, admissionLease, cancelExec)
+	stop := s.startRenewals(execCtx, claim, admission, cancelExec)
 	defer func() {
 		stop()
 		cancelExec()
 	}()
 
-	// Bookkeeping must outlive caller cancellation: once a job has been admitted
-	// and executed, its outcome and its released capacity cannot depend on
-	// whether the process was asked to stop mid-run.
-	bookkeeping := func() (context.Context, context.CancelFunc) {
-		return context.WithTimeout(context.WithoutCancel(execCtx), bookkeepingTimeout)
-	}
+	// Bookkeeping must outlive caller cancellation: once a job has been started
+	// and executed, its outcome cannot depend on whether the process was asked
+	// to stop mid-run.
+	recordCtx, cancelRecord := context.WithTimeout(context.WithoutCancel(execCtx), bookkeepingTimeout)
+	defer cancelRecord()
 
 	outcome, execErr := s.execute(execCtx, item.Job)
-	if execErr != nil {
+	if ctx.Err() != nil && execErr != nil {
+		// The runner is stopping. The lease is left to expire, so the next
+		// runner finds the job, requeues it with its attempt counted, and
+		// runs it again.
+		return nil
+	}
+	var tryLater *TryLaterError
+	switch {
+	case errors.As(execErr, &tryLater):
+		if _, err := s.store.Defer(recordCtx, DeferOptions{
+			JobID: item.Job.ID, Lease: claim, Reason: "the work refused to run for want of capacity: " + tryLater.Reason,
+			Backoff: s.policy.backoff, GiveBack: true, ActualSeconds: outcome.ActualSeconds,
+		}); err != nil {
+			return err
+		}
+		result.Deferred++
+		return nil
+	case execErr != nil:
 		result.Failed++
 		if item.Job.Attempts >= item.Job.MaxAttempts {
-			recordCtx, cancel := bookkeeping()
-			defer cancel()
 			_, err := s.store.Complete(recordCtx, Completion{
-				JobID:         item.Job.ID,
-				Lease:         claim,
-				Outcome:       StateFailed,
-				ActualSeconds: outcome.ActualSeconds,
-				Items:         outcome.Items,
-				Tokens:        outcome.Tokens,
-				Checkpoint:    outcome.Checkpoint,
-				Reason:        "execution failed: " + execErr.Error(),
+				JobID: item.Job.ID, Lease: claim, Outcome: StateFailed,
+				ActualSeconds: outcome.ActualSeconds, Items: outcome.Items, Tokens: outcome.Tokens,
+				Checkpoint: outcome.Checkpoint, Reason: "execution failed: " + execErr.Error(),
 			})
-			if err != nil {
-				return err
-			}
-			return nil
+			return err
 		}
-		recordCtx, cancel := bookkeeping()
-		defer cancel()
-		_, err := s.store.Defer(recordCtx, DeferOptions{
-			JobID:         item.Job.ID,
-			Lease:         claim,
-			Reason:        "execution failed: " + execErr.Error(),
-			Backoff:       s.policy.backoff,
-			ActualSeconds: outcome.ActualSeconds,
-			Items:         outcome.Items,
-			Tokens:        outcome.Tokens,
-		})
-		if err != nil {
+		if _, err := s.store.Defer(recordCtx, DeferOptions{
+			JobID: item.Job.ID, Lease: claim, Reason: "execution failed: " + execErr.Error(),
+			Backoff: s.policy.backoff, Failed: true,
+			ActualSeconds: outcome.ActualSeconds, Items: outcome.Items, Tokens: outcome.Tokens,
+		}); err != nil {
 			return err
 		}
 		result.Deferred++
 		return nil
 	}
-	recordCtx, cancel := bookkeeping()
-	defer cancel()
-	_, err := s.store.Complete(recordCtx, Completion{
-		JobID:         item.Job.ID,
-		Lease:         claim,
-		Outcome:       StateCompleted,
-		ActualSeconds: outcome.ActualSeconds,
-		Items:         outcome.Items,
-		Tokens:        outcome.Tokens,
-		Checkpoint:    outcome.Checkpoint,
-	})
-	if err != nil {
+	if _, err := s.store.Complete(recordCtx, Completion{
+		JobID: item.Job.ID, Lease: claim, Outcome: StateCompleted,
+		ActualSeconds: outcome.ActualSeconds, Items: outcome.Items, Tokens: outcome.Tokens,
+		Checkpoint: outcome.Checkpoint,
+	}); err != nil {
 		return err
 	}
 	result.Ran++
 	result.Executed = append(result.Executed, item.Job.ID)
 	return nil
-}
-
-func (s *Scheduler) deferBatch(ctx context.Context, batch []Job, reason string, result *TickResult) {
-	for _, job := range batch {
-		if _, err := s.store.Defer(ctx, DeferOptions{
-			JobID:   job.ID,
-			Reason:  reason,
-			Backoff: s.policy.backoff,
-		}); err != nil {
-			result.Gate = "defer failed: " + err.Error()
-			return
-		}
-		result.Deferred++
-	}
-}
-
-func verdictReason(verdict Verdict) string {
-	if strings.TrimSpace(verdict.Reason) == "" {
-		return "admission " + verdict.Kind
-	}
-	return "admission " + verdict.Kind + ": " + verdict.Reason
 }
 
 // execute runs the executor with panic containment: a panicking batch job must
@@ -501,19 +522,26 @@ func (c storeCheckpointer) Save(ctx context.Context, checkpoint string) error {
 	return c.store.CheckpointLeased(ctx, c.claim, checkpoint)
 }
 
-// startRenewals keeps the job lease and (when renewable) the admission lease
-// alive while execution runs. Losing either lease cancels execution: continuing
-// to run would consume capacity the broker no longer attributes to this job. It
-// returns an idempotent stop function.
-func (s *Scheduler) startRenewals(ctx context.Context, claim LeaseClaim, admissionLease Lease, lost context.CancelFunc) func() {
-	if s.leaseTTL <= 0 {
-		return func() {}
+// startRenewals keeps the job lease alive while execution runs, and the
+// capacity claims through capacity.Maintain, which renews at the broker's own
+// cadence. Losing either cancels execution: continuing would use capacity the
+// broker no longer holds for this job, or a lease another runner may take.
+// It returns an idempotent stop function.
+func (s *Scheduler) startRenewals(ctx context.Context, claim LeaseClaim, admission capacity.RenewableLease, lost context.CancelFunc) func() {
+	var scope *capacity.Scope
+	if admission != nil {
+		scope = capacity.Maintain(ctx, admission)
+		go func() {
+			<-scope.Context().Done()
+			if scope.Lost() != nil {
+				lost()
+			}
+		}()
 	}
 	interval := s.leaseTTL / 3
 	if interval <= 0 {
 		interval = time.Second
 	}
-	renewable, _ := admissionLease.(RenewableLease)
 	done := make(chan struct{})
 	var once sync.Once
 	var wg sync.WaitGroup
@@ -529,22 +557,21 @@ func (s *Scheduler) startRenewals(ctx context.Context, claim LeaseClaim, admissi
 			case <-ctx.Done():
 				return
 			case <-ticker.C:
-				renewCtx := context.WithoutCancel(ctx)
-				if _, err := s.store.HeartbeatLease(renewCtx, claim, s.leaseTTL); err != nil {
+				if _, err := s.store.HeartbeatLease(context.WithoutCancel(ctx), claim, s.leaseTTL); err != nil {
 					lost()
 					return
-				}
-				if renewable != nil {
-					if err := renewable.Heartbeat(renewCtx); err != nil {
-						lost()
-						return
-					}
 				}
 			}
 		}
 	}()
 	return func() {
-		once.Do(func() { close(done) })
+		once.Do(func() {
+			close(done)
+			if scope != nil {
+				// The claims are released by dispatch once the batch ends.
+				scope.StopRenew()
+			}
+		})
 		wg.Wait()
 	}
 }
@@ -556,7 +583,7 @@ func releaseLease(lease Lease) {
 	if lease == nil {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(context.Background()), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	_ = lease.Release(ctx)
 }
@@ -586,43 +613,7 @@ func (s *Scheduler) Run(ctx context.Context) error {
 	}
 }
 
-// Status reports the current queue, budget, gate and last-run view.
+// Status reports the current queue, budget and last-run view.
 func (s *Scheduler) Status(ctx context.Context) (Status, error) {
-	status, err := s.store.Status(ctx, StatusOptions{Policy: s.policy})
-	if err != nil {
-		return Status{}, err
-	}
-	status.Maintenance, err = clockschedule.ReadMaintenance(s.maintenanceFile, status.At)
-	if err != nil {
-		status.Maintenance = &clockschedule.MaintenanceStatus{Error: err.Error()}
-	}
-	if s.observer != nil {
-		if state, observeErr := s.observer.Observe(ctx); observeErr == nil {
-			status.Idle = s.idleStatus(&state)
-		} else {
-			status.Idle = IdleStatus{Required: s.policy.Mode == ModeIdle || s.policy.RequireIdle, Reason: observeErr.Error()}
-		}
-	} else {
-		status.Idle = s.idleStatus(nil)
-	}
-	return status, nil
-}
-
-func (s *Scheduler) idleStatus(state *HostState) IdleStatus {
-	required := s.policy.Mode == ModeIdle || s.policy.RequireIdle
-	status := IdleStatus{Required: required}
-	if state != nil {
-		status.Observed = true
-		status.Load1 = state.Load1
-		status.AvailableRAMBytes = state.AvailableRAMBytes
-	}
-	if state == nil {
-		status.Reason = "no host observation"
-		return status
-	}
-	status.Idle = s.policy.idleObservation(state)
-	if !status.Idle {
-		status.Reason = fmt.Sprintf("load1=%.2f availableRam=%d", state.Load1, state.AvailableRAMBytes)
-	}
-	return status
+	return s.store.Status(ctx, StatusOptions{Policy: s.policy})
 }

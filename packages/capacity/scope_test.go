@@ -187,3 +187,49 @@ func TestScopeCancelsWhenTimedOutRenewalOutlivesStaleBudget(t *testing.T) {
 	}
 	_ = s.Release(context.Background())
 }
+
+func TestScopeLostNamesTheRenewalFailureOnlyWhenRenewalWasLost(t *testing.T) {
+	healthy := &scopeLease{heartbeat: func(context.Context) error { return nil }, release: func(context.Context) error { return nil }}
+	s := Maintain(context.Background(), healthy)
+	s.StopRenew()
+	if err := s.Lost(); err != nil {
+		t.Fatalf("a scope that was stopped reports a lost lease: %v", err)
+	}
+	_ = s.Release(context.Background())
+
+	fenced := errors.New("claim fenced")
+	lease := &scopeLease{heartbeat: func(context.Context) error { return fenced }, release: func(context.Context) error { return nil }}
+	s = maintain(context.Background(), lease, time.Millisecond, 0)
+	<-s.Context().Done()
+	s.StopRenew()
+	if err := s.Lost(); !errors.Is(err, fenced) {
+		t.Fatalf("Lost() = %v, want the renewal failure", err)
+	}
+	_ = s.Release(context.Background())
+}
+
+// Ending the work while a heartbeat is in flight cancels that heartbeat; the
+// cancellation is the owner finishing, not a lost lease.
+func TestScopeStopCancelsInflightHeartbeatWithoutLosingTheLease(t *testing.T) {
+	started := make(chan struct{})
+	lease := &scopeLease{
+		heartbeat: func(ctx context.Context) error {
+			close(started)
+			<-ctx.Done()
+			return ctx.Err()
+		},
+		release: func(context.Context) error { return nil },
+	}
+	s := maintain(context.Background(), lease, time.Millisecond, 0)
+	<-started
+	s.StopRenew()
+	if err := s.Lost(); err != nil {
+		t.Fatalf("stopping during a heartbeat reported a lost lease: %v", err)
+	}
+	if err := s.Context().Err(); err != nil {
+		t.Fatalf("stopping during a heartbeat cancelled the work: %v", err)
+	}
+	if err := s.Release(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+}

@@ -40,6 +40,9 @@ type RemovalContext struct {
 	// Stat reports whether an existing target is a directory; nil skips the
 	// check, treating every recursive flag as reaching a tree.
 	Stat func(string) (fs.FileInfo, error)
+	// ReadDir lists a folder, so a folder whose whole tree holds only
+	// folders can be told apart from one that holds data; nil skips the check.
+	ReadDir func(string) ([]fs.DirEntry, error)
 	// Created resolves, on first need, what the session created. Nil means no
 	// creation evidence: the floor and the declarations decide alone.
 	Created func() CreationEvidence
@@ -55,6 +58,7 @@ func HostRemovalContext(workingDirectory string) RemovalContext {
 		Lookup:           os.LookupEnv,
 		CaseInsensitive:  runtime.GOOS == "windows" || runtime.GOOS == "darwin",
 		Stat:             os.Lstat,
+		ReadDir:          os.ReadDir,
 	}
 	if home, err := os.UserHomeDir(); err == nil {
 		ctx.Home = home
@@ -259,6 +263,11 @@ func (z *removalZones) classify(target RemovalTarget) removalVerdict {
 		floor.reason = subject + floor.reason
 		return floor
 	}
+	if z.holdsNothing(path, target) {
+		verdict.action, verdict.zone = ActionAllow, "empty-folder"
+		verdict.reason = subject + " is a folder that holds nothing but empty folders, so deleting it loses no data"
+		return verdict
+	}
 	if rule, ok := z.containingRule(path); ok {
 		verdict.action, verdict.zone, verdict.source, verdict.provider = rule.Action, "declared", rule.Source, rule.Provider
 		verdict.reason = subject + ruleClause(rule, "is inside")
@@ -279,6 +288,56 @@ func (z *removalZones) classify(target RemovalTarget) removalVerdict {
 		z.loosenCreated(&verdict, target, path, recursive)
 	}
 	return verdict
+}
+
+// emptyTreeBudget bounds how many entries holdsNothing reads before it gives
+// up and lets the ordinary rules decide.
+const emptyTreeBudget = 256
+
+// holdsNothing reports whether deleting path loses no data: path is an
+// existing folder whose whole tree holds only folders (a file, link or device
+// anywhere is data). Protection exists for data that cannot be recovered
+// (RULES.md bright line 4), and an empty folder is recreated with mkdir.
+// The hard floor is decided before this check, and a location that is
+// itself a root (the home, repository, project configuration, scratch and
+// temporary roots, or a declared rule's root) or contains one keeps its
+// ordinary decision, because its existence may be what an owner relies on.
+func (z *removalZones) holdsNothing(path string, target RemovalTarget) bool {
+	if z.ctx.ReadDir == nil || z.ctx.Stat == nil || target.Glob || target.Unresolved != "" || path == "" {
+		return false
+	}
+	roots := append([]string{z.home, z.repo, z.git, z.config, z.scratch}, z.temps...)
+	for _, rule := range z.rules {
+		roots = append(roots, rule.root)
+	}
+	for _, root := range roots {
+		if z.within(root, path) {
+			return false
+		}
+	}
+	info, err := z.ctx.Stat(path)
+	if err != nil || !info.IsDir() {
+		return false
+	}
+	budget := emptyTreeBudget
+	return z.onlyFolders(path, &budget)
+}
+
+func (z *removalZones) onlyFolders(dir string, budget *int) bool {
+	entries, err := z.ctx.ReadDir(dir)
+	if err != nil {
+		return false
+	}
+	for _, entry := range entries {
+		*budget--
+		if *budget < 0 || entry.Type()&fs.ModeType != fs.ModeDir {
+			return false
+		}
+		if !z.onlyFolders(filepath.Join(dir, entry.Name()), budget) {
+			return false
+		}
+	}
+	return true
 }
 
 // loosenCreated lets the session delete what it created. Only a floor-default

@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -19,12 +18,7 @@ import (
 // requirement module records that difference. Compile-verified only.
 
 func containedCommand(spec ContainedSpec) (*Contained, error) {
-	cmd := exec.Command(spec.Path, spec.Args...)
-	cmd.Env = spec.Env
-	cmd.Dir = spec.Dir
-	cmd.Stdin = spec.Stdin
-	cmd.Stdout = spec.Stdout
-	cmd.Stderr = spec.Stderr
+	cmd := containedExecCommand(spec.Path, spec.Args, spec)
 	cmd.SysProcAttr = detachedProcessAttrs()
 	containment := spec.Containment
 	return &Contained{Cmd: cmd, Method: MethodJob, after: func(c *Contained) error {
@@ -189,24 +183,8 @@ func scopeFrozen(ref ScopeRef) (bool, error) {
 // syscalls this package binds. Callers render this as undetermined.
 func scopeProcesses(ScopeRef) ([]int, error) { return nil, ErrUnsupported }
 
-func scopeOccupancy(ScopeRef) (Occupancy, error) { return Occupancy{}, ErrUnsupported }
-
-func scopeChildren(ScopeRef) ([]ScopeRef, error) { return nil, ErrUnsupported }
-
-// adoptIntoScope is unsupported here: neither a process group nor a Job
-// Object can take over a process that is already running under another.
-// Placement must happen at birth on these platforms.
-func adoptIntoScope(AdoptSpec) (ScopeRef, string, error) {
-	return ScopeRef{Kind: ScopeKindNone}, MethodNone, ErrUnsupported
-}
-
-func sliceCgroupPath(string) (string, error) { return "", ErrUnsupported }
-
 // supportsContainment reports true: Job Objects are a kernel primitive on
 // every supported Windows host. Per this package's evidence note the body is
 // compile- and fixture-verified only, so true asserts an implemented
 // primitive, not an observed one.
 func supportsContainment() bool { return true }
-
-// stopScope is not implemented on this platform; see StopScope.
-func stopScope(ScopeRef) error { return ErrUnsupported }

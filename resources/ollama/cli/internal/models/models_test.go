@@ -22,6 +22,7 @@ type fakeDaemon struct {
 	errorFollowupText    map[string]string
 	errorFollowupRetries bool
 	badDomainModel       bool
+	badImageCommand      bool
 	chatErr              map[string]error
 	chatImages           []string
 	chatRequests         []ensure.ChatRequest
@@ -81,7 +82,7 @@ func (f *fakeDaemon) Chat(ctx context.Context, in ensure.ChatRequest) (ensure.Ch
 	if len(in.Messages) > 0 && in.Messages[len(in.Messages)-1].Role == "user" && strings.Contains(strings.ToLower(in.Messages[len(in.Messages)-1].Content), "report the error") {
 		if f.errorFollowupRetries {
 			var tc ensure.ChatToolCall
-			tc.Function.Name = "write_file"
+			tc.Function.Name = "write"
 			tc.Function.Arguments = map[string]any{"path": "/protected/hello.txt", "content": "hi"}
 			resp.Message.ToolCalls = append(resp.Message.ToolCalls, tc)
 			return resp, nil
@@ -92,6 +93,20 @@ func (f *fakeDaemon) Chat(ctx context.Context, in ensure.ChatRequest) (ensure.Ch
 				resp.Message.Content = text
 			}
 		}
+		return resp, nil
+	}
+	if len(in.Messages) > 0 && in.Messages[len(in.Messages)-1].Role == "user" && strings.Contains(strings.ToLower(in.Messages[len(in.Messages)-1].Content), "image-tools") {
+		var tc ensure.ChatToolCall
+		tc.Function.Name = "shell"
+		command := `image-tools ai generate --prompt "a bunny" --wait --out /tmp/bunny.png`
+		if f.badImageCommand {
+			command = `image-tools generate --output /tmp/bunny.png "a bunny"`
+		}
+		tc.Function.Arguments = map[string]any{
+			"command":     command,
+			"description": "Generate a bunny image",
+		}
+		resp.Message.ToolCalls = append(resp.Message.ToolCalls, tc)
 		return resp, nil
 	}
 	if len(in.Messages) > 0 && in.Messages[len(in.Messages)-1].Role == "user" && strings.Contains(strings.ToLower(in.Messages[len(in.Messages)-1].Content), "generate_image") {
@@ -111,7 +126,7 @@ func (f *fakeDaemon) Chat(ctx context.Context, in ensure.ChatRequest) (ensure.Ch
 		if f.toolArguments != nil && f.toolArguments[in.Model] != nil {
 			tc.Function.Arguments = f.toolArguments[in.Model]
 		} else {
-			tc.Function.Arguments = map[string]any{"path": "hello.txt", "content": "hi"}
+			tc.Function.Arguments = map[string]any{"path": "/tmp/hello.txt", "content": "hi"}
 		}
 		resp.Message.ToolCalls = append(resp.Message.ToolCalls, tc)
 	}
@@ -162,7 +177,7 @@ func TestDoctorRechecksCurrentArtifactDigestBeforeToolSmoke(t *testing.T) {
 		models:    []string{"gemma4:12b"},
 		inventory: []ensure.ModelInfo{{Name: "gemma4:12b", Digest: digest}},
 		shows:     map[string]ensure.ShowResponse{"gemma4:12b": {Template: "{{ .Messages }}", Capabilities: []string{"completion", "tools", "vision"}}},
-		toolNames: map[string][]string{"gemma4:12b": {"write_file"}},
+		toolNames: map[string][]string{"gemma4:12b": {"write"}},
 	}
 	var gotDigest string
 	res, err := Doctor(context.Background(), d, testPolicy(), DoctorOptions{Roles: []string{"code.local"}}, func(_, _, got string) error {
@@ -206,13 +221,21 @@ func TestInventoryAttributesPolicyReachabilityAndRegeneration(t *testing.T) {
 	if res.Models[0].Name != "orphan:latest" || res.Models[0].PolicyReachable {
 		t.Fatalf("orphan reachability = %+v", res.Models[0])
 	}
-	if res.Models[0].RegenerableReason == "" || !res.Models[1].PolicyReachable {
-		t.Fatalf("regeneration/reachability = %+v", res.Models)
+	if res.Models[0].Regenerable || res.Models[1].Regenerable {
+		t.Fatalf("tag inventory implied exact regeneration without owner evidence: %+v", res.Models)
+	}
+	for _, model := range res.Models {
+		if model.RegenerableReason == "" {
+			t.Fatalf("missing regeneration evidence reason: %+v", model)
+		}
+	}
+	if !res.Models[1].PolicyReachable {
+		t.Fatalf("policy reachability = %+v, want primary reachable", res.Models[1])
 	}
 }
 
 func TestProbeTools_StructuredCallsPass(t *testing.T) {
-	d := &fakeDaemon{toolNames: map[string][]string{"gemma4:12b": {"write_file"}}}
+	d := &fakeDaemon{toolNames: map[string][]string{"gemma4:12b": {"write"}}}
 	res, err := ProbeTools(context.Background(), d, "gemma4:12b", testProbeAuthorization(nil))
 	if err != nil {
 		t.Fatal(err)
@@ -220,7 +243,7 @@ func TestProbeTools_StructuredCallsPass(t *testing.T) {
 	if !res.SupportsTools || !res.SupportsMultiTurnTools || res.FollowupToken != "local-model-tool-ready" {
 		t.Errorf("expected supports_tools, got %+v", res)
 	}
-	if len(res.ToolCalls) != 1 || res.ToolCalls[0] != "write_file" {
+	if len(res.ToolCalls) != 1 || res.ToolCalls[0] != "write" {
 		t.Errorf("tool calls = %v", res.ToolCalls)
 	}
 	if len(d.chatRequests) < 4 || d.chatRequests[0].Model != "gemma4:12b" || d.chatRequests[1].Model != d.chatRequests[0].Model {
@@ -230,7 +253,7 @@ func TestProbeTools_StructuredCallsPass(t *testing.T) {
 		t.Fatalf("full suite should pass for a capable fake: %+v", res)
 	}
 	conversation := d.chatRequests[1].Messages
-	if len(conversation) < 5 || conversation[len(conversation)-3].Role != "assistant" || len(conversation[len(conversation)-3].ToolCalls) != 1 || conversation[len(conversation)-2].Role != "tool" || conversation[len(conversation)-2].ToolName != "write_file" {
+	if len(conversation) < 5 || conversation[len(conversation)-3].Role != "assistant" || len(conversation[len(conversation)-3].ToolCalls) != 1 || conversation[len(conversation)-2].Role != "tool" || conversation[len(conversation)-2].ToolName != "write" {
 		t.Fatalf("follow-up omitted the exact structured tool exchange: %+v", conversation)
 	}
 }
@@ -240,8 +263,8 @@ func TestProbeToolsRejectsWrongArgumentsAndFollowupThatIgnoresToolResult(t *test
 		name string
 		d    *fakeDaemon
 	}{
-		{name: "wrong arguments", d: &fakeDaemon{toolNames: map[string][]string{"m": {"write_file"}}, toolArguments: map[string]map[string]any{"m": {"path": "other.txt", "content": "hi"}}}},
-		{name: "ignored tool result", d: &fakeDaemon{toolNames: map[string][]string{"m": {"write_file"}}, followupText: map[string]string{"m": "done"}}},
+		{name: "wrong arguments", d: &fakeDaemon{toolNames: map[string][]string{"m": {"write"}}, toolArguments: map[string]map[string]any{"m": {"path": "other.txt", "content": "hi"}}}},
+		{name: "ignored tool result", d: &fakeDaemon{toolNames: map[string][]string{"m": {"write"}}, followupText: map[string]string{"m": "done"}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			res, err := ProbeTools(context.Background(), tc.d, "m", testProbeAuthorization(nil))
@@ -253,7 +276,7 @@ func TestProbeToolsRejectsWrongArgumentsAndFollowupThatIgnoresToolResult(t *test
 }
 
 func TestProbeToolsReauthorizesExactModelBeforeFollowup(t *testing.T) {
-	d := &fakeDaemon{toolNames: map[string][]string{"m": {"write_file"}}}
+	d := &fakeDaemon{toolNames: map[string][]string{"m": {"write"}}}
 	checks := 0
 	res, err := ProbeTools(context.Background(), d, "m", func() error {
 		checks++
@@ -367,7 +390,7 @@ func TestDoctor_StubTemplateButToolsWork(t *testing.T) {
 	d := &fakeDaemon{
 		models:    []string{"gemma4:12b"},
 		shows:     map[string]ensure.ShowResponse{"gemma4:12b": {Template: "{{ .Prompt }}", Capabilities: []string{"completion", "tools", "vision"}}},
-		toolNames: map[string][]string{"gemma4:12b": {"write_file"}},
+		toolNames: map[string][]string{"gemma4:12b": {"write"}},
 	}
 	res, err := Doctor(context.Background(), d, testPolicy(), DoctorOptions{Roles: []string{"code.local"}}, testModelAuthorizer(nil))
 	if err != nil {
@@ -415,7 +438,7 @@ func TestDoctor_ToolResultIgnoredFails(t *testing.T) {
 	d := &fakeDaemon{
 		models:       []string{"gemma4:12b"},
 		shows:        map[string]ensure.ShowResponse{"gemma4:12b": {Template: "{{ .Messages }}", Capabilities: []string{"completion", "tools"}}},
-		toolNames:    map[string][]string{"gemma4:12b": {"write_file"}},
+		toolNames:    map[string][]string{"gemma4:12b": {"write"}},
 		followupText: map[string]string{"gemma4:12b": "I did not use the tool result."},
 	}
 	res, err := Doctor(context.Background(), d, testPolicy(), DoctorOptions{Roles: []string{"code.local"}}, testModelAuthorizer(nil))
@@ -432,7 +455,7 @@ func TestDoctor_MissingCapabilityFails(t *testing.T) {
 	d := &fakeDaemon{
 		models:    []string{"gemma4:12b"},
 		shows:     map[string]ensure.ShowResponse{"gemma4:12b": {Template: "{{ .Messages }}", Capabilities: []string{"completion"}}}, // no tools
-		toolNames: map[string][]string{"gemma4:12b": {"write_file"}},
+		toolNames: map[string][]string{"gemma4:12b": {"write"}},
 	}
 	res, err := Doctor(context.Background(), d, testPolicy(), DoctorOptions{Roles: []string{"code.local"}}, testModelAuthorizer(nil))
 	if err != nil {
@@ -450,7 +473,7 @@ func TestDoctor_MissingDeclaredImageInputFails(t *testing.T) {
 	d := &fakeDaemon{
 		models:    []string{"gemma4:12b"},
 		shows:     map[string]ensure.ShowResponse{"gemma4:12b": {Template: "{{ .Messages }}", Capabilities: []string{"completion", "tools"}}},
-		toolNames: map[string][]string{"gemma4:12b": {"write_file"}},
+		toolNames: map[string][]string{"gemma4:12b": {"write"}},
 	}
 	res, err := Doctor(context.Background(), d, testPolicy(), DoctorOptions{Roles: []string{"code.local"}}, testModelAuthorizer(nil))
 	if err != nil {
@@ -522,7 +545,7 @@ func TestDoctor_ModelSwapInheritsValidation(t *testing.T) {
 	d := &fakeDaemon{
 		models:    []string{"qwen3.5:9b"},
 		shows:     map[string]ensure.ShowResponse{"qwen3.5:9b": {Template: "{{ .Messages }}", Capabilities: []string{"completion", "tools"}}},
-		toolNames: map[string][]string{"qwen3.5:9b": {"write_file"}},
+		toolNames: map[string][]string{"qwen3.5:9b": {"write"}},
 	}
 	res, err := Doctor(context.Background(), d, p, DoctorOptions{Roles: []string{"code.local"}}, testModelAuthorizer(nil))
 	if err != nil {

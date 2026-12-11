@@ -75,6 +75,33 @@ func TestResolveOwnerStorageLocationsKeepsOtherEntriesSingle(t *testing.T) {
 	}
 }
 
+func TestResolveOwnerStorageLocationsIncludesLegacyResourceDataRootForMeasurement(t *testing.T) {
+	root := t.TempDir()
+	owner := OwnerManifest{
+		Kind:         OwnerResource,
+		ID:           "model-forge",
+		ManifestPath: filepath.Join(root, "resources", "model-forge", "resource.json"),
+	}
+	entry := StorageEntry{Name: "assignments", Kind: "dir", Class: ClassState, Subpath: "assignments"}
+	seams := PlatformSeams{UserHomeDir: func() (string, error) { return filepath.Join(root, "home"), nil }}
+
+	locations, err := ResolveOwnerStorageLocations(root, owner, entry, HostPlatform(), seams)
+	if err != nil {
+		t.Fatalf("locations: %v", err)
+	}
+	primary, err := ResolveOwnerStoragePath(root, owner, entry, HostPlatform(), seams)
+	if err != nil {
+		t.Fatalf("primary: %v", err)
+	}
+	legacy, err := ResolveOwnerStoragePath(root, owner, StorageEntry{Name: entry.Name, Kind: entry.Kind, Class: ClassData, Subpath: entry.Subpath}, HostPlatform(), seams)
+	if err != nil {
+		t.Fatalf("legacy: %v", err)
+	}
+	if len(locations) != 2 || locations[0] != primary || locations[1] != legacy {
+		t.Fatalf("locations = %#v, want primary %s and legacy measurement path %s", locations, primary, legacy)
+	}
+}
+
 // TestResolveOwnerStorageLocationsNeverChangesThePrimaryPath pins the safety
 // property: the first location is exactly what every pruner already targets.
 func TestResolveOwnerStorageLocationsNeverChangesThePrimaryPath(t *testing.T) {

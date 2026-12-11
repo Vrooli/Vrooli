@@ -11,12 +11,13 @@ import (
 )
 
 const (
-	envStorageRoot = "VROOLI_STORAGE_ROOT"
-	envConfigRoot  = "VROOLI_CONFIG_ROOT"
-	envDataRoot    = "VROOLI_DATA_ROOT"
-	envCacheRoot   = "VROOLI_CACHE_ROOT"
-	envLogsRoot    = "VROOLI_LOGS_ROOT"
-	envStateRoot   = "VROOLI_STATE_ROOT"
+	envStorageRoot    = "VROOLI_STORAGE_ROOT"
+	envConfigRoot     = "VROOLI_CONFIG_ROOT"
+	envDataRoot       = "VROOLI_DATA_ROOT"
+	envCredentialRoot = "VROOLI_CREDENTIAL_ROOT"
+	envCacheRoot      = "VROOLI_CACHE_ROOT"
+	envLogsRoot       = "VROOLI_LOGS_ROOT"
+	envStateRoot      = "VROOLI_STATE_ROOT"
 )
 
 // Resolve one batch through the runtime-home owner, including a compiled
@@ -28,12 +29,13 @@ var loadRuntimeHomeEntries = repocontract.RuntimeHomeEntries
 var runtimeHomeEntryPath = repocontract.RuntimeHomeEntryPath
 
 type classRoots struct {
-	config   string
-	data     string
-	cache    string
-	logs     string
-	state    string
-	testRuns string
+	config      string
+	data        string
+	credentials string
+	cache       string
+	logs        string
+	state       string
+	testRuns    string
 }
 
 type env struct {
@@ -60,12 +62,13 @@ func resolveClassRoots(profile Profile, e env, rootOverride string) (classRoots,
 			return classRoots{}, &Error{Kind: ErrInvalidInput, Message: "root override must be absolute", Details: rootOverride}
 		}
 		return classRoots{
-			config:   filepath.Join(rootOverride, string(ClassConfig)),
-			data:     filepath.Join(rootOverride, string(ClassData)),
-			cache:    filepath.Join(rootOverride, string(ClassCache)),
-			logs:     filepath.Join(rootOverride, string(ClassLogs)),
-			state:    filepath.Join(rootOverride, string(ClassState)),
-			testRuns: filepath.Join(rootOverride, string(ClassTestRuns)),
+			config:      filepath.Join(rootOverride, string(ClassConfig)),
+			data:        filepath.Join(rootOverride, string(ClassData)),
+			credentials: filepath.Join(rootOverride, string(ClassCredential)),
+			cache:       filepath.Join(rootOverride, string(ClassCache)),
+			logs:        filepath.Join(rootOverride, string(ClassLogs)),
+			state:       filepath.Join(rootOverride, string(ClassState)),
+			testRuns:    filepath.Join(rootOverride, string(ClassTestRuns)),
 		}, nil
 	}
 
@@ -74,12 +77,13 @@ func resolveClassRoots(profile Profile, e env, rootOverride string) (classRoots,
 			return classRoots{}, &Error{Kind: ErrInvalidInput, Message: envStorageRoot + " must be absolute", Details: global}
 		}
 		return classRoots{
-			config:   filepath.Join(global, string(ClassConfig)),
-			data:     filepath.Join(global, string(ClassData)),
-			cache:    filepath.Join(global, string(ClassCache)),
-			logs:     filepath.Join(global, string(ClassLogs)),
-			state:    filepath.Join(global, string(ClassState)),
-			testRuns: filepath.Join(global, string(ClassTestRuns)),
+			config:      filepath.Join(global, string(ClassConfig)),
+			data:        filepath.Join(global, string(ClassData)),
+			credentials: filepath.Join(global, string(ClassCredential)),
+			cache:       filepath.Join(global, string(ClassCache)),
+			logs:        filepath.Join(global, string(ClassLogs)),
+			state:       filepath.Join(global, string(ClassState)),
+			testRuns:    filepath.Join(global, string(ClassTestRuns)),
 		}, nil
 	}
 
@@ -99,6 +103,15 @@ func resolveClassRoots(profile Profile, e env, rootOverride string) (classRoots,
 			return classRoots{}, &Error{Kind: ErrInvalidInput, Message: envDataRoot + " must be absolute", Details: v}
 		}
 		roots.data = v
+		if strings.TrimSpace(e.get(envCredentialRoot)) == "" {
+			roots.credentials = filepath.Join(roots.data, "vrooli", "credentials")
+		}
+	}
+	if v := strings.TrimSpace(e.get(envCredentialRoot)); v != "" {
+		if !filepath.IsAbs(v) {
+			return classRoots{}, &Error{Kind: ErrInvalidInput, Message: envCredentialRoot + " must be absolute", Details: v}
+		}
+		roots.credentials = v
 	}
 	if v := strings.TrimSpace(e.get(envCacheRoot)); v != "" {
 		if !filepath.IsAbs(v) {
@@ -171,12 +184,13 @@ func defaultClassRoots(profile Profile, e env) (classRoots, error) {
 		return defaultUserClassRoots(e)
 	case ProfileVPS:
 		return classRoots{
-			config:   "/etc",
-			data:     "/var/lib",
-			cache:    "/var/cache",
-			logs:     "/var/log",
-			state:    "/var/lib/vrooli-state",
-			testRuns: "/var/lib/vrooli-test-runs",
+			config:      "/etc",
+			data:        "/var/lib",
+			credentials: "/var/lib/vrooli-credentials",
+			cache:       "/var/cache",
+			logs:        "/var/log",
+			state:       "/var/lib/vrooli-state",
+			testRuns:    "/var/lib/vrooli-test-runs",
 		}, nil
 	default:
 		return classRoots{}, &Error{Kind: ErrInvalidInput, Message: "unknown storage profile", Details: string(profile)}
@@ -221,5 +235,9 @@ func defaultUserClassRoots(e env) (classRoots, error) {
 		}
 		*m.dst = entry.AbsPath
 	}
+	// Private resource credential artifacts need a distinct root from ordinary
+	// application data while remaining under the same operator-owned data
+	// authority and its relocation boundary.
+	roots.credentials = filepath.Join(roots.data, "vrooli", "credentials")
 	return roots, nil
 }

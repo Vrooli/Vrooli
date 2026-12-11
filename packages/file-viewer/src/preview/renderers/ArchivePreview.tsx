@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Archive, ChevronRight, Eye, File, Folder, Search, ShieldAlert, X } from "lucide-react";
+import { Archive, ChevronRight, Eye, File, Folder, Search, ShieldAlert } from "lucide-react";
 import { useFileViewerHost, useFileViewerText } from "../../i18n/context.js";
 import { useResizeObserver } from "@vrooli/react-component-library/useResizeObserver";
 
@@ -13,7 +13,7 @@ import { cn } from "../../lib/classnames.js";
 import {
   ArtifactFrame, ArtifactFooter, InspectionOptions, InspectionSetting, PreviewLoading, previewSelectClass, previewTextButtonClass,
 } from "./ArtifactChrome.js";
-import { ViewerIconButton, viewerFieldClass, viewerSelectClass } from "./ViewerControls.js";
+import { ViewerIconButton, ViewerSearch, viewerSelectClass } from "./ViewerControls.js";
 
 const columnClass = "grid grid-cols-[minmax(0,1fr)_5rem_9rem_1rem] items-center";
 
@@ -44,14 +44,10 @@ export function ArchivePreview({
     <ArtifactFrame testId="file-preview-archive" frameRef={ref}>
       <div role="group" aria-label={t(c.options)} data-testid="archive-toolbar" data-fv-chrome-row="tool" className="flex min-h-11 shrink-0 items-center gap-1.5 border-b border-fv-default bg-fv-surface-raised px-2 py-1 sm:px-3">
         <span className="hidden shrink-0 text-[11px] font-medium text-fv-text-muted lg:inline" title={description}>{description}</span>
-        <label className="relative flex min-w-0 flex-1 items-center">
-          <Search aria-hidden="true" className="pointer-events-none absolute start-2.5 h-3.5 w-3.5 text-fv-text-muted" />
-          <input type="search" value={archiveView.query} onChange={event => { changeView({ query: event.target.value, page: 1 }); }}
-            onKeyDown={event => { if (event.key === "Escape" && archiveView.query) { event.stopPropagation(); changeView({ query: "", page: 1 }); } }}
-            aria-label={t(c.filter)} placeholder={t(c.filter)} data-testid="archive-filter" disabled={!ready}
-            className={`${viewerFieldClass} w-full pe-10 ps-8 text-fv-text-primary placeholder:text-fv-text-faint`} />
-          {archiveView.query && <ViewerIconButton type="button" aria-label={t(strings.viewer.directoryFilterClear)} title={t(strings.viewer.directoryFilterClear)} onClick={() => { changeView({ query: "", page: 1 }); }} data-testid="archive-filter-clear" className="absolute end-0 top-0"><X /></ViewerIconButton>}
-        </label>
+        <ViewerSearch testId="archive-filter" aria-label={t(c.filter)} placeholder={t(c.filter)}
+          clearLabel={t(strings.viewer.directoryFilterClear)} disabled={!ready} value={archiveView.query}
+          onValueChange={query => { changeView({ query, page: 1 }); }}
+          onKeyDown={event => { if (event.key === "Escape" && archiveView.query) { event.stopPropagation(); changeView({ query: "", page: 1 }); } }} />
         <div className="hidden shrink-0 items-center gap-1.5 sm:flex">
           <select value={archiveView.sort} aria-label={t(strings.viewer.directorySortLabel)} disabled={!ready}
             onChange={event => { changeView({ sort: event.target.value as ArchiveView["sort"], page: 1 }); }}

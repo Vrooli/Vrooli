@@ -43,12 +43,7 @@ func containedCommand(spec ContainedSpec) (*Contained, error) {
 	}
 	argv = append(argv, "--", spec.Path)
 	argv = append(argv, spec.Args...)
-	cmd := exec.Command(self, argv...)
-	cmd.Env = spec.Env
-	cmd.Dir = spec.Dir
-	cmd.Stdin = spec.Stdin
-	cmd.Stdout = spec.Stdout
-	cmd.Stderr = spec.Stderr
+	cmd := containedExecCommand(self, argv, spec)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	return &Contained{Cmd: cmd, Method: MethodRlimitShim, after: func(c *Contained) error {
 		c.Scope = ScopeRef{Name: spec.Scope, Kind: ScopeKindProcessGroup, PID: c.Cmd.Process.Pid}
@@ -142,28 +137,8 @@ func scopeProcesses(ref ScopeRef) ([]int, error) {
 	return pids, nil
 }
 
-// scopeOccupancy is unsupported here: a process group carries no ceiling to
-// be full of. The rlimit shim's limits are per-process and the kernel does
-// not report their use, so a reading would be a guess. Callers render this
-// as undetermined; they must never render it as room to spare.
-func scopeOccupancy(ScopeRef) (Occupancy, error) { return Occupancy{}, ErrUnsupported }
-
-func scopeChildren(ScopeRef) ([]ScopeRef, error) { return nil, ErrUnsupported }
-
-// adoptIntoScope is unsupported here: neither a process group nor a Job
-// Object can take over a process that is already running under another.
-// Placement must happen at birth on these platforms.
-func adoptIntoScope(AdoptSpec) (ScopeRef, string, error) {
-	return ScopeRef{Kind: ScopeKindNone}, MethodNone, ErrUnsupported
-}
-
-func sliceCgroupPath(string) (string, error) { return "", ErrUnsupported }
-
 // supportsContainment reports true: the ceiling here is the process group
 // plus the rlimit shim, and both are always present on macOS. Per this
 // package's evidence note the body is compile- and fixture-verified only, so
 // true asserts an implemented primitive, not an observed one.
 func supportsContainment() bool { return true }
-
-// stopScope is not implemented on this platform; see StopScope.
-func stopScope(ScopeRef) error { return ErrUnsupported }

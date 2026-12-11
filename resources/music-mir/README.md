@@ -2,7 +2,7 @@
 
 `music-mir` is the local managed-service owner for analysis backends consumed by Music Tools. Music Tools owns durable jobs and result records; this resource owns model/runtime installation, inference adapters, and local scratch. Analysis is private: reference audio, stems, transcripts, clips, and derivatives are never published or redistributed.
 
-The approved `yt-dlp` reference acquisition CLI belongs to the private MQ1 research run, not the MIR inference runtime. The resource does not download source tracks. Its model/config are selected by a pinned manifest; the weights are not present until an explicit resource data-group acquisition.
+Reference acquisition (yt-dlp and every other route) follows the `reference-intelligence` skill, not this runtime. The resource does not download source tracks. Its model/config are selected by a pinned manifest; the weights are not present until an explicit resource data-group acquisition.
 
 ## Runtime contract (in progress)
 

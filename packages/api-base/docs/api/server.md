@@ -795,12 +795,22 @@ async function proxyToApi(
 | `apiHost` | `string` | `'127.0.0.1'` | Target API server host |
 | `timeout` | `number` | `15000` | Longest the upstream may stay silent, in ms. Streams ignore it (see below) |
 | `headers` | `Record<string, string> \| (req) => Record<string, string>` | `{}` | Additional headers (static or per-request function) |
-| `verbose` | `boolean` | `false` | Enable logging |
+| `verbose` | `boolean` | `false` | Log successful proxy requests (failures are always logged) |
 | `keepAlive` | `boolean` | `true` | Reuse HTTP connections |
 | `agent` | `http.Agent` | - | Custom HTTP agent |
 | `crossOriginRelay` | `boolean` | `false` | The upstream is a different browser origin (another scenario UI, a loopback service). Drops `Origin`, `Referer` and `Sec-Fetch-*` after this server's own policy admitted the request. Leave `false` for the scenario's own API, which may run its own Fetch Metadata checks |
 
 **Streams.** A request that opens a stream (`Content-Type: application/connect+*` or `application/grpc*`, `Accept: text/event-stream`), or an upstream response marked as one (`text/event-stream`, `application/connect+*`, `application/grpc*`, `application/x-ndjson`, `application/jsonl`), has no idle timeout: a job watch is silent between frames for as long as its work runs. Unary calls keep `timeout`. If the upstream fails after the response has started, the proxy destroys the client response so the client sees a closed stream, never a hang; a client that disconnects stops the upstream request. Tests: `src/__tests__/server/proxy-streaming.test.ts`.
+
+Every proxy failure is logged as one `api_failure` record with the request ID,
+stable error code/category, transport, and HTTP outcome. Successful requests are
+logged only when `verbose` is enabled. The proxy preserves a valid incoming
+`X-Request-ID` or creates one, forwards it to the API, and returns it to the
+caller. Before response headers are sent, proxy failures use the structured
+`{ message, code, category, recovery, retry }` envelope; after headers are sent,
+the response is closed and the failure record carries the outcome. Ordinary
+client disconnects do not create proxy failure records. The retry signal stays
+false because a proxy cannot know whether an action is safe to repeat.
 
 Upstream `Access-Control-*` response headers are always dropped: the browser-facing
 server's origin policy owns CORS. Upstream `Vary` is merged with the policy's.

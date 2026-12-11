@@ -94,6 +94,88 @@ func TestBuildSplitsByGroupAndDeduplicates(t *testing.T) {
 	}
 }
 
+func TestGroupSplitKeepsSpeakerAndEnvironmentComponentsTogether(t *testing.T) {
+	rows := []inputRow{
+		{ID: "a", GroupValues: groupValuesFor(map[string]any{"speaker": "s1", "environment": "room1"}, Source{GroupMode: "overlap", GroupFields: []string{"speaker", "environment"}}, "a")},
+		{ID: "b", GroupValues: groupValuesFor(map[string]any{"speaker": "s1", "environment": "room2"}, Source{GroupMode: "overlap", GroupFields: []string{"speaker", "environment"}}, "b")},
+		{ID: "c", GroupValues: groupValuesFor(map[string]any{"speaker": "s2", "environment": "room2"}, Source{GroupMode: "overlap", GroupFields: []string{"speaker", "environment"}}, "c")},
+		{ID: "d", GroupValues: groupValuesFor(map[string]any{"speaker": "s3", "environment": "room3"}, Source{GroupMode: "overlap", GroupFields: []string{"speaker", "environment"}}, "d")},
+	}
+	coalesceGroups(rows)
+	if rows[0].Group != rows[1].Group || rows[1].Group != rows[2].Group {
+		t.Fatalf("transitive speaker/environment overlap was split: %q %q %q", rows[0].Group, rows[1].Group, rows[2].Group)
+	}
+	if rows[0].Group == rows[3].Group {
+		t.Fatal("independent speaker/environment component was merged")
+	}
+}
+
+func TestCompositeGroupModePreservesLegacyMultiFieldBehavior(t *testing.T) {
+	fields := []string{"speaker", "environment"}
+	source := Source{GroupFields: fields}
+	rows := []inputRow{
+		{ID: "a", GroupValues: groupValuesFor(map[string]any{"speaker": "s1", "environment": "room1"}, source, "a")},
+		{ID: "b", GroupValues: groupValuesFor(map[string]any{"speaker": "s1", "environment": "room2"}, source, "b")},
+	}
+	coalesceGroups(rows)
+	if rows[0].Group == rows[1].Group {
+		t.Fatal("default composite mode changed legacy multi-field grouping")
+	}
+}
+
+func TestBuildOverlapGroupsCannotLeakAcrossHashSplits(t *testing.T) {
+	dir := t.TempDir()
+	sourceDir := filepath.Join(dir, "source")
+	if err := os.MkdirAll(sourceDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	rows := []string{
+		`{"id":"a","speaker":"s1","environment":"room1","text":"first utterance"}`,
+		`{"id":"b","speaker":"s1","environment":"room2","text":"second utterance"}`,
+		`{"id":"c","speaker":"s2","environment":"room2","text":"third utterance"}`,
+		`{"id":"d","speaker":"s3","environment":"room3","text":"fourth utterance"}`,
+	}
+	if err := os.WriteFile(filepath.Join(sourceDir, "audio.jsonl"), []byte(strings.Join(rows, "\n")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	spec := testSpec(t, dir, sourceDir, filepath.Join(dir, "out"))
+	spec.Sources[0].GroupMode = "overlap"
+	spec.Sources[0].GroupFields = []string{"speaker", "environment"}
+	manifest, report, err := Build(spec, time.Date(2026, 12, 8, 7, 0, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+	if report.RowsWritten != len(rows) || report.GroupCount != 2 {
+		t.Fatalf("rows=%d groups=%d; want 4 rows and 2 overlap components", report.RowsWritten, report.GroupCount)
+	}
+	assigned := map[string]string{}
+	for splitName, split := range manifest.Splits {
+		for _, file := range split.Files {
+			for _, row := range readJSONL(t, file.Path) {
+				assigned[row["id"].(string)] = splitName
+			}
+		}
+	}
+	if assigned["a"] != assigned["b"] || assigned["b"] != assigned["c"] {
+		t.Fatalf("speaker/environment identities leaked across splits: %+v", assigned)
+	}
+	if assigned["a"] == assigned["d"] {
+		t.Fatalf("independent overlap component was unexpectedly collapsed: %+v", assigned)
+	}
+}
+
+func TestExplicitSplitRejectsSpeakerOrEnvironmentLeakage(t *testing.T) {
+	rows := []inputRow{
+		{ID: "a", GroupValues: []string{"speaker=s1", "environment=room1"}, GroupStrict: true, Payload: map[string]any{"split": "train"}},
+		{ID: "b", GroupValues: []string{"speaker=s1", "environment=room2"}, GroupStrict: true, Payload: map[string]any{"split": "heldout"}},
+	}
+	coalesceGroups(rows)
+	_, _, err := assignSplits(rows, SplitSpec{Field: "split", Ratios: map[string]float64{"train": 0.5, "heldout": 0.5}})
+	if err == nil || !strings.Contains(err.Error(), "crosses explicit splits") {
+		t.Fatalf("expected explicit split leakage error, got %v", err)
+	}
+}
+
 func TestRejectModeFailsOnSensitiveSpan(t *testing.T) {
 	dir := t.TempDir()
 	sourceDir := filepath.Join(dir, "source")
@@ -166,6 +248,33 @@ func TestSpecRequiresLicenseReview(t *testing.T) {
 	spec.Scrub.LicenseReviewed = false
 	if err := validateSpec(spec); err == nil {
 		t.Fatal("spec without license review was accepted")
+	}
+}
+
+func TestOverlapGroupingRequiresExplicitIdentityFields(t *testing.T) {
+	dir := t.TempDir()
+	spec := testSpec(t, dir, dir, filepath.Join(dir, "out"))
+	spec.Sources[0].GroupFields = nil
+	spec.Sources[0].GroupMode = "overlap"
+	if err := validateSpec(spec); err == nil || !strings.Contains(err.Error(), "without group_fields") {
+		t.Fatalf("expected overlap grouping without fields to fail, got %v", err)
+	}
+	spec.Sources[0].GroupFields = []string{"speaker", "environment"}
+	if err := validateSpec(spec); err != nil {
+		t.Fatalf("valid overlap grouping rejected: %v", err)
+	}
+}
+
+func TestPrepartitionedTrainingOnlyDatasetDoesNotRequireLocalHeldout(t *testing.T) {
+	dir := t.TempDir()
+	spec := testSpec(t, dir, dir, filepath.Join(dir, "out"))
+	spec.Split = SplitSpec{Field: "partition", Ratios: map[string]float64{"train": 1}}
+	if err := validateSpec(spec); err != nil {
+		t.Fatalf("curated training-only dataset rejected: %v", err)
+	}
+	spec.Split.Field = ""
+	if err := validateSpec(spec); err == nil || !strings.Contains(err.Error(), "heldout") {
+		t.Fatalf("hash-assigned dataset without heldout should fail, got %v", err)
 	}
 }
 

@@ -8,10 +8,11 @@ import (
 )
 
 // localModelAdmitter builds the capability gate used by `config ensure`. The
-// contract and the durable evidence record are the authority: a local model
-// without a complete, fresh probe suite is not exposed to OpenCode's agent
-// selection, even when policy names it. Absence of evidence fails closed.
-func localModelAdmitter(getenv func(string) string) func(model string) (bool, string) {
+// contract is the single authority: it joins the deterministic probe gate, the
+// model's durable production measurement, and the declared measurement mode.
+// Projection must not reimplement that rule, or a model could be admitted by
+// one caller and refused by another.
+func localModelAdmitter(getenv func(string) string, logf func(string, ...any)) func(model string) (bool, string) {
 	contract, err := harnesscontract.Load("")
 	if err != nil {
 		return func(string) (bool, string) {
@@ -29,12 +30,25 @@ func localModelAdmitter(getenv func(string) string) func(model string) (bool, st
 			}
 		}
 	}
+	measurementPath := harnesscontract.MeasurementPath(getenv)
+	var measurements *harnesscontract.MeasurementEvidence
+	if measurementPath != "" {
+		if loaded, loadErr := harnesscontract.LoadMeasurementEvidence(measurementPath); loadErr == nil {
+			measurements = loaded
+		} else if !os.IsNotExist(loadErr) && logf != nil {
+			logf("WARNING: harness measurement evidence is unreadable at %s: %v", measurementPath, loadErr)
+		}
+	}
 	return func(model string) (bool, string) {
-		decision := contract.Admit(harnesscontract.Requirement{
+		measurement, _ := measurements.ModelFor(model)
+		decision := contract.AdmitMeasured(harnesscontract.Requirement{
 			Role:         "code.local",
 			Model:        model,
 			Capabilities: []string{contract.Admission.ToolCapability},
-		}, evidence.EvidenceFor(model), time.Now().UTC())
+		}, evidence.EvidenceFor(model), measurement, time.Now().UTC())
+		if decision.Warning != "" && logf != nil {
+			logf("WARNING: local model %q is probe-admitted but %s", model, decision.Warning)
+		}
 		return decision.Admitted, decision.Reason
 	}
 }

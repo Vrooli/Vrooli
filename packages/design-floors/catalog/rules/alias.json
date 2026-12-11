@@ -1,0 +1,55 @@
+{
+  "id": "alias",
+  "order": 8,
+  "detector": "readAliasProbes",
+  "severity": "error",
+  "threshold": {
+    "sameDrawnHash": true
+  },
+  "fixTemplate": "Make the declared alias render the same visual result.",
+  "pastFailure": "declared option alias differs from its target",
+  "source": "fixture://alias",
+  "calibration": "alias.json",
+  "appliesTo": "reading-specific",
+  "core": false,
+  "copy": {
+    "labelKey": "workbench.component.fitLabelAlias",
+    "label": "Declared aliases match",
+    "detailKey": "workbench.component.fitDetailAliasFail",
+    "detail": "The declared alias draws differently from its target.",
+    "report": {
+      "template": "{{prop}}={{option}} draws differently from {{prop}}={{sameAs}}",
+      "probes": [
+        "{\"prop\":\"tone\",\"option\":\"primary\",\"sameAs\":\"default\"}"
+      ]
+    },
+    "details": [
+      {
+        "verdict": "pass",
+        "key": "workbench.component.fitDetailOtherOk",
+        "fallback": "Nothing to flag."
+      },
+      {
+        "verdict": "na",
+        "key": "workbench.component.fitDetailOtherOk",
+        "fallback": "Nothing to flag."
+      },
+      {
+        "verdict": "unmeasured",
+        "key": "workbench.component.fitDetailUnreported",
+        "fallback": "The preview harness did not report this check."
+      },
+      {
+        "verdict": "fail",
+        "key": "workbench.component.fitDetailOtherFlag",
+        "fallback": "The harness flagged this check."
+      },
+      {
+        "verdict": "warn",
+        "key": "workbench.component.fitDetailOtherFlag",
+        "fallback": "The harness flagged this check."
+      }
+    ]
+  },
+  "display": "optional"
+}

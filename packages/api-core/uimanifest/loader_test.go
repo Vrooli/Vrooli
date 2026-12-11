@@ -33,7 +33,8 @@ const validManifest = `{
       "dir": "ui/src/components"
     }
   },
-  "defaults": {"slot": "shared-component"}
+  "defaults": {"slot": "shared-component"},
+  "routes": ["/", "/reports/:id"]
 }`
 
 const validServiceJSON = `{
@@ -71,6 +72,9 @@ func TestLoad_Happy(t *testing.T) {
 	}
 	if mf.Defaults.Slot != "shared-component" {
 		t.Fatalf("unexpected default slot: %q", mf.Defaults.Slot)
+	}
+	if got := mf.Routes; len(got) != 2 || got[0] != "/" || got[1] != "/reports/:id" {
+		t.Fatalf("routes = %#v, want declared application paths", got)
 	}
 }
 
@@ -168,7 +172,7 @@ func TestLoadV2MergesScenarioOverlay(t *testing.T) {
 	writeFile(t, filepath.Join(root, "templates", "scenarios", "react-vite", "ui", "manifest.json"), `{"contract":{"kind":"scenario-ui","schema":"scenario-ui-manifest/v2","template":"react-vite"},"targets":["react-vite"],"slotCoverage":"full","slots":{"shared-component":{"dir":"ui/src/components"},"service":{"dir":"ui/src/services"}},"defaults":{"slot":"shared-component"}}`)
 	writeFile(t, filepath.Join(root, "scenarios", "demo", ".vrooli", "service.json"), validServiceJSON)
 	writeFile(t, filepath.Join(root, "scenarios", "demo", ".vrooli", "ui-manifest.json"), `{"contract":{"kind":"scenario-ui","schema":"scenario-ui-manifest/v2"},"slots":{"service":{"dir":"ui/src/domain-services"}}}`)
-	mf, err := NewFSLoader(root).Load("demo")
+	mf, err := LoadAt(filepath.Join(root, "scenarios", "demo"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,5 +182,37 @@ func TestLoadV2MergesScenarioOverlay(t *testing.T) {
 	service, ok := mf.LookupSlot("service")
 	if !ok || service.Dir != "ui/src/domain-services" {
 		t.Fatalf("overlay did not win: %+v", service)
+	}
+}
+
+func TestLoadMergesShellDeclarationFromScenarioOverlay(t *testing.T) {
+	root := t.TempDir()
+	template := `{"contract":{"kind":"scenario-ui","schema":"scenario-ui-manifest/v2","template":"react-vite"},"slots":{"page":{"dir":"ui/pages"}},"shell":{"archetype":"console","asset":"BaseShell","entry":"ui/BaseShell.tsx","export":"BaseShell"}}`
+	writeFile(t, filepath.Join(root, "templates/scenarios/react-vite/ui/manifest.json"), template)
+	writeFile(t, filepath.Join(root, "scenarios/demo/.vrooli/service.json"), validServiceJSON)
+	writeFile(t, filepath.Join(root, "scenarios/demo/.vrooli/ui-manifest.json"), `{"shell":{"entry":"ui/ScenarioShell.tsx"}}`)
+	mf, err := LoadAt(filepath.Join(root, "scenarios", "demo"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := ShellDeclaration{Archetype: "console", Asset: "BaseShell", Entry: "ui/ScenarioShell.tsx", Export: "BaseShell"}
+	if mf.Shell != want {
+		t.Fatalf("shell = %+v, want %+v", mf.Shell, want)
+	}
+}
+
+func TestLoadScenarioManifestCarriesShell(t *testing.T) {
+	root := setupRepo(t)
+	writeFile(t, filepath.Join(root, "scenarios/demo/ui/manifest.json"), `{"contract":{"kind":"scenario-ui","schema":"scenario-ui-manifest/v2"},"slots":{"page":{"dir":"ui/pages"}},"shell":{"asset":"AppShell","entry":"ui/AppShell.tsx","export":"ScenarioShell"}}`)
+	mf, err := NewFSLoader(root).Load("demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mf.Shell.Asset != "AppShell" || mf.Shell.Entry != "ui/AppShell.tsx" || mf.Shell.Export != "ScenarioShell" {
+		t.Fatalf("shell = %+v", mf.Shell)
+	}
+	writeFile(t, filepath.Join(root, "scenarios/demo/ui/manifest.json"), `{"contract":{"kind":"scenario-ui","schema":"scenario-ui-manifest/v2"},"slots":{"page":{"dir":"ui/pages"}},"shell":{"entry":"../outside.tsx"}}`)
+	if _, err := NewFSLoader(root).Load("demo"); err == nil {
+		t.Fatal("expected unsafe shell entry to be rejected")
 	}
 }

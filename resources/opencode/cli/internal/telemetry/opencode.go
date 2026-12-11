@@ -217,8 +217,10 @@ func readSessions(ctx context.Context, db *sql.DB, options Options, since time.T
 
 type sessionMessage struct {
 	Time struct {
-		Created   int64 `json:"created"`
-		Completed int64 `json:"completed"`
+		Created    int64 `json:"created"`
+		FirstToken int64 `json:"firstToken"`
+		Streamed   int64 `json:"streamed"`
+		Completed  int64 `json:"completed"`
 	} `json:"time"`
 	Agent   string      `json:"agent"`
 	Model   modelRef    `json:"model"`
@@ -244,6 +246,11 @@ type part struct {
 		Status string      `json:"status"`
 		Error  *messageErr `json:"error"`
 	} `json:"state"`
+	Time struct {
+		Created   int64 `json:"created"`
+		Ran       int64 `json:"ran"`
+		Completed int64 `json:"completed"`
+	} `json:"time"`
 }
 
 type messageErr struct {
@@ -277,6 +284,7 @@ func (m sessionMessage) turn(sessionID string) harnesscontract.TurnRecord {
 		DurationMS:      m.durationMS(),
 		At:              time.UnixMilli(m.Time.Created),
 	}
+	earliestTool, latestTool := int64(0), int64(0)
 	for _, content := range m.Content {
 		switch content.Type {
 		case "text":
@@ -292,11 +300,71 @@ func (m sessionMessage) turn(sessionID string) harnesscontract.TurnRecord {
 				call.Error = errorMessage(content.State.Error)
 				call.ErrorType = errorType(content.State.Error)
 			}
+			if duration, start, end := content.toolWindow(); duration > 0 {
+				call.DurationMS = duration
+				if earliestTool == 0 || start < earliestTool {
+					earliestTool = start
+				}
+				if end > latestTool {
+					latestTool = end
+				}
+			}
 			record.ToolCalls = append(record.ToolCalls, call)
 		}
 	}
 	record.HasToolCalls = len(record.ToolCalls) > 0
+	record.Phases = m.phases(earliestTool, latestTool)
 	return record
+}
+
+// toolWindow returns the observed execution duration and boundary for one tool
+// part. A running tool has a start and sometimes a `ran` timestamp but no
+// completion; the latest observed boundary is used so an in-flight tool does
+// not erase the phase.
+func (p part) toolWindow() (duration, start, end int64) {
+	start = p.Time.Created
+	switch {
+	case p.Time.Completed >= start && start > 0:
+		end = p.Time.Completed
+	case p.Time.Ran >= start && start > 0:
+		end = p.Time.Ran
+	default:
+		return 0, 0, 0
+	}
+	return end - start, start, end
+}
+
+// phases computes the disjoint latency breakdown from the harness's own
+// timestamps. Missing timestamps yield nil rather than a fabricated zero: an
+// unmeasured turn must stay distinguishable from a zero-latency one.
+func (m sessionMessage) phases(earliestTool, latestTool int64) *harnesscontract.TurnPhases {
+	created, first, streamed, completed := m.Time.Created, m.Time.FirstToken, m.Time.Streamed, m.Time.Completed
+	if created <= 0 || first < created {
+		return nil
+	}
+	phases := &harnesscontract.TurnPhases{FirstTokenMS: first - created}
+	if completed < first {
+		// An in-flight turn still has a meaningful first-token and streaming
+		// measurement. Reporting them is honest; fabricating a completion or a
+		// zero duration is not.
+		if streamed >= first {
+			phases.GenerationMS = streamed - first
+			return phases
+		}
+		return nil
+	}
+	if earliestTool > 0 && latestTool >= earliestTool {
+		if earliestTool > first {
+			phases.GenerationMS = earliestTool - first
+		}
+		phases.ToolMS = latestTool - earliestTool
+		if completed >= latestTool {
+			phases.SettlementMS = completed - latestTool
+		}
+		return phases
+	}
+	phases.GenerationMS = completed - first
+	return phases
 }
 
 func (m sessionMessage) compaction(sessionID string) harnesscontract.CompactionRecord {

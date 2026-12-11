@@ -32,8 +32,8 @@ func jobsCommands(deps Deps) cliapp.SubcommandGroup {
 		{Name: "watch", Description: "Stream new state events and progress notes for one job", Usage: "resource-model-forge jobs watch --id ID [--follow] [--interval 750ms] [--from-event N] [--from-progress N] [--root PATH] [--json]", Run: func(args []string) error { return runJobsWatch(deps, args) }},
 		{Name: "logs", Description: "Read or follow the bounded engine logs of one job", Usage: "resource-model-forge jobs logs --id ID [--step STEP] [--tail 200] [--follow] [--root PATH] [--json]", Run: func(args []string) error { return runJobsLogs(deps, args) }},
 		{Name: "transition", Description: "Compare-and-swap a job state", Usage: "resource-model-forge jobs transition --id ID --to STATE --reason TEXT [--from STATE] [--receipt-ref PATH --receipt-sha256 HEX] [--root PATH] [--json]", Run: func(args []string) error { return runJobsTransition(deps, args) }},
-		{Name: "admit-check", Description: "Print the exact capacity/disk admission commands for a plan", Usage: "resource-model-forge jobs admit-check --id ID [--root PATH] [--write-disk-request PATH] [--json]", Run: func(args []string) error { return runJobsAdmitCheck(deps, args) }},
-		{Name: "run", Description: "Execute the admitted plan with its pinned engines and export the artifact", Usage: "resource-model-forge jobs run --id ID [--root PATH] [--dry-run] [--admit] [--resume] [--allow-reclaim] [--lease-ttl 15m] [--verify-digests] [--timeout 2h] [--json]", Run: func(args []string) error { return runJobsRun(deps, args) }},
+		{Name: "admit-check", Description: "Say what the host would admit for a job and whether the queue would start it now (claims nothing)", Usage: "resource-model-forge jobs admit-check --id ID [--root PATH] [--run-estimate DURATION] [--json]", Run: func(args []string) error { return runJobsAdmitCheck(deps, args) }},
+		{Name: "run", Description: "Execute the admitted plan with its pinned engines and export the artifact", Usage: "resource-model-forge jobs run --id ID [--root PATH] [--dry-run] [--admit] [--resume] [--allow-reclaim] [--verify-digests] [--timeout 2h] [--json] | --defer [--by TIME|DURATION] [--after TIME|DURATION] [--run-estimate DURATION]", Run: func(args []string) error { return runJobsRun(deps, args) }},
 		{Name: "resume", Description: "Resume an interrupted job from its latest checkpoint", Usage: "resource-model-forge jobs resume --id ID [--admit] [--root PATH] [--verify-digests] [--timeout 2h] [--json]", Run: func(args []string) error { return runJobsResume(deps, args) }},
 		{Name: "cancel", Description: "Cancel a non-terminal job", Usage: "resource-model-forge jobs cancel --id ID --reason TEXT [--root PATH] [--json]", Run: func(args []string) error { return runJobsCancel(deps, args) }},
 		{Name: "result", Description: "Attach a durable result to an exported job", Usage: "resource-model-forge jobs result --id ID --file PATH [--root PATH] [--json]", Run: func(args []string) error { return runJobsResult(deps, args) }},
@@ -238,148 +238,6 @@ func datasetFilePinsManifestForPlan(plan modelvariant.Plan) (modelvariant.Datase
 	}, nil
 }
 
-type capacityClaimPlan struct {
-	Kind   string   `json:"kind"`
-	Amount int64    `json:"amount"`
-	Argv   []string `json:"argv"`
-}
-
-type diskRequestPath struct {
-	Path      string `json:"path"`
-	Role      string `json:"role"`
-	PeakBytes int64  `json:"peak_bytes"`
-}
-
-type diskRequest struct {
-	OwnerID      string            `json:"ownerId"`
-	JobID        string            `json:"jobId"`
-	ProcessID    int               `json:"processId,omitempty"`
-	ProcessStart string            `json:"processStart,omitempty"`
-	FloorBytes   int64             `json:"floorBytes"`
-	Paths        []diskRequestPath `json:"paths"`
-	Note         string            `json:"note,omitempty"`
-}
-
-func runJobsAdmitCheck(deps Deps, args []string) error {
-	fs := flag.NewFlagSet("jobs admit-check", flag.ContinueOnError)
-	fs.SetOutput(deps.Stderr)
-	jobID := fs.String("id", "", "Job id")
-	rootFlag := fs.String("root", "", "Data root override")
-	writeDisk := fs.String("write-disk-request", "", "Write the disk-request JSON here")
-	asJSON := fs.Bool("json", false, "Emit JSON")
-	if err := fs.Parse(args); err != nil {
-		return err
-	}
-	if fs.NArg() != 0 || *jobID == "" {
-		return errors.New("--id is required and positional arguments are not accepted")
-	}
-	root, err := resolveRoot(deps, *rootFlag)
-	if err != nil {
-		return err
-	}
-	store, err := openStore(deps, root)
-	if err != nil {
-		return err
-	}
-	record, err := store.Get(context.Background(), *jobID)
-	if err != nil {
-		return err
-	}
-	plan := record.Plan
-	effective, estimate, err := modelvariant.EffectiveCapacity(plan)
-	if err != nil {
-		return err
-	}
-	ownerID := "model-forge:" + plan.JobID
-	claims := make([]capacityClaimPlan, 0, 3)
-	addClaim := func(kind string, amount int64) {
-		if amount <= 0 {
-			return
-		}
-		claims = append(claims, capacityClaimPlan{Kind: kind, Amount: amount, Argv: []string{
-			"vrooli", "capacity", "claim", "--owner-kind", "op", "--owner-id", ownerID,
-			"--resource-kind", kind, "--preferred", fmt.Sprint(amount), "--floor", "0",
-			"--priority", "batch", "--require-admission", "--json",
-		}})
-	}
-	addClaim("vram", effective.VRAMPeakBytes)
-	addClaim("ram", effective.RAMPeakBytes)
-	cpuMilli := effective.CPUMilli
-	if cpuMilli == 0 {
-		cpuMilli = 4000
-	}
-	addClaim("cpu", cpuMilli)
-	disk := diskRequest{OwnerID: ownerID, JobID: plan.JobID, FloorBytes: 0,
-		Note: "Reserve this from the long-running job process and bind processId/processStart there; 'jobs run --admit' does this automatically."}
-	for _, path := range plan.Capacity.DiskPaths {
-		disk.Paths = append(disk.Paths, diskRequestPath{Path: path.Path, Role: path.Role, PeakBytes: path.PeakBytes})
-	}
-	diskPath := strings.TrimSpace(*writeDisk)
-	if diskPath == "" {
-		diskPath = filepath.Join(root, "artifacts", plan.JobID, "disk-request.json")
-	}
-	if *writeDisk != "" {
-		if err := writeJSONFile(diskPath, disk); err != nil {
-			return err
-		}
-	}
-	if *asJSON {
-		return writeJSON(deps.Stdout, map[string]any{
-			"job_id": plan.JobID, "owner_id": ownerID, "claims": claims,
-			"disk_request": disk, "disk_request_path": diskPath,
-			"effective_capacity": effective, "capacity_estimate": estimate,
-			"note": "Admission is an external owner decision. Run these commands, then run 'jobs run'.",
-		})
-	}
-	if _, err := fmt.Fprintf(deps.Stdout, "job %s admission handoff\n", plan.JobID); err != nil {
-		return err
-	}
-	if _, err := fmt.Fprintf(deps.Stdout, "# estimated peaks (heuristic): ram %d MiB, vram %d MiB, disk %d MiB\n", estimate.RAMPeakBytes>>20, estimate.VRAMPeakBytes>>20, estimate.DiskPeakBytes>>20); err != nil {
-		return err
-	}
-	for _, assumption := range estimate.Assumptions {
-		if _, err := fmt.Fprintf(deps.Stdout, "#   %s\n", assumption); err != nil {
-			return err
-		}
-	}
-	for _, claim := range claims {
-		if _, err := fmt.Fprintf(deps.Stdout, "%s\n", shellJoin(claim.Argv)); err != nil {
-			return err
-		}
-	}
-	if _, err := fmt.Fprintf(deps.Stdout, "# disk request: %s\n", diskPath); err != nil {
-		return err
-	}
-	for _, path := range disk.Paths {
-		if _, err := fmt.Fprintf(deps.Stdout, "#   %s (%s): %d bytes\n", path.Path, path.Role, path.PeakBytes); err != nil {
-			return err
-		}
-	}
-	if _, err := fmt.Fprintln(deps.Stdout, "# Disk reservation must be bound to the long-running job process; 'jobs run --admit' acquires it automatically."); err != nil {
-		return err
-	}
-	_, err = fmt.Fprintln(deps.Stdout, "# After every claim is granted, run: resource-model-forge jobs run --id "+plan.JobID)
-	return err
-}
-
-func shellJoin(argv []string) string {
-	parts := make([]string, 0, len(argv))
-	for _, arg := range argv {
-		parts = append(parts, shellQuote(arg))
-	}
-	return strings.Join(parts, " ")
-}
-
-func shellQuote(value string) string {
-	if value == "" {
-		return "''"
-	}
-	if !strings.ContainsAny(value, " \t\n'\"\\$`&|;<>()*?[]{}!") {
-		return value
-	}
-	return "'" + strings.ReplaceAll(value, "'", `'"'"'`) + "'"
-}
-
 func runJobsResume(deps Deps, args []string) error {
 	return runJobsRun(deps, append([]string{"--resume"}, args...))
 }
@@ -407,7 +265,11 @@ func runJobsRun(deps Deps, args []string) error {
 	requirePinnedTools := fs.Bool("require-pinned-tools", false, "Refuse to run when the plan has no executable digests")
 	workerID := fs.String("worker", "", "Worker id; required when the job has an active assignment")
 	allowReclaim := fs.Bool("allow-reclaim", false, "Allow the capacity owner to reclaim another owner's claims")
-	leaseTTL := fs.Duration("lease-ttl", admission.DefaultTTL, "Capacity lease TTL")
+	deferRun := fs.Bool("defer", false, "Queue the job on the host queue to run when the machine has room, instead of running it now")
+	deferBy := fs.String("by", "", "With --defer: finish by this RFC3339 time or duration from now")
+	deferAfter := fs.String("after", "", "With --defer: start no earlier than this RFC3339 time or duration from now")
+	runEstimateFlag := fs.Duration("run-estimate", 0, "With --defer: expected run time (default: the job's previous attempt)")
+	deferred := fs.Bool("deferred", false, "Run as the host queue's command: resume an interrupted job, and exit 75 when admission is refused")
 	asJSON := fs.Bool("json", false, "Emit JSON")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -428,11 +290,41 @@ func runJobsRun(deps Deps, args []string) error {
 	if err != nil {
 		return err
 	}
-	if record.State == modelvariant.StateInterrupted && !*resume {
+	if *deferred && record.State == modelvariant.StateInterrupted {
+		*resume = true
+	}
+	if *deferRun && (*deferred || *dryRun) {
+		return errors.New("--defer cannot be combined with --deferred or --dry-run")
+	}
+	if (*deferBy != "" || *deferAfter != "" || *runEstimateFlag != 0) && !*deferRun {
+		return errors.New("--by, --after, and --run-estimate apply only with --defer")
+	}
+	if record.State == modelvariant.StateInterrupted && !*resume && !*deferRun {
 		return fmt.Errorf("job %s is interrupted; pass --resume to continue from its latest checkpoint", *jobID)
 	}
 	if record.State != modelvariant.StatePlanned && record.State != modelvariant.StateAdmitted && record.State != modelvariant.StateInterrupted {
 		return fmt.Errorf("job %s is %s; run requires planned, admitted, or resumable interrupted state", *jobID, record.State)
+	}
+	if *deferRun {
+		if record.State != modelvariant.StatePlanned && record.State != modelvariant.StateInterrupted {
+			return fmt.Errorf("job %s is %s; --defer requires a planned or resumable interrupted job", *jobID, record.State)
+		}
+		by, err := parseWhen("by", *deferBy, deps.Now())
+		if err != nil {
+			return err
+		}
+		after, err := parseWhen("after", *deferAfter, deps.Now())
+		if err != nil {
+			return err
+		}
+		estimate, err := runEstimate(root, *jobID, *runEstimateFlag)
+		if err != nil {
+			return err
+		}
+		return deferJob(ctx, deps, deferRequest{
+			Plan: record.Plan, RunEstimate: estimate, By: by, After: after,
+			Root: *rootFlag, Timeout: *timeout, VerifyDigests: *verifyDigests,
+		}, *asJSON)
 	}
 	plan := record.Plan
 	pinnedTools, unpinnedTools, err := modelvariant.VerifyPinnedTools(plan)
@@ -551,10 +443,6 @@ func runJobsRun(deps Deps, args []string) error {
 	}
 	var lease *admission.Lease
 	if *autoAdmit && (record.State == modelvariant.StatePlanned || record.State == modelvariant.StateInterrupted) {
-		runner := admission.Runner(admission.CLIRunner{Binary: deps.Getenv("VROOLI_BIN")})
-		if deps.Admission != nil {
-			runner = deps.Admission
-		}
 		diskJobID := plan.JobID
 		if record.State == modelvariant.StateInterrupted {
 			// The capacity ledger keeps a completed disk row under the original
@@ -562,11 +450,16 @@ func runJobsRun(deps Deps, args []string) error {
 			diskJobID = fmt.Sprintf("%s-attempt-%d", plan.JobID, record.Attempt+1)
 		}
 		acquired, err := admission.Acquire(runCtx, plan, admission.Options{
-			Root: root, Runner: runner,
-			TTL: *leaseTTL, AllowReclaim: *allowReclaim, Now: deps.Now,
+			Broker: deps.Admission, HeartbeatInterval: deps.AdmissionHeartbeat, AllowReclaim: *allowReclaim, Now: deps.Now,
 			DiskJobID: diskJobID,
 		})
 		if err != nil {
+			var unavailable *admission.UnavailableError
+			if *deferred && errors.As(err, &unavailable) {
+				// The host queue holds the job for a later start rather than
+				// counting a failed attempt.
+				return &ExitError{Code: ExitTempFail, Err: err}
+			}
 			return err
 		}
 		lease = acquired
@@ -725,9 +618,9 @@ func runJobsRun(deps Deps, args []string) error {
 	receipt.StoppedAt = deps.Now()
 	if heartbeatErr != nil {
 		receipt.AdmissionError = heartbeatErr.Error()
-		if runErr == nil {
-			runErr = fmt.Errorf("capacity lease lost: %w", heartbeatErr)
-		}
+		// The engine was stopped because the lease was lost; say so ahead of
+		// the "signal: killed" it exits with.
+		runErr = errors.Join(fmt.Errorf("capacity lease lost: %w", heartbeatErr), runErr)
 	}
 	if lease != nil {
 		if settleErr := settleAdmission(context.WithoutCancel(ctx), lease); settleErr != nil {

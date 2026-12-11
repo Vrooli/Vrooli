@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/vrooli/cli-core/harnesscontract"
+
 	_ "modernc.org/sqlite"
 )
 
@@ -29,7 +31,12 @@ CREATE TABLE session_message (id text PRIMARY KEY, session_id text, type text, s
 	}
 	created := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
 	assistant := map[string]any{
-		"time":   map[string]any{"created": created.UnixMilli(), "completed": created.Add(1500 * time.Millisecond).UnixMilli()},
+		"time": map[string]any{
+			"created":    created.UnixMilli(),
+			"firstToken": created.Add(400 * time.Millisecond).UnixMilli(),
+			"streamed":   created.Add(900 * time.Millisecond).UnixMilli(),
+			"completed":  created.Add(1500 * time.Millisecond).UnixMilli(),
+		},
 		"agent":  "build",
 		"model":  map[string]any{"id": "deepseek-v4.1-flash", "providerID": "opencode-go"},
 		"finish": "tool-calls",
@@ -37,7 +44,10 @@ CREATE TABLE session_message (id text PRIMARY KEY, session_id text, type text, s
 		"tokens": map[string]any{"input": 100, "output": 20, "reasoning": 5, "cache": map[string]any{"read": 900, "write": 50}},
 		"content": []any{
 			map[string]any{"type": "text", "text": "I will edit the file."},
-			map[string]any{"type": "tool", "name": "edit", "state": map[string]any{
+			map[string]any{"type": "tool", "name": "edit", "time": map[string]any{
+				"created": created.Add(1000 * time.Millisecond).UnixMilli(),
+				"ran":     created.Add(1200 * time.Millisecond).UnixMilli(),
+			}, "state": map[string]any{
 				"status": "error", "error": map[string]any{"type": "tool.execution", "message": "could not find oldString"},
 			}},
 		},
@@ -81,6 +91,12 @@ CREATE TABLE session_message (id text PRIMARY KEY, session_id text, type text, s
 	}
 	if turn.DurationMS != 1500 {
 		t.Fatalf("turn duration = %dms", turn.DurationMS)
+	}
+	if turn.ToolCalls[0].DurationMS != 200 {
+		t.Fatalf("tool duration = %dms", turn.ToolCalls[0].DurationMS)
+	}
+	if turn.Phases == nil || *turn.Phases != (harnesscontract.TurnPhases{FirstTokenMS: 400, GenerationMS: 600, ToolMS: 200, SettlementMS: 300}) {
+		t.Fatalf("turn phases = %+v", turn.Phases)
 	}
 	if got.Compactions[0].Status != "failed" || got.Compactions[0].Error == "" || got.Compactions[0].ErrorType != "compaction.failed" {
 		t.Fatalf("compaction = %+v", got.Compactions[0])

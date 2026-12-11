@@ -351,6 +351,59 @@
         "observed_at": "2026-11-21",
         "sample_count": 15
       }
+    },
+    "code.local.finetuned": {
+      "model": "model-forge/granite-opencode:lora-v3",
+      "fallbacks": [
+        "gemma4:12b"
+      ],
+      "required_capabilities": [
+        "generate",
+        "code",
+        "tools"
+      ],
+      "description": "Measured local agent role for the OpenCode tool-use adapter. Select this role only after the tool suite and live multi-turn run pass; it is the fine-tuned Granite candidate, not a chat route.",
+      "preference": 59,
+      "sampling_defaults": {
+        "temperature": 0.1,
+        "top_p": 0.9
+      },
+      "sampling_support": {
+        "temperature": "honored"
+      },
+      "max_tokens": 4096,
+      "provenance": {
+        "source_kind": "measured_profile",
+        "confidence": "measured",
+        "source": "model-forge QLoRA adapter granite-opencode-lora-v1 plus live tool probe",
+        "observed_at": "2026-12-07",
+        "sample_count": 1
+      }
+    },
+    "vision.qwen35.critic-probe": {
+      "model": "qwen3.5:4b",
+      "fallbacks": [],
+      "required_capabilities": [
+        "generate",
+        "chat",
+        "vision"
+      ],
+      "description": "EX15 experiment-only local visual-critic comparison route. No fallback; does not alter vision.default or production ux.visual-critique.",
+      "preference": 67,
+      "sampling_defaults": {
+        "temperature": 0.0
+      },
+      "sampling_support": {
+        "temperature": "honored"
+      },
+      "max_tokens": 3500,
+      "provenance": {
+        "source_kind": "manual_policy",
+        "confidence": "medium",
+        "source": "EX15 fixed-prompt local visual-critic candidate comparison; installed model identity checked at runtime",
+        "observed_at": "2026-12-08",
+        "sample_count": 1
+      }
     }
   },
   "models": {
@@ -776,12 +829,13 @@
         "4b"
       ],
       "capabilities": [
-        "generate",
         "chat",
-        "summarize",
-        "rerank",
         "classify",
-        "tools"
+        "generate",
+        "rerank",
+        "summarize",
+        "tools",
+        "vision"
       ],
       "modalities": {
         "input": [
@@ -1977,6 +2031,107 @@
         "source": "ollama /api/tags",
         "observed_at": "2026-12-07"
       }
+    },
+    "model-forge/granite-opencode:lora-v3": {
+      "family": "granite",
+      "tags": [
+        "4.1",
+        "8b",
+        "abliterated",
+        "lora",
+        "opencode",
+        "tool-use",
+        "v3"
+      ],
+      "capabilities": [
+        "generate",
+        "chat",
+        "summarize",
+        "tools",
+        "code"
+      ],
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "context_window_tokens": 16384,
+      "disk_size_gb_estimate": 5.4,
+      "ram_gb_estimate": 12.0,
+      "vram_gb_estimate": 9.0,
+      "default_eligible": false,
+      "use_case_notes": "OpenCode tool-use LoRA v3. 158 real OpenCode trajectories plus contrast families; measured 43.1% full-case pass vs 22.2% base and 4.2% v2 on the held-out tool-use suite. Measured load: 8.04 GiB VRAM at 16K.",
+      "caveats": [
+        "Adapter is a delta on the abliterated Granite 4.1 8B base; re-probe after any base or adapter change.",
+        "Derived model inherits the abliterated base posture; outputs are unreviewed and it is not a default or customer-facing route.",
+        "Trained for the OpenCode compact tool surface and image-tools CLI; long-running image commands still need an explicit shell timeout."
+      ],
+      "provenance": {
+        "identity": {
+          "source_kind": "ollama_tags",
+          "confidence": "measured",
+          "source": "live Ollama /api/tags after ollama create",
+          "observed_at": "2026-12-08",
+          "sample_count": 1
+        },
+        "capabilities": {
+          "source_kind": "ollama_show",
+          "confidence": "measured",
+          "source": "live Ollama /api/show after ollama create",
+          "observed_at": "2026-12-08",
+          "sample_count": 1,
+          "ollama_version": "0.30.10"
+        },
+        "training": {
+          "source_kind": "measured_profile",
+          "confidence": "measured",
+          "source": "model-forge QLoRA SFT receipt v3: 227 rows (154 real), 2 epochs, rank 16, lr 1e-4, train_loss 1.266",
+          "observed_at": "2026-12-08",
+          "sample_count": 1
+        }
+      },
+      "rights": {
+        "artifact_id": "registry.ollama.ai/library/model-forge/granite-opencode:lora-v3",
+        "classification": "unrestricted",
+        "evidence": {
+          "observed_at": "2026-12-08",
+          "revision": "1504002f650e656a0a3789d99574df12e3e94ed0",
+          "sha256": "",
+          "url": "https://huggingface.co/wangzhang/granite-4.1-8b-abliterated/blob/main/README.md"
+        },
+        "license_id": "Apache-2.0",
+        "lineage": [
+          {
+            "kind": "base_model",
+            "identity": "wangzhang/granite-4.1-8b-abliterated",
+            "revision": "main"
+          }
+        ],
+        "obligations": [
+          "retain the Apache License 2.0 text and notices"
+        ],
+        "review_triggers": [
+          "license_source_revision_changed",
+          "artifact_revision_changed",
+          "business_context_changed",
+          "use_changed"
+        ],
+        "revision": "ollama-manifest:sha256:fc8d43653c1430f4aa39a2dd31afea023943300b9329a9734a48464932228da5",
+        "sha256": "fc8d43653c1430f4aa39a2dd31afea023943300b9329a9734a48464932228da5"
+      },
+      "runtime_identity": {
+        "provider": "ollama",
+        "model": "model-forge/granite-opencode:lora-v3",
+        "artifact_id": "registry.ollama.ai/library/model-forge/granite-opencode:lora-v3",
+        "artifact_revision": "ollama-manifest:sha256:fc8d43653c1430f4aa39a2dd31afea023943300b9329a9734a48464932228da5",
+        "digest_kind": "ollama_model_contents",
+        "digest": "fc8d43653c1430f4aa39a2dd31afea023943300b9329a9734a48464932228da5",
+        "source": "ollama /api/tags",
+        "observed_at": "2026-12-08"
+      }
     }
   },
   "constraints": {
@@ -1992,6 +2147,7 @@
       "summarize.default",
       "rerank.llm_fallback",
       "classify.routing",
+      "code.local.finetuned",
       "code.local",
       "vision.default",
       "write.default",

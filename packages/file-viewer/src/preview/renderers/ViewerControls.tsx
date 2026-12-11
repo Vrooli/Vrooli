@@ -1,6 +1,11 @@
+import { CopyIconButton, type CopyIconButtonProps } from "@vrooli/react-component-library/CopyIconButton";
+import { useFileViewerText } from "../../i18n/context.js";
+import { strings } from "../../i18n/strings.js";
+import { copyText } from "../../lib/clipboard.js";
 import { Button, type ButtonProps } from "@vrooli/react-component-library/Button/2";
+import { SearchInput } from "@vrooli/react-component-library/SearchInput/1";
 import { IconButton } from "@vrooli/react-component-library/IconButton";
-import { forwardRef, type ComponentProps } from "react";
+import { forwardRef, type ComponentProps, type InputHTMLAttributes } from "react";
 
 /**
  * The viewer's one control vocabulary.
@@ -14,8 +19,6 @@ import { forwardRef, type ComponentProps } from "react";
  * target to 44px on touch, so density never costs a tap target.
  */
 export type ViewerButtonVariant = "primary" | "secondary" | "ghost";
-
-export const viewerButtonBaseClass = "shrink-0";
 
 /**
  * Tool-row fields (search, sort, filters) are one rung below a form control:
@@ -31,6 +34,23 @@ export const viewerFieldClass = "h-9 min-w-0 rounded-md border border-fv-default
 export const viewerSelectClass = `${viewerFieldClass} fv-select pe-7`;
 
 export const viewerSearchFieldClass = `${viewerFieldClass} ps-8 pe-8`;
+
+type ViewerSearchProps = Omit<InputHTMLAttributes<HTMLInputElement>, "children" | "defaultValue" | "onChange" | "onSubmit" | "size" | "type" | "value"> & {
+  value?: string;
+  onValueChange?: (value: string) => void;
+  clearLabel?: string;
+  loading?: boolean;
+  loadingLabel?: string;
+  testId?: string;
+};
+
+export const ViewerSearch = forwardRef<HTMLInputElement, ViewerSearchProps>(
+  function ViewerSearch({ className, ...props }, ref) {
+    return <div className="min-w-0 flex-1">
+      <SearchInput {...props} ref={ref} appearance="toolbar" shape="rounded" size="sm" className={className} />
+    </div>;
+  },
+);
 
 /**
  * Breadcrumb segments are navigation, not form actions: they keep a text-link
@@ -50,7 +70,7 @@ export const ViewerButton = forwardRef<HTMLButtonElement, Omit<ButtonProps, "siz
         size="sm"
         shape="square"
         density="compact"
-        className={[viewerButtonBaseClass, className].filter(Boolean).join(" ")}
+        className={className ? `shrink-0 ${className}` : "shrink-0"}
         {...props}
       />
     );
@@ -68,9 +88,16 @@ export const ViewerIconButton = forwardRef<HTMLButtonElement, Omit<IconButtonPro
         surface={surface}
         size="sm"
         shape="rounded"
-        className={[viewerButtonBaseClass, className].filter(Boolean).join(" ")}
+        className={className ? `shrink-0 ${className}` : "shrink-0"}
         {...props}
       />
     );
   },
 );
+
+export function ViewerCopyButton({ label, row = false, ...props }: Omit<CopyIconButtonProps, "aria-label"> & { label: string; row?: boolean }) {
+  const { t } = useFileViewerText();
+  const button = <CopyIconButton {...props} aria-label={label} size="sm" shape="rounded"
+    writeText={copyText} copiedLabel={t(strings.viewer.copied)} failedLabel={t(strings.artifactPreview.copyFailed)} />;
+  return row ? <div className="fv-menu-copy">{button}<span aria-hidden="true">{label}</span></div> : button;
+}

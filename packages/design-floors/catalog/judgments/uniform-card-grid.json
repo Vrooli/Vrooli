@@ -1,0 +1,7 @@
+{
+  "id": "uniform-card-grid",
+  "kind": "judgment",
+  "source": "map/02-rcl-validation-workbench.md#4.3",
+  "rationale": "Repeated cards may be appropriate records, while a page-wide uniform grid can flatten information hierarchy; the content and task decide.",
+  "skill": "ux"
+}

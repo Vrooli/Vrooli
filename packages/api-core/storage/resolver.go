@@ -75,12 +75,13 @@ func (r *Resolver) Resolve(opts Options) (Paths, error) {
 	instanceDir := ns.Root()
 
 	p := Paths{
-		ConfigDir:   filepath.Join(roots.config, r.appID, instanceDir),
-		DataDir:     filepath.Join(roots.data, r.appID, instanceDir),
-		CacheDir:    filepath.Join(roots.cache, r.appID, instanceDir),
-		LogsDir:     filepath.Join(roots.logs, r.appID, instanceDir),
-		StateDir:    filepath.Join(roots.state, r.appID, instanceDir),
-		TestRunsDir: filepath.Join(roots.testRuns, scenarioID),
+		ConfigDir:     filepath.Join(roots.config, r.appID, instanceDir),
+		DataDir:       filepath.Join(roots.data, r.appID, instanceDir),
+		CredentialDir: filepath.Join(roots.credentials, ownerNamespace(OwnerScenario), instanceDir),
+		CacheDir:      filepath.Join(roots.cache, r.appID, instanceDir),
+		LogsDir:       filepath.Join(roots.logs, r.appID, instanceDir),
+		StateDir:      filepath.Join(roots.state, r.appID, instanceDir),
+		TestRunsDir:   filepath.Join(roots.testRuns, scenarioID),
 	}
 
 	return p, nil
@@ -132,7 +133,11 @@ func (r *Resolver) ResolveOwner(repoRoot string, owner OwnerManifest, entry Stor
 			}
 			return r.Path(Options{ScenarioID: owner.ID}, entry.Class, entry.Subpath)
 		}
-		return r.resolveNonScenarioClass(owner, entry, platform, seams)
+		roots, err := resolveClassRoots(r.profile, r.env, "")
+		if err != nil {
+			return "", err
+		}
+		return r.resolveNonScenarioClass(owner, entry, platform, seams, roots.credentials)
 	}
 	return r.resolveLegacyOwnerPath(repoRoot, owner, entry, platform, seams)
 }
@@ -155,7 +160,7 @@ func isClassDeclaration(entry StorageEntry) bool {
 	return entry.Path.Value == "" && entry.Path.ByOS == nil
 }
 
-func (r *Resolver) resolveNonScenarioClass(owner OwnerManifest, entry StorageEntry, platform Platform, seams PlatformSeams) (string, error) {
+func (r *Resolver) resolveNonScenarioClass(owner OwnerManifest, entry StorageEntry, platform Platform, seams PlatformSeams, credentialRoot string) (string, error) {
 	identity := SyntheticIdentity(platform)
 	if platform == HostPlatform() {
 		if home, err := hostHome(seams); err == nil && home != "" {
@@ -170,6 +175,8 @@ func (r *Resolver) resolveNonScenarioClass(owner OwnerManifest, entry StorageEnt
 		root, err = resolvedSeams.UserConfigDir()
 	case ClassData:
 		root, err = userDataDir(platform, identity)
+	case ClassCredential:
+		root = credentialRoot
 	case ClassCache:
 		root, err = resolvedSeams.UserCacheDir()
 	case ClassLogs:
@@ -192,6 +199,9 @@ func (r *Resolver) resolveNonScenarioClass(owner OwnerManifest, entry StorageEnt
 	namespace := ownerNamespace(owner.Kind)
 	if entry.Class == ClassTestRuns {
 		return cleanJoin(filepath.Join(root, owner.ID), entry.Subpath)
+	}
+	if entry.Class == ClassCredential {
+		return cleanJoin(filepath.Join(root, namespace, owner.ID), entry.Subpath)
 	}
 	base := filepath.Join(root, "vrooli", namespace, owner.ID)
 	return cleanJoin(base, entry.Subpath)

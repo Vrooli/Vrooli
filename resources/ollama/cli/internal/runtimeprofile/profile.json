@@ -49,6 +49,18 @@
     "huihui_ai/granite4.1-abliterated:8b": {
       "context_tokens": 20480,
       "reason": "Matches the context OpenCode's local provider projection already runs for this model; a smaller runner would truncate its prompts and a different one restarts the shared runner."
+    },
+    "model-forge/granite-opencode:lora-v2": {
+      "context_tokens": 16384,
+      "reason": "Matches the OpenCode local provider projection and the adapter's measured serving context. Measured load: 8.04 GiB VRAM at 16384 with no CPU offload on the RTX 4070 Ti SUPER; the 9 GiB capacity rung is derived from that measurement."
+    },
+    "model-forge/granite-opencode:lora-v3": {
+      "context_tokens": 16384,
+      "reason": "Matches the OpenCode local provider projection and the v3 adapter serving context. Measured load: 8.04 GiB VRAM at 16384 with no CPU offload."
+    },
+    "model-forge/granite-opencode:lora-v4": {
+      "context_tokens": 16384,
+      "reason": "Matches the OpenCode local provider projection and the v4 adapter serving context. Measured load: 8.04 GiB VRAM at 16384 with no CPU offload."
     }
   }
 }

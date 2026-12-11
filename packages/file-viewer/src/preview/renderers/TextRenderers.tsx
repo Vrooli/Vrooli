@@ -1,3 +1,4 @@
+import { ViewerCopyButton } from "./ViewerControls.js";
 import { useEffect, useRef, useState } from "react";
 import { Code2, Eye, Minus, Plus } from "lucide-react";
 import { useFileViewerText } from "../../i18n/context.js";
@@ -15,7 +16,7 @@ import { attachHtmlPreviewInspection, htmlPreviewPinchScript } from "../htmlPrev
 import { attachHtmlPreviewLinks, htmlPreviewLinksScript } from "../htmlPreviewLinks.js";
 import { CodeLinePreview } from "./CodeLinePreview.js";
 import { ArtifactFrame, ArtifactFooter } from "./ArtifactChrome.js";
-import { ViewerIconButton } from "./ViewerControls.js";
+import { ViewerIconButton, viewerSelectClass } from "./ViewerControls.js";
 import { formatBytes } from "../format.js";
 import type { PreviewRendererProps } from "../types.js";
 
@@ -136,7 +137,7 @@ function HtmlPreview(props: PreviewRendererProps) {
   const smallerZoom = [...HTML_ZOOM_STEPS].reverse().find((step) => step < scale - 0.001);
   const largerZoom = HTML_ZOOM_STEPS.find((step) => step > scale + 0.001);
   const toggleLabel = t(source ? strings.viewer.htmlRendered : strings.viewer.htmlSource);
-  const selectClass = "fv-select h-11 min-w-0 rounded-lg border-0 bg-transparent px-1 pe-6 text-xs text-fv-text-secondary outline-none hover:bg-fv-surface-input focus-visible:ring-2 focus-visible:ring-fv-accent disabled:opacity-40";
+  const selectClass = `${viewerSelectClass} border-transparent bg-transparent`;
 
   if (error) return <UnavailableText model={model} failed={error === "fetch"} />;
   if (content === null) return <div role="status" className="p-6 text-sm text-fv-text-muted">{t(strings.viewer.loadingPreview)}</div>;
@@ -194,8 +195,10 @@ function HtmlPreview(props: PreviewRendererProps) {
           ><Plus /></ViewerIconButton>
         </div>
       </div>
+      <ArtifactFooter model={model} metadata={t(strings.viewer.htmlLimitations)}>
+        {!text && <ViewerCopyButton label={t(strings.inspectionPreview.copySource)} value={content} row />}
+      </ArtifactFooter>
       {source ? <div className="min-h-0 flex-1"><SourcePreview {...sourceProps} /></div> : <>
-        <p className="shrink-0 px-3 py-2 text-xs text-fv-text-muted">{t(strings.viewer.htmlLimitations)}</p>
         {text?.truncated && <PreviewNotice message={t(strings.viewer.truncatedNotice)} tone="info" />}
         <div ref={stageRef} className="min-h-0 min-w-0 flex-1 overflow-auto bg-fv-surface-base">
           <div ref={inspectionRef} className="relative mx-auto overflow-hidden" style={{ contain: "paint", width: viewportWidth * scale || "100%", height: stageSize.height || "100%" }}>

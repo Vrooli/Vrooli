@@ -1,14 +1,51 @@
 package app
 
 import (
+	"context"
 	"encoding/base64"
 	"math"
 	"os"
 	"strings"
 	"testing"
 
+	credentialclient "github.com/vrooli/vrooli/packages/credentialclient-go"
 	"github.com/vrooli/vrooli/resources/openrouter/cli/internal/policy"
 )
+
+func TestConfigureOpenRouterKeyUsesCredentialAuthorityAddressAndStdin(t *testing.T) {
+	const key = "synthetic-openrouter-key"
+	var got credentialclient.ProvisionRequest
+	var output strings.Builder
+	err := configureOpenRouterKey(context.Background(), strings.NewReader("  "+key+"\n"), func(_ context.Context, request credentialclient.ProvisionRequest) (credentialclient.ProvisionResponse, error) {
+		got = request
+		return credentialclient.ProvisionResponse{Identity: request.Identity, Field: request.Field, Version: "fixture-version"}, nil
+	}, &output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Identity != "vrooli/openrouter" || got.Field != "api-key" || got.Value != key {
+		t.Fatalf("provision request = %+v", got)
+	}
+	if output.String() != "OpenRouter credential provisioned.\n" || strings.Contains(output.String(), key) {
+		t.Fatalf("configure output leaked or misreported the key: %q", output.String())
+	}
+}
+
+func TestConfigureOpenRouterKeyRejectsEmptyAndOversizedInputBeforeProvision(t *testing.T) {
+	called := false
+	provision := func(context.Context, credentialclient.ProvisionRequest) (credentialclient.ProvisionResponse, error) {
+		called = true
+		return credentialclient.ProvisionResponse{}, nil
+	}
+	for _, input := range []string{" \n", strings.Repeat("x", 64*1024+1)} {
+		if err := configureOpenRouterKey(context.Background(), strings.NewReader(input), provision, &strings.Builder{}); err == nil {
+			t.Fatalf("accepted input with %d bytes", len(input))
+		}
+	}
+	if called {
+		t.Fatal("invalid credential input reached the authority")
+	}
+}
 
 func TestResolvePromptPrefersFlag(t *testing.T) {
 	t.Parallel()

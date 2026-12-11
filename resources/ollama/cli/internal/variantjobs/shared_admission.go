@@ -2,11 +2,9 @@ package variantjobs
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -19,107 +17,122 @@ import (
 
 const (
 	workerDiskOwner = "resource-ollama:variant-job"
-	workerLeaseTTL  = 5 * time.Minute
-	workerDiskFloor = int64(120 << 30)
 	workerCPU       = quantizeWorkerCPUUnits
+	// workerTier keeps a quantize behind interactive and service work.
+	workerTier = "batch"
 )
 
-type CapacityCommandRunner interface {
-	Run(context.Context, string, ...string) ([]byte, error)
-}
-
-type commandCapacityRunner struct{}
-
-func (commandCapacityRunner) Run(ctx context.Context, name string, args ...string) ([]byte, error) {
-	cmd := exec.CommandContext(ctx, name, args...)
-	body, err := cmd.CombinedOutput()
-	if err != nil {
-		return body, fmt.Errorf("run %s %s: %w: %s", name, strings.Join(args, " "), err, strings.TrimSpace(string(body)))
-	}
-	return body, nil
-}
-
-type DiskJobBroker interface {
+// CapacityBroker is the part of the host capacity broker the worker admission
+// uses: one grant for RAM and CPU, reattachment of that grant by a later
+// process, and the shared DiskJob. Production opens the real one; tests inject
+// a fake.
+type CapacityBroker interface {
+	Admit(context.Context, capacity.Work) (capacity.RenewableLease, capacity.Verdict, error)
+	ReattachResources(ctx context.Context, ownerID string, ramBytes, cpuMilli int64) (capacity.RenewableLease, bool, error)
 	ReserveDiskJob(context.Context, capacity.DiskJobRequest) (capacity.DiskJobLease, error)
 	ReattachDiskJob(context.Context, string, string, string) (capacity.DiskJobLease, error)
 	GetDiskJob(context.Context, string, string) (capacity.DiskJobReceipt, error)
 }
 
 type SharedWorkerAdmitter struct {
-	Broker DiskJobBroker
-	Runner CapacityCommandRunner
+	Broker CapacityBroker
 	Now    func() time.Time
 }
 
-func NewSharedWorkerAdmitter(ctx context.Context, runner CapacityCommandRunner) (*SharedWorkerAdmitter, func(), error) {
+func NewSharedWorkerAdmitter(ctx context.Context) (*SharedWorkerAdmitter, func(), error) {
 	broker, err := capacity.NewBroker(ctx, "")
 	if err != nil {
 		return nil, nil, fmt.Errorf("open shared capacity broker for variant worker: %w", err)
 	}
-	if runner == nil {
-		runner = commandCapacityRunner{}
-	}
-	return &SharedWorkerAdmitter{Broker: broker, Runner: runner, Now: func() time.Time { return time.Now().UTC() }}, func() { _ = broker.Close() }, nil
+	return &SharedWorkerAdmitter{Broker: broker, Now: func() time.Time { return time.Now().UTC() }}, func() { _ = broker.Close() }, nil
 }
 
+// Acquire admits the plan's RAM and CPU in one grant that takes only capacity
+// that is already free, then reserves its DiskJob. The claims record this
+// process as their holder, so the ledger frees them if it dies. A refusal of
+// the host claims is a *capacity.UnavailableError; nothing stays held after a
+// refusal of either.
 func (a *SharedWorkerAdmitter) Acquire(ctx context.Context, plan Plan, workDir string) (WorkerAdmission, error) {
-	if a == nil || a.Broker == nil || a.Runner == nil || plan.JobID == "" || plan.RAMPeakBytes <= 0 || len(plan.DiskPaths) == 0 {
+	if a == nil || a.Broker == nil || plan.JobID == "" || plan.RAMPeakBytes <= 0 || len(plan.DiskPaths) == 0 {
 		return nil, errors.New("shared variant admission requires capacity owners and a complete pinned plan")
 	}
 	if a.Now == nil {
 		a.Now = func() time.Time { return time.Now().UTC() }
 	}
-	baseOwner := workerDiskOwner + ":" + plan.JobID
-	ram, err := a.claim(ctx, baseOwner+":ram", "ram", plan.RAMPeakBytes, plan.RAMPeakBytes)
-	if err != nil {
-		return nil, fmt.Errorf("admit variant RAM without reclaim: %w", err)
-	}
-	cpu, err := a.claim(ctx, baseOwner+":cpu", "cpu", workerCPU, 1000)
-	if err != nil {
-		return nil, errors.Join(fmt.Errorf("admit variant CPU without reclaim: %w", err), a.releaseClaim(context.WithoutCancel(ctx), ram))
-	}
 	ownerPID := os.Getpid()
 	ownerIncarnation, err := process.Incarnation(ownerPID)
 	if err != nil {
-		_ = a.releaseClaim(context.WithoutCancel(ctx), cpu)
-		_ = a.releaseClaim(context.WithoutCancel(ctx), ram)
 		return nil, fmt.Errorf("identify variant worker owner process for DiskJob: %w", err)
 	}
 	attempt, err := attemptFromWorkDir(plan.JobID, workDir)
 	if err != nil {
-		_ = a.releaseClaim(context.WithoutCancel(ctx), cpu)
-		_ = a.releaseClaim(context.WithoutCancel(ctx), ram)
 		return nil, err
+	}
+	owner := workerDiskOwner + ":" + plan.JobID
+	host, verdict, err := a.Broker.Admit(ctx, capacity.Work{OwnerID: owner, Tier: workerTier, NoReclaim: true, Demand: capacity.Demand{RAMBytes: plan.RAMPeakBytes, CPUMilli: workerCPU}})
+	if err != nil {
+		return nil, fmt.Errorf("admit variant RAM and CPU without reclaim: %w", err)
+	}
+	if host == nil {
+		return nil, fmt.Errorf("shared capacity refused the variant RAM and CPU request: %w", &capacity.UnavailableError{Verdict: verdict})
+	}
+	releaseHost := func() error { return host.Release(context.WithoutCancel(ctx)) }
+	ram, cpu, err := hostPins(host, owner)
+	if err == nil && (ram.Amount != plan.RAMPeakBytes || cpu.Amount != workerCPU) {
+		err = errors.New("capacity owner did not grant the exact RAM and CPU the variant plan needs")
+	}
+	if err != nil {
+		return nil, errors.Join(err, releaseHost())
 	}
 	diskJobID := workerDiskJobID(plan.JobID, attempt)
 	paths := make([]capacity.DiskJobPath, 0, len(plan.DiskPaths))
 	for _, path := range plan.DiskPaths {
 		paths = append(paths, capacity.DiskJobPath{Path: path.Path, Role: path.Role, PeakBytes: path.PeakBytes})
 	}
-	disk, err := a.Broker.ReserveDiskJob(ctx, capacity.DiskJobRequest{OwnerID: workerDiskOwner, JobID: diskJobID, ProcessID: ownerPID, ProcessStart: ownerIncarnation, Paths: paths, FloorBytes: workerDiskFloor})
+	disk, err := a.Broker.ReserveDiskJob(ctx, capacity.DiskJobRequest{OwnerID: workerDiskOwner, JobID: diskJobID, ProcessID: ownerPID, ProcessStart: ownerIncarnation, Paths: paths})
 	if err != nil {
-		return nil, errors.Join(fmt.Errorf("reserve admitted variant DiskJob: %w", err), a.releaseClaim(context.WithoutCancel(ctx), cpu), a.releaseClaim(context.WithoutCancel(ctx), ram))
+		return nil, errors.Join(fmt.Errorf("reserve admitted variant DiskJob: %w", err), releaseHost())
 	}
 	job := disk.Reservation()
 	if job.ID == "" || job.OwnerID != workerDiskOwner || job.JobID != diskJobID || job.Status != "active" {
-		_ = disk.Release(context.WithoutCancel(ctx))
-		_ = a.releaseClaim(context.WithoutCancel(ctx), cpu)
-		_ = a.releaseClaim(context.WithoutCancel(ctx), ram)
-		return nil, errors.New("capacity owner returned an unexpected variant DiskJob receipt")
+		return nil, errors.Join(errors.New("capacity owner returned an unexpected variant DiskJob receipt"), disk.Release(context.WithoutCancel(ctx)), releaseHost())
 	}
-	receipt := WorkerAdmissionReceipt{LeaseID: job.ID, Attempt: attempt, LeaseExpiresAt: a.Now().Add(workerLeaseTTL), RAM: ram, CPU: cpu, DiskJob: job, Paths: append([]DiskPath(nil), plan.DiskPaths...)}
-	return &sharedWorkerAdmission{admitter: a, disk: disk, receipt: receipt}, nil
+	receipt := WorkerAdmissionReceipt{LeaseID: job.ID, Attempt: attempt, LeaseExpiresAt: a.Now().Add(capacity.OperationLeaseTTL), RAM: ram, CPU: cpu, DiskJob: job, Paths: append([]DiskPath(nil), plan.DiskPaths...)}
+	return &sharedWorkerAdmission{admitter: a, host: host, disk: disk, receipt: receipt}, nil
 }
 
+// hostPins reads the exact RAM and CPU claims a host grant holds.
+func hostPins(host capacity.RenewableLease, owner string) (ram, cpu HostClaimPin, err error) {
+	claimed, ok := host.(capacity.ClaimedLease)
+	if !ok {
+		return ram, cpu, errors.New("capacity lease does not list its claims")
+	}
+	for _, ref := range claimed.Claims() {
+		pin := HostClaimPin{ClaimID: ref.ID, Generation: ref.Generation, OwnerID: owner, Kind: ref.ResourceKind, Amount: ref.AmountBytes, Status: "granted"}
+		switch ref.ResourceKind {
+		case "ram":
+			ram = pin
+		case "cpu":
+			cpu = pin
+		}
+	}
+	if ram.ClaimID == "" || cpu.ClaimID == "" {
+		return HostClaimPin{}, HostClaimPin{}, errors.New("capacity owner did not grant both a RAM and a CPU claim")
+	}
+	return ram, cpu, nil
+}
+
+// Reattach resumes a stopped worker's admission from its durable receipt. The
+// host claims come back only if the ledger still holds them: it frees a held
+// claim when its holder process dies, and a settled recovery needs the DiskJob,
+// not host capacity.
 func (a *SharedWorkerAdmitter) Reattach(ctx context.Context, receipt WorkerAdmissionReceipt) (WorkerAdmission, error) {
-	if a == nil || a.Broker == nil || a.Runner == nil || receipt.DiskJob.ID == "" || receipt.DiskJob.OwnerID != workerDiskOwner || receipt.DiskJob.JobID == "" || receipt.Attempt <= 0 {
+	if a == nil || a.Broker == nil || receipt.DiskJob.ID == "" || receipt.DiskJob.OwnerID != workerDiskOwner || receipt.DiskJob.JobID == "" || receipt.Attempt <= 0 {
 		return nil, errors.New("cannot reattach an incomplete variant admission receipt")
 	}
-	if err := a.verifyClaim(ctx, receipt.RAM); err != nil {
-		return nil, fmt.Errorf("reattach variant RAM claim: %w", err)
-	}
-	if err := a.verifyClaim(ctx, receipt.CPU); err != nil {
-		return nil, fmt.Errorf("reattach variant CPU claim: %w", err)
+	host, err := a.reattachHost(ctx, receipt)
+	if err != nil {
+		return nil, err
 	}
 	current, err := a.Broker.GetDiskJob(ctx, receipt.DiskJob.OwnerID, receipt.DiskJob.ID)
 	if err != nil {
@@ -130,7 +143,7 @@ func (a *SharedWorkerAdmitter) Reattach(ctx context.Context, receipt WorkerAdmis
 	}
 	if current.Status == "completed" {
 		receipt.DiskJob = current
-		return &sharedWorkerAdmission{admitter: a, receipt: receipt, done: true}, nil
+		return &sharedWorkerAdmission{admitter: a, host: host, receipt: receipt, done: true}, nil
 	}
 	if current.Status != "active" {
 		return nil, fmt.Errorf("cannot reattach variant DiskJob in status %q", current.Status)
@@ -145,104 +158,59 @@ func (a *SharedWorkerAdmitter) Reattach(ctx context.Context, receipt WorkerAdmis
 		return nil, errors.New("reattached DiskJob identity or status differs from its durable receipt")
 	}
 	receipt.DiskJob = activeReservation
-	reattach := &sharedWorkerAdmission{admitter: a, disk: disk, receipt: receipt}
+	reattach := &sharedWorkerAdmission{admitter: a, host: host, disk: disk, receipt: receipt}
 	if err := reattach.Heartbeat(ctx); err != nil {
 		return nil, fmt.Errorf("refresh reattached variant admission: %w", err)
 	}
 	return reattach, nil
 }
 
-func (a *SharedWorkerAdmitter) claim(ctx context.Context, ownerID, kind string, preferred, floor int64) (HostClaimPin, error) {
-	body, err := a.Runner.Run(ctx, "vrooli", "capacity", "claim", "--owner-kind", "op", "--owner-id", ownerID, "--resource-kind", kind, "--preferred", strconv.FormatInt(preferred, 10), "--floor", strconv.FormatInt(floor, 10), "--priority", "batch", "--no-reclaim", "--protected", "--ttl", workerLeaseTTL.String(), "--json")
-	if err != nil {
-		return HostClaimPin{}, err
-	}
-	var response struct {
-		Verdict struct {
-			Kind   string `json:"kind"`
-			Reason string `json:"reason"`
-		} `json:"verdict"`
-		Claim HostClaimPin `json:"claim"`
-	}
-	if err := json.Unmarshal(body, &response); err != nil {
-		return HostClaimPin{}, fmt.Errorf("decode %s variant capacity claim: %w", kind, err)
-	}
-	claim := response.Claim
-	if response.Verdict.Kind != "grant" || claim.ClaimID == "" || claim.Generation <= 0 || claim.OwnerID != ownerID || claim.Kind != kind || claim.Amount < preferred || claim.Status != "granted" {
-		if claim.ClaimID != "" {
-			_ = a.releaseClaim(context.WithoutCancel(ctx), claim)
-		}
-		return HostClaimPin{}, fmt.Errorf("shared capacity refused exact %s request: %s", kind, response.Verdict.Reason)
-	}
-	return claim, nil
-}
-
-func (a *SharedWorkerAdmitter) verifyClaim(ctx context.Context, want HostClaimPin) error {
-	if want.ClaimID == "" || want.Generation <= 0 || want.Status != "granted" || want.OwnerID == "" {
-		return errors.New("claim pin is incomplete")
-	}
-	body, err := a.Runner.Run(ctx, "vrooli", "capacity", "list", "--owner", want.OwnerID, "--active", "--json")
-	if err != nil {
-		return err
-	}
-	var list struct {
-		Claims []struct {
-			ClaimID    string `json:"claim_id"`
-			Generation int64  `json:"generation"`
-			OwnerID    string `json:"owner_id"`
-			Kind       string `json:"resource_kind"`
-			Amount     int64  `json:"amount_bytes"`
-			Status     string `json:"status"`
-		} `json:"claims"`
-	}
-	if err := json.Unmarshal(body, &list); err != nil {
-		return err
-	}
-	found := 0
-	for _, claim := range list.Claims {
-		if claim.ClaimID == want.ClaimID && claim.Generation == want.Generation && claim.OwnerID == want.OwnerID && claim.Kind == want.Kind && claim.Amount == want.Amount && claim.Status == "granted" {
-			found++
+// reattachHost resumes the exact RAM and CPU claims the receipt pins. It
+// returns nil with no error when the ledger no longer holds them, which is what
+// a dead holder leaves behind; a claim set that is held but is not the pinned
+// one is an error.
+func (a *SharedWorkerAdmitter) reattachHost(ctx context.Context, receipt WorkerAdmissionReceipt) (capacity.RenewableLease, error) {
+	ram, cpu := receipt.RAM, receipt.CPU
+	for _, pin := range []HostClaimPin{ram, cpu} {
+		if pin.ClaimID == "" || pin.Generation <= 0 || pin.Status != "granted" || pin.OwnerID == "" {
+			return nil, errors.New("reattach variant host claims: claim pin is incomplete")
 		}
 	}
-	if found != 1 {
-		return errors.New("capacity claim is missing, stale, ambiguous or changed")
+	if ram.OwnerID != cpu.OwnerID {
+		return nil, errors.New("reattach variant host claims: the receipt pins RAM and CPU under different owners")
 	}
-	return nil
-}
-
-func (a *SharedWorkerAdmitter) heartbeatClaim(ctx context.Context, claim HostClaimPin) error {
-	body, err := a.Runner.Run(ctx, "vrooli", "capacity", "heartbeat", "--claim-id", claim.ClaimID, "--generation", strconv.FormatInt(claim.Generation, 10), "--ttl", workerLeaseTTL.String(), "--json")
+	host, found, err := a.Broker.ReattachResources(ctx, ram.OwnerID, ram.Amount, cpu.Amount)
 	if err != nil {
-		return err
+		return nil, fmt.Errorf("reattach variant host claims: %w", err)
 	}
-	var reply struct {
-		ClaimID    string `json:"claim_id"`
-		Generation int64  `json:"generation"`
-		Status     string `json:"status"`
+	if !found || host == nil {
+		return nil, nil
 	}
-	if err := json.Unmarshal(body, &reply); err != nil || reply.ClaimID != claim.ClaimID || reply.Generation != claim.Generation || reply.Status != "granted" {
-		return errors.New("capacity heartbeat changed claim identity or status")
+	claimed, ok := host.(capacity.ClaimedLease)
+	if !ok {
+		return nil, errors.New("reattach variant host claims: capacity lease does not list its claims")
 	}
-	return nil
-}
-
-func (a *SharedWorkerAdmitter) releaseClaim(ctx context.Context, claim HostClaimPin) error {
-	if claim.ClaimID == "" {
-		return nil
+	held := make(map[string]int64, 2)
+	for _, ref := range claimed.Claims() {
+		held[ref.ID] = ref.Generation
 	}
-	_, err := a.Runner.Run(ctx, "vrooli", "capacity", "release", "--claim-id", claim.ClaimID, "--json")
-	return err
+	for _, pin := range []HostClaimPin{ram, cpu} {
+		if generation, ok := held[pin.ClaimID]; !ok || generation != pin.Generation {
+			return nil, fmt.Errorf("reattach variant %s claim: capacity claim is missing, stale, or changed", pin.Kind)
+		}
+	}
+	return host, nil
 }
 
 type sharedWorkerAdmission struct {
-	mu          sync.Mutex
-	admitter    *SharedWorkerAdmitter
-	disk        capacity.DiskJobLease
-	receipt     WorkerAdmissionReceipt
-	done        bool
-	released    bool
-	cpuReleased bool
-	ramReleased bool
+	mu       sync.Mutex
+	admitter *SharedWorkerAdmitter
+	// host is nil when a reattached admission finds its claims already freed.
+	host     capacity.RenewableLease
+	disk     capacity.DiskJobLease
+	receipt  WorkerAdmissionReceipt
+	done     bool
+	released bool
 }
 
 func (a *sharedWorkerAdmission) Receipt() WorkerAdmissionReceipt {
@@ -251,17 +219,18 @@ func (a *sharedWorkerAdmission) Receipt() WorkerAdmissionReceipt {
 	return a.receipt
 }
 
+// Heartbeat renews the host claims and the DiskJob lease together, so one
+// renewal loop covers both and the loss of either is the loss of admission.
 func (a *sharedWorkerAdmission) Heartbeat(ctx context.Context) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.done || a.released {
 		return errors.New("variant worker admission is settled")
 	}
-	if err := a.admitter.heartbeatClaim(ctx, a.receipt.RAM); err != nil {
-		return fmt.Errorf("refresh RAM claim: %w", err)
-	}
-	if err := a.admitter.heartbeatClaim(ctx, a.receipt.CPU); err != nil {
-		return fmt.Errorf("refresh CPU claim: %w", err)
+	if a.host != nil {
+		if err := a.host.Heartbeat(ctx); err != nil {
+			return fmt.Errorf("refresh host claims: %w", err)
+		}
 	}
 	if err := a.disk.Heartbeat(ctx); err != nil {
 		return fmt.Errorf("refresh DiskJob lease: %w", err)
@@ -271,7 +240,7 @@ func (a *sharedWorkerAdmission) Heartbeat(ctx context.Context) error {
 	if a.admitter.Now != nil {
 		now = a.admitter.Now().UTC()
 	}
-	a.receipt.LeaseExpiresAt = now.Add(workerLeaseTTL)
+	a.receipt.LeaseExpiresAt = now.Add(capacity.OperationLeaseTTL)
 	return nil
 }
 
@@ -331,6 +300,8 @@ func sameDiskJobPaths(a, b []capacity.DiskJobPathReceipt) bool {
 	return true
 }
 
+// Release frees the host claims once the DiskJob is completed. It is
+// idempotent, and safe to retry after a ledger failure.
 func (a *sharedWorkerAdmission) Release(ctx context.Context) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -340,25 +311,13 @@ func (a *sharedWorkerAdmission) Release(ctx context.Context) error {
 	if !a.done {
 		return errors.New("variant worker host claims cannot release before the DiskJob is completed")
 	}
-	var errs []error
-	if !a.cpuReleased {
-		if err := a.admitter.releaseClaim(ctx, a.receipt.CPU); err != nil {
-			errs = append(errs, err)
-		} else {
-			a.cpuReleased = true
+	if a.host != nil {
+		if err := a.host.Release(ctx); err != nil {
+			return fmt.Errorf("release variant host claims: %w", err)
 		}
 	}
-	if !a.ramReleased {
-		if err := a.admitter.releaseClaim(ctx, a.receipt.RAM); err != nil {
-			errs = append(errs, err)
-		} else {
-			a.ramReleased = true
-		}
-	}
-	if len(errs) == 0 {
-		a.released = true
-	}
-	return errors.Join(errs...)
+	a.released = true
+	return nil
 }
 
 func attemptFromWorkDir(jobID, workDir string) (int, error) {

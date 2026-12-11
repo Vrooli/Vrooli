@@ -42,7 +42,7 @@ func TestRAMLeaseShrinkPreservesOwnershipAndHeartbeat(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = store.Close() })
 	broker := NewBrokerWithSource(store, &countingSource{cores: 8, memory: hostinventory.Memory{TotalBytes: 16 << 30, AvailableBytes: 16 << 30}})
-	lease, verdict, err := broker.AcquireResources(ctx, Request{OwnerID: "image-tools:shrink-test", RAMBytes: 8 << 30, NoReclaim: true})
+	lease, verdict, err := broker.Admit(ctx, Work{OwnerID: "image-tools:shrink-test", Demand: Demand{RAMBytes: 8 << 30}, NoReclaim: true})
 	if err != nil || lease == nil || verdict.Kind != "grant" {
 		t.Fatalf("acquire: %+v %v", verdict, err)
 	}
@@ -85,7 +85,7 @@ func TestRAMLeaseShrinkRejectsMixedResources(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = store.Close() })
 	broker := NewBrokerWithSource(store, &countingSource{cores: 8, memory: hostinventory.Memory{TotalBytes: 16 << 30, AvailableBytes: 16 << 30}})
-	lease, verdict, err := broker.AcquireResources(ctx, Request{OwnerID: "image-tools:mixed-test", RAMBytes: 4 << 30, CPUMilli: 1000, NoReclaim: true})
+	lease, verdict, err := broker.Admit(ctx, Work{OwnerID: "image-tools:mixed-test", Demand: Demand{RAMBytes: 4 << 30, CPUMilli: 1000}, NoReclaim: true})
 	if err != nil || lease == nil || verdict.Kind != "grant" {
 		t.Fatalf("acquire: %+v %v", verdict, err)
 	}
@@ -103,7 +103,7 @@ func TestRAMLeaseShrinkDoesNotOverwriteExternalGeneration(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = store.Close() })
 	broker := NewBrokerWithSource(store, &countingSource{cores: 8, memory: hostinventory.Memory{TotalBytes: 16 << 30, AvailableBytes: 16 << 30}})
-	lease, verdict, err := broker.AcquireResources(ctx, Request{OwnerID: "image-tools:stale-test", RAMBytes: 4 << 30, NoReclaim: true})
+	lease, verdict, err := broker.Admit(ctx, Work{OwnerID: "image-tools:stale-test", Demand: Demand{RAMBytes: 4 << 30}, NoReclaim: true})
 	if err != nil || lease == nil || verdict.Kind != "grant" {
 		t.Fatalf("acquire: %+v %v", verdict, err)
 	}
@@ -121,73 +121,6 @@ func TestRAMLeaseShrinkDoesNotOverwriteExternalGeneration(t *testing.T) {
 	claims, err = store.ListClaims(ctx, internalcapacity.ClaimFilter{OwnerID: "image-tools:stale-test", Statuses: internalcapacity.ActiveClaimStatuses()})
 	if err != nil || len(claims) != 1 || claims[0].AmountBytes != 4<<30 {
 		t.Fatalf("claims=%+v err=%v", claims, err)
-	}
-}
-
-func TestAcquireGPURequiresExactUUIDAndCreatesBoundActiveLease(t *testing.T) {
-	ctx := context.Background()
-	store, err := internalcapacity.NewSQLiteStore(ctx, internalcapacity.Config{DBPath: filepath.Join(t.TempDir(), "capacity.db")})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = store.Close() })
-	source := &gpuSnapshotSource{snapshot: hostinventory.Snapshot{
-		GPUs: []hostinventory.GPU{{Index: 2, UUID: "GPU-exact", Name: "test", VRAMBytes: 8 << 30, VRAMUsedBytes: 1 << 30}},
-	}}
-	broker := NewBrokerWithSource(store, source)
-	if _, verdict, err := broker.AcquireGPU(ctx, "device-studio:shot:render", "GPU-other", 1<<30); err != nil || verdict.Kind != "deny" {
-		t.Fatalf("unknown UUID acquire = verdict %+v, err %v", verdict, err)
-	}
-	lease, verdict, err := broker.AcquireGPU(ctx, "device-studio:shot:render", "GPU-exact", 1<<30)
-	if err != nil || lease == nil || verdict.Kind != "grant" {
-		t.Fatalf("exact UUID acquire = lease %v, verdict %+v, err %v", lease != nil, verdict, err)
-	}
-	if got := lease.Identity(); got.Index != 2 || got.UUID != "GPU-exact" || got.Name != "test" {
-		t.Fatalf("lease identity = %+v", got)
-	}
-	claims, err := store.ListClaims(ctx, internalcapacity.ClaimFilter{OwnerID: "device-studio:shot:render", ResourceKind: internalcapacity.ResourceKindVRAM, Statuses: internalcapacity.ActiveClaimStatuses()})
-	if err != nil || len(claims) != 1 || claims[0].GPUIndex == nil || *claims[0].GPUIndex != 2 || claims[0].ActivityState != internalcapacity.ActivityActive {
-		t.Fatalf("GPU claim = %+v, err %v", claims, err)
-	}
-	if err := lease.Heartbeat(ctx); err != nil {
-		t.Fatalf("heartbeat: %v", err)
-	}
-	if err := lease.Release(ctx); err != nil {
-		t.Fatalf("release: %v", err)
-	}
-}
-
-func TestReserveDiskPublishesSharedLeaseReceipt(t *testing.T) {
-	ctx := context.Background()
-	dir := t.TempDir()
-	zeroFloor := int64(0)
-	store, err := internalcapacity.NewSQLiteStore(ctx, internalcapacity.Config{DBPath: filepath.Join(dir, "capacity.db"), MinimumDiskFloorBytes: &zeroFloor})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = store.Close() })
-	broker := NewBrokerWithSource(store, nil)
-	lease, err := broker.ReserveDisk(ctx, "image-tools:test-job", dir, 4096, 1024)
-	if err != nil {
-		t.Fatal(err)
-	}
-	receipt := lease.Reservation()
-	if receipt.ID == "" || receipt.OwnerID != "image-tools:test-job" || receipt.PeakBytes != 4096 || receipt.FloorBytes != 1024 || receipt.FilesystemID == "" {
-		t.Fatalf("disk reservation receipt = %+v", receipt)
-	}
-	if err := lease.Heartbeat(ctx); err != nil {
-		t.Fatalf("heartbeat: %v", err)
-	}
-	rows, err := store.ListDiskJobs(ctx, true)
-	if err != nil || len(rows) != 1 || rows[0].ID != receipt.ID || rows[0].Status != "active" {
-		t.Fatalf("reservation rows = %+v, err %v", rows, err)
-	}
-	if err := lease.Release(ctx); err != nil {
-		t.Fatalf("release: %v", err)
-	}
-	rows, err = store.ListDiskJobs(ctx, false)
-	if err != nil || len(rows) != 1 || rows[0].Status != "completed" {
-		t.Fatalf("released reservation rows = %+v, err %v", rows, err)
 	}
 }
 
@@ -466,7 +399,7 @@ func TestBrokerUsesFreshMemoryPSIToClassifySwapOccupancy(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			broker := newMemoryPressureTestBroker(t, hostinventory.Memory{TotalBytes: 100, AvailableBytes: 90}, hostinventory.Swap{TotalBytes: 100, FreeBytes: tt.swapFree})
 			broker.memoryPressure = func() hostpressure.Reading { return tt.pressure }
-			lease, verdict, err := broker.AcquireNoReclaim(context.Background(), "test:psi-no-reclaim", 10, 0)
+			lease, verdict, err := broker.Admit(context.Background(), Work{OwnerID: "test:psi-no-reclaim", Demand: Demand{RAMBytes: 10}, NoReclaim: true})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -507,7 +440,7 @@ func TestAcquireNoReclaimDoesNotYieldAnIdleRAMClaim(t *testing.T) {
 	}
 	broker := NewBrokerWithSource(store, &countingSource{cores: 4, memory: hostinventory.Memory{TotalBytes: 100, AvailableBytes: 100}})
 
-	lease, verdict, err := broker.AcquireNoReclaim(ctx, "test:no-reclaim", 90, 0)
+	lease, verdict, err := broker.Admit(ctx, Work{OwnerID: "test:no-reclaim", Demand: Demand{RAMBytes: 90}, NoReclaim: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -523,7 +456,7 @@ func TestAcquireNoReclaimDoesNotYieldAnIdleRAMClaim(t *testing.T) {
 func TestBrokerLowPSIDoesNotOverrideInsufficientRAM(t *testing.T) {
 	broker := newMemoryPressureTestBroker(t, hostinventory.Memory{TotalBytes: 100, AvailableBytes: 5}, hostinventory.Swap{TotalBytes: 100, FreeBytes: 10})
 	broker.memoryPressure = func() hostpressure.Reading { return hostpressure.NewRead(1, "fixture") }
-	lease, verdict, err := broker.Acquire(context.Background(), "test:psi-capacity", 10, 0)
+	lease, verdict, err := broker.Admit(context.Background(), Work{OwnerID: "test:psi-capacity", Demand: Demand{RAMBytes: 10}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -537,7 +470,7 @@ func TestBrokerUsesActiveMemoryPSISetpointAndFailsClosedOnInvalidBar(t *testing.
 	setpointPath := os.Getenv(setpoint.PathEnv)
 	broker := newMemoryPressureTestBroker(t, hostinventory.Memory{TotalBytes: 100, AvailableBytes: 90}, hostinventory.Swap{TotalBytes: 100, FreeBytes: 90})
 	broker.memoryPressure = func() hostpressure.Reading { return hostpressure.NewRead(7, "fixture") }
-	lease, verdict, err := broker.Acquire(context.Background(), "test:custom-bar", 10, 0)
+	lease, verdict, err := broker.Admit(context.Background(), Work{OwnerID: "test:custom-bar", Demand: Demand{RAMBytes: 10}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -548,7 +481,7 @@ func TestBrokerUsesActiveMemoryPSISetpointAndFailsClosedOnInvalidBar(t *testing.
 	if err := os.WriteFile(setpointPath, []byte(`{"bad":true}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	lease, verdict, err = broker.Acquire(context.Background(), "test:invalid-bar", 10, 0)
+	lease, verdict, err = broker.Admit(context.Background(), Work{OwnerID: "test:invalid-bar", Demand: Demand{RAMBytes: 10}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -655,7 +588,7 @@ func TestAcquireExpiresStaleOperationClaimsBeforeAdmission(t *testing.T) {
 		source: &countingSource{cores: 4, memory: hostinventory.Memory{TotalBytes: 1 << 30, AvailableBytes: 1 << 30}},
 		now:    clock.now,
 	}
-	lease, verdict, err := broker.Acquire(ctx, "test-genie:new-run:phase", 1, 1_000)
+	lease, verdict, err := broker.Admit(ctx, Work{OwnerID: "test-genie:new-run:phase", Demand: Demand{RAMBytes: 1, CPUMilli: 1_000}})
 	if err != nil {
 		t.Fatalf("acquire: %v", err)
 	}
@@ -692,7 +625,7 @@ func TestAcquirePreservesUnverifiedGPUResidentAndExpiresOperation(t *testing.T) 
 	}
 	clock.advance(2 * time.Second)
 	broker := &Broker{store: store, source: &countingSource{cores: 4, memory: hostinventory.Memory{TotalBytes: 1 << 30, AvailableBytes: 1 << 30}}, now: clock.now}
-	lease, verdict, err := broker.Acquire(ctx, "new-op", 1, 1000)
+	lease, verdict, err := broker.Admit(ctx, Work{OwnerID: "new-op", Demand: Demand{RAMBytes: 1, CPUMilli: 1000}})
 	if err != nil || lease == nil {
 		t.Fatalf("Acquire=%+v/%v", verdict, err)
 	}
@@ -754,32 +687,66 @@ func TestCapacityAdmissionLockIsLedgerSpecific(t *testing.T) {
 	}
 }
 
-func TestAcquireCleansCreatedClaimAfterCallerCancellation(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	store, err := internalcapacity.NewSQLiteStore(context.Background(), internalcapacity.Config{DBPath: filepath.Join(t.TempDir(), "capacity.db")})
-	if err != nil {
-		t.Fatal(err)
+// A caller that cancels while its admission is in flight is never left holding
+// a claim it does not know about: it either gets the error with the ledger
+// clean, or gets the lease and can release it.
+func TestAdmitCallerCancellationNeverStrandsAClaim(t *testing.T) {
+	newBroker := func(t *testing.T) (*Broker, *internalcapacity.SQLiteStore) {
+		store, err := internalcapacity.NewSQLiteStore(context.Background(), internalcapacity.Config{DBPath: filepath.Join(t.TempDir(), "capacity.db")})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = store.Close() })
+		return NewBrokerWithSource(store, &countingSource{cores: 4, memory: hostinventory.Memory{TotalBytes: 1 << 30, AvailableBytes: 1 << 30}}), store
 	}
-	defer store.Close()
-	broker := NewBrokerWithSource(store, &countingSource{cores: 4, memory: hostinventory.Memory{TotalBytes: 1 << 30, AvailableBytes: 1 << 30}})
-	broker.afterClaimCreated = func(internalcapacity.CapacityClaim) { cancel() }
-	lease, verdict, err := broker.Acquire(ctx, "test:cancelled", 1024, 1)
-	if lease != nil || verdict.Kind != "" {
-		t.Fatalf("Acquire after caller cancellation = (%v, %+v, %v)", lease != nil, verdict, err)
+	activeFor := func(t *testing.T, store *internalcapacity.SQLiteStore) []internalcapacity.CapacityClaim {
+		claims, err := store.ListClaims(context.Background(), internalcapacity.ClaimFilter{OwnerKind: internalcapacity.OwnerKindOp, OwnerID: "test:cancelled", Statuses: internalcapacity.ActiveClaimStatuses()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return claims
 	}
-	if !errors.Is(err, context.Canceled) {
-		t.Fatalf("Acquire error = %v, want context.Canceled", err)
-	}
-	claims, err := store.ListClaims(context.Background(), internalcapacity.ClaimFilter{OwnerKind: internalcapacity.OwnerKindOp, OwnerID: "test:cancelled", Statuses: internalcapacity.ActiveClaimStatuses()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(claims) != 0 {
-		t.Fatalf("canceled admission left created claims active: %+v", claims)
-	}
+	work := Work{OwnerID: "test:cancelled", Demand: Demand{RAMBytes: 1024, CPUMilli: 1}}
+
+	t.Run("cancelled before admission", func(t *testing.T) {
+		broker, store := newBroker(t)
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		lease, _, err := broker.Admit(ctx, work)
+		if lease != nil || !errors.Is(err, context.Canceled) {
+			t.Fatalf("Admit on a cancelled context = (%v, %v), want context.Canceled and no lease", lease != nil, err)
+		}
+		if claims := activeFor(t, store); len(claims) != 0 {
+			t.Fatalf("cancelled admission left claims active: %+v", claims)
+		}
+	})
+
+	t.Run("cancelled as the claims are recorded", func(t *testing.T) {
+		broker, store := newBroker(t)
+		ctx, cancel := context.WithCancel(context.Background())
+		broker.afterClaimCreated = func(internalcapacity.CapacityClaim) { cancel() }
+		lease, _, err := broker.Admit(ctx, work)
+		if lease == nil {
+			if err == nil {
+				t.Fatal("Admit returned neither a lease nor an error")
+			}
+			if claims := activeFor(t, store); len(claims) != 0 {
+				t.Fatalf("admission that reported %v left claims active: %+v", err, claims)
+			}
+			return
+		}
+		if err := lease.Release(context.Background()); err != nil {
+			t.Fatalf("the returned lease must be releasable: %v", err)
+		}
+		if claims := activeFor(t, store); len(claims) != 0 {
+			t.Fatalf("releasing the lease left claims active: %+v", claims)
+		}
+	})
 }
 
-func TestAcquireReportsClaimRollbackErrors(t *testing.T) {
+// When recording a later pool fails, the claims already recorded are rolled
+// back; a rollback that also fails is reported, never swallowed.
+func TestAdmitReportsClaimRollbackErrors(t *testing.T) {
 	ctx := context.Background()
 	dbPath := filepath.Join(t.TempDir(), "capacity.db")
 	store, err := internalcapacity.NewSQLiteStore(ctx, internalcapacity.Config{DBPath: dbPath})
@@ -799,12 +766,19 @@ BEGIN SELECT RAISE(ABORT, 'forced release failure'); END`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	broker := NewBrokerWithSource(store, &countingSource{cores: 4, memory: hostinventory.Memory{TotalBytes: 100, AvailableBytes: 100}})
-	lease, verdict, err := broker.Acquire(ctx, "test:rollback-error", 60, 5_000)
-	if lease != nil || verdict.Kind != internalcapacity.VerdictDeny {
-		t.Fatalf("Acquire = (%v, %+v), want denial after RAM claim", lease != nil, verdict)
+	_, err = triggerDB.ExecContext(ctx, `CREATE TRIGGER reject_cpu_claim
+BEFORE INSERT ON capacity_claims
+WHEN NEW.resource_kind = 'cpu'
+BEGIN SELECT RAISE(ABORT, 'forced record failure'); END`)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if err == nil || !strings.Contains(err.Error(), "forced release failure") {
+	broker := NewBrokerWithSource(store, &countingSource{cores: 4, memory: hostinventory.Memory{TotalBytes: 100, AvailableBytes: 100}})
+	lease, verdict, err := broker.Admit(ctx, Work{OwnerID: "test:rollback-error", Demand: Demand{RAMBytes: 60, CPUMilli: 1_000}})
+	if lease != nil || verdict.Kind == internalcapacity.VerdictGrant {
+		t.Fatalf("Admit = (%v, %+v), want no grant after the CPU claim could not be recorded", lease != nil, verdict)
+	}
+	if err == nil || !strings.Contains(err.Error(), "forced record failure") || !strings.Contains(err.Error(), "forced release failure") {
 		t.Fatalf("rollback failure was not returned: %v", err)
 	}
 	claims, err := store.ListClaims(ctx, internalcapacity.ClaimFilter{OwnerKind: internalcapacity.OwnerKindOp, OwnerID: "test:rollback-error", Statuses: internalcapacity.ActiveClaimStatuses()})
@@ -895,7 +869,16 @@ func TestBrokerAdmissionSerializesAcrossProcesses(t *testing.T) {
 	}
 }
 
+// Work admitted while the control plane holds the ledger lock waits for it,
+// whether or not the work may reclaim idle capacity.
 func TestBrokerAdmissionWaitsForControlPlaneCrossProcessLedgerLock(t *testing.T) {
+	for name, noReclaim := range map[string]string{"may reclaim": "0", "no reclaim": "1"} {
+		t.Run(name, func(t *testing.T) { admissionWaitsForControlPlaneLedgerLock(t, noReclaim) })
+	}
+}
+
+func admissionWaitsForControlPlaneLedgerLock(t *testing.T, noReclaim string) {
+	t.Helper()
 	dir := t.TempDir()
 	dbPath := filepath.Join(dir, "capacity.db")
 	store, err := internalcapacity.NewSQLiteStore(context.Background(), internalcapacity.Config{DBPath: dbPath})
@@ -920,6 +903,7 @@ func TestBrokerAdmissionWaitsForControlPlaneCrossProcessLedgerLock(t *testing.T)
 		"CAPACITY_ADMISSION_START="+startPath,
 		"CAPACITY_ADMISSION_FINISH="+filepath.Join(dir, "finish"),
 		"CAPACITY_ADMISSION_TIMEOUT=250ms",
+		"CAPACITY_ADMISSION_NORECLAIM="+noReclaim,
 	)
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
@@ -1107,8 +1091,13 @@ func TestBrokerAdmissionSubprocessHelper(t *testing.T) {
 	id := os.Getenv("CAPACITY_ADMISSION_ID")
 	dbPath := os.Getenv("CAPACITY_ADMISSION_DB")
 	write := func(name, value string) {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(value), 0o600); err != nil {
+		// Rename into place so a waiting parent never reads a half-written file.
+		tmp := filepath.Join(dir, "."+name+".tmp")
+		if err := os.WriteFile(tmp, []byte(value), 0o600); err != nil {
 			t.Fatalf("write %s: %v", name, err)
+		}
+		if err := os.Rename(tmp, filepath.Join(dir, name)); err != nil {
+			t.Fatalf("publish %s: %v", name, err)
 		}
 	}
 	write("ready-"+id, "ready")
@@ -1129,7 +1118,7 @@ func TestBrokerAdmissionSubprocessHelper(t *testing.T) {
 	}
 	defer store.Close()
 	broker := NewBrokerWithSource(store, &countingSource{cores: 4, memory: hostinventory.Memory{TotalBytes: 100, AvailableBytes: 100}})
-	lease, verdict, err := broker.Acquire(ctx, "child-"+id, 60, 0)
+	lease, verdict, err := broker.Admit(ctx, Work{OwnerID: "child-" + id, Demand: Demand{RAMBytes: 60}, NoReclaim: os.Getenv("CAPACITY_ADMISSION_NORECLAIM") == "1"})
 	if errors.Is(err, context.DeadlineExceeded) {
 		write("result-"+id, "lock-timeout")
 		waitForFile(t, os.Getenv("CAPACITY_ADMISSION_FINISH"))
@@ -1161,7 +1150,7 @@ func TestBrokerLeaseHeartbeatRenewalAndFences(t *testing.T) {
 	}
 	defer store.Close()
 	broker := NewBrokerWithSource(store, &countingSource{cores: 4, memory: hostinventory.Memory{TotalBytes: 1 << 30, AvailableBytes: 1 << 30}})
-	base, verdict, err := broker.Acquire(ctx, "test:renew", 1024, 0)
+	base, verdict, err := broker.Admit(ctx, Work{OwnerID: "test:renew", Demand: Demand{RAMBytes: 1024}})
 	if err != nil || base == nil || verdict.Kind != internalcapacity.VerdictGrant {
 		t.Fatalf("Acquire = (%v, %+v, %v)", base != nil, verdict, err)
 	}
@@ -1208,12 +1197,12 @@ func TestBrokerLeaseHeartbeatCannotResurrectExpiredClaim(t *testing.T) {
 	}
 	defer store.Close()
 	broker := NewBrokerWithSource(store, &countingSource{cores: 4, memory: hostinventory.Memory{TotalBytes: 1 << 30, AvailableBytes: 1 << 30}})
-	base, verdict, err := broker.Acquire(ctx, "test:expired", 1024, 0)
+	base, verdict, err := broker.Admit(ctx, Work{OwnerID: "test:expired", Demand: Demand{RAMBytes: 1024}})
 	if err != nil || base == nil || verdict.Kind != internalcapacity.VerdictGrant {
 		t.Fatalf("Acquire = (%v, %+v, %v)", base != nil, verdict, err)
 	}
 	renewable := base.(RenewableLease)
-	clock.advance(capacityHeartbeatTTL + time.Second)
+	clock.advance(OperationLeaseTTL + time.Second)
 	if err := renewable.Heartbeat(ctx); !errors.Is(err, internalcapacity.ErrStaleGeneration) {
 		t.Fatalf("heartbeat after deadline without sweep = %v, want ErrStaleGeneration", err)
 	}
@@ -1246,17 +1235,20 @@ func TestKilledOwnerClaimExpiresThreeHeartbeatIntervalsAfterItsLastRenewal(t *te
 	}
 	defer store.Close()
 	broker := NewBrokerWithSource(store, &countingSource{cores: 4, memory: hostinventory.Memory{TotalBytes: 1 << 30, AvailableBytes: 1 << 30}})
-	lease, verdict, err := broker.Acquire(ctx, "cli-install:pid-1:resource-demo", 394<<20, 0)
+	lease, verdict, err := broker.Admit(ctx, Work{OwnerID: "cli-install:resource-demo:run", Demand: Demand{RAMBytes: 394 << 20}})
 	if err != nil || lease == nil || verdict.Kind != internalcapacity.VerdictGrant {
 		t.Fatalf("Acquire = (%v, %+v, %v)", lease != nil, verdict, err)
 	}
 	interval := RecommendedLeaseHeartbeatInterval()
 	status := func() internalcapacity.CapacityClaim {
-		claims, err := store.ListClaims(ctx, internalcapacity.ClaimFilter{OwnerKind: internalcapacity.OwnerKindOp, OwnerID: "cli-install:pid-1:resource-demo"})
+		claims, err := store.ListClaims(ctx, internalcapacity.ClaimFilter{OwnerKind: internalcapacity.OwnerKindOp, OwnerID: "cli-install:resource-demo:run"})
 		if err != nil || len(claims) != 1 {
 			t.Fatalf("claims = %+v, %v", claims, err)
 		}
 		return claims[0]
+	}
+	if holder := status().Holder; holder.IsZero() || holder != internalcapacity.CurrentHolder() || holder.PID != os.Getpid() {
+		t.Fatalf("operation claim holder = %+v, want this process %+v", holder, internalcapacity.CurrentHolder())
 	}
 	if deadline := status().HeartbeatDeadlineAt; deadline == nil || deadline.Sub(clock.Now()) != 3*interval {
 		t.Fatalf("deadline = %v, want 3 heartbeat intervals (%s) after acquisition", deadline, 3*interval)
@@ -1294,7 +1286,7 @@ func TestAcquireRollsBackFirstClaimWhenSecondResourceIsDenied(t *testing.T) {
 	}
 	defer store.Close()
 	broker := NewBrokerWithSource(store, &countingSource{cores: 4, memory: hostinventory.Memory{TotalBytes: 100, AvailableBytes: 100}})
-	lease, verdict, err := broker.Acquire(ctx, "test:rollback", 60, 5_000)
+	lease, verdict, err := broker.Admit(ctx, Work{OwnerID: "test:rollback", Demand: Demand{RAMBytes: 60, CPUMilli: 5_000}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1354,13 +1346,13 @@ func TestBrokerChargesConcurrentOperationBudgetsAboveObservedHostLoad(t *testing
 		memory: hostinventory.Memory{TotalBytes: uint64(61 * gib), AvailableBytes: uint64(26 * gib)},
 	}
 	broker := NewBrokerWithSource(store, host)
-	request := func(job int) Request {
-		return Request{OwnerID: fmt.Sprintf("image-tools:job-%d:sd", job), RAMBytes: 8 * gib, CPUMilli: 4_000, Priority: "batch", NoReclaim: true}
+	request := func(job int) Work {
+		return Work{OwnerID: fmt.Sprintf("image-tools:job-%d:sd", job), Tier: "batch", Demand: Demand{RAMBytes: 8 * gib, CPUMilli: 4_000}, NoReclaim: true}
 	}
 
 	var leases []RenewableLease
 	for job := 1; job <= 4; job++ {
-		lease, verdict, err := broker.AcquireResources(ctx, request(job))
+		lease, verdict, err := broker.Admit(ctx, request(job))
 		if err != nil {
 			t.Fatalf("job %d: refusal must be a verdict, not an error: %v", job, err)
 		}
@@ -1381,16 +1373,16 @@ func TestBrokerChargesConcurrentOperationBudgetsAboveObservedHostLoad(t *testing
 	if err := leases[0].Release(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if lease, verdict, err := broker.AcquireResources(ctx, request(5)); err != nil || lease == nil {
+	if lease, verdict, err := broker.Admit(ctx, request(5)); err != nil || lease == nil {
 		t.Fatalf("queued job was not admitted after a release: verdict=%+v err=%v", verdict, err)
 	}
-	if lease, verdict, err := broker.AcquireResources(ctx, request(6)); err != nil || lease != nil {
+	if lease, verdict, err := broker.Admit(ctx, request(6)); err != nil || lease != nil {
 		t.Fatalf("second queued job admitted beyond capacity: verdict=%+v err=%v", verdict, err)
 	}
 }
 
-// A claim reads idle until its work-owner reports otherwise, and every report
-// advances the generation, so the lease must adopt it or its next heartbeat is
+// An admitted claim reads active, its work-owner reports idle and active as the
+// work stops and starts, and every report advances the generation, so the lease must adopt it or its next heartbeat is
 // refused as stale.
 func TestBrokerLeaseReportsActivityOnEveryClaimAndKeepsHeartbeating(t *testing.T) {
 	ctx := context.Background()
@@ -1401,7 +1393,7 @@ func TestBrokerLeaseReportsActivityOnEveryClaimAndKeepsHeartbeating(t *testing.T
 	}
 	defer store.Close()
 	broker := NewBrokerWithSource(store, &countingSource{cores: 4, memory: hostinventory.Memory{TotalBytes: 1 << 30, AvailableBytes: 1 << 30}})
-	base, verdict, err := broker.Acquire(ctx, "test:activity", 1024, 1000)
+	base, verdict, err := broker.Admit(ctx, Work{OwnerID: "test:activity", Demand: Demand{RAMBytes: 1024, CPUMilli: 1000}})
 	if err != nil || base == nil || verdict.Kind != internalcapacity.VerdictGrant {
 		t.Fatalf("Acquire = (%v, %+v, %v)", base != nil, verdict, err)
 	}
@@ -1416,10 +1408,10 @@ func TestBrokerLeaseReportsActivityOnEveryClaimAndKeepsHeartbeating(t *testing.T
 		}
 		return []string{claims[0].ActivityState, claims[1].ActivityState}
 	}
-	if got := states(); got[0] != internalcapacity.ActivityIdle || got[1] != internalcapacity.ActivityIdle {
-		t.Fatalf("a claim nobody reported on must read idle: %v", got)
+	if got := states(); got[0] != internalcapacity.ActivityActive || got[1] != internalcapacity.ActivityActive {
+		t.Fatalf("work holds its claims while it runs, so they must be admitted active: %v", got)
 	}
-	for _, active := range []bool{true, true, false, true} {
+	for _, active := range []bool{false, true, true, false, true} {
 		if err := reporter.ReportActivity(ctx, active); err != nil {
 			t.Fatalf("ReportActivity(%v): %v", active, err)
 		}

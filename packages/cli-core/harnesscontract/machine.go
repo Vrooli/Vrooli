@@ -68,6 +68,7 @@ func (c *Contract) Validate() error {
 	problems = append(problems, c.validateBehavior()...)
 	problems = append(problems, c.validateControls()...)
 	problems = append(problems, c.validateTransport()...)
+	problems = append(problems, c.validateCoverage()...)
 	problems = append(problems, c.validateMeasurement()...)
 	if len(c.Machines) == 0 {
 		problems = append(problems, "machines must not be empty")
@@ -289,6 +290,11 @@ func (c *Contract) validateBehavior() []string {
 	if requiredCapability == "" {
 		problems = append(problems, "admission.tool_capability is required")
 	}
+	switch strings.ToLower(strings.TrimSpace(c.Admission.MeasurementMode)) {
+	case "", "off", "warn", "enforce":
+	default:
+		problems = append(problems, "admission.measurement_mode must be off, warn or enforce")
+	}
 	return problems
 }
 
@@ -366,7 +372,7 @@ func (c *Contract) validateTransport() []string {
 		problems = append(problems, "transport requires an adapter and a command")
 	}
 	allowedMethods := map[string]bool{"GET": true, "POST": true, "PUT": true, "PATCH": true, "DELETE": true}
-	allowedTypes := map[string]bool{"string": true, "model_ref": true}
+	allowedTypes := map[string]bool{"string": true, "bool": true, "json": true, "csv": true, "model_ref": true}
 	for _, operation := range c.Controls.Operations {
 		problems = append(problems, c.validateTransportBinding(operation, allowedMethods, allowedTypes)...)
 	}
@@ -398,26 +404,46 @@ func (c *Contract) validateTransportBinding(operation Operation, allowedMethods,
 			problems = append(problems, fmt.Sprintf("control %q path placeholder %q is not a declared param", operation.ID, placeholder))
 		}
 	}
-	for _, field := range binding.OptionalBody {
-		if _, ok := binding.Body[field]; !ok {
-			problems = append(problems, fmt.Sprintf("control %q optional body field %q is not declared", operation.ID, field))
+	problems = append(problems, validateTransportBody(operation.ID, "body", binding.Body, binding.OptionalBody, allowedTypes)...)
+	problems = append(problems, validateTransportEventInputs(operation, binding)...)
+	if binding.CreateSession {
+		if !strings.HasPrefix(binding.CreatePath, "/") {
+			problems = append(problems, fmt.Sprintf("control %q create path must start with /", operation.ID))
+		}
+		problems = append(problems, validateTransportBody(operation.ID, "create", binding.CreateBody, binding.CreateOptionalBody, allowedTypes)...)
+	}
+	problems = append(problems, c.validateTransportFollowUp(operation, binding)...)
+	return problems
+}
+
+func validateTransportBody(operationID, label string, fields map[string]TransportField, optional []string, allowedTypes map[string]bool) []string {
+	var problems []string
+	for _, field := range optional {
+		if _, ok := fields[field]; !ok {
+			problems = append(problems, fmt.Sprintf("control %q %s optional field %q is not declared", operationID, label, field))
 		}
 	}
-	for field, source := range binding.Body {
+	for field, source := range fields {
 		if strings.TrimSpace(source.From) == "" {
-			problems = append(problems, fmt.Sprintf("control %q body field %q has no input", operation.ID, field))
+			problems = append(problems, fmt.Sprintf("control %q %s field %q has no input", operationID, label, field))
 		}
 		if !allowedTypes[source.Type] {
-			problems = append(problems, fmt.Sprintf("control %q body field %q has unknown type %q", operation.ID, field, source.Type))
+			problems = append(problems, fmt.Sprintf("control %q %s field %q has unknown type %q", operationID, label, field, source.Type))
 		}
 	}
+	return problems
+}
+
+func validateTransportEventInputs(operation Operation, binding TransportBinding) []string {
+	var problems []string
 	for event, values := range binding.EventInputs {
 		if !containsFold(operation.Events, event) {
 			problems = append(problems, fmt.Sprintf("control %q event input %q is not a declared event", operation.ID, event))
 		}
 		for field := range values {
-			if _, ok := binding.Body[field]; !ok {
-				problems = append(problems, fmt.Sprintf("control %q event input %q sets undeclared body field %q", operation.ID, event, field))
+			_, isBody := binding.Body[field]
+			if !isBody && !containsFold(binding.Params, field) {
+				problems = append(problems, fmt.Sprintf("control %q event input %q sets undeclared body field or param %q", operation.ID, event, field))
 			}
 		}
 	}
@@ -428,15 +454,21 @@ func (c *Contract) validateTransportBinding(operation Operation, allowedMethods,
 			}
 		}
 	}
-	if binding.FollowUp != nil {
-		follow, ok := c.Operation(binding.FollowUp.Operation)
-		if !ok {
-			problems = append(problems, fmt.Sprintf("control %q follow-up names unknown operation %q", operation.ID, binding.FollowUp.Operation))
-		} else if !follow.Transport.Supported {
-			problems = append(problems, fmt.Sprintf("control %q follow-up operation %q is unsupported", operation.ID, binding.FollowUp.Operation))
-		}
-	}
 	return problems
+}
+
+func (c *Contract) validateTransportFollowUp(operation Operation, binding TransportBinding) []string {
+	if binding.FollowUp == nil {
+		return nil
+	}
+	follow, ok := c.Operation(binding.FollowUp.Operation)
+	if !ok {
+		return []string{fmt.Sprintf("control %q follow-up names unknown operation %q", operation.ID, binding.FollowUp.Operation)}
+	}
+	if !follow.Transport.Supported {
+		return []string{fmt.Sprintf("control %q follow-up operation %q is unsupported", operation.ID, binding.FollowUp.Operation)}
+	}
+	return nil
 }
 
 func pathPlaceholders(path string) []string {
@@ -472,8 +504,21 @@ func (c *Contract) validateMeasurement() []string {
 	if measurement.MaxAvgTurnMS < 0 {
 		problems = append(problems, "measurement.max_avg_turn_ms must be non-negative")
 	}
+	for name, value := range map[string]int64{
+		"max_avg_first_token_ms": measurement.MaxAvgFirstTokenMS,
+		"max_avg_generation_ms":  measurement.MaxAvgGenerationMS,
+		"max_avg_tool_ms":        measurement.MaxAvgToolMS,
+		"max_avg_settlement_ms":  measurement.MaxAvgSettlementMS,
+	} {
+		if value < 0 {
+			problems = append(problems, "measurement."+name+" must be non-negative")
+		}
+	}
 	if measurement.MaxTurnSampleMS < 0 {
 		problems = append(problems, "measurement.max_turn_sample_ms must be non-negative")
+	}
+	if measurement.MaxAgeDays <= 0 {
+		problems = append(problems, "measurement.max_age_days must be positive")
 	}
 	for name, value := range map[string]float64{
 		"max_empty_completion_rate":   measurement.MaxEmptyCompletionRate,

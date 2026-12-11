@@ -75,11 +75,13 @@ type ProcessSupervisor interface {
 }
 
 type WorkerDeps struct {
-	Store             *FileStore
-	Stage             StageAuthority
-	Admitter          WorkerAdmitter
-	Processes         ProcessSupervisor
-	ResourceDataDir   string
+	Store           *FileStore
+	Stage           StageAuthority
+	Admitter        WorkerAdmitter
+	Processes       ProcessSupervisor
+	ResourceDataDir string
+	// HeartbeatInterval overrides the admission renewal cadence (tests). Zero
+	// uses the capacity package's cadence, which tolerates a slow ledger call.
 	HeartbeatInterval time.Duration
 	Now               func() time.Time
 }
@@ -158,9 +160,6 @@ func RunQuantize(ctx context.Context, jobID string, deps WorkerDeps) (result Rec
 	}
 	if deps.Now == nil {
 		deps.Now = func() time.Time { return time.Now().UTC() }
-	}
-	if deps.HeartbeatInterval <= 0 {
-		deps.HeartbeatInterval = 30 * time.Second
 	}
 	unlock, err := artifactlock.AcquireWithPathContext(ctx, "ollama-variant-worker-"+jobID, func(string) (string, error) {
 		return filepath.Join(deps.Store.Root, "."+jobID+".worker.lock"), nil
@@ -307,7 +306,11 @@ func RunQuantize(ctx context.Context, jobID string, deps WorkerDeps) (result Rec
 	argv := []string{stage.StagedPath, outputTemp, step.VariantLabel, strconv.Itoa(config.Threads)}
 	startAt := deps.Now()
 	procCtx, cancel := context.WithCancel(ctx)
-	child, err := deps.Processes.Start(procCtx, step.Tool.BinaryPath, argv, workDir, filepath.Join(workDir, "stdout.log"), filepath.Join(workDir, "stderr.log"))
+	// Losing the admission cancels the scope's context, which the producer runs
+	// under; the scope renews the host claims and the DiskJob until the
+	// producer's exit.
+	renewal := maintainAdmission(procCtx, admission, deps.HeartbeatInterval)
+	child, err := deps.Processes.Start(renewal.Context(), step.Tool.BinaryPath, argv, workDir, filepath.Join(workDir, "stdout.log"), filepath.Join(workDir, "stderr.log"))
 	if err != nil {
 		cancel()
 		return Record{}, fmt.Errorf("start pinned llama-quantize: %w", err)
@@ -351,37 +354,11 @@ func RunQuantize(ctx context.Context, jobID string, deps WorkerDeps) (result Rec
 	}
 	record = next
 
-	beatErr := make(chan error, 1)
-	beatStop := make(chan struct{})
-	var beatOnce sync.Once
-	go func() {
-		ticker := time.NewTicker(deps.HeartbeatInterval)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-beatStop:
-				return
-			case <-procCtx.Done():
-				return
-			case <-ticker.C:
-				if e := admission.Heartbeat(procCtx); e != nil {
-					select {
-					case beatErr <- e:
-					default:
-					}
-					cancel()
-					return
-				}
-			}
-		}
-	}()
 	waitErr := child.Wait()
-	beatOnce.Do(func() { close(beatStop) })
+	renewal.StopRenew()
 	cancel()
-	select {
-	case e := <-beatErr:
-		waitErr = errors.Join(waitErr, fmt.Errorf("variant admission heartbeat failed: %w", e))
-	default:
+	if lost := renewal.Lost(); lost != nil {
+		waitErr = errors.Join(waitErr, fmt.Errorf("variant admission renewal failed: %w", lost))
 	}
 	if err := child.VerifyStopped(settleCtx); err != nil {
 		return Record{}, fmt.Errorf("quantizer stop could not be verified; retaining worker receipts and admission: %w", err)
@@ -524,8 +501,16 @@ func validateQuantizeWorkerPlan(plan Plan) error {
 	return nil
 }
 
+// maintainAdmission renews an admission while its producer runs.
+func maintainAdmission(ctx context.Context, admission WorkerAdmission, interval time.Duration) *capacity.Scope {
+	if interval > 0 {
+		return capacity.MaintainWithInterval(ctx, admission, interval)
+	}
+	return capacity.Maintain(ctx, admission)
+}
+
 func verifyWorkerAdmission(receipt WorkerAdmissionReceipt, plan Plan, workDir string) error {
-	if receipt.LeaseID == "" || receipt.RAM.ClaimID == "" || receipt.RAM.Generation <= 0 || receipt.RAM.Kind != "ram" || receipt.RAM.Status != "granted" || receipt.RAM.Amount < plan.RAMPeakBytes || receipt.CPU.ClaimID == "" || receipt.CPU.Generation <= 0 || receipt.CPU.Kind != "cpu" || receipt.CPU.Status != "granted" || receipt.CPU.Amount != quantizeWorkerCPUUnits || !strings.HasSuffix(receipt.RAM.OwnerID, ":ram") || !strings.HasSuffix(receipt.CPU.OwnerID, ":cpu") || strings.TrimSuffix(receipt.RAM.OwnerID, ":ram") != strings.TrimSuffix(receipt.CPU.OwnerID, ":cpu") {
+	if receipt.LeaseID == "" || receipt.RAM.ClaimID == "" || receipt.RAM.Generation <= 0 || receipt.RAM.Kind != "ram" || receipt.RAM.Status != "granted" || receipt.RAM.Amount < plan.RAMPeakBytes || receipt.CPU.ClaimID == "" || receipt.CPU.Generation <= 0 || receipt.CPU.Kind != "cpu" || receipt.CPU.Status != "granted" || receipt.CPU.Amount != quantizeWorkerCPUUnits || receipt.RAM.OwnerID == "" || receipt.RAM.OwnerID != receipt.CPU.OwnerID {
 		return errors.New("variant worker requires fresh granted RAM and CPU claims that cover the pinned plan")
 	}
 	attempt, attemptErr := strconv.Atoi(strings.TrimPrefix(filepath.Base(workDir), "attempt-"))
@@ -978,16 +963,33 @@ func (ExecSupervisor) Start(ctx context.Context, executable string, argv []strin
 		_ = cmd.Wait()
 		return nil, err
 	}
-	if runtime.GOOS == "linux" {
-		actualExe, exeErr := os.Readlink(fmt.Sprintf("/proc/%d/exe", cmd.Process.Pid))
-		cmdline, cmdErr := os.ReadFile(fmt.Sprintf("/proc/%d/cmdline", cmd.Process.Pid))
-		if exeErr != nil || cmdErr != nil || actualExe != executable || !sameArgv(splitNUL(cmdline), append([]string{executable}, argv...)) {
-			_ = cmd.Process.Kill()
-			_ = cmd.Wait()
-			return nil, errors.New("started quantizer executable or argv does not match the exact launch request")
-		}
+	if runtime.GOOS == "linux" && !launchedAsRequested(cmd.Process.Pid, executable, argv) {
+		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
+		return nil, errors.New("started quantizer executable or argv does not match the exact launch request")
 	}
 	return &execManagedProcess{cmd: cmd, pid: cmd.Process.Pid, incarnation: incarnation}, nil
+}
+
+// launchedAsRequested reads the live process's executable and argv back from
+// /proc and compares them with the launch request. Right after exec the kernel
+// can briefly report an empty command line for a live process, and under host
+// load that window is long enough to be hit; an empty reading is retried for a
+// short, bounded time and any non-empty mismatch is final.
+func launchedAsRequested(pid int, executable string, argv []string) bool {
+	want := append([]string{executable}, argv...)
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		actualExe, exeErr := os.Readlink(fmt.Sprintf("/proc/%d/exe", pid))
+		cmdline, cmdErr := os.ReadFile(fmt.Sprintf("/proc/%d/cmdline", pid))
+		if exeErr != nil || cmdErr != nil {
+			return false
+		}
+		if len(cmdline) > 0 || time.Now().After(deadline) {
+			return actualExe == executable && sameArgv(splitNUL(cmdline), want)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
 }
 
 func (p *execManagedProcess) PID() int            { return p.pid }

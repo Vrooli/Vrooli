@@ -59,6 +59,7 @@ type Contract struct {
 	ObservedValues   ObservedValues          `json:"observed_values"`
 	Controls         ControlSurface          `json:"controls"`
 	Transport        TransportConfig         `json:"transport"`
+	Coverage         CoveragePolicy          `json:"coverage"`
 	Measurement      MeasurementPolicy       `json:"measurement"`
 	Admission        AdmissionPolicy         `json:"admission"`
 	ErrorTaxonomy    Taxonomy                `json:"error_taxonomy"`
@@ -118,6 +119,7 @@ type AdmissionPolicy struct {
 	RequireEvidenceForTools bool   `json:"require_evidence_for_tools"`
 	RequireDigestMatch      bool   `json:"require_digest_match"`
 	ToolCapability          string `json:"tool_capability"`
+	MeasurementMode         string `json:"measurement_mode"`
 }
 
 // ControlSurface is the queryable set of operations a higher layer may invoke.
@@ -140,6 +142,7 @@ type Operation struct {
 	RequiresState []string         `json:"requires_state"`
 	Effect        string           `json:"effect"`
 	Capabilities  []string         `json:"capabilities,omitempty"`
+	Destructive   bool             `json:"destructive,omitempty"`
 	Transport     TransportBinding `json:"transport"`
 }
 
@@ -157,16 +160,20 @@ type TransportConfig struct {
 // valid in the machine but unsupported by this harness version is declared as
 // unsupported with a reason, never silently omitted.
 type TransportBinding struct {
-	Supported    bool                         `json:"supported"`
-	Method       string                       `json:"method,omitempty"`
-	Path         string                       `json:"path,omitempty"`
-	Params       []string                     `json:"params,omitempty"`
-	Body         map[string]TransportField    `json:"body,omitempty"`
-	OptionalBody []string                     `json:"optional_body,omitempty"`
-	HasBody      bool                         `json:"has_body,omitempty"`
-	EventInputs  map[string]map[string]string `json:"event_inputs,omitempty"`
-	FollowUp     *TransportFollowUp           `json:"follow_up,omitempty"`
-	Reason       string                       `json:"reason,omitempty"`
+	Supported          bool                         `json:"supported"`
+	Method             string                       `json:"method,omitempty"`
+	Path               string                       `json:"path,omitempty"`
+	Params             []string                     `json:"params,omitempty"`
+	Body               map[string]TransportField    `json:"body,omitempty"`
+	OptionalBody       []string                     `json:"optional_body,omitempty"`
+	HasBody            bool                         `json:"has_body,omitempty"`
+	EventInputs        map[string]map[string]string `json:"event_inputs,omitempty"`
+	FollowUp           *TransportFollowUp           `json:"follow_up,omitempty"`
+	CreateSession      bool                         `json:"create_session,omitempty"`
+	CreatePath         string                       `json:"create_path,omitempty"`
+	CreateBody         map[string]TransportField    `json:"create_body,omitempty"`
+	CreateOptionalBody []string                     `json:"create_optional_body,omitempty"`
+	Reason             string                       `json:"reason,omitempty"`
 }
 
 // TransportFollowUp chains a second control after a successful first one. It is
@@ -181,6 +188,20 @@ type TransportFollowUp struct {
 type TransportField struct {
 	From string `json:"from"`
 	Type string `json:"type"`
+}
+
+// CoveragePolicy declares endpoints the contract intentionally does not model.
+// An exclusion without a reason is rejected, so out-of-scope surfaces are a
+// reviewed decision rather than an omission.
+type CoveragePolicy struct {
+	Description string              `json:"description"`
+	Exclusions  []CoverageExclusion `json:"exclusions"`
+}
+
+type CoverageExclusion struct {
+	Method string `json:"method"`
+	Path   string `json:"path"`
+	Reason string `json:"reason"`
 }
 
 // ObservedValues is the closed-world vocabulary a harness reports in. Each map
@@ -249,7 +270,12 @@ type MeasurementPolicy struct {
 	MaxCompactionFailureRate float64 `json:"max_compaction_failure_rate"`
 	MaxUnmappedValueRate     float64 `json:"max_unmapped_value_rate"`
 	MaxAvgTurnMS             int64   `json:"max_avg_turn_ms"`
+	MaxAvgFirstTokenMS       int64   `json:"max_avg_first_token_ms"`
+	MaxAvgGenerationMS       int64   `json:"max_avg_generation_ms"`
+	MaxAvgToolMS             int64   `json:"max_avg_tool_ms"`
+	MaxAvgSettlementMS       int64   `json:"max_avg_settlement_ms"`
 	MaxTurnSampleMS          int64   `json:"max_turn_sample_ms"`
+	MaxAgeDays               int     `json:"max_age_days"`
 	MinCacheReadShare        float64 `json:"min_cache_read_share"`
 }
 

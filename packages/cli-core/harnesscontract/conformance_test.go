@@ -1,9 +1,33 @@
 package harnesscontract
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
+
+func withDeclaredLocalAgent(t *testing.T, contract *Contract, config map[string]any) map[string]any {
+	t.Helper()
+	profile, ok := contract.AgentProfile("local-compact")
+	if !ok {
+		t.Fatal("local-compact profile missing")
+	}
+	tools := map[string]any{}
+	for name, enabled := range profile.Tools {
+		tools[name] = enabled
+	}
+	config["default_agent"] = "local"
+	config["agent"] = map[string]any{
+		"local": map[string]any{
+			"description": profile.Description,
+			"mode":        profile.Mode,
+			"prompt":      profile.Prompt,
+			"steps":       float64(profile.Steps),
+			"tools":       tools,
+		},
+	}
+	return config
+}
 
 func TestConformanceRejectsHandWrittenPatchAgent(t *testing.T) {
 	contract, _ := Load("")
@@ -40,7 +64,7 @@ func TestConformanceRejectsUnmeasuredLocalModels(t *testing.T) {
 		"gemma:12b": passingRecordWithDigest(contract, now, "sha256:gemma"),
 	}}
 	verdict := contract.Conformance(Topology{
-		Config: config, Policy: policy, Evidence: evidence,
+		Config: withDeclaredLocalAgent(t, contract, config), Policy: policy, Evidence: evidence,
 		Digests: map[string]string{"gemma:12b": "sha256:gemma"}, Now: now,
 	})
 	if verdict.Pass {
@@ -72,7 +96,7 @@ func TestConformancePassesMeasuredTopology(t *testing.T) {
 		"gemma:12b": passingRecordWithDigest(contract, now, "sha256:gemma"),
 	}}
 	verdict := contract.Conformance(Topology{
-		Config: config, Policy: policy, Evidence: evidence,
+		Config: withDeclaredLocalAgent(t, contract, config), Policy: policy, Evidence: evidence,
 		Digests: map[string]string{"gemma:12b": "sha256:gemma"}, Now: now,
 	})
 	if !verdict.Pass || verdict.Errors != 0 {
@@ -171,6 +195,48 @@ func boolMapToAny(in map[string]bool) map[string]any {
 	return out
 }
 
+func TestConformanceWarnsOnMeasuredRegressionForExposedModel(t *testing.T) {
+	contract, _ := Load("")
+	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+	config := map[string]any{
+		"model": "ollama/m",
+	}
+	evidence := &Evidence{Models: map[string]ModelEvidence{
+		"m": passingRecordWithDigest(contract, now, "sha256:m"),
+	}}
+	measurements := &MeasurementEvidence{
+		GeneratedAt: now.Add(-time.Hour),
+		Models: map[string]ModelMeasurement{
+			"ollama/m": {Model: "ollama/m", Turns: 100, Judged: true, Pass: false, EmptyCompletionRate: 0.3},
+		},
+	}
+	verdict := contract.Conformance(Topology{
+		Config: config, Evidence: evidence, Measurements: measurements,
+		Digests: map[string]string{"m": "sha256:m"}, Now: now,
+	})
+	if !hasCode(verdict.Findings, "measured_regression") {
+		t.Fatalf("findings = %+v", verdict.Findings)
+	}
+	if verdict.Warnings == 0 {
+		t.Fatal("a measured regression should be reported as an advisory finding")
+	}
+}
+
+func TestConformanceIgnoresRegressionForModelOutsideTheTopology(t *testing.T) {
+	contract, _ := Load("")
+	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+	measurements := &MeasurementEvidence{
+		GeneratedAt: now.Add(-time.Hour),
+		Models: map[string]ModelMeasurement{
+			"ollama/chat-only": {Model: "ollama/chat-only", Turns: 100, Judged: true, Pass: false, EmptyCompletionRate: 0.3},
+		},
+	}
+	verdict := contract.Conformance(Topology{Config: map[string]any{}, Measurements: measurements, Now: now})
+	if hasCode(verdict.Findings, "measured_regression") {
+		t.Fatalf("a chat-only model outside the topology must not be reported: %+v", verdict.Findings)
+	}
+}
+
 func TestConformanceWarnsOnStaleRunnerPolicy(t *testing.T) {
 	contract, _ := Load("")
 	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
@@ -198,5 +264,89 @@ func TestConformanceChecksOtherLocalProviders(t *testing.T) {
 	verdict := contract.Conformance(Topology{Config: config, Now: time.Now()})
 	if !findingFor(verdict.Findings, "local:7b") {
 		t.Fatalf("llama-cpp model was not checked: %+v", verdict.Findings)
+	}
+}
+
+func TestConformanceRefusesMeasuredRegressionInEnforceMode(t *testing.T) {
+	contract, _ := Load("")
+	contract.Admission.MeasurementMode = MeasurementModeEnforce
+	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+	config := map[string]any{"model": "ollama/m"}
+	evidence := &Evidence{Models: map[string]ModelEvidence{
+		"m": passingRecordWithDigest(contract, now, "sha256:m"),
+	}}
+	measurements := &MeasurementEvidence{
+		GeneratedAt: now.Add(-time.Hour),
+		Models: map[string]ModelMeasurement{
+			"ollama/m": {Model: "ollama/m", Turns: 100, Judged: true, Pass: false, EmptyCompletionRate: 0.3},
+		},
+	}
+	verdict := contract.Conformance(Topology{
+		Config: config, Evidence: evidence, Measurements: measurements,
+		Digests: map[string]string{"m": "sha256:m"}, Now: now,
+	})
+	if verdict.Pass {
+		t.Fatalf("enforce mode must refuse a measured regression: %+v", verdict.Findings)
+	}
+	if !hasCode(verdict.Findings, "unmeasured_agent_model") {
+		t.Fatalf("findings = %+v", verdict.Findings)
+	}
+	for _, finding := range verdict.Findings {
+		if finding.Code == "unmeasured_agent_model" && !strings.Contains(finding.Message, "harness measure") {
+			t.Fatalf("measurement refusal should point at measurement, got %q", finding.Message)
+		}
+	}
+}
+
+func TestConformanceRejectsLocalModelUnderUnmeasuredAgent(t *testing.T) {
+	contract, _ := Load("")
+	config := map[string]any{
+		"default_agent": "build",
+		"provider": map[string]any{
+			"ollama": map[string]any{"models": map[string]any{"gemma:12b": map[string]any{}}},
+		},
+	}
+	verdict := contract.Conformance(Topology{Config: config, Now: time.Now()})
+	if verdict.Pass || !hasCode(verdict.Findings, "local_model_exposed_to_unsafe_agent") {
+		t.Fatalf("a local model under the full build agent must fail: %+v", verdict.Findings)
+	}
+}
+
+func TestConformanceTreatsSlashNamedOllamaModelAsLocal(t *testing.T) {
+	contract, _ := Load("")
+	now := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+	model := "model-forge/foo:1b"
+	config := map[string]any{
+		"provider": map[string]any{
+			"ollama": map[string]any{
+				"models": map[string]any{model: map[string]any{}},
+			},
+		},
+	}
+	evidence := &Evidence{Models: map[string]ModelEvidence{
+		model: passingRecordWithDigest(contract, now, "sha256:foo"),
+	}}
+	verdict := contract.Conformance(Topology{
+		Config: withDeclaredLocalAgent(t, contract, config), Evidence: evidence,
+		Digests: map[string]string{model: "sha256:foo"}, Now: now,
+	})
+	if !verdict.Pass || findingFor(verdict.Findings, model) {
+		t.Fatalf("a slash-named Ollama model must be admitted, not treated as hosted: %+v", verdict.Findings)
+	}
+}
+
+func TestConformanceReportsUnboundSlashNamedOllamaModel(t *testing.T) {
+	contract, _ := Load("")
+	model := "model-forge/foo:1b"
+	config := map[string]any{
+		"provider": map[string]any{
+			"ollama": map[string]any{
+				"models": map[string]any{model: map[string]any{}},
+			},
+		},
+	}
+	verdict := contract.Conformance(Topology{Config: config, Now: time.Now()})
+	if verdict.Pass || !hasCode(verdict.Findings, "unbound_runtime_digest") {
+		t.Fatalf("an unbound local slash name must fail as unbound: %+v", verdict.Findings)
 	}
 }

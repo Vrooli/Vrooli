@@ -498,3 +498,76 @@ func TestRuntimeRecordsUnresolvedRemovalAsBlocked(t *testing.T) {
 		t.Fatalf("exact temporary path decision = %+v, err = %v, want allow", got, err)
 	}
 }
+
+// A protected location guards data. A folder whose whole tree holds only
+// folders loses nothing when deleted, so it is allowed inside a declared deny;
+// anything holding data, a root itself, a folder containing a root and the
+// hard floor keep their ordinary decisions. The planted faults are the cases
+// that must still refuse.
+func TestRemovalAllowsFoldersThatHoldNothing(t *testing.T) {
+	f := newRemovalFixture(t)
+	keep := filepath.Join(f.home, ".vrooli", "research")
+	nested := filepath.Join(keep, "topics", "pinned")
+	mk := func(parts ...string) string {
+		dir := filepath.Join(append([]string{keep}, parts...)...)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		return dir
+	}
+	empty := mk("library", "corpus", "_staging")
+	tree := mk("library", "old", "a", "b")
+	withFile := mk("library", "data")
+	if err := os.WriteFile(filepath.Join(withFile, "rows.jsonl"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	deepFile := mk("library", "deep", "a")
+	if err := os.WriteFile(filepath.Join(deepFile, "page.md"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	withLink := mk("library", "linked")
+	if err := os.Symlink(withFile, filepath.Join(withLink, "to-data")); err != nil {
+		t.Fatal(err)
+	}
+	mk("topics", "pinned")
+	rules := []PathRule{
+		{Root: keep, Action: ActionDeny, Reason: "protected runtime-home research", Source: "repo-contract runtime_home/research", Provider: "storage-manager"},
+		{Root: nested, Action: ActionDeny, Reason: "pinned topic", Source: "storage.roots/pinned", Provider: "storage-manager"},
+	}
+	cases := []struct {
+		name, command string
+		want          DecisionAction
+	}{
+		{"empty folder", "rmdir " + empty, ActionAllow},
+		{"tree of empty folders", "rm -r " + filepath.Dir(filepath.Dir(tree)), ActionAllow},
+		{"folder holding a file", "rm -r " + withFile, ActionDeny},
+		{"file deep in the tree", "rm -r " + filepath.Dir(deepFile), ActionDeny},
+		{"folder holding a link", "rm -r " + withLink, ActionDeny},
+		{"declared root itself, empty below", "rmdir " + nested, ActionDeny},
+		{"folder containing a declared root", "rm -r " + filepath.Dir(nested), ActionDeny},
+		{"contents pattern", "rm -rf " + filepath.Dir(empty) + "/*", ActionDeny},
+		{"missing folder", "rmdir " + filepath.Join(keep, "library", "absent"), ActionDeny},
+	}
+	for _, tc := range cases {
+		ctx := f.context(f.repo, rules...)
+		ctx.ReadDir = os.ReadDir
+		got := ctx.EvaluateRemoval(parseRemovals(tc.command, dialectPOSIX, removalEnv{WorkingDirectory: f.repo, Home: ctx.Home, Lookup: ctx.Lookup}))
+		if got.Action != tc.want {
+			t.Errorf("%s: %q decided %s (%s), want %s", tc.name, tc.command, got.Action, got.Reason, tc.want)
+		}
+	}
+
+	// The hard floor and the zone roots never loosen, even when empty.
+	for _, dir := range []string{filepath.Join(f.repo, ".git"), f.temp, filepath.Join(f.repo, "scratch")} {
+		entries, _ := os.ReadDir(dir)
+		if len(entries) != 0 {
+			t.Fatalf("fixture %s should be empty", dir)
+		}
+		ctx := f.context(f.repo)
+		ctx.ReadDir = os.ReadDir
+		got := ctx.EvaluateRemoval(parseRemovals("rm -r "+dir, dialectPOSIX, removalEnv{WorkingDirectory: f.repo, Home: ctx.Home, Lookup: ctx.Lookup}))
+		if got.Action == ActionAllow {
+			t.Errorf("empty root %s was allowed: %s", dir, got.Reason)
+		}
+	}
+}

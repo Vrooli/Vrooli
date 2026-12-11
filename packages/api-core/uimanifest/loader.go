@@ -36,6 +36,18 @@ type Manifest struct {
 	// template's declaration instead of a hard-coded path. Keys are an open set;
 	// see the schema for the canonical ones.
 	Files map[string]FileDeclaration `json:"files"`
+	// Shell declares the scenario's shell asset and the entry/export that
+	// composes it. It is optional for templates and scenario manifests.
+	Shell  ShellDeclaration `json:"shell"`
+	Routes []string         `json:"routes"`
+}
+
+// ShellDeclaration describes a library shell and its scenario adapter entry.
+type ShellDeclaration struct {
+	Archetype string `json:"archetype"`
+	Asset     string `json:"asset"`
+	Entry     string `json:"entry"`
+	Export    string `json:"export"`
 }
 
 // FileDeclaration is one named file a template declares under `files`.
@@ -257,17 +269,49 @@ func validate(mf Manifest, path string) error {
 			return ErrInvalidManifest{Path: path, Reason: fmt.Sprintf("files.%s: path must be a scenario-relative file path", key)}
 		}
 	}
+	if entry := strings.TrimSpace(mf.Shell.Entry); entry != "" {
+		clean := filepath.ToSlash(filepath.Clean(entry))
+		if clean == "." || clean == ".." || strings.HasPrefix(clean, "../") || filepath.IsAbs(entry) {
+			return ErrInvalidManifest{Path: path, Reason: "shell.entry: path must be a scenario-relative file path"}
+		}
+	}
+	seenRoutes := make(map[string]struct{}, len(mf.Routes))
+	for _, route := range mf.Routes {
+		route = strings.TrimSpace(route)
+		if route == "" || !strings.HasPrefix(route, "/") {
+			return ErrInvalidManifest{Path: path, Reason: "routes: each route must be a non-empty application path beginning with /"}
+		}
+		if _, exists := seenRoutes[route]; exists {
+			return ErrInvalidManifest{Path: path, Reason: fmt.Sprintf("routes: duplicate route %q", route)}
+		}
+		seenRoutes[route] = struct{}{}
+	}
 	return nil
 }
 
 func merge(base, overlay Manifest) Manifest {
 	merged := base
+	if overlay.Shell.Archetype != "" {
+		merged.Shell.Archetype = overlay.Shell.Archetype
+	}
+	if overlay.Shell.Asset != "" {
+		merged.Shell.Asset = overlay.Shell.Asset
+	}
+	if overlay.Shell.Entry != "" {
+		merged.Shell.Entry = overlay.Shell.Entry
+	}
+	if overlay.Shell.Export != "" {
+		merged.Shell.Export = overlay.Shell.Export
+	}
 	merged.Slots = make(map[string]Slot, len(base.Slots)+len(overlay.Slots))
 	for key, value := range base.Slots {
 		merged.Slots[key] = value
 	}
 	for key, value := range overlay.Slots {
 		merged.Slots[key] = value
+	}
+	if len(overlay.Routes) > 0 {
+		merged.Routes = append([]string(nil), overlay.Routes...)
 	}
 	if overlay.Defaults.Slot != "" {
 		merged.Defaults.Slot = overlay.Defaults.Slot

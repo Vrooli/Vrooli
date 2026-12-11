@@ -623,10 +623,6 @@ func runConfigure(app *cliapp.ResourceApp, args []string, stdout io.Writer) erro
 	if len(fs.Args()) != 0 {
 		return fmt.Errorf("configure accepts no positional arguments; provide the value on standard input")
 	}
-	value, err := io.ReadAll(io.LimitReader(os.Stdin, 64*1024))
-	if err != nil {
-		return fmt.Errorf("read OpenRouter credential: %w", err)
-	}
 	authority, err := credentialauthority.Default()
 	if err != nil {
 		return fmt.Errorf("resolve credential authority: %w", err)
@@ -635,7 +631,26 @@ func runConfigure(app *cliapp.ResourceApp, args []string, stdout io.Writer) erro
 	if err != nil {
 		return fmt.Errorf("resolve credential client: %w", err)
 	}
-	if _, err := client.Provision(context.Background(), credentialclient.ProvisionRequest{Identity: "vrooli/openrouter", Field: "api-key", Value: strings.TrimSpace(string(value))}); err != nil {
+	return configureOpenRouterKey(context.Background(), os.Stdin, client.Provision, stdout)
+}
+
+func configureOpenRouterKey(ctx context.Context, stdin io.Reader, provision func(context.Context, credentialclient.ProvisionRequest) (credentialclient.ProvisionResponse, error), stdout io.Writer) error {
+	const maxCredentialBytes = 64 * 1024
+	value, err := io.ReadAll(io.LimitReader(stdin, maxCredentialBytes+1))
+	if err != nil {
+		return fmt.Errorf("read OpenRouter credential: %w", err)
+	}
+	if len(value) > maxCredentialBytes {
+		return errors.New("OpenRouter credential exceeds the 64 KiB input limit")
+	}
+	valueText := strings.TrimSpace(string(value))
+	if valueText == "" {
+		return errors.New("OpenRouter credential is required on standard input")
+	}
+	if provision == nil {
+		return errors.New("OpenRouter credential provisioner is unavailable")
+	}
+	if _, err := provision(ctx, credentialclient.ProvisionRequest{Identity: "vrooli/openrouter", Field: "api-key", Value: valueText}); err != nil {
 		return fmt.Errorf("provision OpenRouter credential through control plane: %w", err)
 	}
 	_, err = fmt.Fprintln(stdout, "OpenRouter credential provisioned.")

@@ -72,16 +72,18 @@ resource-model-forge datasets pin --file out/dataset.json --split train
 resource-model-forge plans create --input plan-input.json --out plan.json
 resource-model-forge plans explain --file plan.json --strict
 
-# Run the durable ledger. Admission is an external owner decision; the CLI
-# prints the exact capacity/disk requests and refuses to execute an unadmitted
-# plan.
+# Run the durable ledger. admit-check says what the host would admit and whether
+# it has room now; the CLI refuses to execute an unadmitted plan.
 resource-model-forge jobs create --plan plan.json
-resource-model-forge jobs admit-check --id job-1 --write-disk-request disk-request.json
+resource-model-forge jobs admit-check --id job-1 --run-estimate 45m
 resource-model-forge jobs transition --id job-1 --to admitted --reason "capacity granted"
 resource-model-forge jobs run --id job-1 --dry-run
 resource-model-forge jobs run --id job-1 --verify-digests
 # Or let the job acquire exact, non-reclaiming leases itself:
 resource-model-forge jobs run --id job-1 --admit --verify-digests
+
+# Run when the machine has room: queue the job on the host instead of running it now
+resource-model-forge jobs run --id job-1 --defer --run-estimate 45m
 
 # Generate a held-out suite from the built dataset, then evaluate
 resource-model-forge evaluation suite from-dataset --dataset out/dataset.json \
@@ -255,7 +257,7 @@ Each arrow is a durable artifact or receipt. The pieces:
 |---|---|---|
 | Data | `datasets ingest` → `datasets build` | canonical rows + split files + `dataset.json` + build report |
 | Plan | `plans create` | immutable plan + digest |
-| Execute | `jobs run [--admit]` | logs + artifact + `run-receipt.json` (+ admission receipt) |
+| Execute | `jobs run [--admit \| --defer]` | logs + artifact + `run-receipt.json` (+ admission receipt) |
 | Evaluate | `evaluation suite from-dataset` → `evaluation run` | suite + gate-ready evaluation result |
 | Qualify | `jobs evaluate` | state transition + result |
 | Compare | `experiments compare` | ranked eligible arms + comparison receipt |
@@ -319,11 +321,11 @@ Every transition is a compare-and-swap on the observed state and records the
 reason plus an optional digest-pinned receipt. A stale writer gets a conflict,
 not a silent overwrite. Plans, jobs, and evaluation results are content-digested.
 
-`jobs admit-check` prints the exact `vrooli capacity claim` commands for VRAM,
-RAM, and CPU, plus a disk-request template for the plan's write paths. It is a
-handoff: the capacity owner grants the claims and the operator records the
-admission with `jobs transition`. A disk reservation must bind to the
-long-running job process, so `jobs run --admit` is the direct path for it.
+`jobs admit-check` claims nothing. It says what the job would be admitted for
+(RAM, VRAM, CPU, disk) and, given a run time, whether the host would start it
+now or hold it, with the host's own reason. `jobs run --admit` takes those
+claims and the disk reservation itself; `jobs run --defer` queues the job for
+when the machine has room.
 
 `jobs run` executes an admitted plan with the exact pinned argv, writes per-step
 logs and a `run-receipt.json`, hashes the exported artifact, and transitions

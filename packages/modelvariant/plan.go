@@ -166,10 +166,12 @@ func buildSteps(plan Plan, seed int64) []Step {
 			OutputKind:   "gguf",
 			OutputFormat: "gguf",
 		}}
-	case KindLoRASFT, KindQLoRASFT, KindDistill, KindImageLoRASFT:
+	case KindLoRASFT, KindQLoRASFT, KindDistill, KindImageLoRASFT, KindAudioCTCLoRA:
 		tool := "peft-trainer"
 		if plan.Recipe.Kind == KindImageLoRASFT {
 			tool = "image-lora-trainer"
+		} else if plan.Recipe.Kind == KindAudioCTCLoRA {
+			tool = "audio-ctc-lora-trainer"
 		}
 		inputs := append([]string{}, baseSHAs(plan)...)
 		if plan.Dataset != nil {
@@ -279,6 +281,12 @@ func runtimeTargets(recipe Recipe, supplied []RuntimePin) []RuntimePin {
 	}
 	names := recipe.Outputs.Serving
 	if len(names) == 0 {
+		if recipe.Kind == KindAudioCTCLoRA {
+			// The training recipe emits an HF adapter and processor, but no
+			// current Audio Tools runtime consumes that artifact. Do not infer
+			// compatibility with text runtimes from the safetensors format.
+			return nil
+		}
 		names = []string{"ollama", "llama-cpp-server"}
 	}
 	out := make([]RuntimePin, 0, len(names))

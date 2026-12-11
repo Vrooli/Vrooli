@@ -1,13 +1,16 @@
-import { Suspense, useEffect, useMemo, useRef, type PointerEvent, type ReactNode } from "react";
-import { AlertTriangle, ArrowLeft, Check, FileText, FolderOpen, Loader2, Maximize2, Minimize2, RotateCw, Search, X } from "lucide-react";
+import { Suspense, useEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { AlertTriangle, ArrowLeft, ArrowUp, Check, FileText, FolderOpen, Loader2, MoreHorizontal, Maximize2, Minimize2, RotateCw, Search, X } from "lucide-react";
+import { Popover, PopoverParts } from "@vrooli/react-component-library/Popover/1";
 import { FullPageDrawer } from "@vrooli/react-component-library/FullPageDrawer/1";
 
-import { useFileViewerText } from "../i18n/context.js";
+import { useFileViewerHost, useFileViewerText } from "../i18n/context.js";
 import { strings } from "../i18n/strings.js";
 import { basename as pathBasename, dirname as pathDirname, pathCrumbs } from "../lib/paths.js";
 import { ArchiveBreadcrumbs } from "../preview/renderers/ArchiveBreadcrumbs.js";
 import { CompactPath, PathMenuButton, PreviewBreadcrumbs, type RecentViewerFile } from "./ViewerLocation.js";
-import { previewTextButtonClass } from "../preview/renderers/ArtifactChrome.js";
+import { FileDetailsTarget, previewTextButtonClass } from "../preview/renderers/ArtifactChrome.js";
+import { isStructuredPath } from "../preview/structuredData.js";
+import { PreviewActions } from "../preview/renderers/shared.js";
 import { rendererForKind } from "../preview/renderers/index.js";
 import { ViewerButton, ViewerIconButton } from "../preview/renderers/ViewerControls.js";
 import type { PreviewModel, PreviewSource, PreviewTextContent } from "../source/types.js";
@@ -134,22 +137,18 @@ export function FileViewer({
   const paneState = !open ? "closed" : status === "error" ? "error" : isLoading ? "loading" : status === "choosing" ? "blocked" : status === "unsupported" ? "unsupported" : "ready";
   const Renderer = model ? rendererForKind(model.kind) : null;
   const canGoBack = stack.length > 0;
-  const navigationRef = useRef<HTMLElement>(null), backFocusPending = useRef(false);
+  const navigationRef = useRef<HTMLDivElement>(null), backFocusPending = useRef(false);
 
-  // "Open containing folder" lets a file that was opened directly reach its
-  // directory and browse around it. navigateTo pushes the current file onto the
-  // history stack, so Back returns to the file. It is offered for any on-disk
-  // file with an addressable parent — not for a directory (which already shows
-  // navigable breadcrumbs) nor an archive member (whose parent is inside the
-  // archive, not the host filesystem).
-  const canOpenParent = source.capabilities.parentFolders;
-  const parentDir = useMemo(
-    () => (canOpenParent && model?.kind !== "directory" && !model?.archiveMember ? pathDirname(displayPath) : null),
-    [canOpenParent, model?.kind, model?.archiveMember, displayPath],
-  );
-  const archiveParent = model?.kind === "archive" && state.archiveView?.folder
-    ? state.archiveView.folder.split("/").slice(0, -1).join("/")
-    : null;
+  const directory = model?.kind === "directory";
+  const archive = model?.kind === "archive";
+  const archiveFolder = state.archiveView?.folder;
+  const archiveParent = archive && archiveFolder ? archiveFolder.split("/").slice(0, -1).join("/") : null;
+  const parentDir = directory
+    ? listing?.parentPath
+    : source.capabilities.parentFolders && model && !model.archiveMember ? pathDirname(displayPath) : null;
+  const memberParent = model?.archiveMember && stack.at(-1)?.model.kind === "archive";
+  const up = archiveParent !== null ? () => { onArchiveFolder(archiveParent); }
+    : memberParent ? onNavigateBack : parentDir && parentDir !== displayPath ? () => { onNavigate(parentDir); } : null;
 
   const showBack = Boolean(canGoBack || model?.kind === "directory" || model?.kind === "archive");
   const backButton = showBack ? (
@@ -162,36 +161,25 @@ export function FileViewer({
     <span className="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight text-fv-text-primary" title={displayPath || basename}>{basename}</span>
   );
 
-  const location = model?.kind === "archive" ? (
-    <>
-      {backButton}
-      {archiveParent !== null && <ViewerIconButton type="button" onClick={() => { onArchiveFolder(archiveParent); }} data-testid="file-preview-archive-up" aria-label={t(strings.viewer.directoryUp)} title={t(strings.viewer.directoryUp)}><FolderOpen /></ViewerIconButton>}
-      <ArchiveBreadcrumbs folder={state.archiveView?.folder ?? ""} onNavigate={onArchiveFolder} />
-      <PathMenuButton path={displayPath} recentFiles={recentFiles} testId="file-preview-archive-menu" />
-    </>
-  ) : model?.kind === "directory" ? (
-    <>
-      {backButton}
-      {crumbs.length > 0
-        ? <PreviewBreadcrumbs crumbs={crumbs} onNavigate={onNavigate} />
-        : <span className="min-w-0 flex-1 truncate text-sm font-semibold text-fv-text-primary">{basename}</span>}
-      <PathMenuButton path={displayPath} recentFiles={recentFiles} testId="file-preview-directory-menu" />
-    </>
-  ) : (
-    <>
-      {backButton}
-      {fileLocation}
-      {parentDir && <ViewerIconButton type="button" onClick={() => { onNavigate(parentDir); }} data-testid="file-preview-open-folder" aria-label={t(strings.viewer.directoryUp)} title={t(strings.viewer.directoryUp)}><FolderOpen /></ViewerIconButton>}
-    </>
-  );
+  const location = archive ? <>
+    <ArchiveBreadcrumbs folder={archiveFolder ?? ""} onNavigate={onArchiveFolder} />
+    <PathMenuButton path={displayPath} recentFiles={recentFiles} testId="file-preview-archive-menu" />
+  </> : directory ? <>
+    {crumbs.length ? <PreviewBreadcrumbs crumbs={crumbs} onNavigate={onNavigate} /> : fileLocation}
+    <PathMenuButton path={displayPath} recentFiles={recentFiles} testId="file-preview-directory-menu" />
+  </> : fileLocation;
 
   const locationRow = (
     <div
-      ref={navigationRef as React.RefObject<HTMLDivElement>}
+      ref={navigationRef}
       tabIndex={showBack ? -1 : undefined}
       data-testid={showBack ? "file-preview-navigation" : "file-preview-heading"}
       className="flex min-w-0 flex-1 items-center gap-1 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-fv-accent"
     >
+      {backButton}
+      {up && <ViewerIconButton type="button" onClick={up}
+        data-testid={archive ? "file-preview-archive-up" : directory ? "directory-up" : "file-preview-open-folder"}
+        aria-label={t(strings.viewer.directoryUp)} title={t(strings.viewer.directoryUp)}><ArrowUp /></ViewerIconButton>}
       {location}
     </div>
   );
@@ -208,8 +196,27 @@ export function FileViewer({
     if (back && !back.disabled) back.focus(); else navigationRef.current?.focus();
   }, [displayPath, isLoading, navigating, state.archiveView?.folder]);
 
+  const [detailsTarget, setDetailsTarget] = useState<HTMLDivElement | null>(null);
+  const showDetails = useFileViewerHost().fileInfo !== "host" && model && status === "ready" && model.kind !== "directory";
+  const rendererCopiesSource = model?.kind === "markdown" || model?.kind === "diff" || (model?.kind === "code" && isStructuredPath(displayPath));
+  const genericSourceText = rendererCopiesSource ? null : text;
+  const actions = <>
+    {extraActions}
+    {showDetails && <Popover key={model.previewId} placement="bottom-end">
+      <PopoverParts.Trigger asChild>
+        <ViewerIconButton aria-label={t(strings.artifactPreview.actions)} title={t(strings.artifactPreview.actions)} data-testid="file-preview-actions">
+          <MoreHorizontal />
+        </ViewerIconButton>
+      </PopoverParts.Trigger>
+      <PopoverParts.Content role="dialog" aria-label={t(strings.artifactPreview.actions)} className="fv-viewer w-[min(17rem,calc(100vw-2rem))] space-y-1 p-1.5">
+        <PreviewActions menu model={model} text={genericSourceText} copyPath={!showPath && model.kind !== "archive"} />
+        <div ref={setDetailsTarget} className="flex flex-col gap-0.5 empty:hidden" />
+      </PopoverParts.Content>
+    </Popover>}
+  </>;
+
   const content = (
-    <>
+    <FileDetailsTarget.Provider value={detailsTarget}>
       {isLoading && <LoadingPreview />}
 
       {!isLoading && status === "error" && (
@@ -288,18 +295,18 @@ export function FileViewer({
           )}
           <div className="min-h-0 flex-1 overflow-hidden">
             <Suspense fallback={<LoadingPreview />}>
-              <Renderer archive={state.archive} archiveView={state.archiveView} onArchiveFolder={onArchiveFolder} onArchiveEntry={onArchiveEntry} onArchiveViewChange={onArchiveViewChange} model={model} text={text} listing={listing} listingRefreshing={listingRefreshing} onReopen={onReopen} onError={onRendererError} onNavigate={onNavigate} onLoadMore={onLoadMore} onListOptionsChange={onListOptionsChange} loadingMore={loadingMore} source={source} anchor={state.anchor} />
+              <Renderer parentNavigationInHeader archive={state.archive} archiveView={state.archiveView} onArchiveFolder={onArchiveFolder} onArchiveEntry={onArchiveEntry} onArchiveViewChange={onArchiveViewChange} model={model} text={text} listing={listing} listingRefreshing={listingRefreshing} onReopen={onReopen} onError={onRendererError} onNavigate={onNavigate} onLoadMore={onLoadMore} onListOptionsChange={onListOptionsChange} loadingMore={loadingMore} source={source} anchor={state.anchor} />
             </Suspense>
           </div>
         </div>
       )}
-    </>
+    </FileDetailsTarget.Provider>
   );
 
   if (presentation === "dock") {
     return (
       <aside aria-label={basename} data-testid="file-preview-dock" data-fv-viewer data-state={paneState} data-focus-mode={focusMode ? "true" : "false"} className="fv-viewer relative flex h-full min-h-0 min-w-0 flex-col border-s border-fv-default bg-fv-surface-base">
-        <div
+        {(onResizeStart || resizeValue) && <div
           role="separator"
           aria-orientation="vertical"
           aria-label={t(strings.viewer.resizeViewer)}
@@ -321,15 +328,15 @@ export function FileViewer({
             if (width !== resizeValue.now) onResizeByKeyboard(width);
           }}
           className="absolute -start-1.5 top-0 z-10 h-full w-3 cursor-col-resize touch-none hover:bg-fv-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-fv-accent"
-        />
+        />}
         <div className="flex min-h-0 flex-1 flex-col">
-          <header data-testid="file-preview-header" data-fv-chrome-row="header" className="flex min-h-14 shrink-0 items-center gap-1.5 border-b border-fv-default bg-fv-surface-raised px-2 py-1.5 sm:px-3">
+          <header data-testid="file-preview-header" data-fv-chrome-row="header" className="flex min-h-11 shrink-0 items-center gap-1 border-b border-fv-default bg-fv-surface-raised px-2">
             <h2 data-testid="file-preview-title" className="sr-only">{basename}</h2>
             {locationRow}
             <div data-testid="file-preview-header-actions" className="flex shrink-0 items-center gap-1 border-s border-fv-default ps-1.5">
-              {extraActions}
-              <ViewerIconButton onClick={focusMode ? onRestore : onFocus} data-testid="file-preview-focus-toggle" aria-label={focusMode ? t(strings.viewer.restoreSplit) : t(strings.viewer.focusViewer)} title={focusMode ? t(strings.viewer.restoreSplit) : t(strings.viewer.focusViewer)} surface="soft">{focusMode ? <Minimize2 /> : <Maximize2 />}</ViewerIconButton>
-              <ViewerIconButton onClick={onClose} data-testid="file-preview-dock-close" aria-label={t(strings.viewer.closeAriaLabel)} surface="soft"><X /></ViewerIconButton>
+              {actions}
+              <ViewerIconButton onClick={focusMode ? onRestore : onFocus} data-testid="file-preview-focus-toggle" aria-label={focusMode ? t(strings.viewer.restoreSplit) : t(strings.viewer.focusViewer)} title={focusMode ? t(strings.viewer.restoreSplit) : t(strings.viewer.focusViewer)}>{focusMode ? <Minimize2 /> : <Maximize2 />}</ViewerIconButton>
+              <ViewerIconButton onClick={onClose} data-testid="file-preview-dock-close" aria-label={t(strings.viewer.closeAriaLabel)}><X /></ViewerIconButton>
             </div>
           </header>
           <div className="min-h-0 flex-1 overflow-hidden">{content}</div>
@@ -344,16 +351,14 @@ export function FileViewer({
       // Sized to the app's viewport like every overlay. No text entry, so the
       // keyboard never moves it.
       avoidKeyboard
+      dismissAffordance="close"
       open={open}
       onClose={onClose}
       closeLabel={t(strings.viewer.closeAriaLabel)}
       ariaLabel={basename}
       title={<span className="sr-only">{basename}</span>}
       headerExtra={<div data-fv-viewer className="fv-viewer min-w-0">{locationRow}</div>}
-      headerActions={<div data-fv-viewer className="fv-viewer flex shrink-0 items-center gap-1 border-s border-fv-default ps-1.5">
-        {extraActions}
-        <ViewerIconButton className="md:hidden" onClick={onClose} aria-label={t(strings.viewer.closeAriaLabel)} surface="soft"><X /></ViewerIconButton>
-      </div>}
+      headerActions={actions}
       footer={footer}
       className="fv-viewer"
       panelClassName="fv-drawer-panel"

@@ -1,6 +1,14 @@
 /** React Query state for the shared notification preference client. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { NotificationPreferencesUnavailableError, type NotificationPreferencesClient, type NotificationPreference } from "./notification-preferences.js";
+import { NotificationPreferencesError, type NotificationPreferencesClient, type NotificationPreference } from "./notification-preferences.js";
+
+export const NOTIFICATION_PREFERENCES_CATALOG_OPERATION = "notifications.preferences.catalog";
+export const NOTIFICATION_PREFERENCES_UPDATE_OPERATION = "notifications.preferences.update";
+
+export interface NotificationPreferencesOptions {
+  enabled?: boolean;
+  failureContext?: Record<string, string | number | boolean>;
+}
 
 export function notificationPreferencesQueryKey(sourceScenarios?: readonly string[]) {
   return ["notification-catalog", ...(sourceScenarios?.length ? [...sourceScenarios].sort() : [])] as const;
@@ -9,7 +17,7 @@ export function notificationPreferencesQueryKey(sourceScenarios?: readonly strin
 export function useNotificationPreferences(
   client: NotificationPreferencesClient,
   sourceScenarios?: readonly string[],
-  enabled = true,
+  { enabled = true, failureContext }: NotificationPreferencesOptions = {},
 ) {
   const queryClient = useQueryClient();
   const queryKey = notificationPreferencesQueryKey(sourceScenarios);
@@ -18,10 +26,18 @@ export function useNotificationPreferences(
     queryFn: () => client.getCatalog(sourceScenarios),
     enabled,
     staleTime: 30_000,
-    retry: (failureCount, error) => !(error instanceof NotificationPreferencesUnavailableError) && failureCount < 2,
+    retry: (failureCount, error) => error instanceof NotificationPreferencesError && error.status !== 503 && error.retry && failureCount < 2,
+    meta: { operation: NOTIFICATION_PREFERENCES_CATALOG_OPERATION },
   });
   const save = useMutation({
     mutationFn: (preference: NotificationPreference) => client.updatePreference(preference),
+    // Preference updates are idempotent PUTs, so an unclassified transport
+    // failure can safely offer the same write again.
+    meta: {
+      operation: NOTIFICATION_PREFERENCES_UPDATE_OPERATION,
+      retrySafeWhenUnclassified: true,
+      ...(failureContext ? { context: failureContext } : {}),
+    },
     onMutate: async (next) => {
       await queryClient.cancelQueries({ queryKey });
       const previous = queryClient.getQueryData<Awaited<ReturnType<typeof client.getCatalog>>>(queryKey);

@@ -4,7 +4,6 @@ package capacity
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -15,17 +14,18 @@ import (
 	"github.com/vrooli/vrooli/internal/hostpressure"
 )
 
-const (
-	capacityHeartbeatTTL   = 15 * time.Minute
-	capacityCleanupTimeout = 5 * time.Second
-)
+const capacityCleanupTimeout = 5 * time.Second
+
+// OperationLeaseTTL is how long an operation's claims and disk leases survive
+// without a heartbeat. It is the ledger's one lease lifetime.
+const OperationLeaseTTL = internalcapacity.OperationLeaseTTL
 
 // RecommendedLeaseHeartbeatInterval returns a renewal cadence derived from
-// the broker's operation-claim TTL. Long-running owner work should call
-// Heartbeat more frequently than this interval and still treat renewal errors
-// as loss of admission.
+// OperationLeaseTTL. Long-running owner work should call Heartbeat more
+// frequently than this interval and still treat renewal errors as loss of
+// admission.
 func RecommendedLeaseHeartbeatInterval() time.Duration {
-	return capacityHeartbeatTTL / 3
+	return OperationLeaseTTL / 3
 }
 
 // Verdict describes whether a short-lived operation may consume its requested
@@ -33,11 +33,31 @@ func RecommendedLeaseHeartbeatInterval() time.Duration {
 type Verdict struct {
 	Kind   string
 	Reason string
+	// Refusal is why a denial was a denial, in the capacity model's terms:
+	// "unsized", "unsensed", "pressured" or "insufficient". Empty on any other
+	// verdict, and for a refusal that was not decided by the model (an
+	// unavailable device, for instance); Reason says why then.
+	Refusal string
+	// ReclaimBytes is how much idle claims would have to step down for a grant
+	// to fit. Zero when the work fits in free capacity. Admit reports it only
+	// on a refusal; Probe reports it on a grant.
+	ReclaimBytes int64
+	// Enforce is the policy's enforcement mode, set by Probe: "on" when
+	// admission really steps idle claims down to make room, "advisory" or "off"
+	// when it only reports that it would need to.
+	Enforce string
+}
+
+// Reclaims reports whether admission would step idle claims down to make room
+// for the work this verdict describes: the work needs reclaim and the policy
+// enforces it.
+func (v Verdict) Reclaims() bool {
+	return v.ReclaimBytes > 0 && v.Enforce == internalcapacity.EnforceOn
 }
 
 // HostObservation is the read-only host state used by callers that need to
 // explain an admission decision. It is sourced through the same short-lived
-// snapshot cache as Acquire, so observing it does not perform a second probe.
+// snapshot cache as Admit, so observing it does not perform a second probe.
 type HostObservation struct {
 	AvailableRAMBytes uint64  `json:"availableRamBytes"`
 	Load1             float64 `json:"load1"`
@@ -87,30 +107,10 @@ type GPULease interface {
 	Identity() GPUIdentity
 }
 
-// DiskLease reserves a measured peak on one filesystem for a complete job.
-// Owners must heartbeat while the job is active and release on every exit.
-type DiskLease interface {
-	Heartbeat(context.Context) error
-	Release(context.Context) error
-	Reservation() DiskReservation
-}
-
-type DiskReservation struct {
-	ID                 string    `json:"id"`
-	OwnerID            string    `json:"ownerId"`
-	FilesystemID       string    `json:"filesystemId"`
-	Path               string    `json:"path"`
-	PeakBytes          int64     `json:"peakBytes"`
-	FloorBytes         int64     `json:"floorBytes"`
-	AvailableBytes     int64     `json:"availableBytes"`
-	OtherReservedBytes int64     `json:"otherReservedBytes"`
-	ExpiresAt          time.Time `json:"expiresAt"`
-}
-
 // snapshotTTL bounds how long one host-capacity reading is reused across
 // admissions.
 //
-// It exists because Acquire is called once per admitted operation and
+// It exists because Admit is called once per admitted operation and
 // hostinventory.Collect is not cheap: it shells out to nvidia-smi, docker,
 // loginctl, systemctl, grdctl, and a Secret Service probe. On a healthy host
 // that is ~175 ms; on 2026-08-08 a single wedged gnome-keyring-daemon pushed it
@@ -123,7 +123,7 @@ type DiskReservation struct {
 // headroom, used to decide whether one more short-lived operation fits. Those
 // move on a timescale of seconds under real load, and every claim this broker
 // grants is already recorded in the ledger — which is read fresh on every
-// Acquire — so concurrent grants inside one TTL window still see each other.
+// Admit — so concurrent grants inside one TTL window still see each other.
 // The snapshot only supplies the host's total and free capacity, not the
 // outstanding claims against it.
 const snapshotTTL = 2 * time.Second
@@ -140,7 +140,7 @@ type Broker struct {
 	memoryPressure func() hostpressure.Reading
 
 	// cachedSnapshot is the last host reading and when it was taken. It is
-	// guarded by mu, which Acquire already holds for its whole body.
+	// guarded by mu, which Admit already holds for its whole body.
 	cachedSnapshot hostinventory.Snapshot
 	cachedAt       time.Time
 	// now is a clock seam so the TTL is testable without sleeping.
@@ -201,7 +201,7 @@ func NewBroker(ctx context.Context, dbPath string) (*Broker, error) {
 	}
 	// Schema verification reapplies idempotent DDL even for an existing
 	// ledger. Serialize construction with admissions before opening SQLite so
-	// two first-use brokers cannot race in ensureSchema before Acquire's lock.
+	// two first-use brokers cannot race in ensureSchema before Admit's lock.
 	unlock, err := internalcapacity.LockAdmissionPath(ctx, dbPath)
 	if err != nil {
 		return nil, fmt.Errorf("capacity broker initialization lock unavailable: %w", err)
@@ -225,36 +225,16 @@ func NewBrokerWithSource(store *internalcapacity.SQLiteStore, source internalcap
 	return &Broker{store: store, source: source}
 }
 
-// ReserveDisk admits a full-job disk peak through the shared host capacity
-// ledger. The directory must already exist on the target filesystem.
-func (b *Broker) ReserveDisk(ctx context.Context, ownerID, dir string, peakBytes, floorBytes int64) (DiskLease, error) {
-	if b == nil || b.store == nil {
-		return nil, errors.New("capacity broker is unavailable")
-	}
-	lease, err := b.ReserveDiskJob(ctx, DiskJobRequest{OwnerID: ownerID, JobID: "legacy-" + time.Now().UTC().Format("20060102T150405.000000000"), Paths: []DiskJobPath{{Path: dir, Role: "write", PeakBytes: peakBytes}}, FloorBytes: floorBytes})
-	if err != nil {
-		return nil, err
-	}
-	r := lease.Reservation()
-	if len(r.Filesystems) == 0 || len(r.Paths) == 0 {
-		return nil, errors.New("capacity disk job lease returned no filesystem receipt")
-	}
-	f := r.Filesystems[0]
-	return &diskLease{job: lease, reservation: DiskReservation{ID: r.ID, OwnerID: r.OwnerID, FilesystemID: f.FilesystemID, Path: r.Paths[0].Path, PeakBytes: f.PeakBytes, FloorBytes: f.FloorBytes, AvailableBytes: f.AvailableBytes, OtherReservedBytes: f.OtherReservedBytes, ExpiresAt: r.HeartbeatDeadline}}, nil
-}
-
-type diskLease struct {
-	job         DiskJobLease
-	reservation DiskReservation
-}
-
-func (l *diskLease) Reservation() DiskReservation { return l.reservation }
-func (l *diskLease) Heartbeat(ctx context.Context) error {
-	return l.job.Heartbeat(ctx)
-}
-func (l *diskLease) Release(ctx context.Context) error {
-	_, err := l.job.Complete(ctx)
-	return err
+// WithClock makes the broker read the time from now: the host-reading cache
+// and the start rule (Start's quiet hours, forecast and deadlines). It is a
+// test seam beside NewBrokerWithSource and returns b. The ledger keeps its own
+// clock, so a fixed instant far from the real one suits a broker that only
+// answers Start, not one that records claims.
+func (b *Broker) WithClock(now func() time.Time) *Broker {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.now = now
+	return b
 }
 
 // Close closes the underlying ledger.
@@ -265,285 +245,8 @@ func (b *Broker) Close() error {
 	return b.store.Close()
 }
 
-// Acquire admits one operation against RAM and CPU claims. A zero estimate is
-// intentionally rejected by callers as unknown; this method only handles
-// measured estimates.
-func (b *Broker) Acquire(ctx context.Context, ownerID string, ramBytes, cpuMilli int64) (Lease, Verdict, error) {
-	return b.acquire(ctx, ownerID, ramBytes, cpuMilli, false, internalcapacity.PriorityBatch)
-}
-
-// AcquireNoReclaim admits an operation only from capacity that is already
-// available. It applies the same fresh host sensing, pressure gates, and
-// ledger-fit checks as Acquire, but will never schedule another owner's idle
-// claim for reclamation.
-func (b *Broker) AcquireNoReclaim(ctx context.Context, ownerID string, ramBytes, cpuMilli int64) (Lease, Verdict, error) {
-	return b.acquire(ctx, ownerID, ramBytes, cpuMilli, true, internalcapacity.PriorityBatch)
-}
-
-// Request reserves host resources under the scheduler's actual priority.
-// RAM is bytes; CPU is millicores. NoReclaim preserves other resident owners.
-type Request struct {
-	OwnerID   string
-	RAMBytes  int64
-	CPUMilli  int64
-	Priority  string
-	NoReclaim bool
-}
-
-// AcquireResources is the shared renewable RAM/CPU admission boundary. Both
-// claims are admitted under one process-shared lock or both are rolled back.
-func (b *Broker) AcquireResources(ctx context.Context, req Request) (RenewableLease, Verdict, error) {
-	priority := req.Priority
-	if priority == "" {
-		priority = "service"
-	}
-	switch priority {
-	case "interactive", "service", "batch":
-	default:
-		return nil, Verdict{}, fmt.Errorf("capacity: unknown priority %q", priority)
-	}
-	if req.RAMBytes < 0 || req.CPUMilli < 0 {
-		return nil, Verdict{}, errors.New("capacity: resource budgets cannot be negative")
-	}
-	owned, verdict, err := b.acquire(ctx, req.OwnerID, req.RAMBytes, req.CPUMilli, req.NoReclaim, internalcapacity.ParsePriorityTier(priority))
-	if owned == nil {
-		return nil, verdict, err
-	}
-	return owned.(RenewableLease), verdict, err
-}
-
-func (b *Broker) acquire(ctx context.Context, ownerID string, ramBytes, cpuMilli int64, noReclaim bool, priority int) (Lease, Verdict, error) {
-	if b == nil || b.store == nil {
-		return nil, Verdict{Kind: internalcapacity.VerdictDeny, Reason: "capacity broker is unavailable"}, errors.New("capacity broker is unavailable")
-	}
-	if ownerID == "" || (ramBytes <= 0 && cpuMilli <= 0) {
-		return nil, Verdict{Kind: internalcapacity.VerdictDeny, Reason: "capacity request is missing owner or measured size"}, errors.New("capacity request is missing owner or measured size")
-	}
-
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	// Everything that only READS the host or SWEEPS the ledger runs before the
-	// fleet-wide admission lock: the lock exists to serialize "read the ledger,
-	// decide, record the claim", and the host snapshot (nvidia-smi, docker,
-	// systemd) and the liveness sweep each take seconds when the host is loaded.
-	// Holding the lock across them made every other release and admission queue
-	// behind one slow probe, and a release with a short bounded context failed.
-	//
-	// Admission is also an opportunistic liveness sweep. Operation claims are
-	// short-lived and heartbeat-backed; if their owner crashed or the process
-	// restarted, leaving them in the active ledger would make a dead operation
-	// consume capacity until a separate maintenance pass happens. Reclaiming
-	// elapsed claims here keeps admission authoritative at the point where it
-	// makes a scheduling decision.
-	at := time.Now().UTC()
-	if b.now != nil {
-		at = b.now().UTC()
-	}
-	// This path has no GPU absence proof. The owner defaults resident expiry to
-	// unknown; operation TTL and non-GPU stale leases still expire normally.
-	if _, err := b.store.ExpireStaleClaims(ctx, at, nil); err != nil {
-		return nil, Verdict{Kind: internalcapacity.VerdictDeny, Reason: "capacity liveness sweep failed: " + err.Error()}, err
-	}
-	snapshot, err := b.snapshot(ctx)
-	if err != nil {
-		return nil, Verdict{Kind: internalcapacity.VerdictDeny, Reason: "capacity sensing unavailable: " + err.Error()}, err
-	}
-	sensedAt := time.Now()
-	policy, err := b.store.GetPolicy(ctx)
-	if err != nil {
-		return nil, Verdict{}, err
-	}
-	if ramBytes > 0 {
-		var pressureErr error
-		policy, pressureErr = internalcapacity.MemoryPressurePolicy(policy, b.memoryPressure)
-		if pressureErr != nil {
-			return nil, Verdict{Kind: internalcapacity.VerdictDeny, Reason: pressureErr.Error()}, nil
-		}
-	}
-
-	unlock, err := b.lockWithFreshSnapshot(ctx, &snapshot, sensedAt)
-	if err != nil {
-		return nil, Verdict{Kind: internalcapacity.VerdictDeny, Reason: "capacity admission lock unavailable: " + err.Error()}, err
-	}
-	defer unlock()
-
-	now := time.Now().UTC()
-	var claims []leaseClaim
-	rollback := func(cause error) error {
-		if len(claims) == 0 {
-			return cause
-		}
-		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), capacityCleanupTimeout)
-		defer cancel()
-		errs := make([]error, 0, len(claims)+1)
-		if cause != nil {
-			errs = append(errs, cause)
-		}
-		for _, claim := range claims {
-			if _, releaseErr := b.store.ReleaseClaim(cleanupCtx, claim.id); releaseErr != nil {
-				errs = append(errs, fmt.Errorf("rollback created capacity claim %s: %w", claim.id, releaseErr))
-			}
-		}
-		return errors.Join(errs...)
-	}
-	for _, spec := range []struct {
-		kind string
-		want int64
-	}{
-		{kind: internalcapacity.ResourceKindRAM, want: ramBytes},
-		{kind: internalcapacity.ResourceKindCPU, want: cpuMilli},
-	} {
-		if spec.want <= 0 {
-			continue
-		}
-		ledger, err := b.store.ListClaims(ctx, internalcapacity.ClaimFilter{ResourceKind: spec.kind, Statuses: internalcapacity.ActiveClaimStatuses()})
-		if err != nil {
-			return nil, Verdict{}, rollback(err)
-		}
-		req := internalcapacity.CapacityRequest{
-			OwnerKind:      internalcapacity.OwnerKindOp,
-			OwnerID:        ownerID,
-			ResourceKind:   spec.kind,
-			PreferredBytes: spec.want,
-			FloorBytes:     spec.want,
-			Priority:       priority,
-			NoReclaim:      noReclaim,
-			TTL:            capacityHeartbeatTTL,
-		}
-		verdict := internalcapacity.Decide(req, snapshot, ledger, policy, now)
-		if !verdict.Granted() {
-			return nil, Verdict{Kind: verdict.Kind, Reason: verdict.Reason}, rollback(nil)
-		}
-		claim, err := b.store.CreateClaim(ctx, internalcapacity.CapacityClaim{
-			OwnerKind:      req.OwnerKind,
-			OwnerID:        req.OwnerID,
-			ResourceKind:   req.ResourceKind,
-			AmountBytes:    verdict.GrantedBytes,
-			PreferredBytes: req.PreferredBytes,
-			FloorBytes:     req.FloorBytes,
-			Priority:       req.Priority,
-			Status:         internalcapacity.StatusGranted,
-		}, req.TTL)
-		if err != nil {
-			return nil, Verdict{}, rollback(fmt.Errorf("create %s capacity claim: %w", spec.kind, err))
-		}
-		claims = append(claims, leaseClaim{id: claim.ClaimID, generation: claim.Generation, kind: spec.kind, amount: claim.AmountBytes})
-		if b.afterClaimCreated != nil {
-			b.afterClaimCreated(claim)
-		}
-	}
-	return &lease{broker: b, claims: claims}, Verdict{Kind: internalcapacity.VerdictGrant}, nil
-}
-
-// AcquireGPU admits one operation against a specific physical GPU. The UUID
-// must match a device in the host snapshot; claims are charged to its current
-// index and admission never reclaims another owner's resident model.
-func (b *Broker) AcquireGPU(ctx context.Context, ownerID, expectedUUID string, vramBytes int64) (GPULease, Verdict, error) {
-	deny := func(reason string) (GPULease, Verdict, error) {
-		return nil, Verdict{Kind: internalcapacity.VerdictDeny, Reason: reason}, nil
-	}
-	if b == nil || b.store == nil {
-		return deny("capacity broker is unavailable")
-	}
-	ownerID, expectedUUID = strings.TrimSpace(ownerID), strings.TrimSpace(expectedUUID)
-	if ownerID == "" || expectedUUID == "" || vramBytes <= 0 {
-		return deny("GPU capacity request requires owner, exact UUID, and measured VRAM")
-	}
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	// Sense before the fleet-wide lock (see acquire): GPU sensing is the slowest
-	// probe the host has, and the lock covers only the ledger read and write.
-	snapshot, err := b.snapshot(ctx)
-	if err != nil {
-		return nil, Verdict{Kind: internalcapacity.VerdictDeny, Reason: "GPU sensing unavailable: " + err.Error()}, err
-	}
-	unlock, err := b.lockWithFreshSnapshot(ctx, &snapshot, time.Now())
-	if err != nil {
-		return nil, Verdict{Kind: internalcapacity.VerdictDeny, Reason: "capacity admission lock unavailable: " + err.Error()}, err
-	}
-	defer unlock()
-	var identity GPUIdentity
-	for _, gpu := range snapshot.GPUs {
-		if gpu.UUID == expectedUUID {
-			if identity.UUID != "" {
-				return deny("host inventory contains duplicate GPU UUID")
-			}
-			identity = GPUIdentity{Index: gpu.Index, UUID: gpu.UUID, Name: gpu.Name}
-		}
-	}
-	if identity.UUID == "" {
-		return deny("requested GPU UUID is absent from host inventory")
-	}
-	idx := identity.Index
-	ledger, err := b.store.ListClaims(ctx, internalcapacity.ClaimFilter{ResourceKind: internalcapacity.ResourceKindVRAM, GPUIndex: &idx, Statuses: internalcapacity.ActiveClaimStatuses()})
-	if err != nil {
-		return nil, Verdict{}, err
-	}
-	policy, err := b.store.GetPolicy(ctx)
-	if err != nil {
-		return nil, Verdict{}, err
-	}
-	req := internalcapacity.CapacityRequest{
-		OwnerKind: internalcapacity.OwnerKindOp, OwnerID: ownerID,
-		ResourceKind: internalcapacity.ResourceKindVRAM, GPUIndex: &idx,
-		PreferredBytes: vramBytes, FloorBytes: vramBytes,
-		Priority: internalcapacity.PriorityInteractive, NoReclaim: true,
-	}
-	verdict := internalcapacity.Decide(req, snapshot, ledger, policy, time.Now().UTC())
-	if !verdict.Granted() {
-		return nil, Verdict{Kind: verdict.Kind, Reason: verdict.Reason}, nil
-	}
-	claim, err := b.store.CreateClaim(ctx, internalcapacity.CapacityClaim{
-		OwnerKind: req.OwnerKind, OwnerID: req.OwnerID, ResourceKind: req.ResourceKind,
-		GPUIndex: &idx, AmountBytes: verdict.GrantedBytes, PreferredBytes: req.PreferredBytes,
-		FloorBytes: req.FloorBytes, Priority: req.Priority, Status: internalcapacity.StatusGranted,
-		ActivityState: internalcapacity.ActivityActive, Protected: true,
-	}, capacityHeartbeatTTL)
-	if err != nil {
-		return nil, Verdict{}, fmt.Errorf("create GPU capacity claim: %w", err)
-	}
-	return &gpuLease{lease: &lease{broker: b, claims: []leaseClaim{{id: claim.ClaimID, generation: claim.Generation}}}, identity: identity}, Verdict{Kind: internalcapacity.VerdictGrant}, nil
-}
-
-type gpuLease struct {
-	*lease
-	identity GPUIdentity
-}
-
-func (l *gpuLease) Identity() GPUIdentity {
-	if l == nil {
-		return GPUIdentity{}
-	}
-	return l.identity
-}
-
-// lockWithFreshSnapshot takes the fleet-wide admission lock and returns holding
-// it with a host reading no older than the sensing bound. Deciding on a reading
-// the lock queue has aged would admit against a host that may no longer exist;
-// when that happens the lock is dropped, the host is re-sensed WITHOUT it, and
-// the lock is retaken (bounded, so a saturated lock cannot spin forever). The
-// caller must hold b.mu.
-func (b *Broker) lockWithFreshSnapshot(ctx context.Context, snapshot *hostinventory.Snapshot, sensedAt time.Time) (func(), error) {
-	for attempt := 0; ; attempt++ {
-		unlock, err := internalcapacity.LockAdmission(ctx, b.store)
-		if err != nil {
-			return nil, err
-		}
-		if attempt >= 2 || time.Since(sensedAt) <= internalcapacity.MaxAdmissionSensingAge {
-			return unlock, nil
-		}
-		unlock()
-		b.cachedAt = time.Time{}
-		fresh, snapErr := b.snapshot(ctx)
-		if snapErr != nil {
-			return nil, fmt.Errorf("capacity sensing unavailable: %w", snapErr)
-		}
-		*snapshot, sensedAt = fresh, time.Now()
-	}
-}
-
 // ObserveHostState returns the latest host reading without creating a claim.
-// It is intentionally separate from Acquire so shadow instrumentation can
+// It is intentionally separate from Admit so shadow instrumentation can
 // record the context of a verdict without changing ledger state.
 func (b *Broker) ObserveHostState(ctx context.Context) (HostObservation, error) {
 	if b == nil || b.source == nil {
@@ -650,7 +353,7 @@ func (l *lease) Heartbeat(ctx context.Context) error {
 		return fmt.Errorf("capacity lease has been released")
 	}
 	for _, claim := range l.claims {
-		if _, err := l.broker.store.HeartbeatClaim(ctx, claim.id, claim.generation, capacityHeartbeatTTL); err != nil {
+		if _, err := l.broker.store.HeartbeatClaim(ctx, claim.id, claim.generation, OperationLeaseTTL); err != nil {
 			return fmt.Errorf("renew capacity claim %s: %w", claim.id, err)
 		}
 	}

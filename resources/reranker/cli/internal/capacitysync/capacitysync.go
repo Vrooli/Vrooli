@@ -1,7 +1,7 @@
 // Package capacitysync is the reranker's half of the capacity companion
 // contract: observe how much VRAM the reranker currently holds.
 //
-// Everything after the observation — claim, resize, release, heartbeat, flags,
+// Everything after the observation — claim, release, heartbeat, flags,
 // signals and the exit contract — lives in packages/capacity/companion, shared
 // with every other accelerated resource. This file holds only what is specific
 // to the reranker.
@@ -9,7 +9,6 @@ package capacitysync
 
 import (
 	"context"
-	"encoding/json"
 	"io"
 	"os"
 	"time"
@@ -29,8 +28,11 @@ var (
 // Handlers carries the injectable seams. Tests provide fakes; production takes
 // the defaults.
 type Handlers struct {
-	Stdout   io.Writer
-	Stderr   io.Writer
+	Stdout io.Writer
+	Stderr io.Writer
+	// Ledger is the host capacity ledger. nil reads the host's.
+	Ledger companion.Ledger
+	// Exec runs the lifecycle command that re-admits a missing claim.
 	Exec     companion.Exec
 	GetEnv   func(string) string
 	Interval time.Duration
@@ -41,6 +43,7 @@ func Default() *Handlers {
 	return &Handlers{
 		Stdout: os.Stdout,
 		Stderr: os.Stderr,
+		Ledger: &companion.HostLedger{},
 		Exec:   companion.DefaultExec,
 		GetEnv: os.Getenv,
 	}
@@ -65,48 +68,21 @@ func (h *Handlers) config() companion.Config {
 	return companion.Config{
 		Resource: resourceName,
 		Observer: h,
-		Exec:     h.Exec,
+		Ledger:   h.Ledger,
 		Interval: interval,
 		Log:      h.Stderr,
 	}
 }
 
-// residentFootprint is the slice of `vrooli capacity list --json` the observer
-// reads to learn what the reranker currently holds.
-type residentFootprint struct {
-	Claims []struct {
-		OwnerID       string `json:"owner_id"`
-		AmountBytes   int64  `json:"amount_bytes"`
-		ObservedBytes int64  `json:"observed_bytes"`
-	} `json:"claims"`
-}
-
 // Observe reports the reranker's resident footprint.
 //
 // The reranker loads one cross-encoder at start and holds it for its whole
-// lifetime, so its footprint is whatever the host observes it using. Reading
-// the observed figure rather than a declared constant is what lets the
-// right-sizing advisory work on a claim this companion maintains.
+// lifetime, so a positive figure means it is resident. The figure is presence
+// only: the ledger sizes the claim from the footprint the sweep measures.
 func (h *Handlers) Observe(ctx context.Context) (companion.Footprint, error) {
-	out, err := h.Exec(ctx, "vrooli", "capacity", "list", "--owner", resourceName, "--active", "--json")
-	if err != nil {
-		return companion.Footprint{}, err
-	}
-	var payload residentFootprint
-	if err := json.Unmarshal(out, &payload); err != nil {
-		return companion.Footprint{}, err
-	}
-	for _, claim := range payload.Claims {
-		if claim.OwnerID != resourceName {
-			continue
-		}
-		// An observed figure is the truth when the host has produced one;
-		// otherwise the claim's own amount keeps the reservation alive without
-		// inventing a measurement.
-		if claim.ObservedBytes > 0 {
-			return companion.Footprint{Bytes: claim.ObservedBytes}, nil
-		}
-		return companion.Footprint{Bytes: claim.AmountBytes}, nil
+	footprint, held, err := companion.ResidentFootprint(ctx, h.Ledger, resourceName, "vram", 0)
+	if err != nil || held {
+		return footprint, err
 	}
 	// No active claim. The lifecycle admission path owns the manifest-derived
 	// values, so re-admitting through the control plane keeps the manifest the

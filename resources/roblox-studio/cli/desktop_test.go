@@ -60,6 +60,18 @@ func TestAssessWindows(t *testing.T) {
 	}
 }
 
+func TestRequireHealthyStatus(t *testing.T) {
+	if err := requireHealthyStatus(status{Healthy: true}); err != nil {
+		t.Fatalf("healthy Studio status returned %v", err)
+	}
+	if err := requireHealthyStatus(status{Message: "Roblox Studio is installed and closed"}); err == nil || err.Error() != "Roblox Studio is installed and closed" {
+		t.Fatalf("closed Studio status returned %v, want the status diagnostic", err)
+	}
+	if err := requireHealthyStatus(status{}); err == nil || err.Error() != "Roblox Studio is not healthy on the current desktop" {
+		t.Fatalf("empty status returned %v, want fallback diagnostic", err)
+	}
+}
+
 func TestRequestWindowClose(t *testing.T) {
 	for _, test := range []struct {
 		name   string

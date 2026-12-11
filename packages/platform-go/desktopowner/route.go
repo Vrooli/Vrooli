@@ -20,7 +20,26 @@ const (
 	PreviewFocusUnknownMessage = "desktop preview is waiting for reliable focus evidence"
 	PreviewPausedMessage       = "desktop preview is paused by the controller"
 	ManualPreviewPrivacyReason = "ready_manual_privacy"
+
+	CloseSessionAbsentCode         = "desktop_session_absent"
+	CloseSessionCleanupPendingCode = "desktop_cleanup_pending"
+	ErrorCodeHeader                = "X-Desktop-Error-Code"
 )
+
+// CloseSessionErrorCode returns the stable semantic code for the two
+// CloseSession outcomes that clients can safely handle. The Connect status
+// and message remain part of the wire contract; callers use this code instead
+// of maintaining their own message taxonomy.
+func CloseSessionErrorCode(connectCode, message string) string {
+	switch {
+	case connectCode == "not_found" && message == SessionAbsentMessage:
+		return CloseSessionAbsentCode
+	case connectCode == "failed_precondition" && message == CleanupPendingMessage:
+		return CloseSessionCleanupPendingCode
+	default:
+		return ""
+	}
+}
 
 func SocketPath(uid int) string {
 	return fmt.Sprintf("/run/user/%d/vrooli-desktop-companion.sock", uid)

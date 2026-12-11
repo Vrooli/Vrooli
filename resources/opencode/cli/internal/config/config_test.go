@@ -1213,7 +1213,7 @@ type listingResolver struct {
 	extras []LocalModel
 }
 
-func TestEnsure_ProjectsLocalChatModelWhenCodingRoleIsUnavailable(t *testing.T) {
+func TestEnsure_PromotesAdmittedLocalModelWhenCodingRoleIsUnavailable(t *testing.T) {
 	dir := t.TempDir()
 	path := dir + "/opencode.json"
 	_, err := Ensure(context.Background(), EnsureOptions{
@@ -1232,8 +1232,40 @@ func TestEnsure_ProjectsLocalChatModelWhenCodingRoleIsUnavailable(t *testing.T) 
 	if _, ok := models["huihui_ai/granite4.1-abliterated:8b"]; !ok {
 		t.Fatalf("eligible installed model is missing from provider catalog: %v", models)
 	}
-	if _, ok := m["model"]; ok {
-		t.Fatalf("explicit-only local model must not silently become the default: %v", m["model"])
+	if m["model"] != "ollama/huihui_ai/granite4.1-abliterated:8b" {
+		t.Fatalf("admitted local model must become the default rather than a bare picker entry: %v", m["model"])
+	}
+	agent := m["agent"].(map[string]any)["local"].(map[string]any)
+	if agent["model"] != "ollama/huihui_ai/granite4.1-abliterated:8b" || m["default_agent"] != "local" {
+		t.Fatalf("local model was not bound to the compact agent: agent=%v default=%v", agent, m["default_agent"])
+	}
+}
+
+func TestEnsure_ExplicitSelectedModelWinsOverLocalRoleDefault(t *testing.T) {
+	dir := t.TempDir()
+	path := dir + "/opencode.json"
+	defaults := DefaultDefaults(func(string) string { return "" })
+	defaults.ProviderPreference = "ollama"
+	_, err := Ensure(context.Background(), EnsureOptions{
+		ConfigPath: path,
+		Defaults:   defaults,
+		Resolver: listingResolver{
+			fakeResolver: fakeResolver{installed: []string{"gemma4:12b", "target:8b"}, role: RoleResolution{Model: "gemma4:12b"}},
+			extras:       []LocalModel{{Model: "target:8b"}},
+		},
+		SelectedOllamaModel: "target:8b",
+		AdmitOllamaModel:    func(string) (bool, string) { return true, "" },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := parse(t, mustRead(t, path))
+	if m["model"] != "ollama/target:8b" || m["small_model"] != "ollama/target:8b" {
+		t.Fatalf("explicit selection was replaced by the policy default: %v/%v", m["model"], m["small_model"])
+	}
+	agent := m["agent"].(map[string]any)["local"].(map[string]any)
+	if agent["model"] != "ollama/target:8b" {
+		t.Fatalf("compact agent bound to %v, want the explicitly selected model", agent["model"])
 	}
 }
 
@@ -1241,7 +1273,7 @@ func (r listingResolver) LocalModels(context.Context, []string) ([]LocalModel, e
 	return r.extras, nil
 }
 
-func TestEnsure_ProjectsPolicyModelsIntoProviderBlock(t *testing.T) {
+func TestEnsure_DoesNotExposeLocalModelsWhileCloudDefaultIsActive(t *testing.T) {
 	dir := t.TempDir()
 	path := dir + "/opencode.json"
 	_, err := Ensure(context.Background(), EnsureOptions{
@@ -1256,9 +1288,13 @@ func TestEnsure_ProjectsPolicyModelsIntoProviderBlock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	models := parse(t, mustRead(t, path))["provider"].(map[string]any)["ollama"].(map[string]any)["models"].(map[string]any)
-	if _, ok := models["chat:9b"]; !ok {
-		t.Fatalf("policy model not projected into provider block: %v", models)
+	m := parse(t, mustRead(t, path))
+	models := m["provider"].(map[string]any)["ollama"].(map[string]any)["models"].(map[string]any)
+	if len(models) != 0 {
+		t.Fatalf("a cloud-default config must not expose local models to the build agent: %v", models)
+	}
+	if _, ok := m["agent"]; ok {
+		t.Fatalf("a cloud-default config must not project a local agent: %v", m["agent"])
 	}
 }
 
@@ -1294,7 +1330,7 @@ func mustRead(t *testing.T, path string) []byte {
 	return data
 }
 
-func TestEnsure_CloudProviderKeepsLocalModelInOllamaBlock(t *testing.T) {
+func TestEnsure_CloudProviderDoesNotExposeLocalModelToBuildAgent(t *testing.T) {
 	dir := t.TempDir()
 	path := dir + "/opencode.json"
 	_, err := Ensure(context.Background(), EnsureOptions{
@@ -1311,22 +1347,23 @@ func TestEnsure_CloudProviderKeepsLocalModelInOllamaBlock(t *testing.T) {
 		t.Errorf("cloud provider should stay active, got %v", m["model"])
 	}
 	models := m["provider"].(map[string]any)["ollama"].(map[string]any)["models"].(map[string]any)
-	if _, ok := models["gemma4:12b"]; !ok {
-		t.Errorf("local model missing from ollama block: %v", models)
+	if len(models) != 0 {
+		t.Errorf("a cloud-default config must not expose local models to the build agent: %v", models)
 	}
 	if _, ok := models["deepseek-v4.1-flash"]; ok {
 		t.Errorf("cloud model must not be advertised as a local Ollama model: %v", models)
 	}
 }
 
-func TestEnsure_OpenCodeGoKeepsLocalModelInOllamaBlock(t *testing.T) {
+func TestEnsure_OpenCodeGoDoesNotExposeLocalModelToBuildAgent(t *testing.T) {
 	dir := t.TempDir()
 	path := dir + "/opencode.json"
 	_, err := Ensure(context.Background(), EnsureOptions{
-		ConfigPath:     path,
-		Defaults:       DefaultDefaults(func(string) string { return "" }),
-		HaveOpenCodeGo: true,
-		Resolver:       fakeResolver{installed: []string{"gemma4:12b"}, role: RoleResolution{Model: "gemma4:12b"}},
+		ConfigPath:         path,
+		Defaults:           DefaultDefaults(func(string) string { return "" }),
+		HaveOpenCodeGo:     true,
+		RunnerDefaultModel: func(context.Context, string) (string, error) { return "opencode-go/deepseek-v4.1-flash", nil },
+		Resolver:           fakeResolver{installed: []string{"gemma4:12b"}, role: RoleResolution{Model: "gemma4:12b"}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -1336,8 +1373,8 @@ func TestEnsure_OpenCodeGoKeepsLocalModelInOllamaBlock(t *testing.T) {
 		t.Errorf("OpenCode Go should stay active, got %v", m["model"])
 	}
 	models := m["provider"].(map[string]any)["ollama"].(map[string]any)["models"].(map[string]any)
-	if _, ok := models["gemma4:12b"]; !ok {
-		t.Errorf("local model missing from ollama block: %v", models)
+	if len(models) != 0 {
+		t.Errorf("a Go-default config must not expose local models to the build agent: %v", models)
 	}
 }
 
@@ -1424,9 +1461,11 @@ func TestEnsure_DeniedLocalModelNeverBecomesTheAgentDefault(t *testing.T) {
 func TestEnsure_FiltersUnadmittedPickerModels(t *testing.T) {
 	dir := t.TempDir()
 	path := dir + "/opencode.json"
+	defaults := DefaultDefaults(func(string) string { return "" })
+	defaults.ProviderPreference = "ollama"
 	_, err := Ensure(context.Background(), EnsureOptions{
 		ConfigPath:     path,
-		Defaults:       DefaultDefaults(func(string) string { return "" }),
+		Defaults:       defaults,
 		HaveOpenRouter: true,
 		Resolver: listingResolver{
 			fakeResolver: fakeResolver{installed: []string{"measured:12b", "unmeasured:8b"}, role: RoleResolution{Model: "measured:12b"}},
@@ -1484,5 +1523,94 @@ func TestParseLocalModelsExcludesChatRolesEvenWhenTheModelDeclaresTools(t *testi
 	}
 	if len(got) != 1 || got[0].Model != "gemma:12b" {
 		t.Fatalf("projected models = %+v, want only the tool-requiring role model", got)
+	}
+}
+
+func TestEnsureCheckReportsDriftWithoutWriting(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "opencode.json")
+	opts := EnsureOptions{
+		ConfigPath:     path,
+		Defaults:       DefaultDefaults(func(string) string { return "" }),
+		HaveOpenRouter: true,
+		Resolver: fakeResolver{
+			installed: []string{"gemma4:12b"},
+			role:      RoleResolution{Model: "gemma4:12b"},
+		},
+	}
+	if changed, err := Ensure(context.Background(), opts); err != nil || !changed {
+		t.Fatalf("seed ensure changed=%v err=%v", changed, err)
+	}
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := opts
+	check.Check = true
+	if changed, err := Ensure(context.Background(), check); err != nil || changed {
+		t.Fatalf("current config check changed=%v err=%v", changed, err)
+	}
+	if after, _ := os.ReadFile(path); string(after) != string(before) {
+		t.Fatal("check must not modify the config")
+	}
+
+	var document map[string]any
+	if err := json.Unmarshal(before, &document); err != nil {
+		t.Fatal(err)
+	}
+	document["provider"] = map[string]any{}
+	stale, _ := json.MarshalIndent(document, "", "  ")
+	if err := os.WriteFile(path, stale, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if changed, err := Ensure(context.Background(), check); !changed || !errors.Is(err, ErrConfigDrift) {
+		t.Fatalf("drift check changed=%v err=%v", changed, err)
+	}
+	if after, _ := os.ReadFile(path); string(after) != string(stale) {
+		t.Fatal("drift check must leave the stale file untouched")
+	}
+}
+
+func TestEnsureOpenCodeGoDefaultResolvesFromRunnerPolicy(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "opencode.json")
+	called := ""
+	changed, err := Ensure(context.Background(), EnsureOptions{
+		ConfigPath:     path,
+		Defaults:       DefaultDefaults(func(string) string { return "" }),
+		HaveOpenCodeGo: true,
+		RunnerDefaultModel: func(_ context.Context, role string) (string, error) {
+			called = role
+			return "opencode-go/policy-selected-model", nil
+		},
+		Resolver: fakeResolver{installed: []string{"gemma4:12b"}, role: RoleResolution{Model: "gemma4:12b"}},
+	})
+	if err != nil || !changed {
+		t.Fatalf("changed=%v err=%v", changed, err)
+	}
+	if called != "code.flatrate" {
+		t.Fatalf("resolved role = %q", called)
+	}
+	document := parse(t, mustRead(t, path))
+	if document["model"] != "opencode-go/policy-selected-model" {
+		t.Fatalf("model = %v", document["model"])
+	}
+}
+
+func TestEnsureOpenCodeGoDefaultFallsBackWhenPolicyIsUnavailable(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "opencode.json")
+	_, err := Ensure(context.Background(), EnsureOptions{
+		ConfigPath:     path,
+		Defaults:       DefaultDefaults(func(string) string { return "" }),
+		HaveOpenCodeGo: true,
+		RunnerDefaultModel: func(context.Context, string) (string, error) {
+			return "", errors.New("policy unavailable")
+		},
+		Resolver: fakeResolver{installed: []string{"gemma4:12b"}, role: RoleResolution{Model: "gemma4:12b"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	document := parse(t, mustRead(t, path))
+	if document["model"] != "opencode-go/"+fallbackGoDefaultModel {
+		t.Fatalf("model = %v", document["model"])
 	}
 }

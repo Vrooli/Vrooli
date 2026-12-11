@@ -7,10 +7,12 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	capacity "github.com/vrooli/vrooli/packages/capacity"
 )
 
 func TestModeOffRunsNothing(t *testing.T) {
-	h := newGrantHarness(t, Policy{Mode: ModeOff, Location: time.UTC})
+	h := newGrantHarness(t, Policy{Mode: ModeOff})
 	h.submit(t, jobSpec("job", "embed", "owner"))
 
 	result := h.mustTick(t)
@@ -26,9 +28,9 @@ func TestModeOffRunsNothing(t *testing.T) {
 }
 
 func TestPassiveRunsOnlyInteractive(t *testing.T) {
-	h := newGrantHarness(t, Policy{Mode: ModePassive, Location: time.UTC})
+	h := newGrantHarness(t, Policy{Mode: ModePassive})
 	h.submit(t,
-		jobSpec("interactive", "embed", "owner", func(j *Job) { j.Priority = PriorityInteractive }),
+		jobSpec("interactive", "embed", "owner", func(j *Job) { j.Tier = TierInteractive }),
 		jobSpec("batch", "annotate", "owner", func(j *Job) { j.ModelAffinity = "winnow:e4b" }),
 	)
 
@@ -44,96 +46,9 @@ func TestPassiveRunsOnlyInteractive(t *testing.T) {
 	}
 }
 
-func TestIdleModeUsesHostObservation(t *testing.T) {
-	observer := &fakeObserver{state: HostState{Load1: 5, AvailableRAMBytes: 1 << 30}}
-	h := newHarness(t, harnessOptions{
-		Policy: Policy{
-			Mode:             ModeIdle,
-			Location:         time.UTC,
-			IdleLoadBelow:    1,
-			IdleRAMFreeBytes: 4 << 30,
-		},
-		Admission: &fakeAdmission{},
-		Executor:  &fakeExecutor{},
-		Observer:  observer,
-	})
-	h.submit(t, jobSpec("job", "embed", "owner"))
-
-	result := h.mustTick(t)
-	if result.Ran != 0 || !strings.Contains(result.Gate, "idle: host busy") {
-		t.Fatalf("tick = %+v, want the idle gate", result)
-	}
-	observer.set(HostState{Load1: 0.2, AvailableRAMBytes: 8 << 30})
-	result = h.mustTick(t)
-	if result.Ran != 1 {
-		t.Fatalf("tick = %+v, want the job to run on an idle host", result)
-	}
-}
-
-func TestIdleModeRequiresObserver(t *testing.T) {
-	clock := &fakeClock{t: testEpoch}
-	store, err := NewStore(context.Background(), Config{Path: t.TempDir() + "/schedule.db", Clock: clock.Now})
-	if err != nil {
-		t.Fatalf("open store: %v", err)
-	}
-	defer store.Close()
-	_, err = New(SchedulerConfig{
-		Store:     store,
-		Policy:    Policy{Mode: ModeIdle, Location: time.UTC},
-		Admission: &fakeAdmission{},
-		Executor:  &fakeExecutor{},
-	})
-	if err == nil {
-		t.Fatal("idle mode without an observer must be rejected, not silently denied")
-	}
-}
-
-func TestBalancedRespectsWindows(t *testing.T) {
-	window, err := ParseWindow([]time.Weekday{time.Monday, time.Tuesday, time.Wednesday, time.Thursday, time.Friday}, "10:00", "17:00")
-	if err != nil {
-		t.Fatalf("parse window: %v", err)
-	}
-	h := newGrantHarness(t, Policy{Mode: ModeBalanced, Location: time.UTC, Windows: []Window{window}})
-	h.submit(t, jobSpec("job", "embed", "owner"))
-
-	result := h.mustTick(t)
-	if result.Ran != 0 || result.Gate != "window: closed" {
-		t.Fatalf("tick = %+v, want window: closed", result)
-	}
-	h.clock.Set(time.Date(2026, time.November, 18, 10, 0, 0, 0, time.UTC))
-	if result := h.mustTick(t); result.Ran != 1 {
-		t.Fatalf("tick = %+v, want the job to run inside the window", result)
-	}
-}
-
-func TestEagerIgnoresWindowsButHonoursRequiredIdle(t *testing.T) {
-	window, err := ParseWindow(nil, "01:00", "02:00")
-	if err != nil {
-		t.Fatalf("parse window: %v", err)
-	}
-	h := newGrantHarness(t, Policy{Mode: ModeEager, Location: time.UTC, Windows: []Window{window}})
-	h.submit(t, jobSpec("job", "embed", "owner"))
-	if result := h.mustTick(t); result.Ran != 1 {
-		t.Fatalf("eager tick = %+v, want the job to run outside the window", result)
-	}
-
-	observer := &fakeObserver{state: HostState{Load1: 9}}
-	gated := newHarness(t, harnessOptions{
-		Policy:    Policy{Mode: ModeEager, Location: time.UTC, RequireIdle: true, IdleLoadBelow: 1},
-		Admission: &fakeAdmission{},
-		Executor:  &fakeExecutor{},
-		Observer:  observer,
-	})
-	gated.submit(t, jobSpec("job", "embed", "owner"))
-	if result := gated.mustTick(t); result.Ran != 0 || !strings.Contains(result.Gate, "idle") {
-		t.Fatalf("tick = %+v, want RequireIdle to gate eager mode", result)
-	}
-}
-
 func TestBudgetSecondsExhaustion(t *testing.T) {
 	h := newGrantHarness(t, Policy{
-		Mode:              ModeBalanced,
-		Location:          time.UTC,
+		Mode:              ModeOn,
 		MaxSecondsPerHour: 5,
 	})
 	h.submit(t, jobSpec("job", "embed", "owner", func(j *Job) { j.Estimate.Seconds = 10 }))
@@ -149,8 +64,7 @@ func TestBudgetSecondsExhaustion(t *testing.T) {
 
 func TestBudgetJobsPerHour(t *testing.T) {
 	h := newGrantHarness(t, Policy{
-		Mode:           ModeBalanced,
-		Location:       time.UTC,
+		Mode:           ModeOn,
 		MaxJobsPerHour: 1,
 	})
 	h.submit(t,
@@ -172,8 +86,7 @@ func TestBudgetJobsPerHour(t *testing.T) {
 
 func TestBudgetModelLoadsPerHour(t *testing.T) {
 	h := newGrantHarness(t, Policy{
-		Mode:                 ModeBalanced,
-		Location:             time.UTC,
+		Mode:                 ModeOn,
 		MaxModelLoadsPerHour: 1,
 	})
 	h.submit(t,
@@ -194,8 +107,7 @@ func TestBudgetModelLoadsPerHour(t *testing.T) {
 
 func TestModelGroupingAndDwell(t *testing.T) {
 	h := newGrantHarness(t, Policy{
-		Mode:                 ModeBalanced,
-		Location:             time.UTC,
+		Mode:                 ModeOn,
 		MaxModelLoadsPerHour: 1,
 		ModelDwell:           30 * time.Minute,
 		DefaultMaxBatch:      2,
@@ -215,8 +127,8 @@ func TestModelGroupingAndDwell(t *testing.T) {
 	if len(requests) != 1 {
 		t.Fatalf("admission calls = %d, want one call per batch", len(requests))
 	}
-	if requests[0].JobID != "a,b" {
-		t.Fatalf("batched ids = %q, want a,b", requests[0].JobID)
+	if strings.Join(requests[0].JobIDs, ",") != "a,b" {
+		t.Fatalf("batched ids = %v, want a,b", requests[0].JobIDs)
 	}
 
 	// The third job reuses the resident model: dwell, not a new load.
@@ -233,47 +145,171 @@ func TestModelGroupingAndDwell(t *testing.T) {
 	}
 }
 
-func TestAdmissionDenialDefersWithBackoff(t *testing.T) {
+func TestHoldKeepsJobWaitingWithoutUsingAttempts(t *testing.T) {
 	admission := &fakeAdmission{}
-	admission.push(Verdict{Kind: VerdictQueue, Reason: "VRAM contention"})
-	h := newHarness(t, harnessOptions{
-		Policy:    Policy{Mode: ModeBalanced, Location: time.UTC},
-		Admission: admission,
-		Executor:  &fakeExecutor{},
-	})
+	admission.push(hold("noRoom", "vram: 2 GiB free, 9 GiB asked"))
+	h := newHarness(t, harnessOptions{Policy: Policy{Mode: ModeOn}, Admission: admission, Executor: &fakeExecutor{}})
 	h.submit(t, jobSpec("job", "embed", "owner"))
 
 	result := h.mustTick(t)
-	if result.Ran != 0 || result.Deferred != 1 || result.Gate != "admission: queue" {
-		t.Fatalf("tick = %+v, want a deferred denial", result)
+	if result.Ran != 0 || result.Held != 1 || result.Deferred != 0 {
+		t.Fatalf("tick = %+v, want one held job", result)
 	}
 	job := h.job(t, "job")
-	if job.State != StateDeferred || job.Deferrals != 1 {
-		t.Fatalf("job = %q/%d, want deferred/1", job.State, job.Deferrals)
+	if job.State != StateQueued || job.Attempts != 0 || job.Deferrals != 0 {
+		t.Fatalf("job = %s attempts=%d deferrals=%d, want queued with nothing used", job.State, job.Attempts, job.Deferrals)
 	}
-	if !strings.Contains(job.LastReason, "VRAM contention") {
-		t.Fatalf("reason = %q, want the broker's reason preserved", job.LastReason)
+	if job.Hold != "noRoom" || job.LastReason != "vram: 2 GiB free, 9 GiB asked" {
+		t.Fatalf("hold = %q %q, want the start rule's hold and reason", job.Hold, job.LastReason)
 	}
-	if !job.NotBefore.Equal(testEpoch.Add(DefaultDeferBase)) {
-		t.Fatalf("not before = %s, want one base backoff", job.NotBefore)
+	if !job.NotBefore.Equal(testEpoch) {
+		t.Fatalf("not before = %s, want it untouched by a hold", job.NotBefore)
 	}
-
-	if result := h.mustTick(t); result.Gate != "queue: no ready jobs" {
-		t.Fatalf("tick before backoff = %+v, want the queue to stay empty", result)
-	}
-	h.clock.Advance(DefaultDeferBase)
+	// A hold is asked again on the next tick, with no backoff.
 	result = h.mustTick(t)
 	if result.Ran != 1 {
-		t.Fatalf("tick after backoff = %+v, want the job to run", result)
+		t.Fatalf("next tick = %+v, want the job to start once the answer changes", result)
+	}
+	if job := h.job(t, "job"); job.Hold != "" || job.Attempts != 1 {
+		t.Fatalf("job hold=%q attempts=%d, want the hold cleared and one attempt", job.Hold, job.Attempts)
+	}
+}
+
+func TestDowntimeHoldEndsTheTick(t *testing.T) {
+	admission := &fakeAdmission{}
+	admission.push(hold("downtime", "maintenance until 04:00"))
+	h := newHarness(t, harnessOptions{Policy: Policy{Mode: ModeOn}, Admission: admission, Executor: &fakeExecutor{}})
+	h.submit(t,
+		jobSpec("a", "embed", "owner"),
+		jobSpec("b", "annotate", "owner", func(j *Job) { j.ModelAffinity = "winnow:e4b" }),
+	)
+	result := h.mustTick(t)
+	if result.Ran != 0 || !strings.HasPrefix(result.Gate, "hold: downtime") {
+		t.Fatalf("tick = %+v, want planned downtime to stop the tick", result)
+	}
+	if requests, _, _ := admission.snapshot(); len(requests) != 1 {
+		t.Fatalf("start questions = %d, want none after downtime", len(requests))
+	}
+}
+
+func TestStartErrorIsRecordedAsAHold(t *testing.T) {
+	admission := &fakeAdmission{err: errors.New("ledger locked")}
+	h := newHarness(t, harnessOptions{Policy: Policy{Mode: ModeOn}, Admission: admission, Executor: &fakeExecutor{}})
+	h.submit(t, jobSpec("job", "embed", "owner"))
+	result := h.mustTick(t)
+	if result.Ran != 0 || result.Held != 1 {
+		t.Fatalf("tick = %+v, want the job held", result)
+	}
+	if job := h.job(t, "job"); job.Hold != holdError || !strings.Contains(job.LastReason, "ledger locked") || job.Attempts != 0 {
+		t.Fatalf("job = %+v, want an error hold that uses no attempt", job)
+	}
+}
+
+func TestMeasuredRunTimeReplacesTheEstimate(t *testing.T) {
+	executor := &fakeExecutor{}
+	executor.set(func(context.Context, Job) (Result, error) { return Result{ActualSeconds: 600}, nil })
+	h := newHarness(t, harnessOptions{Policy: Policy{Mode: ModeOn}, Admission: &fakeAdmission{}, Executor: executor})
+	inSeries := func(series string) func(*Job) {
+		return func(j *Job) { j.Series = series; j.Estimate.Seconds = 60 }
+	}
+	h.submit(t, jobSpec("first", "embed", "owner", inSeries("backfill")))
+	h.mustTick(t)
+	h.submit(t, jobSpec("second", "embed", "owner", inSeries("backfill")))
+	h.mustTick(t)
+
+	requests, _, _ := h.admission.snapshot()
+	if len(requests) != 2 {
+		t.Fatalf("start questions = %d, want 2", len(requests))
+	}
+	if requests[0].Run != time.Minute {
+		t.Fatalf("first run = %s, want the submitted estimate with no history", requests[0].Run)
+	}
+	if requests[1].Run != 10*time.Minute {
+		t.Fatalf("second run = %s, want the series' measured 600s", requests[1].Run)
+	}
+	runs, err := h.store.RecentRuns(context.Background(), 1)
+	if err != nil || len(runs) != 1 || runs[0].JobID != "second" || runs[0].EstimatedSeconds != 600 {
+		t.Fatalf("runs = %+v err = %v, want the measured estimate recorded beside the actual", runs, err)
+	}
+	// Nothing measures a job outside a named series, even of the same owner,
+	// nor a job of another owner with the same series name.
+	for _, id := range []string{"unnamed-1", "unnamed-2"} {
+		h.submit(t, jobSpec(id, "embed", "owner", inSeries("")))
+		h.mustTick(t)
+	}
+	h.submit(t, jobSpec("third", "embed", "other-owner", inSeries("backfill")))
+	h.mustTick(t)
+	requests, _, _ = h.admission.snapshot()
+	for i, label := range []string{"unnamed", "unnamed after an unnamed run", "other owner"} {
+		if run := requests[2+i].Run; run != time.Minute {
+			t.Fatalf("%s run = %s, want its own estimate", label, run)
+		}
+	}
+}
+
+// Two series of one owner are measured apart: a short job's runs never
+// shorten a long job's window.
+func TestSeriesOfOneOwnerAreMeasuredApart(t *testing.T) {
+	executor := &fakeExecutor{}
+	executor.set(func(_ context.Context, job Job) (Result, error) {
+		if job.Series == "lora" {
+			return Result{ActualSeconds: 180}, nil
+		}
+		return Result{ActualSeconds: 1200}, nil
+	})
+	h := newHarness(t, harnessOptions{Policy: Policy{Mode: ModeOn}, Admission: &fakeAdmission{}, Executor: executor})
+	submit := func(id, series string, seconds float64) {
+		h.submit(t, jobSpec(id, "command", "model-forge", func(j *Job) { j.Series = series; j.Estimate.Seconds = seconds }))
+		h.mustTick(t)
+	}
+	submit("lora-1", "lora", 300)
+	submit("qlora-1", "qlora", 3600)
+	submit("lora-2", "lora", 300)
+	submit("qlora-2", "qlora", 3600)
+
+	requests, _, _ := h.admission.snapshot()
+	want := []time.Duration{5 * time.Minute, time.Hour, 3 * time.Minute, 20 * time.Minute}
+	for i, run := range want {
+		if requests[i].Run != run {
+			t.Fatalf("start %d (%v) run = %s, want %s", i, requests[i].JobIDs, requests[i].Run, run)
+		}
+	}
+}
+
+func TestSelfAdmittingJobHoldsNoLease(t *testing.T) {
+	admission := &fakeAdmission{}
+	h := newHarness(t, harnessOptions{Policy: Policy{Mode: ModeOn}, Admission: admission, Executor: &fakeExecutor{}})
+	h.submit(t, jobSpec("job", "embed", "owner", func(j *Job) { j.SelfAdmits = true; j.Demand = capacity.Demand{VRAMBytes: 9 << 30} }))
+	if result := h.mustTick(t); result.Ran != 1 {
+		t.Fatalf("tick = %+v, want the job to run", result)
+	}
+	requests, active, granted := admission.snapshot()
+	if len(requests) != 1 || !requests[0].SelfAdmits {
+		t.Fatalf("requests = %+v, want one start question marked self-admitting", requests)
+	}
+	if granted != 1 || active != 0 {
+		t.Fatalf("granted=%d active=%d, want a start with no lease held", granted, active)
+	}
+}
+
+func TestSchedulerRunsOnlyItsKinds(t *testing.T) {
+	h := newHarness(t, harnessOptions{Policy: Policy{Mode: ModeOn}, Admission: &fakeAdmission{}, Executor: &fakeExecutor{}, Kinds: []string{"embed"}})
+	h.submit(t, jobSpec("mine", "embed", "owner"), jobSpec("theirs", "annotate", "owner", func(j *Job) { j.ModelAffinity = "x" }))
+	result := h.mustTick(t)
+	if result.Ran != 1 || result.Executed[0] != "mine" {
+		t.Fatalf("executed = %v, want only this scheduler's kind", result.Executed)
+	}
+	if job := h.job(t, "theirs"); job.State != StateQueued {
+		t.Fatalf("other kind = %s, want left queued", job.State)
 	}
 }
 
 func TestPriorityOrdering(t *testing.T) {
-	h := newGrantHarness(t, Policy{Mode: ModeBalanced, Location: time.UTC})
+	h := newGrantHarness(t, Policy{Mode: ModeOn})
 	h.submit(t,
 		jobSpec("batch", "embed", "owner"),
 		jobSpec("interactive", "annotate", "owner", func(j *Job) {
-			j.Priority = PriorityInteractive
+			j.Tier = TierInteractive
 			j.ModelAffinity = "winnow:e4b"
 		}),
 	)
@@ -292,7 +328,7 @@ func TestExecutorFailureDefersThenFails(t *testing.T) {
 		return Result{ActualSeconds: 2}, errTransient
 	})
 	h := newHarness(t, harnessOptions{
-		Policy:    Policy{Mode: ModeBalanced, Location: time.UTC, MaxModelLoadsPerHour: 100},
+		Policy:    Policy{Mode: ModeOn, MaxModelLoadsPerHour: 100},
 		Admission: &fakeAdmission{},
 		Executor:  executor,
 	})
@@ -322,7 +358,7 @@ func TestExecutorFailureDefersThenFails(t *testing.T) {
 }
 
 func TestAdmissionLeasesAreReleased(t *testing.T) {
-	h := newGrantHarness(t, Policy{Mode: ModeBalanced, Location: time.UTC})
+	h := newGrantHarness(t, Policy{Mode: ModeOn})
 	h.submit(t, jobSpec("job", "embed", "owner"))
 	if result := h.mustTick(t); result.Ran != 1 {
 		t.Fatalf("tick = %+v, want the job to run", result)
@@ -342,7 +378,7 @@ func TestExecutorPanicIsContained(t *testing.T) {
 		panic("executor exploded")
 	})
 	h := newHarness(t, harnessOptions{
-		Policy:    Policy{Mode: ModeBalanced, Location: time.UTC},
+		Policy:    Policy{Mode: ModeOn},
 		Admission: &fakeAdmission{},
 		Executor:  executor,
 	})
@@ -366,7 +402,7 @@ func TestRunTicksUntilCanceled(t *testing.T) {
 		return Result{ActualSeconds: 1}, nil
 	})
 	h := newHarness(t, harnessOptions{
-		Policy:    Policy{Mode: ModeBalanced, Location: time.UTC, Interval: time.Millisecond},
+		Policy:    Policy{Mode: ModeOn, Interval: time.Millisecond},
 		Admission: &fakeAdmission{},
 		Executor:  executor,
 	})
@@ -394,39 +430,21 @@ func TestRunTicksUntilCanceled(t *testing.T) {
 	}
 }
 
-func TestDegradedAdmissionRunsAndWarns(t *testing.T) {
-	admission := &fakeAdmission{}
-	admission.push(Verdict{Kind: VerdictDegrade, Reason: "admitted a smaller reservation"})
-	h := newHarness(t, harnessOptions{
-		Policy:    Policy{Mode: ModeBalanced, Location: time.UTC},
-		Admission: admission,
-		Executor:  &fakeExecutor{},
-	})
-	h.submit(t, jobSpec("job", "embed", "owner"))
-	result := h.mustTick(t)
-	if result.Ran != 1 {
-		t.Fatalf("tick = %+v, want a degraded grant to run", result)
-	}
-	if !containsSubstring(result.Warnings, "degraded") {
-		t.Fatalf("warnings = %v, want the degradation recorded", result.Warnings)
-	}
-}
-
 func TestLeaseContentionIsBenign(t *testing.T) {
 	var store *Store
 	var owner string
-	steal := AdmissionFunc(func(ctx context.Context, req AdmissionRequest) (Lease, Verdict, error) {
+	steal := AdmissionFunc(func(ctx context.Context, req StartRequest) (Lease, capacity.Start, error) {
 		if _, err := store.Lease(ctx, LeaseOptions{
 			JobIDs: []string{owner},
 			Owner:  "competing-runner",
 			TTL:    time.Minute,
 		}); err != nil {
-			return nil, Verdict{Kind: VerdictDeny, Reason: err.Error()}, err
+			return nil, capacity.Start{}, err
 		}
-		return nil, Verdict{Kind: VerdictGrant}, nil
+		return nil, capacity.Start{Run: true}, nil
 	})
 	h := newHarness(t, harnessOptions{
-		Policy:    Policy{Mode: ModeBalanced, Location: time.UTC},
+		Policy:    Policy{Mode: ModeOn},
 		Admission: steal,
 		Executor:  &fakeExecutor{},
 	})
@@ -438,8 +456,8 @@ func TestLeaseContentionIsBenign(t *testing.T) {
 	if result.Ran != 0 {
 		t.Fatalf("tick = %+v, want no work after losing the lease race", result)
 	}
-	if result.Gate != "lease: contended" {
-		t.Fatalf("gate = %q, want lease: contended", result.Gate)
+	if !containsSubstring(result.Warnings, "lease: contended") {
+		t.Fatalf("warnings = %v, want lease: contended", result.Warnings)
 	}
 	if job := h.job(t, "job"); job.State != StateRunning {
 		t.Fatalf("job state = %q, want the competing runner to hold it", job.State)
@@ -448,13 +466,15 @@ func TestLeaseContentionIsBenign(t *testing.T) {
 
 func TestSchedulerAccessors(t *testing.T) {
 	h := newHarness(t, harnessOptions{
-		Policy:    Policy{Mode: ModeIdle, Location: time.UTC},
+		Policy:    Policy{Mode: ModePassive},
 		Admission: &fakeAdmission{},
 		Executor:  &fakeExecutor{},
-		Observer:  &fakeObserver{state: HostState{}},
 	})
-	if h.scheduler.Policy().Mode != ModeIdle {
-		t.Fatalf("policy mode = %q, want idle", h.scheduler.Policy().Mode)
+	if h.scheduler.Policy().Mode != ModePassive {
+		t.Fatalf("policy mode = %q, want passive", h.scheduler.Policy().Mode)
+	}
+	if _, err := New(SchedulerConfig{Store: h.store, Admission: &fakeAdmission{}, Executor: &fakeExecutor{}}); err == nil {
+		t.Fatal("a scheduler without kinds was accepted")
 	}
 	if h.scheduler.LeaseOwner() != "test-runner" {
 		t.Fatalf("lease owner = %q", h.scheduler.LeaseOwner())
@@ -463,8 +483,7 @@ func TestSchedulerAccessors(t *testing.T) {
 
 func TestFairShareAcrossOwnersAtRunnerLevel(t *testing.T) {
 	h := newGrantHarness(t, Policy{
-		Mode:             ModeBalanced,
-		Location:         time.UTC,
+		Mode:             ModeOn,
 		MaxSharePerOwner: 0.5,
 	})
 	single := func(id, owner, batch string) Job {

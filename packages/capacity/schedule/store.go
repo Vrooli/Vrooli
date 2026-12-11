@@ -3,6 +3,7 @@ package schedule
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -21,10 +22,10 @@ import (
 )
 
 // SchemaVersion is stamped into the scheduler database via PRAGMA user_version.
-// The schema is declarative: a version bump needs a one-shot migration script,
-// not an in-code ladder. Unknown or newer versions are rejected loudly so a
-// downgrade cannot silently corrupt a queue.
-const SchemaVersion = 1
+// The schema is declarative: there is no in-code migration ladder. An older
+// database that never held a row is rebuilt in place; one with rows, and any
+// unknown or newer version, is refused loudly so a queue is never guessed at.
+const SchemaVersion = 2
 
 const (
 	scheduleTxRetryAttempts = 5
@@ -89,6 +90,23 @@ func DefaultPath(homeDir string) (string, error) {
 		return "", fmt.Errorf("resolve runtime-home state dir: %w", err)
 	}
 	return filepath.Join(stateDir, "capacity-schedule.db"), nil
+}
+
+// DefaultLogDir is where command jobs append their output:
+// <runtime home>/logs/deferred.
+func DefaultLogDir(homeDir string) (string, error) {
+	if strings.TrimSpace(homeDir) == "" {
+		dir, err := config.HomeDir()
+		if err != nil {
+			return "", fmt.Errorf("resolve home directory: %w", err)
+		}
+		homeDir = dir
+	}
+	logs, err := repocontract.RuntimeHomeEntryPath(homeDir, repocontract.HomeKeyLogs)
+	if err != nil {
+		return "", fmt.Errorf("resolve runtime-home logs dir: %w", err)
+	}
+	return filepath.Join(logs, "deferred"), nil
 }
 
 // ResolveConfiguredPath validates isolation before resolving a default path.
@@ -160,17 +178,26 @@ func (s *Store) now() time.Time {
 	return s.clock().UTC()
 }
 
+// scheduleTables are every table the schema owns, so an empty older database
+// can be recognised and rebuilt.
+var scheduleTables = []string{"schedule_jobs", "schedule_runs", "schedule_models"}
+
 const schemaSQL = `
 CREATE TABLE IF NOT EXISTS schedule_jobs (
   job_id            TEXT PRIMARY KEY,
   kind              TEXT NOT NULL,
   owner             TEXT NOT NULL,
-  priority          TEXT NOT NULL,
-  resource_class    TEXT NOT NULL,
+  series            TEXT NOT NULL,
+  tier              TEXT NOT NULL,
+  ram_bytes         INTEGER NOT NULL,
+  cpu_milli         INTEGER NOT NULL,
+  vram_bytes        INTEGER NOT NULL,
+  gpu_uuid          TEXT NOT NULL,
+  no_reclaim        INTEGER NOT NULL,
+  self_admits       INTEGER NOT NULL,
+  command           TEXT NOT NULL,
   model_affinity    TEXT NOT NULL,
   est_seconds       REAL NOT NULL,
-  est_ram_bytes     INTEGER NOT NULL,
-  est_vram_bytes    INTEGER NOT NULL,
   est_items         INTEGER NOT NULL,
   est_tokens        INTEGER NOT NULL,
   value             REAL NOT NULL,
@@ -183,7 +210,9 @@ CREATE TABLE IF NOT EXISTS schedule_jobs (
   checkpoint        TEXT NOT NULL,
   state             TEXT NOT NULL,
   attempts          INTEGER NOT NULL,
+  leases            INTEGER NOT NULL,
   deferrals         INTEGER NOT NULL,
+  hold              TEXT NOT NULL,
   last_reason       TEXT NOT NULL,
   lease_owner       TEXT NOT NULL,
   lease_expires_at  TEXT,
@@ -203,7 +232,8 @@ CREATE TABLE IF NOT EXISTS schedule_runs (
   job_id             TEXT NOT NULL,
   kind               TEXT NOT NULL,
   owner              TEXT NOT NULL,
-  priority           TEXT NOT NULL,
+  series             TEXT NOT NULL,
+  tier               TEXT NOT NULL,
   model_affinity     TEXT NOT NULL,
   started_at         TEXT NOT NULL,
   finished_at        TEXT,
@@ -216,6 +246,7 @@ CREATE TABLE IF NOT EXISTS schedule_runs (
 );
 CREATE INDEX IF NOT EXISTS idx_schedule_runs_window ON schedule_runs (started_at);
 CREATE INDEX IF NOT EXISTS idx_schedule_runs_job ON schedule_runs (job_id, outcome);
+CREATE INDEX IF NOT EXISTS idx_schedule_runs_measure ON schedule_runs (kind, owner, series, outcome, finished_at);
 
 CREATE TABLE IF NOT EXISTS schedule_models (
   model            TEXT PRIMARY KEY,
@@ -233,6 +264,22 @@ func (s *Store) ensureSchema(ctx context.Context) error {
 		switch {
 		case version == SchemaVersion:
 			return nil
+		case version > 0 && version < SchemaVersion:
+			// No in-code migration: an older database is rebuilt only when it
+			// never held work, and refused otherwise.
+			rows, err := countScheduleRowsTx(ctx, tx)
+			if err != nil {
+				return err
+			}
+			if rows > 0 {
+				return fmt.Errorf("scheduler database %s is schema version %d with %d stored row(s) (want %d); refusing to rebuild a queue that holds work", s.dbPath, version, rows, SchemaVersion)
+			}
+			for _, table := range scheduleTables {
+				if _, err := tx.ExecContext(ctx, "DROP TABLE IF EXISTS "+table); err != nil {
+					return fmt.Errorf("drop empty scheduler table %s: %w", table, err)
+				}
+			}
+			fallthrough
 		case version == 0:
 			if _, err := tx.ExecContext(ctx, schemaSQL); err != nil {
 				return fmt.Errorf("create scheduler schema: %w", err)
@@ -247,8 +294,30 @@ func (s *Store) ensureSchema(ctx context.Context) error {
 	})
 }
 
-// Submit stores a new job. A duplicate ID returns ErrJobExists so a producer can
-// treat retries as idempotent.
+// countScheduleRowsTx counts the rows in every scheduler table that exists.
+func countScheduleRowsTx(ctx context.Context, tx *sql.Tx) (int64, error) {
+	var total int64
+	for _, table := range scheduleTables {
+		var exists int
+		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?`, table).Scan(&exists); err != nil {
+			return 0, fmt.Errorf("inspect scheduler table %s: %w", table, err)
+		}
+		if exists == 0 {
+			continue
+		}
+		var rows int64
+		if err := tx.QueryRowContext(ctx, "SELECT COUNT(*) FROM "+table).Scan(&rows); err != nil {
+			return 0, fmt.Errorf("count scheduler table %s: %w", table, err)
+		}
+		total += rows
+	}
+	return total, nil
+}
+
+// Submit stores a new job. The ID is the idempotency key: while a job with the
+// same ID is waiting or running, Submit returns ErrJobExists naming it and its
+// state. A finished job's ID may be submitted again; the new job replaces it
+// and the old job's runs stay on record.
 func (s *Store) Submit(ctx context.Context, job Job) (Job, error) {
 	jobs, err := s.SubmitBatch(ctx, []Job{job})
 	if err != nil {
@@ -274,17 +343,26 @@ func (s *Store) SubmitBatch(ctx context.Context, jobs []Job) ([]Job, error) {
 	}
 	err := s.withRetryableTx(ctx, func(tx *sql.Tx) error {
 		for _, job := range prepared {
+			if err := clearFinishedJobTx(ctx, tx, job.ID); err != nil {
+				return err
+			}
+			command, err := encodeCommand(job.Command)
+			if err != nil {
+				return err
+			}
 			if _, err := tx.ExecContext(ctx, `INSERT INTO schedule_jobs (
-				job_id, kind, owner, priority, resource_class, model_affinity,
-				est_seconds, est_ram_bytes, est_vram_bytes, est_items, est_tokens,
+				job_id, kind, owner, series, tier, ram_bytes, cpu_milli, vram_bytes, gpu_uuid,
+				no_reclaim, self_admits, command, model_affinity,
+				est_seconds, est_items, est_tokens,
 				value, not_before_at, deadline_at, batch_key, max_batch, max_attempts,
-				payload_ref, checkpoint, state, attempts, deferrals, last_reason,
+				payload_ref, checkpoint, state, attempts, leases, deferrals, hold, last_reason,
 				lease_owner, lease_expires_at, created_at, updated_at, started_at, finished_at
-			) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-				job.ID, job.Kind, job.Owner, string(job.Priority), string(job.ResourceClass), job.ModelAffinity,
-				job.Estimate.Seconds, job.Estimate.RAMBytes, job.Estimate.VRAMBytes, job.Estimate.Items, job.Estimate.Tokens,
+			) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+				job.ID, job.Kind, job.Owner, job.Series, string(job.Tier), job.Demand.RAMBytes, job.Demand.CPUMilli, job.Demand.VRAMBytes, job.Demand.GPUUUID,
+				boolToInt(job.NoReclaim), boolToInt(job.SelfAdmits), command, job.ModelAffinity,
+				job.Estimate.Seconds, job.Estimate.Items, job.Estimate.Tokens,
 				job.Value, formatTime(job.NotBefore), nullableTime(job.Deadline), job.BatchKey, job.MaxBatch, job.MaxAttempts,
-				job.PayloadRef, job.Checkpoint, string(job.State), job.Attempts, job.Deferrals, job.LastReason,
+				job.PayloadRef, job.Checkpoint, string(job.State), job.Attempts, 0, job.Deferrals, job.Hold, job.LastReason,
 				"", nil, formatTime(job.CreatedAt), formatTime(job.UpdatedAt), nil, nil,
 			); err != nil {
 				if isUniqueViolation(err) {
@@ -301,16 +379,44 @@ func (s *Store) SubmitBatch(ctx context.Context, jobs []Job) ([]Job, error) {
 	return prepared, nil
 }
 
-// Ready returns waiting jobs whose NotBefore has arrived, oldest first.
-func (s *Store) Ready(ctx context.Context, limit int) ([]Job, error) {
+// clearFinishedJobTx makes room for a resubmitted ID: a finished job is
+// removed, a waiting or running one refuses the submission.
+func clearFinishedJobTx(ctx context.Context, tx *sql.Tx, id string) error {
+	var state string
+	err := tx.QueryRowContext(ctx, `SELECT state FROM schedule_jobs WHERE job_id = ?`, id).Scan(&state)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("read job %s: %w", id, err)
+	}
+	if !State(state).Terminal() {
+		return fmt.Errorf("%w: %s is %s", ErrJobExists, id, state)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM schedule_jobs WHERE job_id = ?`, id); err != nil {
+		return fmt.Errorf("replace finished job %s: %w", id, err)
+	}
+	return nil
+}
+
+// Ready returns waiting jobs of the given kinds whose NotBefore has arrived,
+// oldest first. No kinds means every kind.
+func (s *Store) Ready(ctx context.Context, kinds []string, limit int) ([]Job, error) {
 	if limit <= 0 {
 		limit = 500
 	}
 	now := s.now()
-	rows, err := s.db.QueryContext(ctx, jobSelectSQL+`
-WHERE state IN (?, ?) AND not_before_at <= ?
-ORDER BY not_before_at ASC, created_at ASC
-LIMIT ?`, string(StateQueued), string(StateDeferred), formatTime(now), limit)
+	query := jobSelectSQL + " WHERE state IN (?, ?) AND not_before_at <= ?"
+	args := []any{string(StateQueued), string(StateDeferred), formatTime(now)}
+	if len(kinds) > 0 {
+		query += " AND kind IN (" + placeholders(len(kinds)) + ")"
+		for _, kind := range kinds {
+			args = append(args, kind)
+		}
+	}
+	query += " ORDER BY not_before_at ASC, created_at ASC LIMIT ?"
+	args = append(args, limit)
+	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("query ready jobs: %w", err)
 	}
@@ -333,6 +439,9 @@ type ListFilter struct {
 	Owners []string
 	Models []string
 	Limit  int
+	// NewestFinishedFirst orders by finish time, newest first, instead of
+	// oldest due first.
+	NewestFinishedFirst bool
 }
 
 // List returns stored jobs matching the filter.
@@ -363,7 +472,11 @@ func (s *Store) List(ctx context.Context, filter ListFilter) ([]Job, error) {
 			args = append(args, model)
 		}
 	}
-	query += " ORDER BY not_before_at ASC, created_at ASC"
+	if filter.NewestFinishedFirst {
+		query += " ORDER BY finished_at DESC, updated_at DESC"
+	} else {
+		query += " ORDER BY not_before_at ASC, created_at ASC"
+	}
 	if filter.Limit > 0 {
 		query += " LIMIT ?"
 		args = append(args, filter.Limit)
@@ -405,6 +518,10 @@ type LeaseOptions struct {
 	TTL time.Duration
 	// ModelDwell is the window in which a model counts as already loaded.
 	ModelDwell time.Duration
+	// Seconds is the run time the scheduler used for each job, by id, when it
+	// differs from the submitted estimate. It is recorded on the run so the
+	// estimate shown beside the actual is the one that was acted on.
+	Seconds map[string]float64
 }
 
 // LeasedJob is a job this process now owns plus its run identity.
@@ -415,29 +532,30 @@ type LeasedJob struct {
 	ExpiresAt time.Time
 }
 
-// LeaseClaim is the fencing token returned with a running job. Attempts are
-// monotonic per job, so the owner/attempt pair cannot authorize a later retry.
+// LeaseClaim is the fencing token returned with a running job. Lease counts
+// every lease the job has ever taken, so the owner/lease pair cannot authorize
+// a later taking.
 type LeaseClaim struct {
-	JobID   string
-	Owner   string
-	Attempt int
+	JobID string
+	Owner string
+	Lease int
 }
 
-const activeLeaseWhere = "job_id = ? AND state = ? AND lease_owner = ? AND attempts = ? AND lease_expires_at > ?"
+const activeLeaseWhere = "job_id = ? AND state = ? AND lease_owner = ? AND leases = ? AND lease_expires_at > ?"
 
 func activeLeaseArgs(claim LeaseClaim, now time.Time) []any {
-	return []any{claim.JobID, string(StateRunning), claim.Owner, claim.Attempt, formatTime(now)}
+	return []any{claim.JobID, string(StateRunning), claim.Owner, claim.Lease, formatTime(now)}
 }
 
-// LeaseClaim returns the identity that may update this job's current attempt.
+// LeaseClaim returns the identity that may update this job's current lease.
 func (j Job) LeaseClaim() LeaseClaim {
-	return LeaseClaim{JobID: j.ID, Owner: j.LeaseOwner, Attempt: j.Attempts}
+	return LeaseClaim{JobID: j.ID, Owner: j.LeaseOwner, Lease: j.leases}
 }
 
 func ownsActiveLease(job Job, claim LeaseClaim, now time.Time) bool {
-	return claim.JobID != "" && claim.Owner != "" && claim.Attempt > 0 &&
+	return claim.JobID != "" && claim.Owner != "" && claim.Lease > 0 &&
 		job.ID == claim.JobID && job.State == StateRunning && job.LeaseOwner == claim.Owner &&
-		job.Attempts == claim.Attempt && job.LeaseExpiresAt != nil && job.LeaseExpiresAt.After(now)
+		job.leases == claim.Lease && job.LeaseExpiresAt != nil && job.LeaseExpiresAt.After(now)
 }
 
 // Lease atomically marks jobs running, records a run for each, and decides which
@@ -481,12 +599,16 @@ func (s *Store) Lease(ctx context.Context, opts LeaseOptions) ([]LeasedJob, erro
 				return err
 			}
 			runID := NewID("run")
+			estimated := job.Estimate.Seconds
+			if seconds, ok := opts.Seconds[jobID]; ok {
+				estimated = seconds
+			}
 			if _, err := tx.ExecContext(ctx, `INSERT INTO schedule_runs (
-				run_id, job_id, kind, owner, priority, model_affinity, started_at,
+				run_id, job_id, kind, owner, series, tier, model_affinity, started_at,
 				estimated_seconds, actual_seconds, items, tokens, model_load, outcome
-			) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-				runID, job.ID, job.Kind, job.Owner, string(job.Priority), job.ModelAffinity, formatTime(now),
-				job.Estimate.Seconds, 0.0, 0, 0, boolToInt(modelLoad), runOutcomeRunning,
+			) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+				runID, job.ID, job.Kind, job.Owner, job.Series, string(job.Tier), job.ModelAffinity, formatTime(now),
+				estimated, 0.0, 0, 0, boolToInt(modelLoad), runOutcomeRunning,
 			); err != nil {
 				return fmt.Errorf("record run for job %s: %w", jobID, err)
 			}
@@ -495,8 +617,8 @@ func (s *Store) Lease(ctx context.Context, opts LeaseOptions) ([]LeasedJob, erro
 				startedAt = *job.StartedAt
 			}
 			if _, err := tx.ExecContext(ctx, `UPDATE schedule_jobs SET
-				state = ?, attempts = attempts + 1, lease_owner = ?, lease_expires_at = ?,
-				started_at = ?, updated_at = ?
+				state = ?, attempts = attempts + 1, leases = leases + 1, lease_owner = ?, lease_expires_at = ?,
+				hold = '', started_at = ?, updated_at = ?
 				WHERE job_id = ?`,
 				string(StateRunning), opts.Owner, formatTime(expiresAt), formatTime(startedAt), formatTime(now), jobID,
 			); err != nil {
@@ -519,7 +641,7 @@ func (s *Store) Lease(ctx context.Context, opts LeaseOptions) ([]LeasedJob, erro
 // HeartbeatLease extends a running lease. It fails with ErrLeaseLost when the
 // lease expired or was taken over.
 func (s *Store) HeartbeatLease(ctx context.Context, claim LeaseClaim, ttl time.Duration) (time.Time, error) {
-	if claim.JobID == "" || claim.Owner == "" || claim.Attempt <= 0 {
+	if claim.JobID == "" || claim.Owner == "" || claim.Lease <= 0 {
 		return time.Time{}, fmt.Errorf("%w: lease claim is required", ErrLeaseLost)
 	}
 	if ttl <= 0 {
@@ -579,7 +701,7 @@ func (s *Store) Checkpoint(ctx context.Context, jobID, checkpoint string) error 
 // CheckpointLeased persists progress from the active attempt. An expired or
 // stale worker cannot overwrite a checkpoint from its successor.
 func (s *Store) CheckpointLeased(ctx context.Context, claim LeaseClaim, checkpoint string) error {
-	if claim.JobID == "" || claim.Owner == "" || claim.Attempt <= 0 {
+	if claim.JobID == "" || claim.Owner == "" || claim.Lease <= 0 {
 		return fmt.Errorf("%w: lease claim is required", ErrLeaseLost)
 	}
 	now := s.now()
@@ -690,6 +812,9 @@ type DeferOptions struct {
 	// returns to the queue; use Completion{Outcome: StateFailed} for terminal
 	// failure.
 	Failed bool
+	// GiveBack returns the running attempt: the work refused to run for want
+	// of capacity, which is not a failure and must not use up the job.
+	GiveBack bool
 	// ActualSeconds, Items and Tokens record what a failed attempt consumed.
 	// Zero actual seconds falls back to the elapsed lease time.
 	ActualSeconds float64
@@ -739,11 +864,15 @@ func (s *Store) Defer(ctx context.Context, opts DeferOptions) (Job, error) {
 				return err
 			}
 		}
+		giveBack := 0
+		if opts.GiveBack && current.State == StateRunning && current.Attempts > 0 {
+			giveBack = 1
+		}
 		result, err := tx.ExecContext(ctx, `UPDATE schedule_jobs SET
-			state = ?, not_before_at = ?, deferrals = deferrals + 1, last_reason = ?,
+			state = ?, not_before_at = ?, deferrals = deferrals + 1, attempts = attempts - ?, last_reason = ?,
 			updated_at = ?, lease_owner = '', lease_expires_at = NULL
 			WHERE job_id = ? AND state = ?`,
-			string(StateDeferred), formatTime(notBefore), opts.Reason, formatTime(now), opts.JobID, string(current.State),
+			string(StateDeferred), formatTime(notBefore), giveBack, opts.Reason, formatTime(now), opts.JobID, string(current.State),
 		)
 		if err != nil {
 			return fmt.Errorf("defer job %s: %w", opts.JobID, err)
@@ -760,6 +889,62 @@ func (s *Store) Defer(ctx context.Context, opts DeferOptions) (Job, error) {
 		return Job{}, err
 	}
 	return job, nil
+}
+
+// Hold records why waiting jobs did not start: the start rule's hold kind
+// and its worded reason. A hold is not a failure: it uses no attempt and
+// leaves NotBefore alone, so the jobs are asked again on the next tick.
+func (s *Store) Hold(ctx context.Context, jobIDs []string, hold, reason string) error {
+	if len(jobIDs) == 0 {
+		return nil
+	}
+	now := s.now()
+	return s.withRetryableTx(ctx, func(tx *sql.Tx) error {
+		args := []any{hold, reason, formatTime(now)}
+		for _, id := range jobIDs {
+			args = append(args, id)
+		}
+		args = append(args, string(StateQueued), string(StateDeferred))
+		if _, err := tx.ExecContext(ctx, `UPDATE schedule_jobs SET hold = ?, last_reason = ?, updated_at = ?
+			WHERE job_id IN (`+placeholders(len(jobIDs))+`) AND state IN (?, ?)`, args...); err != nil {
+			return fmt.Errorf("record hold: %w", err)
+		}
+		return nil
+	})
+}
+
+// MeasuredRuns is how many recent completed runs MeasuredSeconds reads.
+const MeasuredRuns = 5
+
+// MeasuredSeconds is the run time measured for a series of work: the longest
+// of the last MeasuredRuns completed runs of that kind, owner and series. ok is
+// false when series is empty or has no completed run, and the submitted
+// estimate stands. Only a series the submitter names is measured: one owner's
+// commands need not have anything in common (a 3-minute LoRA and a 20-minute
+// QLoRA are both Model Forge's), so neither owner nor program is a series.
+//
+// The longest is used, not the mean or the median, because the run time is
+// the window the start rule reads the forecast over: a run that outlasts that
+// window can run into a busy hour, while one that ends early only waited for
+// a slightly longer quiet stretch than it needed. With a handful of samples a
+// high percentile is the maximum anyway, and the short window lets the
+// measure follow work that has changed.
+func (s *Store) MeasuredSeconds(ctx context.Context, kind, owner, series string) (seconds float64, ok bool, err error) {
+	if strings.TrimSpace(series) == "" {
+		return 0, false, nil
+	}
+	var measured sql.NullFloat64
+	err = s.db.QueryRowContext(ctx, `SELECT MAX(actual_seconds) FROM (
+		SELECT actual_seconds FROM schedule_runs
+		WHERE kind = ? AND owner = ? AND series = ? AND outcome = ? AND actual_seconds > 0
+		ORDER BY finished_at DESC LIMIT ?)`, kind, owner, series, runOutcomeCompleted, MeasuredRuns).Scan(&measured)
+	if err != nil {
+		return 0, false, fmt.Errorf("read measured run time: %w", err)
+	}
+	if !measured.Valid {
+		return 0, false, nil
+	}
+	return measured.Float64, true, nil
 }
 
 // Cancel withdraws a job. Canceling a running job closes its open run and
@@ -781,7 +966,7 @@ func (s *Store) Cancel(ctx context.Context, jobID, reason string) (Job, error) {
 			}
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE schedule_jobs SET
-			state = ?, last_reason = ?, finished_at = ?, updated_at = ?,
+			state = ?, hold = '', last_reason = ?, finished_at = ?, updated_at = ?,
 			lease_owner = '', lease_expires_at = NULL
 			WHERE job_id = ?`,
 			string(StateCanceled), reason, formatTime(now), formatTime(now), jobID,
@@ -942,10 +1127,11 @@ func getJobTx(ctx context.Context, tx *sql.Tx, jobID string) (Job, error) {
 }
 
 const jobSelectSQL = `SELECT
-  job_id, kind, owner, priority, resource_class, model_affinity,
-  est_seconds, est_ram_bytes, est_vram_bytes, est_items, est_tokens,
+  job_id, kind, owner, series, tier, ram_bytes, cpu_milli, vram_bytes, gpu_uuid,
+  no_reclaim, self_admits, command, model_affinity,
+  est_seconds, est_items, est_tokens,
   value, not_before_at, deadline_at, batch_key, max_batch, max_attempts,
-  payload_ref, checkpoint, state, attempts, deferrals, last_reason,
+  payload_ref, checkpoint, state, attempts, leases, deferrals, hold, last_reason,
   lease_owner, lease_expires_at, created_at, updated_at, started_at, finished_at
 FROM schedule_jobs`
 
@@ -956,23 +1142,28 @@ type rowScanner interface {
 func scanJob(row rowScanner) (Job, error) {
 	var (
 		job                                               Job
-		priority, resourceClass, state                    string
+		tier, state, command                              string
+		noReclaim, selfAdmits                             int
 		notBefore, createdAt, updatedAt                   string
 		deadlineAt, leaseExpiresAt, startedAt, finishedAt sql.NullString
 	)
 	err := row.Scan(
-		&job.ID, &job.Kind, &job.Owner, &priority, &resourceClass, &job.ModelAffinity,
-		&job.Estimate.Seconds, &job.Estimate.RAMBytes, &job.Estimate.VRAMBytes, &job.Estimate.Items, &job.Estimate.Tokens,
+		&job.ID, &job.Kind, &job.Owner, &job.Series, &tier, &job.Demand.RAMBytes, &job.Demand.CPUMilli, &job.Demand.VRAMBytes, &job.Demand.GPUUUID,
+		&noReclaim, &selfAdmits, &command, &job.ModelAffinity,
+		&job.Estimate.Seconds, &job.Estimate.Items, &job.Estimate.Tokens,
 		&job.Value, &notBefore, &deadlineAt, &job.BatchKey, &job.MaxBatch, &job.MaxAttempts,
-		&job.PayloadRef, &job.Checkpoint, &state, &job.Attempts, &job.Deferrals, &job.LastReason,
+		&job.PayloadRef, &job.Checkpoint, &state, &job.Attempts, &job.leases, &job.Deferrals, &job.Hold, &job.LastReason,
 		&job.LeaseOwner, &leaseExpiresAt, &createdAt, &updatedAt, &startedAt, &finishedAt,
 	)
 	if err != nil {
 		return Job{}, err
 	}
-	job.Priority = Priority(priority)
-	job.ResourceClass = ResourceClass(resourceClass)
+	job.Tier = Tier(tier)
 	job.State = State(state)
+	job.NoReclaim, job.SelfAdmits = noReclaim != 0, selfAdmits != 0
+	if job.Command, err = decodeCommand(command); err != nil {
+		return Job{}, fmt.Errorf("job %s: %w", job.ID, err)
+	}
 	if job.NotBefore, err = parseTime(notBefore); err != nil {
 		return Job{}, err
 	}
@@ -1151,6 +1342,29 @@ func scanOptionalTime(raw sql.NullString) (*time.Time, error) {
 		return nil, err
 	}
 	return &parsed, nil
+}
+
+// encodeCommand stores a command as JSON; no command is the empty string.
+func encodeCommand(command *Command) (string, error) {
+	if command == nil {
+		return "", nil
+	}
+	raw, err := json.Marshal(command)
+	if err != nil {
+		return "", fmt.Errorf("encode job command: %w", err)
+	}
+	return string(raw), nil
+}
+
+func decodeCommand(raw string) (*Command, error) {
+	if raw == "" {
+		return nil, nil
+	}
+	var command Command
+	if err := json.Unmarshal([]byte(raw), &command); err != nil {
+		return nil, fmt.Errorf("decode job command: %w", err)
+	}
+	return &command, nil
 }
 
 func placeholders(n int) string {

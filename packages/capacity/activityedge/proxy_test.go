@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/vrooli/api-core/schedule"
+	"github.com/vrooli/vrooli/packages/capacity/companion/companiontest"
 )
 
 func TestActivityEdgeUsesPrivateUnixUpstream(t *testing.T) {
@@ -108,29 +109,22 @@ func TestIsTranscription(t *testing.T) {
 }
 
 func TestReportAcceptsDemandSignalsButCannotReportPlacementOrRelease(t *testing.T) {
-	var calls [][]string
-	h := &Handlers{
-		Stdout: io.Discard, Stderr: io.Discard,
-		Exec: func(_ context.Context, _ string, args ...string) ([]byte, error) {
-			calls = append(calls, append([]string(nil), args...))
-			if len(args) > 1 && args[0] == "capacity" && args[1] == "list" {
-				return []byte(`{"claims":[{"claim_id":"claim-1","owner_id":"whisper","owner_kind":"resource","resource_kind":"vram","gpu_index":0,"status":"granted","generation":2}]}`), nil
-			}
-			return []byte(`{}`), nil
-		},
-	}
+	led := newEdgeLedger(t, "whisper")
+	h := &Handlers{Stdout: io.Discard, Stderr: io.Discard, Ledger: led}
+	before := led.host.Stored(led.claim)
+
 	h.report("whisper", "unloaded")
-	if len(calls) != 0 {
-		t.Fatalf("placement/release state reached capacity CLI: %v", calls)
+	if calls := led.recorded(); len(calls) != 0 {
+		t.Fatalf("placement/release state reached the ledger: %v", calls)
 	}
+
 	h.report("whisper", "active")
-	if len(calls) != 2 || calls[1][0] != "capacity" || calls[1][1] != "activity" {
-		t.Fatalf("active demand signal calls = %v, want claim lookup then activity", calls)
+	if calls := led.recorded(); len(calls) != 1 || calls[0] != "activity:active" {
+		t.Fatalf("active demand signal calls = %v, want one activity report", calls)
 	}
-	for _, arg := range calls[1] {
-		if arg == "unloaded" || arg == "release" || arg == "placement" {
-			t.Fatalf("activity report contains placement/release claim: %v", calls[1])
-		}
+	after := led.host.Stored(led.claim)
+	if after.ActivityState != "active" || after.Status != before.Status || after.AmountBytes != before.AmountBytes {
+		t.Fatalf("claim = %+v, want only the activity state moved from %+v", after, before)
 	}
 }
 
@@ -141,27 +135,13 @@ func TestProxyForwardsTransparentlyAndBrackets(t *testing.T) {
 	}))
 	defer upstream.Close()
 
-	var mu sync.Mutex
-	var states []string
+	led := newEdgeLedger(t, "whisper")
+	mu, states := &led.mu, &led.states
 	h := &Handlers{
 		Stdout: io.Discard, Stderr: io.Discard,
 		GetEnv:   func(string) string { return "" },
 		Debounce: 30 * time.Millisecond,
-		Exec: func(_ context.Context, _ string, args ...string) ([]byte, error) {
-			if len(args) >= 2 && args[1] == "list" {
-				return []byte(`{"claims":[{"claim_id":"clm-w","owner_id":"whisper","owner_kind":"resource","resource_kind":"vram","gpu_index":0,"status":"granted","generation":1}]}`), nil
-			}
-			if len(args) >= 2 && args[1] == "activity" {
-				mu.Lock()
-				for i, a := range args {
-					if a == "--state" && i+1 < len(args) {
-						states = append(states, args[i+1])
-					}
-				}
-				mu.Unlock()
-			}
-			return []byte(`{}`), nil
-		},
+		Ledger:   led,
 	}
 	srv, err := h.server("127.0.0.1:0", strings.TrimPrefix(upstream.URL, "http://"), 30*time.Millisecond)
 	if err != nil {
@@ -180,7 +160,7 @@ func TestProxyForwardsTransparentlyAndBrackets(t *testing.T) {
 	if string(body) != "ok:/" || resp.Header.Get("X-Upstream") != "yes" {
 		t.Fatalf("GET / not transparent: body=%q header=%q", body, resp.Header.Get("X-Upstream"))
 	}
-	if got := snapshot(&mu, &states); len(got) != 0 {
+	if got := snapshot(mu, states); len(got) != 0 {
 		t.Fatalf("GET / must not report activity; got %v", got)
 	}
 
@@ -195,11 +175,11 @@ func TestProxyForwardsTransparentlyAndBrackets(t *testing.T) {
 		t.Fatalf("POST /asr not forwarded: body=%q", body)
 	}
 
-	if !waitForState(&mu, &states, "active", time.Second) {
-		t.Fatalf("active never reported; states=%v", snapshot(&mu, &states))
+	if !waitForState(mu, states, "active", time.Second) {
+		t.Fatalf("active never reported; states=%v", snapshot(mu, states))
 	}
-	if !waitForState(&mu, &states, "idle", time.Second) {
-		t.Fatalf("idle never reported after debounce; states=%v", snapshot(&mu, &states))
+	if !waitForState(mu, states, "idle", time.Second) {
+		t.Fatalf("idle never reported after debounce; states=%v", snapshot(mu, states))
 	}
 }
 
@@ -303,7 +283,7 @@ func TestOllamaDrainWaitsForActiveInferenceAndRejectsDeleteWithoutForwarding(t *
 		t.Fatal(err)
 	}
 	h.Debounce = 0
-	h.Exec = func(context.Context, string, ...string) ([]byte, error) { return nil, nil }
+	h.Ledger = companiontest.NewHost(t).Ledger
 	server, _, err := h.serverWithTrackerMode("127.0.0.1:0", upstream.URL, 0, false)
 	if err != nil {
 		t.Fatal(err)
@@ -441,23 +421,9 @@ func TestEveryAcceleratorResourceTransitionsActiveThenIdle(t *testing.T) {
 			h.Stdout = io.Discard
 			h.Stderr = io.Discard
 			h.Debounce = 5 * time.Millisecond
-			var mu sync.Mutex
-			var states []string
-			h.Exec = func(_ context.Context, _ string, args ...string) ([]byte, error) {
-				if len(args) >= 2 && args[1] == "list" {
-					return []byte(`{"claims":[{"claim_id":"clm-edge","owner_id":"` + tc.resource + `","owner_kind":"resource","resource_kind":"vram","gpu_index":0,"status":"granted","generation":1}]}`), nil
-				}
-				if len(args) >= 2 && args[1] == "activity" {
-					for i, arg := range args {
-						if arg == "--state" && i+1 < len(args) {
-							mu.Lock()
-							states = append(states, args[i+1])
-							mu.Unlock()
-						}
-					}
-				}
-				return []byte(`{}`), nil
-			}
+			led := newEdgeLedger(t, tc.resource)
+			h.Ledger = led
+			mu, states := &led.mu, &led.states
 
 			srv, err := h.server("127.0.0.1:0", strings.TrimPrefix(upstream.URL, "http://"), h.Debounce)
 			if err != nil {
@@ -494,8 +460,8 @@ func TestEveryAcceleratorResourceTransitionsActiveThenIdle(t *testing.T) {
 				t.Fatal(err)
 			}
 			_ = resp.Body.Close()
-			if !waitForState(&mu, &states, "active", time.Second) || !waitForState(&mu, &states, "idle", time.Second) {
-				t.Fatalf("states = %v, want active then idle", snapshot(&mu, &states))
+			if !waitForState(mu, states, "active", time.Second) || !waitForState(mu, states, "idle", time.Second) {
+				t.Fatalf("states = %v, want active then idle", snapshot(mu, states))
 			}
 		})
 	}
@@ -529,7 +495,7 @@ func TestPIIDetectorDetectJSONReachesUpstreamUnaltered(t *testing.T) {
 	h.Stdout = io.Discard
 	h.Stderr = io.Discard
 	h.Debounce = 5 * time.Millisecond
-	h.Exec = func(context.Context, string, ...string) ([]byte, error) { return []byte(`{}`), nil }
+	h.Ledger = companiontest.NewHost(t).Ledger
 
 	srv, err := h.server("127.0.0.1:0", strings.TrimPrefix(upstream.URL, "http://"), h.Debounce)
 	if err != nil {
@@ -589,7 +555,7 @@ func TestNativeAdapterMapsHistoricalASRContract(t *testing.T) {
 	h := &Handlers{
 		Stdout: io.Discard, Stderr: io.Discard, Native: true,
 		GetEnv: func(string) string { return "" },
-		Exec:   func(context.Context, string, ...string) ([]byte, error) { return []byte(`{}`), nil },
+		Ledger: companiontest.NewHost(t).Ledger,
 	}
 	srv, err := h.server("127.0.0.1:0", strings.TrimPrefix(upstream.URL, "http://"), 10*time.Millisecond)
 	if err != nil {
@@ -646,7 +612,7 @@ func TestNativeAdapterMapsDetectLanguageResponse(t *testing.T) {
 	h := &Handlers{
 		Stdout: io.Discard, Stderr: io.Discard, Native: true,
 		GetEnv: func(string) string { return "" },
-		Exec:   func(context.Context, string, ...string) ([]byte, error) { return []byte(`{}`), nil },
+		Ledger: companiontest.NewHost(t).Ledger,
 	}
 	srv, err := h.server("127.0.0.1:0", strings.TrimPrefix(upstream.URL, "http://"), 10*time.Millisecond)
 	if err != nil {
@@ -764,30 +730,8 @@ func TestOllamaPublicListenerProbesAndRefusedPullsNeverBecomeDemand(t *testing.T
 		t.Fatal(err)
 	}
 	h.Stdout, h.Stderr = io.Discard, io.Discard
-	var statesMu sync.Mutex
-	var states []string
-	h.Exec = func(_ context.Context, name string, args ...string) ([]byte, error) {
-		if name != "vrooli" || len(args) < 2 || args[0] != "capacity" {
-			return nil, fmt.Errorf("unexpected activity-edge owner command: %s %v", name, args)
-		}
-		switch args[1] {
-		case "list":
-			return []byte(`{"claims":[{"claim_id":"ollama-fixture","owner_id":"ollama","owner_kind":"resource","resource_kind":"vram","gpu_index":0,"generation":1,"status":"granted"}]}`), nil
-		case "activity":
-			state := ""
-			for i := 0; i+1 < len(args); i++ {
-				if args[i] == "--state" {
-					state = args[i+1]
-				}
-			}
-			statesMu.Lock()
-			states = append(states, state)
-			statesMu.Unlock()
-			return []byte(`{}`), nil
-		default:
-			return nil, fmt.Errorf("unexpected capacity operation %q", args[1])
-		}
-	}
+	led := newEdgeLedger(t, "ollama")
+	h.Ledger = led
 
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/tags" {
@@ -846,12 +790,9 @@ func TestOllamaPublicListenerProbesAndRefusedPullsNeverBecomeDemand(t *testing.T
 	if requests, active := tr.snapshot(); requests != 0 || active {
 		t.Fatalf("listener/liveness/pull activity became work: requests=%d active=%t", requests, active)
 	}
-	statesMu.Lock()
-	if len(states) != 0 {
-		statesMu.Unlock()
+	if states := led.activityStates(); len(states) != 0 {
 		t.Fatalf("listener/liveness/pull reported capacity activity: %v", states)
 	}
-	statesMu.Unlock()
 
 	response, err := http.Post("http://"+listener.Addr().String()+"/api/generate", "application/json", strings.NewReader(`{"model":"fixture","prompt":"fixture"}`))
 	if err != nil {
@@ -863,17 +804,13 @@ func TestOllamaPublicListenerProbesAndRefusedPullsNeverBecomeDemand(t *testing.T
 	}
 	deadline := time.Now().Add(time.Second)
 	for time.Now().Before(deadline) {
-		statesMu.Lock()
-		got := append([]string(nil), states...)
-		statesMu.Unlock()
+		got := led.activityStates()
 		if reflect.DeepEqual(got, []string{"active", "idle"}) {
 			break
 		}
 		time.Sleep(time.Millisecond)
 	}
-	statesMu.Lock()
-	got := append([]string(nil), states...)
-	statesMu.Unlock()
+	got := led.activityStates()
 	if !reflect.DeepEqual(got, []string{"active", "idle"}) {
 		t.Fatalf("accepted request capacity accounting = %v, want active then idle", got)
 	}
@@ -1063,9 +1000,7 @@ func TestProxyFailOpenOnCapacityError(t *testing.T) {
 		Stdout: io.Discard, Stderr: io.Discard,
 		GetEnv:   func(string) string { return "" },
 		Debounce: 10 * time.Millisecond,
-		Exec: func(_ context.Context, _ string, _ ...string) ([]byte, error) {
-			return nil, context.DeadlineExceeded // broker down / vrooli missing
-		},
+		Ledger:   companiontest.UnreadableLedger(t), // ledger down
 	}
 	srv, _ := h.server("127.0.0.1:0", strings.TrimPrefix(upstream.URL, "http://"), 10*time.Millisecond)
 	front := httptest.NewServer(srv.Handler)
@@ -1090,7 +1025,7 @@ func TestRunLogsSignalExit(t *testing.T) {
 		Stdout:    io.Discard,
 		Stderr:    &stderr,
 		GetEnv:    func(string) string { return "" },
-		Exec:      func(context.Context, string, ...string) ([]byte, error) { return []byte(`{}`), nil },
+		Ledger:    companiontest.NewHost(t).Ledger,
 		SignalCh:  sigCh,
 		ParentPID: os.Getpid(),
 	}
@@ -1109,7 +1044,7 @@ func TestRunLogsServeError(t *testing.T) {
 		Stdout: io.Discard,
 		Stderr: &stderr,
 		GetEnv: func(string) string { return "" },
-		Exec:   func(context.Context, string, ...string) ([]byte, error) { return []byte(`{}`), nil },
+		Ledger: companiontest.NewHost(t).Ledger,
 		Listen: func(string, string) (net.Listener, error) {
 			return failingListener{err: errors.New("accept boom")}, nil
 		},
@@ -1141,7 +1076,7 @@ func TestRunInvokesStartupReconcileBeforeServingAndContinuesOnError(t *testing.T
 		Stdout:    io.Discard,
 		Stderr:    &stderr,
 		GetEnv:    func(string) string { return "" },
-		Exec:      func(context.Context, string, ...string) ([]byte, error) { return []byte(`{}`), nil },
+		Ledger:    companiontest.NewHost(t).Ledger,
 		SignalCh:  sigCh,
 		ParentPID: os.Getpid(),
 		Listen: func(network, address string) (net.Listener, error) {
@@ -1275,37 +1210,30 @@ func (a testAddr) Network() string { return "tcp" }
 func (a testAddr) String() string  { return string(a) }
 
 func TestIdleEdgeRenewsOwnClaimWithoutActivityOrResize(t *testing.T) {
-	var mu sync.Mutex
-	var calls []string
-	renewed := make(chan struct{}, 8)
-	h := &Handlers{Resource: "stable-audio-3", Stdout: io.Discard, Stderr: io.Discard, HeartbeatInterval: time.Millisecond, Exec: func(_ context.Context, _ string, args ...string) ([]byte, error) {
-		mu.Lock()
-		calls = append(calls, strings.Join(args, " "))
-		mu.Unlock()
-		if len(args) > 1 && args[1] == "list" {
-			return []byte(`{"claims":[{"claim_id":"other","owner_id":"ollama","owner_kind":"resource","resource_kind":"vram","gpu_index":0,"status":"granted","generation":9},{"claim_id":"owned","owner_kind":"resource","owner_id":"stable-audio-3","resource_kind":"vram","gpu_index":0,"generation":3,"status":"granted"}]}`), nil
-		}
-		if len(args) > 1 && args[1] == "heartbeat" {
-			select {
-			case renewed <- struct{}{}:
-			default:
-			}
-		}
-		return []byte(`{}`), nil
-	}}
+	led := newEdgeLedger(t, "stable-audio-3")
+	other := led.host.Seed(companiontest.VRAM("ollama", "resource", 0, companiontest.GiB(1), companiontest.GiB(1)))
+	own := led.host.Stored(led.claim)
+	h := &Handlers{Resource: "stable-audio-3", Stdout: io.Discard, Stderr: io.Discard, HeartbeatInterval: ledgerHeartbeat, Ledger: led}
 	stop, _ := h.startHeartbeat(&tracker{}, time.Now())
 	defer stop()
-	select {
-	case <-renewed:
-	case <-time.After(time.Second):
-		t.Fatal("idle resident never renewed its admitted claim")
-	}
-	mu.Lock()
-	defer mu.Unlock()
-	for _, call := range calls {
-		if strings.Contains(call, "activity") || strings.Contains(call, "resize") || strings.Contains(call, "release") || strings.Contains(call, "claim-id other") {
-			t.Fatalf("liveness changed activity/footprint/another owner: %s", call)
+
+	led.waitRenewal(t, "idle resident never renewed its admitted claim")
+	stop()
+
+	for _, call := range led.recorded() {
+		if call != "heartbeat:"+led.claim {
+			t.Fatalf("liveness did something other than renew its own claim: %s", call)
 		}
+	}
+	after := led.host.Stored(led.claim)
+	if after.ActivityState != own.ActivityState || after.AmountBytes != own.AmountBytes || after.Status != own.Status {
+		t.Fatalf("liveness changed activity/footprint: %+v -> %+v", own, after)
+	}
+	if !after.LastHeartbeatAt.After(*own.LastHeartbeatAt) && !after.LastHeartbeatAt.Equal(led.host.Now()) {
+		t.Fatalf("own claim was not renewed: %v", after.LastHeartbeatAt)
+	}
+	if got := led.host.Stored(other.ClaimID); got.Generation != other.Generation || got.Status != other.Status {
+		t.Fatalf("another owner's claim was touched: %+v", got)
 	}
 }
 
@@ -1313,31 +1241,11 @@ func TestOldEdgeStopsRenewalOnParentGoneOrShutdownWithoutRelease(t *testing.T) {
 	for _, dead := range []bool{false, true} {
 		t.Run(fmt.Sprint(dead), func(t *testing.T) {
 			var gone atomic.Bool
-			renewed := make(chan struct{}, 8)
-			var callsMu sync.Mutex
-			var calls []string
-			h := &Handlers{Resource: "stable-audio-3", ParentPID: 42, ParentAlive: func(int) bool { return !gone.Load() }, Stdout: io.Discard, Stderr: io.Discard, HeartbeatInterval: time.Millisecond, Exec: func(_ context.Context, _ string, args ...string) ([]byte, error) {
-				callsMu.Lock()
-				calls = append(calls, strings.Join(args, " "))
-				callsMu.Unlock()
-				if len(args) > 1 && args[1] == "list" {
-					return []byte(`{"claims":[{"claim_id":"reused-on-restart","owner_id":"stable-audio-3","owner_kind":"resource","resource_kind":"vram","gpu_index":0,"status":"granted","generation":4}]}`), nil
-				}
-				if len(args) > 1 && args[1] == "heartbeat" {
-					select {
-					case renewed <- struct{}{}:
-					default:
-					}
-				}
-				return []byte(`{}`), nil
-			}}
+			led := newEdgeLedger(t, "stable-audio-3")
+			h := &Handlers{Resource: "stable-audio-3", ParentPID: 42, ParentAlive: func(int) bool { return !gone.Load() }, Stdout: io.Discard, Stderr: io.Discard, HeartbeatInterval: ledgerHeartbeat, Ledger: led}
 			stop, finished := h.startHeartbeat(&tracker{}, time.Now())
 			defer stop()
-			select {
-			case <-renewed:
-			case <-time.After(time.Second):
-				t.Fatal("missing immediate handoff renewal")
-			}
+			led.waitRenewal(t, "missing immediate handoff renewal")
 			if dead {
 				gone.Store(true)
 				select {
@@ -1348,19 +1256,18 @@ func TestOldEdgeStopsRenewalOnParentGoneOrShutdownWithoutRelease(t *testing.T) {
 			}
 			stop()
 			stop() // bounded joined, idempotent cleanup, no background ledger writes.
-			callsMu.Lock()
-			n := len(calls)
+			calls := led.recorded()
 			for _, call := range calls {
-				if strings.Contains(call, "release") {
+				if strings.HasPrefix(call, "release") {
 					t.Fatalf("old edge released replacement: %s", call)
 				}
 			}
-			callsMu.Unlock()
-			time.Sleep(3 * time.Millisecond)
-			callsMu.Lock()
-			defer callsMu.Unlock()
-			if len(calls) != n {
+			time.Sleep(3 * ledgerHeartbeat)
+			if len(led.recorded()) != len(calls) {
 				t.Fatal("renewal leaked after joined shutdown")
+			}
+			if live := led.host.Live("stable-audio-3"); len(live) != 1 || live[0].ClaimID != led.claim {
+				t.Fatalf("live claims = %+v, want the original claim left in place", live)
 			}
 		})
 	}
@@ -1412,7 +1319,7 @@ func TestWhisperEdgeKeepsModelSwitchAtTheLifecycleBoundary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.Exec = func(context.Context, string, ...string) ([]byte, error) { return []byte("{}"), nil }
+	h.Ledger = companiontest.NewHost(t).Ledger
 	srv, err := h.server("127.0.0.1:0", upstream.URL, time.Millisecond)
 	if err != nil {
 		t.Fatal(err)

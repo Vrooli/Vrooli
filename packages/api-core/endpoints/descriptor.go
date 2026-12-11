@@ -90,6 +90,21 @@ type RESTException struct {
 	ProtoPayloads *RESTProtoPayloads `json:"proto_payloads,omitempty"`
 }
 
+// BrowserRESTException constructs the canonical payload declaration for a
+// browser-facing compatibility route. Its JSON payload shapes remain external
+// to Connect/proto until the route is migrated to a generated procedure.
+func BrowserRESTException(note string) *RESTException {
+	return &RESTException{
+		Reason: RESTReasonBrowserSurface,
+		Note:   note,
+		ProtoPayloads: &RESTProtoPayloads{
+			Request:  RESTPayload{Transport: "json", Conformance: "external_shape"},
+			Response: RESTPayload{Transport: "json", Conformance: "external_shape"},
+			Error:    RESTPayload{Transport: "json", Conformance: "external_shape"},
+		},
+	}
+}
+
 // RESTProtoPayloads declares the proto intent for each role of a REST-exception
 // endpoint. All three roles are required by the endpoints.json schema; a role
 // with no body uses transport/conformance "none".

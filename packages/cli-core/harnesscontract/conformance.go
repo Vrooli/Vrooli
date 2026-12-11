@@ -56,10 +56,16 @@ const (
 // absent entry means the identity has not been bound, which the admission gate
 // treats as a defect for a tool-requiring local model.
 type Topology struct {
-	Config   map[string]any
-	Policy   *RunnerPolicy
-	Evidence *Evidence
-	Digests  map[string]string
+	Config       map[string]any
+	Policy       *RunnerPolicy
+	Evidence     *Evidence
+	Measurements *MeasurementEvidence
+	Digests      map[string]string
+	// LocalIDs names identities that are local by projection (for example the
+	// models inside an `ollama` provider block) even when no digest is bound.
+	// A missing digest is then reported as unbound rather than mistaken for a
+	// hosted model.
+	LocalIDs map[string]bool
 	Now      time.Time
 }
 
@@ -80,6 +86,7 @@ func (c *Contract) Conformance(topology Topology) ConformanceVerdict {
 	if now.IsZero() {
 		now = time.Now()
 	}
+	topology.LocalIDs = mergeLocalIDs(topology.LocalIDs, configLocalIDs(topology.Config))
 	verdict := ConformanceVerdict{Pass: true}
 
 	// 1. Hand-written agents are patches. An agent may be derived, but its
@@ -113,8 +120,23 @@ func (c *Contract) Conformance(topology Topology) ConformanceVerdict {
 	// 2. A local model in the active or picker configuration is selectable by
 	// the coding agent. If it has not passed the tool suite, the gate is open.
 	for _, key := range []string{"model", "small_model"} {
-		if local, ok := localModel(stringValue(topology.Config[key])); ok {
+		if local, ok := LocalModelIdentity(stringValue(topology.Config[key]), topology.localIDs()); ok {
 			verdict.admissionFinding(c, topology, now, key, "", local)
+		}
+	}
+	// 2b. A local model is only safe under an agent whose declared profile
+	// matches the tool surface the probe suite measured. OpenCode's built-in
+	// `build` agent exposes execute, experimental_image_generate and the rest;
+	// a model measured on six tools then invents calls for the others. If any
+	// local identity is selectable, the default agent must resolve to a declared
+	// compact profile.
+	if local := sortedLocalIDs(topology.LocalIDs); len(local) > 0 {
+		defaultAgent := strings.TrimSpace(stringValue(topology.Config["default_agent"]))
+		entry := object(agents[defaultAgent])
+		if defaultAgent == "" || !c.matchesProfile(entry) {
+			verdict.add(SeverityError, "local_model_exposed_to_unsafe_agent", "", local[0], fmt.Sprintf(
+				"local model(s) %s are selectable but default_agent %q is not a declared compact agent profile; selecting a local model would run it with an unmeasured tool surface",
+				strings.Join(local, ", "), defaultAgent))
 		}
 	}
 	providerModels := object(object(object(topology.Config["provider"])["ollama"])["models"])
@@ -155,7 +177,7 @@ func (c *Contract) Conformance(topology Topology) ConformanceVerdict {
 				continue
 			}
 			for _, candidate := range roleModels(role) {
-				if local, ok := localModel(candidate); ok {
+				if local, ok := LocalModelIdentity(candidate, topology.localIDs()); ok {
 					if seen[local] {
 						continue
 					}
@@ -164,6 +186,17 @@ func (c *Contract) Conformance(topology Topology) ConformanceVerdict {
 				}
 			}
 		}
+	}
+
+	// Measured harness health is advisory in conformance: conformance is the
+	// topology gate, while `harness audit`/`measure` make a calibration error a
+	// hard failure. A compaction regression must be visible here without
+	// disguising a topology pass as a topology failure.
+	for _, finding := range c.MeasurementStatusFindings(topology.Measurements, now) {
+		if finding.Severity == SeverityError {
+			finding.Severity = SeverityWarning
+		}
+		verdict.Findings = append(verdict.Findings, finding)
 	}
 
 	verdict.Errors = 0
@@ -180,13 +213,75 @@ func (c *Contract) Conformance(topology Topology) ConformanceVerdict {
 	return verdict
 }
 
+// localIDs merges the bound digests with explicit local projection ids. A
+// local model with no digest is still local: admission must report the missing
+// binding rather than silently treating the model as hosted.
+func (t Topology) localIDs() map[string]bool {
+	out := make(map[string]bool, len(t.LocalIDs)+len(t.Digests))
+	for id := range t.LocalIDs {
+		out[id] = true
+	}
+	for id := range t.Digests {
+		out[id] = true
+	}
+	return out
+}
+
+// configLocalIDs collects every model the config exposes through a local
+// provider. A model name inside `provider.ollama.models` is local even when it
+// contains a slash (Ollama names often do).
+func configLocalIDs(config map[string]any) map[string]bool {
+	out := map[string]bool{}
+	providers := object(config["provider"])
+	for id, raw := range providers {
+		provider := object(raw)
+		if id != "ollama" && !localProvider(provider) {
+			continue
+		}
+		for name := range object(provider["models"]) {
+			if name = strings.TrimSpace(name); name != "" {
+				out[name] = true
+			}
+		}
+	}
+	for _, key := range []string{"model", "small_model"} {
+		if local, ok := IsLocalModel(stringValue(config[key])); ok {
+			out[local] = true
+		}
+	}
+	return out
+}
+
+func mergeLocalIDs(base, extra map[string]bool) map[string]bool {
+	if len(extra) == 0 {
+		return base
+	}
+	out := make(map[string]bool, len(base)+len(extra))
+	for id := range base {
+		out[id] = true
+	}
+	for id := range extra {
+		out[id] = true
+	}
+	return out
+}
+
+func sortedLocalIDs(ids map[string]bool) []string {
+	out := make([]string, 0, len(ids))
+	for id := range ids {
+		out = append(out, id)
+	}
+	sort.Strings(out)
+	return out
+}
+
 func (v *ConformanceVerdict) add(severity, code, role, model, message string) {
 	v.Findings = append(v.Findings, Finding{Code: code, Severity: severity, Role: role, Model: model, Message: message})
 }
 
 func (v *ConformanceVerdict) admissionFinding(c *Contract, topology Topology, now time.Time, artifact, role, model string) {
 	digest := ""
-	if local, ok := localModel(model); ok {
+	if local, ok := LocalModelIdentity(model, topology.localIDs()); ok {
 		digest = strings.TrimSpace(topology.Digests[local])
 		if c.Admission.RequireDigestMatch && digest == "" {
 			target := artifact
@@ -197,17 +292,39 @@ func (v *ConformanceVerdict) admissionFinding(c *Contract, topology Topology, no
 			return
 		}
 	}
-	decision := c.Admit(Requirement{
+	decision := c.AdmitMeasured(Requirement{
 		Role: role, Model: model, Capabilities: []string{c.Admission.ToolCapability}, Digest: digest,
-	}, topology.Evidence.EvidenceFor(model), now)
+	}, topology.Evidence.EvidenceFor(model), measurementFor(topology.Measurements, model), now)
 	if decision.Admitted {
+		if decision.Warning != "" {
+			target := artifact
+			if role != "" {
+				target = fmt.Sprintf("%s role %q", artifact, role)
+			}
+			v.add(SeverityWarning, "measured_regression", role, model, fmt.Sprintf("%s exposes local model %q, which is probe-admitted but %s", target, model, decision.Warning))
+		}
 		return
 	}
 	target := artifact
 	if role != "" {
 		target = fmt.Sprintf("%s role %q", artifact, role)
 	}
-	v.add(SeverityError, "unmeasured_agent_model", role, model, fmt.Sprintf("%s exposes local model %q to agent selection but it is not admitted: %s (run: resource-ollama models probe-tools --model %s --write-evidence %s)", target, model, decision.Reason, model, DefaultEvidencePath()))
+	remediation := fmt.Sprintf("run: resource-ollama models probe-tools --model %s --write-evidence %s", model, DefaultEvidencePath())
+	if containsFold(decision.Failed, "measurement") {
+		remediation = fmt.Sprintf("run: resource-opencode harness measure --since 30d --write, then inspect `harness evaluate --role %s --model %s`; admission.measurement_mode=enforce refuses a measured regression", role, model)
+	}
+	v.add(SeverityError, "unmeasured_agent_model", role, model, fmt.Sprintf("%s exposes local model %q to agent selection but it is not admitted: %s (%s)", target, model, decision.Reason, remediation))
+}
+
+// measurementFor resolves a model's durable measurement. It is a small helper
+// so every admission path joins probe evidence and production evidence the same
+// way, using the evidence record's own identity matching.
+func measurementFor(evidence *MeasurementEvidence, model string) *ModelMeasurement {
+	measurement, ok := evidence.ModelFor(model)
+	if !ok {
+		return nil
+	}
+	return measurement
 }
 
 // matchesProfile reports whether an agent entry is exactly a declared profile.
@@ -308,22 +425,6 @@ func roleModels(role RunnerRole) []string {
 		}
 	}
 	return dedupe(out)
-}
-
-// localModel accepts both bare local ids (gemma4:12b) and explicit provider
-// references (ollama/gemma4:12b). Hosted ids carry a provider namespace.
-func localModel(value string) (string, bool) {
-	value = strings.TrimSpace(value)
-	if value == "" {
-		return "", false
-	}
-	if strings.HasPrefix(value, "ollama/") {
-		return strings.TrimPrefix(value, "ollama/"), true
-	}
-	if strings.Contains(value, "/") {
-		return "", false
-	}
-	return value, true
 }
 
 func object(raw any) map[string]any {

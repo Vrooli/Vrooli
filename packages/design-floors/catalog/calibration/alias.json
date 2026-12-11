@@ -1,0 +1,19 @@
+{
+  "rule": "alias",
+  "broken": {
+    "input": {
+      "measurement": {
+        "sameDrawnHash": false
+      }
+    },
+    "expected": "fail"
+  },
+  "clean": {
+    "input": {
+      "measurement": {
+        "sameDrawnHash": true
+      }
+    },
+    "expected": "pass"
+  }
+}

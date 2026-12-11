@@ -19,8 +19,8 @@ import { createCaptureProvider } from "./voice/providerOrchestration";
 import { loadWakeWordTemplate } from "./voice/wakeWordTemplateLoader";
 import { PartialTranscriptRenderer } from "./voice/partialTranscriptRenderer";
 import { AudioCueSession } from "./voice/audioCueSession";
-import { WHISPER_FAILED_SENTINEL } from "./voice/types";
-import type { TranscriptionProvider, VoiceBackend, VoiceInputState, VoiceMode, VoiceSegment, CommandSuggestion, StartRecordingOpts } from "./voice/types";
+import { classifyProviderStartFailure, createVoiceProviderFailure } from "./voice/types";
+import type { TranscriptionProvider, VoiceBackend, VoiceInputState, VoiceMode, VoiceSegment, CommandSuggestion, StartRecordingOpts, VoiceProviderFailure } from "./voice/types";
 import type { WakeWordCaptureHandoff, WakeWordEngine, WakeWordTemplate } from "./voice/wakeword";
 import type { VoiceCoreServices } from "./voice/services";
 
@@ -57,23 +57,6 @@ function isStreamingProvider(provider: TranscriptionProvider | null): provider i
  *  tiny non-zero noise, which the old ===0 check missed. */
 const NO_AUDIO_LEVEL_THRESHOLD = 0.01;
 
-/** Convert capture-start failures into an actionable, privacy-safe UI error. */
-function describeProviderStartFailure(error: unknown): string {
-  if (typeof DOMException !== "undefined" && error instanceof DOMException) {
-    if (error.name === "NotAllowedError" || error.name === "PermissionDeniedError") {
-      return "Microphone permission was denied; allow microphone access and try again.";
-    }
-    if (error.name === "NotFoundError" || error.name === "DevicesNotFoundError") {
-      return "No microphone device is available; connect a microphone and try again.";
-    }
-    if (error.name === "NotReadableError" || error.name === "TrackStartError") {
-      return "The microphone could not be opened; it may be in use by another application.";
-    }
-  }
-  if (error instanceof Error && error.message.trim()) return error.message.trim();
-  return "Voice input could not start; check microphone access and try again.";
-}
-
 /**
  * Result returned by `capabilityCheck`. The core only cares whether Whisper
  * is healthy; adopters can probe their own capability surface to compute it.
@@ -97,10 +80,13 @@ function waitForColdStartup(
   let cancel: () => void;
   return new Promise<[WakeWordCaptureHandoff, VoiceCapabilityProbe]>((resolve, reject) => {
     cancel = () => reject(signal.reason);
-    timer = setTimeout(() => reject(new Error("Voice readiness could not be confirmed. Try again.")), 5000);
+    timer = setTimeout(() => reject(createVoiceProviderFailure("capability_check_failed")), 5000);
     signal.addEventListener("abort", cancel, { once: true });
     void probe.then(() => clearTimeout(timer), () => clearTimeout(timer));
-    Promise.all([capture, probe]).then(resolve, reject);
+    Promise.all([
+      capture.catch((error: unknown) => Promise.reject(classifyProviderStartFailure(error))),
+      probe.catch(() => Promise.reject(createVoiceProviderFailure("capability_check_failed"))),
+    ]).then(resolve, reject);
     if (signal.aborted) cancel();
   }).finally(() => {
     clearTimeout(timer);
@@ -132,6 +118,8 @@ export interface UseVoiceCoreOptions {
   // Callbacks:
   onTranscript: (text: string) => void;
   onCommandSuggest?: (suggestion: CommandSuggestion) => void;
+  /** Optional host reporter for stable provider failure records with curated copy. */
+  onProviderFailure?: (failure: VoiceProviderFailure) => void;
 }
 
 const DEFAULT_CAPABILITY_CHECK = async (): Promise<VoiceCapabilityProbe> => ({
@@ -208,6 +196,32 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
   const controller = captureControllerRef.current;
   const onTranscriptRef = useRef(onTranscript);
   onTranscriptRef.current = onTranscript;
+  const onProviderFailureRef = useRef(opts.onProviderFailure);
+  onProviderFailureRef.current = opts.onProviderFailure;
+  const reportProviderFailure = (failure: VoiceProviderFailure) => {
+    try {
+      if (onProviderFailureRef.current) {
+        onProviderFailureRef.current(failure);
+      } else {
+        console.warn(JSON.stringify({
+          event: "audio_provider_failure",
+          source: failure.source,
+          code: failure.code,
+          category: failure.category,
+          retry: failure.retry,
+        }));
+      }
+    } catch {
+      // Diagnostics must not interrupt provider teardown or UI recovery.
+      console.error(JSON.stringify({
+        event: "audio_provider_failure_reporting_failed",
+        source: failure.source,
+        code: failure.code,
+        category: failure.category,
+        retry: failure.retry,
+      }));
+    }
+  };
   const rejectionControllerRef = useRef<VoiceRejectionController | null>(null);
   if (!rejectionControllerRef.current) {
     rejectionControllerRef.current = new VoiceRejectionController({
@@ -701,7 +715,9 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
           void capture.then((handoff) => handoff.cancel(), () => {});
           if (controller.isCurrentStart(startToken)) {
             if (stopRequestedRef.current === undefined) {
-              setState((s) => ({ ...s, error: describeProviderStartFailure(error), voiceState: "idle" }));
+              const failure = classifyProviderStartFailure(error);
+              setState((s) => ({ ...s, error: failure.message, voiceState: "idle" }));
+              reportProviderFailure(failure);
             } else {
               setState((s) => ({ ...s, voiceState: "idle" }));
             }
@@ -712,6 +728,7 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
         isPersistent ||= persistentModeRef.current;
         const { whisperHealthy, streamingAvailable, capabilityReason, operatorCommand } = probe;
         if (!whisperHealthy) {
+          reportProviderFailure(createVoiceProviderFailure("transcription_unavailable"));
           setState((s) => ({ ...s, supported: false, backend: "none", voiceState: "idle",
             capabilityReason, operatorCommand, error: capabilityReason ?? "Durable audio path unavailable" }));
           return;
@@ -724,6 +741,7 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
       const persistentDecision = decidePersistentMode(isPersistent, backend, streamingReady);
       if (!persistentDecision.allowed) {
         const reason = persistentDecision.reason ?? PERSISTENT_STREAMING_UNAVAILABLE_MESSAGE;
+        reportProviderFailure(createVoiceProviderFailure("streaming_unavailable"));
         controller.shutdown("provider-error");
         setState((s) => ({ ...s, voiceState: "idle", error: reason, fallbackNotice: reason,
           streamingDegradationNotice: "Streaming is unavailable. No buffered or one-shot fallback was selected." }));
@@ -876,13 +894,7 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
         // released after the turn (no held mic, no ducking).
         controller.shutdown("manual-stop");
       };
-      provider.onError = (error) => {
-        // A provider error ENDS the turn (mic stops). Log the triggering reason
-        // so an abrupt mid-speech stop is attributable to the actual cause
-        // (backend error frame, mic-track loss, encoder failure) rather than
-        // looking like a spontaneous stop.
-        console.warn("[voice] S%d provider.onError → ending turn: %s",
-          sessionCountRef.current, error);
+      provider.onError = (failure) => {
         // Errors are not normal recording stops, so the "done" chime would
         // misreport the outcome — but silence misreports it worse. The mic has
         // stopped and the countdown ring is gone; a speaker who is not watching
@@ -902,19 +914,20 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
 
         // Whisper failed after retry. Refuse the weaker browser-only path;
         // release the mic and preserve an explicit terminal reason.
-        if (error === WHISPER_FAILED_SENTINEL) {
+        if (failure.code === "transcription_failed") {
           controller.shutdown("provider-error");
           setState((s) => ({
             ...s,
             voiceState: "idle",
             partialTranscript: "",
-            error: "Durable transcription path failed; audio was retained for recovery",
+            error: failure.message,
             audioLevel: 0,
             voiceActivity: IDLE_VOICE_ACTIVITY,
             backend: "none",
             supported: false,
-            fallbackNotice: "Voice input stopped because the durable audio path failed. Retry after audio-tools recovers.",
+          fallbackNotice: failure.message,
           }));
+          reportProviderFailure(failure);
           return;
         }
 
@@ -924,13 +937,14 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
         setState((s) => ({
           ...s,
           voiceState: "idle",
-          error,
+          error: failure.message,
           partialTranscript: "",
           audioLevel: 0,
           voiceActivity: IDLE_VOICE_ACTIVITY,
           fallbackNotice: null,
         }));
         streamNoticeController.clearDismissed();
+        reportProviderFailure(failure);
       };
       if (provider.onPartial !== undefined) {
         provider.onPartial = (text, segmentLocal) => {
@@ -967,11 +981,13 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
         // shared hook stuck in `preparing` (which otherwise looks like a
         // hung microphone and also prevents the diagnostic channel from
         // reaching a terminal state).
-        const message = describeProviderStartFailure(error);
+        const failure = classifyProviderStartFailure(error);
+        const message = failure.message;
         console.warn("[voice] S%d provider.start() failed after %dms: %s",
           sessionCountRef.current, Date.now() - providerStartTime, message);
-        provider.onError?.(message);
+        provider.onError?.(failure);
         if (!provider.onError) {
+          reportProviderFailure(failure);
           controller.shutdown("provider-error");
           setState((s) => ({
             ...s,
@@ -1038,7 +1054,7 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
           const cacheAge = cached ? Date.now() - cached.timestamp : Infinity;
           if (cached && cacheAge < VAD_FLOOR_CACHE_MAX_AGE_MS) {
             vadRef.current = createVadRefsFromCache(cached);
-            console.info(`[voice] Noise floor cache: loaded (age=${Math.round(cacheAge / 1000)}s, floor=${(cached.silenceThreshold / 1.5).toFixed(4)})`);
+            console.info(`[voice] Noise floor cache: loaded (age=${Math.round(cacheAge / 1000)}s, floor=${cached.noiseFloor.toFixed(4)})`);
           } else {
             vadRef.current = createVadRefs();
             vadRef.current.state = "calibrating";
@@ -1137,16 +1153,13 @@ export function useVoiceCore(opts: UseVoiceCoreOptions) {
     cueSessionRef.current?.stop();
     if (noAudioTimerRef.current) { clearTimeout(noAudioTimerRef.current); noAudioTimerRef.current = null; }
 
-    // Persist the noise floor BEFORE resetting VAD state. Previously this
-    // lived in onResult, but stopRecording always clears vadActiveRef before
-    // onResult fires, so the save guard was always false — the cache was
-    // never written. Moving it here ensures the thresholds are captured
-    // while the VAD state is still valid.
+    // Persist the measured noise floor before resetting VAD state. Derived
+    // thresholds are recalculated on load from the current policy.
     // DOC: docs/internal/VOICE-LATENCY.md#persistent-noise-floor-cache
-    if (vadActiveRef.current && vadRef.current.state !== "idle") {
+    if (vadActiveRef.current && vadRef.current.state !== "idle" && vadRef.current.state !== "calibrating") {
       const floor = extractCacheableFloor(vadRef.current);
       saveNoiseFloorCache(floor);
-      console.info(`[voice] S${sessionCountRef.current} Noise floor saved (speech=${floor.speechThreshold.toFixed(4)}, silence=${floor.silenceThreshold.toFixed(4)})`);
+      console.info(`[voice] S${sessionCountRef.current} Noise floor saved (${floor.noiseFloor.toFixed(4)})`);
     }
 
     vadActiveRef.current = false;

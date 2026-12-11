@@ -236,7 +236,9 @@ export function createObservedEvidence(
   const builds = report.builds.filter((build) => Boolean(build))
   const agents = (report.agents ?? []).filter((agent) => Boolean(agent))
   const captureAgent = report.captureAgent ?? 'uniform'
-  const sessions = (report.sessionRefs ?? []).filter((session) => report.automationIncluded || session.attribution !== 'automation')
+  const sessions = (report.sessionRefs ?? [])
+    .filter((session) => report.automationIncluded || session.attribution !== 'automation')
+    .map(({ id, build, startedAt, endedAt, attribution }) => ({ id, build, startedAt, endedAt, attribution }))
   const expectedBuild = options.expectedBuild?.trim() || undefined
 
   let state: ExperienceObservedBehavior['state'] = 'fresh'
@@ -308,7 +310,7 @@ export function createPacketObservedBlock(input: ExperienceFrictionReport): Expe
     topFriction,
     timeCostMs: topFlow ? topFlow.totalDurationMs : report.totals.activeMs,
     reportDigest: digest,
-    caveat: 'Observed locally from the operator\'s own use. Advisory only: not a capture, not a verdict, and not proof that the flow is correct.',
+    caveat: 'Observed locally from browser sessions. Non-automated means browser automation was not detected; it does not verify that a person was present. Advisory only: not a capture, not a verdict, and not proof that the flow is correct.',
   }
 }
 

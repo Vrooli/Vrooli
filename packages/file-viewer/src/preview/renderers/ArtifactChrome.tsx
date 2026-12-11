@@ -1,11 +1,12 @@
-import { useId, type ReactNode, type Ref } from "react";
+import { createContext, useContext, useId, type ReactNode, type Ref } from "react";
+import { createPortal } from "react-dom";
 import { Popover, PopoverParts, usePopover } from "@vrooli/react-component-library/Popover/1";
-import { ArrowRight, ChevronDown, Download, ExternalLink, Loader2, Settings2, X } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Download, ExternalLink, Loader2, Settings2, X } from "lucide-react";
 import { useFileViewerHost, useFileViewerText } from "../../i18n/context.js";
 import { strings } from "../../i18n/strings.js";
 import { cn } from "../../lib/classnames.js";
 import type { PreviewModel } from "../types.js";
-import { ViewerButton, ViewerIconButton } from "./ViewerControls.js";
+import { ViewerButton, ViewerIconButton, ViewerSearch } from "./ViewerControls.js";
 
 export const previewSelectClass = "h-11 min-w-0 rounded-lg border border-fv-default bg-fv-surface-input px-2 pe-7 text-xs text-fv-text-secondary outline-none focus-visible:ring-2 focus-visible:ring-fv-accent disabled:opacity-40 fv-select";
 export const previewTextButtonClass = "inline-flex min-h-9 items-center justify-center gap-2 rounded-md border border-fv-default px-3 text-xs font-medium text-fv-text-secondary outline-none transition hover:bg-fv-surface-input focus-visible:ring-2 focus-visible:ring-fv-accent disabled:opacity-40";
@@ -32,10 +33,16 @@ export function PreviewLoading({ label }: { label: string }) {
   return <div role="status" className="flex h-full min-h-32 items-center justify-center gap-2 p-5 text-sm text-fv-text-muted"><Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />{label}</div>;
 }
 
+export const FileDetailsTarget = createContext<HTMLElement | null | undefined>(undefined);
+
 export function ArtifactFooter({ model, metadata, children }: { model: PreviewModel; metadata: string; children?: ReactNode }) {
   const { t } = useFileViewerText();
-  // A host that shows size, format and download itself owns this bar entirely.
+  const target = useContext(FileDetailsTarget);
   if (useFileViewerHost().fileInfo === "host") return null;
+  if (target !== undefined) return target && createPortal(<>
+    <p className="border-t border-fv-default px-2 pt-2 pb-1 text-xs text-fv-text-muted">{metadata}</p>
+    {children}
+  </>, target);
   return <div className="shrink-0 border-t border-fv-default bg-fv-surface-raised px-3 py-1">
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2">
       <p className="min-w-0 flex-1 truncate text-[11px] text-fv-text-muted" title={metadata}>{metadata}</p>
@@ -125,4 +132,33 @@ export function InspectionJump({ label, value, invalid, placeholder, numeric, on
       <ViewerButton type="submit" variant="primary">{t(strings.inspectionPreview.go)}<ArrowRight aria-hidden="true" className="h-4 w-4 rtl:rotate-180" /></ViewerButton>
     </div>
   </form>;
+}
+
+export function ReaderSearch({ inputRef, label, query, onQuery, onNavigate, onClose, hasMatches, status, testId }: {
+  inputRef: Ref<HTMLInputElement>;
+  label: string;
+  query: string;
+  onQuery: (query: string) => void;
+  onNavigate: (direction: -1 | 1) => void;
+  onClose: () => void;
+  hasMatches: boolean;
+  status: string;
+  testId?: string;
+}) {
+  const { t } = useFileViewerText();
+  const copy = strings.artifactPreview;
+  return <div role="search" aria-label={label} className="absolute inset-x-2 top-2 z-20 rounded-lg border border-fv-default bg-fv-surface-raised px-2 py-1 shadow-lg">
+    <div className="flex min-w-0 items-center gap-1">
+      <ViewerSearch ref={inputRef} aria-label={label} placeholder={label} value={query} onValueChange={onQuery}
+        testId={testId} clearLabel={t(strings.viewer.directoryFilterClear)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") { event.preventDefault(); onNavigate(event.shiftKey ? -1 : 1); }
+          if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); onClose(); }
+        }} />
+      <PreviewButton label={t(copy.previousMatch)} disabled={!hasMatches} onClick={() => { onNavigate(-1); }}><ChevronLeft /></PreviewButton>
+      <PreviewButton label={t(copy.nextMatch)} disabled={!hasMatches} onClick={() => { onNavigate(1); }}><ChevronRight /></PreviewButton>
+      <PreviewButton label={t(copy.closeSearch)} onClick={onClose}><X /></PreviewButton>
+    </div>
+    <p role="status" className="px-1 pb-1 text-xs text-fv-text-muted">{status}</p>
+  </div>;
 }

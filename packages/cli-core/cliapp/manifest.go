@@ -133,11 +133,19 @@ type ManifestFlagBind struct {
 }
 
 type ManifestBinding struct {
-	Kind    string `json:"kind"`
-	Service string `json:"service,omitempty"`
-	Method  string `json:"method,omitempty"`
-	Handler string `json:"handler,omitempty"`
+	Kind      string `json:"kind"`
+	Service   string `json:"service,omitempty"`
+	Method    string `json:"method,omitempty"`
+	Handler   string `json:"handler,omitempty"`
+	Family    string `json:"family,omitempty"`
+	Operation string `json:"operation,omitempty"`
 }
+
+// ManifestHandlerFamily resolves one operation from a reusable handler family.
+// The manifest owns the command shape and governance; the family owns the
+// operation-specific implementation. Returning false leaves the command
+// registered as unavailable, matching ordinary manifest bindings.
+type ManifestHandlerFamily func(operation string) (handler func(RunContext) error, ok bool)
 
 type ManifestGovernance struct {
 	Effect               string   `json:"effect"`
@@ -227,6 +235,10 @@ func validateManifestGroups(manifestName string, groups []ManifestGroup, parentP
 				if strings.TrimSpace(c.Binding.Service) != "" || strings.TrimSpace(c.Binding.Method) != "" {
 					return fmt.Errorf("cli manifest %q: command %s/%s local binding must not declare service or method", manifestName, groupPath, c.Name)
 				}
+			case "handler-family":
+				if strings.TrimSpace(c.Binding.Family) == "" || strings.TrimSpace(c.Binding.Operation) == "" {
+					return fmt.Errorf("cli manifest %q: command %s/%s handler-family binding requires family+operation", manifestName, groupPath, c.Name)
+				}
 			default:
 				return fmt.Errorf("cli manifest %q: command %s/%s binding.kind %q is not supported", manifestName, groupPath, c.Name, c.Binding.Kind)
 			}
@@ -313,7 +325,18 @@ func LoadFromManifest(raw []byte, groupName string, bindings map[string]func(Run
 	for k, h := range bindings {
 		bound[k] = boundHandler{run: h}
 	}
-	return loadFromManifest(raw, groupName, bound)
+	return loadFromManifest(raw, groupName, bound, nil)
+}
+
+// LoadFromManifestWithHandlerFamilies is LoadFromManifest with reusable
+// generated-handler families. A manifest command names its family and
+// operation; its arguments and governance still come from the manifest.
+func LoadFromManifestWithHandlerFamilies(raw []byte, groupName string, bindings map[string]func(RunContext) error, families map[string]ManifestHandlerFamily) (SubcommandGroup, error) {
+	bound := make(map[string]boundHandler, len(bindings))
+	for k, h := range bindings {
+		bound[k] = boundHandler{run: h}
+	}
+	return loadFromManifest(raw, groupName, bound, families)
 }
 
 // LoadFromManifestPrimitives is the evidence-carrying variant of LoadFromManifest:
@@ -335,7 +358,7 @@ func LoadFromManifestPrimitives(raw []byte, groupName string, bindings map[strin
 		}
 		bound[k] = boundHandler{run: h.Run, evidence: h.primitive}
 	}
-	return loadFromManifest(raw, groupName, bound)
+	return loadFromManifest(raw, groupName, bound, nil)
 }
 
 // boundHandler is the internal binding shape shared by LoadFromManifest (no
@@ -345,7 +368,7 @@ type boundHandler struct {
 	evidence PrimitiveClass
 }
 
-func loadFromManifest(raw []byte, groupName string, bindings map[string]boundHandler) (SubcommandGroup, error) {
+func loadFromManifest(raw []byte, groupName string, bindings map[string]boundHandler, families map[string]ManifestHandlerFamily) (SubcommandGroup, error) {
 	m, err := ParseManifest(raw)
 	if err != nil {
 		return SubcommandGroup{}, err
@@ -358,7 +381,7 @@ func loadFromManifest(raw []byte, groupName string, bindings map[string]boundHan
 	if err := checkManifestCommandNames(group); err != nil {
 		return SubcommandGroup{}, fmt.Errorf("cli manifest %q: %w", m.Name, err)
 	}
-	used := make(map[string]struct{}, len(bindings))
+	used := make(map[string]struct{}, len(bindings)+len(families))
 	subs := make([]Command, 0, len(group.Commands))
 	needsAPI := false
 	for _, c := range group.Commands {
@@ -375,10 +398,21 @@ func loadFromManifest(raw []byte, groupName string, bindings map[string]boundHan
 				// older manifests that need one handler behind several commands.
 				key = c.Name
 			}
+		case "handler-family":
+			key = "family:" + c.Binding.Family
 		default:
 			return SubcommandGroup{}, fmt.Errorf("cli manifest %q: command %s/%s has unsupported binding kind %q", m.Name, group.Name, c.Name, c.Binding.Kind)
 		}
 		handler, ok := bindings[key]
+		if c.Binding.Kind == "handler-family" {
+			family, familyOK := families[c.Binding.Family]
+			if familyOK {
+				if run, operationOK := family(c.Binding.Operation); operationOK && run != nil {
+					handler = boundHandler{run: run}
+					ok = true
+				}
+			}
+		}
 		unavailable := ""
 		if !ok {
 			unavailable = key
@@ -424,6 +458,11 @@ func loadFromManifest(raw []byte, groupName string, bindings map[string]boundHan
 	for k := range bindings {
 		if _, ok := used[k]; !ok {
 			unused = append(unused, k)
+		}
+	}
+	for k := range families {
+		if _, ok := used["family:"+k]; !ok {
+			unused = append(unused, "family:"+k)
 		}
 	}
 	sort.Strings(unused)

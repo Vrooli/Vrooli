@@ -5,9 +5,16 @@
 // The observation differs per resource — ollama polls /api/ps, reranker reads
 // its model state, whisper brackets each request at the proxy — and everything
 // after the observation is identical: claim on the first non-zero footprint,
-// resize when it moves, release when it reaches zero, heartbeat otherwise. That
-// identical half lived in three hand-rolled copies with three different bugs
-// available to it; it lives here instead.
+// release when it reaches zero, heartbeat otherwise. That identical half lived
+// in three hand-rolled copies with three different bugs available to it; it
+// lives here instead.
+//
+// The companion reports presence and activity. It never sets a claim's amount
+// from what it observes: the ledger sizes every rung from the measured
+// footprint (internal/capacity sizing.go, kernel.Sized), and the maintenance
+// sweep records those measurements. An amount changes only when the owner
+// chooses a rung (degrade/upshift verbs, or an exact owner reservation) or at
+// re-admission.
 //
 // Two properties are load-bearing and are enforced by this package rather than
 // left to each caller:
@@ -15,10 +22,9 @@
 //   - Fail open. Ledger errors stop dependent mutations while the resource
 //     keeps running. Completed mutations are not rolled back; an outage must
 //     never stop inference or transcription.
-//   - One claim per resource lifetime. A changed footprint resizes the existing
-//     claim; it does not release and re-claim. Release-and-reclaim adds a
-//     ledger row per change and discards the observed-usage history the
-//     right-sizing advisory reads.
+//   - One claim per resource lifetime. A changed footprint does not release
+//     and re-claim; release-and-reclaim adds a ledger row per change and
+//     restarts the claim's dwell, so its use would not be measured.
 package companion
 
 import (
@@ -27,7 +33,6 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 
@@ -39,10 +44,12 @@ import (
 
 // Footprint is one observation of what a resource currently holds.
 type Footprint struct {
-	// Bytes is the resource's current footprint. Zero means it holds nothing,
-	// which is a release unless its claim is degraded to a zero-memory rung
-	// (alive at its CPU fallback), where the claim is the record of that mode
-	// and the broker could never upshift it back once released.
+	// Bytes is what the resource currently holds, or an owner reservation that
+	// includes it. It is presence, not an amount: a positive value keeps the
+	// claim, and it never resizes one. Zero means it holds nothing, which is a
+	// release unless its claim is degraded to a zero-memory rung (alive at its
+	// CPU fallback), where the claim is the record of that mode and the broker
+	// could never upshift it back once released.
 	Bytes int64
 	// AdmissionRequired marks a pre-operation reservation that is larger than
 	// the observed usage. A fresh claim is admitted through the broker, but an
@@ -81,10 +88,6 @@ type ObserverFunc func(ctx context.Context) (Footprint, error)
 // Observe calls f.
 func (f ObserverFunc) Observe(ctx context.Context) (Footprint, error) { return f(ctx) }
 
-// Exec runs a control-plane command. It is the seam that keeps this package
-// testable without a broker.
-type Exec func(ctx context.Context, name string, args ...string) ([]byte, error)
-
 // Activity states the broker understands.
 const (
 	ActivityActive = "active"
@@ -100,14 +103,11 @@ type Config struct {
 	ResourceKind string
 	// Observer supplies the resource-specific observation.
 	Observer Observer
-	// Exec runs the vrooli CLI. nil is a programming error, not a runtime one.
-	Exec Exec
+	// Ledger is the host capacity ledger. Run defaults it to the host's; nil
+	// reaching New is a programming error, not a runtime one.
+	Ledger Ledger
 	// Interval is the poll cadence. Zero means DefaultInterval.
 	Interval time.Duration
-	// ResizeThresholdBytes is how far the footprint must move before the claim
-	// is resized. Small jitter in a reported size must not churn the ledger.
-	// Zero means DefaultResizeThreshold.
-	ResizeThresholdBytes int64
 	// GPUIndex is the device the claim is against.
 	GPUIndex int
 	// Priority is the claim's tier name.
@@ -118,7 +118,7 @@ type Config struct {
 	FloorBytes     int64
 	// Profile is the declared degrade ladder, as JSON.
 	Profile string
-	// Protected makes the claim immune to preemption and degrade while active.
+	// Protected makes the claim immune to degrade while active.
 	Protected bool
 	// YieldWhenIdle opts the claim into the idle-yield rule.
 	YieldWhenIdle bool
@@ -127,7 +127,7 @@ type Config struct {
 	// IdleUnloadTTL is the idle dwell after which the broker unloads the claim
 	// to its floor through the declared apply verb. Zero means never.
 	IdleUnloadTTL time.Duration
-	// LedgerCacheTTL bounds repeated capacity-list probes when a resource
+	// LedgerCacheTTL bounds repeated ledger reads when a resource
 	// performs a short reconciliation burst. Mutations invalidate the cache.
 	// Zero uses the conservative two-second default.
 	LedgerCacheTTL time.Duration
@@ -143,10 +143,6 @@ type Config struct {
 // DefaultInterval is the poll cadence when none is declared.
 const DefaultInterval = 20 * time.Second
 
-// DefaultResizeThreshold is the footprint movement that justifies a resize.
-// Below it the loop heartbeats instead, so reported-size jitter does not churn.
-const DefaultResizeThreshold = 512 << 20
-
 const defaultLedgerCacheTTL = 2 * time.Second
 
 func (c Config) interval() time.Duration {
@@ -154,13 +150,6 @@ func (c Config) interval() time.Duration {
 		return c.Interval
 	}
 	return DefaultInterval
-}
-
-func (c Config) resizeThreshold() int64 {
-	if c.ResizeThresholdBytes > 0 {
-		return c.ResizeThresholdBytes
-	}
-	return DefaultResizeThreshold
 }
 
 // WithClaimSpec applies the resource's declared `acceleration.claim` block, the
@@ -243,8 +232,8 @@ func New(cfg Config) (*Runner, error) {
 	if cfg.Observer == nil {
 		return nil, fmt.Errorf("capacity companion: an observer is required")
 	}
-	if cfg.Exec == nil {
-		return nil, fmt.Errorf("capacity companion: an exec seam is required")
+	if cfg.Ledger == nil {
+		return nil, fmt.Errorf("capacity companion: a ledger is required")
 	}
 	return &Runner{cfg: cfg}, nil
 }
@@ -333,11 +322,9 @@ func (r *Runner) SyncOnce(ctx context.Context) {
 		r.invalidateActiveClaim()
 	}
 	activity := footprint.Activity
-	fresh := false
 	switch {
 	case active == nil:
 		active = r.claim(ctx, footprint)
-		fresh = true
 	case r.driftedFromDeclaration(*active):
 		// The ledger row predates the manifest's current idle policy and no
 		// verb edits a claim's idle policy in place. Replace it once, as
@@ -348,18 +335,11 @@ func (r *Runner) SyncOnce(ctx context.Context) {
 		}
 		r.release(ctx, active.ClaimID)
 		active = r.claim(ctx, footprint)
-		fresh = true
-	case abs64(active.AmountBytes-footprint.Bytes) > r.cfg.resizeThreshold():
-		active = r.resize(ctx, active.ClaimID, active.Generation, footprint.Bytes)
 	default:
+		// The amount stays what the ledger granted. Use above it is still
+		// counted as occupied, because the sweep attributes it to this claim,
+		// and the footprint it leaves sizes the rung at re-admission.
 		active = r.heartbeat(ctx, active.ClaimID, active.Generation)
-	}
-	if fresh && active != nil && abs64(active.AmountBytes-footprint.Bytes) > r.cfg.resizeThreshold() {
-		// The grant snaps to a ladder rung that fits the free memory the host
-		// reports, and that free memory already excludes what this resource
-		// holds. Record the real footprint now instead of leaving a lower rung
-		// for the broker's upshift pass to act on.
-		active = r.resize(ctx, active.ClaimID, active.Generation, footprint.Bytes)
 	}
 	if activity != "" && active != nil {
 		r.activity(ctx, active.ClaimID, active.Generation, activity)
@@ -385,26 +365,27 @@ func parseDuration(value string) time.Duration {
 	return d
 }
 
-// LedgerClaim is the slice of `vrooli capacity list --json` the loop reads.
+// LedgerClaim is the slice of a ledger claim the loop reads.
 type LedgerClaim struct {
-	ClaimID      string `json:"claim_id"`
-	OwnerID      string `json:"owner_id"`
-	OwnerKind    string `json:"owner_kind"`
-	ResourceKind string `json:"resource_kind"`
-	GPUIndex     *int   `json:"gpu_index"`
-	AmountBytes  int64  `json:"amount_bytes"`
-	Generation   int64  `json:"generation"`
-	Status       string `json:"status"`
+	ClaimID       string
+	OwnerID       string
+	OwnerKind     string
+	ResourceKind  string
+	GPUIndex      *int
+	AmountBytes   int64
+	ObservedBytes int64
+	Generation    int64
+	Status        string
 	// ActivityState and the idle policy are read so a claim whose idle policy
 	// predates the manifest can be recognised and replaced.
-	ActivityState string `json:"activity_state"`
-	YieldWhenIdle bool   `json:"yield_when_idle"`
-	IdleGrace     string `json:"idle_grace"`
-	IdleUnloadTTL string `json:"idle_unload_ttl"`
+	ActivityState string
+	YieldWhenIdle bool
+	IdleGrace     string
+	IdleUnloadTTL string
 }
 
 // activeClaim distinguishes confirmed absence from an unavailable ledger.
-// Only successful, well-formed, unambiguous results are cached.
+// Only successful, unambiguous reads are cached.
 func (r *Runner) activeClaim(ctx context.Context) (*LedgerClaim, error) {
 	ttl := r.cfg.LedgerCacheTTL
 	if ttl <= 0 {
@@ -418,12 +399,12 @@ func (r *Runner) activeClaim(ctx context.Context) (*LedgerClaim, error) {
 		copy := *r.active
 		return &copy, nil
 	}
-	out, err := r.cfg.Exec(ctx, "vrooli", "capacity", "list", "--owner", r.cfg.Resource, "--active", "--json")
+	claims, err := r.cfg.Ledger.ActiveClaims(ctx, r.cfg.Resource)
 	if err != nil {
 		r.invalidateActiveClaim()
 		return nil, err
 	}
-	claim, err := selectActiveClaim(out, r.cfg.Resource, resourceKind(r.cfg.ResourceKind), r.cfg.GPUIndex)
+	claim, err := selectActiveClaim(claims, r.cfg.Resource, resourceKind(r.cfg.ResourceKind), r.cfg.GPUIndex)
 	if err != nil {
 		r.invalidateActiveClaim()
 		return nil, err
@@ -441,12 +422,6 @@ func activeStatus(status string) bool {
 	return status == "granted" || status == "reserved" || status == "degraded"
 }
 
-func validClaim(c LedgerClaim) bool {
-	return c.ClaimID != "" && c.OwnerID != "" && (c.OwnerKind == "resource" || c.OwnerKind == "scenario" || c.OwnerKind == "op") &&
-		(c.ResourceKind == "vram" || c.ResourceKind == "ram" || c.ResourceKind == "cpu") && c.Generation > 0 &&
-		(activeStatus(c.Status) || c.Status == "released" || c.Status == "expired" || c.Status == "preempted") && (c.ResourceKind != "vram" || c.GPUIndex != nil)
-}
-
 func resourceKind(kind string) string {
 	if kind = strings.TrimSpace(kind); kind != "" {
 		return kind
@@ -455,34 +430,30 @@ func resourceKind(kind string) string {
 }
 
 func exactResourceClaim(c LedgerClaim, resource, kind string, gpu int) bool {
-	if !validClaim(c) || c.OwnerID != resource || c.OwnerKind != "resource" || c.ResourceKind != kind || !activeStatus(c.Status) {
+	if c.ClaimID == "" || c.OwnerID != resource || c.OwnerKind != "resource" || c.ResourceKind != kind || c.Generation <= 0 || !activeStatus(c.Status) {
 		return false
 	}
 	return kind != "vram" || (c.GPUIndex != nil && *c.GPUIndex == gpu)
 }
 
-func selectActiveClaim(out []byte, resource, kind string, gpu int) (*LedgerClaim, error) {
-	var payload struct {
-		Claims *[]LedgerClaim `json:"claims"`
-	}
-	if err := json.Unmarshal(out, &payload); err != nil {
-		return nil, fmt.Errorf("invalid capacity list: %w", err)
-	}
-	if payload.Claims == nil {
-		return nil, fmt.Errorf("capacity list lacks claims array")
-	}
+// selectActiveClaim picks the resource's one claim on the selected axis, and
+// the device on VRAM. Two of them are ambiguous and refuse every mutation.
+func selectActiveClaim(claims []LedgerClaim, resource, kind string, gpu int) (*LedgerClaim, error) {
 	var found *LedgerClaim
-	for _, claim := range *payload.Claims {
-		if !validClaim(claim) {
-			return nil, fmt.Errorf("capacity list contains incomplete claim identity")
+	for _, claim := range claims {
+		if claim.ClaimID == "" || claim.Generation <= 0 {
+			// A row that cannot be addressed exactly is evidence of a damaged
+			// ledger, not of absence: creating a claim beside it would double up.
+			return nil, fmt.Errorf("capacity ledger lists a claim without an exact identity for %s", resource)
 		}
-		if exactResourceClaim(claim, resource, kind, gpu) {
-			if found != nil {
-				return nil, fmt.Errorf("capacity list contains ambiguous resource/GPU claims")
-			}
-			copy := claim
-			found = &copy
+		if !exactResourceClaim(claim, resource, kind, gpu) {
+			continue
 		}
+		if found != nil {
+			return nil, fmt.Errorf("capacity ledger holds ambiguous resource/GPU claims for %s", resource)
+		}
+		copy := claim
+		found = &copy
 	}
 	return found, nil
 }
@@ -499,60 +470,29 @@ func (r *Runner) claim(ctx context.Context, footprint Footprint) *LedgerClaim {
 	if preferred <= 0 {
 		preferred = r.cfg.PreferredBytes
 	}
-	if preferred <= 0 {
-		preferred = footprint.Bytes
-	}
 	if !exactRung {
 		floor = r.cfg.FloorBytes
 	}
-	if floor < 0 {
-		floor = 0
+	request := ClaimRequest{
+		Owner: r.cfg.Resource, ResourceKind: resourceKind(r.cfg.ResourceKind), GPUIndex: r.cfg.GPUIndex,
+		Preferred: preferred, Floor: max(floor, 0), Priority: strings.TrimSpace(r.cfg.Priority),
+		Protected: r.cfg.Protected, YieldWhenIdle: r.cfg.YieldWhenIdle,
+		IdleGrace: r.cfg.IdleGrace, IdleUnloadTTL: r.cfg.IdleUnloadTTL,
 	}
-	// --no-reclaim: the companion records memory the resource already holds. It
-	// is an observation, not a request, so it must never displace another owner.
-	args := []string{
-		"capacity", "claim", "--no-reclaim",
-		"--owner-kind", "resource", "--owner-id", r.cfg.Resource,
-		"--resource-kind", resourceKind(r.cfg.ResourceKind),
-		"--preferred", strconv.FormatInt(preferred, 10),
-		"--floor", strconv.FormatInt(floor, 10),
+	if !exactRung {
+		request.Profile = strings.TrimSpace(r.cfg.Profile)
 	}
-	if resourceKind(r.cfg.ResourceKind) == "vram" {
-		args = append(args, "--gpu-index", strconv.Itoa(r.cfg.GPUIndex))
-	}
-	if priority := strings.TrimSpace(r.cfg.Priority); priority != "" {
-		args = append(args, "--priority", priority)
-	}
-	if r.cfg.Protected {
-		args = append(args, "--protected")
-	}
-	if r.cfg.YieldWhenIdle {
-		args = append(args, "--yield-when-idle")
-	}
-	if r.cfg.IdleGrace > 0 {
-		args = append(args, "--idle-grace", r.cfg.IdleGrace.String())
-	}
-	if r.cfg.IdleUnloadTTL > 0 {
-		args = append(args, "--idle-unload-ttl", r.cfg.IdleUnloadTTL.String())
-	}
-	if profile := strings.TrimSpace(r.cfg.Profile); profile != "" && !exactRung {
-		args = append(args, "--profile", profile)
-	}
-	args = append(args, "--json")
-	claim, _ := r.mutateClaim(ctx, "claim", "", 0, args...)
-	return claim
-}
-
-func (r *Runner) resize(ctx context.Context, claimID string, generation, amount int64) *LedgerClaim {
-	if strings.TrimSpace(claimID) == "" || amount <= 0 {
+	defer r.invalidateActiveClaim()
+	claim, err := r.cfg.Ledger.Claim(ctx, request)
+	if err != nil {
+		r.logf("claim failed; skipping subsequent ledger actions: %v", err)
 		return nil
 	}
-	return r.mutateCurrent(ctx, claimID, generation, func(generation int64) (*LedgerClaim, bool) {
-		return r.mutateClaim(ctx, "resize", claimID, generation, "capacity", "resize",
-			"--claim-id", claimID,
-			"--generation", strconv.FormatInt(generation, 10),
-			"--amount", strconv.FormatInt(amount, 10), "--json")
-	})
+	if !exactResourceClaim(claim, r.cfg.Resource, request.ResourceKind, r.cfg.GPUIndex) {
+		r.logf("claim response has no validated current claim; skipping activity")
+		return nil
+	}
+	return &claim
 }
 
 func (r *Runner) heartbeat(ctx context.Context, claimID string, generation int64) *LedgerClaim {
@@ -560,9 +500,17 @@ func (r *Runner) heartbeat(ctx context.Context, claimID string, generation int64
 		return nil
 	}
 	return r.mutateCurrent(ctx, claimID, generation, func(generation int64) (*LedgerClaim, bool) {
-		return r.mutateClaim(ctx, "heartbeat", claimID, generation, "capacity", "heartbeat",
-			"--claim-id", claimID,
-			"--generation", strconv.FormatInt(generation, 10), "--json")
+		defer r.invalidateActiveClaim()
+		claim, err := r.cfg.Ledger.Heartbeat(ctx, claimID, generation)
+		if err != nil {
+			r.logf("heartbeat failed; skipping subsequent ledger actions: %v", err)
+			return nil, isStaleGeneration(err)
+		}
+		if !exactResourceClaim(claim, r.cfg.Resource, resourceKind(r.cfg.ResourceKind), r.cfg.GPUIndex) || claim.ClaimID != claimID || claim.Generation != generation {
+			r.logf("heartbeat response has no validated current claim; skipping activity")
+			return nil, false
+		}
+		return &claim, false
 	})
 }
 
@@ -591,13 +539,13 @@ func (r *Runner) release(ctx context.Context, claimID string) bool {
 	if strings.TrimSpace(claimID) == "" {
 		return false
 	}
-	out, err := r.run(ctx, "release", "capacity", "release", "--claim-id", claimID, "--json")
+	released, err := r.cfg.Ledger.Release(ctx, claimID)
 	r.invalidateActiveClaim()
 	if err != nil {
+		r.logf("release failed; skipping subsequent ledger actions: %v", err)
 		return false
 	}
-	var released LedgerClaim
-	if err := json.Unmarshal(out, &released); err != nil || !validClaim(released) || released.ClaimID != claimID || released.Status != "released" {
+	if released.ClaimID != claimID || released.Status != "released" {
 		r.logf("release response did not verify claim %s as released", claimID)
 		return false
 	}
@@ -608,53 +556,10 @@ func (r *Runner) activity(ctx context.Context, claimID string, generation int64,
 	if strings.TrimSpace(claimID) == "" {
 		return
 	}
-	r.run(ctx, "activity", "capacity", "activity",
-		"--claim-id", claimID,
-		"--generation", strconv.FormatInt(generation, 10),
-		"--state", state, "--json")
+	if _, err := r.cfg.Ledger.Activity(ctx, claimID, generation, state); err != nil {
+		r.logf("activity failed; skipping subsequent ledger actions: %v", err)
+	}
 	r.invalidateActiveClaim()
-}
-
-// mutateClaim consumes the real JSON response so subsequent activity uses the
-// current identity/generation. Unknown mutation outcomes never authorize another.
-//
-// The second result reports a lost generation race, which the caller may retry
-// after re-reading; every other failure is final for this pass.
-func (r *Runner) mutateClaim(ctx context.Context, action, claimID string, generation int64, args ...string) (*LedgerClaim, bool) {
-	defer r.invalidateActiveClaim()
-	out, err := r.run(ctx, action, args...)
-	if err != nil {
-		return nil, isStaleGeneration(err)
-	}
-	var claim LedgerClaim
-	if action == "claim" {
-		var payload struct {
-			Claim LedgerClaim `json:"claim"`
-		}
-		err = json.Unmarshal(out, &payload)
-		claim = payload.Claim
-	} else {
-		err = json.Unmarshal(out, &claim)
-	}
-	if err != nil || !exactResourceClaim(claim, r.cfg.Resource, resourceKind(r.cfg.ResourceKind), r.cfg.GPUIndex) || (claimID != "" && claim.ClaimID != claimID) || (action == "resize" && claim.Generation <= generation) || (action == "heartbeat" && claim.Generation != generation) {
-		r.logf("%s response has no validated current claim; skipping activity", action)
-		return nil, false
-	}
-	return &claim, false
-}
-
-// isStaleGeneration recognises the claim verbs' lost-race refusal.
-func isStaleGeneration(err error) bool {
-	return err != nil && strings.Contains(err.Error(), "generation is stale")
-}
-
-// run fails open for resource work, while stopping dependent ledger actions.
-func (r *Runner) run(ctx context.Context, action string, args ...string) ([]byte, error) {
-	out, err := r.cfg.Exec(ctx, "vrooli", args...)
-	if err != nil {
-		r.logf("%s failed; skipping subsequent ledger actions: %v", action, err)
-	}
-	return out, err
 }
 
 func (r *Runner) logf(format string, args ...any) {
@@ -662,13 +567,6 @@ func (r *Runner) logf(format string, args ...any) {
 		return
 	}
 	fmt.Fprintf(r.cfg.Log, "capacity companion (%s): "+format+"\n", append([]any{r.cfg.Resource}, args...)...)
-}
-
-func abs64(v int64) int64 {
-	if v < 0 {
-		return -v
-	}
-	return v
 }
 
 // Reporter is the companion contract for a resource that is not a poller.
@@ -685,36 +583,33 @@ type Reporter struct {
 	Resource string
 	// ResourceKind selects the capacity axis; empty preserves VRAM behavior.
 	ResourceKind string
-	// Exec runs the vrooli CLI.
-	Exec Exec
+	// Ledger is the host capacity ledger.
+	Ledger Ledger
 }
 
 // ReportActivity sets the activity state on this resource's active claim.
 //
 // It is deliberately fire-and-forget: a broker outage must never affect a
 // transcription, so every failure is swallowed. Activity auto-resolves the
-// generation server-side under last-writer-wins, so no generation is passed.
+// generation under last-writer-wins, so no generation is passed.
 func (r Reporter) ReportActivity(ctx context.Context, state string) {
-	if r.Exec == nil || strings.TrimSpace(r.Resource) == "" {
-		return
-	}
 	claim, ok := r.ActiveClaim(ctx)
 	if !ok {
 		return
 	}
-	_, _ = r.Exec(ctx, "vrooli", "capacity", "activity", "--claim-id", claim.ClaimID, "--state", state, "--json")
+	_, _ = r.Ledger.Activity(ctx, claim.ClaimID, 0, state)
 }
 
 // ActiveClaim returns this resource's current active claim.
 func (r Reporter) ActiveClaim(ctx context.Context) (LedgerClaim, bool) {
-	if r.Exec == nil || strings.TrimSpace(r.Resource) == "" {
+	if r.Ledger == nil || strings.TrimSpace(r.Resource) == "" {
 		return LedgerClaim{}, false
 	}
-	out, err := r.Exec(ctx, "vrooli", "capacity", "list", "--owner", r.Resource, "--active", "--json")
+	claims, err := r.Ledger.ActiveClaims(ctx, r.Resource)
 	if err != nil {
 		return LedgerClaim{}, false
 	}
-	claim, err := selectActiveClaim(out, r.Resource, resourceKind(r.ResourceKind), r.GPUIndex)
+	claim, err := selectActiveClaim(claims, r.Resource, resourceKind(r.ResourceKind), r.GPUIndex)
 	if err != nil || claim == nil {
 		return LedgerClaim{}, false
 	}
@@ -728,21 +623,14 @@ func (r Reporter) Heartbeat(ctx context.Context) error {
 	if !ok {
 		return fmt.Errorf("no active admission claim for %s", r.Resource)
 	}
-	if claim.OwnerKind != "resource" || claim.Generation <= 0 {
-		return fmt.Errorf("invalid resource admission identity for %s", r.Resource)
-	}
-	beat := func(generation int64) error {
-		_, err := r.Exec(ctx, "vrooli", "capacity", "heartbeat", "--claim-id", claim.ClaimID, "--generation", strconv.FormatInt(generation, 10), "--json")
-		return err
-	}
-	err := beat(claim.Generation)
+	_, err := r.Ledger.Heartbeat(ctx, claim.ClaimID, claim.Generation)
 	if !isStaleGeneration(err) {
 		return err
 	}
 	// Activity reports bump the generation between the read and the write; read
 	// once more and retry the same claim rather than failing the request path.
 	if current, ok := r.ActiveClaim(ctx); ok && current.ClaimID == claim.ClaimID && current.Generation != claim.Generation {
-		return beat(current.Generation)
+		_, err = r.Ledger.Heartbeat(ctx, current.ClaimID, current.Generation)
 	}
 	return err
 }

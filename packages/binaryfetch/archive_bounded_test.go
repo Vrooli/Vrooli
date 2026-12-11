@@ -136,6 +136,77 @@ func TestBoundedWalkAcceptsInternalSymlink(t *testing.T) {
 	}
 }
 
+func TestSourceSnapshotExtractionRejectsDuplicatePaths(t *testing.T) {
+	archive := writeTarGz(t, []tarEntry{
+		{hdr: tar.Header{Name: "source/file.txt"}, body: "first"},
+		{hdr: tar.Header{Name: "source/./file.txt"}, body: "second"},
+	})
+	_, err := ExtractSourceSnapshotBounded(archive, "tar.gz", filepath.Join(t.TempDir(), "stage"), ExtractOptions{})
+	if violationOf(t, err) != ViolationUnsupportedEntry {
+		t.Fatalf("duplicate source path violation = %v, want unsupported_entry", err)
+	}
+}
+
+func TestSourceSnapshotExtractionCreatesSymlinksAfterRegularFiles(t *testing.T) {
+	archive := writeTarGz(t, []tarEntry{
+		{hdr: tar.Header{Name: "source/link", Typeflag: tar.TypeSymlink, Linkname: "target.txt"}},
+		{hdr: tar.Header{Name: "source/target.txt"}, body: "verified source"},
+	})
+	dest := filepath.Join(t.TempDir(), "stage")
+	if _, err := ExtractSourceSnapshotBounded(archive, "tar.gz", dest, ExtractOptions{}); err != nil {
+		t.Fatalf("extract source snapshot: %v", err)
+	}
+	got, err := os.ReadFile(filepath.Join(dest, "source", "link"))
+	if err != nil || string(got) != "verified source" {
+		t.Fatalf("deferred symlink read = %q, %v", got, err)
+	}
+}
+
+func TestSourceSnapshotExtractionRefusesHardlinks(t *testing.T) {
+	archive := writeTarGz(t, []tarEntry{
+		{hdr: tar.Header{Name: "source/file.txt"}, body: "source"},
+		{hdr: tar.Header{Name: "source/alias.txt", Typeflag: tar.TypeLink, Linkname: "source/file.txt"}},
+	})
+	_, err := ExtractSourceSnapshotBounded(archive, "tar.gz", filepath.Join(t.TempDir(), "stage"), ExtractOptions{})
+	if violationOf(t, err) != ViolationUnsupportedEntry {
+		t.Fatalf("hardlink violation = %v, want unsupported_entry", err)
+	}
+}
+
+func TestSourceSnapshotExtractionEnforcesCallerLimits(t *testing.T) {
+	archive := writeTarGz(t, []tarEntry{{hdr: tar.Header{Name: "source/a"}, body: "a"}, {hdr: tar.Header{Name: "source/b"}, body: "b"}})
+	_, err := ExtractSourceSnapshotBounded(archive, "tar.gz", filepath.Join(t.TempDir(), "stage"), ExtractOptions{MaxEntries: 1})
+	if violationOf(t, err) != ViolationEntryLimit {
+		t.Fatalf("entry limit violation = %v, want entry_limit", err)
+	}
+
+	archive = writeTarGz(t, []tarEntry{{hdr: tar.Header{Name: "source/a"}, body: "larger than limit"}})
+	_, err = ExtractSourceSnapshotBounded(archive, "tar.gz", filepath.Join(t.TempDir(), "stage"), ExtractOptions{MaxEntryBytes: 4})
+	if violationOf(t, err) != ViolationTooLarge {
+		t.Fatalf("file size violation = %v, want too_large", err)
+	}
+}
+
+func TestSourceSnapshotExtractionRefusesEscapingPathsAndLinks(t *testing.T) {
+	for name, entries := range map[string][]tarEntry{
+		"traversal": {{hdr: tar.Header{Name: "../escape.txt"}, body: "outside"}},
+		"absolute":  {{hdr: tar.Header{Name: "/tmp/escape.txt"}, body: "outside"}},
+		"link":      {{hdr: tar.Header{Name: "source/link", Typeflag: tar.TypeSymlink, Linkname: "../../outside"}}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			archive := writeTarGz(t, entries)
+			parent := t.TempDir()
+			dest := filepath.Join(parent, "stage")
+			if _, err := ExtractSourceSnapshotBounded(archive, "tar.gz", dest, ExtractOptions{}); err == nil {
+				t.Fatal("escaping source archive was accepted")
+			}
+			if _, err := os.Stat(filepath.Join(parent, "escape.txt")); err == nil {
+				t.Fatal("escaping source archive wrote outside staging root")
+			}
+		})
+	}
+}
+
 // [REQ:STC-P0-010] Entry-count bombs are refused at the declared budget.
 func TestBoundedWalkRefusesEntryCountBomb(t *testing.T) {
 	entries := make([]tarEntry, 0, 50)

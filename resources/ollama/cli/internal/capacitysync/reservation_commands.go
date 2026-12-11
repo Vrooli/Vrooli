@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/vrooli/cli-core/cliapp"
+	sharedcapacity "github.com/vrooli/vrooli/packages/capacity"
 	"github.com/vrooli/vrooli/packages/capacity/companion"
 	"github.com/vrooli/vrooli/resources/ollama/cli/internal/ensure"
 	"github.com/vrooli/vrooli/resources/ollama/cli/internal/policy"
@@ -79,10 +80,11 @@ func (h *Handlers) ReserveModel(args []string) error {
 	if err := policy.CheckLocalInferenceRights(h.getenv(), *role, resolved.Model); err != nil {
 		return err
 	}
-	bytes := int64(math.Ceil(model.VRAMGBEstimate * float64(uint64(1)<<30)))
-	if bytes <= 0 {
+	estimate := int64(math.Ceil(model.VRAMGBEstimate * float64(uint64(1)<<30)))
+	if estimate <= 0 {
 		return fmt.Errorf("Ollama policy has no positive VRAM estimate for %q", resolved.Model)
 	}
+	bytes := h.sizeModelReservation(context.Background(), resolved.Model, estimate)
 	reservation, err := h.reservationStore().Create(*role, resolved.Model, bytes, time.Duration(*ttlSeconds)*time.Second)
 	if err != nil {
 		return err
@@ -120,7 +122,7 @@ func (h *Handlers) ConfirmModelReservation(args []string) error {
 	}
 	waitCtx, cancel := context.WithTimeout(context.Background(), waitDuration)
 	defer cancel()
-	var claim capacityClaim
+	var claim sharedcapacity.ClaimInfo
 	var confirmed ModelReservation
 	var releaseClaimOnStopped bool
 	for {
@@ -323,28 +325,18 @@ func (h *Handlers) releaseStoppedReservationClaim(ctx context.Context, reservati
 	if strings.TrimSpace(reservation.ClaimID) == "" {
 		return errors.New("reservation has no owner-admitted claim ID")
 	}
-	exec := h.Exec
-	if exec == nil {
-		exec = companion.DefaultExec
-	}
-	out, err := exec(ctx, "vrooli", "capacity", "list", "--owner", resourceName, "--active", "--json")
+	claims, err := h.claims().ActiveClaims(ctx, resourceName)
 	if err != nil {
 		return fmt.Errorf("read Ollama capacity claims before stopped-runtime cleanup: %w", err)
 	}
-	var result struct {
-		Claims []capacityClaim `json:"claims"`
-	}
-	if err := json.Unmarshal(out, &result); err != nil {
-		return fmt.Errorf("decode Ollama capacity claims before stopped-runtime cleanup: %w", err)
-	}
-	for _, claim := range result.Claims {
+	for _, claim := range claims {
 		if claim.ClaimID != reservation.ClaimID {
 			continue
 		}
-		if claim.OwnerKind != "resource" || claim.OwnerID != resourceName || claim.ResourceKind != "vram" {
+		if !isOllamaVRAMClaim(claim) {
 			return errors.New("reservation claim identity does not match Ollama's resource claim")
 		}
-		if _, err := exec(ctx, "vrooli", "capacity", "release", "--claim-id", reservation.ClaimID, "--json"); err != nil {
+		if err := h.claims().ReleaseClaim(ctx, reservation.ClaimID); err != nil {
 			return fmt.Errorf("release Ollama capacity claim %s: %w", reservation.ClaimID, err)
 		}
 		return nil
@@ -353,60 +345,53 @@ func (h *Handlers) releaseStoppedReservationClaim(ctx context.Context, reservati
 	return nil
 }
 
-func (h *Handlers) ollamaClaim(ctx context.Context) (capacityClaim, error) {
+func (h *Handlers) ollamaClaim(ctx context.Context) (sharedcapacity.ClaimInfo, error) {
 	ownerClaim, ok, err := h.ollamaOwnerClaim(ctx)
 	if err != nil {
-		return capacityClaim{}, err
+		return sharedcapacity.ClaimInfo{}, err
 	}
 	reservation, err := h.reservationStore().Read()
 	if err != nil {
-		return capacityClaim{}, err
+		return sharedcapacity.ClaimInfo{}, err
 	}
 	if reservation == nil {
-		return capacityClaim{}, errors.New("Ollama model reservation expired before capacity handoff")
+		return sharedcapacity.ClaimInfo{}, errors.New("Ollama model reservation expired before capacity handoff")
 	}
 	if ok {
 		if ownerClaim.Status != "granted" || ownerClaim.ClaimID == "" {
-			return capacityClaim{}, fmt.Errorf("%w: Ollama claim %s is %s", errReservationClaimNotReady, ownerClaim.ClaimID, ownerClaim.Status)
+			return sharedcapacity.ClaimInfo{}, fmt.Errorf("%w: Ollama claim %s is %s", errReservationClaimNotReady, ownerClaim.ClaimID, ownerClaim.Status)
 		}
 		if ownerClaim.AmountBytes < reservation.RequestedBytes {
-			return capacityClaim{}, fmt.Errorf("%w: granted claim (%d bytes) is below model reservation (%d bytes)", errReservationClaimNotReady, ownerClaim.AmountBytes, reservation.RequestedBytes)
+			return sharedcapacity.ClaimInfo{}, fmt.Errorf("%w: granted claim (%d bytes) is below model reservation (%d bytes)", errReservationClaimNotReady, ownerClaim.AmountBytes, reservation.RequestedBytes)
 		}
 		return ownerClaim, nil
 	}
-	return capacityClaim{}, fmt.Errorf("%w: model %q needs %d bytes", errReservationClaimNotReady, reservation.Model, reservation.RequestedBytes)
+	return sharedcapacity.ClaimInfo{}, fmt.Errorf("%w: model %q needs %d bytes", errReservationClaimNotReady, reservation.Model, reservation.RequestedBytes)
 }
 
-func (h *Handlers) ollamaOwnerClaim(ctx context.Context) (capacityClaim, bool, error) {
-	exec := h.Exec
-	if exec == nil {
-		exec = companion.DefaultExec
-	}
-	out, err := exec(ctx, "vrooli", "capacity", "list", "--owner", resourceName, "--active", "--json")
+func (h *Handlers) ollamaOwnerClaim(ctx context.Context) (sharedcapacity.ClaimInfo, bool, error) {
+	claims, err := h.claims().ActiveClaims(ctx, resourceName)
 	if err != nil {
-		return capacityClaim{}, false, fmt.Errorf("read Ollama's broker capacity claim: %w", err)
+		return sharedcapacity.ClaimInfo{}, false, fmt.Errorf("read Ollama's broker capacity claim: %w", err)
 	}
-	var result struct {
-		Claims []capacityClaim `json:"claims"`
-	}
-	if err := json.Unmarshal(out, &result); err != nil {
-		return capacityClaim{}, false, fmt.Errorf("decode Ollama broker capacity claims: %w", err)
-	}
-	var ownerClaim *capacityClaim
-	for i := range result.Claims {
-		claim := result.Claims[i]
-		if claim.OwnerKind != "resource" || claim.OwnerID != resourceName || claim.ResourceKind != "vram" {
+	var ownerClaim *sharedcapacity.ClaimInfo
+	for _, claim := range claims {
+		if !isOllamaVRAMClaim(claim) {
 			continue
 		}
 		if ownerClaim != nil {
-			return capacityClaim{}, false, errors.New("Ollama has multiple active VRAM claims; reservation handoff is ambiguous")
+			return sharedcapacity.ClaimInfo{}, false, errors.New("Ollama has multiple active VRAM claims; reservation handoff is ambiguous")
 		}
 		ownerClaim = &claim
 	}
 	if ownerClaim != nil {
 		return *ownerClaim, true, nil
 	}
-	return capacityClaim{}, false, nil
+	return sharedcapacity.ClaimInfo{}, false, nil
+}
+
+func isOllamaVRAMClaim(claim sharedcapacity.ClaimInfo) bool {
+	return claim.OwnerKind == "resource" && claim.OwnerID == resourceName && claim.ResourceKind == "vram"
 }
 
 func reservationCapacityNeed(reservation ModelReservation, running []ensure.RunningModel) (int64, error) {
@@ -472,15 +457,6 @@ func targetModelResident(reservation ModelReservation, running []ensure.RunningM
 		}
 	}
 	return false
-}
-
-type capacityClaim struct {
-	ClaimID      string `json:"claim_id"`
-	OwnerKind    string `json:"owner_kind"`
-	OwnerID      string `json:"owner_id"`
-	ResourceKind string `json:"resource_kind"`
-	Status       string `json:"status"`
-	AmountBytes  int64  `json:"amount_bytes"`
 }
 
 func (h *Handlers) writeReceipt(asJSON bool, value any) error {

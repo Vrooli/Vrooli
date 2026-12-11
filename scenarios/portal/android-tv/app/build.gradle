@@ -16,45 +16,94 @@ android {
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 
-// Exercise the real dependency-free navigation model on every owner build.
-// No Android test framework or extra dependency is needed for these policies.
-def navigationClasses = layout.buildDirectory.dir('navigation-verification')
-tasks.register('compileNavigationVerification', JavaCompile) {
- source file('src/main/java/com/vrooli/portal/tv/NavigationState.java'), rootProject.file('verification/NavigationStateTest.java'), file('src/main/java/com/vrooli/portal/tv/HomeOverridePolicy.java'), rootProject.file('verification/HomeOverridePolicyTest.java'), file('src/main/java/com/vrooli/portal/tv/PortalOrigin.java'), rootProject.file('verification/PortalOriginTest.java')
+// Exercise dependency-free launcher policies on every owner build.
+// No Android test framework or extra dependency is needed for these checks.
+def policyClasses = layout.buildDirectory.dir('policy-verification')
+tasks.register('compilePortalPolicyVerification', JavaCompile) {
+ source file('src/main/java/com/vrooli/portal/tv/NavigationState.java'), rootProject.file('verification/NavigationStateTest.java'), file('src/main/java/com/vrooli/portal/tv/HomeOverridePolicy.java'), rootProject.file('verification/HomeOverridePolicyTest.java'), file('src/main/java/com/vrooli/portal/tv/HomeBootMetadataPolicy.java'), rootProject.file('verification/HomeBootMetadataPolicyTest.java'), file('src/main/java/com/vrooli/portal/tv/PortalOrigin.java'), rootProject.file('verification/PortalOriginTest.java')
+ source file('src/main/java/com/vrooli/portal/tv/HomeOverrideRecoveryPolicy.java'), rootProject.file('verification/HomeOverrideRecoveryPolicyTest.java')
  source file('src/main/java/com/vrooli/portal/tv/CatalogueWindow.java'), rootProject.file('verification/CatalogueWindowTest.java')
+ source file('src/main/java/com/vrooli/portal/tv/CatalogueFocusPolicy.java')
  source file('src/main/java/com/vrooli/portal/tv/ApplicationActionPolicy.java'), rootProject.file('verification/ApplicationActionPolicyTest.java')
+ source file('src/main/java/com/vrooli/portal/tv/WeatherPolicy.java'), rootProject.file('verification/WeatherPolicyTest.java')
+ source file('src/main/java/com/vrooli/portal/tv/ProcessDiagnosticsPolicy.java'), rootProject.file('verification/ProcessDiagnosticsPolicyTest.java')
+ source file('src/main/java/com/vrooli/portal/tv/RemoteVoiceKeyPolicy.java'), rootProject.file('verification/RemoteVoiceKeyTest.java')
+ source file('src/main/java/com/vrooli/portal/tv/TvAppsMetadataPolicy.java'), rootProject.file('verification/TvAppsMetadataPolicyTest.java')
+ source file('src/main/java/com/vrooli/portal/tv/StatusValuePolicy.java'), rootProject.file('verification/StatusValuePolicyTest.java')
  classpath = files()
- destinationDirectory = navigationClasses
+ destinationDirectory = policyClasses
  sourceCompatibility = '17'; targetCompatibility = '17'
 }
 tasks.register('verifyNavigation', JavaExec) {
- dependsOn 'compileNavigationVerification'
- classpath = files(navigationClasses)
+ dependsOn 'compilePortalPolicyVerification'
+ classpath = files(policyClasses)
  mainClass = 'com.vrooli.portal.tv.NavigationStateTest'
 }
 tasks.named('preBuild').configure { dependsOn 'verifyNavigation' }
 tasks.register('verifyHomeOverride', JavaExec) {
- dependsOn 'compileNavigationVerification'
- classpath = files(navigationClasses)
+ dependsOn 'compilePortalPolicyVerification'
+ classpath = files(policyClasses)
  mainClass = 'com.vrooli.portal.tv.HomeOverridePolicyTest'
  systemProperty 'tv.projectRoot', rootProject.projectDir.absolutePath
 }
 tasks.named('preBuild').configure { dependsOn 'verifyHomeOverride' }
+tasks.register('verifyHomeBootMetadataPolicy', JavaExec) {
+ dependsOn 'compilePortalPolicyVerification'
+ classpath = files(policyClasses)
+ mainClass = 'com.vrooli.portal.tv.HomeBootMetadataPolicyTest'
+}
+tasks.named('preBuild').configure { dependsOn 'verifyHomeBootMetadataPolicy' }
+tasks.register('verifyHomeOverrideRecoveryPolicy', JavaExec) {
+ dependsOn 'compilePortalPolicyVerification'
+ classpath = files(policyClasses)
+ mainClass = 'com.vrooli.portal.tv.HomeOverrideRecoveryPolicyTest'
+}
+tasks.named('preBuild').configure { dependsOn 'verifyHomeOverrideRecoveryPolicy' }
 tasks.register('verifyPortalOrigin', JavaExec) {
- dependsOn 'compileNavigationVerification'
- classpath = files(navigationClasses)
+ dependsOn 'compilePortalPolicyVerification'
+ classpath = files(policyClasses)
  mainClass = 'com.vrooli.portal.tv.PortalOriginTest'
 }
 tasks.named('preBuild').configure { dependsOn 'verifyPortalOrigin' }
 tasks.register('verifyCatalogueWindow', JavaExec) {
- dependsOn 'compileNavigationVerification'
- classpath = files(navigationClasses)
+ dependsOn 'compilePortalPolicyVerification'
+ classpath = files(policyClasses)
  mainClass = 'com.vrooli.portal.tv.CatalogueWindowTest'
 }
 tasks.named('preBuild').configure { dependsOn 'verifyCatalogueWindow' }
 tasks.register('verifyApplicationActions', JavaExec) {
- dependsOn 'compileNavigationVerification'
- classpath = files(navigationClasses)
+ dependsOn 'compilePortalPolicyVerification'
+ classpath = files(policyClasses)
  mainClass = 'com.vrooli.portal.tv.ApplicationActionPolicyTest'
 }
 tasks.named('preBuild').configure { dependsOn 'verifyApplicationActions' }
+tasks.register('verifyWeatherPolicy', JavaExec) {
+ dependsOn 'compilePortalPolicyVerification'
+ classpath = files(policyClasses)
+ mainClass = 'com.vrooli.portal.tv.WeatherPolicyTest'
+}
+tasks.named('preBuild').configure { dependsOn 'verifyWeatherPolicy' }
+tasks.register('verifyProcessDiagnosticsPolicy', JavaExec) {
+ dependsOn 'compilePortalPolicyVerification'
+ classpath = files(policyClasses)
+ mainClass = 'com.vrooli.portal.tv.ProcessDiagnosticsPolicyTest'
+}
+tasks.named('preBuild').configure { dependsOn 'verifyProcessDiagnosticsPolicy' }
+tasks.register('verifyRemoteVoiceKeyPolicy', JavaExec) {
+ dependsOn 'compilePortalPolicyVerification'
+ classpath = files(policyClasses)
+ mainClass = 'com.vrooli.portal.tv.RemoteVoiceKeyTest'
+}
+tasks.named('preBuild').configure { dependsOn 'verifyRemoteVoiceKeyPolicy' }
+tasks.register('verifyTvAppsMetadataPolicy', JavaExec) {
+ dependsOn 'compilePortalPolicyVerification'
+ classpath = files(policyClasses)
+ mainClass = 'com.vrooli.portal.tv.TvAppsMetadataPolicyTest'
+}
+tasks.named('preBuild').configure { dependsOn 'verifyTvAppsMetadataPolicy' }
+tasks.register('verifyStatusValuePolicy', JavaExec) {
+ dependsOn 'compilePortalPolicyVerification'
+ classpath = files(policyClasses)
+ mainClass = 'com.vrooli.portal.tv.StatusValuePolicyTest'
+}
+tasks.named('preBuild').configure { dependsOn 'verifyStatusValuePolicy' }

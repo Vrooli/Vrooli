@@ -34,6 +34,9 @@ export interface AgentConfig {
   performance: boolean
   maxEvents: number
   debug: boolean
+  /** Exact query values allowed by the scenario's privacy policy. */
+  routeParams?: Record<string, string[]>
+  captureAgent?: string
   /** Server-side hint that the page was served to a headless browser. */
   automation?: boolean
 }
@@ -62,11 +65,10 @@ const STORAGE_KEY = 'vrooli.experience.disabled'
 const SESSION_KEY = 'vrooli.experience.session'
 const MAX_PATH = 240
 const MAX_NAME = 80
-const MAX_MESSAGE = 200
 const MAX_MOUSE_SAMPLES = 120
 const ALERT_SELECTOR = '[role="alert"],[aria-live="assertive"],[data-experience-alert]'
-// Warning/error message surfaces an operator can point at. Status regions are
-// included because a blocked commit or a failed check is often role="status".
+// Warning/error message surfaces that can be correlated with recorded activity.
+// Status regions include blocked commits and failed checks using role="status".
 const MESSAGE_SELECTOR = '[role="alert"],[role="status"],[aria-live],[data-experience-alert],[data-experience-message]'
 // Fallback for message surfaces that carry no role. The gesture is deliberate,
 // so a test id that names a message is enough to recognize the annotation.
@@ -156,7 +158,8 @@ function rejectionSource(reason: unknown): { source?: string; line?: number } {
     if (!match) return {}
     const url = new URL(match[1]!, window.location.href)
     if (url.protocol !== 'http:' && url.protocol !== 'https:') return {}
-    return { source: `${url.origin}${url.pathname}`.slice(0, 200), line: Number(match[2]) }
+    const source = safeErrorSource(match[1])
+    return source ? { source, line: Number(match[2]) } : { line: Number(match[2]) }
   } catch {
     return {}
   }
@@ -189,12 +192,13 @@ function safeRandomId(): string {
   return `${Math.random().toString(36).slice(2)}${now().toString(36)}`.slice(0, 24)
 }
 
-function readSessionId(): string {
+function readSessionId(captureAgent?: string): string {
+  const sessionKey = captureAgent ? `${SESSION_KEY}.${captureAgent}` : SESSION_KEY
   try {
-    const existing = sessionStorage.getItem(SESSION_KEY)
+    const existing = sessionStorage.getItem(sessionKey)
     if (existing && /^[A-Za-z0-9_-]{8,64}$/.test(existing)) return existing
     const created = safeRandomId()
-    sessionStorage.setItem(SESSION_KEY, created)
+    sessionStorage.setItem(sessionKey, created)
     return created
   } catch {
     return safeRandomId()
@@ -246,16 +250,90 @@ function frameInfo(): { depth: number; top: boolean } {
   return { depth, top: depth === 0 }
 }
 
-function sanitizeRoute(url: string): string {
+function isTaskSignalField(key: string, value: unknown): boolean {
+  switch (key) {
+    case 'operation':
+      return typeof value === 'string' && /^[a-z][a-z0-9-]{0,39}$/.test(value)
+    case 'taskId':
+    case 'jobId':
+    case 'selectionId':
+      return typeof value === 'string' && /^[A-Za-z0-9_-]{8,80}$/.test(value)
+    case 'actionToRequestMs':
+    case 'backendDurationMs':
+      return typeof value === 'number' && Number.isFinite(value) && value >= 0
+    case 'status':
+      return typeof value === 'string' && /^(queued|awaiting_provider|running|partial|succeeded|failed|cancelled|interrupted|stale)$/.test(value)
+    case 'step':
+      return value === 'receipt_lookup'
+    case 'failure':
+      return value === 'outcome_unknown' || value === 'overlap'
+    default:
+      return false
+  }
+}
+
+export function sanitizeTaskSignalDetail(input: unknown): Record<string, string | number | boolean> | null {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return null
+  const detail = Object.fromEntries(Object.entries(input).filter(([key, value]) => isTaskSignalField(key, value)))
+  return detail.operation && detail.taskId ? detail : null
+}
+
+const SAFE_ERROR_CLASSES = new Set([
+  'Error', 'EvalError', 'RangeError', 'ReferenceError', 'SyntaxError', 'TypeError', 'URIError', 'AggregateError',
+  'AbortError', 'DataError', 'InvalidStateError', 'NetworkError', 'NotAllowedError', 'NotFoundError',
+  'NotReadableError', 'NotSupportedError', 'OperationError', 'QuotaExceededError', 'SecurityError', 'TimeoutError',
+])
+
+/** Return only a known exception class; free-form messages are never telemetry. */
+export function safeErrorClass(value: unknown): string {
+  let name: unknown
+  if (value && typeof value === 'object') {
+    try {
+      name = (value as { name?: unknown }).name
+    } catch {
+      name = undefined
+    }
+  } else if (typeof value === 'string') {
+    name = SAFE_ERROR_CLASSES.has(value)
+      ? value
+      : /^\s*([A-Za-z][A-Za-z0-9]{0,39}):/.exec(value)?.[1]
+  }
+  return typeof name === 'string' && SAFE_ERROR_CLASSES.has(name) ? name : 'Error'
+}
+
+/** Drop query, fragment, credentials, and non-web schemes from error sources. */
+export function safeErrorSource(value: unknown): string | undefined {
+  if (typeof value !== 'string' || value.length === 0) return undefined
+  try {
+    const absolute = /^[a-z][a-z0-9+.-]*:\/\//i.test(value)
+    const url = new URL(value, 'http://experience.invalid')
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return undefined
+    const source = absolute ? `${url.origin}${url.pathname}` : url.pathname
+    return source.slice(0, 200) || undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** Normalize stored events too, so old or directly submitted batches stay safe. */
+export function safeErrorDetails(message: unknown, source: unknown): { message: string; source?: string } {
+  const errorClass = safeErrorClass(typeof message === 'string' ? message : undefined)
+  const safeSource = safeErrorSource(source)
+  return { message: errorClass, ...(safeSource ? { source: safeSource } : {}) }
+}
+
+function sanitizeRoute(url: string, allowedParams: Record<string, string[]> = {}): string {
   try {
     const parsed = new URL(url, window.location.origin)
-    const params = new URLSearchParams(parsed.search)
-    const redact = /token|code|key|secret|password|session|auth|sig/i
-    params.forEach((_value, name) => {
-      if (redact.test(name)) params.set(name, '[redacted]')
+    const params = new URLSearchParams()
+    Object.keys(allowedParams).sort().forEach((name) => {
+      const permitted = new Set(allowedParams[name] ?? [])
+      parsed.searchParams.getAll(name).forEach((value) => {
+        if (permitted.has(value)) params.append(name, value)
+      })
     })
     const search = params.toString()
-    return `${parsed.pathname}${search ? `?${search}` : ''}${parsed.hash && parsed.hash.length <= 80 ? parsed.hash : ''}`.slice(0, 300)
+    return `${parsed.pathname}${search ? `?${search}` : ''}`.slice(0, 300)
   } catch {
     return String(url).slice(0, 300)
   }
@@ -481,6 +559,17 @@ function readConfig(tag: HTMLScriptElement): Partial<AgentConfig> {
   const dataset = tag.dataset
   const sample = Number.parseFloat(dataset.sample || '1')
   const maxEvents = Number.parseInt(dataset.maxEvents || '', 10)
+  let routeParams: Record<string, string[]> | undefined
+  try {
+    const parsed = JSON.parse(dataset.routeParams || '{}') as Record<string, unknown>
+    routeParams = Object.fromEntries(Object.entries(parsed)
+      .filter(([key, values]) => /^[a-z][a-z0-9_-]{0,31}$/i.test(key)
+        && !/token|code|key|secret|password|session|auth|sig/i.test(key)
+        && Array.isArray(values))
+      .map(([key, values]) => [key, (values as unknown[]).filter((value): value is string => typeof value === 'string' && /^[a-z0-9_-]{1,40}$/i.test(value))]))
+  } catch {
+    routeParams = undefined
+  }
   return {
     endpoint: dataset.endpoint || undefined,
     scenario: dataset.scenario || undefined,
@@ -490,6 +579,8 @@ function readConfig(tag: HTMLScriptElement): Partial<AgentConfig> {
     performance: dataset.performance !== '0',
     maxEvents: Number.isFinite(maxEvents) && maxEvents > 0 ? maxEvents : 5000,
     debug: dataset.debug === '1',
+    routeParams,
+    captureAgent: dataset.captureAgent || undefined,
     automation: dataset.automation === '1' ? true : undefined,
   } as Partial<AgentConfig>
 }
@@ -520,10 +611,12 @@ export function installExperienceTelemetry(overrides: Partial<AgentConfig> = {})
     performance: overrides.performance ?? fromTag.performance ?? true,
     maxEvents: overrides.maxEvents ?? fromTag.maxEvents ?? 5000,
     debug: overrides.debug ?? fromTag.debug ?? false,
+    routeParams: overrides.routeParams ?? fromTag.routeParams ?? {},
+    captureAgent: overrides.captureAgent ?? fromTag.captureAgent,
     automation: overrides.automation ?? fromTag.automation,
   }
 
-  const sessionId = readSessionId()
+  const sessionId = readSessionId(config.captureAgent)
   const automation = config.automation === true || automationDetected()
   if (config.sample < 1) {
     const bucket = Number.parseInt(hash(sessionId).slice(-4), 36) % 1000
@@ -556,7 +649,7 @@ export function installExperienceTelemetry(overrides: Partial<AgentConfig> = {})
   let alertObserver: MutationObserver | null = null
   const agitation = { start: 0, lastAt: 0, travel: 0, reversals: 0, turn: 0, angle: null as number | null, x: 0, y: 0, lastEmitAt: 0 }
   let agitationTimer: ReturnType<typeof setTimeout> | null = null
-  let route = sanitizeRoute(window.location.href)
+  let route = sanitizeRoute(window.location.href, config.routeParams)
   let scrollMax = 0
   let hiddenMs = 0
   let hiddenAt = 0
@@ -677,7 +770,7 @@ export function installExperienceTelemetry(overrides: Partial<AgentConfig> = {})
 
   function onRoute(via: 'push' | 'replace' | 'pop' | 'hash'): void {
     try {
-      const next = sanitizeRoute(window.location.href)
+      const next = sanitizeRoute(window.location.href, config.routeParams)
       if (next === route) return
       const from = route
       commitRoute(via, next, from)
@@ -945,9 +1038,9 @@ export function installExperienceTelemetry(overrides: Partial<AgentConfig> = {})
   }
 
   /**
-   * Highlighting an error message is a recovery attempt: the operator is
-   * selecting the text to read, quote, or paste into a report. The selected
-   * text is never stored, only its length and where it came from.
+   * Highlighting an error message may be a recovery signal, but capture cannot
+   * establish why the text was selected. Store only its length and source,
+   * never the selected text.
    */
   function onSelectionChange(): void {
     if (selectionTimer !== null) clearTimeout(selectionTimer)
@@ -1063,8 +1156,8 @@ export function installExperienceTelemetry(overrides: Partial<AgentConfig> = {})
       const ref = describeElement(target, false)
       recentClicks.push({ fp: ref.fp, at, x: round(event.clientX), y: round(event.clientY) })
       while (recentClicks.length > 0 && at - recentClicks[0]!.at > 1500) recentClicks.shift()
-      // A non-control target inside a warning/error message is the operator
-      // pointing at the message: "this is wrong", not "make this clickable".
+      // Correlate repeated non-control clicks inside a warning/error message
+      // separately. The signal does not establish intent or request a control.
       const message = isControl(target) ? null : messageSurface(target)
       const sameTarget = recentClicks.filter((entry) => entry.fp === ref.fp)
       if (sameTarget.length >= 3 && Math.abs(sameTarget[0]!.x - sameTarget[sameTarget.length - 1]!.x) < 40 && Math.abs(sameTarget[0]!.y - sameTarget[sameTarget.length - 1]!.y) < 40) {
@@ -1297,13 +1390,13 @@ export function installExperienceTelemetry(overrides: Partial<AgentConfig> = {})
       // persisted as a runtime error literally called "error".
       const target = event.target
       if (target instanceof Element && target !== document.documentElement && target !== document.body) return
-      const message = collapse(event.message)
-      if (!message && !event.filename) return
+      const source = safeErrorSource(event.filename)
+      if (!event.message && !source && !event.error) return
       emit({
         type: 'error',
         kind: 'error',
-        message: message.slice(0, MAX_MESSAGE) || 'error',
-        ...(event.filename ? { source: collapse(event.filename).slice(0, 200) } : {}),
+        message: safeErrorClass(event.error),
+        ...(source ? { source } : {}),
         ...(typeof event.lineno === 'number' ? { line: event.lineno } : {}),
       })
     } catch {
@@ -1314,12 +1407,11 @@ export function installExperienceTelemetry(overrides: Partial<AgentConfig> = {})
   function onRejection(event: PromiseRejectionEvent): void {
     try {
       const reason = event.reason
-      const message = typeof reason === 'string' ? reason : reason && typeof reason.message === 'string' ? reason.message : String(reason)
       const source = rejectionSource(reason)
       emit({
         type: 'error',
         kind: 'unhandledrejection',
-        message: collapse(message).slice(0, MAX_MESSAGE) || 'rejection',
+        message: safeErrorClass(reason),
         ...source,
       })
     } catch {
@@ -1331,6 +1423,11 @@ export function installExperienceTelemetry(overrides: Partial<AgentConfig> = {})
     try {
       const safeName = String(name || '').replace(/[^A-Za-z0-9_.:-]/g, '').slice(0, 80)
       if (!safeName) return
+      if (safeName === 'task.start' || safeName === 'task.finish') {
+        const safeDetail = sanitizeTaskSignalDetail(detail)
+        if (safeDetail) emit({ type: 'signal', name: safeName, detail: safeDetail })
+        return
+      }
       const safeDetail: Record<string, string | number | boolean> = {}
       for (const [rawKey, value] of Object.entries(detail || {})) {
         const key = rawKey.replace(/[^A-Za-z0-9_.:-]/g, '').slice(0, 40)
@@ -1521,6 +1618,8 @@ export function installExperienceTelemetry(overrides: Partial<AgentConfig> = {})
       } catch {
         // ignore
       }
+      alertObserver?.disconnect()
+      alertObserver = null
       emit({ type: 'session_end', activeMs: Math.max(0, now() - startedAt - hiddenMs), reason: 'disabled' })
       flush(true)
       enabled = false

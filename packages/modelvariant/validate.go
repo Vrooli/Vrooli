@@ -130,7 +130,7 @@ func ValidateParameters(kind RecipeKind, p RecipeParameters) error {
 		if strings.TrimSpace(p.Architecture) == "" {
 			return errors.New("image adapter training requires a diffusion architecture")
 		}
-	case KindLoRASFT, KindQLoRASFT, KindDistill:
+	case KindLoRASFT, KindQLoRASFT, KindDistill, KindAudioCTCLoRA:
 		if p.Rank <= 0 || p.Rank > 256 {
 			return errors.New("adapter training requires rank in 1..256")
 		}
@@ -151,6 +151,17 @@ func ValidateParameters(kind RecipeKind, p RecipeParameters) error {
 		}
 		if kind == KindQLoRASFT && p.QuantizationBits == 0 {
 			return errors.New("QLoRA requires quantization bits (4 or 8)")
+		}
+		if kind == KindAudioCTCLoRA {
+			if p.QuantizationBits != 0 {
+				return errors.New("audio CTC LoRA does not support quantized base loading")
+			}
+			if p.MaxAudioSeconds < 1 || p.MaxAudioSeconds > 60 {
+				return errors.New("audio CTC LoRA requires max_audio_seconds in 1..60")
+			}
+			if p.Architecture != "wav2vec2_ctc" {
+				return errors.New("audio CTC LoRA currently supports architecture wav2vec2_ctc")
+			}
 		}
 	case KindAbliterate:
 		if strings.TrimSpace(p.RecipeConfig) == "" {
@@ -340,7 +351,7 @@ func validateRightsPin(r RightsPin, requireLineage bool) error {
 	}
 	for _, use := range r.Uses {
 		switch use {
-		case UseLocalInference, UseMonetizedUse, UseHostedInference, UseRedistributeWeights, UseRedistributeDerivative, UseDistributeRuntime:
+		case UseModelTraining, UseLocalInference, UseMonetizedUse, UseHostedInference, UseRedistributeWeights, UseRedistributeDerivative, UseDistributeRuntime:
 		default:
 			return fmt.Errorf("%w: unknown rights use %q", ErrInvalidPlan, use)
 		}

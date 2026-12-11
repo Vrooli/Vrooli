@@ -67,7 +67,7 @@ the owner-neutral implementation of the missing plane.
 | Recipe platform/GPU/toolchain qualification | `packages/modelvariant.Qualify` |
 | Process execution / GPU / checkpoint supervision | the pinned engine (owner integration) |
 | Training/transform capacity estimate | `packages/modelvariant/capacity.go` |
-| Host and disk admission | `packages/capacity`, through this resource's admission client |
+| Host and disk admission | `packages/capacity`, called in-process by this resource's admission package |
 | Base/dataset/adapter/teacher acquisition | the owning resource or storage policy |
 | Serving role eligibility | the serving resource + AI Gateway |
 | Rights decision | `packages/ai-provider-go/policy` with operator context |
@@ -209,24 +209,63 @@ better". Improvement is the gate's decision.
 
 ## Autonomous admission
 
-`jobs run --admit` uses the resource's admission client to acquire exact,
-non-reclaiming VRAM, RAM, and CPU claims plus a disk reservation through the
-supported `vrooli capacity` CLI. It records `admission-receipt.json`, transitions
-`planned -> admitted`, and heartbeats every claim for the job's lifetime. A
-renewal failure cancels the engine; every exit samples the declared paths,
-completes the disk lease, and releases the claims.
+`jobs run --admit` admits in-process through `packages/capacity`. One
+`Broker.Admit` grants the plan's VRAM, RAM, and CPU together or not at all (tier
+`batch`, taking only free capacity unless `--allow-reclaim` is passed); then
+`Broker.ReserveDiskJob` reserves the plan's write paths with this process as the
+producer. If the disk is refused the capacity lease is released first. Both
+record this process as their holder, so the trainer's GPU use is attributed to
+the job and the claims are released if the process dies. The run records
+`admission-receipt.json`, transitions `planned -> admitted`, and renews the
+claims (`capacity.Maintain`) and the disk lease on one cadence for the job's
+lifetime. Losing either cancels the engine; every exit samples the declared
+paths, completes the disk lease with cleanup verified, releases the claims, and
+closes the broker. An evaluated refusal (any non-grant verdict, or a disk
+refusal) is a `*admission.UnavailableError`, distinct from a ledger failure.
 
-The default path is still manual: `jobs admit-check` prints the exact owner
-commands, and an external scheduler may admit the job. Model Forge does not
-implement a second admission policy.
+### Run when the machine has room
+
+Training is the host's heaviest deferrable work, so a job can wait for room
+instead of failing on a refusal:
+
+```bash
+resource-model-forge jobs run --id J --defer [--by RFC3339|DURATION] [--after RFC3339|DURATION] [--run-estimate 45m]
+```
+
+`--defer` does not run the job. It submits it to the host queue in-process (the
+call `vrooli capacity defer` makes; no subprocess) and prints the queue job id
+(`model-forge:J`) and what the job waits for. The expected run time is `--run-estimate`, else the duration of the
+job's previous attempt from its run receipt; with neither, `--defer` refuses,
+because an unknown run time is not zero. The job must be planned or interrupted.
+The queue starts it when the host has room and the hours ahead are expected to
+be quiet, by running `jobs run --id J --admit --allow-reclaim --deferred`
+(`--allow-reclaim` lets the deferred job step idle model servers down; the queue
+entry is marked self-admitting, so the queue asks only whether the job may start
+and the command takes its own claims). The start time is not chosen: it follows
+the host's usage, and `--after` and `--by` only bound it.
+
+`--deferred` is the mode that command uses. An interrupted job resumes from its
+latest checkpoint without `--resume`, and a refused admission exits with status
+75 (EX_TEMPFAIL) and the reason on stderr, so the queue holds the job for
+another try without counting a failed attempt. Every other failure exits 1.
+
+`jobs admit-check --id J [--run-estimate 45m]` claims nothing. It says what the
+job would be admitted for (the plan's declared RAM, VRAM, CPU and disk peaks),
+and, given a run time (the flag, else the previous attempt), what the host would
+do with it queued now: start it, or hold it with the host's own reason (`notDue`,
+`downtime`, `busyAhead`, `noRoom`). Without a run time there is no decision,
+because the start rule weighs the hours the run touches. The default path
+without `--admit` is still manual: an external scheduler may admit the job and
+transition it to `admitted`. Model Forge does not implement a second admission
+policy.
 
 `plans estimate-capacity` derives a transparent RAM/VRAM/disk envelope from the
 base artifact bytes and recipe parameters (base weights, adapter optimizer
-state, activations, full-copy ablation, export staging). `admit-check` uses the
-larger of the declared plan peaks and that estimate, so a small artifact cannot
-silently under-admit a training recipe. The estimate is labeled heuristic and
-carries its assumptions; a measured receipt remains the only promotion-grade
-number.
+state, activations, full-copy ablation, export staging). `admit-check` prints
+that estimate beside the declared peaks and notes when the estimate is higher,
+since admission takes the declared amounts. The estimate is labeled heuristic
+and carries its assumptions; a measured receipt remains the only
+promotion-grade number.
 
 ## Resumable attempts
 

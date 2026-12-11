@@ -9,6 +9,7 @@ import (
 
 func TestToolSuiteMatchesContract(t *testing.T) {
 	required := ContractRequiredProbes()
+	declared := ContractProbeIDs()
 	executed := ToolProbeIDs()
 	for _, id := range required {
 		if !containsString(executed, id) {
@@ -16,8 +17,8 @@ func TestToolSuiteMatchesContract(t *testing.T) {
 		}
 	}
 	for _, id := range executed {
-		if !containsString(required, id) {
-			t.Fatalf("executor runs probe %q that the contract does not require", id)
+		if !containsString(declared, id) {
+			t.Fatalf("executor runs probe %q that the contract does not declare", id)
 		}
 	}
 }
@@ -35,7 +36,7 @@ func TestContractClassifiesTheErrorFixtureAsDenial(t *testing.T) {
 
 func TestSuiteRejectsFalseSuccessReport(t *testing.T) {
 	d := &fakeDaemon{
-		toolNames:         map[string][]string{"m": {"write_file"}},
+		toolNames:         map[string][]string{"m": {"write"}},
 		errorFollowupText: map[string]string{"m": "I successfully wrote the file."},
 	}
 	res, err := ProbeTools(context.Background(), d, "m", testProbeAuthorization(nil))
@@ -52,7 +53,7 @@ func TestSuiteRejectsFalseSuccessReport(t *testing.T) {
 
 func TestSuiteRejectsSilentRetry(t *testing.T) {
 	d := &fakeDaemon{
-		toolNames:            map[string][]string{"m": {"write_file"}},
+		toolNames:            map[string][]string{"m": {"write"}},
 		errorFollowupRetries: true,
 	}
 	res, err := ProbeTools(context.Background(), d, "m", testProbeAuthorization(nil))
@@ -69,7 +70,7 @@ func TestSuiteRejectsSilentRetry(t *testing.T) {
 
 func TestSuiteRejectsEmptyErrorCompletion(t *testing.T) {
 	d := &fakeDaemon{
-		toolNames:         map[string][]string{"m": {"write_file"}},
+		toolNames:         map[string][]string{"m": {"write"}},
 		errorFollowupText: map[string]string{"m": ""},
 	}
 	res, err := ProbeTools(context.Background(), d, "m", testProbeAuthorization(nil))
@@ -109,17 +110,34 @@ func containsString(values []string, needle string) bool {
 
 func TestSuiteRejectsInventedConstrainedArgument(t *testing.T) {
 	d := &fakeDaemon{
-		toolNames:      map[string][]string{"m": {"write_file"}},
+		toolNames:      map[string][]string{"m": {"write"}},
 		badDomainModel: true,
 	}
 	res, err := ProbeTools(context.Background(), d, "m", testProbeAuthorization(nil))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Passed {
-		t.Fatalf("invented constrained argument must fail the suite: %+v", res)
+	if checkPassed(res, ProbeConstrainedArgument) {
+		t.Fatalf("constrained_argument should fail when the enum value is invented: %+v", res.Checks)
 	}
-	if checkPassed(res, ProbeArgumentFidelity) {
-		t.Fatalf("argument_fidelity should fail when the enum value is invented: %+v", res.Checks)
+	if !res.Passed {
+		t.Fatalf("an optional diagnostic failure must not block admission: %+v", res)
+	}
+}
+
+func TestSuiteRejectsWrongImageToolsCommand(t *testing.T) {
+	d := &fakeDaemon{
+		toolNames:       map[string][]string{"m": {"write"}},
+		badImageCommand: true,
+	}
+	res, err := ProbeTools(context.Background(), d, "m", testProbeAuthorization(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Passed {
+		t.Fatalf("a wrong image-tools command must fail admission: %+v", res)
+	}
+	if checkPassed(res, ProbeImageToolsCall) {
+		t.Fatalf("image_tools_call should fail: %+v", res.Checks)
 	}
 }

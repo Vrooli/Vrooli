@@ -13,6 +13,7 @@ type Observation struct {
 	Error        string `json:"error,omitempty"`
 	ErrorType    string `json:"error_type,omitempty"`
 	Tool         string `json:"tool,omitempty"`
+	Agent        string `json:"agent,omitempty"`
 	HTTPStatus   int    `json:"http_status,omitempty"`
 	FinishReason string `json:"finish_reason,omitempty"`
 	Empty        bool   `json:"empty,omitempty"`

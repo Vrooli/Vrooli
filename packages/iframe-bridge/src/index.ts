@@ -20,7 +20,16 @@ export {
   type NetworkCaptureOptions,
   type StorageShimEntry,
 } from './iframeBridgeChild.js';
-export { emitShortcutIntent, HOST_SHORTCUT_ACTION_OPEN_GLOBAL_SWITCHER, type BridgeShortcutIntent, type BridgeShortcutOutcome } from './shortcutIntent.js';
+export {
+  emitShortcutIntent,
+  emitScenarioNavigationIntent,
+  parseScenarioNavigationIntent,
+  HOST_SHORTCUT_ACTION_OPEN_GLOBAL_SWITCHER,
+  HOST_SHORTCUT_ACTION_NAVIGATE_SCENARIO,
+  type BridgeScenarioNavigationIntent,
+  type BridgeShortcutIntent,
+  type BridgeShortcutOutcome,
+} from './shortcutIntent.js';
 
 // Spatial navigation (also available via `@vrooli/iframe-bridge/spatial`)
 export {

@@ -1,6 +1,7 @@
 package harnesscontract
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -77,5 +78,41 @@ func passingRecordWithDigest(contract *Contract, observed time.Time, digest stri
 	return ModelEvidence{
 		Harness: contract.Harness.ID, SuiteVersion: contract.ProbeSuite.Version,
 		ObservedAt: observed, Digest: digest, Probes: probes,
+	}
+}
+
+func TestAdmitMeasuredJoinsProductionBehaviorToTheProbeGate(t *testing.T) {
+	contract, _ := Load("")
+	now := time.Now()
+	record := passingRecord(contract, now)
+	measurement := &ModelMeasurement{Model: "gemma:12b", Turns: 100, Judged: true, Pass: false, EmptyCompletionRate: 0.3}
+	requirement := Requirement{Role: "code.local", Model: "gemma:12b", Capabilities: []string{"tools"}}
+
+	contract.Admission.MeasurementMode = MeasurementModeWarn
+	warned := contract.AdmitMeasured(requirement, &record, measurement, now)
+	if !warned.Admitted || warned.Warning == "" {
+		t.Fatalf("warn mode should admit with a warning: %+v", warned)
+	}
+
+	contract.Admission.MeasurementMode = MeasurementModeEnforce
+	refused := contract.AdmitMeasured(requirement, &record, measurement, now)
+	if refused.Admitted || !strings.Contains(refused.Reason, "measured regression") {
+		t.Fatalf("enforce mode should refuse: %+v", refused)
+	}
+
+	contract.Admission.MeasurementMode = MeasurementModeOff
+	ignored := contract.AdmitMeasured(requirement, &record, measurement, now)
+	if !ignored.Admitted || ignored.Warning != "" {
+		t.Fatalf("off mode should ignore measurement: %+v", ignored)
+	}
+}
+
+func TestAdmitMeasuredStillRequiresProbeEvidence(t *testing.T) {
+	contract, _ := Load("")
+	now := time.Now()
+	measurement := &ModelMeasurement{Model: "gemma:12b", Turns: 100, Judged: true, Pass: true}
+	decision := contract.AdmitMeasured(Requirement{Role: "code.local", Model: "gemma:12b", Capabilities: []string{"tools"}}, nil, measurement, now)
+	if decision.Admitted {
+		t.Fatalf("good measurement must not replace probe evidence: %+v", decision)
 	}
 }

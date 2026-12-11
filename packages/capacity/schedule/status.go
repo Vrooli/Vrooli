@@ -6,14 +6,12 @@ import (
 	"fmt"
 	"sort"
 	"time"
-
-	clockschedule "github.com/vrooli/api-core/schedule"
 )
 
 // StatusOptions tunes a status projection.
 type StatusOptions struct {
-	// Policy supplies the mode, budgets and windows being reported. A zero
-	// policy reports queue state only.
+	// Policy supplies the mode and budgets being reported. A zero policy
+	// reports queue state only.
 	Policy Policy
 	// At overrides the store clock. Zero uses the store clock.
 	At time.Time
@@ -23,16 +21,13 @@ type StatusOptions struct {
 // question an operator actually asks: is it running, what is waiting, why is it
 // waiting, how much budget is left, and what did the last run really cost.
 type Status struct {
-	Mode        Mode                             `json:"mode"`
-	At          time.Time                        `json:"at"`
-	Queue       QueueStatus                      `json:"queue"`
-	Deferrals   []DeferCount                     `json:"deferrals,omitempty"`
-	Budget      BudgetStatus                     `json:"budget"`
-	Window      WindowStatus                     `json:"window"`
-	Maintenance *clockschedule.MaintenanceStatus `json:"maintenance,omitempty"`
-	Idle        IdleStatus                       `json:"idle"`
-	LastRun     *RunSummary                      `json:"lastRun,omitempty"`
-	Running     []RunSummary                     `json:"running,omitempty"`
+	Mode    Mode         `json:"mode"`
+	At      time.Time    `json:"at"`
+	Queue   QueueStatus  `json:"queue"`
+	Waiting []WaitCount  `json:"waiting,omitempty"`
+	Budget  BudgetStatus `json:"budget"`
+	LastRun *RunSummary  `json:"lastRun,omitempty"`
+	Running []RunSummary `json:"running,omitempty"`
 }
 
 // QueueStatus is the waiting set, sliced the ways operators slice it. Depth
@@ -49,8 +44,11 @@ type QueueStatus struct {
 	OldestDue *time.Time `json:"oldestDue,omitempty"`
 }
 
-// DeferCount counts jobs waiting for one reason.
-type DeferCount struct {
+// WaitCount counts waiting jobs held, or deferred, for one reason. Hold is
+// the start rule's hold kind; it is empty for a job returned to the queue
+// after an attempt.
+type WaitCount struct {
+	Hold   string `json:"hold,omitempty"`
 	Reason string `json:"reason"`
 	Count  int    `json:"count"`
 }
@@ -68,24 +66,6 @@ type BudgetStatus struct {
 	ModelLoads          int       `json:"modelLoads"`
 	ModelLoadsLimit     int       `json:"modelLoadsLimit"`
 	ModelLoadsRemaining int       `json:"modelLoadsRemaining"`
-}
-
-// WindowStatus reports whether the schedule window is open and when it next
-// opens.
-type WindowStatus struct {
-	Configured bool       `json:"configured"`
-	Open       bool       `json:"open"`
-	NextOpen   *time.Time `json:"nextOpen,omitempty"`
-}
-
-// IdleStatus reports the host-idle gate.
-type IdleStatus struct {
-	Required          bool    `json:"required"`
-	Observed          bool    `json:"observed"`
-	Idle              bool    `json:"idle"`
-	Load1             float64 `json:"load1"`
-	AvailableRAMBytes uint64  `json:"availableRamBytes"`
-	Reason            string  `json:"reason,omitempty"`
 }
 
 // RunSummary is one execution record. Estimated and actual are both present so
@@ -171,21 +151,13 @@ func (s *Store) Status(ctx context.Context, opts StatusOptions) (Status, error) 
 		}
 	}
 
-	status.Deferrals, err = s.deferCounts(ctx)
+	status.Waiting, err = s.waitCounts(ctx)
 	if err != nil {
 		return Status{}, err
 	}
 	status.Budget, err = s.budgetStatus(ctx, policy, at)
 	if err != nil {
 		return Status{}, err
-	}
-	status.Window = WindowStatus{
-		Configured: len(policy.Windows) > 0,
-		Open:       policy.windowsOpen(at),
-		NextOpen:   policy.nextWindowOpen(at),
-	}
-	if status.Window.Open {
-		status.Window.NextOpen = nil
 	}
 	status.LastRun, err = s.lastRun(ctx)
 	if err != nil {
@@ -229,18 +201,19 @@ func (s *Store) budgetStatus(ctx context.Context, policy Policy, at time.Time) (
 	return status, nil
 }
 
-func (s *Store) deferCounts(ctx context.Context) ([]DeferCount, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT last_reason, COUNT(*) FROM schedule_jobs
-		WHERE state = ? GROUP BY last_reason ORDER BY COUNT(*) DESC, last_reason ASC`,
-		string(StateDeferred))
+func (s *Store) waitCounts(ctx context.Context) ([]WaitCount, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT hold, last_reason, COUNT(*) FROM schedule_jobs
+		WHERE state IN (?, ?) AND (hold <> '' OR state = ?)
+		GROUP BY hold, last_reason ORDER BY COUNT(*) DESC, hold ASC, last_reason ASC`,
+		string(StateQueued), string(StateDeferred), string(StateDeferred))
 	if err != nil {
-		return nil, fmt.Errorf("read deferral reasons: %w", err)
+		return nil, fmt.Errorf("read waiting reasons: %w", err)
 	}
 	defer rows.Close()
-	var counts []DeferCount
+	var counts []WaitCount
 	for rows.Next() {
-		var count DeferCount
-		if err := rows.Scan(&count.Reason, &count.Count); err != nil {
+		var count WaitCount
+		if err := rows.Scan(&count.Hold, &count.Reason, &count.Count); err != nil {
 			return nil, err
 		}
 		if count.Reason == "" {
@@ -252,7 +225,7 @@ func (s *Store) deferCounts(ctx context.Context) ([]DeferCount, error) {
 }
 
 func (s *Store) lastRun(ctx context.Context) (*RunSummary, error) {
-	runs, err := s.recentRuns(ctx, 20)
+	runs, err := s.RecentRuns(ctx, 20)
 	if err != nil {
 		return nil, err
 	}
@@ -266,7 +239,7 @@ func (s *Store) lastRun(ctx context.Context) (*RunSummary, error) {
 }
 
 func (s *Store) runningRuns(ctx context.Context) ([]RunSummary, error) {
-	runs, err := s.recentRuns(ctx, 50)
+	runs, err := s.RecentRuns(ctx, 50)
 	if err != nil {
 		return nil, err
 	}
@@ -279,7 +252,8 @@ func (s *Store) runningRuns(ctx context.Context) ([]RunSummary, error) {
 	return running, nil
 }
 
-func (s *Store) recentRuns(ctx context.Context, limit int) ([]RunSummary, error) {
+// RecentRuns returns the newest execution records first.
+func (s *Store) RecentRuns(ctx context.Context, limit int) ([]RunSummary, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT job_id, kind, owner, model_affinity, started_at,
 		finished_at, estimated_seconds, actual_seconds, items, tokens, outcome
 		FROM schedule_runs ORDER BY started_at DESC LIMIT ?`, limit)
@@ -309,12 +283,15 @@ func (s *Store) recentRuns(ctx context.Context, limit int) ([]RunSummary, error)
 	return runs, rows.Err()
 }
 
-// SortDeferrals orders counts by descending count, then reason, for stable
-// reporting in callers that merge sources.
-func SortDeferrals(counts []DeferCount) {
+// SortWaiting orders counts by descending count, then hold and reason, for
+// stable reporting in callers that merge sources.
+func SortWaiting(counts []WaitCount) {
 	sort.SliceStable(counts, func(i, j int) bool {
 		if counts[i].Count != counts[j].Count {
 			return counts[i].Count > counts[j].Count
+		}
+		if counts[i].Hold != counts[j].Hold {
+			return counts[i].Hold < counts[j].Hold
 		}
 		return counts[i].Reason < counts[j].Reason
 	})

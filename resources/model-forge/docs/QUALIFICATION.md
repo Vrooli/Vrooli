@@ -221,7 +221,10 @@ vrooli capacity policy set preempt_enabled true
 ```
 
 After that, the F16 export acquired its lease with `--allow-reclaim` and ran to
-completion. `idle_yield_floor` remains `batch`, so only batch work can reclaim
+completion. (Both levers have since been removed: "preemption" only marked the
+claims terminal while the services kept their memory. An idle service now
+gives capacity back only by stepping down its own ladder, such as a residency
+unload.) `idle_yield_floor` remains `batch`, so only batch work can reclaim
 these idle services. Operators should review the allowlist for their host; it is
 a host-wide policy change, not a model-forge default.
 

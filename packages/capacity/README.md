@@ -12,23 +12,49 @@ Separate ledger paths use separate locks. The lock identity canonicalizes an
 existing ledger or its existing parent directory when the ledger is new.
 It provides renewable operation leases and stale-claim cleanup, with explicit
 grant/degrade/queue/deny verdicts. It deliberately does not implement a second
-policy or preemption. The public broker, strict no-reclaim control-plane CLI,
+policy, and nothing stops an owner: a lease gives capacity back only by
+stepping down its own ladder. The public broker, strict no-reclaim control-plane CLI,
 resource lifecycle, and operation reservation paths use the same canonical
-ledger lock. Advisory reclaim paths must not hold it across external callbacks.
+ledger lock. No path holds it across reclaim callbacks.
 Direct ledger writers that bypass admission remain outside that guarantee.
 Sensing, locking and ledger errors are returned as errors; a non-grant verdict
 without an error means an evaluated capacity refusal that a scheduler may retry.
 
-Operation leases expire after 15 minutes unless renewed through
-`RenewableLease.Heartbeat`. Renewal is conditional on the captured claim
+`Broker.Probe` asks the same question as `Admit` without acting on the answer.
+It plans and sizes the work and decides every part with the same code, then
+stops: it records no claim, counts no admission in the usage record, asks no
+owner to step down, and holds no lock. For the same work on the same host the
+two give the same answer, except that a probe cannot see what another
+admission takes between the calls, so it is for planning around work that is
+not yours to start. Its `Verdict` is a grant when every part fits; a positive
+`ReclaimBytes` then says the work fits only once idle claims step down, and
+`Enforce` ("on", "advisory" or "off") says whether `Admit` would do that
+(`Verdict.Reclaims`) or only report it. A refusal carries `Refusal`
+("unsized", "unsensed", "pressured" or "insufficient") beside its `Reason`.
+`HostBroker` offers `Probe` and `ActiveClaims` too. A model that is already
+loaded is part of what the host senses, so a caller that serves it should check
+the claim its owner already holds (`ActiveClaims`) before probing for it again.
+
+Operation leases and disk leases expire after `OperationLeaseTTL` (15 minutes)
+unless renewed through `RenewableLease.Heartbeat` (or the disk lease's
+`Heartbeat`); `RecommendedLeaseHeartbeatInterval` is a third of it. Use these
+instead of a private TTL. Renewal is conditional on the captured claim
 generation and cannot recreate an expired, released, or superseded claim.
+
+Every claim the broker creates records the calling process as its holder.
+Callers pass nothing. If that process dies without releasing, the ledger
+expires the claim at the next sweep instead of waiting for the TTL. GPU
+processes that the holder runs, directly or through children, are attributed
+to its VRAM claims, so those claims are sampled. Hold the lease in the process
+that does the work, or in its parent.
 
 For production RAM admission, `NewBroker` reads fresh Linux memory PSI and
 uses the `substrate/SB20` threshold resolved by `internal/setpoint`. PSI at or
-above that bar denies RAM admission. A known below-bar sample bypasses only the
-legacy swap-occupancy hard gate; the ordinary RAM-fit and ledger checks still
-run. If PSI is unknown, the configured swap threshold remains a conservative
-fallback. An invalid active setpoint is surfaced as a denial. Injected
+above that bar denies RAM admission (refusal `pressured`). A known below-bar
+sample switches off the swap-occupancy reading; the RAM fit and ledger checks
+still run. If PSI is unknown, swap occupancy at or above
+`swap_pressure_threshold` is the conservative fallback. An active setpoint that
+cannot be resolved denies as `unsensed`. Injected
 `NewBrokerWithSource` brokers do not read the real host pressure sensor; tests
 can provide an explicit pressure reading.
 
@@ -55,14 +81,19 @@ resource-kind enum (vram/ram/cpu). Unknown enum values are malformed evidence,
 not legitimate foreign rows; they cannot authorize a new claim. Known foreign
 rows remain valid and are ignored by exact resource/VRAM/device selection.
 
-`AcquireResources` reserves RAM/CPU under the caller's interactive, service or
-batch priority. `AcquireScoped` also owns the connection and heartbeat lifecycle.
+`Broker.Admit` reserves a `Work`'s whole `Demand` under its interactive,
+service or batch tier, or none of it. `AcquireScoped` also owns the connection
+and heartbeat lifecycle, and `Run` wraps a function in one scope.
 A `Scope` cancels work on renewal loss, but retains its claims until the caller
 has reaped the worker and explicitly calls `Release`; cleanup is independent of
 request cancellation and failed releases may be retried.
 
 Disk-producing scenarios use `DiskJobAdmitter.ReserveDiskJob` to atomically
-reserve each canonical filesystem peak for the full durable job lifetime. The
+reserve each canonical filesystem peak for the full durable job lifetime. Leave
+`DiskJobRequest.FloorBytes` unset: the ledger holds every ordinary job to the
+host's `disk_floor` policy lever (`DiskJobFloorBytes` is its default), and a
+metadata-class job to the metadata floor. An owner that shows or plans headroom
+reads the current floor with `Broker.DiskFloor` instead of keeping a copy. The
 owner can read `GetDiskJob` and `ListDiskJobs` receipts scoped to its owner ID.
 After a crash, `ReconcileDiskJob` accepts explicit process-stop and cleanup
 evidence, then the shared store independently checks that the recorded process

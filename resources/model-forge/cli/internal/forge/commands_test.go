@@ -22,6 +22,7 @@ import (
 	"github.com/vrooli/vrooli/packages/modelvariant/ingest"
 	"github.com/vrooli/vrooli/packages/modelvariant/serving"
 	"github.com/vrooli/vrooli/packages/modelvariant/variantcatalog"
+	"github.com/vrooli/vrooli/resources/model-forge/cli/internal/admission/admissiontest"
 )
 
 func TestRecipeCatalogIsValid(t *testing.T) {
@@ -195,16 +196,25 @@ printf '{}' > "$out/adapter_config.json"
 	if err := runJobsCreate(deps, []string{"--plan", planPath}); err != nil {
 		t.Fatalf("jobs create: %v", err)
 	}
-	diskRequestPath := filepath.Join(dir, "disk-request.json")
 	out.Reset()
-	if err := runJobsAdmitCheck(deps, []string{"--id", testPlanJobID, "--write-disk-request", diskRequestPath, "--json"}); err != nil {
+	if err := runJobsAdmitCheck(deps, []string{"--id", testPlanJobID, "--json"}); err != nil {
 		t.Fatalf("admit-check: %v", err)
 	}
-	if !strings.Contains(out.String(), `"vram"`) || !strings.Contains(out.String(), `"ram"`) {
-		t.Fatalf("admit-check missing claims: %s", out.String())
+	var report struct {
+		Asks     string         `json:"asks"`
+		VRAM     int64          `json:"vram_bytes"`
+		RAMBytes int64          `json:"ram_bytes"`
+		Decision map[string]any `json:"decision"`
+		Notes    []string       `json:"notes"`
 	}
-	if _, err := os.Stat(diskRequestPath); err != nil {
-		t.Fatalf("disk request missing: %v", err)
+	if err := json.Unmarshal(out.Bytes(), &report); err != nil {
+		t.Fatalf("admit-check output: %v\n%s", err, out.String())
+	}
+	if report.VRAM != 12<<30 || report.RAMBytes != 8<<30 || !strings.Contains(report.Asks, "vram 12.0 GiB") {
+		t.Fatalf("admit-check does not say what the plan asks for: %s", out.String())
+	}
+	if report.Decision != nil || len(report.Notes) == 0 {
+		t.Fatalf("admit-check decided without a run time: %s", out.String())
 	}
 	if err := runJobsTransition(deps, []string{"--id", testPlanJobID, "--to", "admitted", "--reason", "test admission"}); err != nil {
 		t.Fatalf("admit: %v", err)
@@ -619,7 +629,8 @@ printf '{}' > "$out/adapter_config.json"
 		return ""
 	}, &out, &errOut)
 	deps.Now = func() time.Time { return time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC) }
-	deps.Admission = forgeCapacityRunner{}
+	host := admissiontest.NewHost(t, 0)
+	deps.Admission = host.Broker
 	if err := runPlansCreate(deps, []string{"--input", inputPath, "--out", planPath}); err != nil {
 		t.Fatalf("plans create: %v", err)
 	}
@@ -653,64 +664,9 @@ printf '{}' > "$out/adapter_config.json"
 	if !strings.Contains(string(body), `"claims"`) || !strings.Contains(string(body), `"status": "completed"`) {
 		t.Fatalf("run receipt missing admission evidence: %s", body)
 	}
-}
-
-type forgeCapacityRunner struct{}
-
-func (forgeCapacityRunner) Run(_ context.Context, args ...string) ([]byte, error) {
-	if len(args) < 2 || args[0] != "capacity" {
-		return nil, errors.New("unexpected capacity command")
+	if live := host.Live("model-forge:" + testPlanJobID); len(live) != 0 {
+		t.Fatalf("claims still held after the run settled: %+v", live)
 	}
-	value := func(name string) string {
-		for i := 0; i < len(args)-1; i++ {
-			if args[i] == name {
-				return args[i+1]
-			}
-		}
-		return ""
-	}
-	switch args[1] {
-	case "claim":
-		kind := value("--resource-kind")
-		return json.Marshal(map[string]any{
-			"verdict": map[string]any{"kind": "grant"},
-			"claim": map[string]any{
-				"claim_id": "claim-" + kind, "generation": 1, "owner_id": value("--owner-id"),
-				"resource_kind": kind, "amount_bytes": mustInt(value("--preferred")), "status": "granted",
-			},
-		})
-	case "heartbeat":
-		return []byte(`{"claim_id":"claim","generation":1,"status":"granted"}`), nil
-	case "release":
-		return []byte(`{}`), nil
-	case "disk-reserve":
-		var request struct {
-			OwnerID string `json:"owner_id"`
-			JobID   string `json:"job_id"`
-		}
-		if body, err := os.ReadFile(value("--request-file")); err == nil {
-			_ = json.Unmarshal(body, &request)
-		}
-		if request.OwnerID == "" {
-			request.OwnerID = "model-forge:job-lora-1"
-		}
-		if request.JobID == "" {
-			request.JobID = "job-lora-1"
-		}
-		return json.Marshal(map[string]any{"id": "disk-1", "owner_id": request.OwnerID, "job_id": request.JobID, "status": "active"})
-	case "disk-heartbeat", "disk-sample":
-		return []byte(`{"status":"active"}`), nil
-	case "disk-complete":
-		return []byte(`{"id":"disk-1","status":"completed"}`), nil
-	default:
-		return nil, errors.New("unexpected capacity subcommand " + args[1])
-	}
-}
-
-func mustInt(value string) int64 {
-	var parsed int64
-	_, _ = fmt.Sscan(value, &parsed)
-	return parsed
 }
 
 func TestVariantsServePlanApplyRollback(t *testing.T) {
@@ -1345,7 +1301,8 @@ func TestJobsRunMarksFailedWhenArtifactIsMissing(t *testing.T) {
 		return ""
 	}, &out, &errOut)
 	deps.Now = func() time.Time { return time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC) }
-	deps.Admission = forgeCapacityRunner{}
+	host := admissiontest.NewHost(t, 0)
+	deps.Admission = host.Broker
 	if err := runPlansCreate(deps, []string{"--input", inputPath, "--out", planPath}); err != nil {
 		t.Fatalf("plans create: %v", err)
 	}
@@ -1373,5 +1330,8 @@ func TestJobsRunMarksFailedWhenArtifactIsMissing(t *testing.T) {
 	}
 	if !strings.Contains(string(body), "artifact collection failed") {
 		t.Fatalf("run receipt missing artifact failure: %s", body)
+	}
+	if live := host.Live("model-forge:" + testPlanJobID); len(live) != 0 {
+		t.Fatalf("claims still held after the run settled: %+v", live)
 	}
 }

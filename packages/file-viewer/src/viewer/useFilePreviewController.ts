@@ -28,10 +28,16 @@ function isDirectorySort(value: unknown): value is DirectorySort {
   return value === "dirs_first_name" || value === "name" || value === "size_desc" || value === "mtime_desc";
 }
 
-function persistedDirectoryView(preferences: Parameters<typeof readViewPreference>[0]): { sort: DirectorySort; showHidden: boolean } {
-  const sort = readViewPreference(preferences, VIEW_PREFERENCE_KEYS.directorySort, DEFAULT_SORT, isDirectorySort);
-  const showHidden = readViewPreference(preferences, VIEW_PREFERENCE_KEYS.directoryShowHidden, false, (value): value is boolean => typeof value === "boolean");
+function persistedDirectoryView(preferences: Parameters<typeof readViewPreference>[0], fallback?: Pick<PreviewListing, "sort" | "showHidden">) {
+  const sort = readViewPreference(preferences, VIEW_PREFERENCE_KEYS.directorySort, fallback?.sort ?? DEFAULT_SORT, isDirectorySort);
+  const showHidden = readViewPreference(preferences, VIEW_PREFERENCE_KEYS.directoryShowHidden, fallback?.showHidden ?? false, (value): value is boolean => typeof value === "boolean");
   return { sort, showHidden };
+}
+
+function rememberedArchiveView(preferences: Parameters<typeof readViewPreference>[0], view = DEFAULT_ARCHIVE_VIEW): ArchiveView {
+  const sort = readViewPreference(preferences, VIEW_PREFERENCE_KEYS.archiveSort, view.sort, (value): value is ArchiveView["sort"] => value === "name" || value === "size");
+  const showHidden = readViewPreference(preferences, VIEW_PREFERENCE_KEYS.archiveShowHidden, view.showHidden, (value): value is boolean => typeof value === "boolean");
+  return sort === view.sort && showHidden === view.showHidden ? view : { ...view, sort, showHidden, page: 1 };
 }
 
 // useFilePreviewController owns the file-preview viewer's state machine over a
@@ -228,9 +234,7 @@ export function useFilePreviewController(source: PreviewSource) {
           apply(s => ({ ...s, status: "loadingListing" }));
           const archive = await src.listArchive(model, request.signal);
           if (reqId !== reqIdRef.current) return;
-          const sort = archiveView?.sort ?? readViewPreference(viewPreferencesRef.current, VIEW_PREFERENCE_KEYS.archiveSort, DEFAULT_ARCHIVE_VIEW.sort, (value): value is ArchiveView["sort"] => value === "name" || value === "size");
-          const showHidden = archiveView?.showHidden ?? readViewPreference(viewPreferencesRef.current, VIEW_PREFERENCE_KEYS.archiveShowHidden, DEFAULT_ARCHIVE_VIEW.showHidden, (value): value is boolean => typeof value === "boolean");
-          apply(s => ({ ...s, status: "ready", model, archive, archiveView: archiveView ? { ...archiveView, sort, showHidden } : { ...DEFAULT_ARCHIVE_VIEW, sort, showHidden } }));
+          apply(s => ({ ...s, status: "ready", model, archive, archiveView: rememberedArchiveView(viewPreferencesRef.current, archiveView) }));
           return;
         }
         if (model.listingAvailable) {
@@ -300,9 +304,9 @@ export function useFilePreviewController(source: PreviewSource) {
       const current = stateRef.current;
       const frame = frameFrom(current);
       const stack = frame ? [...current.stack, frame].slice(-MAX_STACK_DEPTH) : current.stack;
-      // Stay in search mode while browsing so each new directory is re-probed.
       const searchCtx = current.search ? { relPath: current.search.relPath } : null;
-      void load(path, stack, { searchCtx, anchor: searchCtx ? current.anchor : undefined });
+      const target = splitHtmlFileReference(path);
+      void load(target.path, stack, { searchCtx, anchor: searchCtx ? current.anchor : target.anchor });
     },
     [load],
   );
@@ -328,8 +332,10 @@ export function useFilePreviewController(source: PreviewSource) {
     if (!previous) return;
     const stack = current.stack.slice(0, -1);
 
-    if (isExpired(previous.model)) {
-      void load(previous.requestedPath, stack, { ...previous, listOptions: listOptionsOf(previous.listing) });
+    const listOptions = previous.listing ? persistedDirectoryView(viewPreferencesRef.current, previous.listing) : undefined;
+    if (isExpired(previous.model) || (previous.listing && listOptions &&
+      (previous.listing.sort !== listOptions.sort || previous.listing.showHidden !== listOptions.showHidden))) {
+      void load(previous.requestedPath, stack, { ...previous, listOptions });
       return;
     }
 
@@ -345,7 +351,9 @@ export function useFilePreviewController(source: PreviewSource) {
       model: previous.model,
       text: previous.text,
       listing: previous.listing,
-      archive: previous.archive, archiveView: previous.archiveView, archiveSource: previous.archiveSource,
+      archive: previous.archive,
+      archiveView: previous.archiveView && rememberedArchiveView(viewPreferencesRef.current, previous.archiveView),
+      archiveSource: previous.archiveSource,
       error: null,
       loadingMore: false,
       stack,

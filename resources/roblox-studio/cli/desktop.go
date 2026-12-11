@@ -199,6 +199,19 @@ func (s studio) status() status {
 	return state
 }
 
+// requireHealthyStatus adapts the interactive desktop state to the process
+// exit contract used by resource health checks. An installed but closed
+// Studio window is not ready to accept desktop work.
+func requireHealthyStatus(state status) error {
+	if state.Healthy {
+		return nil
+	}
+	if strings.TrimSpace(state.Message) == "" {
+		return errors.New("Roblox Studio is not healthy on the current desktop")
+	}
+	return errors.New(state.Message)
+}
+
 func (s studio) start() error {
 	exe, err := s.launchableStudio()
 	if err != nil {

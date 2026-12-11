@@ -12,6 +12,11 @@ than appending DSN text. `JournalSizeLimitBytes` sets a positive retained journa
 or WAL limit after a reset; zero preserves the existing SQLite default. This
 does not bound the WAL while readers prevent a checkpoint.
 
+Use `SQLiteLiveReadOnlyDSNAt` for a read-only connection that must see a live
+writer's committed WAL data. It creates no files and participates in SQLite
+locking. `SQLiteReadOnlyDSNAt` is for external inspection: it uses immutable
+mode for a quiescent database and normal locking when a WAL is present.
+
 ## SQLite file maintenance
 
 Declare the main file and both SQLite sidecars in the scenario's storage entries.
@@ -43,6 +48,39 @@ checkpoint. It must not assume authority to rewrite an existing database.
 
 3. Error model
 - Responsibility: classify caller-facing storage failures.
+
+## Brownfield SQL migrations
+
+Real-user schema evolution belongs to the owning domain under
+`internal/<domain>/migrations/`. Embed timestamped SQL files and implement
+`database.MigrationProvider` with a stable domain ID and the embedded
+filesystem. Migration files contain one `-- +goose Up` section and no Down
+section; recovery uses the owner-approved recovery point, not reverse SQL.
+
+`database.DescribeMigrations` returns a digest over the ordered migration file
+names and bytes plus the required version. It also exposes each version's file
+digest. Bind that identity to the exact candidate. `database.ObserveMigrations`
+reads the domain's version and content-lineage tables without creating them and
+returns the applied and pending versions. Every applied version must match the
+candidate's exact file digest; changing a historical migration while adding a
+new one is unknown and fails closed. The version row and content digest are
+written in the same Goose transaction, so a migration cannot commit without
+its identity. Migrations that disable transactions are rejected. A missing
+history table, missing version-zero baseline, missing content lineage for an
+applied migration, out-of-set version, or non-prefix history is unknown and
+fails closed. Do not infer a baseline or stamp an existing database during
+service startup.
+
+`database.ApplyMigrations` checks the reviewed migration-set digest and
+predecessor version again before applying forward migrations. Callers must
+serialize this operation behind the target's release fence, bind its inputs to
+the reviewed candidate and recovery point, and verify the resulting version
+before declaring activation complete. `EnsureSchemas` remains the declarative
+greenfield path; it is not brownfield migration evidence.
+
+This substrate currently has no baseline-adoption operation. A production
+database with an unknown schema therefore remains ineligible for migration
+apply until an owner-reviewed observation and baseline workflow exists.
 
 ## Storage Classes
 

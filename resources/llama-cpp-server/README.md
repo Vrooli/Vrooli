@@ -25,7 +25,7 @@ the license and source revision remain in the durable model record.
 For LM23 derivatives, `models import-pinned-gguf` accepts the planned model ID,
 artifact SHA/bytes, source model identity, SHA-pinned rights facts and final
 transform receipt. It verifies the receipt's GGUF output digest/bytes, imports
-under the same 120 GiB-floor DiskJob, and writes a per-model receipt without
+under the same DiskJob (held to the host disk floor), and writes a per-model receipt without
 changing the active model pointer or granting role eligibility. LM22's later
 held-out evaluation/canary decision remains a separate input to role use.
 

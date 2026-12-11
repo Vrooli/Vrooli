@@ -67,6 +67,9 @@ func validateFilePaths(mf Manifest) error {
 			return fmt.Errorf("UI file %s escapes scenario root", key)
 		}
 	}
+	if entry := filepath.Clean(mf.Shell.Entry); entry != "." && (filepath.IsAbs(entry) || entry == ".." || strings.HasPrefix(entry, ".."+string(filepath.Separator))) {
+		return fmt.Errorf("UI shell entry escapes scenario root")
+	}
 	return nil
 }
 

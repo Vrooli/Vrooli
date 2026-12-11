@@ -742,7 +742,9 @@ func linuxProcessStartTime(pid int) (string, bool, error) {
 	}
 	data, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(pid), "stat"))
 	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
+		// A process can exit after its manager state is read but before /proc
+		// is inspected. Linux reports that race as ESRCH on some kernels.
+		if processStatUnavailable(err) {
 			return "", false, nil
 		}
 		return "", false, err
@@ -756,4 +758,8 @@ func linuxProcessStartTime(pid int) (string, bool, error) {
 		return "", false, nil
 	}
 	return fields[19], true, nil
+}
+
+func processStatUnavailable(err error) bool {
+	return errors.Is(err, os.ErrNotExist) || errors.Is(err, syscall.ESRCH)
 }

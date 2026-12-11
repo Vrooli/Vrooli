@@ -7,75 +7,47 @@ import (
 	"time"
 
 	"github.com/vrooli/api-core/schedule"
+	"github.com/vrooli/api-core/scheduletest"
 )
 
-// fakeClock drives scheduler cycles without sleeping, so a 15-minute interval
-// costs nothing to test.
-type fakeClock struct {
-	mu     sync.Mutex
-	now    time.Time
-	timers []*fakeTimer
-	asked  []time.Duration
+// recordingClock composes the shared fake clock and records only the
+// scheduler-specific facts these tests assert.
+type recordingClock struct {
+	*scheduletest.FakeClock
+	mu           sync.Mutex
+	asked        []time.Duration
+	timerCreated chan struct{}
 }
 
-type fakeTimer struct {
-	ch      chan time.Time
-	stopped bool
+func newRecordingClock(start time.Time) *recordingClock {
+	return &recordingClock{FakeClock: scheduletest.New(start), timerCreated: make(chan struct{}, 1)}
 }
 
-func (t *fakeTimer) C() <-chan time.Time { return t.ch }
-
-func (t *fakeTimer) Stop() bool {
-	t.stopped = true
-	return true
-}
-func (t *fakeTimer) Reset(time.Duration) bool { t.stopped = false; return true }
-
-func newFakeClock(start time.Time) *fakeClock { return &fakeClock{now: start} }
-
-func (c *fakeClock) Now() time.Time {
+func (c *recordingClock) NewTimer(d time.Duration) schedule.Timer {
+	timer := c.FakeClock.NewTimer(d)
 	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.now
-}
-
-func (c *fakeClock) NewTimer(d time.Duration) Timer {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	t := &fakeTimer{ch: make(chan time.Time, 1)}
-	c.timers = append(c.timers, t)
 	c.asked = append(c.asked, d)
-	return t
+	c.mu.Unlock()
+	select {
+	case c.timerCreated <- struct{}{}:
+	default:
+	}
+	return timer
 }
-func (c *fakeClock) NewTicker(d time.Duration) schedule.Ticker { return schedule.System().NewTicker(d) }
-func (c *fakeClock) Sleep(d time.Duration)                     { c.now = c.now.Add(d) }
 
 // fire advances the clock and fires the most recently created timer, blocking
 // until one exists so the test never races scheduler startup.
-func (c *fakeClock) fire(t *testing.T, d time.Duration) {
+func (c *recordingClock) fire(t *testing.T, d time.Duration) {
 	t.Helper()
-	deadline := time.After(2 * time.Second)
-	for {
-		c.mu.Lock()
-		if len(c.timers) > 0 {
-			timer := c.timers[len(c.timers)-1]
-			c.timers = c.timers[:len(c.timers)-1]
-			c.now = c.now.Add(d)
-			now := c.now
-			c.mu.Unlock()
-			timer.ch <- now
-			return
-		}
-		c.mu.Unlock()
-		select {
-		case <-deadline:
-			t.Fatal("no timer was created; the scheduler never armed one")
-		case <-time.After(time.Millisecond):
-		}
+	select {
+	case <-c.timerCreated:
+		c.Advance(d)
+	case <-time.After(2 * time.Second):
+		t.Fatal("no timer was created; the scheduler never armed one")
 	}
 }
 
-func (c *fakeClock) intervalsAsked() []time.Duration {
+func (c *recordingClock) intervalsAsked() []time.Duration {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return append([]time.Duration(nil), c.asked...)
@@ -108,7 +80,7 @@ func TestSchedulerRunsOnStartAndOnEveryTick(t *testing.T) {
 	pruner := &fakePruner{before: Usage{Bytes: 10}, after: Usage{Bytes: 5}, result: Result{Deleted: 1, After: Usage{Bytes: 5}}}
 	engine := newTestEngine(t, specFor("b", Budget{MaxBytes: 100}, PrunerBuiltin), pruner)
 
-	clock := newFakeClock(time.Date(2026, 7, 31, 0, 0, 0, 0, time.UTC))
+	clock := newRecordingClock(time.Date(2026, 7, 31, 0, 0, 0, 0, time.UTC))
 	done := make(chan struct{})
 	s, err := NewScheduler(SchedulerConfig{
 		Engine:     engine,
@@ -166,7 +138,7 @@ func TestSchedulerStopsOnContextCancel(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewEngine: %v", err)
 	}
-	s, err := NewScheduler(SchedulerConfig{Engine: engine, Interval: time.Hour, Clock: newFakeClock(time.Now())})
+	s, err := NewScheduler(SchedulerConfig{Engine: engine, Interval: time.Hour, Clock: newRecordingClock(time.Now())})
 	if err != nil {
 		t.Fatalf("NewScheduler: %v", err)
 	}
@@ -188,7 +160,7 @@ func TestSchedulerSurvivesACycleError(t *testing.T) {
 	pruner := &fakePruner{measureErr: context.DeadlineExceeded}
 	engine := newTestEngine(t, specFor("b", Budget{MaxBytes: 1}, PrunerBuiltin), pruner)
 
-	clock := newFakeClock(time.Now())
+	clock := newRecordingClock(time.Now())
 	done := make(chan struct{}, 4)
 	s, err := NewScheduler(SchedulerConfig{
 		Engine:     engine,

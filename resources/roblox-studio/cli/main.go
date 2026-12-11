@@ -24,6 +24,7 @@ const usage = `Usage: resource-roblox-studio <command>
   stop              Request a graceful close of Studio
   restart           Close and reopen Studio
   status [--json]   Show installation and window status
+  health            Fail unless Studio is open and healthy on the current desktop
   version           Show the installed Studio build
   logs [--lines N]  Show recent Wine and Studio output
   mcp               Run the bundled Studio MCP server over stdio
@@ -62,7 +63,7 @@ func runWithStudio(args []string, loadStudio func() (studio, error)) error {
 	case "logs":
 		flags.IntVar(&lines, "lines", 40, "number of lines per log")
 		flags.IntVar(&lines, "tail", 40, "number of lines per log")
-	case "auth", "install", "uninstall", "preflight", "start", "open", "stop", "restart", "version", "mcp":
+	case "auth", "health", "install", "uninstall", "preflight", "start", "open", "stop", "restart", "version", "mcp":
 	default:
 		return fmt.Errorf("unknown command %q (see --help)", args[0])
 	}
@@ -96,6 +97,8 @@ func runWithStudio(args []string, loadStudio func() (studio, error)) error {
 		fmt.Println(state.Message)
 		fmt.Println("Wine prefix", state.Prefix)
 		return nil
+	case "health":
+		return requireHealthyStatus(studio.status())
 	case "version":
 		exe, err := studio.executable("RobloxStudioBeta.exe")
 		if err != nil {

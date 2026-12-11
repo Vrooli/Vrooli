@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"strconv"
 	"strings"
 )
 
@@ -11,16 +12,35 @@ import (
 // Values carries extension inputs for a future operation without changing the
 // planner signature.
 type TransportInput struct {
-	SessionID string
-	RequestID string
-	Text      string
-	Model     string
-	Agent     string
-	Title     string
-	Decision  string
-	Server    string
-	Binary    string
-	Values    map[string]string
+	SessionID   string
+	RequestID   string
+	Text        string
+	Model       string
+	Agent       string
+	Title       string
+	Decision    string
+	MessageID   string
+	Key         string
+	ServerName  string
+	Config      string
+	FormID      string
+	InboxID     string
+	Answer      string
+	Variables   string
+	Skill       string
+	Resume      string
+	Action      string
+	Resources   string
+	Save        string
+	Idle        string
+	Directory   string
+	Command     string
+	Name        string
+	Description string
+	Files       string
+	Server      string
+	Binary      string
+	Values      map[string]string
 }
 
 // TransportPlan is the exact command a supported control would execute, or the
@@ -36,6 +56,7 @@ type TransportPlan struct {
 	Params    map[string]string `json:"params,omitempty"`
 	Body      map[string]any    `json:"body,omitempty"`
 	Command   []string          `json:"command,omitempty"`
+	Pending   bool              `json:"pending,omitempty"`
 	Reason    string            `json:"reason,omitempty"`
 }
 
@@ -66,11 +87,11 @@ func (c *Contract) PlanTransport(operationID, event string, input TransportInput
 	if err != nil {
 		return plan, err
 	}
-	body, err := resolveTransportBody(operation.ID, binding, values)
+	body, err := resolveBodyFields(operation.ID, binding.Body, binding.OptionalBody, values)
 	if err != nil {
 		return plan, err
 	}
-	command, path, err := c.transportCommand(binding, plan.Method, params, body, input)
+	command, path, err := c.buildTransportCommand(plan.Method, binding.Path, binding.Params, params, body, binding.HasBody, input)
 	if err != nil {
 		return plan, err
 	}
@@ -94,14 +115,33 @@ func resolveTransportEvent(operation Operation, event string) (string, error) {
 
 func transportValues(binding TransportBinding, event string, input TransportInput) map[string]string {
 	values := map[string]string{
-		"session":   input.SessionID,
-		"sessionID": input.SessionID,
-		"requestID": input.RequestID,
-		"text":      input.Text,
-		"model":     input.Model,
-		"agent":     input.Agent,
-		"title":     input.Title,
-		"decision":  input.Decision,
+		"session":     input.SessionID,
+		"sessionID":   input.SessionID,
+		"requestID":   input.RequestID,
+		"text":        input.Text,
+		"model":       input.Model,
+		"agent":       input.Agent,
+		"title":       input.Title,
+		"decision":    input.Decision,
+		"messageID":   input.MessageID,
+		"key":         input.Key,
+		"server":      input.ServerName,
+		"config":      input.Config,
+		"formID":      input.FormID,
+		"inboxID":     input.InboxID,
+		"answer":      input.Answer,
+		"variables":   input.Variables,
+		"skill":       input.Skill,
+		"resume":      input.Resume,
+		"action":      input.Action,
+		"resources":   input.Resources,
+		"save":        input.Save,
+		"idle":        input.Idle,
+		"directory":   input.Directory,
+		"command":     input.Command,
+		"name":        input.Name,
+		"description": input.Description,
+		"files":       input.Files,
 	}
 	for key, value := range input.Values {
 		if _, exists := values[key]; !exists || strings.TrimSpace(values[key]) == "" {
@@ -128,13 +168,13 @@ func resolveTransportParams(operationID string, binding TransportBinding, values
 	return params, nil
 }
 
-func resolveTransportBody(operationID string, binding TransportBinding, values map[string]string) (map[string]any, error) {
+func resolveBodyFields(operationID string, fields map[string]TransportField, optionalFields []string, values map[string]string) (map[string]any, error) {
 	body := map[string]any{}
 	optional := map[string]bool{}
-	for _, field := range binding.OptionalBody {
+	for _, field := range optionalFields {
 		optional[field] = true
 	}
-	for field, source := range binding.Body {
+	for field, source := range fields {
 		raw := strings.TrimSpace(values[source.From])
 		if raw == "" {
 			if optional[field] {
@@ -145,6 +185,26 @@ func resolveTransportBody(operationID string, binding TransportBinding, values m
 		switch source.Type {
 		case "string":
 			body[field] = raw
+		case "bool":
+			value, err := strconv.ParseBool(raw)
+			if err != nil {
+				return nil, fmt.Errorf("operation %q field %q expects a boolean, got %q", operationID, field, raw)
+			}
+			body[field] = value
+		case "json":
+			var value any
+			if err := json.Unmarshal([]byte(raw), &value); err != nil {
+				return nil, fmt.Errorf("operation %q field %q expects JSON: %w", operationID, field, err)
+			}
+			body[field] = value
+		case "csv":
+			values := []string{}
+			for _, part := range strings.Split(raw, ",") {
+				if part = strings.TrimSpace(part); part != "" {
+					values = append(values, part)
+				}
+			}
+			body[field] = values
 		case "model_ref":
 			ref, err := parseModelRef(raw)
 			if err != nil {
@@ -158,7 +218,7 @@ func resolveTransportBody(operationID string, binding TransportBinding, values m
 	return body, nil
 }
 
-func (c *Contract) transportCommand(binding TransportBinding, method string, params map[string]string, body map[string]any, input TransportInput) ([]string, string, error) {
+func (c *Contract) buildTransportCommand(method, pathTemplate string, pathParams []string, params map[string]string, body map[string]any, hasBody bool, input TransportInput) ([]string, string, error) {
 	command := append([]string(nil), c.Transport.Command...)
 	if len(command) == 0 {
 		return nil, "", fmt.Errorf("contract transport command is empty")
@@ -169,12 +229,12 @@ func (c *Contract) transportCommand(binding TransportBinding, method string, par
 	// opencode api takes the resolved path, not a path template plus --param:
 	// --param is for query parameters. Resolve here so the dry run is the exact
 	// command execution uses.
-	path := binding.Path
-	for _, param := range binding.Params {
+	path := pathTemplate
+	for _, param := range pathParams {
 		path = strings.ReplaceAll(path, "{"+param+"}", url.PathEscape(params[param]))
 	}
 	command = append(command, method, path)
-	if binding.HasBody || len(body) > 0 {
+	if hasBody || len(body) > 0 {
 		data, err := json.Marshal(body)
 		if err != nil {
 			return nil, "", fmt.Errorf("encode request body: %w", err)
@@ -185,6 +245,31 @@ func (c *Contract) transportCommand(binding TransportBinding, method string, par
 		command = append(command, "--server", server)
 	}
 	return command, path, nil
+}
+
+// PlanCreateSession builds the optional first step of a control that starts a
+// new session before sending its main request.
+func (c *Contract) PlanCreateSession(operationID string, input TransportInput) (TransportPlan, error) {
+	operation, ok := c.Operation(strings.TrimSpace(operationID))
+	if !ok {
+		return TransportPlan{}, fmt.Errorf("unknown operation %q", operationID)
+	}
+	binding := operation.Transport
+	plan := TransportPlan{Operation: operation.ID, Adapter: c.Transport.Adapter}
+	if !binding.Supported || !binding.CreateSession {
+		return plan, fmt.Errorf("operation %q does not create a session", operation.ID)
+	}
+	values := transportValues(binding, "", input)
+	body, err := resolveBodyFields(operation.ID, binding.CreateBody, binding.CreateOptionalBody, values)
+	if err != nil {
+		return plan, err
+	}
+	command, path, err := c.buildTransportCommand("POST", binding.CreatePath, nil, nil, body, true, input)
+	if err != nil {
+		return plan, err
+	}
+	plan.Supported, plan.Method, plan.Path, plan.Body, plan.Command = true, "POST", path, body, command
+	return plan, nil
 }
 
 // parseModelRef turns a provider/id identity into the API's Model.Ref. The

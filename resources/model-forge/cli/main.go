@@ -27,7 +27,7 @@ func main() {
 	}
 	if err := app.CLI.Run(os.Args[1:]); err != nil {
 		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
-		os.Exit(1)
+		os.Exit(forge.ExitCode(err))
 	}
 }
 

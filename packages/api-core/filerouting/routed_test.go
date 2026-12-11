@@ -8,16 +8,9 @@ import (
 	"time"
 
 	"github.com/vrooli/api-core/database"
-	"github.com/vrooli/api-core/schedule"
+	"github.com/vrooli/api-core/scheduletest"
 	"github.com/vrooli/api-core/storage"
 )
-
-type fakeClock struct{ now time.Time }
-
-func (c *fakeClock) Now() time.Time                            { return c.now }
-func (c *fakeClock) NewTimer(d time.Duration) schedule.Timer   { return schedule.System().NewTimer(d) }
-func (c *fakeClock) NewTicker(d time.Duration) schedule.Ticker { return schedule.System().NewTicker(d) }
-func (c *fakeClock) Sleep(d time.Duration)                     { c.now = c.now.Add(d) }
 
 func testPaths(root string) storage.Paths {
 	return storage.Paths{ConfigDir: filepath.Join(root, "config"), DataDir: filepath.Join(root, "data"), CacheDir: filepath.Join(root, "cache"), LogsDir: filepath.Join(root, "logs"), StateDir: filepath.Join(root, "state")}
@@ -129,7 +122,7 @@ func TestClearRetainedTestRootsRefusesAnotherActiveLease(t *testing.T) {
 }
 
 func TestRoutedRootsPickAndWriteEvidence(t *testing.T) {
-	clock := &fakeClock{now: time.Unix(100, 0)}
+	clock := scheduletest.New(time.Unix(100, 0))
 	routes := New(testPaths("/primary"))
 	routes.SetClock(clock)
 	if err := routes.InstallTestRoots(testPaths("/leased"), "lease-a", time.Minute); err != nil {
@@ -150,7 +143,7 @@ func TestRoutedRootsPickAndWriteEvidence(t *testing.T) {
 		t.Fatalf("test root writes = %d, want 1", got)
 	}
 
-	clock.now = clock.now.Add(2 * time.Minute)
+	clock.SetNow(clock.Now().Add(2 * time.Minute))
 	expired, err := routes.Pick(testMode, storage.ClassConfig)
 	if err != nil || expired != "/primary/config" {
 		t.Fatalf("expired Pick = %q, %v", expired, err)
@@ -162,7 +155,7 @@ func TestRoutedRootsPickAndWriteEvidence(t *testing.T) {
 }
 
 func TestPickRequiredRefusesMissingAndExpiredTestRoots(t *testing.T) {
-	clock := &fakeClock{now: time.Unix(100, 0)}
+	clock := scheduletest.New(time.Unix(100, 0))
 	routes := New(testPaths("/primary"))
 	routes.SetClock(clock)
 	ctx := database.WithTestMode(context.Background())
@@ -176,7 +169,7 @@ func TestPickRequiredRefusesMissingAndExpiredTestRoots(t *testing.T) {
 	if err != nil || root != "/isolated/data" {
 		t.Fatalf("%q %v", root, err)
 	}
-	clock.now = clock.now.Add(2 * time.Minute)
+	clock.SetNow(clock.Now().Add(2 * time.Minute))
 	if _, err := routes.PickRequired(ctx, storage.ClassData); err == nil {
 		t.Fatal("expired lease fell back to production")
 	}
@@ -187,7 +180,7 @@ func TestPickRequiredRefusesMissingAndExpiredTestRoots(t *testing.T) {
 }
 
 func TestLeaseExpiryIsConsistentAcrossPinnedAndUnpinnedRoutes(t *testing.T) {
-	clock := &fakeClock{now: time.Unix(100, 0)}
+	clock := scheduletest.New(time.Unix(100, 0))
 	routes := New(testPaths("/primary"))
 	routes.SetClock(clock)
 	if err := routes.InstallTestRoots(testPaths("/isolated"), "lease-a", time.Minute); err != nil {
@@ -197,7 +190,7 @@ func TestLeaseExpiryIsConsistentAcrossPinnedAndUnpinnedRoutes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("pin roots: %v", err)
 	}
-	clock.now = clock.now.Add(time.Minute)
+	clock.SetNow(clock.Now().Add(time.Minute))
 
 	if _, err := routes.PickRequired(database.WithTestMode(context.Background()), storage.ClassData); err == nil {
 		t.Fatal("unbound writer selected roots at the exact lease expiry")
@@ -215,7 +208,7 @@ func TestLeaseExpiryIsConsistentAcrossPinnedAndUnpinnedRoutes(t *testing.T) {
 }
 
 func TestResumeTestRootsReplacesExpiredBindingAndInvalidatesOldPin(t *testing.T) {
-	clock := &fakeClock{now: time.Unix(100, 0)}
+	clock := scheduletest.New(time.Unix(100, 0))
 	primary := createRootTree(t, t.TempDir())
 	routes := New(primary)
 	routes.SetClock(clock)
@@ -232,7 +225,7 @@ func TestResumeTestRootsReplacesExpiredBindingAndInvalidatesOldPin(t *testing.T)
 	if got := routes.LeaseStats().TestRootWrites; got != 1 {
 		t.Fatalf("initial test writes = %d, want 1", got)
 	}
-	clock.now = clock.now.Add(time.Minute + time.Second)
+	clock.SetNow(clock.Now().Add(time.Minute + time.Second))
 
 	newRoot := t.TempDir()
 	newRoots := createRootTree(t, newRoot)
@@ -265,7 +258,7 @@ func TestResumeTestRootsReplacesExpiredBindingAndInvalidatesOldPin(t *testing.T)
 }
 
 func TestResumeTestRootsRefusesLiveBindingWithSameLeaseID(t *testing.T) {
-	clock := &fakeClock{now: time.Unix(100, 0)}
+	clock := scheduletest.New(time.Unix(100, 0))
 	primary := createRootTree(t, t.TempDir())
 	routes := New(primary)
 	routes.SetClock(clock)
@@ -345,7 +338,7 @@ func TestPinnedTestRootsFromAnotherOwnerFailsWithoutChangingEitherOwner(t *testi
 }
 
 func TestPinnedTestRootsExpiryAndLeaseMismatchFailClosed(t *testing.T) {
-	clock := &fakeClock{now: time.Unix(100, 0)}
+	clock := scheduletest.New(time.Unix(100, 0))
 	primary := testPaths(t.TempDir())
 	routes := New(primary)
 	routes.SetClock(clock)
@@ -360,7 +353,7 @@ func TestPinnedTestRootsExpiryAndLeaseMismatchFailClosed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	clock.now = clock.now.Add(time.Minute + time.Second)
+	clock.SetNow(clock.Now().Add(time.Minute + time.Second))
 	if _, err := routes.PickRequired(ctx, storage.ClassData); err == nil {
 		t.Fatal("expired pin selected a root")
 	}

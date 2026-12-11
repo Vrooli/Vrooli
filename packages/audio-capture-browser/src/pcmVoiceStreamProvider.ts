@@ -13,7 +13,7 @@ export { MAX_CONSECUTIVE_RECONNECTS, RECONNECT_BACKOFF_MS } from "./reconnectBac
 import { acquireMicStream, registerMicStream, releaseMicLease, type MicLease, type MicReleaseReason } from "./voice/micOwnership";
 import { VOICE_CAPTURE_AUDIO_CONSTRAINTS } from "./voice/audioConstraints";
 import { getSharedAudioContext } from "./voice/sharedAudioContext";
-import type { LastTurnAudio } from "./voice/types";
+import { classifyVoiceProviderFailure, createVoiceProviderFailure, type LastTurnAudio, type VoiceProviderFailure } from "./voice/types";
 import type { WakeWordCaptureHandoff } from "./voice/wakeword/passiveListener";
 
 export type SharedPcmCaptureFactory = (
@@ -28,7 +28,7 @@ export interface SharedPcmVoiceStreamProviderOptions {
   readonly getAudioContext?: () => AudioContext;
   readonly onStatus?: (status: VoiceTransportStatus) => void;
   readonly onResult?: (text: string) => void;
-  readonly onError?: (message: string) => void;
+  readonly onError?: (failure: VoiceProviderFailure) => void;
   readonly onPartial?: (text: string, segmentLocal?: boolean) => void;
   readonly onSegmentFinal?: (text: string, index: number, speakerPolicy?: string, endSample?: number) => void;
   readonly captureFactory?: SharedPcmCaptureFactory;
@@ -152,7 +152,7 @@ export class PcmVoiceStreamProvider {
 
   onLocalCaptureReady: ((stream: MediaStream, stopInput: () => void) => void) | null = null;
   onResult: ((text: string) => void) | null = null;
-  onError: ((error: string) => void) | null = null;
+  onError: ((error: VoiceProviderFailure) => void) | null = null;
   onStatus: ((status: VoiceTransportStatus) => void) | null = null;
   onDiagnostic: ((diagnostic: StreamTurnDiagnostic) => void) | null = null;
   onPartial: ((text: string, segmentLocal?: boolean) => void) | null = null;
@@ -241,12 +241,6 @@ export class PcmVoiceStreamProvider {
     return reduced;
   }
   private status(code: string, message: string): void { this.diagnostic.status(code); this.publishDiagnostic(); this.onStatus?.({ code, message }); }
-  private cleanServerError(message: string): string {
-    return /dial tcp|connect(?:ion)? refused|wss?:\/\//i.test(message)
-      ? "The speech backend is unavailable; retry the turn."
-      : message;
-  }
-
   private handleWriteFailure(error: unknown): void {
     if (this.terminalFailure) return;
     const typed = error instanceof PcmStreamWriteError ? error : new PcmStreamWriteError(error);
@@ -274,7 +268,7 @@ export class PcmVoiceStreamProvider {
     this.diagnostic.terminal("failed", typed.code);
     this.publishDiagnostic();
     this.status(typed.code, "Audio recovery storage failed; the captured turn was retained for recovery.");
-    this.onError?.("Audio capture could not be saved safely; the turn was retained for recovery.");
+    this.onError?.(createVoiceProviderFailure("audio_recovery_storage_failed"));
   }
 
   private hasRetainedTurnAudio(): boolean {
@@ -326,13 +320,14 @@ export class PcmVoiceStreamProvider {
       });
   }
 
-  private failWithoutRetainedAudio(code: string, message: string): void {
+  private failWithoutRetainedAudio(code: string): void {
     if (this.finalReceived || this.terminalFailure) return;
+    const failure = classifyVoiceProviderFailure(code);
     this.terminalFailure = true;
-    this.diagnostic.error(code);
-    this.diagnostic.terminal("failed", code);
+    this.diagnostic.error(failure.code);
+    this.diagnostic.terminal("failed", failure.code);
     this.publishDiagnostic();
-    this.onError?.(message);
+    this.onError?.(failure);
   }
 
   private retainPcm(samples: Int16Array): void {
@@ -451,7 +446,7 @@ export class PcmVoiceStreamProvider {
       this.diagnostic.terminal("failed", "mic_source_lost");
       this.publishDiagnostic();
       this.status("mic_source_lost", "Microphone access was lost and could not be reacquired; the recovery journal was retained.");
-      this.onError?.("Microphone access was lost and could not be reacquired.");
+      this.onError?.(createVoiceProviderFailure("microphone_access_lost"));
     } finally {
       if (this.reacquiringGeneration === recoveryGeneration) this.reacquiringGeneration = null;
     }
@@ -680,7 +675,7 @@ export class PcmVoiceStreamProvider {
                 return;
               }
               if (!text.trim() && this.deliveredSegments.size === 0 && this.retainedPcm.isOverflowed) {
-                this.failWithoutRetainedAudio("retained_audio_budget_exceeded", "Streaming transcription ended without a complete bounded recovery copy; retry the turn.");
+                this.failWithoutRetainedAudio("retained_audio_budget_exceeded");
                 return;
               }
               this.finalReceived = true;
@@ -691,27 +686,28 @@ export class PcmVoiceStreamProvider {
               this.deliverTerminal(text, "final");
             });
           },
-          onError: (code, text) => {
+          onError: (code) => {
             if (code === "composition_mismatch") {
               this.stopped = true;
               this.capture?.stop();
               this.capture = null;
               this.unbindTracks();
               this.releaseOwnStream("provider-error");
-              this.failWithoutRetainedAudio(code, this.cleanServerError(text));
+              this.failWithoutRetainedAudio(code);
               return;
             }
             if (code === "backend_restart") {
               this.diagnostic.status(code);
               this.publishDiagnostic();
-              this.status(code, this.cleanServerError(text));
+              this.status(code, "Speech backend restarted; reconnecting.");
               return;
             }
-            this.diagnostic.error(code);
-            this.diagnostic.terminal("failed", code);
+            const failure = classifyVoiceProviderFailure(code);
+            this.diagnostic.error(failure.code);
+            this.diagnostic.terminal("failed", failure.code);
             this.publishDiagnostic();
             if (code === "incomplete_coverage") this.terminalFailure = true;
-            this.onError?.(this.cleanServerError(text));
+            this.onError?.(failure);
           },
         }, this.deliveredSegments);
       },
@@ -799,7 +795,7 @@ export class PcmVoiceStreamProvider {
     const reconnectAfterStop = this.stopped && !this.finalReceived && !this.terminalFailure && this.hasRetainedTurnAudio();
     if (this.finalReceived || this.terminalFailure || (!this.capture && !reconnectAfterStop)) {
       if (this.stopped && !this.finalReceived && !this.terminalFailure && this.retainedPcm.isOverflowed) {
-        this.failWithoutRetainedAudio("retained_audio_budget_exceeded", "Streaming transcription ended without a complete bounded recovery copy; retry the turn.");
+        this.failWithoutRetainedAudio("retained_audio_budget_exceeded");
       }
       return;
     }
@@ -887,9 +883,6 @@ export class PcmVoiceStreamProvider {
 		if (!this.hasRetainedTurnAudio()) {
 			this.failWithoutRetainedAudio(
 				this.retainedPcm.isOverflowed ? "retained_audio_budget_exceeded" : "no_recoverable_audio",
-				this.retainedPcm.isOverflowed
-					? "Streaming transcription ended without a complete bounded recovery copy; retry the turn."
-					: "Streaming transcription ended without recoverable audio.",
 			);
 			return;
 		}
@@ -900,11 +893,8 @@ export class PcmVoiceStreamProvider {
       const pcm = this.recoveryPcm();
       if (!pcm || pcm.length === 0) {
         this.failWithoutRetainedAudio(
-          this.retainedPcm.isOverflowed ? "retained_audio_budget_exceeded" : "no_recoverable_audio",
-          this.retainedPcm.isOverflowed
-            ? "Streaming transcription ended without a complete bounded recovery copy; retry the turn."
-            : "Streaming transcription ended without recoverable audio.",
-        );
+				this.retainedPcm.isOverflowed ? "retained_audio_budget_exceeded" : "no_recoverable_audio",
+			);
         return;
       }
       this.finalReceived = true;
@@ -949,12 +939,11 @@ export class PcmVoiceStreamProvider {
       const code = err instanceof Error && err.message === "retained_route_unavailable"
         ? "retained_route_unavailable"
         : "http_fallback_failed";
-      this.diagnostic.error(code);
-      this.diagnostic.terminal("failed", code);
+      const failure = classifyVoiceProviderFailure(code);
+      this.diagnostic.error(failure.code);
+      this.diagnostic.terminal("failed", failure.code);
       this.publishDiagnostic();
-      this.onError?.(code === "retained_route_unavailable"
-        ? "Streaming stopped; retained audio could not be sent because the exact local recovery route is unavailable."
-        : "Streaming transcription and retained-audio recovery failed.");
+      this.onError?.(failure);
     }
   }
 
@@ -1107,7 +1096,7 @@ export class PcmVoiceStreamProvider {
       this.diagnostic.error(code);
       this.diagnostic.terminal("failed", code);
       this.publishDiagnostic();
-      this.onError?.(startupOverflowed ? error.message : "Audio capture could not be started.");
+      this.onError?.(createVoiceProviderFailure(startupOverflowed ? "capture_startup_buffer_full" : "capture_start_failed"));
       throw error;
     });
     this.diagnostic.state("recording");
@@ -1138,8 +1127,9 @@ export class PcmVoiceStreamProvider {
 		this.diagnostic.error("journal_restore_failed");
 		this.diagnostic.terminal("failed", "journal_restore_failed");
 		this.publishDiagnostic();
-		this.status("journal_restore_failed", message);
-		throw new Error(message);
+		const failure = createVoiceProviderFailure("journal_restore_failed");
+		this.status("journal_restore_failed", failure.message);
+		throw Object.assign(new Error(failure.message), { code: failure.code });
 	}
     if (!restored.error && restored.snapshot) {
       const snapshot = restored.snapshot;
@@ -1246,9 +1236,9 @@ export class PcmVoiceStreamProvider {
     }
     if (loadUnfinishedSession()?.sessionId === sessionId) forgetUnfinishedSession();
     this.diagnostic.terminal("cancelled", "mic_permission_revoked");
-    const message = "Microphone permission was revoked. Restore browser microphone access before starting a new turn.";
-    this.status("mic_permission_revoked", message);
-    this.onError?.(message);
+    const failure = createVoiceProviderFailure("microphone_permission_revoked");
+    this.status("mic_permission_revoked", failure.message);
+    this.onError?.(failure);
   }
 
   /** Stop acquiring or sending PCM and persist the accepted tail for local download. */

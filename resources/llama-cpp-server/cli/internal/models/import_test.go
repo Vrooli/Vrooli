@@ -107,8 +107,8 @@ func TestVariantImportBindsLineageWithoutActivatingOrGrantingRoleEligibility(t *
 	if err := json.Unmarshal(body, &persisted); err != nil || persisted.VariantLineage == nil || persisted.VariantLineage.RightsReceiptRef != rightsPath {
 		t.Fatalf("persisted derivative lineage: %+v err=%v", persisted, err)
 	}
-	if admitter.request.FloorBytes != 120<<30 {
-		t.Fatalf("import disk job omitted the 120 GiB floor: %+v", admitter.request)
+	if admitter.request.FloorBytes != 0 {
+		t.Fatalf("import disk job named its own floor instead of the host floor: %+v", admitter.request)
 	}
 	duplicate, err := ImportPinnedGGUF(context.Background(), source, data, &noAdmission{}, model, lineage, time.Now().Add(time.Hour))
 	if err != nil {

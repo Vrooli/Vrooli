@@ -11,7 +11,10 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { computeReportDigest } from './contracts.js'
+import { safeErrorDetails } from './agent.js'
+import { experienceTaskIdPattern, reduceTaskLifecycles } from './taskLifecycle.js'
 import {
+  EXPERIENCE_DEFAULTS,
   type ExperienceActionEvent,
   type ExperienceAlertEvent,
   type ExperienceAlertMetric,
@@ -31,6 +34,7 @@ import {
   type ExperienceSelectEvent,
   type ExperienceSession,
   type ExperienceSignalEvent,
+  type ExperienceTaskMetric,
   type ExperienceTotals,
 } from './types.js'
 
@@ -64,16 +68,40 @@ export interface AnalyzeOptions {
   /** Directory containing experience/index.json, or a scenario root. */
   specDir?: string
   /**
-   * Capabilities the operator is expected to use (from the scenario policy).
+   * Capabilities expected from the scenario policy.
    * One with no observed clicks is reported as unobserved, so an alternative
    * path that exists but is not discovered becomes visible.
    */
   capabilities?: ExperienceCapabilityDeclaration[]
+  /** Exact query values safe to retain in route labels; all others are dropped. */
+  routeParams?: Record<string, string[]>
+  /** Scenario-declared operation labels accepted in task lifecycle signals. */
+  taskOperations?: string[]
+  /** Exclude sessions that started before this epoch timestamp. */
+  sinceMs?: number
   /** Include automation-driven sessions in the metrics. Default: false. */
   includeAutomation?: boolean
   minFlowCount?: number
   maxFlows?: number
   now?: number
+}
+
+/** Strip query values and fragments unless the scenario explicitly declares an exact safe value. */
+function sanitizeExperienceRoute(value: string, routeParams: Record<string, string[]> = {}): string {
+  try {
+    const parsed = new URL(value, 'http://experience.local')
+    const params = new URLSearchParams()
+    Object.keys(routeParams).sort().forEach((key) => {
+      const allowed = new Set(routeParams[key] ?? [])
+      parsed.searchParams.getAll(key).forEach((item) => {
+        if (allowed.has(item)) params.append(key, item)
+      })
+    })
+    const query = params.toString()
+    return `${parsed.pathname}${query ? `?${query}` : ''}`.slice(0, 300)
+  } catch {
+    return value.split(/[?#]/, 1)[0]!.slice(0, 300) || '/'
+  }
 }
 
 export interface AnalyzeResult {
@@ -95,6 +123,49 @@ function median(values: number[]): number | null {
 
 function ratio(numerator: number, denominator: number): number {
   return denominator === 0 ? 0 : numerator / denominator
+}
+
+export function summarizeTasks(sessions: ExperienceSession[], declaredOperations: string[] = []): ExperienceTaskMetric[] {
+  const operations = new Set(declaredOperations.filter((operation) => /^[a-z][a-z0-9-]{0,39}$/.test(operation)))
+  const tasks = reduceTaskLifecycles(sessions, {
+    taskIdPattern: experienceTaskIdPattern,
+    acceptEvent: (_session, event) => {
+      const detail = event.detail ?? {}
+      const operation = typeof detail.operation === 'string' ? detail.operation : ''
+      return operations.has(operation) && !(operation === 'queue-admission' && detail.step === 'receipt_lookup')
+    },
+  })
+
+  const grouped = new Map<string, { starts: number; linkedJobs: number; durations: number[]; backendDurations: number[]; uiOverheads: number[]; outcomes: Map<string, number> }>()
+  for (const task of tasks.values()) {
+    const value = grouped.get(task.operation) ?? { starts: 0, linkedJobs: 0, durations: [], backendDurations: [], uiOverheads: [], outcomes: new Map<string, number>() }
+    value.starts += 1
+    const jobId = task.finishDetail?.jobId
+    if (typeof jobId === 'string' && experienceTaskIdPattern.test(jobId)) value.linkedJobs += 1
+    if (task.finishedAt !== undefined && task.status) {
+      const duration = Math.max(0, task.finishedAt - task.startedAt)
+      value.durations.push(duration)
+      const backendDurationMs = task.finishDetail?.backendDurationMs
+      if (typeof backendDurationMs === 'number' && Number.isFinite(backendDurationMs) && backendDurationMs >= 0 && backendDurationMs <= duration) {
+        value.backendDurations.push(backendDurationMs)
+        value.uiOverheads.push(duration - backendDurationMs)
+      }
+      value.outcomes.set(task.status, (value.outcomes.get(task.status) ?? 0) + 1)
+    }
+    grouped.set(task.operation, value)
+  }
+  return Array.from(grouped.entries()).map(([operation, value]) => ({
+    operation,
+    starts: value.starts,
+    linkedJobs: value.linkedJobs,
+    finished: value.durations.length,
+    medianDurationMs: median(value.durations) === null ? null : round(median(value.durations)!),
+    totalDurationMs: value.durations.reduce((sum, duration) => sum + duration, 0),
+    backendMeasured: value.backendDurations.length,
+    medianBackendDurationMs: median(value.backendDurations) === null ? null : round(median(value.backendDurations)!),
+    medianUiOverheadMs: median(value.uiOverheads) === null ? null : round(median(value.uiOverheads)!),
+    outcomes: Array.from(value.outcomes.entries()).sort(([a], [b]) => a.localeCompare(b)).map(([status, count]) => ({ status, count })),
+  })).sort((a, b) => b.totalDurationMs - a.totalDurationMs || a.operation.localeCompare(b.operation))
 }
 
 function hash(input: string): string {
@@ -285,15 +356,21 @@ function sessionsForJourney(
 }
 
 export function analyzeExperience(batches: ExperienceBatch[], options: AnalyzeOptions): AnalyzeResult {
-  const allSessions = buildSessions(batches)
+  const allSessions = buildSessions(batches).filter((session) => options.sinceMs === undefined || session.startedAt >= options.sinceMs)
   const fragments = allSessions.filter((session) =>
     !session.events.some((event) => event.type === 'session_start')
     && !session.events.some((event) => event.type === 'action'))
   const completeSessions = allSessions.filter((session) => !fragments.includes(session))
   const automationSessions = completeSessions.filter((session) => session.automation === true)
+  const unattributedSessions = completeSessions.filter((session) => session.automation === undefined)
   const sessions = options.includeAutomation
-    ? completeSessions
-    : completeSessions.filter((session) => session.automation !== true)
+    ? completeSessions.filter((session) => session.automation !== undefined)
+    : completeSessions.filter((session) => session.automation === false)
+  sessions.forEach((session) => session.events.forEach((event) => {
+    if (event.type === 'session_start' || event.type === 'route') event.route = sanitizeExperienceRoute(event.route, options.routeParams)
+    if (event.type === 'route' && event.from) event.from = sanitizeExperienceRoute(event.from, options.routeParams)
+    if (event.type === 'friction' && event.route) event.route = sanitizeExperienceRoute(event.route, options.routeParams)
+  }))
   const spec = loadDeclaredSpec(options.specDir)
   const minFlowCount = options.minFlowCount ?? 3
   const maxFlows = options.maxFlows ?? 12
@@ -312,29 +389,47 @@ export function analyzeExperience(batches: ExperienceBatch[], options: AnalyzeOp
   let eventCount = 0
   let awayTotalMs = 0
   let returnsTotal = 0
-  const foregroundMs: number[] = []
+  const engagedMs: number[] = []
+  const foregroundSessionMs: number[] = []
   const sessionStats = new Map<string, { actions: number; returns: number; activeMs: number }>()
 
   const sessionsForFlows = sessions.map((session) => {
     const tokens: FlowToken[] = []
     let route = ''
     let routeEnteredAt = session.startedAt
-    let routeAwayMs = 0
+    let routeEngagedMs = 0
+    let engagementAnchor: number | null = null
     let routeActions = 0
     let firstActionRecorded = false
     let previousEventAt: number | null = null
     let previousTokenLabel: string | null = null
     let hiddenAt: number | null = null
-    let sessionAwayMs = 0
     let sessionActions = 0
     let sessionReturns = 0
+    let sessionAwayMs = 0
+    let sessionEngagedMs = 0
     const openAlerts: Array<{ start: number; route: string }> = []
+
+    const accountEngagement = (at: number): void => {
+      if (hiddenAt !== null) {
+        engagementAnchor = at
+        return
+      }
+      if (engagementAnchor !== null) {
+        const gap = Math.max(0, at - engagementAnchor)
+        const credited = Math.min(gap, EXPERIENCE_DEFAULTS.maxIdleGapMs)
+        sessionEngagedMs += credited
+        routeEngagedMs += credited
+      }
+      engagementAnchor = at
+    }
 
     const closeRoute = (endTs: number, scrollDepth: number | undefined): void => {
       if (!route) return
       const entry = routeStats.get(route) || { visits: 0, dwell: [], firstAction: [], actions: 0, scroll: [], returns: 0, away: [] }
       entry.visits += 1
-      entry.dwell.push(Math.max(0, endTs - routeEnteredAt - routeAwayMs))
+      if (engagementAnchor !== null) accountEngagement(endTs)
+      entry.dwell.push(routeEngagedMs)
       entry.actions += routeActions
       if (scrollDepth !== undefined && Number.isFinite(scrollDepth)) entry.scroll.push(scrollDepth)
       routeStats.set(route, entry)
@@ -343,19 +438,26 @@ export function analyzeExperience(batches: ExperienceBatch[], options: AnalyzeOp
     session.events.forEach((event) => {
       eventCount += 1
       const currentRoute = route || '/'
+      if (event.type === 'key' || event.type === 'scroll') accountEngagement(event.ts)
       if (event.type === 'route') {
         const routeEvent = event as { route: string; scrollDepth?: number }
         const nextRoute = routeEvent.route || '/'
         if (nextRoute !== route) {
+          if (route) accountEngagement(event.ts)
           closeRoute(event.ts, routeEvent.scrollDepth)
           route = nextRoute
           routeEnteredAt = event.ts
-          routeAwayMs = 0
+          routeEngagedMs = 0
+          engagementAnchor = event.ts
           routeActions = 0
           firstActionRecorded = false
         }
         const label = `route:${route}`
         if (previousTokenLabel !== label) {
+          if (tokens.length > 0 && event.ts - tokens[tokens.length - 1]!.ts > EXPERIENCE_DEFAULTS.maxIdleGapMs) {
+            tokens.length = 0
+            previousTokenLabel = null
+          }
           tokens.push({ label, display: route, ts: event.ts, route })
           previousTokenLabel = label
         }
@@ -381,13 +483,14 @@ export function analyzeExperience(batches: ExperienceBatch[], options: AnalyzeOp
 
       if (event.type === 'action') {
         const action = event as ExperienceActionEvent
+        accountEngagement(event.ts)
         actionCount += 1
         sessionActions += 1
         routeActions += 1
         const element = action.element
         if (!firstActionRecorded) {
           const entry = routeStats.get(currentRoute) || { visits: 0, dwell: [], firstAction: [], actions: 0, scroll: [], returns: 0, away: [] }
-          entry.firstAction.push(Math.max(0, event.ts - routeEnteredAt))
+          entry.firstAction.push(Math.min(Math.max(0, event.ts - routeEnteredAt), EXPERIENCE_DEFAULTS.maxIdleGapMs))
           routeStats.set(currentRoute, entry)
           firstActionRecorded = true
         }
@@ -407,6 +510,10 @@ export function analyzeExperience(batches: ExperienceBatch[], options: AnalyzeOp
 
         const label = `act:${element.fp}`
         if (previousTokenLabel !== label) {
+          if (tokens.length > 0 && event.ts - tokens[tokens.length - 1]!.ts > EXPERIENCE_DEFAULTS.maxIdleGapMs) {
+            tokens.length = 0
+            previousTokenLabel = null
+          }
           tokens.push({ label, display: displayElement(element), ts: event.ts, route: currentRoute, element })
           previousTokenLabel = label
         }
@@ -415,20 +522,22 @@ export function analyzeExperience(batches: ExperienceBatch[], options: AnalyzeOp
       }
 
       if (event.type === 'visibility') {
-        // A hidden tab is the operator leaving the page; a visible event is the
-        // return. Attribute the gap to whichever route was current so a slow
-        // dialog can be distinguished from ordinary navigation.
+        // A hidden tab records a visibility change; a visible event records a
+        // return. Attribute the gap to the current route without inferring why
+        // the page was hidden.
         const visibility = event as { state: 'hidden' | 'visible' }
         if (visibility.state === 'hidden') {
+          if (engagementAnchor !== null) accountEngagement(event.ts)
+          engagementAnchor = null
           hiddenAt = event.ts
         } else if (hiddenAt !== null) {
           const away = Math.max(0, event.ts - hiddenAt)
           hiddenAt = null
-          sessionAwayMs += away
-          routeAwayMs += away
+          engagementAnchor = event.ts
           awayTotalMs += away
           returnsTotal += 1
           sessionReturns += 1
+          sessionAwayMs += away
           const entry = routeStats.get(currentRoute) || { visits: 0, dwell: [], firstAction: [], actions: 0, scroll: [], returns: 0, away: [] }
           entry.returns += 1
           entry.away.push(away)
@@ -438,6 +547,7 @@ export function analyzeExperience(batches: ExperienceBatch[], options: AnalyzeOp
       }
 
       if (event.type === 'select') {
+        accountEngagement(event.ts)
         const selection = event as ExperienceSelectEvent
         const bucket = selectionStats.get('selection') || { count: 0, inAlert: 0, inMessage: 0, routes: new Map(), elements: new Map() }
         bucket.count += 1
@@ -544,7 +654,8 @@ export function analyzeExperience(batches: ExperienceBatch[], options: AnalyzeOp
         return
       }
 
-      if (event.type === 'field') {
+    if (event.type === 'field') {
+        accountEngagement(event.ts)
         const fieldEvent = event as { phase: 'focus' | 'blur'; field: { type: string; name: string; durationMs?: number; edited?: boolean } }
         const key = `${fieldEvent.field.type}|${fieldEvent.field.name}`
         const bucket = fieldStats.get(key) || { type: fieldEvent.field.type, focuses: 0, durations: [], edited: 0, abandoned: 0 }
@@ -562,11 +673,12 @@ export function analyzeExperience(batches: ExperienceBatch[], options: AnalyzeOp
 
       if (event.type === 'error') {
         const error = event as { message: string; source?: string; line?: number }
-        const bucket = errorStats.get(error.message) || { message: error.message, count: 0, routes: new Set<string>(), sources: new Set<string>() }
+        const safe = safeErrorDetails(error.message, error.source)
+        const bucket = errorStats.get(safe.message) || { message: safe.message, count: 0, routes: new Set<string>(), sources: new Set<string>() }
         bucket.count += 1
         bucket.routes.add(currentRoute)
-        if (error.source) bucket.sources.add(error.line ? `${error.source}:${error.line}` : error.source)
-        errorStats.set(error.message, bucket)
+        if (safe.source) bucket.sources.add(error.line ? `${safe.source}:${error.line}` : safe.source)
+        errorStats.set(safe.message, bucket)
       }
     })
 
@@ -579,11 +691,12 @@ export function analyzeExperience(batches: ExperienceBatch[], options: AnalyzeOp
       alertStats.set(open.route, bucket)
     })
 
-    foregroundMs.push(Math.max(0, session.endedAt - session.startedAt - sessionAwayMs))
+    engagedMs.push(sessionEngagedMs)
+    foregroundSessionMs.push(Math.max(0, session.endedAt - session.startedAt - sessionAwayMs))
     sessionStats.set(session.id, {
       actions: sessionActions,
       returns: sessionReturns,
-      activeMs: Math.max(0, session.endedAt - session.startedAt - sessionAwayMs),
+      activeMs: sessionEngagedMs,
     })
     return { session, tokens: tokens.slice(0, 120) }
   })
@@ -745,9 +858,9 @@ export function analyzeExperience(batches: ExperienceBatch[], options: AnalyzeOp
     }))
     .sort((a, b) => b.count - a.count)
 
-  // Leaving and returning is a signal, not a defect: a wait long enough that the
-  // operator does something else and comes back. It is derived from visibility
-  // events rather than a recorded click, so it is added after the event buckets.
+  // Leaving and returning is a signal, not a defect. It is derived from
+  // visibility events rather than a recorded click, so it is added after the
+  // event buckets.
   const returnRoutes = routes
     .filter((route) => route.returns >= 2 && route.medianAwayMs !== null && route.medianAwayMs >= 15000)
     .sort((a, b) => b.awayMs - a.awayMs)
@@ -814,13 +927,15 @@ export function analyzeExperience(batches: ExperienceBatch[], options: AnalyzeOp
     sessions: sessions.length,
     events: eventCount,
     actions: actionCount,
-    activeMs: foregroundMs.reduce((sum, item) => sum + item, 0),
+    activeMs: engagedMs.reduce((sum, item) => sum + item, 0),
     awayMs: awayTotalMs,
     returns: returnsTotal,
     automationSessions: automationSessions.length,
-    medianSessionMs: round(median(foregroundMs) ?? 0),
+    medianSessionMs: round(median(foregroundSessionMs) ?? 0),
+    medianActiveMs: round(median(engagedMs) ?? 0),
     routes: routeStats.size,
   }
+  const tasks = summarizeTasks(sessions, options.taskOperations)
 
   // A selection inside an alert is a flag on that message. Older captures
   // recorded it as `inAlert` before `inMessage` existed.
@@ -835,12 +950,24 @@ export function analyzeExperience(batches: ExperienceBatch[], options: AnalyzeOp
   if (sessions.length < 3) {
     notes.push('Fewer than three sessions: treat medians as anecdotal, not as a trend.')
   }
+  if (options.sinceMs !== undefined) {
+    notes.push(`Only sessions started on or after ${new Date(options.sinceMs).toISOString()} are included; older data remains stored.`)
+  }
+  if (sessions.length === 0 && options.sinceMs !== undefined) {
+    notes.push('No sessions started inside this report window. Open and use the scenario, then generate the report again.')
+  }
   if (automationSessions.length > 0) {
     notes.push(
       options.includeAutomation
         ? `${automationSessions.length} session(s) were driven by an automation tool and are included because --include-automation was set.`
         : `${automationSessions.length} automation-driven session(s) were excluded from the metrics. Pass --include-automation to analyse them; a dashboard in the report lists them separately.`,
     )
+  }
+  if (unattributedSessions.length > 0) {
+    notes.push(`${unattributedSessions.length} session(s) with unknown automation attribution were excluded from the metrics.`)
+  }
+  if (sessions.length > 0) {
+    notes.push('Non-automated means browser automation was not detected; it does not confirm that a person was present.')
   }
   if (fragments.length > 0) {
     notes.push(`${fragments.length} partial session(s) without a session_start and without actions were ignored; their first batch was never delivered.`)
@@ -849,16 +976,17 @@ export function analyzeExperience(batches: ExperienceBatch[], options: AnalyzeOp
     notes.push('No actions were recorded in any session. Either the pages were opened but not used, or the UI you actually used was not served by this scenario\'s instrumented server (a pre-existing tab, a different origin, or a dev server). Reload the UI and check that a session shows actions.')
   }
   notes.push('Hesitation is inferred from timing, hover, and pointer reversals. It locates friction; it does not explain it.')
-  notes.push('Leaving and returning is inferred from tab visibility. A hidden tab locates a wait; it does not explain why the operator stopped waiting.')
+  notes.push(`Time is estimated from visible interaction intervals; gaps over ${EXPERIENCE_DEFAULTS.maxIdleGapMs / 60000} minutes are capped, so an unattended tab is not counted as continuous work.`)
+  notes.push('Leaving and returning is inferred from tab visibility. A hidden tab locates a visibility change; it does not explain why the page was hidden.')
   notes.push('Text length, not text, is recorded for highlights and alerts. Pointer agitation and selection are heuristics that locate frustration; they do not prove its cause.')
-  notes.push('Repeated clicks or a highlight on a warning/error message are treated as the operator flagging that message. The finding is about the message, not a missing click target.')
-  notes.push('Rank by total time cost (frequency x duration). With one operator, statistical significance is not the point.')
+  notes.push('Repeated clicks or text selection overlapping a warning/error message are recorded as signals. They do not establish intent or prove that the message caused the activity.')
+  notes.push('Rank by total time cost (frequency x duration). With one non-automated session, statistical significance is not the point.')
   if (spec.journeys.length === 0) {
     notes.push('No declared journeys were found. Pass --spec <scenario>/experience to compare declared and observed flows.')
   }
 
-  const attributionOf = (session: ExperienceSession): 'human' | 'automation' | 'unknown' =>
-    session.automation === true ? 'automation' : session.automation === false ? 'human' : 'unknown'
+  const attributionOf = (session: ExperienceSession): 'non-automated' | 'automation' | 'unknown' =>
+    session.automation === true ? 'automation' : session.automation === false ? 'non-automated' : 'unknown'
 
   const analyzedRefs = sessions.map((session) => ({
     id: session.id,
@@ -871,17 +999,15 @@ export function analyzeExperience(batches: ExperienceBatch[], options: AnalyzeOp
     activeMs: sessionStats.get(session.id)?.activeMs ?? 0,
     attribution: attributionOf(session),
   }))
-  const excludedRefs = options.includeAutomation
-    ? []
-    : automationSessions.map((session) => ({
-      id: session.id,
-      build: session.build ?? null,
-      agent: session.agents?.length === 1 ? session.agents[0]! : null,
-      startedAt: new Date(session.startedAt).toISOString(),
-      endedAt: new Date(session.endedAt).toISOString(),
-      actions: session.events.filter((event) => event.type === 'action').length,
-      attribution: 'automation' as const,
-    }))
+  const excludedRefs = completeSessions.filter((session) => !sessions.includes(session)).map((session) => ({
+    id: session.id,
+    build: session.build ?? null,
+    agent: session.agents?.length === 1 ? session.agents[0]! : null,
+    startedAt: new Date(session.startedAt).toISOString(),
+    endedAt: new Date(session.endedAt).toISOString(),
+    actions: session.events.filter((event) => event.type === 'action').length,
+    attribution: attributionOf(session),
+  }))
 
   const report: ExperienceFrictionReport = {
     schemaVersion: 'experience-friction-report/v1',
@@ -901,6 +1027,7 @@ export function analyzeExperience(batches: ExperienceBatch[], options: AnalyzeOp
     routes,
     controls,
     flows: topFlows,
+    ...(tasks.length > 0 ? { tasks } : {}),
     friction,
     fields,
     journeys: journeyDiffs,
@@ -938,7 +1065,7 @@ function isControlElement(element: { role?: string; tag?: string; name?: string 
 }
 
 /**
- * A warning/error surface the operator can point at. Mirrors the capture
+ * A warning/error surface that may overlap activity signals. Mirrors the capture
  * agent's message surfaces so gestures recorded before `message_flag` existed
  * still read as annotations of the message.
  */
@@ -1014,7 +1141,7 @@ function buildRecommendations(input: {
       evidence: `${rage.elements.reduce((sum, element) => sum + element.count, 0)} burst(s) of three or more clicks within 1.5s on ${label}.`,
       suggestion: control
         ? 'Make the pending state visible and disable repeat submission, or remove the wait entirely.'
-        : 'Repeated clicks on a non-interactive surface mean it looks actionable but is not. Either give it the action the operator expected, or remove the affordance that invited the click.',
+        : 'Repeated clicks on a non-interactive surface can mean it reads as actionable. Confirm the intended task before adding an action or removing the affordance.',
     })
   }
 
@@ -1033,7 +1160,7 @@ function buildRecommendations(input: {
       evidence: `${repeated.elements.reduce((sum, element) => sum + element.count, 0)} repetition burst(s), most on ${label}.`,
       suggestion: control
         ? 'Offer a batch action, a persistent default, or a keyboard shortcut for this loop.'
-        : 'The operator kept clicking a surface with no action. Make the surface respond, or stop it from reading as a control.',
+        : 'Repeated clicks were recorded on a surface with no action. Confirm the intended task, then make the surface respond or stop it from reading as a control.',
     })
   }
 
@@ -1045,9 +1172,9 @@ function buildRecommendations(input: {
     recommendations.push({
       id: 'leave-and-return',
       severity: 'high',
-      title: `The operator leaves ${topRoute ?? 'a route'} and comes back`,
+      title: `Hide-and-return activity on ${topRoute ?? 'a route'}`,
       evidence: `${leaveReturn.count} hide/return cycle(s)${awaySeconds ? `, median ${awaySeconds}s away` : ''}${metric?.awayMs ? `, ${Math.round(metric.awayMs / 1000)}s away in total` : ''}.`,
-      suggestion: 'A wait long enough to leave is longer than the work available on screen. Make progress visible, and let unrelated work continue while it runs. Then check whether the alternative is discoverable: a capability that exists but is never used is its own finding.',
+      suggestion: 'This locates a wait or visibility change, not its cause. Inspect the task attempt and operation timing before changing progress feedback or offering unrelated work.',
     })
   }
 
@@ -1058,7 +1185,7 @@ function buildRecommendations(input: {
       severity: 'medium',
       title: `Long dwell with few actions at ${slow.route}`,
       evidence: `Median dwell ${Math.round(slow.medianDwellMs / 1000)}s across ${slow.visits} visits with ${slow.actionsPerVisit} actions per visit.`,
-      suggestion: 'The page is being read, not operated. Check whether the next step is visible or whether the information needed to act is present.',
+      suggestion: 'Long dwell with few recorded actions can reflect reading, waiting, or a blocked task. Inspect a task attempt before changing the next step or surrounding information.',
     })
   }
 
@@ -1069,7 +1196,7 @@ function buildRecommendations(input: {
       severity: 'medium',
       title: `Declared but unused: ${unusedCapabilities.map((capability) => capability.label || capability.id).join(', ')}`,
       evidence: `${unusedCapabilities.length} declared capability(ies) recorded no clicks across ${input.totals.actions} actions.`,
-      suggestion: 'An available path that is never used is a finding about discovery, not proof the path is wrong. Check whether it is offered at the moment it would help, whether its label says what it does, and whether using it costs the operator anything.',
+      suggestion: 'An available path that is never used is a discovery question, not proof the path is wrong. Check whether it is offered when useful, whether its label says what it does, and whether it adds effort or risk.',
     })
   }
 
@@ -1080,10 +1207,10 @@ function buildRecommendations(input: {
     const medianVisible = median(visible)
     recommendations.push({
       id: 'error-frustration',
-      severity: 'high',
-      title: 'The operator fought an error state',
+      severity: 'medium',
+      title: 'Frustration signals overlapped an alert',
       evidence: `${errorFrustration.count} frustration signal(s) while an alert was visible across ${alertCount} alert(s)${medianVisible === null ? '' : `, median ${Math.round(medianVisible / 1000)}s on screen`}.`,
-      suggestion: 'The error state is the problem: the message does not explain recovery, and the retry control reads as inert. Fix the status path, then make the error state say what happened and what the next action is.',
+      suggestion: 'This overlap locates a review area, not a cause. Inspect the captured attempt and task outcome when available; confirm whether the alert was actionable and whether its recovery action completed before changing the status path or message.',
     })
   }
 
@@ -1094,14 +1221,14 @@ function buildRecommendations(input: {
       severity: 'medium',
       title: 'The pointer circled or shook without clicking',
       evidence: `${agitation.count} slow agitation burst(s) with 1500px+ of travel and repeated direction changes, with no click.`,
-      suggestion: 'A pointer that circles without clicking usually means the operator is looking for something, or expects a control to respond. Check the surrounding affordances and whether the next step is visibly enabled.',
+      suggestion: 'This pattern can reflect search or uncertain feedback, but the pointer trace alone cannot distinguish those causes. Compare repeated attempts and inspect whether the next step is visibly enabled before changing the affordance.',
     })
   }
 
   const flaggedMessages = friction('message_flag')
   if (flaggedMessages && flaggedMessages.count >= 1) {
-    // Every flagged message is the operator's report. Name all of them, not
-    // just the most frequent one, so a second problem is not hidden.
+    // List each message associated with the signal; co-occurrence does not
+    // establish intent or causality.
     const labels = flaggedMessages.elements
       .slice(0, 5)
       .map((item) => item.testId || (item.role ? `${item.role} message` : item.tag ?? 'message'))
@@ -1109,9 +1236,9 @@ function buildRecommendations(input: {
     recommendations.push({
       id: 'message-flags',
       severity: 'high',
-      title: labels.length > 1 ? `The operator flagged ${labels.length} messages` : `The operator flagged ${labels[0] ?? 'a message'}`,
+      title: labels.length > 1 ? `Activity overlapped ${labels.length} messages` : `Activity overlapped ${labels[0] ?? 'a message'}`,
       evidence: `${flaggedMessages.count} flag(s) on ${label}, by repeated clicks or by highlighting the text. The message text is never stored; only its length and the element identity.`,
-      suggestion: 'Treat this as a direct report about the message, not a request for the message to be clickable. Inspect why it appeared, whether it names the cause and the next action, and whether the state is recoverable. Fix the message or the state it describes.',
+      suggestion: 'Treat this as a review lead, not a direct report. Inspect why the message appeared, whether it names the cause and next action, and whether the state is recoverable before changing the message or state.',
     })
   }
 
@@ -1136,9 +1263,9 @@ function buildRecommendations(input: {
     recommendations.push({
       id: 'text-selection',
       severity: 'medium',
-      title: 'The operator highlighted text to read or quote it',
+      title: 'Text selection outside a warning or error message',
       evidence: `${count} selection(s) outside warning/error messages${examples.length > 0 ? `, including ${examples.slice(0, 3).join(', ')}` : ''}.`,
-      suggestion: 'Make the text easy to copy, include a stable error id where relevant, and offer a way to report the state instead of requiring manual retyping.',
+      suggestion: 'Text selection alone does not establish why the text was selected. Check the task context before adding copy or reporting affordances.',
     })
   }
 
@@ -1149,7 +1276,7 @@ function buildRecommendations(input: {
       severity: 'medium',
       title: `An error was reported as "${unhelpful.message}"`,
       evidence: `${unhelpful.count} occurrence(s) of an error whose message carries no cause or next step.`,
-      suggestion: 'Replace the generic message with the failed operation, a stable error code, and the recovery action. A message of "error" gives the operator nothing to act on and cannot be reported usefully.',
+      suggestion: 'Replace the generic message with the failed operation, a stable error code, and the recovery action. A message of "error" gives no useful next step.',
     })
   }
 
@@ -1171,7 +1298,7 @@ function buildRecommendations(input: {
       severity: 'high',
       title: 'A frequent flow is not declared anywhere',
       evidence: `${flow.count} occurrences of ${flow.steps.join(' -> ')} (median ${Math.round(flow.medianDurationMs / 1000)}s).`,
-      suggestion: 'Either promote the flow into an explicit journey and shorten it, or fix the affordance that makes this detour necessary.',
+      suggestion: 'First identify the task behind these sessions. If this is a required task path, make it explicit or shorter; if it is a detour, investigate where the expected path diverges.',
     })
   }
 
@@ -1182,7 +1309,7 @@ function buildRecommendations(input: {
       severity: 'medium',
       title: `Declared journey "${unobserved.title}" was never observed`,
       evidence: `0 of ${input.totals.sessions} sessions followed ${unobserved.declaredPages.join(' -> ')}.`,
-      suggestion: 'Verify discoverability of the first step, or retire the journey if the work no longer happens that way.',
+      suggestion: 'No matches do not establish that the journey is undiscoverable or obsolete. Check session eligibility and route definitions, then look for an alternate path or confirm the task is no longer used.',
     })
   }
 
@@ -1191,9 +1318,9 @@ function buildRecommendations(input: {
     recommendations.push({
       id: 'repeated-flow',
       severity: 'medium',
-      title: 'A flow is repeated often enough to deserve a shortcut',
+      title: 'A route sequence repeats across sessions',
       evidence: `${repeatedFlow.count} occurrences of ${repeatedFlow.steps.join(' -> ')}.`,
-      suggestion: 'Consider a command-palette action, a bulk control, or a remembered default.',
+      suggestion: 'Confirm that this sequence represents a repeated task rather than incidental navigation. If the task is verified, consider a command-palette action, bulk control, or remembered default.',
     })
   }
 
@@ -1241,6 +1368,20 @@ export function renderFrictionMarkdown(report: ExperienceFrictionReport): string
   lines.push('')
   lines.push(`**${report.totals.sessions} sessions**, ${report.totals.actions} actions, ${formatDuration(report.totals.activeMs)} active${report.totals.awayMs > 0 ? `, ${formatDuration(report.totals.awayMs)} away across ${report.totals.returns} return(s)` : ''}, ${report.totals.routes} routes.`)
   lines.push('')
+
+  if (report.tasks && report.tasks.length > 0) {
+    lines.push('## Task time')
+    lines.push('')
+    lines.push('| Operation | Started | Job linked | Finished | Backend measured | UI wall median | Backend median | Outside backend median | Outcomes |')
+    lines.push('| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |')
+    report.tasks.forEach((task) => {
+      const outcomes = task.outcomes.map((outcome) => `${outcome.status}: ${outcome.count}`).join(', ') || 'in progress / unobserved'
+      lines.push(`| ${task.operation} | ${task.starts} | ${task.linkedJobs} | ${task.finished} | ${task.backendMeasured}/${task.finished} | ${task.medianDurationMs === null ? '-' : formatDuration(task.medianDurationMs)} | ${task.medianBackendDurationMs === null ? '-' : formatDuration(task.medianBackendDurationMs)} | ${task.medianUiOverheadMs === null ? '-' : formatDuration(task.medianUiOverheadMs)} | ${outcomes} |`)
+    })
+    lines.push('')
+    lines.push('UI wall time runs from the task start to the UI observing a terminal result. Backend and outside-backend medians use only the measured subset of finished tasks. Outside-backend time is calculated per task and can include admission, polling, clock effects, and other client/server work.')
+    lines.push('')
+  }
 
   if (report.sessionRefs && report.sessionRefs.length > 0) {
     lines.push('## Sessions')
@@ -1317,7 +1458,7 @@ export function renderFrictionMarkdown(report: ExperienceFrictionReport): string
         lines.push(`| ${route.route} | ${route.returns} | ${route.medianAwayMs === null ? '-' : formatDuration(route.medianAwayMs)} | ${formatDuration(route.awayMs)} |`)
       })
     lines.push('')
-    lines.push('A hidden tab means the operator chose not to wait on screen. It locates a wait; it does not say what caused it.')
+    lines.push('A hidden tab records a visibility change. It locates a wait or context switch; it does not say what caused it.')
     lines.push('')
   }
 
@@ -1330,7 +1471,7 @@ export function renderFrictionMarkdown(report: ExperienceFrictionReport): string
       lines.push(`| ${alert.route} | ${alert.count} | ${alert.medianVisibleMs === null ? '-' : formatDuration(alert.medianVisibleMs)} | ${alert.friction} | ${alert.selections} |`)
     })
     lines.push('')
-    lines.push('Friction during an alert means the operator clicked, shook the pointer, or selected text while the error was on screen.')
+    lines.push('Friction during an alert means recorded activity overlapped the alert. It does not establish intent or cause.')
     lines.push('')
   }
 

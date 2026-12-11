@@ -110,3 +110,19 @@ func TestClassifyIgnoresArgumentTextOnLaterLines(t *testing.T) {
 		t.Fatalf("category = %q; later-line argument text must not outrank the summary line", got.Category)
 	}
 }
+
+func TestClassifyHonorsObservedProviderStructuredTypes(t *testing.T) {
+	contract, _ := Load("")
+	for _, tc := range []struct {
+		errorType string
+		want      string
+	}{
+		{"provider.invalid-request", "request_invalid"},
+		{"provider.invalid-output", "indeterminate_response"},
+	} {
+		got := contract.Classify(Observation{ErrorType: tc.errorType, Error: "text that must not decide the category"})
+		if got.Category != tc.want {
+			t.Fatalf("%s classified as %q, want %q", tc.errorType, got.Category, tc.want)
+		}
+	}
+}

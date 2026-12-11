@@ -244,7 +244,7 @@ func Validate(c Case) error {
 	if strings.TrimSpace(c.ID) == "" || strings.TrimSpace(c.Title) == "" {
 		return errors.New("case id and title are required")
 	}
-	sources := make(map[string]Source, len(c.Sources))
+	sourceIDs := make(map[string]struct{}, len(c.Sources))
 	for _, s := range c.Sources {
 		if s.ID == "" || s.Name == "" || s.Retrieved == "" || !sha256Pattern.MatchString(s.SHA256) {
 			return fmt.Errorf("source %q has incomplete identity or capture provenance", s.ID)
@@ -253,7 +253,7 @@ func Validate(c Case) error {
 		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
 			return fmt.Errorf("source %q has invalid URL", s.ID)
 		}
-		if _, exists := sources[s.ID]; exists {
+		if _, exists := sourceIDs[s.ID]; exists {
 			return fmt.Errorf("duplicate source id %q", s.ID)
 		}
 		if len(s.ResultBody) > 4<<20 {
@@ -276,21 +276,21 @@ func Validate(c Case) error {
 		} else if s.RawResponseSHA256 != "" {
 			return fmt.Errorf("source %q has a raw-response digest without retained bytes", s.ID)
 		}
-		sources[s.ID] = s
+		sourceIDs[s.ID] = struct{}{}
 	}
 	occurrences := make(map[string]Occurrence, len(c.Occurrences))
-	claims := make(map[string]Claim, len(c.Claims))
+	claimIDs := make(map[string]struct{}, len(c.Claims))
 	for _, claim := range c.Claims {
 		if claim.ID == "" || claim.Text == "" || claim.Kind != EvidenceLegalClaim {
 			return fmt.Errorf("claim %q must contain text and use legal_claim kind", claim.ID)
 		}
-		if _, ok := sources[claim.SourceID]; !ok {
+		if _, ok := sourceIDs[claim.SourceID]; !ok {
 			return fmt.Errorf("claim %q references unknown source %q", claim.ID, claim.SourceID)
 		}
-		if _, exists := claims[claim.ID]; exists {
+		if _, exists := claimIDs[claim.ID]; exists {
 			return fmt.Errorf("duplicate claim id %q", claim.ID)
 		}
-		claims[claim.ID] = claim
+		claimIDs[claim.ID] = struct{}{}
 	}
 	snapshotIDs := make(map[string]struct{}, len(c.WalletSnapshots))
 	for _, snapshot := range c.WalletSnapshots {
@@ -305,7 +305,7 @@ func Validate(c Case) error {
 			return fmt.Errorf("wallet snapshot %q must reference its block and native-balance sources", snapshot.ID)
 		}
 		for _, sourceID := range snapshot.SourceIDs {
-			if _, ok := sources[sourceID]; !ok {
+			if _, ok := sourceIDs[sourceID]; !ok {
 				return fmt.Errorf("wallet snapshot %q references unknown source %q", snapshot.ID, sourceID)
 			}
 		}
@@ -330,7 +330,7 @@ func Validate(c Case) error {
 			return fmt.Errorf("duplicate Solana token account snapshot id %q", snapshot.ID)
 		}
 		solanaSnapshotIDs[snapshot.ID] = struct{}{}
-		if _, ok := sources[snapshot.SourceID]; !ok {
+		if _, ok := sourceIDs[snapshot.SourceID]; !ok {
 			return fmt.Errorf("Solana token account snapshot %q references unknown source %q", snapshot.ID, snapshot.SourceID)
 		}
 		accountIDs := make(map[string]struct{}, len(snapshot.Accounts))
@@ -349,7 +349,7 @@ func Validate(c Case) error {
 		if instruction.ID == "" || instruction.Transaction == "" || instruction.Slot == 0 || instruction.ProgramID != pumpProgramID || instruction.SourceID == "" || instruction.Kind != "create_v2" || instruction.DecoderVersion != pumpCreateV2DecoderVersion || !validSolanaPubkey(instruction.Mint) || !validSolanaPubkey(instruction.User) || !validSolanaPubkey(instruction.Creator) {
 			return fmt.Errorf("Pump instruction %q has incomplete identity, source, or unsupported decoder", instruction.ID)
 		}
-		if _, ok := sources[instruction.SourceID]; !ok {
+		if _, ok := sourceIDs[instruction.SourceID]; !ok {
 			return fmt.Errorf("Pump instruction %q references unknown source %q", instruction.ID, instruction.SourceID)
 		}
 		if _, exists := pumpIDs[instruction.ID]; exists {
@@ -361,7 +361,7 @@ func Validate(c Case) error {
 		if instruction.ID == "" || instruction.Transaction == "" || instruction.Slot == 0 || instruction.ProgramID != pumpProgramID || instruction.SourceID == "" || strings.TrimSpace(instruction.Reason) == "" {
 			return fmt.Errorf("unresolved Pump instruction %q has incomplete identity, source, or reason", instruction.ID)
 		}
-		if _, ok := sources[instruction.SourceID]; !ok {
+		if _, ok := sourceIDs[instruction.SourceID]; !ok {
 			return fmt.Errorf("unresolved Pump instruction %q references unknown source %q", instruction.ID, instruction.SourceID)
 		}
 		if instruction.CandidateKind != "" {
@@ -404,7 +404,7 @@ func Validate(c Case) error {
 				return fmt.Errorf("occurrence %q instruction transfer must identify a Solana source, destination, asset, positive amount, and scale", o.ID)
 			}
 		}
-		if _, ok := sources[o.SourceID]; !ok {
+		if _, ok := sourceIDs[o.SourceID]; !ok {
 			return fmt.Errorf("occurrence %q references unknown source %q", o.ID, o.SourceID)
 		}
 		if _, exists := occurrences[o.ID]; exists {
@@ -436,7 +436,7 @@ func Validate(c Case) error {
 		chains := make(map[Chain]struct{})
 		for _, id := range e.EvidenceIDs {
 			if _, ok := occurrences[id]; !ok {
-				if _, claimOK := claims[id]; claimOK {
+				if _, claimOK := claimIDs[id]; claimOK {
 					if e.Grade == GradeObserved || e.Grade == GradeProtocolCorrelated {
 						return fmt.Errorf("edge %q cannot use a legal claim as %s evidence", e.ID, e.Grade)
 					}

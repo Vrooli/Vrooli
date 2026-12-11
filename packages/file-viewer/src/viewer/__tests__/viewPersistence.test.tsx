@@ -12,11 +12,11 @@ function source(listDirectory: ReturnType<typeof vi.fn>): PreviewSource {
   return {
     scope: "session-1",
     capabilities: { ...NO_CAPABILITIES, parentFolders: true, locate: true },
-    async resolve() {
+    async resolve(path) {
       return {
         outcome: "resolved" as const,
         model: {
-          previewId: "directory-1", inputPath: "/root", resolvedPath: "/root", basename: "root", kind: "directory" as const,
+          previewId: path, inputPath: path, resolvedPath: path, basename: path === "/" ? "/" : "root", kind: "directory" as const,
           mimeType: "inode/directory", sizeBytes: 0, canPreview: true, canDownload: false,
           textContentAvailable: false, listingAvailable: true, blobHref: "", expiresMs: 0,
         },
@@ -55,4 +55,22 @@ describe("persisted view options", () => {
     fireEvent.click(screen.getByTestId("directory-toggle-hidden"));
     await waitFor(() => { expect(preferences.read(VIEW_PREFERENCE_KEYS.directoryShowHidden)).toBe("false"); });
   });
+  it("keeps the latest hidden-files preference when Back revisits an older listing", async () => {
+    const preferences = createMemoryViewPreferences();
+    const listDirectory = vi.fn(async (model: { resolvedPath: string }, options: { sort: string; showHidden: boolean }) => ({
+      resolvedPath: model.resolvedPath, parentPath: "/", entries: [], totalEntries: 0, truncated: false,
+      nextPageToken: "", effectiveSort: options.sort, sort: options.sort, showHidden: options.showHidden, warnings: [],
+    }));
+    render(<Harness previewSource={source(listDirectory)} />, { host: { viewPreferences: preferences } });
+    fireEvent.click(screen.getByText("open"));
+    fireEvent.click(await screen.findByTestId("directory-up"));
+    await waitFor(() => expect(listDirectory).toHaveBeenLastCalledWith(expect.objectContaining({ resolvedPath: "/" }), expect.anything()));
+    await waitFor(() => expect(screen.getByTestId("directory-toggle-hidden")).toBeEnabled());
+    fireEvent.click(screen.getByTestId("directory-toggle-hidden"));
+    await waitFor(() => expect(screen.getByTestId("directory-toggle-hidden")).toHaveAttribute("aria-pressed", "true"));
+    fireEvent.click(screen.getByTestId("file-preview-back"));
+    await waitFor(() => expect(listDirectory).toHaveBeenLastCalledWith(expect.objectContaining({ resolvedPath: "/root" }), expect.objectContaining({ showHidden: true })));
+    expect(screen.getByTestId("directory-toggle-hidden")).toHaveAttribute("aria-pressed", "true");
+  });
+
 });

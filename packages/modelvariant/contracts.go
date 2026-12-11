@@ -37,12 +37,16 @@ const (
 	KindMerge        RecipeKind = "merge"
 	KindExport       RecipeKind = "export"
 	KindDistill      RecipeKind = "distill"
+	// KindAudioCTCLoRA adapts an audio encoder/CTC recognizer with an ASR-aware
+	// waveform processor and CTC objective. It must never route through the
+	// causal-language-model SFT engine.
+	KindAudioCTCLoRA RecipeKind = "audio_ctc_lora"
 )
 
 // Valid reports whether k is one of the closed recipe kinds.
 func (k RecipeKind) Valid() bool {
 	switch k {
-	case KindQuantize, KindLoRASFT, KindQLoRASFT, KindImageLoRASFT, KindAbliterate, KindMerge, KindExport, KindDistill:
+	case KindQuantize, KindLoRASFT, KindQLoRASFT, KindImageLoRASFT, KindAbliterate, KindMerge, KindExport, KindDistill, KindAudioCTCLoRA:
 		return true
 	default:
 		return false
@@ -124,6 +128,7 @@ type RightsPin struct {
 type RightsUse string
 
 const (
+	UseModelTraining          RightsUse = "model_training"
 	UseLocalInference         RightsUse = "local_inference"
 	UseMonetizedUse           RightsUse = "monetized_use"
 	UseHostedInference        RightsUse = "hosted_inference"
@@ -131,6 +136,19 @@ const (
 	UseRedistributeDerivative RightsUse = "redistribute_derivative"
 	UseDistributeRuntime      RightsUse = "distribute_runtime"
 )
+
+// DatasetFilePinsManifest is the bounded-argv runtime projection of a
+// dataset split already bound by Plan.Dataset. It lets engines verify every
+// media file without serializing thousands of paths into the process argv.
+type DatasetFilePinsManifest struct {
+	Schema                string    `json:"schema"`
+	PlanSHA256            string    `json:"plan_sha256"`
+	DatasetID             string    `json:"dataset_id"`
+	DatasetRevision       string    `json:"dataset_revision"`
+	DatasetManifestSHA256 string    `json:"dataset_manifest_sha256"`
+	Split                 string    `json:"split"`
+	Files                 []FilePin `json:"files"`
+}
 
 // Split is a named, immutable dataset partition.
 type Split struct {
@@ -241,7 +259,10 @@ type RecipeParameters struct {
 	// Architecture names the diffusion architecture family a recipe targets
 	// (for example sd15 or sdxl). It is empty for text recipes.
 	Architecture string `json:"architecture,omitempty"`
-	Seed         int64  `json:"seed,omitempty"`
+	// MaxAudioSeconds bounds per-example audio duration for CTC recipes and
+	// makes the activation estimate scale with waveform length.
+	MaxAudioSeconds int   `json:"max_audio_seconds,omitempty"`
+	Seed            int64 `json:"seed,omitempty"`
 	// Performance is optional run-scoped tuning. It does not change lineage;
 	// the trainer records the effective values in its receipt.
 	Performance *TrainingPerformance `json:"performance,omitempty"`
@@ -319,6 +340,9 @@ func (p RecipeParameters) Merge(override *RecipeParameters) RecipeParameters {
 	}
 	if override.Architecture != "" {
 		p.Architecture = override.Architecture
+	}
+	if override.MaxAudioSeconds != 0 {
+		p.MaxAudioSeconds = override.MaxAudioSeconds
 	}
 	if override.Seed != 0 {
 		p.Seed = override.Seed

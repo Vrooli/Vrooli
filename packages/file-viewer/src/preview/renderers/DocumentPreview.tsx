@@ -1,6 +1,7 @@
+import { ViewerCopyButton } from "./ViewerControls.js";
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { useResizeObserver } from "@vrooli/react-component-library/useResizeObserver";
-import { ChevronLeft, ChevronRight, Copy, FileText, List, Search, X } from "lucide-react";
+import { FileText, List, Search, X } from "lucide-react";
 import { useFileViewerText } from "../../i18n/context.js";
 import { strings } from "../../i18n/strings.js";
 import { selectors } from "../../selectors.js";
@@ -8,12 +9,10 @@ import { formatBytes } from "../format.js";
 import { useDocument } from "../useDocument.js";
 import { sanitizeDocument } from "../sanitizeDocument.js";
 import { useMarkdownReader, useRevealAnchor } from "../useMarkdownReader.js";
-import { usePreviewClipboard } from "../usePreviewClipboard.js";
 import type { DocumentData } from "../documentData.js";
 import type { PreviewModel, PreviewRendererProps } from "../types.js";
-import { ArtifactFooter, ArtifactFrame, InspectionChoices, InspectionHeader, InspectionOptions, InspectionSetting, PreviewButton, PreviewLoading, previewTextButtonClass } from "./ArtifactChrome.js";
+import { ArtifactFooter, ArtifactFrame, ReaderSearch, InspectionChoices, InspectionHeader, InspectionOptions, InspectionSetting, PreviewButton, PreviewLoading, previewTextButtonClass } from "./ArtifactChrome.js";
 import { PreviewNotice } from "./shared.js";
-import { viewerFieldClass } from "./ViewerControls.js";
 
 export function DocumentPreview(props: PreviewRendererProps) { return <DocumentReader key={props.model.previewId} {...props} />; }
 function DocumentReader({ model, onReopen, anchor }: PreviewRendererProps) {
@@ -38,7 +37,6 @@ function DocumentContent({ data, model, anchor }: { data: DocumentData; model: P
   const { ref, rect } = useResizeObserver<HTMLDivElement>(), wide = (rect?.width ?? 0) >= 760;
   const reader = useMarkdownReader(html, query, false), latestReader = useRef(reader); latestReader.current = reader;
   useRevealAnchor(anchor, reader);
-  const clipboard = usePreviewClipboard();
   useEffect(() => { if (search) input.current?.focus(); }, [search]);
   useEffect(() => {
     if (!pendingHeading) return;
@@ -67,15 +65,9 @@ function DocumentContent({ data, model, anchor }: { data: DocumentData; model: P
       </>}</InspectionOptions>
     </InspectionHeader>
     <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-    {search && <div role="search" aria-label={t(reading.findDocument)} className="absolute inset-x-2 top-2 z-20 rounded-lg border border-fv-default bg-fv-surface-raised px-2 py-1.5 shadow-lg">
-      <div className="flex items-center gap-1"><input ref={input} data-testid={selectors.documentPreview.search} type="search" aria-label={t(reading.findDocument)} placeholder={t(reading.findDocument)} value={query} onChange={event => { setQuery(event.target.value); }}
-        onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); closeSearch(); } else if (event.key === "Enter") { event.preventDefault(); reader.next(event.shiftKey ? -1 : 1); } }}
-        className={`${viewerFieldClass} w-full`} />
-        <PreviewButton label={t(strings.artifactPreview.previousMatch)} disabled={!reader.matches} onClick={() => { reader.next(-1); }}><ChevronLeft /></PreviewButton>
-        <PreviewButton label={t(strings.artifactPreview.nextMatch)} disabled={!reader.matches} onClick={() => { reader.next(1); }}><ChevronRight /></PreviewButton>
-        <PreviewButton label={t(strings.artifactPreview.closeSearch)} onClick={closeSearch}><X /></PreviewButton></div>
-      <p role="status" className="pb-1 text-xs text-fv-text-muted">{query ? t(reading.searchCount, { current: reader.matches ? reader.selected + 1 : 0, total: reader.matches, cap: reader.matches === 500 ? "+" : "" }) : t(strings.artifactPreview.searchHint)}</p>
-    </div>}
+    {search && <ReaderSearch inputRef={input} label={t(reading.findDocument)} query={query} onQuery={setQuery}
+        onNavigate={reader.next} onClose={closeSearch} hasMatches={reader.matches > 0} testId={selectors.documentPreview.search}
+        status={query ? t(reading.searchCount, { current: reader.matches ? reader.selected + 1 : 0, total: reader.matches, cap: reader.matches === 500 ? "+" : "" }) : t(strings.artifactPreview.searchHint)} />}
     {(data.warnings || data.omittedImages > 0) && <PreviewNotice message={t(data.omittedImages ? c.omittedImages : c.warnings)} tone="info" />}
     <div className="flex min-h-0 min-w-0 flex-1">
       {outline && <aside data-testid={selectors.documentPreview.outline} className={wide ? "flex w-56 shrink-0 flex-col border-e border-fv-default" : "flex min-w-0 flex-1 flex-col"}>
@@ -91,9 +83,8 @@ function DocumentContent({ data, model, anchor }: { data: DocumentData; model: P
       </div>
     </div>
     </div>
-    <span role="status" className="sr-only">{clipboard.status ? t(clipboard.status === "copied" ? strings.viewer.copied : strings.artifactPreview.copyFailed) : ""}</span>
-    <ArtifactFooter model={model} metadata={clipboard.status ? t(clipboard.status === "copied" ? strings.viewer.copied : strings.artifactPreview.copyFailed) : `DOCX · ${formatBytes(model.sizeBytes)}`}>
-      <button type="button" className={previewTextButtonClass} onClick={() => { void clipboard.copy(reader.articleRef.current?.innerText ?? reader.articleRef.current?.textContent ?? ""); }}><Copy aria-hidden="true" className="h-4 w-4" />{t(c.copyText)}</button>
+    <ArtifactFooter model={model} metadata={`DOCX · ${formatBytes(model.sizeBytes)}`}>
+      <ViewerCopyButton label={t(c.copyText)} value={() => reader.articleRef.current?.innerText ?? reader.articleRef.current?.textContent ?? ""} row />
     </ArtifactFooter>
   </div>;
 }

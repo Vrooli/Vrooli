@@ -122,8 +122,8 @@ function isInDirection(current: Rect, candidate: Rect, direction: Direction): bo
 
 /**
  * Scores how "close" a candidate is to the current element along a direction.
- * Lower is better.  Cross-axis distance is weighted 2× to strongly prefer
- * aligned elements.
+ * Lower is better. The straight-line gap keeps a nearby diagonal action
+ * reachable when a distant element happens to share the same row or column.
  */
 function scoreCandidate(current: Rect, candidate: Rect, direction: Direction): number {
   let primaryDist: number;
@@ -151,7 +151,7 @@ function scoreCandidate(current: Rect, candidate: Rect, direction: Direction): n
   // Clamp primary to 0 (overlap tolerance can produce negatives).
   if (primaryDist < 0) primaryDist = 0;
 
-  return primaryDist + crossDist * 2;
+  return Math.hypot(primaryDist, crossDist);
 }
 
 // ---------------------------------------------------------------------------

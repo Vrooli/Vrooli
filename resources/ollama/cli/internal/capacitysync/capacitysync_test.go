@@ -30,6 +30,7 @@ func handlersFor(ps psClient) *Handlers {
 		GetEnv:    func(string) string { return "" },
 		NewClient: func() psClient { return ps },
 		Exec:      func(context.Context, string, ...string) ([]byte, error) { return []byte(`{}`), nil },
+		Claims:    fixedClaims(),
 	}
 }
 

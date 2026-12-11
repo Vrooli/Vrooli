@@ -1,0 +1,19 @@
+{
+  "rule": "words",
+  "broken": {
+    "input": {
+      "measurement": {
+        "splitWords": 1
+      }
+    },
+    "expected": "fail"
+  },
+  "clean": {
+    "input": {
+      "measurement": {
+        "splitWords": 0
+      }
+    },
+    "expected": "pass"
+  }
+}

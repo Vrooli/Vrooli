@@ -1,0 +1,25 @@
+{
+  "id": "gradient-worst-stop",
+  "order": 9,
+  "detector": "pageRuleCheck",
+  "severity": "info",
+  "threshold": { "maxViolations": 0, "minimumContrastRatio": 4.5 },
+  "fixTemplate": "Increase text contrast against the gradient's worst colour stop.",
+  "pastFailure": "Text passed a solid-background contrast check while becoming unreadable at one end of its gradient.",
+  "source": "L05.72",
+  "calibration": "gradient-worst-stop.json",
+  "core": true,
+  "copy": {
+    "labelKey": "workbench.component.fitLabelGradientWorstStop",
+    "label": "Gradient text contrast",
+    "detailKey": "workbench.component.fitDetailGradientWorstStopFail",
+    "detail": "Text over a gradient fails contrast at its worst stop.",
+    "report": { "probes": ["{\"violations\":1,\"minimumRatio\":3.2,\"sample\":\"Summary\"}"] },
+    "details": [
+      { "verdict": "fail", "key": "workbench.component.fitDetailGradientWorstStopFail", "fallback": "Text over a gradient falls below 4.5:1 at its worst stop." },
+      { "verdict": "pass", "key": "workbench.component.fitDetailGradientWorstStopPass", "fallback": "Text meets the contrast threshold at every gradient stop." },
+      { "verdict": "unmeasured", "key": "workbench.component.fitDetailNoStage", "fallback": "Nothing was rendered to measure.", "reason": "no-stage" },
+      { "verdict": "unmeasured", "key": "workbench.component.fitDetailUnreported", "fallback": "The preview harness did not report this check." }
+    ]
+  }
+}

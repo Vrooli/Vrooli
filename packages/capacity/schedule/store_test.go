@@ -5,8 +5,11 @@ import (
 	"database/sql"
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
+
+	capacity "github.com/vrooli/vrooli/packages/capacity"
 )
 
 func newTestStore(t *testing.T) (*Store, *fakeClock) {
@@ -27,7 +30,7 @@ func TestSubmitNormalizesAndRejectsDuplicates(t *testing.T) {
 	store, _ := newTestStore(t)
 	ctx := context.Background()
 
-	job, err := store.Submit(ctx, Job{Kind: "embed", Owner: "agent-manager", Value: 2})
+	job, err := store.Submit(ctx, Job{Kind: "embed", Owner: "agent-manager", Value: 2, Demand: capacity.Demand{RAMBytes: 1 << 20}})
 	if err != nil {
 		t.Fatalf("submit: %v", err)
 	}
@@ -37,8 +40,8 @@ func TestSubmitNormalizesAndRejectsDuplicates(t *testing.T) {
 	if job.State != StateQueued {
 		t.Fatalf("state = %q, want queued", job.State)
 	}
-	if job.Priority != PriorityBatch || job.ResourceClass != ResourceClassCompute {
-		t.Fatalf("defaults = %q/%q, want batch/compute", job.Priority, job.ResourceClass)
+	if job.Tier != TierBatch {
+		t.Fatalf("default tier = %q, want batch", job.Tier)
 	}
 	if job.MaxAttempts != DefaultMaxAttempts {
 		t.Fatalf("max attempts = %d, want %d", job.MaxAttempts, DefaultMaxAttempts)
@@ -47,8 +50,35 @@ func TestSubmitNormalizesAndRejectsDuplicates(t *testing.T) {
 		t.Fatalf("not before = %s, want %s", job.NotBefore, testEpoch)
 	}
 
+	if _, err := store.Submit(ctx, job); !errors.Is(err, ErrJobExists) || !strings.Contains(err.Error(), job.ID+" is queued") {
+		t.Fatalf("duplicate submit error = %v, want ErrJobExists naming the id and its state", err)
+	}
+}
+
+// A finished job's id may be submitted again; a waiting one may not.
+func TestSubmitReplacesOnlyAFinishedJob(t *testing.T) {
+	store, _ := newTestStore(t)
+	ctx := context.Background()
+	job := Job{ID: "model-forge:j1", Kind: "command", Owner: "model-forge", Demand: capacity.Demand{RAMBytes: 1 << 20}, Estimate: Estimate{Seconds: 60}}
+	if _, err := store.Submit(ctx, job); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Hold(ctx, []string{job.ID}, "noRoom", "ram: not enough free"); err != nil {
+		t.Fatal(err)
+	}
+	canceled, err := store.Cancel(ctx, job.ID, "operator")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if canceled.State != StateCanceled || canceled.Hold != "" || canceled.LastReason != "operator" {
+		t.Fatalf("canceled = %s hold=%q reason=%q, want canceled with no hold", canceled.State, canceled.Hold, canceled.LastReason)
+	}
+	again, err := store.Submit(ctx, job)
+	if err != nil || again.State != StateQueued {
+		t.Fatalf("resubmit after cancel = %+v, %v; want a new queued job", again, err)
+	}
 	if _, err := store.Submit(ctx, job); !errors.Is(err, ErrJobExists) {
-		t.Fatalf("duplicate submit error = %v, want ErrJobExists", err)
+		t.Fatalf("submit over a queued job = %v, want ErrJobExists", err)
 	}
 }
 
@@ -56,12 +86,15 @@ func TestSubmitRejectsInvalidJobs(t *testing.T) {
 	store, _ := newTestStore(t)
 	ctx := context.Background()
 	cases := map[string]Job{
-		"no kind":           {Owner: "owner"},
-		"no owner":          {Kind: "embed"},
-		"negative value":    {Kind: "embed", Owner: "owner", Value: -1},
-		"negative estimate": {Kind: "embed", Owner: "owner", Estimate: Estimate{Seconds: -1}},
-		"unknown priority":  {Kind: "embed", Owner: "owner", Priority: "urgent"},
-		"unknown class":     {Kind: "embed", Owner: "owner", ResourceClass: "disk"},
+		"no kind":                 {Owner: "owner"},
+		"no owner":                {Kind: "embed"},
+		"negative value":          {Kind: "embed", Owner: "owner", Value: -1},
+		"negative estimate":       {Kind: "embed", Owner: "owner", Estimate: Estimate{Seconds: -1}},
+		"unknown tier":            {Kind: "embed", Owner: "owner", Tier: "urgent", Demand: capacity.Demand{RAMBytes: 1}},
+		"no demand":               {Kind: "embed", Owner: "owner"},
+		"self-admitting, unsized": {Kind: "embed", Owner: "owner", SelfAdmits: true, Demand: capacity.Demand{VRAMBytes: 0, RAMBytes: 0}},
+		"negative demand":         {Kind: "embed", Owner: "owner", Demand: capacity.Demand{RAMBytes: -1}},
+		"empty command":           {Kind: KindCommand, Owner: "owner", Demand: capacity.Demand{RAMBytes: 1}, Command: &Command{}},
 	}
 	for name, job := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -102,7 +135,7 @@ func TestReadyOrdersByDueTimeAndSkipsFuture(t *testing.T) {
 	if _, err := store.SubmitBatch(ctx, []Job{later, second, first}); err != nil {
 		t.Fatalf("submit: %v", err)
 	}
-	ready, err := store.Ready(ctx, 10)
+	ready, err := store.Ready(ctx, nil, 10)
 	if err != nil {
 		t.Fatalf("ready: %v", err)
 	}
@@ -110,7 +143,7 @@ func TestReadyOrdersByDueTimeAndSkipsFuture(t *testing.T) {
 		t.Fatalf("ready = %v, want only first", describeJobs(ready))
 	}
 	clock.Set(testEpoch.Add(3 * time.Minute))
-	ready, err = store.Ready(ctx, 10)
+	ready, err = store.Ready(ctx, nil, 10)
 	if err != nil {
 		t.Fatalf("ready: %v", err)
 	}
@@ -256,7 +289,7 @@ func TestDeferBacksOff(t *testing.T) {
 		t.Fatalf("reason = %q", job.LastReason)
 	}
 	clock.Advance(DefaultDeferBase)
-	ready, err := store.Ready(ctx, 0)
+	ready, err := store.Ready(ctx, nil, 0)
 	if err != nil {
 		t.Fatalf("ready: %v", err)
 	}
@@ -401,6 +434,84 @@ func TestStoreRejectsUnknownSchemaVersion(t *testing.T) {
 	}
 }
 
+// createV1Database writes a database at schema version 1 with the v1 tables,
+// optionally holding one job row.
+func createV1Database(t *testing.T, withRow bool) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "v1.db")
+	db, err := sql.Open("sqlite", buildDSN(path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	for _, stmt := range []string{
+		`CREATE TABLE schedule_jobs (job_id TEXT PRIMARY KEY, kind TEXT NOT NULL, resource_class TEXT NOT NULL)`,
+		`CREATE TABLE schedule_runs (run_id TEXT PRIMARY KEY, job_id TEXT NOT NULL)`,
+		`CREATE TABLE schedule_models (model TEXT PRIMARY KEY)`,
+		`PRAGMA user_version = 1`,
+	} {
+		if _, err := db.Exec(stmt); err != nil {
+			t.Fatalf("%s: %v", stmt, err)
+		}
+	}
+	if withRow {
+		if _, err := db.Exec(`INSERT INTO schedule_jobs VALUES ('job-1', 'embed', 'compute')`); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return path
+}
+
+func TestStoreRebuildsAnEmptyOlderDatabase(t *testing.T) {
+	path := createV1Database(t, false)
+	store, err := NewStore(context.Background(), Config{Path: path})
+	if err != nil {
+		t.Fatalf("an empty v1 database must be rebuilt: %v", err)
+	}
+	defer store.Close()
+	var version int
+	if err := store.db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil || version != SchemaVersion {
+		t.Fatalf("version = %d err = %v, want %d", version, err, SchemaVersion)
+	}
+	if _, err := store.Submit(context.Background(), jobSpec("job", "embed", "owner")); err != nil {
+		t.Fatalf("submit into the rebuilt schema: %v", err)
+	}
+}
+
+func TestStoreRefusesAnOlderDatabaseWithRows(t *testing.T) {
+	path := createV1Database(t, true)
+	_, err := NewStore(context.Background(), Config{Path: path})
+	if err == nil || !strings.Contains(err.Error(), "refusing to rebuild") {
+		t.Fatalf("err = %v, want a refusal to rebuild a queue that holds work", err)
+	}
+	db, _ := sql.Open("sqlite", buildDSN(path))
+	defer db.Close()
+	var rows int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM schedule_jobs`).Scan(&rows); err != nil || rows != 1 {
+		t.Fatalf("rows = %d err = %v, want the stored job untouched", rows, err)
+	}
+}
+
+func TestStoreRoundTripsCommandAndDemand(t *testing.T) {
+	store, _ := newTestStore(t)
+	ctx := context.Background()
+	want := Job{
+		ID: "cmd", Kind: KindCommand, Owner: "model-forge", Tier: TierBatch,
+		Demand:    capacity.Demand{RAMBytes: 16 << 30, CPUMilli: 2000, VRAMBytes: 9 << 30, GPUUUID: "GPU-1"},
+		NoReclaim: true, SelfAdmits: true,
+		Command:  &Command{Argv: []string{"resource-model-forge", "jobs", "run", "--id", "J"}, Dir: "/srv", Env: map[string]string{"A": "1"}},
+		Estimate: Estimate{Seconds: 2700},
+	}
+	if _, err := store.Submit(ctx, want); err != nil {
+		t.Fatal(err)
+	}
+	got := mustGet(t, store, "cmd")
+	if got.Demand != want.Demand || !got.NoReclaim || !got.SelfAdmits || got.MaxBatch != 1 ||
+		strings.Join(got.Command.Argv, " ") != "resource-model-forge jobs run --id J" || got.Command.Dir != "/srv" || got.Command.Env["A"] != "1" {
+		t.Fatalf("round trip = %+v (command %+v)", got, got.Command)
+	}
+}
+
 func TestListFilters(t *testing.T) {
 	store, _ := newTestStore(t)
 	ctx := context.Background()
@@ -518,8 +629,8 @@ func TestExpiredLeaseAttemptCannotMutateReacquiredAttempt(t *testing.T) {
 		t.Fatalf("second lease: %v", err)
 	}
 	fresh := second[0].Job.LeaseClaim()
-	if fresh.Attempt != stale.Attempt+1 {
-		t.Fatalf("attempt = %d, want %d", fresh.Attempt, stale.Attempt+1)
+	if fresh.Lease != stale.Lease+1 {
+		t.Fatalf("lease = %d, want %d", fresh.Lease, stale.Lease+1)
 	}
 
 	staleWrites := []struct {
@@ -545,7 +656,7 @@ func TestExpiredLeaseAttemptCannotMutateReacquiredAttempt(t *testing.T) {
 		})
 	}
 	current := mustGet(t, store, "job")
-	if current.State != StateRunning || current.LeaseOwner != fresh.Owner || current.Attempts != fresh.Attempt || current.Checkpoint != "" {
+	if current.State != StateRunning || current.LeaseOwner != fresh.Owner || current.LeaseClaim() != fresh || current.Checkpoint != "" {
 		t.Fatalf("stale attempt changed current job: %+v", current)
 	}
 	if err := store.CheckpointLeased(ctx, fresh, "fresh"); err != nil {

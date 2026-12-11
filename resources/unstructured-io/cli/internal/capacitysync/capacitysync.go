@@ -1,11 +1,10 @@
-// Package capacitysync keeps Unstructured's measured RAM claim alive.
-// The shared companion owns claim lifecycle; this package only observes the
-// resource's current resident footprint.
+// Package capacitysync keeps Unstructured's RAM claim alive.
+// The shared companion owns claim lifecycle; this package only observes
+// whether the resource is resident. The ledger sizes the claim.
 package capacitysync
 
 import (
 	"context"
-	"encoding/json"
 	"io"
 	"os"
 	"time"
@@ -23,15 +22,16 @@ var defaultInterval = tuning.CompanionCapacitySyncInterval()
 
 // Handlers carries the seams used by the companion command.
 type Handlers struct {
-	Stderr   io.Writer
-	Exec     companion.Exec
+	Stderr io.Writer
+	// Ledger is the host capacity ledger.
+	Ledger   companion.Ledger
 	GetEnv   func(string) string
 	Interval time.Duration
 }
 
 // Default returns handlers wired to the host control plane.
 func Default() *Handlers {
-	return &Handlers{Stderr: os.Stderr, Exec: companion.DefaultExec, GetEnv: os.Getenv}
+	return &Handlers{Stderr: os.Stderr, Ledger: &companion.HostLedger{}, GetEnv: os.Getenv}
 }
 
 // Command returns the managed-service capacity companion command.
@@ -52,7 +52,7 @@ func (h *Handlers) config() companion.Config {
 	return companion.Config{
 		Resource: resourceName,
 		Observer: h,
-		Exec:     h.Exec,
+		Ledger:   h.Ledger,
 		Interval: interval,
 		Log:      h.Stderr,
 	}
@@ -71,22 +71,9 @@ type capacityList struct {
 // Observe reads the current process footprint recorded by the capacity owner.
 // It never starts the resource or invents a claim when no active claim exists.
 func (h *Handlers) Observe(ctx context.Context) (companion.Footprint, error) {
-	out, err := h.Exec(ctx, "vrooli", "capacity", "list", "--owner", resourceName, "--active", "--json")
-	if err != nil {
-		return companion.Footprint{}, err
-	}
-	var payload capacityList
-	if err := json.Unmarshal(out, &payload); err != nil {
-		return companion.Footprint{}, err
-	}
-	for _, claim := range payload.Claims {
-		if claim.OwnerID != resourceName || claim.OwnerKind != "resource" || claim.ResourceKind != "ram" {
-			continue
-		}
-		if claim.ObservedBytes > 0 {
-			return companion.Footprint{Bytes: claim.ObservedBytes}, nil
-		}
-		return companion.Footprint{Bytes: claim.AmountBytes}, nil
-	}
-	return companion.Footprint{}, nil
+	footprint, _, err := companion.ResidentFootprint(ctx, h.Ledger, resourceName, "ram", 0)
+	// No active claim is a zero footprint and nothing more: observation never
+	// admits. The lifecycle admission path owns the manifest-derived values;
+	// re-admitting from a read churned a claim per poll.
+	return footprint, err
 }

@@ -37,10 +37,15 @@ func TestScopeOccupancyReadsCeilingAndUse(t *testing.T) {
 		"memory.high":    "32716079104\n",
 		"memory.max":     "39259295744\n",
 		"memory.events":  "low 0\nhigh 4747008\nmax 0\noom 0\noom_kill 0\n",
+		"memory.stat":    "anon 9126805504\nfile 13950541824\nkernel 0\nshmem 1073741824\n",
+		"cpu.stat":       "usage_usec 7200000000\nuser_usec 6000000000\nsystem_usec 1200000000\n",
 	})
 	got, err := ScopeOccupancy(ref)
 	if err != nil {
 		t.Fatalf("occupancy: %v", err)
+	}
+	if got.MemoryCacheBytes != 13950541824-1073741824 || got.CPUUsageMicros != 7200000000 {
+		t.Fatalf("droppable cache and CPU time: got %d and %d, want file minus shmem and 7200000000", got.MemoryCacheBytes, got.CPUUsageMicros)
 	}
 	if got.Tasks != 4059 || got.TasksMax != 4096 {
 		t.Fatalf("tasks: got %d/%d, want 4059/4096", got.Tasks, got.TasksMax)

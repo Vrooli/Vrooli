@@ -33,6 +33,33 @@
   "category": "developer-tooling",
   "privilege": "user",
   "bundling": "host-required",
+  "deployment": {
+    "profiles": {
+      "desktop": {
+        "linux": {
+          "support": "conditional",
+          "mode": "native-host-tool",
+          "architectures": ["amd64"],
+          "limitations": [
+            "Lean proof execution is qualified on Linux amd64 only. First install requires host Elan, Git, curl, network access, and about 16 GiB of free space per profile."
+          ],
+          "evidence": ["manifest-validation", "target-smoke"]
+        },
+        "macos": {
+          "support": "unsupported",
+          "mode": "manual",
+          "reason": "The resource's Go CLI has macOS build coverage, but the pinned Lean/Mathlib installation and proof replay have only been qualified on Linux amd64.",
+          "limitations": ["No macOS Lean toolchain install or Mathlib proof replay is recorded for this resource."]
+        },
+        "windows": {
+          "support": "unsupported",
+          "mode": "manual",
+          "reason": "The resource's Go CLI has Windows build coverage, but the pinned Lean/Mathlib installation and proof replay have only been qualified on Linux amd64.",
+          "limitations": ["No Windows Lean toolchain install or Mathlib proof replay is recorded for this resource."]
+        }
+      }
+    }
+  },
   "platforms": {
     "linux": "supported",
     "macos": "build-verified",

@@ -1,24 +1,25 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useResizeObserver } from "@vrooli/react-component-library/useResizeObserver";
-import { ArrowLeft, Braces, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Code2, Copy, Search } from "lucide-react";
-import { useFileViewerText } from "../../i18n/context.js";
+import { ArrowLeft, Braces, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Code2, ExternalLink, FolderOpen } from "lucide-react";
+import { useFileViewerHost, useFileViewerText } from "../../i18n/context.js";
 import { strings } from "../../i18n/strings.js";
 import { selectors } from "../../selectors.js";
 import { formatBytes } from "../format.js";
 import { VIEW_PREFERENCE_KEYS } from "../../lib/viewPreferences.js";
 import { formatJsonSource, MAX_STRUCTURE_CHARACTERS, visibleStructure, type StructureNode } from "../structuredData.js";
 import { useStructuredData } from "../useStructuredData.js";
-import { usePreviewClipboard } from "../usePreviewClipboard.js";
+import { looksLikeFileReference, looksLikeInlineFileReference, resolveDocumentReference } from "../../lib/fileReferences.js";
 import { useViewPreference } from "../useViewPreference.js";
 import type { PreviewRendererProps } from "../types.js";
 import { ArtifactFooter, ArtifactFrame, PreviewButton, PreviewLoading, PreviewToolbar, previewTextButtonClass } from "./ArtifactChrome.js";
-import { viewerFieldClass, viewerSelectClass } from "./ViewerControls.js";
+import { ViewerButton, ViewerCopyButton, ViewerSearch, viewerSelectClass } from "./ViewerControls.js";
 import { CodeLinePreview } from "./CodeLinePreview.js";
 import { PreviewNotice } from "./shared.js";
 
 export function StructuredPreview(props: PreviewRendererProps) { return <StructureInspector key={props.model.previewId} {...props} />; }
-function StructureInspector({ model, text }: PreviewRendererProps) {
+function StructureInspector({ model, text, onNavigate }: PreviewRendererProps) {
   const { t } = useFileViewerText(), c = strings.readerPreview;
+  const { rewriteHref } = useFileViewerHost();
   const content = text?.content ?? "", json = /\.json$/i.test(model.resolvedPath);
   const result = useStructuredData(content, json, !!text?.truncated);
   const [source, setSource] = useViewPreference(VIEW_PREFERENCE_KEYS.structuredSource, !!model.line, (value): value is boolean => typeof value === "boolean");
@@ -29,7 +30,7 @@ function StructureInspector({ model, text }: PreviewRendererProps) {
   useEffect(() => () => { cancelAnimationFrame(focusFrame.current); }, []);
   const [formatted, setFormatted] = useState(false);
   const formattedContent = useMemo(() => { try { return formatted ? formatJsonSource(content) : content; } catch { return content; } }, [formatted, content]);
-  const deferredQuery = useDeferredValue(query), clipboard = usePreviewClipboard();
+  const deferredQuery = useDeferredValue(query);
   const { ref, rect } = useResizeObserver<HTMLDivElement>(), wide = (rect?.width ?? 0) >= 760;
   useEffect(() => {
     if (details && !wide) frame.current?.querySelector<HTMLButtonElement>(`[data-testid="${selectors.readerPreview.structureDetail}"] button`)?.focus({ preventScroll: true });
@@ -60,17 +61,18 @@ function StructureInspector({ model, text }: PreviewRendererProps) {
   };
   const countLabel = (node: StructureNode) => node.kind === "object" || node.kind === "array" ? t(node.kind === "array" ? c.items : c.properties, { count: node.children.length }) : node.kind === "string" ? JSON.stringify(node.value) : node.value;
   const value = selected ? selected.kind === "object" || selected.kind === "array" || selected.kind === "reference" ? content.slice(selected.start, selected.end) : selected.value : "";
-  const status = clipboard.status ? t(clipboard.status === "copied" ? strings.viewer.copied : strings.artifactPreview.copyFailed) : `${json ? "JSON" : "YAML"} · ${formatBytes(model.sizeBytes)}`;
+  const reference = selected?.kind === "string" ? value.trim() : "";
+  const webLink = /^https?:\/\/[^\s]+$/i.test(reference) ? reference : null;
+  const hasPathPrefix = /^(?:file:\/\/|[.]{1,2}[\/\\]|~[\/\\]|[a-z]:[\/\\]|[\/\\])/i.test(reference);
+  const fileLink = !webLink && (looksLikeInlineFileReference(reference) || (hasPathPrefix && looksLikeFileReference(reference)));
   return <ArtifactFrame testId="file-preview-structured" frameRef={frame}>
-    <span role="status" className="sr-only">{clipboard.status ? status : ""}</span>
     <div ref={ref} className="flex min-h-0 flex-1 flex-col">
       <PreviewToolbar label={t(c.structureControls)}>
         <PreviewButton label={t(showSource ? c.showStructure : c.showSource)} pressed={showSource} disabled={!!result?.error} onClick={() => { setSource(!source); }}>{showSource ? <Braces /> : <Code2 />}</PreviewButton>
         {showSource ? <span className="min-w-0 flex-1 truncate px-2 text-xs text-fv-text-secondary">{t(c.source)}</span> :
-          <label className="relative min-w-0 flex-1"><span className="sr-only">{t(c.filterStructure)}</span><Search className="pointer-events-none absolute start-2.5 top-2.5 h-4 w-4 text-fv-text-muted" />
-            <input type="search" value={query} aria-label={t(c.filterStructure)} placeholder={t(c.filterStructure)} onChange={(event) => { setQuery(event.target.value); setDetails(false); }}
-              onKeyDown={(event) => { if (event.key === "Escape" && query) { event.stopPropagation(); setQuery(""); } }}
-              className={`${viewerFieldClass} w-full ps-8`} /></label>}
+          <ViewerSearch value={query} aria-label={t(c.filterStructure)} placeholder={t(c.filterStructure)}
+            clearLabel={t(strings.viewer.directoryFilterClear)} onValueChange={value => { setQuery(value); setDetails(false); }}
+            onKeyDown={event => { if (event.key === "Escape" && query) { event.stopPropagation(); setQuery(""); } }} />}
         {(result?.documents?.length ?? 0) > 1 && <select aria-label={t(c.yamlDocument)} value={documentIndex} className={`${viewerSelectClass} max-w-36`} onChange={(event) => { setDocumentIndex(Number(event.target.value)); setSelectedId(0); setExpanded(new Set([0])); setDetails(false); }}>
           {result?.documents?.map((_, index) => <option key={index} value={index}>{t(c.documentNumber, { number: index + 1 })}</option>)}
         </select>}
@@ -101,15 +103,25 @@ function StructureInspector({ model, text }: PreviewRendererProps) {
               {!wide && <button type="button" className={`${previewTextButtonClass} mb-4 border-transparent px-0`} onClick={() => { setDetails(false); focusFrame.current = requestAnimationFrame(() => { frame.current?.querySelector<HTMLButtonElement>(`[data-structure-inspect="${String(selectedId)}"]`)?.focus(); }); }}><ArrowLeft className="h-4 w-4" />{t(c.backStructure)}</button>}
               <p className="text-xs font-semibold text-fv-text-muted">{t(c.selectedValue)}</p><p dir="ltr" className="my-2 break-words font-mono text-xs text-fv-accent">{selected.path}</p>
               <p className="mb-3 text-xs text-fv-text-muted">{t(c.kind, { kind: t(c.kinds[selected.kind]) })}</p>
-              <div className="mt-3 flex flex-wrap gap-2"><button type="button" className={previewTextButtonClass} onClick={() => { void clipboard.copy(value); }}><Copy className="h-4 w-4" />{t(c.copyValue)}</button><button type="button" className={previewTextButtonClass} onClick={() => { void clipboard.copy(selected.path); }}>{t(c.copyPath)}</button><button type="button" className={previewTextButtonClass} onClick={() => { void clipboard.copy(content.slice(selected.start, selected.end)); }}>{t(c.copySource)}</button></div>
+              <div className="mt-3 flex flex-wrap items-center gap-1">
+                {webLink && <a href={rewriteHref?.(webLink) ?? webLink} target="_blank" rel="noopener noreferrer" className={previewTextButtonClass}>
+                  <ExternalLink className="h-4 w-4" />{t(strings.viewer.openInNewTab)}
+                </a>}
+                {fileLink && <ViewerButton variant="ghost" onClick={() => { onNavigate(resolveDocumentReference(model.resolvedPath, reference)); }}>
+                  <FolderOpen />{t(strings.viewer.searchOpen)}
+                </ViewerButton>}
+                <ViewerCopyButton label={t(c.copyValue)} value={value} />
+                <ViewerCopyButton label={t(c.copyPath)} value={selected.path} />
+                <ViewerCopyButton label={t(c.copySource)} value={() => content.slice(selected.start, selected.end)} />
+              </div>
               <pre dir="ltr" className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-fv-default bg-fv-surface-input p-3 font-mono text-xs">{value === "" ? t(c.emptyString) : value}</pre>
               {selected.kind === "reference" && <p className="mt-3 text-xs text-fv-text-muted">{t(c.referenceHint)}</p>}
             </section>}
           </div>}
       {!showSource && document && <p role="status" className="shrink-0 border-t border-fv-default px-3 py-2 text-xs text-fv-text-muted">{query ? t(c.matchingProperties, { count: visible.matches.size }) : t(c.nodeCount, { count: document.nodes.length })}</p>}
     </div>
-    <ArtifactFooter model={model} metadata={status}>
-      <button type="button" className={previewTextButtonClass} onClick={() => { void clipboard.copy(content); }}><Copy className="h-4 w-4" />{t(c.copySource)}</button>
+    <ArtifactFooter model={model} metadata={`${json ? "JSON" : "YAML"} · ${formatBytes(model.sizeBytes)}`}>
+      <ViewerCopyButton label={t(c.copySource)} value={content} row />
       {json && result?.documents && <button type="button" className={previewTextButtonClass} onClick={() => { setFormatted(!formatted); setSource(true); }}>{t(formatted ? c.originalSource : c.formatJson)}</button>}
     </ArtifactFooter>
   </ArtifactFrame>;

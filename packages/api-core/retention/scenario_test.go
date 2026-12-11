@@ -306,7 +306,7 @@ func TestManagerStartAndStopAreIdempotent(t *testing.T) {
 		Manifest:     []byte(autohealManifest),
 		RootOverride: t.TempDir(),
 		OpenDatabase: openTestDatabase,
-		Clock:        newFakeClock(fixtureClock),
+		Clock:        newRecordingClock(fixtureClock),
 		Interval:     time.Hour,
 		Logger:       newRecordingLogger(&recordingHandler{}),
 	})

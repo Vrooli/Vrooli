@@ -154,10 +154,9 @@ func importGGUF(ctx context.Context, source, dataDir string, admitter DiskAdmitt
 		return receipt, fmt.Errorf("inspect managed model target: %w", err)
 	}
 	lease, err := admitter.ReserveDiskJob(ctx, capacity.DiskJobRequest{
-		OwnerID:    "resource-llama-cpp-server:model-import",
-		JobID:      fmt.Sprintf("sensenova-%d", time.Now().UTC().UnixNano()),
-		FloorBytes: 120 << 30,
-		Paths:      []capacity.DiskJobPath{{Path: modelDir, Role: "pinned-gguf-model-import", PeakBytes: model.SizeBytes}},
+		OwnerID: "resource-llama-cpp-server:model-import",
+		JobID:   fmt.Sprintf("sensenova-%d", time.Now().UTC().UnixNano()),
+		Paths:   []capacity.DiskJobPath{{Path: modelDir, Role: "pinned-gguf-model-import", PeakBytes: model.SizeBytes}},
 	})
 	if err != nil {
 		return receipt, fmt.Errorf("shared disk admission refused model import: %w", err)

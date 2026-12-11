@@ -33,7 +33,8 @@ export const VAD_FALLBACK_SILENCE_TIMEOUT_MS = 1200;
 export const VAD_FALLBACK_SEGMENT_SILENCE_MS = 1200;
 export const VAD_NO_SPEECH_TIMEOUT_MS = 15_000;
 export const VAD_MIN_SILENCE_THRESHOLD = 0.02;
-export const VAD_MIN_SPEECH_THRESHOLD = 0.06;
+export const VAD_MIN_SPEECH_THRESHOLD = 0.02;
+export const VAD_PASSIVE_MIN_SPEECH_THRESHOLD = 0.06;
 export const VAD_SLIDING_WINDOW_SIZE = 30;     // ~2s at 15Hz
 export const VAD_NOISE_FLOOR_DECAY_RATE = 0.5; // max floor decrease per second
 
@@ -46,17 +47,19 @@ export const VAD_NOISE_FLOOR_DECAY_RATE = 0.5; // max floor decrease per second
 
 /** Maximum age of a cached noise floor before it is considered stale. */
 export const VAD_FLOOR_CACHE_MAX_AGE_MS = 86_400_000; // 24 hours
+export const VAD_FLOOR_CACHE_VERSION = 1 as const;
 
 /** If the live noise floor diverges from the cached floor by more than this
  *  factor within the first 500ms, reset thresholds from live data. */
 export const VAD_FLOOR_DRIFT_FACTOR = 3;
+const VAD_DRIFT_MIN_SAMPLES = 4;
 
 const NOISE_FLOOR_CACHE_KEY = "wc-noise-floor-cache";
 
 /** Serializable snapshot of the VAD noise floor for localStorage persistence. */
 export interface CachedNoiseFloor {
-  silenceThreshold: number;
-  speechThreshold: number;
+  version: typeof VAD_FLOOR_CACHE_VERSION;
+  noiseFloor: number;
   timestamp: number;
 }
 
@@ -64,6 +67,7 @@ export interface VadRefs {
   state: VadState;
   recordingStart: number;
   silenceStart: number;
+  noiseFloor: number;
   noiseFloorSamples: number[];
   speechThreshold: number;
   silenceThreshold: number;
@@ -89,6 +93,7 @@ export function createVadRefs(): VadRefs {
     state: "idle",
     recordingStart: 0,
     silenceStart: 0,
+    noiseFloor: 0,
     noiseFloorSamples: [],
     speechThreshold: VAD_MIN_SPEECH_THRESHOLD,
     silenceThreshold: VAD_MIN_SILENCE_THRESHOLD,
@@ -107,11 +112,22 @@ export function createVadRefs(): VadRefs {
 export const VAD_PASSIVE_SEGMENT_SILENCE_MS = 800;
 
 export function createPassiveVadRefs(): VadRefs {
-  return {
+  const vad: VadRefs = {
     ...createVadRefs(),
     segmentSilenceMs: VAD_PASSIVE_SEGMENT_SILENCE_MS,
     passiveMode: true,
   };
+  applyNoiseFloor(vad, vad.noiseFloor);
+  return vad;
+}
+
+function applyNoiseFloor(vad: VadRefs, noiseFloor: number): void {
+  vad.noiseFloor = noiseFloor;
+  vad.silenceThreshold = Math.max(VAD_MIN_SILENCE_THRESHOLD, noiseFloor * 1.5);
+  const minimumSpeechThreshold = vad.passiveMode
+    ? VAD_PASSIVE_MIN_SPEECH_THRESHOLD
+    : VAD_MIN_SPEECH_THRESHOLD;
+  vad.speechThreshold = Math.max(minimumSpeechThreshold, noiseFloor * 3);
 }
 
 // ── Noise Floor Cache Helpers ──
@@ -124,15 +140,15 @@ export function loadNoiseFloorCache(): CachedNoiseFloor | null {
   try {
     const raw = localStorage.getItem(NOISE_FLOOR_CACHE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as CachedNoiseFloor;
+    const parsed = JSON.parse(raw) as Partial<CachedNoiseFloor>;
     if (
-      typeof parsed.silenceThreshold !== "number" ||
-      typeof parsed.speechThreshold !== "number" ||
-      typeof parsed.timestamp !== "number"
+      parsed.version !== VAD_FLOOR_CACHE_VERSION ||
+      typeof parsed.noiseFloor !== "number" || !Number.isFinite(parsed.noiseFloor) || parsed.noiseFloor < 0 ||
+      typeof parsed.timestamp !== "number" || !Number.isFinite(parsed.timestamp) || parsed.timestamp <= 0
     ) {
       return null;
     }
-    return parsed;
+    return { version: parsed.version, noiseFloor: parsed.noiseFloor, timestamp: parsed.timestamp };
   } catch {
     return null;
   }
@@ -150,8 +166,8 @@ export function saveNoiseFloorCache(floor: CachedNoiseFloor): void {
 /** Extract the current thresholds from a VadRefs instance for persistence. */
 export function extractCacheableFloor(vad: VadRefs): CachedNoiseFloor {
   return {
-    silenceThreshold: vad.silenceThreshold,
-    speechThreshold: vad.speechThreshold,
+    version: VAD_FLOOR_CACHE_VERSION,
+    noiseFloor: vad.noiseFloor,
     timestamp: Date.now(),
   };
 }
@@ -171,16 +187,15 @@ export function extractCacheableFloor(vad: VadRefs): CachedNoiseFloor {
  * DOC: docs/internal/VOICE-LATENCY.md#persistent-noise-floor-cache
  */
 export function createVadRefsFromCache(cached: CachedNoiseFloor): VadRefs {
-  return {
+  const vad: VadRefs = {
     ...createVadRefs(),
     state: "waitingForSpeech",
-    silenceThreshold: cached.silenceThreshold,
-    speechThreshold: cached.speechThreshold,
-    // Store the implied noise floor as baseline for the drift guard.
-    // vadTick compares live sliding-window floor against this during
-    // the first VAD_CALIBRATION_MS to detect environment changes.
-    cachedFloorBaseline: cached.silenceThreshold / 1.5,
+    // The cached raw floor is the single source for both thresholds and the
+    // drift baseline; threshold policy can change without cache drift.
+    cachedFloorBaseline: cached.noiseFloor,
   };
+  applyNoiseFloor(vad, cached.noiseFloor);
+  return vad;
 }
 
 /**
@@ -195,9 +210,7 @@ export function computeSlidingNoiseFloor(
   decayRate: number,
 ): number {
   if (samples.length === 0) return currentFloor;
-  const sorted = [...samples].sort((a, b) => a - b);
-  const pctIdx = Math.floor(sorted.length * 0.25);
-  const percentile = sorted[pctIdx] ?? currentFloor;
+  const percentile = estimateNoiseFloor(samples);
 
   if (percentile >= currentFloor) {
     // Noise rose -- adopt immediately
@@ -206,6 +219,11 @@ export function computeSlidingNoiseFloor(
   // Noise fell -- decay gradually
   const maxDrop = decayRate * elapsedSec;
   return Math.max(percentile, currentFloor - maxDrop);
+}
+
+function estimateNoiseFloor(samples: number[]): number {
+  const sorted = [...samples].sort((a, b) => a - b);
+  return sorted[Math.floor(sorted.length * 0.25)] ?? 0;
 }
 
 /**
@@ -224,21 +242,22 @@ export function vadTick(vad: VadRefs, rms: number, now: number, silenceTimeoutMs
   if (vad.state === "calibrating") {
     vad.noiseFloorSamples.push(rms);
     if (now - vad.recordingStart >= VAD_CALIBRATION_MS) {
-      // Compute adaptive thresholds from noise floor
-      const avg = vad.noiseFloorSamples.reduce((a, b) => a + b, 0) / (vad.noiseFloorSamples.length || 1);
-      vad.silenceThreshold = Math.max(VAD_MIN_SILENCE_THRESHOLD, avg * 1.5);
-      vad.speechThreshold = Math.max(VAD_MIN_SPEECH_THRESHOLD, avg * 3);
+      // The 25th percentile rejects brief speech onsets during startup.
+      const noiseFloor = computeSlidingNoiseFloor(vad.noiseFloorSamples, 0, 0, VAD_NOISE_FLOOR_DECAY_RATE);
+      applyNoiseFloor(vad, noiseFloor);
       vad.state = "waitingForSpeech";
     }
     return null;
   }
 
   // --- Sliding window noise floor update ---
-  // Only collect samples when NOT in speechDetected state. During speech,
-  // high RMS values inflate the 25th percentile, pushing the noise floor
-  // (and thus speechThreshold) up to levels that normal speech can't exceed.
-  // This caused premature VAD stops during sustained speech.
-  if (vad.state !== "speechDetected") {
+  // During ordinary speech, high RMS values must not inflate the noise floor.
+  // A cached floor is the exception during its short startup warmup: retain a
+  // few samples even if the old threshold tentatively classified them as
+  // speech, so a changed environment can invalidate that classification.
+  const cachedFloorWarmup =
+    vad.cachedFloorBaseline > 0 && now - vad.recordingStart <= VAD_CALIBRATION_MS;
+  if (vad.state !== "speechDetected" || cachedFloorWarmup) {
     if (vad.slidingWindow.length < VAD_SLIDING_WINDOW_SIZE) {
       vad.slidingWindow.push(rms);
     } else {
@@ -247,39 +266,37 @@ export function vadTick(vad: VadRefs, rms: number, now: number, silenceTimeoutMs
     vad.slidingWindowIdx++;
   }
 
+  // Normal adaptation waits for a full ~2s window. A cached floor needs a
+  // smaller warmup estimate so its documented startup drift guard can run.
+  // Four samples tolerate a single transient spike within the 500ms window.
+  if (
+    vad.cachedFloorBaseline > 0 &&
+    now - vad.recordingStart <= VAD_CALIBRATION_MS &&
+    vad.slidingWindow.length >= VAD_DRIFT_MIN_SAMPLES
+  ) {
+    const liveFloor = estimateNoiseFloor(vad.slidingWindow);
+    const ratio = liveFloor / vad.cachedFloorBaseline;
+    if (ratio > VAD_FLOOR_DRIFT_FACTOR || ratio < 1 / VAD_FLOOR_DRIFT_FACTOR) {
+      applyNoiseFloor(vad, liveFloor);
+      vad.cachedFloorBaseline = 0;
+      vad.state = "waitingForSpeech";
+    }
+  }
+
   // Recompute noise floor when buffer is full
   if (vad.slidingWindow.length >= VAD_SLIDING_WINDOW_SIZE) {
     const elapsed = vad.lastFloorUpdateTime > 0
       ? (now - vad.lastFloorUpdateTime) / 1000
       : 0;
-    const currentFloor = vad.silenceThreshold / 1.5; // reverse from threshold
     const newFloor = computeSlidingNoiseFloor(
       vad.slidingWindow,
-      currentFloor,
+      vad.noiseFloor,
       elapsed,
       VAD_NOISE_FLOOR_DECAY_RATE,
     );
-    vad.silenceThreshold = Math.max(VAD_MIN_SILENCE_THRESHOLD, newFloor * 1.5);
-    vad.speechThreshold = Math.max(VAD_MIN_SPEECH_THRESHOLD, newFloor * 3);
+    applyNoiseFloor(vad, newFloor);
     vad.lastFloorUpdateTime = now;
 
-    // ── Drift guard for cached floor ──
-    // DOC: docs/internal/VOICE-LATENCY.md#persistent-noise-floor-cache
-    //
-    // When the VAD was initialized from a cached noise floor (cachedFloorBaseline > 0),
-    // compare the live floor against the cached baseline during the first
-    // VAD_CALIBRATION_MS. If the live floor diverges by more than VAD_FLOOR_DRIFT_FACTOR,
-    // the environment has changed significantly (e.g., user moved from quiet room to
-    // coffee shop). Reset thresholds from live data immediately — no pause needed.
-    if (vad.cachedFloorBaseline > 0 && now - vad.recordingStart <= VAD_CALIBRATION_MS) {
-      const ratio = newFloor / vad.cachedFloorBaseline;
-      if (ratio > VAD_FLOOR_DRIFT_FACTOR || (vad.cachedFloorBaseline > 0 && ratio < 1 / VAD_FLOOR_DRIFT_FACTOR)) {
-        console.info(
-          `[voice] Noise floor drift detected (cached=${vad.cachedFloorBaseline.toFixed(4)}, live=${newFloor.toFixed(4)}, ratio=${ratio.toFixed(1)}), resetting from live data`,
-        );
-        vad.cachedFloorBaseline = 0; // Clear so this only fires once
-      }
-    }
     // Clear the drift guard after the calibration window regardless
     if (vad.cachedFloorBaseline > 0 && now - vad.recordingStart > VAD_CALIBRATION_MS) {
       vad.cachedFloorBaseline = 0;

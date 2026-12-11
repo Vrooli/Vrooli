@@ -8,10 +8,8 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -51,6 +49,27 @@ func (f fakeChecker) Present(context.Context, string, []string) (map[string]bool
 	return f.present, f.err
 }
 
+type catalogRoundTripper func(*http.Request) (*http.Response, error)
+
+func (f catalogRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
+	return f(req)
+}
+
+type truncatedCatalogBody struct {
+	data []byte
+	done bool
+}
+
+func (b *truncatedCatalogBody) Read(p []byte) (int, error) {
+	if !b.done {
+		b.done = true
+		return copy(p, b.data), nil
+	}
+	return 0, io.ErrUnexpectedEOF
+}
+
+func (*truncatedCatalogBody) Close() error { return nil }
+
 func TestEnsureQueriesTheCatalogForEachResolvedEndpoint(t *testing.T) {
 	p := fixturePolicy(t)
 	imageRole := p.Roles["chat.default"]
@@ -58,21 +77,27 @@ func TestEnsureQueriesTheCatalogForEachResolvedEndpoint(t *testing.T) {
 	p.Roles["image.fixture"] = imageRole
 	cfg := sharedensure.Config{ModelRoles: []policy.RoleRequest{{Role: "chat.default"}, {Role: "image.fixture"}}}
 
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	var paths []string
+	client := &http.Client{Transport: catalogRoundTripper(func(r *http.Request) (*http.Response, error) {
+		paths = append(paths, r.URL.Path)
+		if got := r.Header.Get("Authorization"); got != "Bearer synthetic-fixture" {
+			t.Errorf("authorization = %q", got)
+		}
+		body := ""
 		switch r.URL.Path {
 		case "/models":
-			_, _ = io.WriteString(w, `{"data":[{"id":"vendor/chat-a"},{"id":"vendor/chat-b"}]}`)
+			body = `{"data":[{"id":"vendor/chat-a"},{"id":"vendor/chat-b"}]}`
 		case "/images/models":
-			_, _ = io.WriteString(w, `{"data":[]}`)
+			body = `{"data":[]}`
 		default:
 			t.Errorf("unexpected catalog request %s", r.URL.Path)
-			http.NotFound(w, r)
+			return &http.Response{StatusCode: http.StatusNotFound, Header: make(http.Header), Body: io.NopCloser(strings.NewReader("")), Request: r}, nil
 		}
-	}))
-	defer server.Close()
+		return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
+	})}
 	checker := &liveCatalogChecker{
-		httpClient: server.Client(),
-		runtime:    resourceenv.Runtime{APIBaseURL: server.URL},
+		httpClient: client,
+		runtime:    resourceenv.Runtime{APIBaseURL: "https://openrouter.example"},
 		resolveKey: func(context.Context) (auth.Credentials, error) {
 			return auth.Credentials{APIKey: "synthetic-fixture"}, nil
 		},
@@ -93,6 +118,9 @@ func TestEnsureQueriesTheCatalogForEachResolvedEndpoint(t *testing.T) {
 	}
 	if strings.Contains(got, "present in live catalog") || strings.Contains(got, "catalog for chat;") {
 		t.Fatalf("chat and image catalog observations were conflated: %s", got)
+	}
+	if strings.Join(paths, ",") != "/models,/images/models" {
+		t.Fatalf("queried catalog paths = %v", paths)
 	}
 }
 
@@ -185,19 +213,19 @@ func TestCatalogPresenceRequiresCompleteModelData(t *testing.T) {
 		{name: "confirmed present", body: `{"data":[{"id":"vendor/fixture"}]}`, wantPresent: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			client := &http.Client{Transport: catalogRoundTripper(func(r *http.Request) (*http.Response, error) {
 				if r.Method != http.MethodGet || r.URL.Path != "/models" {
 					t.Errorf("catalog request = %s %s", r.Method, r.URL.Path)
 				}
+				body := io.ReadCloser(io.NopCloser(strings.NewReader(tc.body)))
 				if tc.truncated {
-					w.Header().Set("Content-Length", strconv.Itoa(len(tc.body)+10))
+					body = &truncatedCatalogBody{data: []byte(tc.body)}
 				}
-				_, _ = io.WriteString(w, tc.body)
-			}))
-			defer server.Close()
+				return &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: body, Request: r}, nil
+			})}
 			checker := &liveCatalogChecker{
-				httpClient: server.Client(),
-				runtime:    resourceenv.Runtime{APIBaseURL: server.URL},
+				httpClient: client,
+				runtime:    resourceenv.Runtime{APIBaseURL: "https://openrouter.example"},
 				resolveKey: func(context.Context) (auth.Credentials, error) {
 					return auth.Credentials{APIKey: "synthetic-fixture"}, nil
 				},

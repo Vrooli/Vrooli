@@ -7,6 +7,10 @@ public final class CatalogueWindowTest {
         if (!Objects.equals(expected, actual)) throw new AssertionError(message + ": expected " + expected + ", got " + actual);
     }
     public static void main(String[] args) {
+        equal(0, CatalogueFocusPolicy.topRowFocusCount(0, 3), "An empty result has no grid focus edge");
+        equal(1, CatalogueFocusPolicy.topRowFocusCount(1, 3), "A partial row has one focus edge");
+        equal(3, CatalogueFocusPolicy.topRowFocusCount(137, 3), "Only the visible top row links upward");
+        equal(0, CatalogueFocusPolicy.topRowFocusCount(3, 0), "A grid without columns has no focus edge");
         for (int count : new int[]{0, 1, 59, 60, 61, 90, 129, 512}) {
             CatalogueWindow window = new CatalogueWindow(count, -1);
             List<Integer> rendered = new ArrayList<>();

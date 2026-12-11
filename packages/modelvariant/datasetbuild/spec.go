@@ -39,24 +39,28 @@ type Spec struct {
 
 // Source is one input file or directory.
 type Source struct {
-	Path        string   `json:"path"`
-	Include     []string `json:"include,omitempty"`
-	Exclude     []string `json:"exclude,omitempty"`
-	Format      string   `json:"format,omitempty"` // jsonl (default) or json
+	Path    string   `json:"path"`
+	Include []string `json:"include,omitempty"`
+	Exclude []string `json:"exclude,omitempty"`
+	Format  string   `json:"format,omitempty"` // jsonl (default) or json
+	// GroupFields are no-leakage identities when GroupMode is overlap.
 	GroupFields []string `json:"group_fields,omitempty"`
+	// GroupMode is composite (default) or overlap. Overlap coalesces rows when
+	// any declared field matches; use it for audio speaker and environment IDs.
+	GroupMode string `json:"group_mode,omitempty"`
 }
 
 // SplitSpec controls deterministic group assignment.
 type SplitSpec struct {
 	// Strategy is "group_hash" (default) or "row_hash". Group hashing keeps all
-	// rows from one repository/task family in a single split, which prevents
-	// leakage across train and held-out.
+	// rows with one source grouping identity in a single split.
 	Strategy string             `json:"strategy,omitempty"`
 	Ratios   map[string]float64 `json:"ratios"`
 	Salt     string             `json:"salt,omitempty"`
 	// Field is an explicit split column. When set, every row must carry one of
 	// train/dev/heldout in that field and the hash assignment is skipped. Use it
-	// for pre-partitioned media datasets where leakage must be impossible.
+	// for pre-partitioned media datasets. The builder rejects explicit splits
+	// that separate rows sharing a declared group identity.
 	Field string `json:"field,omitempty"`
 }
 

@@ -701,8 +701,14 @@ describe("shared PCM long-session recovery harness", () => {
     const onError = vi.fn();
     provider.onError = onError;
     socket.onmessage?.({ data: JSON.stringify({ type: "error", code: "backend_unavailable", text: "dial tcp 127.0.0.1:19630: connect: connection refused" }) });
-    expect(onError).toHaveBeenCalledWith("The speech backend is unavailable; retry the turn.");
-    expect(onError.mock.calls[0]?.[0]).not.toContain("127.0.0.1:19630");
+    expect(onError).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      source: "transcription",
+      code: "transcription_failed",
+      category: "dependency",
+      retry: true,
+      message: expect.any(String),
+    }));
+    expect(JSON.stringify(onError.mock.calls[0]?.[0])).not.toContain("127.0.0.1:19630");
   });
 
 	it("delivers an empty final after an intentional stop", async () => {

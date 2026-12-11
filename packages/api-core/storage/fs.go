@@ -3,9 +3,13 @@ package storage
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strings"
 )
 
 const (
@@ -45,8 +49,16 @@ func EnsureClassDir(r *Resolver, opts Options, class Class, perm os.FileMode) (s
 	if perm == 0 {
 		perm = DefaultDirPerm
 	}
+	if class == ClassCredential {
+		perm = 0o700
+	}
 	if err := mkdirAllFn(p, perm); err != nil {
 		return "", &Error{Kind: ErrIO, Message: "create class directory", Details: p, Err: err}
+	}
+	if class == ClassCredential {
+		if err := secureCredentialDir(p); err != nil {
+			return "", err
+		}
 	}
 	return p, nil
 }
@@ -62,12 +74,42 @@ func EnsureAllDirs(r *Resolver, opts Options, perm os.FileMode) (Paths, error) {
 	if perm == 0 {
 		perm = DefaultDirPerm
 	}
-	for _, p := range []string{paths.ConfigDir, paths.DataDir, paths.CacheDir, paths.LogsDir, paths.StateDir} {
-		if err := mkdirAllFn(p, perm); err != nil {
-			return Paths{}, &Error{Kind: ErrIO, Message: "create storage directory", Details: p, Err: err}
+	for _, entry := range []struct {
+		path string
+		perm os.FileMode
+	}{{paths.ConfigDir, perm}, {paths.DataDir, perm}, {paths.CredentialDir, 0o700}, {paths.CacheDir, perm}, {paths.LogsDir, perm}, {paths.StateDir, perm}} {
+		if err := mkdirAllFn(entry.path, entry.perm); err != nil {
+			return Paths{}, &Error{Kind: ErrIO, Message: "create storage directory", Details: entry.path, Err: err}
+		}
+		if entry.path == paths.CredentialDir {
+			if err := secureCredentialDir(entry.path); err != nil {
+				return Paths{}, err
+			}
 		}
 	}
 	return paths, nil
+}
+
+func secureCredentialDir(path string) error {
+	classRoot := filepath.Dir(filepath.Dir(path))
+	for candidate := path; ; candidate = filepath.Dir(candidate) {
+		if err := chmodFn(candidate, 0o700); err != nil {
+			return &Error{Kind: ErrIO, Message: "secure credential class directory", Details: candidate, Err: err}
+		}
+		if candidate == classRoot {
+			return nil
+		}
+		rel, err := filepath.Rel(classRoot, candidate)
+		if err != nil || rel == ".." || filepath.IsAbs(rel) || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			return &Error{Kind: ErrInvalidInput, Message: "credential directory escaped its class root", Details: candidate}
+		}
+	}
+}
+
+// EnsureCredentialDir creates the owner-scoped private credential-artifact
+// directory with mode 0700, independent of the caller's general storage mode.
+func EnsureCredentialDir(r *Resolver, opts Options) (string, error) {
+	return EnsureClassDir(r, opts, ClassCredential, 0o700)
 }
 
 // WriteFileAtomic writes a file atomically by writing to a temp file in the same
@@ -121,6 +163,82 @@ func WriteFileAtomic(path string, data []byte, perm os.FileMode) error {
 	return nil
 }
 
+// WriteReaderAtomic copies a stream to a file atomically without buffering the
+// complete value in memory. The temporary file is created beside the target,
+// synced before publication, and the containing directory is synced after the
+// rename. The caller retains ownership of src.
+func WriteReaderAtomic(path string, src io.Reader, perm os.FileMode) (int64, error) {
+	if src == nil {
+		return 0, &Error{Kind: ErrInvalidInput, Message: "write stream atomically", Details: path, Err: fmt.Errorf("source reader is required")}
+	}
+	dir := filepath.Dir(path)
+	if err := mkdirAllFn(dir, DefaultDirPerm); err != nil {
+		return 0, &Error{Kind: ErrIO, Message: "create parent directory", Details: dir, Err: err}
+	}
+	if perm == 0 {
+		perm = DefaultFilePerm
+	}
+	tmp, err := createTempFn(dir, ".tmp-*")
+	if err != nil {
+		return 0, &Error{Kind: ErrIO, Message: "create temp file", Details: path, Err: err}
+	}
+	tmpPath := tmp.Name()
+	cleanup := func() {
+		_ = closeFn(tmp)
+		_ = removeFn(tmpPath)
+	}
+	n, err := io.Copy(tmp, src)
+	if err != nil {
+		cleanup()
+		return n, &Error{Kind: ErrIO, Message: "copy stream to temp file", Details: path, Err: err}
+	}
+	if err := chmodFn(tmpPath, perm); err != nil {
+		cleanup()
+		return n, &Error{Kind: ErrIO, Message: "chmod temp file", Details: path, Err: err}
+	}
+	if err := syncFn(tmp); err != nil {
+		cleanup()
+		return n, &Error{Kind: ErrIO, Message: "sync temp file", Details: path, Err: err}
+	}
+	if err := closeFn(tmp); err != nil {
+		_ = removeFn(tmpPath)
+		return n, &Error{Kind: ErrIO, Message: "close temp file", Details: path, Err: err}
+	}
+	if err := renameFn(tmpPath, path); err != nil {
+		_ = removeFn(tmpPath)
+		return n, &Error{Kind: ErrIO, Message: "rename temp file", Details: path, Err: err}
+	}
+	if err := syncDirectory(dir, path); err != nil {
+		return n, err
+	}
+	return n, nil
+}
+
+func syncDirectory(dir, path string) error {
+	// Windows does not permit opening directories as file handles for Sync.
+	// File content is synced before publication; directory durability remains
+	// best-effort on that platform.
+	if runtime.GOOS == "windows" {
+		return nil
+	}
+	d, err := os.Open(dir)
+	if err != nil {
+		return &Error{Kind: ErrIO, Message: "open parent directory for sync", Details: path, Err: err}
+	}
+	defer d.Close()
+	if err := d.Sync(); err != nil {
+		return &Error{Kind: ErrIO, Message: "sync parent directory", Details: path, Err: err}
+	}
+	return nil
+}
+
+// WriteCredentialFile atomically writes a private credential artifact with
+// mode 0600. Application credentials declared through the credential
+// authority should continue to use that authority instead.
+func WriteCredentialFile(path string, data []byte) error {
+	return WriteFileAtomic(path, data, SecretFilePerm)
+}
+
 // EnsureDirectory creates a directory through the reviewed storage seam.
 func EnsureDirectory(path string, perm os.FileMode) error {
 	if perm == 0 {
@@ -162,6 +280,20 @@ func RemoveFile(path string) error {
 		return &Error{Kind: ErrIO, Message: "remove file", Details: path, Err: err}
 	}
 	return nil
+}
+
+// RenameFileDurable renames a managed file and syncs both containing
+// directories so a cross-directory publication survives a host crash.
+func RenameFileDurable(source, destination string) error {
+	if err := renameFn(source, destination); err != nil {
+		return &Error{Kind: ErrIO, Message: "rename file", Details: source + " -> " + destination, Err: err}
+	}
+	sourceErr := syncDirectory(filepath.Dir(source), source)
+	destinationDir := filepath.Dir(destination)
+	if filepath.Clean(destinationDir) == filepath.Clean(filepath.Dir(source)) {
+		return sourceErr
+	}
+	return errors.Join(sourceErr, syncDirectory(destinationDir, destination))
 }
 
 // WriteFileAtomicInRoot has WriteFileAtomic's publication semantics while all

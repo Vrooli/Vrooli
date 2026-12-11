@@ -29,12 +29,45 @@ export function attachHtmlPreviewLinks(
   navigate: (path: string) => void,
   activated = () => navigator.userActivation.isActive,
 ): () => void {
+  const checkmarkKey = "fv-html-checkmarks:" + documentPath.slice(0, documentPath.lastIndexOf("/"));
+  const validKey = (value: unknown): value is string => typeof value === "string" && /^[a-f0-9]{64}$/.test(value);
+  let keys = new Set<string>();
+  const reload = () => {
+    try {
+      const stored: unknown = JSON.parse(localStorage.getItem(checkmarkKey) ?? "[]");
+      if (Array.isArray(stored)) keys = new Set(stored.slice(-10000).filter(validKey));
+    } catch { /* The marks remain available while this preview is open. */ }
+  };
+  const sendCheckmarks = () => frame.contentWindow?.postMessage({ type: "fv-html-checkmarks-state", keys: [...keys] }, "*");
+  const storageChanged = (event: StorageEvent) => {
+    if (event.key !== checkmarkKey) return;
+    reload();
+    sendCheckmarks();
+  };
   const message = (event: MessageEvent<unknown>) => {
     if (event.source !== frame.contentWindow || typeof event.data !== "object" || event.data === null) return;
+    if ("type" in event.data && (event.data.type === "fv-html-checkmarks-read" || event.data.type === "fv-html-checkmarks-write")) {
+      reload();
+      if (event.data.type === "fv-html-checkmarks-write") {
+        if (!activated() || !("key" in event.data) || !validKey(event.data.key) ||
+          !("checked" in event.data) || typeof event.data.checked !== "boolean") return;
+        if (event.data.checked) {
+          if (keys.size >= 10000) return;
+          keys.add(event.data.key);
+        } else keys.delete(event.data.key);
+        try { localStorage.setItem(checkmarkKey, JSON.stringify([...keys])); } catch { /* Storage unavailable. */ }
+      }
+      sendCheckmarks();
+      return;
+    }
     if (!("type" in event.data) || event.data.type !== "fv-html-file-link" || !("href" in event.data) || typeof event.data.href !== "string" || !activated()) return;
     const path = htmlPreviewFilePath(event.data.href, documentPath);
     if (path) navigate(path);
   };
   window.addEventListener("message", message);
-  return () => { window.removeEventListener("message", message); };
+  window.addEventListener("storage", storageChanged);
+  return () => {
+    window.removeEventListener("message", message);
+    window.removeEventListener("storage", storageChanged);
+  };
 }

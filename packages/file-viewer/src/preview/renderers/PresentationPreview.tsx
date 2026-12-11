@@ -1,10 +1,10 @@
+import { ViewerCopyButton } from "./ViewerControls.js";
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Copy, Download, Grid2X2, Maximize, Minus, Plus, Presentation, StickyNote } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, Grid2X2, Maximize, Minus, Plus, Presentation, StickyNote } from "lucide-react";
 import { useResizeObserver } from "@vrooli/react-component-library/useResizeObserver";
 import { useFileViewerText } from "../../i18n/context.js";
 import { presentationRatio } from "../publicationData.js";
 import { usePresentation } from "../usePresentation.js";
-import { usePreviewClipboard } from "../usePreviewClipboard.js";
 import { strings } from "../../i18n/strings.js";
 import { selectors } from "../../selectors.js";
 import type { PreviewRendererProps } from "../types.js";
@@ -17,7 +17,7 @@ function PresentationReader({ model, onReopen }: PreviewRendererProps) {
   const [attempt, setAttempt] = useState(0), [index, setIndex] = useState(0), [thumbnails, setThumbnails] = useState(false), [panel, setPanel] = useState<"slide" | "notes" | "text">("slide"), [zoom, setZoom] = useState(1), [jump, setJump] = useState("");
   const { ref, rect } = useResizeObserver<HTMLDivElement>(), wide = (rect?.width ?? 0) >= 720;
   const reader = usePresentation(model.blobHref, model.sizeBytes, /\.ppt$/i.test(model.basename), attempt, value => { setIndex(value); if (!wide) setThumbnails(false); });
-  const count = reader.metadata?.slides.length ?? 0, slide = reader.metadata?.slides[index], clipboard = usePreviewClipboard(), controls = useRef<HTMLDivElement>(null);
+  const count = reader.metadata?.slides.length ?? 0, slide = reader.metadata?.slides[index], controls = useRef<HTMLDivElement>(null);
   const { metadata, frame, post } = reader;
   const navigate = (value: number) => { setIndex(Math.max(0, Math.min(count - 1, value))); controls.current?.focus(); };
   useEffect(() => {
@@ -47,7 +47,7 @@ function PresentationReader({ model, onReopen }: PreviewRendererProps) {
         {reader.source && <iframe ref={reader.frame} data-testid={selectors.presentationPreview.frame} title={t(c.canvas)} sandbox="allow-scripts" referrerPolicy="no-referrer" srcDoc={reader.source} onLoad={() => { reader.post({ type: "hello" }); }} className={`min-h-0 w-full flex-1 border-0 ${!reader.metadata || panel !== "slide" ? "hidden" : ""}`} />}
         {reader.metadata && panel !== "slide" && <div data-testid={selectors.presentationPreview.notes} className="min-h-0 flex-1 overflow-auto px-5 py-6 sm:px-10 sm:py-8" tabIndex={0} role="region" aria-label={t(panel === "notes" ? c.notes : c.text)}>
           <div className="mx-auto max-w-[72ch]"><p className="text-xs font-medium text-fv-text-muted">{t(c.counter, { current: index + 1, total: count })}</p><h2 className="mb-6 mt-2 text-xl font-semibold tracking-tight">{slide?.title}</h2><p dir="auto" className="whitespace-pre-wrap break-words text-base leading-7 text-fv-text-secondary">{(panel === "notes" ? slide?.notes : slide?.text) || t(panel === "notes" ? c.noNotes : c.noText)}</p>
-          <button className={`${previewTextButtonClass} mt-6`} onClick={() => { void clipboard.copy((panel === "notes" ? slide?.notes : slide?.text) || ""); }} disabled={!(panel === "notes" ? slide?.notes : slide?.text)}><Copy className="h-4 w-4" aria-hidden="true" />{t(c.copy)}</button><p role="status" className="mt-2 text-xs text-fv-text-muted">{clipboard.status ? t(clipboard.status === "copied" ? strings.viewer.copied : strings.artifactPreview.copyFailed) : ""}</p></div>
+          <ViewerCopyButton className="mt-6" label={t(c.copy)} value={(panel === "notes" ? slide?.notes : slide?.text) ?? ""} disabled={!(panel === "notes" ? slide?.notes : slide?.text)} /></div>
         </div>}
       </>}
       {count > 0 && !reader.error && <div ref={controls} tabIndex={-1} data-testid={selectors.presentationPreview.navigation} role="group" aria-label={t(c.navigation)} onKeyDown={event => { if (event.target instanceof Element && event.target.closest("input,textarea")) return; const next = event.key === "ArrowRight" || event.key === "PageDown", previous = event.key === "ArrowLeft" || event.key === "PageUp"; if (next || previous || ["Home", "End"].includes(event.key)) { event.preventDefault(); navigate(event.key === "Home" ? 0 : event.key === "End" ? count - 1 : index + (next ? 1 : -1)); } }} className="flex shrink-0 items-center justify-between gap-1 border-t border-fv-default px-2 py-1 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-fv-accent">

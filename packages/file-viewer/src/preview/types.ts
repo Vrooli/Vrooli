@@ -37,6 +37,7 @@ export interface PreviewRendererProps {
   onArchiveFolder?: (folder: string) => void;
   onArchiveEntry?: (entry: { id: string; name: string }) => void;
   onArchiveViewChange?: (view: Partial<ArchiveView>) => void;
+  parentNavigationInHeader?: boolean;
   model: PreviewModel;
   text: PreviewTextContent | null;
   listing: PreviewListing | null;

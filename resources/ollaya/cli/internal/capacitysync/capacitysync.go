@@ -1,7 +1,7 @@
 // Package capacitysync is Ollaya's half of the capacity companion
 // contract: observe how much VRAM the Ollaya daemon currently holds.
 //
-// Everything after the observation — claim, resize, release, heartbeat, flags,
+// Everything after the observation — claim, release, heartbeat, flags,
 // signals and the exit contract — lives in packages/capacity/companion, shared
 // with every other accelerated resource. This file holds only what is specific
 // to Ollaya.
@@ -9,7 +9,6 @@ package capacitysync
 
 import (
 	"context"
-	"encoding/json"
 	"io"
 	"os"
 	"time"
@@ -29,9 +28,10 @@ var (
 // Handlers carries the injectable seams. Tests provide fakes; production takes
 // the defaults.
 type Handlers struct {
-	Stdout   io.Writer
-	Stderr   io.Writer
-	Exec     companion.Exec
+	Stdout io.Writer
+	Stderr io.Writer
+	// Ledger is the host capacity ledger.
+	Ledger   companion.Ledger
 	GetEnv   func(string) string
 	Interval time.Duration
 }
@@ -41,7 +41,7 @@ func Default() *Handlers {
 	return &Handlers{
 		Stdout: os.Stdout,
 		Stderr: os.Stderr,
-		Exec:   companion.DefaultExec,
+		Ledger: &companion.HostLedger{},
 		GetEnv: os.Getenv,
 	}
 }
@@ -65,28 +65,17 @@ func (h *Handlers) config() companion.Config {
 	return companion.Config{
 		Resource: resourceName,
 		Observer: h,
-		Exec:     h.Exec,
+		Ledger:   h.Ledger,
 		Interval: interval,
 		Log:      h.Stderr,
 	}
 }
 
-// residentFootprint is the slice of `vrooli capacity list --json` the observer
-// reads to learn what Ollaya currently holds.
-type residentFootprint struct {
-	Claims []struct {
-		OwnerID       string `json:"owner_id"`
-		AmountBytes   int64  `json:"amount_bytes"`
-		ObservedBytes int64  `json:"observed_bytes"`
-	} `json:"claims"`
-}
-
 // Observe reports Ollaya's resident footprint.
 //
 // The daemon loads decision models on demand and keeps them for keep_alive, so
-// its footprint is whatever the host observes it using. Reading the observed
-// figure rather than a declared constant is what lets the right-sizing
-// advisory work on a claim this companion maintains.
+// its footprint is whatever the host observes it using. The figure is presence
+// only: the ledger sizes the claim from the footprint the sweep measures.
 //
 // Observation is read-only. An earlier version re-admitted the resource from
 // this method (`vrooli resource start`), which created a claim and then returned
@@ -100,28 +89,9 @@ type residentFootprint struct {
 // keeps that claim (the daemon is alive and deliberately holds no VRAM) until
 // the broker upshifts it.
 func (h *Handlers) Observe(ctx context.Context) (companion.Footprint, error) {
-	out, err := h.Exec(ctx, "vrooli", "capacity", "list", "--owner", resourceName, "--active", "--json")
-	if err != nil {
-		return companion.Footprint{}, err
-	}
-	var payload residentFootprint
-	if err := json.Unmarshal(out, &payload); err != nil {
-		return companion.Footprint{}, err
-	}
-	for _, claim := range payload.Claims {
-		if claim.OwnerID != resourceName {
-			continue
-		}
-		// An observed figure is the truth when the host has produced one;
-		// otherwise the claim's own amount keeps the reservation alive without
-		// inventing a measurement.
-		if claim.ObservedBytes > 0 {
-			return companion.Footprint{Bytes: claim.ObservedBytes}, nil
-		}
-		return companion.Footprint{Bytes: claim.AmountBytes}, nil
-	}
-	// No active claim. The lifecycle admission path owns the manifest-derived
-	// values; re-admitting here would mutate the ledger from a read and churn a
-	// claim per poll. A zero footprint with no claim is a no-op.
-	return companion.Footprint{}, nil
+	footprint, _, err := companion.ResidentFootprint(ctx, h.Ledger, resourceName, "vram", 0)
+	// No active claim is a zero footprint and nothing more: observation never
+	// admits. The lifecycle admission path owns the manifest-derived values;
+	// re-admitting from a read churned a claim per poll.
+	return footprint, err
 }

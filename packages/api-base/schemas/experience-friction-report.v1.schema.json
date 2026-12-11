@@ -36,7 +36,7 @@
           "actions": { "type": "integer", "minimum": 0 },
           "returns": { "type": "integer", "minimum": 0 },
           "activeMs": { "type": "number", "minimum": 0 },
-          "attribution": { "enum": ["human", "automation", "unknown"] }
+          "attribution": { "enum": ["human", "non-automated", "automation", "unknown"] }
         },
         "additionalProperties": false
       }
@@ -54,12 +54,44 @@
         "returns": { "type": "integer", "minimum": 0 },
         "automationSessions": { "type": "integer", "minimum": 0 },
         "medianSessionMs": { "type": "number", "minimum": 0 },
+        "medianActiveMs": { "type": "number", "minimum": 0 },
         "routes": { "type": "integer", "minimum": 0 }
       }
     },
     "routes": { "type": "array", "items": { "type": "object" } },
     "controls": { "type": "array", "items": { "type": "object" } },
     "flows": { "type": "array", "items": { "type": "object" } },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["operation", "starts", "linkedJobs", "finished", "medianDurationMs", "totalDurationMs", "backendMeasured", "medianBackendDurationMs", "medianUiOverheadMs", "outcomes"],
+        "properties": {
+          "operation": { "type": "string", "minLength": 1 },
+          "starts": { "type": "integer", "minimum": 0 },
+          "linkedJobs": { "type": "integer", "minimum": 0 },
+          "finished": { "type": "integer", "minimum": 0 },
+          "medianDurationMs": { "type": ["number", "null"], "minimum": 0 },
+          "totalDurationMs": { "type": "number", "minimum": 0 },
+          "backendMeasured": { "type": "integer", "minimum": 0 },
+          "medianBackendDurationMs": { "type": ["number", "null"], "minimum": 0 },
+          "medianUiOverheadMs": { "type": ["number", "null"] },
+          "outcomes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["status", "count"],
+              "properties": {
+                "status": { "type": "string" },
+                "count": { "type": "integer", "minimum": 0 }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    },
     "friction": { "type": "array", "items": { "type": "object" } },
     "fields": { "type": "array", "items": { "type": "object" } },
     "alerts": {

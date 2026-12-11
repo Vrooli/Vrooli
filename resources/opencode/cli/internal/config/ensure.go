@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -12,7 +13,6 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/vrooli/cli-core/harnesscontract"
 	"github.com/vrooli/platform-go"
 )
 
@@ -21,7 +21,8 @@ type Defaults struct {
 	CloudRole          string // openrouter policy role backing the cloud default (code.default)
 	ChatModel          string // cloud default chat model (resolved from CloudRole when empty)
 	CompletionModel    string // cloud default completion model (resolved from CloudRole when empty)
-	GoDefaultModel     string // opencode-go default model when Go subscription is active
+	GoDefaultRole      string // runner policy role backing the OpenCode Go default (code.flatrate)
+	GoDefaultModel     string // explicit OpenCode Go model override; empty resolves from GoDefaultRole
 	NumCtx             int    // per-model num_ctx for the local coder
 	LocalRole          string // ollama policy role backing local coding (code.local)
 	OrcaRouterRole     string // policy role used when OrcaRouter is selected explicitly
@@ -29,6 +30,12 @@ type Defaults struct {
 	SubQRole           string // policy role used when SubQ is selected explicitly
 	ProviderPreference string // explicit provider id (OPENCODE_PROVIDER), empty for the default tier order
 }
+
+// fallbackGoDefaultModel is used only when the runner policy cannot be read
+// (for example, during a first install before the CLI is on PATH). It is not
+// the source of truth: the role resolution is. Keeping a fallback prevents a
+// bootstrap deadlock without reintroducing a second authority in normal use.
+const fallbackGoDefaultModel = "deepseek-v4.1-flash"
 
 // DefaultDefaults returns the built-in defaults, honoring the same env
 // overrides as the legacy shell configuration.
@@ -47,11 +54,9 @@ func DefaultDefaults(getenv func(string) string) Defaults {
 		cloudRole = "code.default"
 	}
 	goModel := strings.TrimSpace(getenv("OPENCODE_GO_DEFAULT_MODEL"))
-	if goModel == "" {
-		goModel = "deepseek-v4.1-flash"
-	}
 	return Defaults{
 		CloudRole:          cloudRole,
+		GoDefaultRole:      "code.flatrate",
 		GoDefaultModel:     goModel,
 		NumCtx:             numCtx,
 		LocalRole:          "code.local",
@@ -124,6 +129,9 @@ type EnsureOptions struct {
 	HaveSubQ         bool
 	Resolver         Resolver
 	ProviderModels   ProviderModelCatalog
+	// RunnerDefaultModel resolves the runner policy's default model for a
+	// semantic role. Nil uses the installed resource-opencode CLI.
+	RunnerDefaultModel func(ctx context.Context, role string) (string, error)
 	// SelectedOllamaModel commits an explicit local selection into the same
 	// config write that projects its resource-owned model catalog.
 	SelectedOllamaModel string
@@ -131,8 +139,15 @@ type EnsureOptions struct {
 	// return false when the model has not passed the harness probe suite. A
 	// nil gate means the caller did not configure admission.
 	AdmitOllamaModel func(model string) (bool, string)
-	Logf             func(format string, args ...any)
+	// Check verifies that the rendered projection matches the file without
+	// writing anything. It is the drift gate CI and `harness audit` can run.
+	Check bool
+	Logf  func(format string, args ...any)
 }
+
+// ErrConfigDrift means the on-disk OpenCode config does not match the policy
+// projection. The caller must run the writable ensure path.
+var ErrConfigDrift = errors.New("opencode.json is not current")
 
 // Ensure decides the provider (OpenCode Go → OpenRouter → local Ollama),
 // renders opencode.json preserving the permission map and unknown keys,
@@ -229,6 +244,28 @@ func Ensure(ctx context.Context, opts EnsureOptions) (bool, error) {
 		useSubQ         bool
 	)
 
+	// An explicit local selection is a decision, not a hint. It must win over the
+	// cloud tier order so the same write projects the compact local agent that
+	// owns the measured tool surface. Without this, selecting a local model from
+	// a cloud-default config left OpenCode's full `build` agent active, exposing
+	// `execute` and `experimental_image_generate` to a model measured on six
+	// tools.
+	if selected := strings.TrimSpace(opts.SelectedOllamaModel); selected != "" && !explicitNonOllamaPreference(d.ProviderPreference) {
+		if !ollamaReachable {
+			return false, fmt.Errorf("select local model %q: Ollama is not reachable", selected)
+		}
+		if containsModel(installed, selected) {
+			if ok, reason := admitLocal(selected); !ok {
+				return false, fmt.Errorf("select local model %q: %s", selected, reason)
+			}
+			useOllama = true
+			provider = ollamaProviderID
+			chatModel = selected
+			completionModel = selected
+			logf("Selected local Ollama model (provider=%s, model=%s)", provider, chatModel)
+		}
+	}
+
 	// Explicit operator preference wins over the default tier order. The
 	// provider must still have a usable key; otherwise the default order runs
 	// and the warning explains why the preference was ignored.
@@ -237,14 +274,19 @@ func Ensure(ctx context.Context, opts EnsureOptions) (bool, error) {
 	case ollamaProviderID:
 		// An explicit local preference must win over the cloud tier order.
 		// Without this case OPENCODE_PROVIDER=ollama was silently ignored and a
-		// provisioned local model could not be made the default at all.
-		if ollamaReachable && localModel != "" {
+		// provisioned local model could not be made the default at all. When the
+		// operator already selected a specific model, that choice wins over the
+		// policy's default role.
+		switch {
+		case useOllama && chatModel != "":
+			logf("Kept explicitly selected local Ollama model (provider=%s, model=%s)", provider, chatModel)
+		case ollamaReachable && localModel != "":
 			useOllama = true
 			provider = ollamaProviderID
 			chatModel = localModel
 			completionModel = localModel
 			logf("Selected local Ollama by OPENCODE_PROVIDER (provider=%s, model=%s)", provider, chatModel)
-		} else {
+		default:
 			logf("WARNING: OPENCODE_PROVIDER=%s requested but no installed local role %q is available", ollamaProviderID, d.LocalRole)
 		}
 	default:
@@ -286,8 +328,21 @@ func Ensure(ctx context.Context, opts EnsureOptions) (bool, error) {
 	if provider == "" && opts.HaveOpenCodeGo {
 		useOpenCodeGo = true
 		provider = goProviderID
-		chatModel = d.GoDefaultModel
-		completionModel = d.GoDefaultModel
+		goModel := strings.TrimSpace(d.GoDefaultModel)
+		if goModel == "" {
+			resolved, err := resolveRunnerDefaultModel(ctx, opts, d.GoDefaultRole)
+			if err != nil {
+				logf("WARNING: could not resolve OpenCode Go default role %q: %v; using bootstrap fallback %s", d.GoDefaultRole, err, fallbackGoDefaultModel)
+				goModel = fallbackGoDefaultModel
+			} else {
+				goModel = strings.TrimPrefix(resolved, goProviderID+"/")
+			}
+		}
+		if goModel == "" {
+			goModel = fallbackGoDefaultModel
+		}
+		chatModel = goModel
+		completionModel = goModel
 		logf("Selected OpenCode Go subscription (provider=%s, model=%s)", provider, chatModel)
 	}
 
@@ -328,7 +383,19 @@ func Ensure(ctx context.Context, opts EnsureOptions) (bool, error) {
 			if len(extras) == 0 {
 				return false, fmt.Errorf("resolve local Ollama role %q: %w", d.LocalRole, localRoleErr)
 			}
-			logf("WARNING: local Ollama default role %q is unavailable: %v; eligible installed models remain selectable", d.LocalRole, localRoleErr)
+			// No cloud credential and no admitted coding role: promote the
+			// first admitted local model rather than expose it as a bare
+			// picker entry under an unmeasured agent.
+			fallback := extras[0]
+			localModel = fallback.Model
+			localNumCtx = fallback.NumCtx
+			localMaxOut = fallback.MaxOutput
+			sampling = fallback.Sampling
+			useOllama = true
+			provider = ollamaProviderID
+			chatModel = fallback.Model
+			completionModel = fallback.Model
+			logf("WARNING: local Ollama default role %q is unavailable: %v; using admitted local model %s with the compact agent", d.LocalRole, localRoleErr, fallback.Model)
 		}
 	}
 
@@ -476,15 +543,26 @@ func Ensure(ctx context.Context, opts EnsureOptions) (bool, error) {
 			BaseURL: subqBaseURL,
 		})
 	}
+	if !useOllama {
+		// A local model is only safe in the managed compact agent that matches
+		// its measured tool surface. Exposing it as an extra in a cloud-default
+		// config lets the full `build` agent select it, which is the exact
+		// tool-surface mismatch that produced invented tool calls.
+		extras = nil
+	}
 	if (ollamaReachable && (localModel != "" || len(extras) > 0)) || len(policyModels) > 0 {
 		numCtx := localNumCtx
 		if numCtx <= 0 {
 			numCtx = d.NumCtx
 		}
+		projectedChatModel := ""
+		if useOllama {
+			projectedChatModel = chatModel
+		}
 		in.Ollama = &OllamaProvider{
 			BaseURL:      ollamaActivityEdgeURL + "/api",
-			ChatModel:    localModel,
-			SmallModel:   localModel,
+			ChatModel:    projectedChatModel,
+			SmallModel:   projectedChatModel,
 			NumCtx:       numCtx,
 			MaxOutput:    localMaxOut,
 			Sampling:     sampling,
@@ -496,22 +574,12 @@ func Ensure(ctx context.Context, opts EnsureOptions) (bool, error) {
 		if ok, reason := admitLocal(chatModel); !ok {
 			logf("WARNING: refusing to project a compact agent for unmeasured local model %q: %s", chatModel, reason)
 		} else {
-			contract, contractErr := harnesscontract.Load("")
-			if contractErr != nil {
-				return false, fmt.Errorf("load harness contract for the local agent profile: %w", contractErr)
+			profile, profileErr := LocalAgentProfile()
+			if profileErr != nil {
+				return false, profileErr
 			}
-			profile, ok := contract.AgentProfile("local-compact")
-			if !ok {
-				return false, fmt.Errorf("harness contract does not declare the local-compact agent profile")
-			}
-			in.LocalAgent = &LocalAgent{
-				Model:       ollamaProviderID + "/" + chatModel,
-				Description: profile.Description,
-				Mode:        profile.Mode,
-				Prompt:      profile.Prompt,
-				Steps:       profile.Steps,
-				Tools:       profile.Tools,
-			}
+			profile.Model = ollamaProviderID + "/" + chatModel
+			in.LocalAgent = &profile
 		}
 	}
 
@@ -527,12 +595,18 @@ func Ensure(ctx context.Context, opts EnsureOptions) (bool, error) {
 	}
 
 	if !freshFile && bytes.Equal(normalize(existing), normalize(rendered)) {
+		if opts.Check {
+			return false, nil
+		}
 		if _, ok := opts.Resolver.(LocalPolicyModelLister); ok {
 			if err := writePolicyModelState(ctx, canonicalPath, currentPolicyModels); err != nil {
 				return false, err
 			}
 		}
 		return false, nil
+	}
+	if opts.Check {
+		return true, fmt.Errorf("%w: %s", ErrConfigDrift, opts.ConfigPath)
 	}
 	if err := ctx.Err(); err != nil {
 		return false, err
@@ -751,6 +825,39 @@ var resolveCloudModel = execResolveCloudModel
 
 func execResolveCloudModel(ctx context.Context, role string) (string, error) {
 	return resolveProviderRole(ctx, "resource-openrouter", role)
+}
+
+// resolveRunnerDefaultModel reads the runner policy's own default for a
+// semantic role. This is how the OpenCode Go default stays single-source: a
+// policy refresh changes the default without a code edit. The resolver is
+// injectable so tests do not depend on an installed CLI.
+func resolveRunnerDefaultModel(ctx context.Context, opts EnsureOptions, role string) (string, error) {
+	role = strings.TrimSpace(role)
+	if role == "" {
+		return "", fmt.Errorf("runner default role is required")
+	}
+	if opts.RunnerDefaultModel != nil {
+		return opts.RunnerDefaultModel(ctx, role)
+	}
+	return execRunnerDefaultModel(ctx, role)
+}
+
+func execRunnerDefaultModel(ctx context.Context, role string) (string, error) {
+	out, err := exec.CommandContext(ctx, "resource-opencode", "policy", "resolve", "--role", role, "--json").Output()
+	if err != nil {
+		return "", fmt.Errorf("exec resource-opencode policy resolve --role %s: %w", role, err)
+	}
+	var response struct {
+		Model string `json:"model"`
+	}
+	if err := json.Unmarshal(out, &response); err != nil {
+		return "", fmt.Errorf("parse resource-opencode role %q: %w", role, err)
+	}
+	model := strings.TrimSpace(response.Model)
+	if model == "" {
+		return "", fmt.Errorf("resource-opencode resolved an empty model for role %q", role)
+	}
+	return model, nil
 }
 
 // resolveProviderRole asks any provider resource for the concrete model behind

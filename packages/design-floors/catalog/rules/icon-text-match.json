@@ -1,0 +1,25 @@
+{
+  "id": "icon-text-match",
+  "order": 16,
+  "detector": "pageRuleCheck",
+  "severity": "info",
+  "threshold": { "maxViolations": 0, "maximumSizeDifferencePx": 1, "maximumColorChannelDifference": 0 },
+  "fixTemplate": "Match the icon's rendered size and paint to its adjacent text.",
+  "pastFailure": "An inline icon had a different size or accent colour from the text it accompanied.",
+  "source": "L01.127",
+  "calibration": "icon-text-match.json",
+  "core": true,
+  "copy": {
+    "labelKey": "workbench.component.fitLabelIconTextMatch",
+    "label": "Icons match text size and colour",
+    "detailKey": "workbench.component.fitDetailIconTextMatchFail",
+    "detail": "Inline icon size and colour should match the adjacent text.",
+    "report": { "probes": ["{\"violations\":2,\"sizeMismatches\":1,\"colorMismatches\":1,\"sample\":\"Save\"}"] },
+    "details": [
+      { "verdict": "fail", "key": "workbench.component.fitDetailIconTextMatchFail", "fallback": "An inline icon differs in size or colour from its adjacent text." },
+      { "verdict": "pass", "key": "workbench.component.fitDetailIconTextMatchPass", "fallback": "Measured inline icons match adjacent text size and colour." },
+      { "verdict": "unmeasured", "key": "workbench.component.fitDetailNoStage", "fallback": "Nothing was rendered to measure.", "reason": "no-stage" },
+      { "verdict": "unmeasured", "key": "workbench.component.fitDetailUnreported", "fallback": "The preview harness did not report this check." }
+    ]
+  }
+}

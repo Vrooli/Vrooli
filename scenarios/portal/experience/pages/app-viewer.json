@@ -1,0 +1,283 @@
+{
+  "$schema": "../../../../.vrooli/schemas/scenario-experience-spec.schema.json",
+  "kind": "experience-page",
+  "schemaVersion": "1.0.0",
+  "page": {
+    "id": "app-viewer",
+    "title": "App viewer",
+    "routes": [
+      "/apps/:scenario"
+    ],
+    "purpose": "Resolve one catalog identity to its real owner UI and expose only owner-backed viewer actions.",
+    "prd_refs": [
+      "OT-P0-003",
+      "OT-P0-007"
+    ]
+  },
+  "priorities": [
+    {
+      "statement": "Resolve the scenario identity from current Portal owner discovery before rendering the viewer."
+    },
+    {
+      "statement": "Keep owner UI on a distinct origin in an isolated frame with bounded bridge behavior."
+    },
+    {
+      "statement": "Show honest identity, readiness, frame, bridge, and owner-service failure states."
+    },
+    {
+      "statement": "Keep owner lifecycle, logs, report delivery, and authorization with their current owners."
+    }
+  ],
+  "states": [
+    {
+      "id": "identity-resolving",
+      "description": "Portal is resolving the requested owner scenario from its current contract."
+    },
+    {
+      "id": "owner-ready",
+      "description": "Portal resolved the owner URL and rendered its real frame."
+    },
+    {
+      "id": "invalid-identity",
+      "description": "The route identity is invalid or not eligible for viewing."
+    },
+    {
+      "id": "owner-unavailable",
+      "description": "The owner target could not be resolved; Apps remains the recovery route."
+    },
+    {
+      "id": "frame-unavailable",
+      "description": "The owner frame failed or does not satisfy the distinct-origin policy."
+    },
+    {
+      "id": "bridge-unavailable",
+      "description": "The app remains visible while bridge-dependent controls report unavailable."
+    },
+    {
+      "id": "shadow-available",
+      "description": "A shadow target is available according to the current owner resolver."
+    },
+    {
+      "id": "shadow-unavailable",
+      "description": "No shadow target is advertised; the viewer shows Live and does not offer a variant switch."
+    }
+  ],
+  "elements": [
+    {
+      "id": "viewer-route",
+      "role": "main",
+      "name": "Application viewer"
+    },
+    {
+      "id": "viewer-loading",
+      "role": "status",
+      "name": "Resolving owner app"
+    },
+    {
+      "id": "viewer-unavailable",
+      "role": "alert",
+      "name": "Owner app unavailable"
+    },
+    {
+      "id": "owner-stage",
+      "role": "region",
+      "name": "Featured application"
+    },
+    {
+      "id": "owner-frame-unavailable",
+      "role": "alert",
+      "name": "Application frame unavailable"
+    },
+    {
+      "id": "back-to-apps",
+      "role": "link",
+      "name": "Apps"
+    },
+    {
+      "id": "variant-state",
+      "role": "status",
+      "name": "Current app instance"
+    },
+    {
+      "id": "inspect-control",
+      "role": "button",
+      "name": "Inspect app"
+    },
+    {
+      "id": "logs-control",
+      "role": "button",
+      "name": "Logs"
+    },
+    {
+      "id": "pin-control",
+      "role": "button",
+      "name": "Pin app"
+    },
+    {
+      "id": "report-control",
+      "role": "button",
+      "name": "Report issue"
+    },
+    {
+      "id": "swarm-fix-control",
+      "role": "button",
+      "name": "Create fix item"
+    },
+    {
+      "id": "direct-open",
+      "role": "link",
+      "name": "Open app directly"
+    },
+    {
+      "id": "fullscreen-control",
+      "role": "button",
+      "name": "Open fullscreen"
+    },
+    {
+      "id": "inspect-result",
+      "role": "region",
+      "name": "Inspect result"
+    }
+  ],
+  "claims": [
+    {
+      "id": "viewer-resolution",
+      "type": "element-present",
+      "statement": "The route resolves from a scenario identity and shows loading or owner-unavailable feedback before the viewer is usable.",
+      "tier": "machine",
+      "elements": [
+        "viewer-route",
+        "viewer-loading",
+        "viewer-unavailable"
+      ],
+      "states": [
+        "identity-resolving",
+        "invalid-identity",
+        "owner-unavailable"
+      ]
+    },
+    {
+      "id": "owner-viewer-stage",
+      "type": "element-present",
+      "statement": "The resolved target is rendered through the owner viewer component and provides a recovery path to Apps if the frame fails.",
+      "tier": "machine",
+      "elements": [
+        "viewer-route",
+        "owner-stage",
+        "owner-frame-unavailable",
+        "back-to-apps"
+      ],
+      "states": [
+        "owner-ready",
+        "frame-unavailable",
+        "bridge-unavailable",
+        "shadow-available"
+      ]
+    },
+    {
+      "id": "owner-controls-gated",
+      "type": "element-present",
+      "statement": "Inspect, logs, and report use the owner bridge and remain disabled until its authenticated origin/session binding is ready.",
+      "tier": "machine",
+      "elements": [
+        "inspect-control",
+        "logs-control",
+        "report-control"
+      ],
+      "states": [
+        "owner-ready",
+        "bridge-unavailable"
+      ]
+    },
+    {
+      "id": "swarm-fix-owner-authority",
+      "type": "element-present",
+      "statement": "The viewer offers Swarm fix creation as an explicit separate action; Portal forwards the verified human bearer without storing it, while Swarm Manager decides swarm-manager:write authorization.",
+      "tier": "machine",
+      "elements": [
+        "swarm-fix-control"
+      ],
+      "states": [
+        "owner-ready"
+      ]
+    },
+    {
+      "id": "owner-route-actions",
+      "type": "keyboard-reachable",
+      "statement": "Direct Open reaches the resolved owner URL, the authenticated actor pin uses Portal persistence, and Escape exits fullscreen.",
+      "tier": "machine",
+      "elements": [
+        "direct-open",
+        "pin-control",
+        "fullscreen-control"
+      ],
+      "states": [
+        "owner-ready",
+        "bridge-unavailable"
+      ]
+    },
+    {
+      "id": "shadow-only-when-ready",
+      "type": "element-present",
+      "statement": "The current Live instance is visible, and a variant switch is offered only when the resolver advertises a Shadow target.",
+      "tier": "machine",
+      "elements": [
+        "variant-state"
+      ],
+      "states": [
+        "owner-ready",
+        "shadow-available",
+        "shadow-unavailable"
+      ]
+    }
+  ],
+  "bindings": {
+    "elements": {
+      "viewer-route": {
+        "testid": "application-viewer-route"
+      },
+      "viewer-loading": {
+        "testid": "application-viewer-loading"
+      },
+      "viewer-unavailable": {
+        "testid": "application-viewer-unavailable"
+      },
+      "owner-stage": {
+        "testid": "scenario-viewer"
+      },
+      "owner-frame-unavailable": {
+        "testid": "scenario-viewer-unavailable"
+      },
+      "back-to-apps": {
+        "selector": "main[data-testid='application-viewer-route'] a[href='/apps']"
+      },
+      "variant-state": {
+        "testid": "scenario-viewer-variant"
+      },
+      "inspect-control": {
+        "testid": "scenario-viewer-inspect"
+      },
+      "logs-control": {
+        "testid": "scenario-viewer-logs"
+      },
+      "pin-control": {
+        "testid": "scenario-viewer-pin"
+      },
+      "report-control": {
+        "testid": "scenario-viewer-report"
+      },
+      "swarm-fix-control": {
+        "testid": "scenario-viewer-swarm-fix"
+      },
+      "direct-open": {
+        "testid": "scenario-viewer-direct-open"
+      },
+      "fullscreen-control": {
+        "testid": "scenario-viewer-fullscreen"
+      },
+      "inspect-result": {
+        "testid": "scenario-viewer-inspect-result"
+      }
+    }
+  }
+}

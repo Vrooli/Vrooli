@@ -27,7 +27,7 @@
         "class": "cache",
         "regenerable": true,
         "platforms": ["linux"],
-        "budget": { "max_bytes": "1.25GiB", "rationale": "The pinned ASR and speaker-diarization GGUF artifacts are staged together." },
+        "budget": { "max_bytes": "1280MiB", "rationale": "The pinned ASR and speaker-diarization GGUF artifacts are staged together." },
         "rationale": "Stores digest-pinned NVIDIA GGUF artifacts from immutable upstream revisions."
       }
     }

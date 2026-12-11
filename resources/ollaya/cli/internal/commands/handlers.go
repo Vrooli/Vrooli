@@ -51,8 +51,6 @@ type Handlers struct {
 	// Leases is the shared durable Ollaya residency registry. Lease holders are
 	// excluded from idle eviction until release or expiry.
 	Leases *residency.LeaseRegistry
-	// RunControlPlane runs a control-plane command (tests inject a recorder).
-	RunControlPlane func(context.Context, string, ...string) ([]byte, error)
 	// RetentionPaths and ModelRoot locate the eviction fence, usage, receipts
 	// and manifests (tests inject temporary directories).
 	RetentionPaths func() (modelretention.Paths, error)

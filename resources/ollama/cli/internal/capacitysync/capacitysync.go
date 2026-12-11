@@ -1,7 +1,7 @@
 // Package capacitysync is ollama's half of the capacity companion contract:
 // observe how much VRAM the currently loaded models hold.
 //
-// Everything after the observation — claim, resize, release, heartbeat, flags,
+// Everything after the observation — claim, release, heartbeat, flags,
 // signals and the exit contract — lives in packages/capacity/companion, shared
 // with every other accelerated resource. This file holds only what is specific
 // to ollama: the /api/ps footprint. The claim itself (tier, reservation ladder,
@@ -22,6 +22,7 @@ import (
 	"github.com/vrooli/vrooli/internal/buildinfo"
 	broker "github.com/vrooli/vrooli/internal/capacity"
 	hostconfig "github.com/vrooli/vrooli/internal/config"
+	"github.com/vrooli/vrooli/internal/operatorstate"
 	"github.com/vrooli/vrooli/internal/tuning"
 
 	"github.com/vrooli/vrooli/resources/ollama/cli/internal/ensure"
@@ -46,15 +47,24 @@ type psClient interface {
 // Handlers carries the injectable seams. Tests provide fakes; production takes
 // the defaults.
 type Handlers struct {
-	Stdout          io.Writer
-	Stderr          io.Writer
-	GetEnv          func(string) string
-	NewClient       func() psClient
-	Exec            companion.Exec
+	Stdout    io.Writer
+	Stderr    io.Writer
+	GetEnv    func(string) string
+	NewClient func() psClient
+	// Exec runs the lifecycle status command that tells a stopped runtime
+	// from an unreachable one.
+	Exec companion.Exec
+	// Ledger is the host capacity ledger the companion keeps the claim in. nil
+	// is the host's.
+	Ledger          companion.Ledger
+	Claims          ClaimLedger
 	Interval        time.Duration
 	ReservationFile string
 	Now             func() time.Time
 	AdmitModel      func(context.Context, int64, int64, int64) (string, int64, bool, error)
+	// SizeModel sizes a model's reservation from the ledger's evidence. nil
+	// reads the host ledger.
+	SizeModel func(ctx context.Context, model string, estimate int64) (broker.SizedRung, string, error)
 }
 
 // Default returns Handlers wired to the real runtime and shell.
@@ -65,6 +75,8 @@ func Default() *Handlers {
 		GetEnv:    os.Getenv,
 		NewClient: func() psClient { return ensure.NewClient() },
 		Exec:      companion.DefaultExec,
+		Ledger:    &companion.HostLedger{},
+		Claims:    HostClaims{},
 	}
 }
 
@@ -75,7 +87,7 @@ func Command(h *Handlers) cliapp.Command {
 	}
 	return cliapp.Command{
 		Name:        "capacity-sync",
-		Description: "Run ollama's footprint-tracking companion: poll /api/ps and keep the capacity ledger sized to the loaded models",
+		Description: "Run ollama's footprint-tracking companion: poll /api/ps and keep a capacity claim while models are loaded",
 		Usage:       "ollama capacity-sync [--interval 15s] [--once]",
 		Run:         h.Run,
 	}
@@ -114,6 +126,47 @@ func (h *Handlers) admitModelReservation(ctx context.Context, claimBytes, admiss
 	return result.ClaimID, result.ClaimBytes, result.ClaimCreated, nil
 }
 
+// sizeModelReservation is the amount a model reservation holds: the ledger's
+// sized amount for the model's rung. The model tag names the rung, as the
+// footprint rows already do, and the declared figure is that rung's amount in
+// resource.json, or the model policy's estimate for a model the ladder does not
+// declare. A settled footprint sets it; with none, or when the ledger cannot
+// be read, it is the declared figure.
+func (h *Handlers) sizeModelReservation(ctx context.Context, model string, estimate int64) int64 {
+	size := h.SizeModel
+	if size == nil {
+		size = func(ctx context.Context, model string, estimate int64) (broker.SizedRung, string, error) {
+			root, err := buildinfo.ResolveSourceRoot()
+			if err != nil {
+				return broker.SizedRung{}, "", err
+			}
+			home, _ := hostconfig.HomeDir()
+			return broker.SizeOwnerRung(ctx, broker.SizeOwnerRungOptions{
+				Root: root, Resource: resourceName, Rung: model, Estimate: estimate,
+				OperatorChoices: operatorstate.CapacityChoicesLoader(root, home),
+			})
+		}
+	}
+	rung, unresolved, err := size(ctx, model, estimate)
+	if err != nil || rung.AmountBytes <= 0 {
+		fmt.Fprintf(h.stderr(), "ollama capacity: reserving %s at its estimate of %d bytes; the ledger could not size it: %v\n", model, estimate, err)
+		return estimate
+	}
+	note := ""
+	if unresolved != "" {
+		note = " (" + unresolved + ")"
+	}
+	fmt.Fprintf(h.stderr(), "ollama capacity: reserving %s at %d bytes, %s; declared %d%s\n", model, rung.AmountBytes, rung.Basis, rung.DeclaredBytes, note)
+	return rung.AmountBytes
+}
+
+func (h *Handlers) stderr() io.Writer {
+	if h.Stderr != nil {
+		return h.Stderr
+	}
+	return io.Discard
+}
+
 // config declares ollama's companion.
 func (h *Handlers) config() companion.Config {
 	interval := h.Interval
@@ -123,7 +176,7 @@ func (h *Handlers) config() companion.Config {
 	cfg := companion.Config{
 		Resource: resourceName,
 		Observer: h,
-		Exec:     h.Exec,
+		Ledger:   h.Ledger,
 		Interval: interval,
 		Log:      h.Stderr,
 	}

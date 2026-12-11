@@ -286,3 +286,26 @@ func TestCompactionReliabilityIsJudgedWithoutTurnVolume(t *testing.T) {
 		t.Fatalf("expected a compaction_failure_rate finding: %+v", report.Calibration)
 	}
 }
+
+func TestPhaseLatencyIsMeasuredPerModelAndCalibratesTheDominantPhase(t *testing.T) {
+	contract, _ := Load("")
+	contract.Measurement.MinTurns = 2
+	contract.Measurement.MaxAvgFirstTokenMS = 1500
+	report := contract.SummarizeTelemetry(Telemetry{Turns: []TurnRecord{
+		{Model: "m", HasText: true, DurationMS: 6500, Phases: &TurnPhases{FirstTokenMS: 1000, GenerationMS: 2000, ToolMS: 3000, SettlementMS: 500}},
+		{Model: "m", HasText: true, DurationMS: 9000, Phases: &TurnPhases{FirstTokenMS: 3000, GenerationMS: 4000, ToolMS: 1000, SettlementMS: 1000}},
+	}})
+	if len(report.Models) != 1 {
+		t.Fatalf("models = %+v", report.Models)
+	}
+	phases := report.Models[0].Phases
+	if phases.Samples != 2 || phases.FirstTokenMS != 2000 || phases.GenerationMS != 3000 || phases.ToolMS != 2000 || phases.SettlementMS != 750 {
+		t.Fatalf("phases = %+v", phases)
+	}
+	if totals := report.Totals.Phases; totals.Samples != 2 || totals.FirstTokenMS != 2000 {
+		t.Fatalf("totals phases = %+v", totals)
+	}
+	if !containsString(findingCodes(report.Calibration), "first_token_latency") {
+		t.Fatalf("expected first_token_latency finding: %+v", report.Calibration)
+	}
+}

@@ -57,7 +57,7 @@ func (c Config) ResolveRequest() policy.ResolveRequest {
 // to a non-blocking warning: ensure refuses only on a definitive policy
 // violation, never on catalog uncertainty.
 type CatalogChecker interface {
-	Present(ctx context.Context, endpoints, models []string) (map[string]bool, error)
+	Present(ctx context.Context, endpoint string, models []string) (map[string]bool, error)
 }
 
 // Run validates every declared role and, when a checker is supplied, verifies
@@ -83,11 +83,9 @@ func Run(ctx context.Context, cfg Config, catalog policy.Catalog, checker Catalo
 		fmt.Fprintf(stdout, "%s warning: %s\n", logPrefix, warning)
 	}
 
-	endpointSet := map[string]struct{}{}
 	wantModels := map[string][]string{}
 	for _, role := range resolution.Roles {
 		fmt.Fprintf(stdout, "%s resolved role %s -> %s [%s]\n", logPrefix, role.Role, role.Model, role.Endpoint)
-		endpointSet[role.Endpoint] = struct{}{}
 		definition := catalog.Roles[role.Role]
 		models := append([]string{definition.Model}, definition.Fallbacks...)
 		wantModels[role.Endpoint] = append(wantModels[role.Endpoint], models...)
@@ -98,43 +96,43 @@ func Run(ctx context.Context, cfg Config, catalog policy.Catalog, checker Catalo
 		return nil
 	}
 
-	endpoints := keysOf(endpointSet)
-	allModels := dedupe(flatten(wantModels))
-	present, err := checker.Present(ctx, endpoints, allModels)
-	if err != nil {
-		fmt.Fprintf(stdout, "%s catalog availability check degraded (best-effort): %v\n", logPrefix, err)
-		return nil
-	}
-	var missing []string
-	for _, model := range allModels {
-		if !present[model] {
-			missing = append(missing, model)
+	allPresent := true
+	checked := 0
+	for _, endpoint := range keysOf(wantModels) {
+		models := dedupe(wantModels[endpoint])
+		checked += len(models)
+		present, err := checker.Present(ctx, endpoint, models)
+		if err != nil {
+			allPresent = false
+			fmt.Fprintf(stdout, "%s catalog availability check degraded for %s (best-effort): %v\n", logPrefix, endpoint, err)
+		}
+		for _, model := range models {
+			isPresent, known := present[model]
+			if !known {
+				allPresent = false
+				if err == nil {
+					fmt.Fprintf(stdout, "%s catalog availability check degraded for %s (best-effort): no complete observation for model %q\n", logPrefix, endpoint, model)
+				}
+				continue
+			}
+			if !isPresent {
+				allPresent = false
+				fmt.Fprintf(stdout, "%s warning: model %q is not visible in the live provider catalog for %s; update model-policy.json if it was retired\n", logPrefix, model, endpoint)
+			}
 		}
 	}
-	sort.Strings(missing)
-	for _, model := range missing {
-		fmt.Fprintf(stdout, "%s warning: model %q is not visible in the live provider catalog; update model-policy.json if it was retired\n", logPrefix, model)
-	}
-	if len(missing) == 0 {
-		fmt.Fprintf(stdout, "%s all %d resolved model(s) present in live catalog\n", logPrefix, len(allModels))
+	if allPresent {
+		fmt.Fprintf(stdout, "%s all %d resolved model/endpoint checks present in live catalogs\n", logPrefix, checked)
 	}
 	return nil
 }
 
-func keysOf(m map[string]struct{}) []string {
+func keysOf(m map[string][]string) []string {
 	out := make([]string, 0, len(m))
 	for key := range m {
 		out = append(out, key)
 	}
 	sort.Strings(out)
-	return out
-}
-
-func flatten(m map[string][]string) []string {
-	var out []string
-	for _, values := range m {
-		out = append(out, values...)
-	}
 	return out
 }
 

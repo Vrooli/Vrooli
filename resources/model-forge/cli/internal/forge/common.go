@@ -11,22 +11,29 @@ import (
 	"time"
 
 	"github.com/vrooli/cli-core/cliapp"
+	"github.com/vrooli/vrooli/packages/capacity"
 	"github.com/vrooli/vrooli/packages/modelvariant"
 	"github.com/vrooli/vrooli/packages/modelvariant/serving"
-	"github.com/vrooli/vrooli/resources/model-forge/cli/internal/admission"
 	"github.com/vrooli/vrooli/resources/model-forge/cli/internal/catalog"
 )
 
 // Deps is the injectable command environment. Tests use it to avoid touching
 // the real host or the process environment.
 type Deps struct {
-	Getenv          func(string) string
-	Stdout          io.Writer
-	Stderr          io.Writer
-	Registry        *modelvariant.Registry
-	Env             modelvariant.EngineEnv
-	Now             func() time.Time
-	Admission       admission.Runner
+	Getenv   func(string) string
+	Stdout   io.Writer
+	Stderr   io.Writer
+	Registry *modelvariant.Registry
+	Env      modelvariant.EngineEnv
+	Now      func() time.Time
+	// Admission admits job capacity; nil opens the host broker.
+	Admission *capacity.Broker
+	// AdmissionHeartbeat overrides how often an admitted run renews its leases
+	// (tests). Zero is the capacity package's cadence.
+	AdmissionHeartbeat time.Duration
+	// QueueHome selects the host queue's runtime home. Empty is the invoking
+	// user's; tests always set it.
+	QueueHome       string
 	OllamaInventory serving.OllamaInventory
 }
 

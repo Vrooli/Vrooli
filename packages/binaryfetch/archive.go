@@ -30,6 +30,12 @@ const maxArchiveEntryBytes int64 = 2 << 30
 // its own EOF so compressed-stream checksums and footers are verified.
 const maxTarPaddingBytes int64 = 1 << 20
 
+const (
+	sourceSnapshotMaxEntries       = int64(250_000)
+	sourceSnapshotMaxExpandedBytes = int64(20 << 30)
+	sourceSnapshotMaxEntryBytes    = int64(2 << 30)
+)
+
 // ArchiveDecompressor opens a stream for a format that is not available in
 // the standard library. The caller owns the optional dependency and registers
 // it at process startup; binaryfetch itself stays standard-library-only.
@@ -341,7 +347,7 @@ func extractTarLayer(archivePath, destDir string) error {
 }
 
 func extractAllTarReader(tr *tar.Reader, destDir string) error {
-	_, err := walkTar(tr, destDir, ExtractOptions{}, true)
+	_, err := walkTar(tr, destDir, ExtractOptions{}, true, false)
 	return err
 }
 
@@ -577,17 +583,50 @@ func ExtractArchiveBounded(archivePath, format, destDir string, opts ExtractOpti
 	return walkArchive(archivePath, format, destDir, opts, true)
 }
 
+// ExtractSourceSnapshotBounded extracts a source snapshot archive with the
+// stricter rules needed before building or qualifying an immutable source:
+// duplicate paths and hardlinks are refused, and symlinks are created only
+// after regular paths have been written. This keeps archive ordering from
+// redirecting later writes through a link and gives source consumers one
+// shared extraction policy.
+func ExtractSourceSnapshotBounded(archivePath, format, destDir string, opts ExtractOptions) (ArchiveSummary, error) {
+	if opts.MaxEntries <= 0 || opts.MaxEntries > sourceSnapshotMaxEntries {
+		opts.MaxEntries = sourceSnapshotMaxEntries
+	}
+	if opts.MaxExpandedBytes <= 0 || opts.MaxExpandedBytes > sourceSnapshotMaxExpandedBytes {
+		opts.MaxExpandedBytes = sourceSnapshotMaxExpandedBytes
+	}
+	if opts.MaxEntryBytes <= 0 || opts.MaxEntryBytes > sourceSnapshotMaxEntryBytes {
+		opts.MaxEntryBytes = sourceSnapshotMaxEntryBytes
+	}
+	if opts.Deadline.IsZero() {
+		opts.Deadline = time.Now().Add(90 * time.Minute)
+	}
+	if err := os.MkdirAll(destDir, 0o700); err != nil {
+		return ArchiveSummary{}, fmt.Errorf("binaryfetch: create source snapshot dir: %w", err)
+	}
+	return walkArchiveWithSourcePolicy(archivePath, format, destDir, opts, true)
+}
+
 // inspectRoot is a placeholder root for the dry pass: safeJoin and
 // resolveSafeSymlink only reason about the relative shape of an entry, so no
 // filesystem access happens beneath it.
 const inspectRoot = string(os.PathSeparator) + "binaryfetch-inspect-root"
 
 func walkArchive(archivePath, format, destDir string, opts ExtractOptions, write bool) (ArchiveSummary, error) {
+	return walkArchivePolicy(archivePath, format, destDir, opts, write, false)
+}
+
+func walkArchiveWithSourcePolicy(archivePath, format, destDir string, opts ExtractOptions, write bool) (ArchiveSummary, error) {
+	return walkArchivePolicy(archivePath, format, destDir, opts, write, true)
+}
+
+func walkArchivePolicy(archivePath, format, destDir string, opts ExtractOptions, write, sourceSnapshot bool) (ArchiveSummary, error) {
 	if err := opts.checkTime(""); err != nil {
 		return ArchiveSummary{}, err
 	}
 	walkTarStream := func(r io.Reader) (ArchiveSummary, error) {
-		return walkTar(tar.NewReader(deadlineReader{r: r, opts: opts}), destDir, opts, write)
+		return walkTar(tar.NewReader(deadlineReader{r: r, opts: opts}), destDir, opts, write, sourceSnapshot)
 	}
 	f, err := os.Open(archivePath) //nolint:gosec // caller-owned archive path
 	if err != nil {
@@ -630,6 +669,9 @@ func walkArchive(archivePath, format, destDir string, opts ExtractOptions, write
 			return ArchiveSummary{}, fmt.Errorf("binaryfetch: open zip: %w", err)
 		}
 		defer zr.Close()
+		if sourceSnapshot {
+			return ArchiveSummary{}, &ArchiveError{Violation: ViolationUnsupportedEntry, Detail: "source snapshots must use tar format"}
+		}
 		return walkZip(zr.File, destDir, opts, write)
 	default:
 		return ArchiveSummary{}, fmt.Errorf("binaryfetch: unsupported archive format %q", format)
@@ -702,17 +744,20 @@ func (d deadlineReader) Read(p []byte) (int, error) {
 	return d.r.Read(p)
 }
 
-func walkTar(tr *tar.Reader, destDir string, opts ExtractOptions, write bool) (ArchiveSummary, error) {
+func walkTar(tr *tar.Reader, destDir string, opts ExtractOptions, write, sourceSnapshot bool) (ArchiveSummary, error) {
 	if write {
 		if err := os.MkdirAll(destDir, 0o755); err != nil {
 			return ArchiveSummary{}, fmt.Errorf("binaryfetch: create extract dir: %w", err)
 		}
 	}
 	b := &bounds{opts: opts}
+	seen := make(map[string]struct{})
+	type pendingSymlink struct{ name, linkname string }
+	var symlinks []pendingSymlink
 	for {
 		hdr, err := tr.Next()
 		if errors.Is(err, io.EOF) {
-			return b.summary, nil
+			break
 		}
 		if err != nil {
 			return b.summary, fmt.Errorf("binaryfetch: read tar: %w", err)
@@ -730,6 +775,12 @@ func walkTar(tr *tar.Reader, destDir string, opts ExtractOptions, write bool) (A
 		target, err := safeJoin(destDir, hdr.Name)
 		if err != nil {
 			return b.summary, err
+		}
+		if sourceSnapshot {
+			if _, exists := seen[target]; exists {
+				return b.summary, &ArchiveError{Violation: ViolationUnsupportedEntry, Entry: hdr.Name, Detail: "duplicate source snapshot path"}
+			}
+			seen[target] = struct{}{}
 		}
 		size := int64(0)
 		if hdr.Typeflag == tar.TypeReg {
@@ -762,6 +813,17 @@ func walkTar(tr *tar.Reader, destDir string, opts ExtractOptions, write bool) (A
 				return b.summary, err
 			}
 		case tar.TypeSymlink:
+			if sourceSnapshot {
+				if opts.RejectLinks {
+					return b.summary, &ArchiveError{Violation: ViolationUnsupportedEntry, Entry: hdr.Name, Detail: "link entries are forbidden"}
+				}
+				if _, err := resolveSafeSymlink(destDir, hdr.Name, hdr.Linkname); err != nil {
+					return b.summary, err
+				}
+				b.summary.Symlinks++
+				symlinks = append(symlinks, pendingSymlink{name: hdr.Name, linkname: hdr.Linkname})
+				continue
+			}
 			if opts.RejectLinks {
 				return b.summary, &ArchiveError{Violation: ViolationUnsupportedEntry, Entry: hdr.Name, Detail: "link entries are forbidden"}
 			}
@@ -775,6 +837,9 @@ func walkTar(tr *tar.Reader, destDir string, opts ExtractOptions, write bool) (A
 				}
 			}
 		case tar.TypeLink:
+			if sourceSnapshot {
+				return b.summary, &ArchiveError{Violation: ViolationUnsupportedEntry, Entry: hdr.Name, Detail: "hardlinks are forbidden in source snapshots"}
+			}
 			if opts.RejectLinks {
 				return b.summary, &ArchiveError{Violation: ViolationUnsupportedEntry, Entry: hdr.Name, Detail: "link entries are forbidden"}
 			}
@@ -802,6 +867,49 @@ func walkTar(tr *tar.Reader, destDir string, opts ExtractOptions, write bool) (A
 			return b.summary, &ArchiveError{Violation: ViolationUnsupportedEntry, Entry: hdr.Name, Detail: fmt.Sprintf("unsupported tar entry type %d", hdr.Typeflag)}
 		}
 	}
+	if sourceSnapshot && write {
+		for _, link := range symlinks {
+			target, err := safeJoin(destDir, link.name)
+			if err != nil {
+				return b.summary, err
+			}
+			if err := createSourceSymlink(destDir, link.name, link.linkname, target); err != nil {
+				return b.summary, err
+			}
+		}
+		root, err := filepath.EvalSymlinks(destDir)
+		if err != nil {
+			return b.summary, fmt.Errorf("binaryfetch: resolve source snapshot root: %w", err)
+		}
+		for _, link := range symlinks {
+			target, err := safeJoin(destDir, link.name)
+			if err != nil {
+				return b.summary, err
+			}
+			resolved, err := filepath.EvalSymlinks(target)
+			if err != nil {
+				return b.summary, fmt.Errorf("binaryfetch: resolve source snapshot symlink %q: %w", link.name, err)
+			}
+			rel, err := filepath.Rel(root, resolved)
+			if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(os.PathSeparator)) || filepath.IsAbs(rel) {
+				return b.summary, &ArchiveError{Violation: ViolationSymlinkEscape, Entry: link.name, Detail: "symlink resolves outside source snapshot"}
+			}
+		}
+	}
+	return b.summary, nil
+}
+
+func createSourceSymlink(root, name, linkname, target string) error {
+	if _, err := resolveSafeSymlink(root, name, linkname); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
+		return fmt.Errorf("binaryfetch: mkdir source symlink parent %q: %w", name, err)
+	}
+	if err := os.Symlink(linkname, target); err != nil {
+		return fmt.Errorf("binaryfetch: create source symlink %q: %w", name, err)
+	}
+	return nil
 }
 
 func walkZip(files []*zip.File, destDir string, opts ExtractOptions, write bool) (ArchiveSummary, error) {

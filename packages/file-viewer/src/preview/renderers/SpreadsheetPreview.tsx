@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useResizeObserver } from "@vrooli/react-component-library/useResizeObserver";
-import { ArrowLeft, ChevronLeft, ChevronRight, Copy, Hash, Search, Sheet, Sigma } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Search, Sheet } from "lucide-react";
 import { useFileViewerText } from "../../i18n/context.js";
 import { strings } from "../../i18n/strings.js";
 import { selectors } from "../../selectors.js";
@@ -9,7 +9,7 @@ import { VIEW_PREFERENCE_KEYS } from "../../lib/viewPreferences.js";
 import { formatBytes } from "../format.js";
 import { cellCoordinates, columnName, workbookHeader, workbookRows, WORKBOOK_PAGE_SIZE, type HeaderMode, type WorkbookCell, type WorkbookData } from "../workbookData.js";
 import { useWorkbook } from "../useWorkbook.js";
-import { usePreviewClipboard } from "../usePreviewClipboard.js";
+import { ViewerCopyButton } from "./ViewerControls.js";
 import { useViewPreference } from "../useViewPreference.js";
 import type { PreviewRendererProps } from "../types.js";
 import { ArtifactFooter, ArtifactFrame, PreviewButton, PreviewLoading, InspectionHeader, InspectionOptions, InspectionSetting, InspectionChoices, InspectionJump, previewSelectClass, previewTextButtonClass } from "./ArtifactChrome.js";
@@ -44,7 +44,6 @@ function WorkbookInspector({ data, name }: { data: WorkbookData; name: string })
   const cellMap = useMemo(() => new Map(sheet.cells.map((cell) => [cell.address, cell])), [sheet]);
   const pages = Math.max(1, Math.ceil(rows.length / WORKBOOK_PAGE_SIZE)), currentPage = Math.min(page, pages - 1), visible = rows.slice(currentPage * WORKBOOK_PAGE_SIZE, (currentPage + 1) * WORKBOOK_PAGE_SIZE);
   const columns = Array.from({ length: sheet.columns }, (_, index) => sheet.startColumn + index);
-  const clipboard = usePreviewClipboard();
   const cellAt = (row: number, column: number): WorkbookCell => {
     const cellAddress = `${columnName(column)}${String(row + 1)}`;
     return cellMap.get(cellAddress) ?? { address: cellAddress, row, column, display: "", raw: "", type: "z", missingValue: true };
@@ -81,7 +80,6 @@ function WorkbookInspector({ data, name }: { data: WorkbookData; name: string })
   const range = sheet.rows && sheet.columns ? `${columnName(sheet.startColumn)}${String(sheet.startRow + 1)}:${columnName(sheet.startColumn + sheet.columns - 1)}${String(sheet.startRow + sheet.rows)}` : "—";
   const detailVisible = !records && selected || records && mobileCell && selected;
   return <div ref={frame} className="flex min-h-0 min-w-0 flex-1 flex-col">
-    <span role="status" className="sr-only">{clipboard.status ? t(clipboard.status === "copied" ? strings.viewer.copied : strings.artifactPreview.copyFailed) : ""}</span>
     <div ref={ref} className="flex min-h-0 min-w-0 flex-1 flex-col">
       <InspectionHeader icon={<Sheet />} title={t(c.workbook)} description={data.totalSheets > 1 ? `${t(c.sheetCount, { loaded: data.sheets.length, total: data.totalSheets })} · ${t(c.readOnly)}` : t(c.readOnly)}>
         {width < 560 && data.sheets.length > 1 && <select aria-label={t(c.sheet)} value={sheetIndex} className={`${previewSelectClass} fv-inspection-picker max-w-32 !text-xs`} onChange={(event) => { resetSheet(Number(event.target.value)); }}>
@@ -107,7 +105,7 @@ function WorkbookInspector({ data, name }: { data: WorkbookData; name: string })
             if (mobileCell) { setMobileCell(false); restore(`[data-workbook-row-cell="${selected?.address ?? ""}"]`); }
             else { const previous = selectedRow; setSelectedRow(null); restore(`[data-workbook-row="${String(previous)}"]`); }
           }}><ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />{t(mobileCell ? c.rowDetails : c.backToSheet, { number: selectedRow + 1 })}</button></div>
-          {detailVisible ? <CellInspector cell={selected} onCopy={(value) => { void clipboard.copy(value); }} /> : <div className="min-h-0 flex-1 overflow-auto p-3" data-testid={selectors.inspectionPreview.workbookDetail}>
+          {detailVisible ? <CellInspector cell={selected} /> : <div className="min-h-0 flex-1 overflow-auto p-3" data-testid={selectors.inspectionPreview.workbookDetail}>
             <h3 className="mb-3 text-sm font-semibold">{t(c.rowDetails, { number: selectedRow + 1 })}</h3>
             <ol className="divide-y divide-fv-default rounded-xl border border-fv-default bg-fv-surface-raised px-3">{columns.map((column) => { const cell = cellAt(selectedRow, column); return <li key={column}><button type="button" data-workbook-row-cell={cell.address} onClick={() => { inspect(cell); }} className="flex min-h-16 w-full items-center gap-3 rounded-lg py-3 text-start outline-none focus-visible:ring-2 focus-visible:ring-fv-accent">
               {header ? <span className="w-24 shrink-0 text-xs text-fv-text-muted [overflow-wrap:anywhere]" title={cell.address}>{columnLabel(column)}</span> : <span dir="ltr" className="w-12 shrink-0 font-mono text-xs text-fv-text-muted">{cell.address}</span>}<span className="min-w-0 flex-1 whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{cellLabel(cell, t(c.blankCell), t(c.noSavedValue), t(c.omittedCell))}</span><ChevronRight className="h-4 w-4 shrink-0 text-fv-text-muted" aria-hidden="true" /></button></li>; })}</ol>
@@ -135,7 +133,7 @@ function WorkbookInspector({ data, name }: { data: WorkbookData; name: string })
         </div>}
         {!records && (wide || mobileCell) && <aside aria-label={t(c.cellDetails)} className={cn("min-h-0 min-w-0 overflow-auto border-fv-default bg-fv-surface-raised", wide ? "my-3 me-3 w-72 shrink-0 rounded-xl border" : "mx-3 mb-3 max-h-[45%] shrink-0 rounded-xl border")}>
           {!wide && <button type="button" className={`${previewTextButtonClass} m-2 border-transparent`} onClick={() => { setMobileCell(false); if (selected) restore(`[data-workbook-cell="${selected.address}"]`); }}><ArrowLeft className="h-4 w-4" aria-hidden="true" />{t(c.backToSheet)}</button>}
-          {selected ? <CellInspector cell={selected} onCopy={(value) => { void clipboard.copy(value); }} /> : <div className="p-5 text-sm leading-relaxed text-fv-text-muted">{t(c.chooseCell)}</div>}
+          {selected ? <CellInspector cell={selected} /> : <div className="p-5 text-sm leading-relaxed text-fv-text-muted">{t(c.chooseCell)}</div>}
         </aside>}
       </div>
       {(!records || selectedRow === null) && <>
@@ -151,12 +149,16 @@ function WorkbookInspector({ data, name }: { data: WorkbookData; name: string })
   </div>;
 }
 function cellLabel(cell: WorkbookCell, blank: string, missing: string, omitted: string) { return cell.omitted ? omitted : cell.missingValue ? cell.formula ? missing : blank : cell.display || '""'; }
-function CellInspector({ cell, onCopy }: { cell: WorkbookCell; onCopy: (value: string) => void }) {
+function CellInspector({ cell }: { cell: WorkbookCell }) {
   const { t } = useFileViewerText(), c = strings.inspectionPreview;
   const type = cell.omitted ? c.omittedType : cell.type === "n" ? c.numberType : cell.type === "b" ? c.booleanType : cell.type === "e" ? c.errorType : cell.type === "z" ? c.blankType : c.stringType;
   return <div className="h-full min-h-0 overflow-auto p-3" data-testid={selectors.inspectionPreview.workbookDetail}>
     <div className="mb-3 flex items-center justify-between gap-2"><h3 dir="ltr" className="font-mono text-sm font-semibold">{cell.address}</h3><span className="rounded-md border border-fv-default bg-fv-surface-input/50 px-2 py-1 text-[10px] text-fv-text-muted">{t(type)}</span></div>
-    <div className="mb-4 flex items-center gap-1 border-b border-fv-default pb-3"><PreviewButton label={t(c.copyValue)} disabled={cell.missingValue} onClick={() => { onCopy(cell.raw); }}><Copy /></PreviewButton><PreviewButton label={t(c.copyAddress)} onClick={() => { onCopy(cell.address); }}><Hash /></PreviewButton>{cell.formula && <PreviewButton label={t(c.copyFormula)} onClick={() => { if (cell.formula) onCopy(cell.formula); }}><Sigma /></PreviewButton>}</div>
+    <div className="mb-4 flex items-center gap-1 border-b border-fv-default pb-3">
+      <ViewerCopyButton label={t(c.copyValue)} value={cell.raw} disabled={cell.missingValue} />
+      <ViewerCopyButton label={t(c.copyAddress)} value={cell.address} />
+      {cell.formula && <ViewerCopyButton label={t(c.copyFormula)} value={cell.formula} />}
+    </div>
     <dl className="space-y-4 text-sm"><div><dt className="mb-1 text-xs text-fv-text-muted">{t(c.savedValue)}</dt><dd className="whitespace-pre-wrap text-lg font-semibold leading-relaxed tracking-tight [overflow-wrap:anywhere]">{cellLabel(cell, t(c.blankCell), t(c.noSavedValue), t(c.omittedCell))}</dd></div>
       {!cell.missingValue && cell.raw !== cell.display && <div><dt className="mb-1 text-xs text-fv-text-muted">{t(c.rawValue)}</dt><dd dir="ltr" className="whitespace-pre-wrap font-mono text-xs [overflow-wrap:anywhere]">{cell.raw || '""'}</dd></div>}
       {cell.formula && <div><dt className="mb-1 text-xs text-fv-text-muted">{t(c.formula)}</dt><dd dir="ltr" className="whitespace-pre-wrap rounded-lg border border-fv-default bg-fv-surface-input p-3 font-mono text-xs [overflow-wrap:anywhere]">{cell.formula}</dd></div>}

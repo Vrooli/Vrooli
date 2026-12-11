@@ -4,31 +4,36 @@ import (
 	"math"
 	"sort"
 	"time"
+
+	capacity "github.com/vrooli/vrooli/packages/capacity"
 )
 
 // groupKey is the batching identity. Kind is included on purpose: two jobs that
 // name the same model must not be executed as one batch if they do different
 // work (an embedding batch and an annotation batch have different payloads).
-// Owner and resource class are included because one capacity claim can only be
-// attributed to one owner and one resource dimension.
+// Owner is included because one capacity claim is attributed to one owner;
+// the device, reclaim and self-admission flags because one start question
+// carries one of each.
 type groupKey struct {
-	Kind          string
-	Owner         string
-	ResourceClass ResourceClass
-	Model         string
-	BatchKey      string
+	Kind       string
+	Owner      string
+	Model      string
+	BatchKey   string
+	GPUUUID    string
+	NoReclaim  bool
+	SelfAdmits bool
 }
 
 // candidate is one batch group awaiting a decision.
 type candidate struct {
-	Key      groupKey
-	Jobs     []Job
-	Value    float64
-	Seconds  float64
-	Oldest   time.Time
-	Hot      bool
-	Density  float64
-	Priority Priority
+	Key     groupKey
+	Jobs    []Job
+	Value   float64
+	Seconds float64
+	Oldest  time.Time
+	Hot     bool
+	Density float64
+	Tier    Tier
 }
 
 // groupCandidates groups ready jobs by (kind, model affinity, batch key).
@@ -36,12 +41,19 @@ func groupCandidates(jobs []Job) []*candidate {
 	index := map[groupKey]*candidate{}
 	order := make([]*candidate, 0, len(jobs))
 	for _, job := range jobs {
+		batchKey := job.BatchKey
+		if job.Command != nil {
+			// A command is a unit of its own: its group is itself.
+			batchKey = "command:" + job.ID
+		}
 		key := groupKey{
-			Kind:          job.Kind,
-			Owner:         job.Owner,
-			ResourceClass: job.ResourceClass,
-			Model:         job.ModelAffinity,
-			BatchKey:      job.BatchKey,
+			Kind:       job.Kind,
+			Owner:      job.Owner,
+			Model:      job.ModelAffinity,
+			BatchKey:   batchKey,
+			GPUUUID:    job.Demand.GPUUUID,
+			NoReclaim:  job.NoReclaim,
+			SelfAdmits: job.SelfAdmits,
 		}
 		group, ok := index[key]
 		if !ok {
@@ -55,8 +67,8 @@ func groupCandidates(jobs []Job) []*candidate {
 		if group.Oldest.IsZero() || job.NotBefore.Before(group.Oldest) {
 			group.Oldest = job.NotBefore
 		}
-		if job.Priority.rank() > group.Priority.rank() {
-			group.Priority = job.Priority
+		if job.Tier.rank() > group.Tier.rank() {
+			group.Tier = job.Tier
 		}
 	}
 	for _, group := range order {
@@ -71,8 +83,8 @@ func groupCandidates(jobs []Job) []*candidate {
 func sortJobs(jobs []Job) {
 	sort.SliceStable(jobs, func(i, j int) bool {
 		a, b := jobs[i], jobs[j]
-		if a.Priority.rank() != b.Priority.rank() {
-			return a.Priority.rank() > b.Priority.rank()
+		if a.Tier.rank() != b.Tier.rank() {
+			return a.Tier.rank() > b.Tier.rank()
 		}
 		aDensity := ValueDensity(a.Value, a.Estimate.Seconds)
 		bDensity := ValueDensity(b.Value, b.Estimate.Seconds)
@@ -92,8 +104,8 @@ func sortJobs(jobs []Job) {
 func rankCandidates(groups []*candidate, budget budgetSnapshot) {
 	sort.SliceStable(groups, func(i, j int) bool {
 		a, b := groups[i], groups[j]
-		if a.Priority.rank() != b.Priority.rank() {
-			return a.Priority.rank() > b.Priority.rank()
+		if a.Tier.rank() != b.Tier.rank() {
+			return a.Tier.rank() > b.Tier.rank()
 		}
 		if a.Hot != b.Hot {
 			return a.Hot
@@ -225,23 +237,22 @@ func trimBatch(jobs []Job, limit int, remaining float64) []Job {
 	return selected
 }
 
-// aggregateEstimate combines a batch's costs for one admission call. Jobs run
-// sequentially inside the batch, so memory is the maximum, not the sum; time,
-// items, and tokens are sums.
-func aggregateEstimate(jobs []Job) Estimate {
-	var total Estimate
+// aggregateDemand combines a batch for one start question. Jobs run one after
+// another inside the batch, so each pool's demand is the largest any job
+// names, not the sum; the run time is the sum.
+func aggregateDemand(jobs []Job) (capacity.Demand, float64) {
+	var demand capacity.Demand
+	seconds := 0.0
 	for _, job := range jobs {
-		total.Seconds += job.Estimate.Seconds
-		total.Items += job.Estimate.Items
-		total.Tokens += job.Estimate.Tokens
-		if job.Estimate.RAMBytes > total.RAMBytes {
-			total.RAMBytes = job.Estimate.RAMBytes
-		}
-		if job.Estimate.VRAMBytes > total.VRAMBytes {
-			total.VRAMBytes = job.Estimate.VRAMBytes
+		seconds += job.Estimate.Seconds
+		demand.RAMBytes = max(demand.RAMBytes, job.Demand.RAMBytes)
+		demand.CPUMilli = max(demand.CPUMilli, job.Demand.CPUMilli)
+		demand.VRAMBytes = max(demand.VRAMBytes, job.Demand.VRAMBytes)
+		if demand.GPUUUID == "" {
+			demand.GPUUUID = job.Demand.GPUUUID
 		}
 	}
-	return total
+	return demand, seconds
 }
 
 // markHot flags groups whose model is still resident.
@@ -262,7 +273,7 @@ func readyForMode(jobs []Job, mode Mode) []Job {
 	}
 	filtered := make([]Job, 0, len(jobs))
 	for _, job := range jobs {
-		if job.Priority == PriorityInteractive {
+		if job.Tier == TierInteractive {
 			filtered = append(filtered, job)
 		}
 	}

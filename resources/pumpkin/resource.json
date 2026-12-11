@@ -4,6 +4,30 @@
   "description": "Private Rust Minecraft Java server for scripted worlds and production capture.",
   "driver": "managed-service",
   "bundling": "host-required",
+  "deployment": {
+    "profiles": {
+      "desktop": {
+        "linux": {
+          "support": "unsupported",
+          "mode": "manual",
+          "reason": "The managed resource has a Linux amd64 server acquisition and Linux FIFO console adapter, but no desktop deployment integration or desktop target smoke.",
+          "limitations": ["The existing Linux host lifecycle is not a qualified desktop bundle path."]
+        },
+        "macos": {
+          "support": "unsupported",
+          "mode": "manual",
+          "reason": "The pinned Pumpkin server acquisition and FIFO console adapter target Linux amd64 only; there is no macOS acquisition or desktop runtime smoke.",
+          "limitations": ["No macOS server artifact or desktop launch path is declared."]
+        },
+        "windows": {
+          "support": "unsupported",
+          "mode": "manual",
+          "reason": "The pinned Pumpkin server acquisition and FIFO console adapter target Linux amd64 only; there is no Windows acquisition or desktop runtime smoke.",
+          "limitations": ["No Windows server artifact or desktop launch path is declared."]
+        }
+      }
+    }
+  },
   "privilege": "user",
   "ports": [
     {

@@ -17,6 +17,8 @@ export interface ExperienceInjectionConfig {
   captureLabels: boolean
   performance: boolean
   maxEvents: number
+  routeParams?: Record<string, string[]>
+  captureAgent?: string
   build?: string
   /** Server-side hint that the request came from a headless browser. */
   automation?: boolean
@@ -42,9 +44,13 @@ export function buildExperienceScriptTag(config: ExperienceInjectionConfig): str
     `data-labels="${config.captureLabels ? '1' : '0'}"`,
     `data-performance="${config.performance ? '1' : '0'}"`,
     `data-max-events="${Math.max(1, Math.floor(config.maxEvents))}"`,
+    `data-route-params="${escapeAttribute(JSON.stringify(config.routeParams ?? {}))}"`,
   ]
   if (config.build) {
     attributes.push(`data-build="${escapeAttribute(config.build)}"`)
+  }
+  if (config.captureAgent) {
+    attributes.push(`data-capture-agent="${escapeAttribute(config.captureAgent)}"`)
   }
   if (config.automation) {
     attributes.push('data-automation="1"')

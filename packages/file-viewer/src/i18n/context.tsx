@@ -35,9 +35,9 @@ export interface FileViewerHost {
   loaders?: FileViewerLoaders;
   /**
    * Who shows a file's size, format and download. "bar" (default): each
-   * renderer's own bar under the preview. "host": the host shows them (in
-   * `renderFooter`), so the viewer draws no bar of its own: no metadata, no
-   * download, and no "Open in new tab" or "Copy source" menu either.
+   * viewer's file details menu. "host": the host owns those actions and
+   * metadata, typically through `renderFooter`. The name is retained for
+   * compatibility with existing hosts.
    */
   fileInfo?: "bar" | "host";
   /**

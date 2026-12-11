@@ -7,19 +7,21 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	capacity "github.com/vrooli/vrooli/packages/capacity"
 )
 
 // State is the durable lifecycle position of a job.
 //
-// queued and deferred are both "waiting" states; deferral differs only in why
-// the job is waiting and is reported by Status. running means a lease is held
-// and execution is in flight. completed, failed and canceled are terminal.
+// queued and deferred are both "waiting" states; a deferred job was returned to
+// the queue after an attempt. running means a lease is held and execution is in
+// flight. completed, failed and canceled are terminal.
 type State string
 
 const (
 	// StateQueued is a waiting job that has never been deferred.
 	StateQueued State = "queued"
-	// StateDeferred is a waiting job whose next attempt is gated by NotBefore.
+	// StateDeferred is a waiting job returned to the queue after an attempt.
 	StateDeferred State = "deferred"
 	// StateRunning is a job whose lease is held by a runner.
 	StateRunning State = "running"
@@ -43,131 +45,115 @@ func (s State) Terminal() bool {
 // Waiting reports whether the job can still be leased.
 func (s State) Waiting() bool { return s == StateQueued || s == StateDeferred }
 
-func (s State) valid() bool {
-	switch s {
-	case StateQueued, StateDeferred, StateRunning, StateCompleted, StateFailed, StateCanceled:
-		return true
-	}
-	return false
-}
-
-// Mode selects how much background work the scheduler may start.
+// Mode selects which waiting work a scheduler may start. Whether a job may
+// start now is not a mode: Broker.Start answers it for every job.
 type Mode string
 
 const (
-	// ModeOff disables the scheduler entirely.
+	// ModeOff starts nothing.
 	ModeOff Mode = "off"
-	// ModePassive runs only explicit interactive-priority jobs.
+	// ModePassive starts only interactive-tier jobs: work an operator asked
+	// for now. Background work waits.
 	ModePassive Mode = "passive"
-	// ModeIdle fills capacity only while the host observation is idle and the
-	// clock is inside a configured window.
-	ModeIdle Mode = "idle"
-	// ModeBalanced runs inside windows within budgets.
-	ModeBalanced Mode = "balanced"
-	// ModeEager takes any capacity the broker admits.
-	ModeEager Mode = "eager"
+	// ModeOn starts any job the start rule lets start.
+	ModeOn Mode = "on"
 )
 
-// Valid reports whether the mode is one of the five defined modes.
+// Valid reports whether the mode is defined.
 func (m Mode) Valid() bool {
 	switch m {
-	case ModeOff, ModePassive, ModeIdle, ModeBalanced, ModeEager:
+	case ModeOff, ModePassive, ModeOn:
 		return true
 	}
 	return false
 }
 
-// ParseMode converts an operator/config string into a Mode.
+// ParseMode converts an operator/config string into a Mode. Empty is on.
 func ParseMode(raw string) (Mode, error) {
 	mode := Mode(strings.ToLower(strings.TrimSpace(raw)))
 	if mode == "" {
-		return ModeBalanced, nil
+		return ModeOn, nil
 	}
 	if !mode.Valid() {
-		return "", fmt.Errorf("schedule: unknown mode %q (want off|passive|idle|balanced|eager)", raw)
+		return "", fmt.Errorf("schedule: unknown mode %q (want off|passive|on)", raw)
 	}
 	return mode, nil
 }
 
-// Priority is the admission priority a job runs under. The names and ordering
-// match the capacity broker's tiers so the adapter does not translate policy.
-type Priority string
+// Tier is the capacity tier a job runs under. The names are the capacity
+// broker's, so nothing is translated.
+type Tier string
 
 const (
-	// PriorityInteractive is user-facing live work.
-	PriorityInteractive Priority = "interactive"
-	// PriorityService is resident service work.
-	PriorityService Priority = "service"
-	// PriorityBatch is background work; deferred work defaults here.
-	PriorityBatch Priority = "batch"
+	// TierInteractive is user-facing live work.
+	TierInteractive Tier = "interactive"
+	// TierService is resident service work.
+	TierService Tier = "service"
+	// TierBatch is background work; deferred work defaults here.
+	TierBatch Tier = "batch"
 )
 
-// Valid reports whether the priority is a known tier.
-func (p Priority) Valid() bool {
-	switch p {
-	case PriorityInteractive, PriorityService, PriorityBatch:
+// Valid reports whether the tier is known.
+func (t Tier) Valid() bool {
+	switch t {
+	case TierInteractive, TierService, TierBatch:
 		return true
 	}
 	return false
 }
 
 // rank orders tiers from lowest to highest.
-func (p Priority) rank() int {
-	switch p {
-	case PriorityInteractive:
+func (t Tier) rank() int {
+	switch t {
+	case TierInteractive:
 		return 3
-	case PriorityService:
+	case TierService:
 		return 2
 	default:
 		return 1
 	}
 }
 
-// ResourceClass names the capacity dimension a job is admitted against.
-type ResourceClass string
-
-const (
-	// ResourceClassCompute admits RAM + CPU through the broker.
-	ResourceClassCompute ResourceClass = "compute"
-	// ResourceClassVRAM admits GPU memory for one bound device identity.
-	ResourceClassVRAM ResourceClass = "vram"
-	// ResourceClassNone skips admission. It exists for dry runs and tests;
-	// production work must use compute or vram.
-	ResourceClassNone ResourceClass = "none"
-)
-
-// Valid reports whether the resource class is known.
-func (r ResourceClass) Valid() bool {
-	switch r {
-	case ResourceClassCompute, ResourceClassVRAM, ResourceClassNone:
-		return true
-	}
-	return false
-}
-
-// Estimate is a job's expected cost. Seconds is what the value density and the
-// seconds budget are computed from; RAMBytes/VRAMBytes are what admission is
-// asked for; Items and Tokens describe the work for status and actual-cost
-// comparison.
+// Estimate describes the work. Seconds is the submitted run time: the
+// fallback for the start rule's forecast window and the seconds budget until
+// completed runs of the same kind and owner measure it. Items and Tokens
+// describe the work for status.
 type Estimate struct {
-	Seconds   float64 `json:"seconds"`
-	RAMBytes  int64   `json:"ramBytes"`
-	VRAMBytes int64   `json:"vramBytes"`
-	Items     int     `json:"items"`
-	Tokens    int     `json:"tokens"`
+	Seconds float64 `json:"seconds"`
+	Items   int     `json:"items"`
+	Tokens  int     `json:"tokens"`
 }
 
-// Validate rejects negative costs. Zero is allowed: a job with no measured
-// estimate still runs, it just cannot be charged against a seconds budget.
+// Validate rejects negative costs.
 func (e Estimate) Validate() error {
 	if e.Seconds < 0 {
 		return fmt.Errorf("%w: estimate seconds cannot be negative", ErrInvalidJob)
 	}
-	if e.RAMBytes < 0 || e.VRAMBytes < 0 {
-		return fmt.Errorf("%w: estimate memory cannot be negative", ErrInvalidJob)
-	}
 	if e.Items < 0 || e.Tokens < 0 {
 		return fmt.Errorf("%w: estimate items/tokens cannot be negative", ErrInvalidJob)
+	}
+	return nil
+}
+
+// Command is a job's process: argv, working directory and the environment it
+// adds to the runner's. Env holds explicit key/values only.
+type Command struct {
+	Argv []string          `json:"argv"`
+	Dir  string            `json:"dir,omitempty"`
+	Env  map[string]string `json:"env,omitempty"`
+}
+
+func (c *Command) validate() error {
+	if c == nil {
+		return nil
+	}
+	if len(c.Argv) == 0 || strings.TrimSpace(c.Argv[0]) == "" {
+		return fmt.Errorf("%w: a command needs argv", ErrInvalidJob)
+	}
+	for key := range c.Env {
+		if key == "" || strings.ContainsAny(key, "=\x00") {
+			return fmt.Errorf("%w: environment key %q is invalid", ErrInvalidJob, key)
+		}
 	}
 	return nil
 }
@@ -176,29 +162,44 @@ func (e Estimate) Validate() error {
 //
 // ID is the idempotency key: submitting the same ID twice is rejected, so a
 // producer that crashes between writing its own record and submitting can retry
-// safely. PayloadRef is an opaque pointer the executor resolves (a query, a
-// file, a run id); Checkpoint is opaque resumable progress owned by the
-// executor. Neither is interpreted by this package.
+// safely. PayloadRef is an opaque pointer the executor resolves; Checkpoint is
+// opaque resumable progress owned by the executor.
 type Job struct {
-	ID            string        `json:"id"`
-	Kind          string        `json:"kind"`
-	Owner         string        `json:"owner"`
-	Priority      Priority      `json:"priority"`
-	ResourceClass ResourceClass `json:"resourceClass"`
-	ModelAffinity string        `json:"modelAffinity"`
-	Estimate      Estimate      `json:"estimate"`
-	Value         float64       `json:"value"`
-	NotBefore     time.Time     `json:"notBefore"`
-	Deadline      *time.Time    `json:"deadline,omitempty"`
-	BatchKey      string        `json:"batchKey,omitempty"`
-	MaxBatch      int           `json:"maxBatch,omitempty"`
-	MaxAttempts   int           `json:"maxAttempts,omitempty"`
-	PayloadRef    string        `json:"payloadRef,omitempty"`
-	Checkpoint    string        `json:"checkpoint,omitempty"`
-	State         State         `json:"state"`
-	Attempts      int           `json:"attempts"`
-	Deferrals     int           `json:"deferrals"`
-	LastReason    string        `json:"lastReason,omitempty"`
+	ID    string `json:"id"`
+	Kind  string `json:"kind"`
+	Owner string `json:"owner"`
+	// Series names jobs that are the same work, so completed runs of one
+	// measure the next. Empty means the job is measured by nothing but its
+	// own estimate.
+	Series string `json:"series,omitempty"`
+	Tier   Tier   `json:"tier"`
+	// Demand is what the job needs from the host while it runs.
+	Demand capacity.Demand `json:"demand"`
+	// NoReclaim takes only capacity that is already free.
+	NoReclaim bool `json:"noReclaim,omitempty"`
+	// SelfAdmits says the job takes its own capacity claims once it runs. The
+	// queue then asks only whether it may start and holds no claims for it.
+	SelfAdmits    bool       `json:"selfAdmits,omitempty"`
+	Command       *Command   `json:"command,omitempty"`
+	ModelAffinity string     `json:"modelAffinity,omitempty"`
+	Estimate      Estimate   `json:"estimate"`
+	Value         float64    `json:"value"`
+	NotBefore     time.Time  `json:"notBefore"`
+	Deadline      *time.Time `json:"deadline,omitempty"`
+	BatchKey      string     `json:"batchKey,omitempty"`
+	MaxBatch      int        `json:"maxBatch,omitempty"`
+	MaxAttempts   int        `json:"maxAttempts,omitempty"`
+	PayloadRef    string     `json:"payloadRef,omitempty"`
+	Checkpoint    string     `json:"checkpoint,omitempty"`
+	State         State      `json:"state"`
+	// Attempts counts the attempts the job has used. A lease expiry and a
+	// failure use one; a hold and a capacity refusal by the command do not.
+	Attempts  int `json:"attempts"`
+	Deferrals int `json:"deferrals"`
+	// Hold is why a waiting job did not start on its last try (notDue,
+	// downtime, busyAhead, noRoom, error); LastReason words it.
+	Hold       string `json:"hold,omitempty"`
+	LastReason string `json:"lastReason,omitempty"`
 
 	CreatedAt      time.Time  `json:"createdAt"`
 	UpdatedAt      time.Time  `json:"updatedAt"`
@@ -206,10 +207,12 @@ type Job struct {
 	FinishedAt     *time.Time `json:"finishedAt,omitempty"`
 	LeaseOwner     string     `json:"leaseOwner,omitempty"`
 	LeaseExpiresAt *time.Time `json:"leaseExpiresAt,omitempty"`
+	// leases counts every lease ever taken. It fences a lease to one taking,
+	// which Attempts cannot: a refused attempt is given back.
+	leases int
 }
 
-// Validate reports whether the job can be submitted. It checks only structural
-// invariants; policy concerns (windows, budgets) are evaluated at run time.
+// Validate reports whether the job can be submitted.
 func (j Job) Validate() error {
 	if strings.TrimSpace(j.Kind) == "" {
 		return fmt.Errorf("%w: kind is required", ErrInvalidJob)
@@ -220,11 +223,17 @@ func (j Job) Validate() error {
 	if strings.TrimSpace(j.Owner) == "" {
 		return fmt.Errorf("%w: owner is required", ErrInvalidJob)
 	}
-	if j.Priority != "" && !j.Priority.Valid() {
-		return fmt.Errorf("%w: unknown priority %q", ErrInvalidJob, j.Priority)
+	if j.Tier != "" && !j.Tier.Valid() {
+		return fmt.Errorf("%w: unknown tier %q", ErrInvalidJob, j.Tier)
 	}
-	if j.ResourceClass != "" && !j.ResourceClass.Valid() {
-		return fmt.Errorf("%w: unknown resource class %q", ErrInvalidJob, j.ResourceClass)
+	if j.Demand.RAMBytes < 0 || j.Demand.CPUMilli < 0 || j.Demand.VRAMBytes < 0 {
+		return fmt.Errorf("%w: demand cannot be negative", ErrInvalidJob)
+	}
+	if j.Demand.RAMBytes == 0 && j.Demand.CPUMilli == 0 && j.Demand.VRAMBytes == 0 {
+		// The capacity model never grants an unsized request
+		// (unsizedNeverGranted), and the start rule needs a size to ask
+		// whether the hours ahead are quiet, self-admitting work included.
+		return fmt.Errorf("%w: an unknown size is not zero; name at least one pool (ram, vram or cpu)", ErrInvalidJob)
 	}
 	if j.Value < 0 {
 		return fmt.Errorf("%w: value cannot be negative", ErrInvalidJob)
@@ -236,6 +245,9 @@ func (j Job) Validate() error {
 		return fmt.Errorf("%w: max attempts cannot be negative", ErrInvalidJob)
 	}
 	if err := j.Estimate.Validate(); err != nil {
+		return err
+	}
+	if err := j.Command.validate(); err != nil {
 		return err
 	}
 	if j.Deadline != nil && !j.Deadline.After(j.NotBefore) {
@@ -253,11 +265,13 @@ func (j Job) normalize(now time.Time) (Job, error) {
 	if strings.TrimSpace(j.ID) == "" {
 		j.ID = NewID("job")
 	}
-	if j.Priority == "" {
-		j.Priority = PriorityBatch
+	j.Series = strings.TrimSpace(j.Series)
+	if j.Tier == "" {
+		j.Tier = TierBatch
 	}
-	if j.ResourceClass == "" {
-		j.ResourceClass = ResourceClassCompute
+	if j.Command != nil {
+		// A command is a unit of its own: it is admitted and measured alone.
+		j.MaxBatch = 1
 	}
 	if j.MaxAttempts == 0 {
 		j.MaxAttempts = DefaultMaxAttempts

@@ -5,13 +5,12 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
-	"github.com/vrooli/api-core/schedule"
+	"github.com/vrooli/api-core/scheduletest"
 )
 
 func TestTransitionMatrix(t *testing.T) {
@@ -57,7 +56,7 @@ func TestTransitionMatrix(t *testing.T) {
 func TestStartOrGetIsReplaySafeAndConcurrent(t *testing.T) {
 	repo := newMemoryRepository()
 	exec := &recordingExecutor{}
-	coord := Coordinator{Repository: repo, Executor: exec, IDs: sequenceIDs{}, Clock: fixedClock{}}
+	coord := Coordinator{Repository: repo, Executor: exec, IDs: sequenceIDs{}, Clock: newTestClock()}
 	target := Target{Scenario: "demo"}
 	first, created, err := coord.StartOrGet(context.Background(), target, "request-1", "parent-1")
 	if err != nil || !created {
@@ -90,7 +89,7 @@ func TestStartOrGetIsReplaySafeAndConcurrent(t *testing.T) {
 func TestStartSurvivesCallerCancellation(t *testing.T) {
 	repo := newMemoryRepository()
 	exec := &recordingExecutor{started: make(chan struct{})}
-	coord := Coordinator{Repository: repo, Executor: exec, IDs: sequenceIDs{}, Clock: fixedClock{}}
+	coord := Coordinator{Repository: repo, Executor: exec, IDs: sequenceIDs{}, Clock: newTestClock()}
 	ctx, cancel := context.WithCancel(context.Background())
 	_, created, err := coord.StartOrGet(ctx, Target{Scenario: "demo"}, "request", "")
 	cancel()
@@ -110,7 +109,7 @@ func TestAbortAndStaleCompletion(t *testing.T) {
 	run.Version = 4
 	repo.put(run)
 	exec := &recordingExecutor{}
-	coord := Coordinator{Repository: repo, Executor: exec, IDs: sequenceIDs{}, Clock: fixedClock{}}
+	coord := Coordinator{Repository: repo, Executor: exec, IDs: sequenceIDs{}, Clock: newTestClock()}
 	aborting, err := coord.Abort(context.Background(), run.ID)
 	if err != nil {
 		t.Fatalf("Abort: %v", err)
@@ -134,11 +133,11 @@ func TestWaitBlocksForNotificationAndDoesNotAbortWork(t *testing.T) {
 	run := testRun(StateRunning)
 	repo.put(run)
 	notifier := newMemoryNotifier()
-	coord := Coordinator{Repository: repo, Notifier: notifier, IDs: sequenceIDs{}, Clock: fixedClock{}}
+	coord := Coordinator{Repository: repo, Notifier: notifier, IDs: sequenceIDs{}, Clock: newTestClock()}
 	go func() {
 		time.Sleep(10 * time.Millisecond)
 		current, _ := repo.Get(context.Background(), run.ID)
-		next, _ := Transition(current, EventSucceed, fixedClock{}.Now())
+		next, _ := Transition(current, EventSucceed, newTestClock().Now())
 		next.Version = current.Version + 1
 		_ = repo.Update(context.Background(), next, current.Version)
 		notifier.notify()
@@ -158,7 +157,7 @@ func TestWaitBlocksForNotificationAndDoesNotAbortWork(t *testing.T) {
 func TestWaitTimeoutIsTyped(t *testing.T) {
 	repo := newMemoryRepository()
 	repo.put(testRun(StateRunning))
-	coord := Coordinator{Repository: repo, Notifier: newMemoryNotifier(), IDs: sequenceIDs{}, Clock: fixedClock{}}
+	coord := Coordinator{Repository: repo, Notifier: newMemoryNotifier(), IDs: sequenceIDs{}, Clock: newTestClock()}
 	_, err := coord.Wait(context.Background(), "run-1", time.Millisecond)
 	if !IsCode(err, ErrorWaitTimeout) {
 		t.Fatalf("Wait error = %v, want typed timeout", err)
@@ -166,12 +165,12 @@ func TestWaitTimeoutIsTyped(t *testing.T) {
 }
 
 func TestProviderPolicyDoesNotLeakIntoLifecyclePackage(t *testing.T) {
-	_, thisFile, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("resolve test source")
+	workingDir, err := os.Getwd()
+	if err != nil {
+		t.Fatalf("resolve package working directory: %v", err)
 	}
 	for _, name := range []string{"types.go", "lifecycle.go"} {
-		data, err := os.ReadFile(filepath.Join(filepath.Dir(thisFile), name))
+		data, err := os.ReadFile(filepath.Join(workingDir, name))
 		if err != nil {
 			t.Fatalf("read %s: %v", name, err)
 		}
@@ -183,19 +182,16 @@ func TestProviderPolicyDoesNotLeakIntoLifecyclePackage(t *testing.T) {
 	}
 }
 
-type fixedClock struct{}
-
-func (fixedClock) Now() time.Time                            { return time.Date(2026, 7, 15, 12, 0, 0, 0, time.UTC) }
-func (fixedClock) NewTimer(d time.Duration) schedule.Timer   { return schedule.System().NewTimer(d) }
-func (fixedClock) NewTicker(d time.Duration) schedule.Ticker { return schedule.System().NewTicker(d) }
-func (fixedClock) Sleep(time.Duration)                       {}
+func newTestClock() *scheduletest.FakeClock {
+	return scheduletest.New(time.Date(2026, 7, 15, 12, 0, 0, 0, time.UTC))
+}
 
 type sequenceIDs struct{}
 
 func (sequenceIDs) NewID() string { return "run-" + time.Now().UTC().Format("150405.000000000") }
 
 func testRun(state State) Run {
-	return Run{ID: "run-1", Target: Target{Scenario: "demo"}, IdempotencyKey: "key", State: state, CreatedAt: fixedClock{}.Now(), Version: 1}
+	return Run{ID: "run-1", Target: Target{Scenario: "demo"}, IdempotencyKey: "key", State: state, CreatedAt: newTestClock().Now(), Version: 1}
 }
 
 type memoryRepository struct {

@@ -1,9 +1,9 @@
 # Local experience telemetry
 
-Local-only interaction telemetry for scenario UIs: what the operator actually
-did, where time went, and where the interface got in the way. It exists to feed
-experience audits with observed behavior instead of guesses, and to diff
-observed flows against the declared journeys in `experience/`.
+Local-only interaction telemetry for scenario UIs: which browser interactions
+were recorded, where time went, and which routes or controls merit review. It
+feeds experience audits with observations and helps compare routes with the
+declared journeys in `experience/`.
 
 It is **not** a keylogger. It records semantic actions and timing, never input
 values, printable keystrokes, clipboard contents, IP addresses, or user agents.
@@ -26,9 +26,13 @@ That makes serve-time injection the only version-proof lever:
   consumers automatically at the next setup. No `ui/package.json` edits and no
   source changes in any scenario.
 
-Coverage today is every UI served by `startScenarioServer` /
-`createScenarioServer` (105 of 120 `ui/server.js` files). Custom servers can
-mount the router themselves; see [Custom servers](#custom-servers).
+The current source inventory finds 111 of 126 `ui/server.js` files importing
+and invoking `startScenarioServer` or `createScenarioServer`. That is shared
+server-path coverage, not proof that a person has generated a session. The
+other 15 use custom or otherwise nonstandard entry paths. Some install
+telemetry through the standalone helper; the shared-server count does not
+measure those paths. Verify custom-server coverage separately. See
+[Custom servers](#custom-servers).
 
 ## Turning it on and off
 
@@ -38,7 +42,7 @@ mount the router themselves; see [Custom servers](#custom-servers).
 | `VROOLI_EXPERIENCE_TELEMETRY=0` | Off everywhere |
 | `VROOLI_EXPERIENCE_TELEMETRY=1` | On, including in tests/CI |
 | `VROOLI_EXPERIENCE_DIR=<path>` | Override the session directory |
-| `.vrooli/experience.json` | Per-scenario policy: `enabled`, `sample`, `captureLabels`, `performance`, `allowRemoteHosts`, `localHosts`, `maxAgeDays`, `maxSessions`, `capabilities` |
+| `.vrooli/experience.json` | Per-scenario policy: `enabled`, `sample`, `captureLabels`, `performance`, `allowRemoteHosts`, `localHosts`, `routeParams`, `taskOperations`, `maxAgeDays`, `maxSessions`, `capabilities` |
 | `VROOLI_EXPERIENCE_POLICY=<path>` | Explicit policy file instead of the default lookup |
 | `VROOLI_EXPERIENCE_LOCAL_HOSTS=a.com,*.b.com` | Extra hostnames treated as your own local surface (for a local tunnel) |
 | `experienceTelemetry: false` in `createScenarioServer` | Off for that server |
@@ -82,14 +86,14 @@ startup.
 | Event | Fields | Why |
 | --- | --- | --- |
 | `session_start` | route, viewport, DPR, reduced motion, theme, automation flag | Baseline for the tab |
-| `route` | route, previous route, `push`/`replace`/`pop`/`load`, scroll depth | SPA-aware dwell and navigation |
+| `route` | path, previous path, approved query-state values, `push`/`replace`/`pop`/`load`, scroll depth | SPA-aware time and navigation |
 | `action` | `click` / `keyboard` / `submit` / `change`, element ref, cursor, hover time, pointer travel/reversals | The semantic action stream |
 | `key` | `Tab`, `Enter`, `Escape`, arrows, `Shift+Tab`, `Mod+Z`, ... | Navigation and recovery, never characters |
 | `field` | focus/blur, field type, safe label, duration, edited flag | Typing effort and abandonment, never values |
 | `friction` | dead click, rage click, repeated action, pointer agitation, leave/return, error frustration, undo, dismiss, backtrack, truncation | Cheap, high-signal problems |
 | `select` | character count, alert context, element | A highlight is a recovery attempt; the text itself is never stored |
 | `alert` | shown/hidden, text length, visible time, element | Ties frustration to an error state without storing its text |
-| `error` | message, source, line | Error paths dominate interaction tuning |
+| `error` | allowlisted error class, sanitized source path, line | Error paths dominate interaction tuning without exporting exception text |
 | `performance` | TTFB, DCL, load, LCP, CLS, long tasks | Whether a stall is layout or latency |
 | `visibility` | visible/hidden | Active-time accounting, and leave/return cycles |
 | `scroll` | container ref, scrollTop/scrollHeight/clientHeight, ratio | Nested lists and panes, so a reset can be tied to navigation |
@@ -109,6 +113,18 @@ distance, direction reversals, and speed. Raw trails are not stored.
 Sensitive fields (`password`, `email`, `tel`, payment/OTP/SSN hints, and
 `autocomplete` payment/password tokens) report `name: "[redacted]"`; their
 values are never read.
+
+Query strings and fragments are omitted unless a scenario explicitly declares
+an exact allowlist in `.vrooli/experience.json`:
+
+```json
+{ "routeParams": { "primary": ["changes", "diff", "commit", "history", "review"] } }
+```
+
+The agent records only those exact key/value pairs. Search text, file paths,
+proposal identifiers, unknown parameters, and fragments are dropped. The report
+applies the same policy when reading older sessions, so historical route labels
+are sanitized too. Keep this allowlist to short, finite UI states.
 
 Highlighted text is never stored. A selection records its length, the enclosing
 element, and whether it was inside an alert region. Alert and live-region text
@@ -130,24 +146,41 @@ than 32px short of a target above 80px. That finding is how a group-drill back
 or a mobile file return becomes visible instead of looking like ordinary
 scrolling.
 
+Scenario UIs can also report task lifecycle markers using finite operation
+names declared in `.vrooli/experience.json` and an opaque task ID. Git Control Tower's staged-message composer records
+submit and terminal-result observations and links the completed span to its
+durable job ID. The report aggregates these into task counts and median UI wall
+time, and compares that with the backend job's own created/updated timestamps.
+It does not include task or job IDs in the generated report. UI wall time
+includes request admission and the time until the UI observes completion; it is
+not a measure of continuous attention. Compare it with the report's estimated
+active time and the backend duration. The difference is only an estimate of
+client/server overhead and observation delay.
+An emitted terminal status is app-reported operational evidence, not an
+independently scored task outcome. `non-automated` means the telemetry did not
+detect browser automation; it does not prove that a person was using the UI.
+
+Task markers accept only safe scalar metadata. Scenario code must never pass
+draft text, file paths, branch names, repository IDs, or error bodies to them.
+
 ## Attribution
 
-Every session carries an attribution when it can be derived. Two signals are
-used: `navigator.webdriver` from the page, and a server-side hint when the
-request's client hints identify a headless browser. A session is `automation`
-when either says so, `human` when the page explicitly reports otherwise, and
-`unknown` for older sessions recorded before the field existed.
+Every session carries a browser-automation signal when available. A session is
+`automation` when `navigator.webdriver` or an explicit server hint identifies
+automation. It is `non-automated` when those signals do not detect automation,
+and `unknown` when the signal is absent. `non-automated` does not prove that a
+person was present. Older reports may use `human` for this weaker
+automation-negative result; treat that historical label as unverified.
 
-The report **excludes automation sessions from the metrics by default**. Browser
-automation (BAS workflow executions, agentic browser use, and periodic UI health
-probes) has different intent and timing from a person, and mixing them teaches
-the wrong lesson. The Sessions table still lists them with their attribution, and
-`--include-automation` analyses them deliberately.
+The report **excludes detected automation sessions from metrics by default**.
+Sessions with `unknown` attribution are excluded too. `--include-automation`
+includes sessions explicitly tagged as automation. Non-automated sessions are
+eligible for default metrics, but they are not verified human use. These reports
+are advisory observations, not participant-study results.
 
-This is the honest limit: attribution is only as good as the signal. A driver
-that hides `webdriver` *and* presents a normal user agent, a desktop shell, or a
-browser controlled through an extension is not distinguishable from a person.
-CLI and HTTP use of a scenario is never captured — this measures the UI only.
+Attribution is only as good as its signal. A driver that hides `webdriver`, a
+desktop shell, or a browser controlled through an extension may not be
+distinguishable from a person. CLI and HTTP use of a scenario is never captured.
 `prune --automation` and `prune --empty` remove the sessions that still slip
 through.
 
@@ -165,7 +198,9 @@ the server-owned scenario name, the receive time, the served build identity
 (`VROOLI_BUILD_IDENTITY`, falling back to the server version), and the hash of
 the capture agent that produced it. The agent hash matters because element
 attribution improves: evidence recorded by an older resolver must not be read as
-a statement about the current UI.
+a statement about the current UI. Session storage is scoped to that agent hash,
+so a reload after an agent upgrade begins a new session instead of mixing old
+and new capture semantics.
 
 Nothing is written into the repository. Derived reports go to
 `~/.vrooli/experience/reports/<scenario>/` unless `--out` says otherwise.
@@ -178,6 +213,10 @@ node packages/api-base/dist/experience/cli.js report \
   --scenario git-control-tower \
   --spec scenarios/git-control-tower/experience \
   --out /tmp/git-tower-report
+
+# Focus on current usage while preserving older session history
+node packages/api-base/dist/experience/cli.js report \
+  --scenario git-control-tower --window-days 7
 
 # Or through pnpm after a build
 pnpm --filter @vrooli/api-base experience:report -- --scenario web-console
@@ -193,6 +232,9 @@ vrooli-experience prune --scenario web-console --automation --empty
 vrooli-experience path --scenario web-console
 vrooli-experience doctor --scenario web-console
 ```
+
+The report estimates time from visible interaction intervals and caps gaps at
+five minutes. A tab left open overnight cannot become overnight work time.
 
 Outputs:
 
@@ -220,7 +262,8 @@ identity as `not-evaluated`; aggregate `builds` alone cannot establish which
 session ran which build.
 
 The report ranks by total time cost (frequency × median duration), not by
-statistical significance. With one operator that is the only useful ordering.
+statistical significance. With one non-automated session, this is a review
+ordering, not a population estimate.
 
 JSON Schema for the batch and every artifact lives in
 `packages/api-base/schemas/` and is exported under
@@ -238,16 +281,16 @@ That diff is usually the most actionable part:
 | Pattern | Likely meaning |
 | --- | --- |
 | Frequent undeclared flow | Missing affordance or wrong information architecture |
-| Declared journey never observed | Undiscoverable first step, or dead weight |
+| Declared journey never observed | Check task eligibility, alternate routes, and discoverability |
 | Declared journey observed with high friction | Right destination, bad route |
-| Heavy command/keyboard use | UI discoverability failure |
+| Heavy command/keyboard use | An alternate path worth checking against the task |
 
 ## Leaving and returning
 
 `visibility` events are not only used for active-time accounting. The report
 counts every hidden → visible cycle and attributes the time away to whichever
-route was current, so a dialog or job that makes the operator leave the page is
-visible as a route metric:
+route was current. This locates a visibility change alongside a route; it does
+not establish that a dialog or job caused it:
 
 ```text
 | Route    | Returns | Median away | Total away |
@@ -271,7 +314,7 @@ not.
 
 An error is not only a runtime exception. The report also watches alerts and
 live regions that appear after load, and records how long each stayed visible.
-Frustration recorded while one was on screen becomes a compound
+Frustration signals recorded while one was on screen become a compound
 `error_frustration` signal:
 
 ```text
@@ -279,10 +322,12 @@ Frustration recorded while one was on screen becomes a compound
 | /     | 1      | 42s            | 2               | 1                 |
 ```
 
-The corresponding recommendation is deliberately concrete: *the operator
-fought an error state*. It cites the visible duration, the rage clicks, the
-highlighted alert text and the pointer agitation together, because each alone
-is weak and the combination is not.
+The corresponding recommendation says that frustration signals overlapped an
+alert. This locates a review area; it does not prove that the alert caused the
+behavior or identify the recovery defect. Inspect the captured attempt and task
+outcome when available, or reproduce the operation, before assigning a cause
+or prescribing a redesign. Co-occurring signals strengthen the observation,
+not the causal claim.
 
 Two related signals are captured directly:
 
@@ -291,22 +336,20 @@ Two related signals are captured directly:
   screen is transit, not agitation, and the element under the pointer at the end
   is not treated as its cause. It is a heuristic, reported at most once every
   5 s.
-- **Text selection** — highlighting text is a recovery attempt when it happens
-  inside an alert. The report recommends a copyable message and a stable error
-  id rather than requiring manual retyping.
+- **Text selection** — selection inside an alert may be a recovery signal. The
+  report locates the alert but cannot establish why the text was selected.
 
-Neither claims a cause. They locate the moment the operator stopped trusting the
-screen.
+These heuristics locate activity for review; they do not establish intent,
+confidence, or trust.
 
-### Operator flags on messages
+### Activity signals overlapping messages
 
-The operator annotates a bad warning or error in two ways: repeating clicks on
-it, or highlighting its text. Both are deliberate reports about the message, so
-they produce `message_flag` instead of a generic rage/repeated click. The
-element is the message surface (`role="alert"`, `role="status"`, `aria-live`,
+Repeated clicks or text selection overlapping a warning/error message produce
+`message_flag` instead of a generic rage/repeated-click signal. This is a
+heuristic correlation, not a direct user report. The element is the message
+surface (`role="alert"`, `role="status"`, `aria-live`,
 `data-experience-alert`, `data-experience-message`), never the text. The report
-raises **"The operator flagged <message>"** at high severity and says to fix the
-message or the state it describes, not to make the message clickable.
+raises a review lead and does not infer that the message caused the activity.
 
 A control inside a message (for example a Retry button) is still a control
 action, not a flag. Only the message's identity and text length are stored; the
@@ -366,9 +409,9 @@ name and reports `exercised`, `unobserved`, or `insufficient-evidence`:
 
 `insufficient-evidence` is deliberate: below 10 observed actions a report never
 claims a capability is unused. An `unobserved` result becomes a medium advisory
-recommendation about discovery — whether the path is offered at the moment it
-would help, whether its label says what it does, and whether using it costs the
-operator anything. It is not proof the capability is wrong.
+recommendation about discovery — whether the path is offered when useful,
+whether its label says what it does, and whether it adds effort or risk. It is
+not proof the capability is wrong.
 
 ## From report to redesign
 
@@ -414,7 +457,7 @@ vrooli-experience doctor --scenario git-control-tower
 
 `doctor` compares the agent file the UI has installed with the one you just
 built, and reports whether the server is instrumented, which policy applied, and
-how sessions split across `human` / `automation` / `unknown` / fragments. In a
+how sessions split across `non-automated` / `automation` / `unknown` / fragments. In a
 scenario the UI keeps an installed copy of `api-base`; a restart does not refresh
 that copy, so a hash mismatch is the expected warning after changing this
 package. Refresh with `pnpm install --ignore-workspace --force` in the UI
@@ -539,7 +582,7 @@ research-side wiring:
 | --- | --- |
 | No session file | `Host` must be loopback; `VROOLI_EXPERIENCE_TELEMETRY` must not be `0`; `NODE_ENV`/`CI` must not force it off |
 | Sessions exist but every one has 0 actions | The document you used was not the instrumented one: a tab loaded before the server started, a non-loopback URL, a Vite/dev server, or `localStorage['vrooli.experience.disabled'] = '1'`. Reload the UI and confirm the next session has actions. |
-| Sessions every ~2 h with 0 actions | An automated health probe, not the operator. Have the probe send `x-vrooli-experience: off` so it does not enter the corpus. Newer probes are also excluded from metrics by their `automation` attribution, and `prune --empty` removes them. |
+| Sessions every ~2 h with 0 actions | Could be a health probe or an idle tab; timing alone does not identify the source. Have known probes send `x-vrooli-experience: off`, and check run identity before attributing the sessions. |
 | Domain-based UI records nothing | The Host header is the public domain, not loopback. Add the domain to `localHosts` in `~/.vrooli/experience.json`; the peer must still be the local tunnel. |
 | Agent 404 | Run `pnpm --filter @vrooli/api-base build`; the asset is served from `dist/experience/agent.js` |
 | No page in the report | Interaction happened in a different browser tab or a different scenario directory |

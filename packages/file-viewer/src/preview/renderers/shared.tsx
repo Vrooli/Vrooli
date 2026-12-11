@@ -1,62 +1,45 @@
-import { useState } from "react";
-import { AlertTriangle, Check, Copy, Download, ExternalLink } from "lucide-react";
+import { AlertTriangle, Download, ExternalLink } from "lucide-react";
 import { useFileViewerText } from "../../i18n/context.js";
 
 import { strings } from "../../i18n/strings.js";
 import { cn } from "../../lib/classnames.js";
-import { writeText } from "../../lib/clipboard.js";
+import { Link } from "@vrooli/react-component-library/Link";
 import { formatBytes } from "../format.js";
+import type { PreviewTextContent } from "../../source/types.js";
 import type { PreviewModel } from "../types.js";
+import { ViewerCopyButton } from "./ViewerControls.js";
 import { previewTextButtonClass } from "./ArtifactChrome.js";
 
-// PreviewActions renders the shared toolbar affordances (download, open in new
-// tab, copy path) every renderer can offer. Download/open only show when the
-// model exposes a blob href.
-export function PreviewActions({ model, className }: { model: PreviewModel; className?: string }) {
+export function PreviewActions({ model, text, className, copyPath = true, menu = false }: { model: PreviewModel; text?: PreviewTextContent | null; className?: string; copyPath?: boolean; menu?: boolean }) {
   const { t } = useFileViewerText();
-  const [copied, setCopied] = useState(false);
-
-  const copyPath = () => {
-    if (!model.resolvedPath) return;
-    void writeText(model.resolvedPath);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
+  const linkClass = menu ? "fv-menu-link" : previewTextButtonClass;
   return (
-    <div className={cn("flex flex-wrap items-center gap-2", className)}>
+    <div className={cn(menu ? "grid gap-0.5" : "flex flex-wrap items-center gap-2", className)}>
       {model.blobHref && model.canDownload && (
-        <a
+        <Link
           href={model.blobHref}
           download={model.basename}
           data-testid="file-preview-download"
-          className={previewTextButtonClass}
+          className={linkClass}
         >
           <Download className="h-3.5 w-3.5" />
           {t(strings.viewer.download)}
-        </a>
+        </Link>
       )}
       {model.blobHref && (
-        <a
+        <Link
           href={model.blobHref}
           target="_blank"
           rel="noreferrer"
           data-testid="file-preview-open-new-tab"
-          className={previewTextButtonClass}
+          className={linkClass}
         >
           <ExternalLink className="h-3.5 w-3.5" />
           {t(strings.viewer.openInNewTab)}
-        </a>
+        </Link>
       )}
-      <button
-        type="button"
-        onClick={copyPath}
-        data-testid="file-preview-copy-path"
-        className={previewTextButtonClass}
-      >
-        {copied ? <Check className="h-3.5 w-3.5 text-green-400" /> : <Copy className="h-3.5 w-3.5" />}
-        {copied ? t(strings.viewer.copied) : t(strings.viewer.copyPath)}
-      </button>
+      {copyPath && <ViewerCopyButton label={t(strings.viewer.copyPath)} value={model.resolvedPath} data-testid="file-preview-copy-path" row={menu} />}
+      {text && !text.truncated && <ViewerCopyButton label={t(strings.inspectionPreview.copySource)} value={text.content} data-testid="file-preview-copy-source" row={menu} />}
     </div>
   );
 }

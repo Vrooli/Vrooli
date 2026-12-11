@@ -9,10 +9,12 @@ import (
 
 func TestWriteJSONResponseWritesStatusHeadersAndEnvelope(t *testing.T) {
 	response := httptest.NewRecorder()
-	WriteJSONResponse(response, http.StatusUnauthorized, map[string]any{
+	if err := WriteJSONResponse(response, http.StatusUnauthorized, map[string]any{
 		"success": false,
 		"error":   "unauthorized",
-	})
+	}); err != nil {
+		t.Fatalf("write JSON response: %v", err)
+	}
 
 	if response.Code != http.StatusUnauthorized {
 		t.Fatalf("status = %d, want %d", response.Code, http.StatusUnauthorized)

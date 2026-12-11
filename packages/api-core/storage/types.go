@@ -9,6 +9,10 @@ const (
 	ClassConfig Class = "config"
 	// ClassData stores primary mutable application data.
 	ClassData Class = "data"
+	// ClassCredential stores owner-scoped private credential material outside
+	// ordinary application data. It does not replace the native credential
+	// authority for application credentials declared in a manifest.
+	ClassCredential Class = "credential"
 	// ClassCache stores rebuildable cache artifacts.
 	ClassCache Class = "cache"
 	// ClassLogs stores operational logs and diagnostics.
@@ -39,6 +43,8 @@ type Paths struct {
 	ConfigDir string
 	// DataDir is the absolute primary data directory.
 	DataDir string
+	// CredentialDir is the absolute private credential-artifact directory.
+	CredentialDir string
 	// CacheDir is the absolute cache directory.
 	CacheDir string
 	// LogsDir is the absolute logs directory.
@@ -56,6 +62,8 @@ func (p Paths) ForClass(class Class) (string, error) {
 		return p.ConfigDir, nil
 	case ClassData:
 		return p.DataDir, nil
+	case ClassCredential:
+		return p.CredentialDir, nil
 	case ClassCache:
 		return p.CacheDir, nil
 	case ClassLogs:

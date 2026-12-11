@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/vrooli/cli-core/cliutil"
+	"github.com/vrooli/vrooli/packages/capacity/companion/companiontest"
 )
 
 func TestWhisperFenceDiscardsBufferedOldWorkerBodyAndReplacesPool(t *testing.T) {
@@ -81,7 +82,7 @@ func TestWhisperFenceDiscardsBufferedOldWorkerBodyAndReplacesPool(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.Exec = func(context.Context, string, ...string) ([]byte, error) { return []byte("{}"), nil }
+	h.Ledger = companiontest.NewHost(t).Ledger
 	h.GetEnv = func(key string) string {
 		if key == WhisperInferenceOwnerEnv {
 			return ownerPath

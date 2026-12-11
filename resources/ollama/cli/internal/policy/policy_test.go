@@ -38,8 +38,8 @@ func TestAllOllamaModelsHaveExplicitRightsDisposition(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(p.Models) != 18 {
-		t.Fatalf("model census=%d, want 18", len(p.Models))
+	if len(p.Models) != 19 {
+		t.Fatalf("model census=%d, want 19", len(p.Models))
 	}
 	ctx := sharedpolicy.RightsContext{ID: "operator-stated-business-context", Version: "2026-11-14", EntityScope: "operator-group", RevenueStatus: "pre_revenue", AsOf: "2026-11-10", Source: "operator_statement"}
 	now := time.Date(2026, 11, 14, 17, 0, 0, 0, time.UTC)

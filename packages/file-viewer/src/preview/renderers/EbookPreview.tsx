@@ -1,17 +1,16 @@
+import { ViewerCopyButton } from "./ViewerControls.js";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type MouseEvent } from "react";
-import { BookOpen, ChevronLeft, ChevronRight, Copy, Download, List, Search, X } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, Download, List, Search, X } from "lucide-react";
 import { useResizeObserver } from "@vrooli/react-component-library/useResizeObserver";
 import { useFileViewerText } from "../../i18n/context.js";
 import { useEbook } from "../useEbook.js";
 import { renderEbookChapter, type EbookData } from "../epubData.js";
 import { useMarkdownReader } from "../useMarkdownReader.js";
-import { usePreviewClipboard } from "../usePreviewClipboard.js";
 import { selectors } from "../../selectors.js";
 import { strings } from "../../i18n/strings.js";
 import type { PreviewModel, PreviewRendererProps } from "../types.js";
-import { ArtifactFooter, ArtifactFrame, InspectionChoices, InspectionHeader, InspectionOptions, InspectionSetting, PreviewButton, PreviewLoading, previewTextButtonClass } from "./ArtifactChrome.js";
+import { ArtifactFooter, ArtifactFrame, ReaderSearch, InspectionChoices, InspectionHeader, InspectionOptions, InspectionSetting, PreviewButton, PreviewLoading, previewTextButtonClass } from "./ArtifactChrome.js";
 import { PreviewNotice } from "./shared.js";
-import { viewerFieldClass } from "./ViewerControls.js";
 
 export function EbookPreview(props: PreviewRendererProps) { return <EbookReader key={props.model.previewId} {...props} />; }
 function EbookReader({ model, onReopen }: PreviewRendererProps) {
@@ -28,7 +27,7 @@ function EbookContent({ book, model }: { book: EbookData; model: PreviewModel })
   const [chapter, setChapter] = useState(0), [contents, setContents] = useState(false), [search, setSearch] = useState(false), [query, setQuery] = useState(""), [font, setFont] = useState(18), [measure, setMeasure] = useState("comfortable"), [progress, setProgress] = useState(0);
   const [rendered, setRendered] = useState<{ html: string; omitted: boolean; error?: "invalid" | "limit" }>({ html: "", omitted: false });
   const { ref, rect } = useResizeObserver<HTMLDivElement>(), wide = (rect?.width ?? 0) >= 760;
-  const reader = useMarkdownReader(rendered.html, query, false, true), clipboard = usePreviewClipboard(), prefix = `epub-${useId().replace(/[^a-z0-9]/gi, "")}-${String(chapter)}-`;
+  const reader = useMarkdownReader(rendered.html, query, false, true), prefix = `epub-${useId().replace(/[^a-z0-9]/gi, "")}-${String(chapter)}-`;
   const pane = useRef<HTMLDivElement>(null), input = useRef<HTMLInputElement>(null), contentsButton = useRef<HTMLDivElement>(null), searchButton = useRef<HTMLDivElement>(null), fragment = useRef<string | null>(null), pendingFocus = useRef(false);
   useEffect(() => {
     try {
@@ -80,16 +79,16 @@ function EbookContent({ book, model }: { book: EbookData; model: PreviewModel })
         <InspectionSetting label={t(c.textSize)}><InspectionChoices label={t(c.textSize)} value={String(font)} options={[16, 18, 20, 22].map(value => ({ value: String(value), label: `${String(value)} px` }))} onChange={value => { setFont(Number(value)); }} /></InspectionSetting>
         <InspectionSetting label={t(c.width)}><InspectionChoices label={t(c.width)} value={measure} options={[{ value: "comfortable", label: t(c.comfortable) }, { value: "wide", label: t(c.wide) }]} onChange={setMeasure} /></InspectionSetting>
         <p className="text-xs leading-relaxed text-fv-text-muted">{t(c.fidelity)}</p>
-        <button type="button" className={previewTextButtonClass} onClick={() => { void clipboard.copy(reader.articleRef.current?.innerText ?? reader.articleRef.current?.textContent ?? ""); }}><Copy aria-hidden="true" className="h-4 w-4" />{t(c.copy)}</button>
+        <ViewerCopyButton label={t(c.copy)} value={() => reader.articleRef.current?.innerText ?? reader.articleRef.current?.textContent ?? ""} row />
         {model.canDownload && <a href={model.blobHref} download={model.basename} className={previewTextButtonClass}><Download aria-hidden="true" className="h-4 w-4" />{t(strings.viewer.download)}</a>}
-        <p role="status" className="text-xs text-fv-text-muted">{clipboard.status ? t(clipboard.status === "copied" ? strings.viewer.copied : strings.artifactPreview.copyFailed) : ""}</p>
       </>}</InspectionOptions>
     </InspectionHeader>
     <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
     {book.fixed && <PreviewNotice message={t(c.fixed)} tone="info" />}
     {rendered.omitted && <PreviewNotice message={t(c.omittedImages)} tone="info" />}
-    {search && <div role="search" aria-label={t(c.find)} className="absolute inset-x-2 top-2 z-20 rounded-lg border border-fv-default bg-fv-surface-raised px-2 py-1.5 shadow-lg"><div className="flex items-center gap-1"><input ref={input} type="search" aria-label={t(c.find)} placeholder={t(c.find)} value={query} onChange={event => { setQuery(event.target.value); }} onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); closeSearch(); } else if (event.key === "Enter") { event.preventDefault(); reader.next(event.shiftKey ? -1 : 1); } }} className={`${viewerFieldClass} w-full`} />
-      <PreviewButton label={t(strings.artifactPreview.previousMatch)} disabled={!reader.matches} onClick={() => { reader.next(-1); }}><ChevronLeft /></PreviewButton><PreviewButton label={t(strings.artifactPreview.nextMatch)} disabled={!reader.matches} onClick={() => { reader.next(1); }}><ChevronRight /></PreviewButton><PreviewButton label={t(strings.artifactPreview.closeSearch)} onClick={closeSearch}><X /></PreviewButton></div><p role="status" className="pb-1 text-xs text-fv-text-muted">{query ? t(strings.readerPreview.searchCount, { current: reader.matches ? reader.selected + 1 : 0, total: reader.matches, cap: reader.matches === 500 ? "+" : "" }) : t(strings.artifactPreview.searchHint)}</p></div>}
+    {search && <ReaderSearch inputRef={input} label={t(c.find)} query={query} onQuery={setQuery}
+        onNavigate={reader.next} onClose={closeSearch} hasMatches={reader.matches > 0}
+        status={query ? t(strings.readerPreview.searchCount, { current: reader.matches ? reader.selected + 1 : 0, total: reader.matches, cap: reader.matches === 500 ? "+" : "" }) : t(strings.artifactPreview.searchHint)} />}
     <div className="flex min-h-0 min-w-0 flex-1">
       {contents && <aside data-testid={selectors.ebookPreview.contents} className={wide ? "flex w-60 shrink-0 flex-col border-e border-fv-default" : "flex min-w-0 flex-1 flex-col"}><div className="flex items-center justify-between px-4 py-1"><p className="text-xs font-semibold text-fv-text-muted">{t(c.contents)}</p><PreviewButton label={t(strings.inspectionPreview.closeOptions)} onClick={closeContents}><X /></PreviewButton></div>
         <nav className="min-h-0 overflow-auto px-3 pb-4" aria-label={t(c.contents)} onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); closeContents(); } }}>{book.contents.map((item, i) => <button type="button" key={i} aria-current={chapter === item.chapter ? "location" : undefined} onClick={() => { navigate(item.chapter, item.fragment); }} style={{ paddingInlineStart: 12 + item.depth * 12 }} className={`block min-h-11 w-full break-words rounded-lg py-2 pe-3 text-start text-sm outline-none hover:bg-fv-surface-input focus-visible:ring-2 focus-visible:ring-fv-accent ${chapter === item.chapter ? "bg-fv-accent/10 text-fv-accent" : "text-fv-text-secondary"}`}>{item.title}</button>)}</nav>

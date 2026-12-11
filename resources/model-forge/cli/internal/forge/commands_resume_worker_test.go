@@ -11,9 +11,21 @@ import (
 
 	"github.com/vrooli/vrooli/packages/modelvariant"
 	"github.com/vrooli/vrooli/packages/modelvariant/worker"
+	"github.com/vrooli/vrooli/resources/model-forge/cli/internal/admission/admissiontest"
 )
 
 func TestJobsRunResumesInterruptedCheckpoint(t *testing.T) {
+	resumeInterruptedCheckpoint(t, "--resume")
+}
+
+// The host queue's command passes --deferred, never --resume; an interrupted
+// job must still continue from its checkpoint.
+func TestJobsRunDeferredResumesInterruptedJobWithoutResumeFlag(t *testing.T) {
+	resumeInterruptedCheckpoint(t, "--deferred")
+}
+
+func resumeInterruptedCheckpoint(t *testing.T, modeFlag string) {
+	t.Helper()
 	dir := t.TempDir()
 	root := filepath.Join(dir, "data")
 	inputPath := filepath.Join(dir, "plan-input.json")
@@ -53,7 +65,8 @@ printf '%s' "$resume" > "$out/resume-used.txt"
 		return ""
 	}, &out, &errOut)
 	deps.Now = func() time.Time { return time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC) }
-	deps.Admission = forgeCapacityRunner{}
+	host := admissiontest.NewHost(t, 0)
+	deps.Admission = host.Broker
 	if err := runPlansCreate(deps, []string{"--input", inputPath, "--out", planPath}); err != nil {
 		t.Fatalf("plans create: %v\n%s", err, errOut.String())
 	}
@@ -70,8 +83,8 @@ printf '%s' "$resume" > "$out/resume-used.txt"
 		t.Fatal(err)
 	}
 	out.Reset()
-	if err := runJobsRun(deps, []string{"--id", testPlanJobID, "--resume", "--admit", "--json"}); err != nil {
-		t.Fatalf("jobs run --resume: %v\nstderr: %s", err, errOut.String())
+	if err := runJobsRun(deps, []string{"--id", testPlanJobID, modeFlag, "--admit", "--json"}); err != nil {
+		t.Fatalf("jobs run "+modeFlag+": %v\nstderr: %s", err, errOut.String())
 	}
 	store, err := openStore(deps, root)
 	if err != nil {
@@ -83,6 +96,9 @@ printf '%s' "$resume" > "$out/resume-used.txt"
 	}
 	if record.State != modelvariant.StateExported || record.Attempt != 2 {
 		t.Fatalf("record state=%s attempt=%d", record.State, record.Attempt)
+	}
+	if live := host.Live("model-forge:" + testPlanJobID); len(live) != 0 {
+		t.Fatalf("claims still held after the run settled: %+v", live)
 	}
 	receiptPath := filepath.Join(root, "artifacts", testPlanJobID, "run-receipt.json")
 	body, err := os.ReadFile(receiptPath)

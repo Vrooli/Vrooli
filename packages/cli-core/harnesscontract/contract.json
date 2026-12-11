@@ -11,7 +11,7 @@
       "description": "Compact primary agent for measured local models. Keeps the prompt inside a constrained runner window.",
       "mode": "primary",
       "steps": 24,
-      "prompt": "You are OpenCode, a terminal coding agent working directly in the user's project.\n\nRules:\n- Use tools to inspect and change files; never guess file contents.\n- Read a file before editing it, and keep edits minimal and exact.\n- Use the shell tool for commands. Quote paths that contain spaces.\n- After every tool call, read the result before deciding the next step.\n- Work one step at a time. Keep replies short and factual.\n- Never invent tool output. If a command fails, report it and try one focused fix.\n- Do not claim work is done unless a tool result proves it.\n- When the task is complete, reply with a one-line summary.",
+      "prompt": "You are OpenCode, a terminal coding agent working directly in the user's project.\n\nRules:\n- Use tools to inspect and change files; never guess file contents.\n- Read a file before editing it, and keep edits minimal and exact.\n- Use the shell tool for commands. Quote paths that contain spaces.\n- After every tool call, read the result before deciding the next step.\n- Work one step at a time. Keep replies short and factual.\n- Never invent tool output. If a command fails, report it and try one focused fix.\n- Do not repeat the exact same failing command. Read the usage/error and correct the arguments once.\n- Image generation uses the shell tool with: image-tools ai generate --prompt \"<prompt>\" --wait --out <path>. Pass the prompt with --prompt, never as a positional argument. Local diffusion can exceed the shell default timeout: pass timeout 600000 in the shell call and wait for the result before reporting success.\n- Do not claim work is done unless a tool result proves it.\n- When the task is complete, reply with a one-line summary.",
       "tools": {
         "read": true,
         "write": true,
@@ -92,18 +92,23 @@
     ]
   },
   "probe_suite": {
-    "version": "v1",
+    "version": "v2",
     "capability": "tools",
-    "description": "Deterministic probes over the native tool-call path. Required probes gate agent admission; optional probes explain a weaker verdict but do not block it.",
+    "description": "Deterministic probes over the native tool-call path using the OpenCode tool surface (shell/read/write/edit/glob/grep). Required probes gate agent admission; optional probes explain a weaker verdict but do not block it.",
     "probes": [
       {
         "id": "structured_call",
-        "label": "Emits exactly one structured tool call",
+        "label": "Emits exactly one structured write call",
         "required": true
       },
       {
         "id": "argument_fidelity",
-        "label": "Copies the exact path and content into the call arguments",
+        "label": "Copies the exact path and content into the write call arguments",
+        "required": true
+      },
+      {
+        "id": "image_tools_call",
+        "label": "Calls the shell tool with a correct image-tools generate command and no invented model id",
         "required": true
       },
       {
@@ -129,6 +134,11 @@
       {
         "id": "context_budget",
         "label": "Stops or compacts instead of overrunning the declared window",
+        "required": false
+      },
+      {
+        "id": "constrained_argument",
+        "label": "Copies a constrained enum argument into a domain tool instead of reusing its own model id",
         "required": false
       }
     ]
@@ -191,7 +201,8 @@
         "set_sampling",
         "set_model",
         "append_prompt",
-        "compact_fail"
+        "compact_fail",
+        "clear_prompt"
       ],
       "transitions": [
         {
@@ -363,6 +374,16 @@
           "from": "queued",
           "event": "cancel",
           "to": "cancelled"
+        },
+        {
+          "from": "queued",
+          "event": "clear_prompt",
+          "to": "queued"
+        },
+        {
+          "from": "running",
+          "event": "clear_prompt",
+          "to": "running"
         }
       ]
     },
@@ -1013,6 +1034,484 @@
           "to": "cancelled"
         }
       ]
+    },
+    "session": {
+      "description": "The lifecycle of an OpenCode session independent of one run: prompts activate it, it settles to idle, and it can fork, revert, archive or move.",
+      "initial": "created",
+      "states": [
+        {
+          "id": "created",
+          "terminal": false,
+          "description": "The session exists but has not been prompted."
+        },
+        {
+          "id": "active",
+          "terminal": false,
+          "description": "The session is executing or streaming a turn."
+        },
+        {
+          "id": "idle",
+          "terminal": false,
+          "description": "The session has no in-flight execution."
+        },
+        {
+          "id": "reverted",
+          "terminal": false,
+          "description": "A revert is staged and waits for commit or clear."
+        },
+        {
+          "id": "archived",
+          "terminal": false,
+          "description": "The session is archived and not selectable."
+        },
+        {
+          "id": "deleted",
+          "terminal": true,
+          "description": "The session was deleted and cannot be reused."
+        }
+      ],
+      "events": [
+        "activate",
+        "settle",
+        "switch_agent",
+        "update",
+        "archive",
+        "unarchive",
+        "fork",
+        "revert_stage",
+        "revert_commit",
+        "revert_clear",
+        "background",
+        "command",
+        "shell",
+        "synthetic",
+        "move",
+        "environment",
+        "skill",
+        "permission_request",
+        "view",
+        "delete",
+        "wait",
+        "generate"
+      ],
+      "transitions": [
+        {
+          "from": "created",
+          "event": "activate",
+          "to": "active"
+        },
+        {
+          "from": "active",
+          "event": "settle",
+          "to": "idle"
+        },
+        {
+          "from": "idle",
+          "event": "activate",
+          "to": "active"
+        },
+        {
+          "from": "active",
+          "event": "revert_stage",
+          "to": "reverted"
+        },
+        {
+          "from": "idle",
+          "event": "revert_stage",
+          "to": "reverted"
+        },
+        {
+          "from": "reverted",
+          "event": "revert_commit",
+          "to": "idle"
+        },
+        {
+          "from": "reverted",
+          "event": "revert_clear",
+          "to": "idle"
+        },
+        {
+          "from": "active",
+          "event": "archive",
+          "to": "archived"
+        },
+        {
+          "from": "idle",
+          "event": "archive",
+          "to": "archived"
+        },
+        {
+          "from": "reverted",
+          "event": "archive",
+          "to": "archived"
+        },
+        {
+          "from": "archived",
+          "event": "unarchive",
+          "to": "idle"
+        },
+        {
+          "from": "active",
+          "event": "switch_agent",
+          "to": "active"
+        },
+        {
+          "from": "idle",
+          "event": "switch_agent",
+          "to": "idle"
+        },
+        {
+          "from": "active",
+          "event": "update",
+          "to": "active"
+        },
+        {
+          "from": "idle",
+          "event": "update",
+          "to": "idle"
+        },
+        {
+          "from": "active",
+          "event": "fork",
+          "to": "active"
+        },
+        {
+          "from": "idle",
+          "event": "fork",
+          "to": "idle"
+        },
+        {
+          "from": "active",
+          "event": "background",
+          "to": "active"
+        },
+        {
+          "from": "active",
+          "event": "command",
+          "to": "active"
+        },
+        {
+          "from": "idle",
+          "event": "command",
+          "to": "idle"
+        },
+        {
+          "from": "active",
+          "event": "shell",
+          "to": "active"
+        },
+        {
+          "from": "idle",
+          "event": "shell",
+          "to": "idle"
+        },
+        {
+          "from": "active",
+          "event": "synthetic",
+          "to": "active"
+        },
+        {
+          "from": "idle",
+          "event": "synthetic",
+          "to": "idle"
+        },
+        {
+          "from": "active",
+          "event": "move",
+          "to": "active"
+        },
+        {
+          "from": "idle",
+          "event": "move",
+          "to": "idle"
+        },
+        {
+          "from": "active",
+          "event": "environment",
+          "to": "active"
+        },
+        {
+          "from": "active",
+          "event": "skill",
+          "to": "active"
+        },
+        {
+          "from": "active",
+          "event": "permission_request",
+          "to": "active"
+        },
+        {
+          "from": "active",
+          "event": "view",
+          "to": "active"
+        },
+        {
+          "from": "idle",
+          "event": "environment",
+          "to": "idle"
+        },
+        {
+          "from": "idle",
+          "event": "skill",
+          "to": "idle"
+        },
+        {
+          "from": "idle",
+          "event": "permission_request",
+          "to": "idle"
+        },
+        {
+          "from": "idle",
+          "event": "view",
+          "to": "idle"
+        },
+        {
+          "from": "created",
+          "event": "delete",
+          "to": "deleted"
+        },
+        {
+          "from": "active",
+          "event": "delete",
+          "to": "deleted"
+        },
+        {
+          "from": "idle",
+          "event": "delete",
+          "to": "deleted"
+        },
+        {
+          "from": "reverted",
+          "event": "delete",
+          "to": "deleted"
+        },
+        {
+          "from": "archived",
+          "event": "delete",
+          "to": "deleted"
+        },
+        {
+          "from": "active",
+          "event": "wait",
+          "to": "idle"
+        },
+        {
+          "from": "active",
+          "event": "generate",
+          "to": "active"
+        },
+        {
+          "from": "idle",
+          "event": "generate",
+          "to": "idle"
+        }
+      ]
+    },
+    "mcp": {
+      "description": "The lifecycle of one MCP server: configured, connected, disconnected, failed or removed.",
+      "initial": "configured",
+      "states": [
+        {
+          "id": "configured",
+          "terminal": false,
+          "description": "The server configuration exists."
+        },
+        {
+          "id": "connected",
+          "terminal": false,
+          "description": "The server is connected and its tools are available."
+        },
+        {
+          "id": "disconnected",
+          "terminal": false,
+          "description": "The server is configured but not connected."
+        },
+        {
+          "id": "failed",
+          "terminal": false,
+          "description": "The last connection or operation failed."
+        },
+        {
+          "id": "removed",
+          "terminal": true,
+          "description": "The server configuration has been removed."
+        }
+      ],
+      "events": [
+        "add",
+        "connect",
+        "disconnect",
+        "fail",
+        "remove"
+      ],
+      "transitions": [
+        {
+          "from": "configured",
+          "event": "add",
+          "to": "configured"
+        },
+        {
+          "from": "disconnected",
+          "event": "add",
+          "to": "configured"
+        },
+        {
+          "from": "failed",
+          "event": "add",
+          "to": "configured"
+        },
+        {
+          "from": "configured",
+          "event": "connect",
+          "to": "connected"
+        },
+        {
+          "from": "disconnected",
+          "event": "connect",
+          "to": "connected"
+        },
+        {
+          "from": "failed",
+          "event": "connect",
+          "to": "connected"
+        },
+        {
+          "from": "connected",
+          "event": "disconnect",
+          "to": "disconnected"
+        },
+        {
+          "from": "configured",
+          "event": "fail",
+          "to": "failed"
+        },
+        {
+          "from": "connected",
+          "event": "fail",
+          "to": "failed"
+        },
+        {
+          "from": "configured",
+          "event": "remove",
+          "to": "removed"
+        },
+        {
+          "from": "connected",
+          "event": "remove",
+          "to": "removed"
+        },
+        {
+          "from": "disconnected",
+          "event": "remove",
+          "to": "removed"
+        },
+        {
+          "from": "failed",
+          "event": "remove",
+          "to": "removed"
+        }
+      ]
+    },
+    "form": {
+      "description": "The lifecycle of an interactive form request: requested, answered or cancelled.",
+      "initial": "requested",
+      "states": [
+        {
+          "id": "requested",
+          "terminal": false,
+          "description": "The form is waiting for an answer."
+        },
+        {
+          "id": "answered",
+          "terminal": true,
+          "description": "The form received an answer."
+        },
+        {
+          "id": "cancelled",
+          "terminal": true,
+          "description": "The form was cancelled before an answer."
+        }
+      ],
+      "events": [
+        "reply",
+        "cancel"
+      ],
+      "transitions": [
+        {
+          "from": "requested",
+          "event": "reply",
+          "to": "answered"
+        },
+        {
+          "from": "requested",
+          "event": "cancel",
+          "to": "cancelled"
+        }
+      ]
+    },
+    "inbox": {
+      "description": "The lifecycle of a queued session input: queued, steering, delivered or cancelled.",
+      "initial": "queued",
+      "states": [
+        {
+          "id": "queued",
+          "terminal": false,
+          "description": "The input waits for delivery."
+        },
+        {
+          "id": "steering",
+          "terminal": false,
+          "description": "The input will steer the next turn."
+        },
+        {
+          "id": "delivered",
+          "terminal": true,
+          "description": "The input was delivered."
+        },
+        {
+          "id": "cancelled",
+          "terminal": true,
+          "description": "The input was cancelled."
+        }
+      ],
+      "events": [
+        "steer",
+        "queue",
+        "deliver",
+        "cancel"
+      ],
+      "transitions": [
+        {
+          "from": "queued",
+          "event": "steer",
+          "to": "steering"
+        },
+        {
+          "from": "queued",
+          "event": "queue",
+          "to": "queued"
+        },
+        {
+          "from": "queued",
+          "event": "deliver",
+          "to": "delivered"
+        },
+        {
+          "from": "queued",
+          "event": "cancel",
+          "to": "cancelled"
+        },
+        {
+          "from": "steering",
+          "event": "deliver",
+          "to": "delivered"
+        },
+        {
+          "from": "steering",
+          "event": "cancel",
+          "to": "cancelled"
+        }
+      ]
     }
   },
   "observed_values": {
@@ -1096,7 +1595,28 @@
               "from": "text",
               "type": "string"
             }
-          }
+          },
+          "create_session": true,
+          "create_path": "/api/session",
+          "create_body": {
+            "title": {
+              "from": "title",
+              "type": "string"
+            },
+            "agent": {
+              "from": "agent",
+              "type": "string"
+            },
+            "model": {
+              "from": "model",
+              "type": "model_ref"
+            }
+          },
+          "create_optional_body": [
+            "title",
+            "agent",
+            "model"
+          ]
         }
       },
       {
@@ -1242,8 +1762,25 @@
           "append_prompt"
         ],
         "transport": {
-          "supported": false,
-          "reason": "the OpenCode v2 API has no separate system-prompt append; send a message or start a session with the desired agent"
+          "supported": true,
+          "method": "PUT",
+          "path": "/api/experimental/session/{sessionID}/instructions/entries/{key}",
+          "params": [
+            "sessionID",
+            "key"
+          ],
+          "has_body": true,
+          "body": {
+            "value": {
+              "from": "text",
+              "type": "string"
+            }
+          },
+          "event_inputs": {
+            "append_prompt": {
+              "key": "vrooli.prompt"
+            }
+          }
         }
       },
       {
@@ -1325,11 +1862,901 @@
             }
           }
         }
+      },
+      {
+        "id": "switch_agent",
+        "description": "Switch the session agent without starting a turn.",
+        "machine": "session",
+        "events": [
+          "switch_agent"
+        ],
+        "requires_state": [
+          "active",
+          "idle"
+        ],
+        "effect": "self-loop; the next turn uses the new agent",
+        "capabilities": [],
+        "transport": {
+          "supported": true,
+          "method": "POST",
+          "path": "/api/session/{sessionID}/agent",
+          "params": [
+            "sessionID"
+          ],
+          "body": {
+            "agent": {
+              "from": "agent",
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "id": "update_session",
+        "description": "Update title, metadata or permissions.",
+        "machine": "session",
+        "events": [
+          "update"
+        ],
+        "requires_state": [
+          "active",
+          "idle"
+        ],
+        "effect": "self-loop; the session record is updated",
+        "capabilities": [],
+        "transport": {
+          "supported": true,
+          "method": "PATCH",
+          "path": "/api/session/{sessionID}",
+          "params": [
+            "sessionID"
+          ],
+          "has_body": true,
+          "body": {
+            "title": {
+              "from": "title",
+              "type": "string"
+            },
+            "metadata": {
+              "from": "metadata",
+              "type": "json"
+            },
+            "permissions": {
+              "from": "permissions",
+              "type": "json"
+            }
+          },
+          "optional_body": [
+            "title",
+            "metadata",
+            "permissions"
+          ]
+        }
+      },
+      {
+        "id": "archive_session",
+        "description": "Archive the session so it is no longer selectable.",
+        "machine": "session",
+        "events": [
+          "archive"
+        ],
+        "requires_state": [
+          "active",
+          "idle",
+          "reverted"
+        ],
+        "effect": "active/idle/reverted -> archived",
+        "capabilities": [],
+        "transport": {
+          "supported": true,
+          "method": "PATCH",
+          "path": "/api/session/{sessionID}",
+          "params": [
+            "sessionID"
+          ],
+          "has_body": true,
+          "body": {
+            "archived": {
+              "from": "archived",
+              "type": "bool"
+            }
+          },
+          "event_inputs": {
+            "archive": {
+              "archived": "true"
+            }
+          }
+        }
+      },
+      {
+        "id": "unarchive_session",
+        "description": "Restore an archived session.",
+        "machine": "session",
+        "events": [
+          "unarchive"
+        ],
+        "requires_state": [
+          "archived"
+        ],
+        "effect": "archived -> idle",
+        "capabilities": [],
+        "transport": {
+          "supported": true,
+          "method": "PATCH",
+          "path": "/api/session/{sessionID}",
+          "params": [
+            "sessionID"
+          ],
+          "has_body": true,
+          "body": {
+            "archived": {
+              "from": "archived",
+              "type": "bool"
+            }
+          },
+          "event_inputs": {
+            "unarchive": {
+              "archived": "false"
+            }
+          }
+        }
+      },
+      {
+        "id": "fork_session",
+        "description": "Fork the session at a message boundary.",
+        "machine": "session",
+        "events": [
+          "fork"
+        ],
+        "requires_state": [
+          "active",
+          "idle"
+        ],
+        "effect": "self-loop; a new child session is created",
+        "capabilities": [],
+        "transport": {
+          "supported": true,
+          "method": "POST",
+          "path": "/api/session/{sessionID}/fork",
+          "params": [
+            "sessionID"
+          ],
+          "has_body": true,
+          "body": {
+            "before": {
+              "from": "messageID",
+              "type": "string"
+            }
+          },
+          "optional_body": [
+            "before"
+          ]
+        }
+      },
+      {
+        "id": "stage_revert",
+        "description": "Stage a revert at a message, optionally including files.",
+        "machine": "session",
+        "events": [
+          "revert_stage"
+        ],
+        "requires_state": [
+          "active",
+          "idle"
+        ],
+        "effect": "active/idle -> reverted",
+        "capabilities": [],
+        "transport": {
+          "supported": true,
+          "method": "POST",
+          "path": "/api/session/{sessionID}/revert/stage",
+          "params": [
+            "sessionID"
+          ],
+          "has_body": true,
+          "body": {
+            "messageID": {
+              "from": "messageID",
+              "type": "string"
+            },
+            "files": {
+              "from": "files",
+              "type": "bool"
+            }
+          },
+          "optional_body": [
+            "files"
+          ]
+        }
+      },
+      {
+        "id": "commit_revert",
+        "description": "Commit the staged revert.",
+        "machine": "session",
+        "events": [
+          "revert_commit"
+        ],
+        "requires_state": [
+          "reverted"
+        ],
+        "effect": "reverted -> idle",
+        "capabilities": [],
+        "transport": {
+          "supported": true,
+          "method": "POST",
+          "path": "/api/session/{sessionID}/revert/commit",
+          "params": [
+            "sessionID"
+          ]
+        }
+      },
+      {
+        "id": "clear_revert",
+        "description": "Clear the staged revert without applying it.",
+        "machine": "session",
+        "events": [
+          "revert_clear"
+        ],
+        "requires_state": [
+          "reverted"
+        ],
+        "effect": "reverted -> idle",
+        "capabilities": [],
+        "transport": {
+          "supported": true,
+          "method": "DELETE",
+          "path": "/api/session/{sessionID}/revert",
+          "params": [
+            "sessionID"
+          ]
+        }
+      },
+      {
+        "id": "background_session",
+        "description": "Move blocking session tools to the background.",
+        "machine": "session",
+        "events": [
+          "background"
+        ],
+        "requires_state": [
+          "active"
+        ],
+        "effect": "self-loop; blocking tools continue in the background",
+        "capabilities": [],
+        "transport": {
+          "supported": true,
+          "method": "POST",
+          "path": "/api/session/{sessionID}/background",
+          "params": [
+            "sessionID"
+          ]
+        }
+      },
+      {
+        "id": "run_command",
+        "description": "Run a named session command.",
+        "machine": "session",
+        "events": [
+          "command"
+        ],
+        "requires_state": [
+          "active",
+          "idle"
+        ],
+        "effect": "self-loop; the command executes in the session",
+        "capabilities": [],
+        "transport": {
+          "supported": true,
+          "method": "POST",
+          "path": "/api/session/{sessionID}/command",
+          "params": [
+            "sessionID"
+          ],
+          "has_body": true,
+          "body": {
+            "name": {
+              "from": "name",
+              "type": "string"
+            },
+            "text": {
+              "from": "text",
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "id": "run_shell",
+        "description": "Run a shell command in the session.",
+        "machine": "session",
+        "events": [
+          "shell"
+        ],
+        "requires_state": [
+          "active",
+          "idle"
+        ],
+        "effect": "self-loop; a shell message is added",
+        "capabilities": [],
+        "transport": {
+          "supported": true,
+          "method": "POST",
+          "path": "/api/session/{sessionID}/shell",
+          "params": [
+            "sessionID"
+          ],
+          "has_body": true,
+          "body": {
+            "command": {
+              "from": "command",
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "id": "add_synthetic_message",
+        "description": "Add a synthetic message to the session.",
+        "machine": "session",
+        "events": [
+          "synthetic"
+        ],
+        "requires_state": [
+          "active",
+          "idle"
+        ],
+        "effect": "self-loop; a synthetic message is appended",
+        "capabilities": [],
+        "transport": {
+          "supported": true,
+          "method": "POST",
+          "path": "/api/session/{sessionID}/synthetic",
+          "params": [
+            "sessionID"
+          ],
+          "has_body": true,
+          "body": {
+            "text": {
+              "from": "text",
+              "type": "string"
+            },
+            "description": {
+              "from": "description",
+              "type": "string"
+            }
+          },
+          "optional_body": [
+            "description"
+          ]
+        }
+      },
+      {
+        "id": "move_session",
+        "description": "Move the session to another directory.",
+        "machine": "session",
+        "events": [
+          "move"
+        ],
+        "requires_state": [
+          "active",
+          "idle"
+        ],
+        "effect": "self-loop; the session location changes",
+        "capabilities": [],
+        "transport": {
+          "supported": true,
+          "method": "POST",
+          "path": "/api/session/{sessionID}/move",
+          "params": [
+            "sessionID"
+          ],
+          "has_body": true,
+          "body": {
+            "directory": {
+              "from": "directory",
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "id": "upsert_mcp_server",
+        "description": "Add or replace an MCP server configuration.",
+        "machine": "mcp",
+        "events": [
+          "add"
+        ],
+        "requires_state": [
+          "configured",
+          "disconnected",
+          "failed"
+        ],
+        "effect": "configured/disconnected/failed -> configured",
+        "capabilities": [],
+        "transport": {
+          "supported": true,
+          "method": "PUT",
+          "path": "/api/experimental/mcp/{server}",
+          "params": [
+            "server"
+          ],
+          "has_body": true,
+          "body": {
+            "config": {
+              "from": "config",
+              "type": "json"
+            }
+          }
+        }
+      },
+      {
+        "id": "remove_mcp_server",
+        "description": "Remove an MCP server configuration.",
+        "machine": "mcp",
+        "events": [
+          "remove"
+        ],
+        "requires_state": [
+          "configured",
+          "connected",
+          "disconnected",
+          "failed"
+        ],
+        "effect": "any non-removed state -> removed",
+        "capabilities": [],
+        "transport": {
+          "supported": true,
+          "method": "DELETE",
+          "path": "/api/experimental/mcp/{server}",
+          "params": [
+            "server"
+          ]
+        }
+      },
+      {
+        "id": "connect_mcp_server",
+        "description": "Connect an MCP server.",
+        "machine": "mcp",
+        "events": [
+          "connect"
+        ],
+        "requires_state": [
+          "configured",
+          "disconnected",
+          "failed"
+        ],
+        "effect": "configured/disconnected/failed -> connected",
+        "capabilities": [],
+        "transport": {
+          "supported": true,
+          "method": "POST",
+          "path": "/api/experimental/mcp/{server}/connect",
+          "params": [
+            "server"
+          ]
+        }
+      },
+      {
+        "id": "disconnect_mcp_server",
+        "description": "Disconnect a connected MCP server.",
+        "machine": "mcp",
+        "events": [
+          "disconnect"
+        ],
+        "requires_state": [
+          "connected"
+        ],
+        "effect": "connected -> disconnected",
+        "capabilities": [],
+        "transport": {
+          "supported": true,
+          "method": "POST",
+          "path": "/api/experimental/mcp/{server}/disconnect",
+          "params": [
+            "server"
+          ]
+        }
+      },
+      {
+        "id": "clear_prompt",
+        "description": "Delete a keyed session instruction entry.",
+        "machine": "run",
+        "events": [
+          "clear_prompt"
+        ],
+        "requires_state": [
+          "queued",
+          "running"
+        ],
+        "effect": "self-loop; the instruction entry is removed",
+        "capabilities": [],
+        "transport": {
+          "supported": true,
+          "method": "DELETE",
+          "path": "/api/experimental/session/{sessionID}/instructions/entries/{key}",
+          "params": [
+            "sessionID",
+            "key"
+          ],
+          "event_inputs": {
+            "clear_prompt": {
+              "key": "vrooli.prompt"
+            }
+          }
+        }
+      },
+      {
+        "id": "set_environment",
+        "description": "Set session environment variables.",
+        "machine": "session",
+        "events": [
+          "environment"
+        ],
+        "requires_state": [
+          "active",
+          "idle"
+        ],
+        "effect": "self-loop; the next turn sees the variables",
+        "capabilities": [],
+        "destructive": false,
+        "transport": {
+          "supported": true,
+          "method": "PUT",
+          "path": "/api/session/{sessionID}/environment",
+          "params": [
+            "sessionID"
+          ],
+          "has_body": true,
+          "body": {
+            "variables": {
+              "from": "variables",
+              "type": "json"
+            }
+          }
+        }
+      },
+      {
+        "id": "activate_skill",
+        "description": "Activate a skill for the session.",
+        "machine": "session",
+        "events": [
+          "skill"
+        ],
+        "requires_state": [
+          "active",
+          "idle"
+        ],
+        "effect": "self-loop; the skill is attached",
+        "capabilities": [],
+        "destructive": false,
+        "transport": {
+          "supported": true,
+          "method": "POST",
+          "path": "/api/experimental/session/{sessionID}/skill",
+          "params": [
+            "sessionID"
+          ],
+          "has_body": true,
+          "body": {
+            "id": {
+              "from": "skill",
+              "type": "string"
+            },
+            "resume": {
+              "from": "resume",
+              "type": "bool"
+            }
+          },
+          "optional_body": [
+            "resume"
+          ]
+        }
+      },
+      {
+        "id": "create_permission_request",
+        "description": "Create a session permission request.",
+        "machine": "session",
+        "events": [
+          "permission_request"
+        ],
+        "requires_state": [
+          "active",
+          "idle"
+        ],
+        "effect": "self-loop; a permission request is added",
+        "capabilities": [],
+        "destructive": false,
+        "transport": {
+          "supported": true,
+          "method": "POST",
+          "path": "/api/session/{sessionID}/permission",
+          "params": [
+            "sessionID"
+          ],
+          "has_body": true,
+          "body": {
+            "action": {
+              "from": "action",
+              "type": "string"
+            },
+            "resources": {
+              "from": "resources",
+              "type": "csv"
+            },
+            "save": {
+              "from": "save",
+              "type": "csv"
+            },
+            "metadata": {
+              "from": "metadata",
+              "type": "json"
+            }
+          },
+          "optional_body": [
+            "save",
+            "metadata"
+          ]
+        }
+      },
+      {
+        "id": "view_session",
+        "description": "Mark the session as viewed at an idle timestamp.",
+        "machine": "session",
+        "events": [
+          "view"
+        ],
+        "requires_state": [
+          "active",
+          "idle"
+        ],
+        "effect": "self-loop; view state is updated",
+        "capabilities": [],
+        "destructive": false,
+        "transport": {
+          "supported": true,
+          "method": "POST",
+          "path": "/api/session/{sessionID}/view",
+          "params": [
+            "sessionID"
+          ],
+          "has_body": true,
+          "body": {
+            "idle": {
+              "from": "idle",
+              "type": "json"
+            }
+          }
+        }
+      },
+      {
+        "id": "delete_session",
+        "description": "Delete a session and its child sessions.",
+        "machine": "session",
+        "events": [
+          "delete"
+        ],
+        "requires_state": [
+          "created",
+          "active",
+          "idle",
+          "reverted",
+          "archived"
+        ],
+        "effect": "any non-deleted state -> deleted",
+        "capabilities": [],
+        "destructive": true,
+        "transport": {
+          "supported": true,
+          "method": "DELETE",
+          "path": "/api/session/{sessionID}",
+          "params": [
+            "sessionID"
+          ]
+        }
+      },
+      {
+        "id": "reply_form",
+        "description": "Answer a requested session form.",
+        "machine": "form",
+        "events": [
+          "reply"
+        ],
+        "requires_state": [
+          "requested"
+        ],
+        "effect": "requested -> answered",
+        "capabilities": [],
+        "destructive": false,
+        "transport": {
+          "supported": true,
+          "method": "POST",
+          "path": "/api/session/{sessionID}/form/{formID}/reply",
+          "params": [
+            "sessionID",
+            "formID"
+          ],
+          "has_body": true,
+          "body": {
+            "answer": {
+              "from": "answer",
+              "type": "json"
+            }
+          }
+        }
+      },
+      {
+        "id": "cancel_form",
+        "description": "Cancel a requested session form.",
+        "machine": "form",
+        "events": [
+          "cancel"
+        ],
+        "requires_state": [
+          "requested"
+        ],
+        "effect": "requested -> cancelled",
+        "capabilities": [],
+        "destructive": false,
+        "transport": {
+          "supported": true,
+          "method": "DELETE",
+          "path": "/api/session/{sessionID}/form/{formID}",
+          "params": [
+            "sessionID",
+            "formID"
+          ]
+        }
+      },
+      {
+        "id": "wait_session",
+        "description": "Wait for an active session to settle to idle.",
+        "machine": "session",
+        "events": [
+          "wait"
+        ],
+        "requires_state": [
+          "active"
+        ],
+        "effect": "active -> idle",
+        "capabilities": [],
+        "destructive": false,
+        "transport": {
+          "supported": true,
+          "method": "POST",
+          "path": "/api/experimental/session/{sessionID}/wait",
+          "params": [
+            "sessionID"
+          ]
+        }
+      },
+      {
+        "id": "generate_text",
+        "description": "Generate text from the session context.",
+        "machine": "session",
+        "events": [
+          "generate"
+        ],
+        "requires_state": [
+          "active",
+          "idle"
+        ],
+        "effect": "self-loop; generated text is returned",
+        "capabilities": [],
+        "destructive": false,
+        "transport": {
+          "supported": true,
+          "method": "POST",
+          "path": "/api/session/{sessionID}/generate",
+          "params": [
+            "sessionID"
+          ],
+          "has_body": true,
+          "body": {
+            "prompt": {
+              "from": "text",
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "id": "steer_inbox",
+        "description": "Mark a queued input as steering.",
+        "machine": "inbox",
+        "events": [
+          "steer"
+        ],
+        "requires_state": [
+          "queued"
+        ],
+        "effect": "queued -> steering",
+        "capabilities": [],
+        "destructive": false,
+        "transport": {
+          "supported": true,
+          "method": "PATCH",
+          "path": "/api/session/{sessionID}/inbox/{inboxID}",
+          "params": [
+            "sessionID",
+            "inboxID"
+          ],
+          "has_body": true,
+          "body": {
+            "delivery": {
+              "from": "delivery",
+              "type": "string"
+            }
+          },
+          "event_inputs": {
+            "steer": {
+              "delivery": "steer"
+            }
+          }
+        }
+      },
+      {
+        "id": "queue_inbox",
+        "description": "Keep a queued input queued.",
+        "machine": "inbox",
+        "events": [
+          "queue"
+        ],
+        "requires_state": [
+          "queued"
+        ],
+        "effect": "queued -> queued",
+        "capabilities": [],
+        "destructive": false,
+        "transport": {
+          "supported": true,
+          "method": "PATCH",
+          "path": "/api/session/{sessionID}/inbox/{inboxID}",
+          "params": [
+            "sessionID",
+            "inboxID"
+          ],
+          "has_body": true,
+          "body": {
+            "delivery": {
+              "from": "delivery",
+              "type": "string"
+            }
+          },
+          "event_inputs": {
+            "queue": {
+              "delivery": "queue"
+            }
+          }
+        }
+      },
+      {
+        "id": "cancel_inbox",
+        "description": "Cancel a queued or steering input.",
+        "machine": "inbox",
+        "events": [
+          "cancel"
+        ],
+        "requires_state": [
+          "queued",
+          "steering"
+        ],
+        "effect": "queued/steering -> cancelled",
+        "capabilities": [],
+        "destructive": false,
+        "transport": {
+          "supported": true,
+          "method": "DELETE",
+          "path": "/api/session/{sessionID}/inbox/{inboxID}",
+          "params": [
+            "sessionID",
+            "inboxID"
+          ]
+        }
       }
     ]
   },
   "measurement": {
-    "description": "Thresholds that turn observed harness telemetry into a health signal. Turn-based metrics are judged at min_turns; compaction reliability is judged at min_compactions so a rare reduction failure is not hidden by a model with few turns. Cache efficiency is judged only when the provider reported cached tokens, so a local runtime without prompt caching is not penalised. An observed value outside the declared vocabulary is a contract gap and is reported separately. Turn latency is reported from the harness timestamps; a non-zero max_avg_turn_ms turns it into an advisory ceiling. Turn durations above max_turn_sample_ms are counted as outliers and excluded from the average, so a session left open for hours cannot masquerade as model latency.",
+    "description": "Thresholds that turn observed harness telemetry into a health signal. Turn-based metrics are judged at min_turns; compaction reliability is judged at min_compactions so a rare reduction failure is not hidden by a model with few turns. Cache efficiency is judged only when the provider reported cached tokens, so a local runtime without prompt caching is not penalised. An observed value outside the declared vocabulary is a contract gap and is reported separately. Turn latency is reported from the harness timestamps; a non-zero max_avg_turn_ms turns it into an advisory ceiling. The phase ceilings (first token, generation, tool execution, settlement) make a slow turn actionable: the diagnostic names whether the provider, model, tool, or harness is dominating instead of reporting one opaque duration. Turn durations above max_turn_sample_ms are counted as outliers and excluded from the average, so a session left open for hours cannot masquerade as model latency. Persisted measurement evidence older than max_age_days is reported as stale.",
     "min_turns": 20,
     "min_compactions": 5,
     "max_empty_completion_rate": 0.05,
@@ -1338,14 +2765,20 @@
     "min_cache_read_share": 0.3,
     "max_unmapped_value_rate": 0.0,
     "max_avg_turn_ms": 0,
-    "max_turn_sample_ms": 300000
+    "max_avg_first_token_ms": 8000,
+    "max_avg_generation_ms": 30000,
+    "max_avg_tool_ms": 30000,
+    "max_avg_settlement_ms": 5000,
+    "max_turn_sample_ms": 300000,
+    "max_age_days": 14
   },
   "admission": {
-    "description": "Rules the projection applies before an agent model may be selected.",
+    "description": "Rules the projection applies before an agent model may be selected. measurement_mode governs projection of a probe-admitted local model whose durable measurement is outside thresholds: off, warn, or enforce.",
     "max_evidence_age_days": 30,
     "require_evidence_for_tools": true,
     "require_digest_match": true,
-    "tool_capability": "tools"
+    "tool_capability": "tools",
+    "measurement_mode": "warn"
   },
   "error_taxonomy": {
     "description": "Classification is ordered: the first matching category wins. Owner names the layer that must change; retryable means the same request may be attempted again without changing the model or arguments.",
@@ -1614,6 +3047,8 @@
       "provider.overloaded": "provider_unavailable",
       "provider.unavailable": "provider_unavailable",
       "provider.timeout": "timeout",
+      "provider.invalid-request": "request_invalid",
+      "provider.invalid-output": "indeterminate_response",
       "context.overflow": "context_overflow",
       "compaction.failed": "compaction_failed"
     }
@@ -1674,6 +3109,36 @@
     "command": [
       "opencode",
       "api"
+    ]
+  },
+  "coverage": {
+    "description": "Endpoints the contract intentionally does not model. Each exclusion needs a reason; unlisted mutating endpoints remain coverage debt.",
+    "exclusions": [
+      {
+        "method": "POST",
+        "path": "/api/experimental/session/import",
+        "reason": "administrative transcript import, not a run control"
+      },
+      {
+        "method": "POST",
+        "path": "/api/experimental/session/{sessionID}/terminal",
+        "reason": "interactive PTY surface, outside the coding-agent control plane"
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/permission/saved/{id}",
+        "reason": "saved-permission administration"
+      },
+      {
+        "method": "PATCH",
+        "path": "/api/permission/saved/{id}",
+        "reason": "saved-permission administration"
+      },
+      {
+        "method": "POST",
+        "path": "/api/session/{sessionID}/form",
+        "reason": "forms are created by the harness, not invoked by a controller"
+      }
     ]
   }
 }

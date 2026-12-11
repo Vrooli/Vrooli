@@ -33,13 +33,32 @@ func LifecycleDataDir(scenarioDir string) string {
 //
 // Additional locations are measurement-only. They exist so a budget can alarm
 // on the bytes an owner really holds; they never widen what a pruner deletes.
+// Resource CLIs historically received one RESOURCE_DATA_DIR and stored every
+// class beneath it. For those owners, the class-specific roots are the current
+// contract while this shared data root is retained as a read-only accounting
+// alias until each resource migrates its writers.
 func ResolveOwnerStorageLocations(repoRoot string, owner OwnerManifest, entry StorageEntry, requested Platform, seams PlatformSeams) ([]string, error) {
 	primary, err := ResolveOwnerStoragePath(repoRoot, owner, entry, requested, seams)
 	if err != nil {
 		return nil, err
 	}
 	locations := []string{primary}
-	if owner.Kind != OwnerScenario || entry.Class != ClassData || !isClassDeclaration(entry) || NormalizePlatform(string(requested)) != HostPlatform() {
+	if NormalizePlatform(string(requested)) != HostPlatform() || !isClassDeclaration(entry) {
+		return locations, nil
+	}
+	if owner.Kind == OwnerResource && entry.Class != "" {
+		legacyEntry := entry
+		legacyEntry.Class = ClassData
+		legacy, legacyErr := ResolveOwnerStoragePath(repoRoot, owner, legacyEntry, requested, seams)
+		if legacyErr != nil {
+			return nil, legacyErr
+		}
+		if filepath.Clean(legacy) != filepath.Clean(primary) {
+			locations = append(locations, legacy)
+		}
+		return locations, nil
+	}
+	if owner.Kind != OwnerScenario || entry.Class != ClassData {
 		return locations, nil
 	}
 	scenarioDir := filepath.Dir(filepath.Dir(owner.ManifestPath))

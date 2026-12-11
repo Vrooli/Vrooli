@@ -1,16 +1,16 @@
+import { ViewerCopyButton } from "./ViewerControls.js";
 import { Fragment, type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { useResizeObserver } from "@vrooli/react-component-library/useResizeObserver";
-import { ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Code2, Copy, GitCompareArrows, WrapText } from "lucide-react";
+import { ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Code2, GitCompareArrows, WrapText } from "lucide-react";
 import { useFileViewerText } from "../../i18n/context.js";
 import { strings } from "../../i18n/strings.js";
 import { selectors } from "../../selectors.js";
 import { cn } from "../../lib/classnames.js";
 import { VIEW_PREFERENCE_KEYS } from "../../lib/viewPreferences.js";
 import { parseDiff, splitHunk, type DiffLine } from "../diffData.js";
-import { usePreviewClipboard } from "../usePreviewClipboard.js";
 import { useViewPreference } from "../useViewPreference.js";
 import type { PreviewRendererProps } from "../types.js";
-import { ArtifactFooter, ArtifactFrame, PreviewButton, InspectionHeader, InspectionOptions, InspectionSetting, InspectionChoices, previewTextButtonClass } from "./ArtifactChrome.js";
+import { ArtifactFooter, ArtifactFrame, PreviewButton, InspectionHeader, InspectionOptions, InspectionSetting, InspectionChoices } from "./ArtifactChrome.js";
 import { CodeLinePreview } from "./CodeLinePreview.js";
 import { PreviewNotice } from "./shared.js";
 
@@ -21,7 +21,7 @@ function ChangeReader({ model, text }: PreviewRendererProps) {
   const [fileIndex, setFileIndex] = useState(0), [hunkIndex, setHunkIndex] = useState(0), [source, setSource] = useState(false), [page, setPage] = useState(0);
   const [layout, setLayout] = useViewPreference(VIEW_PREFERENCE_KEYS.diffLayout, "auto", (value): value is string => value === "auto" || value === "unified" || value === "split");
   const [wrap, setWrap] = useViewPreference(VIEW_PREFERENCE_KEYS.diffWrap, true, (value): value is boolean => typeof value === "boolean");
-  const { ref, rect } = useResizeObserver<HTMLDivElement>(), scroller = useRef<HTMLDivElement>(null), clipboard = usePreviewClipboard();
+  const { ref, rect } = useResizeObserver<HTMLDivElement>(), scroller = useRef<HTMLDivElement>(null);
   const wide = (rect?.width ?? 0) >= 850, split = layout === "split" || layout === "auto" && wide;
   const file = parsed.files[fileIndex], hunk = file?.hunks[hunkIndex], fallback = !parsed.valid, showSource = source || fallback;
   const digits = Math.max(2, String(hunk?.lines.reduce((max, line) => Math.max(max, line.old ?? 0, line.next ?? 0), 0) ?? 0).length);
@@ -36,7 +36,6 @@ function ChangeReader({ model, text }: PreviewRendererProps) {
     else if (fileIndex + direction >= 0 && fileIndex + direction < parsed.files.length) { const nextFile = fileIndex + direction; setFileIndex(nextFile); setHunkIndex(direction > 0 ? 0 : Math.max(0, (parsed.files[nextFile]?.hunks.length ?? 1) - 1)); }
   };
   return <ArtifactFrame testId="file-preview-diff">
-    <span role="status" className="sr-only">{clipboard.status ? t(clipboard.status === "copied" ? strings.viewer.copied : strings.artifactPreview.copyFailed) : ""}</span>
     <div ref={ref} className="flex min-h-0 min-w-0 flex-1 flex-col">
       <InspectionHeader icon={<GitCompareArrows />} titleClassName="-mx-1 px-1" title={
         <select aria-label={t(c.changedFile)} value={fileIndex} onChange={(event) => { setFileIndex(Number(event.target.value)); setHunkIndex(0); }} className="fv-inspection-picker h-7 min-w-0 max-w-full border-0 bg-transparent px-1 font-semibold !text-xs">
@@ -69,7 +68,7 @@ function ChangeReader({ model, text }: PreviewRendererProps) {
       {!showSource && pages > 1 && <div className="flex shrink-0 items-center justify-end border-t border-fv-default px-3 text-xs text-fv-text-muted"><PreviewButton label={t(strings.artifactPreview.previousPage)} disabled={!currentPage} onClick={() => { setPage(currentPage - 1); }}><ChevronLeft /></PreviewButton><span>{t(strings.artifactPreview.tablePage, { page: currentPage + 1, total: pages })}</span><PreviewButton label={t(strings.artifactPreview.nextPage)} disabled={currentPage >= pages - 1} onClick={() => { setPage(currentPage + 1); }}><ChevronRight /></PreviewButton></div>}
     </div>
     <ArtifactFooter model={model} metadata={t(c.diffStats, { files: parsed.files.length, ...stats })}>
-      <button type="button" className={previewTextButtonClass} onClick={() => { void clipboard.copy(content); }}><Copy className="h-4 w-4" aria-hidden="true" />{t(c.copySource)}</button>
+      <ViewerCopyButton label={t(c.copySource)} value={content} row />
     </ArtifactFooter>
   </ArtifactFrame>;
 }

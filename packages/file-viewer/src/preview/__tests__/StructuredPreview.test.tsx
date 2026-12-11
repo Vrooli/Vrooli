@@ -32,6 +32,25 @@ describe("configuration inspector", () => {
     fireEvent.click(screen.getByRole("button", { name: c.backStructure }));
     expect(screen.getByTestId("reader-structure-tree")).toBeInTheDocument();
   });
+  it("opens relative evidence files and HTTP links, and treats script strings as text", () => {
+    const onNavigate = vi.fn();
+    render(<StructuredPreview {...props(JSON.stringify({
+      report: "./evidence/report%20one.html#proof",
+      website: "https://example.test/proofs",
+      code: "javascript:alert(1)",
+    }), "/workspace/config.json")} onNavigate={onNavigate} />);
+    fireEvent.click(screen.getByTitle("$.report"));
+    fireEvent.click(screen.getByRole("button", { name: strings.viewer.searchOpen }));
+    expect(onNavigate).toHaveBeenCalledWith("/workspace/./evidence/report one.html#proof");
+    fireEvent.click(screen.getByRole("button", { name: c.backStructure }));
+    fireEvent.click(screen.getByTitle("$.website"));
+    expect(within(screen.getByTestId("reader-structure-detail")).getByRole("link", { name: strings.viewer.openInNewTab })).toHaveAttribute("href", "https://example.test/proofs");
+    fireEvent.click(screen.getByRole("button", { name: c.backStructure }));
+    fireEvent.click(screen.getByTitle("$.code"));
+    expect(within(screen.getByTestId("reader-structure-detail")).queryByRole("link", { name: strings.viewer.openInNewTab })).toBeNull();
+    expect(screen.queryByRole("button", { name: strings.viewer.searchOpen })).toBeNull();
+  });
+
   it("expands/collapses, supports keyboard navigation and distinguishes empty strings from null", () => {
     render(<StructuredPreview {...props()} />);
     fireEvent.click(screen.getByRole("button", { name: c.expandAll }));

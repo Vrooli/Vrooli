@@ -159,6 +159,24 @@ describe("FileViewer chrome", () => {
     expect(document.querySelectorAll('[data-fv-chrome-row="header"], [data-fv-chrome-row="tool"]')).toHaveLength(2);
   });
 
+  it("copies the complete source from the file actions", async () => {
+    const sourceText = "const a = 1;\nconst b = 2;\n";
+    const clipboard = vi.fn().mockResolvedValue(undefined);
+    const original = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: clipboard } });
+    try {
+      const source = createManifestPreviewSource({ scope: "ask:1", files, fetch: fetchText(sourceText) });
+      await openFile(source, "notes.ts");
+      fireEvent.click(await screen.findByTestId("file-preview-actions"));
+      fireEvent.click(await screen.findByTestId("file-preview-copy-source"));
+      await waitFor(() => { expect(clipboard).toHaveBeenCalledWith(sourceText); });
+      expect(await screen.findByTestId("file-preview-copy-source")).toHaveAttribute("title", strings.viewer.copied);
+    } finally {
+      if (original) Object.defineProperty(navigator, "clipboard", original);
+      else Reflect.deleteProperty(navigator, "clipboard");
+    }
+  });
+
   it("offers copy and recent files from the path trigger", async () => {
     const onSelect = vi.fn();
     await openFile(createManifestPreviewSource({ scope: "ask:1", files, fetch: fetchText("const a = 1;") }), "notes.ts", {

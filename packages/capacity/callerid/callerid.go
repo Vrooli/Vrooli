@@ -38,19 +38,26 @@ var scopes = []struct{ prefix, kind string }{
 
 // Label names a process by its cgroup unit and executable, for example
 // "scenario:ai-gateway-start-api/ai-gateway-api" or "agent:codex/opencode".
-// Unit names carry per-instance hex suffixes; they are dropped so a caller
-// keeps one identity across restarts.
 func Label(cgroupPath, executable string) string {
 	exe := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(executable), " (deleted)"))
 	exe = path.Base(exe)
 	if exe == "." || exe == "/" || exe == "" {
 		exe = Unknown
 	}
-	unit := path.Base(strings.TrimSpace(cgroupPath))
+	kind, unit := Scope(cgroupPath)
+	return kind + ":" + unit + "/" + exe
+}
+
+// Scope names a cgroup by the kind of caller it holds and its unit, for
+// example ("scenario", "ai-gateway-start-api") or ("agent", "codex"). Unit
+// names carry per-instance hex suffixes; they are dropped so a scope keeps one
+// identity across restarts. A unit that is not Vrooli's is of kind host.
+func Scope(cgroupPath string) (kind, unit string) {
+	unit = path.Base(strings.TrimSpace(cgroupPath))
 	for _, suffix := range []string{".scope", ".service", ".slice"} {
 		unit = strings.TrimSuffix(unit, suffix)
 	}
-	kind := KindHost
+	kind = KindHost
 	for _, scope := range scopes {
 		if strings.HasPrefix(unit, scope.prefix) {
 			kind, unit = scope.kind, strings.TrimPrefix(unit, scope.prefix)
@@ -61,7 +68,7 @@ func Label(cgroupPath, executable string) string {
 	if unit == "" || unit == "." || unit == "/" {
 		unit = Unknown
 	}
-	return kind + ":" + unit + "/" + exe
+	return kind, unit
 }
 
 // Parse splits a label into its kind, scope unit and executable. ok is false

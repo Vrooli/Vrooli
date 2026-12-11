@@ -1,13 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Check, ChevronDown, ChevronRight, Clipboard, FileText, FolderOpen } from "lucide-react";
+import { useMemo, type ReactNode } from "react";
+import { ChevronDown, ChevronRight, FileText, FolderOpen } from "lucide-react";
 import { Popover, PopoverParts, usePopover } from "@vrooli/react-component-library/Popover/1";
 
 import { useFileViewerText } from "../i18n/context.js";
 import { strings } from "../i18n/strings.js";
 import { cn } from "../lib/classnames.js";
-import { copyText } from "../lib/clipboard.js";
 import { pathTrail, separatorFor, type PathCrumb } from "../lib/paths.js";
-import { ViewerButton, ViewerIconButton, viewerBreadcrumbClass, viewerBreadcrumbCurrentClass } from "../preview/renderers/ViewerControls.js";
+import { ViewerCopyButton, ViewerIconButton, viewerBreadcrumbClass, viewerBreadcrumbCurrentClass } from "../preview/renderers/ViewerControls.js";
 
 /** One file the host remembers opening, offered from the path menu. */
 export interface RecentViewerFile {
@@ -50,25 +49,10 @@ function PathMenu({ path, recentFiles, children }: PathMenuProps) {
 function PathMenuBody({ path, recentFiles }: { path: string; recentFiles?: RecentViewerFile[] }) {
   const { t } = useFileViewerText();
   const { setOpen } = usePopover();
-  const [copied, setCopied] = useState(false);
-  const timer = useRef<number | undefined>(undefined);
-  useEffect(() => () => { if (timer.current !== undefined) window.clearTimeout(timer.current); }, []);
-
-  const copy = async () => {
-    if (await copyText(path)) {
-      setCopied(true);
-      if (timer.current !== undefined) window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => { setCopied(false); }, 1600);
-    }
-  };
-
   return (
     <div className="flex flex-col gap-1">
       <p className="m-0 break-all px-2 pb-1 pt-1 font-mono text-[11px] leading-relaxed text-fv-text-muted" dir="auto">{path}</p>
-      <ViewerButton type="button" variant="secondary" onClick={() => { void copy(); }} data-testid="file-preview-copy-path" className="w-full justify-start">
-        {copied ? <Check className="h-4 w-4 text-fv-success" aria-hidden="true" /> : <Clipboard className="h-4 w-4" aria-hidden="true" />}
-        {copied ? t(strings.viewer.copied) : t(strings.viewer.copyPath)}
-      </ViewerButton>
+      <ViewerCopyButton label={t(strings.viewer.copyPath)} value={path} data-testid="file-preview-copy-path" row />
       {recentFiles && recentFiles.length > 0 && (
         <section className="mt-1 border-t border-fv-default pt-1" aria-label={t(strings.viewer.recentFiles)}>
           <p className="px-2 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-fv-text-faint">{t(strings.viewer.recentFiles)}</p>
@@ -123,10 +107,10 @@ export function CompactPath({ path, recentFiles, className }: { path: string; re
           )}
         >
           <FolderOpen aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-fv-text-faint" />
-          <span className="min-w-0 truncate font-mono text-[11px] text-fv-text-muted" dir="auto">
+          <span className="min-w-0 max-w-[40%] truncate font-mono text-[11px] text-fv-text-muted" dir="auto">
             {trail.prefix}{trail.parent}{trail.parent ? sep : ""}
           </span>
-          <span className="shrink-0 truncate text-xs font-semibold text-fv-text-primary" dir="auto">{trail.name}</span>
+          <span className="min-w-0 truncate text-xs font-semibold text-fv-text-primary" dir="auto">{trail.name}</span>
           <ChevronDown aria-hidden="true" className="h-3 w-3 shrink-0 text-fv-text-faint" />
         </button>
       </PathMenu>

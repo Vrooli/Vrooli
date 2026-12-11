@@ -26,10 +26,9 @@ import {
   Table,
   Type,
   Database,
-  X,
 } from "lucide-react";
 import { ArtifactFrame, InspectionOptions, InspectionSetting, PreviewLoading, previewSelectClass, previewTextButtonClass } from "./ArtifactChrome.js";
-import { ViewerIconButton, viewerSelectClass, viewerSearchFieldClass } from "./ViewerControls.js";
+import { ViewerIconButton, ViewerSearch, viewerSelectClass } from "./ViewerControls.js";
 import { useFileViewerHost, useFileViewerText } from "../../i18n/context.js";
 
 import { strings } from "../../i18n/strings.js";
@@ -58,7 +57,7 @@ const SORT_OPTIONS = [
 // no branch: the controller resolves the path and the resulting kind decides
 // which renderer appears next.
 export function DirectoryPreview(props: PreviewRendererProps) { return <FolderBrowser {...props} />; }
-function FolderBrowser({ model, listing, onNavigate, onLoadMore, onListOptionsChange, loadingMore, listingRefreshing = false, selection, source }: PreviewRendererProps) {
+function FolderBrowser({ model, listing, onNavigate, onLoadMore, onListOptionsChange, loadingMore, listingRefreshing = false, selection, source, parentNavigationInHeader }: PreviewRendererProps) {
   const { t, locale } = useFileViewerText(), c = strings.documentPreview;
   const { viewPreferences } = useFileViewerHost();
   const [query, setQuery] = useState("");
@@ -122,14 +121,11 @@ function FolderBrowser({ model, listing, onNavigate, onLoadMore, onListOptionsCh
     <div role="group" aria-label={t(c.folderOptions)} data-testid="directory-toolbar" data-fv-chrome-row="tool" className="flex min-h-11 shrink-0 items-center gap-1.5 border-b border-fv-default bg-fv-surface-raised px-2 py-1 sm:px-3">
       <span data-testid="directory-count" title={listing.nextPageToken ? t(c.loadedOnly, { count: entries.length }) : undefined} className="hidden shrink-0 text-[11px] font-medium text-fv-text-muted sm:inline">{query.trim() ? t(c.results, { count: filtered.length }) : t(strings.viewer.directoryEntryCount, { loaded: entries.length, total: listing.totalEntries })}</span>
       <span role="status" className="sr-only">{query.trim() ? t(c.results, { count: filtered.length }) : `${t(strings.viewer.directoryEntryCount, { loaded: entries.length, total: listing.totalEntries })}${listing.nextPageToken ? ` · ${t(c.loadedOnly, { count: entries.length })}` : ""}`}</span>
-      <ViewerIconButton type="button" disabled={!listing.parentPath || listing.parentPath === listing.resolvedPath} aria-label={t(c.up)} title={t(c.up)} data-testid="directory-up" onClick={() => { if (listing.parentPath) onNavigate(listing.parentPath); }}><ArrowUp /></ViewerIconButton>
-      <label className="relative flex min-w-0 flex-1 items-center">
-        <Search aria-hidden="true" className="pointer-events-none absolute start-2.5 h-3.5 w-3.5 text-fv-text-muted" />
-        <input type="search" value={query} onChange={event => { setQuery(event.target.value); }} onKeyDown={event => { if (event.key === "Escape" && query) { event.stopPropagation(); setQuery(""); } }} aria-label={t(strings.viewer.directoryFilter)} placeholder={t(strings.viewer.directoryFilter)} data-testid="directory-filter"
-          className={`${cn(viewerSearchFieldClass, "w-full pe-10")} text-fv-text-primary placeholder:text-fv-text-faint`} />
-        {filtering && <Loader2 aria-hidden="true" className="pointer-events-none absolute end-9 top-2.5 h-3.5 w-3.5 animate-spin text-fv-text-muted" />}
-        {query && <ViewerIconButton type="button" onClick={() => { setQuery(""); }} aria-label={t(strings.viewer.directoryFilterClear)} title={t(strings.viewer.directoryFilterClear)} data-testid="directory-filter-clear" className="absolute end-0 top-0"><X /></ViewerIconButton>}
-      </label>
+      {!parentNavigationInHeader && <ViewerIconButton type="button" disabled={!listing.parentPath || listing.parentPath === listing.resolvedPath} aria-label={t(c.up)} title={t(c.up)} data-testid="directory-up" onClick={() => { if (listing.parentPath) onNavigate(listing.parentPath); }}><ArrowUp /></ViewerIconButton>}
+      <ViewerSearch testId="directory-filter" aria-label={t(strings.viewer.directoryFilter)}
+        placeholder={t(strings.viewer.directoryFilter)} clearLabel={t(strings.viewer.directoryFilterClear)}
+        value={query} onValueChange={setQuery} loading={filtering} loadingLabel={t(strings.viewer.loadingPreview)}
+        onKeyDown={event => { if (event.key === "Escape" && query) { event.stopPropagation(); setQuery(""); } }} />
       <div className="hidden shrink-0 items-center gap-1.5 sm:flex">
         <select aria-disabled={listingRefreshing} value={listing.sort} onChange={event => { if (!listingRefreshing) changeOptions({ sort: event.target.value as DirectorySort }); }} aria-label={t(strings.viewer.directorySortLabel)} data-testid="directory-sort"
           className={`${viewerSelectClass} w-32 sm:w-40`}>

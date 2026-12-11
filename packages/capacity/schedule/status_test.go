@@ -8,8 +8,7 @@ import (
 
 func TestStatusReportsQueueReasonsAndBudget(t *testing.T) {
 	h := newGrantHarness(t, Policy{
-		Mode:                 ModeBalanced,
-		Location:             time.UTC,
+		Mode:                 ModeOn,
 		MaxSecondsPerHour:    100,
 		MaxJobsPerHour:       10,
 		MaxModelLoadsPerHour: 5,
@@ -30,7 +29,7 @@ func TestStatusReportsQueueReasonsAndBudget(t *testing.T) {
 	}
 
 	status := h.status(t)
-	if status.Mode != ModeBalanced {
+	if status.Mode != ModeOn {
 		t.Fatalf("mode = %q", status.Mode)
 	}
 	if status.Queue.Depth != 3 {
@@ -48,11 +47,18 @@ func TestStatusReportsQueueReasonsAndBudget(t *testing.T) {
 	if status.Queue.OldestDue == nil || !status.Queue.OldestDue.Equal(oldest) {
 		t.Fatalf("oldest due = %v, want %s", status.Queue.OldestDue, oldest)
 	}
-	if len(status.Deferrals) != 1 || status.Deferrals[0].Count != 1 {
-		t.Fatalf("deferrals = %+v, want the window reason", status.Deferrals)
+	if len(status.Waiting) != 1 || status.Waiting[0].Count != 1 {
+		t.Fatalf("waiting = %+v, want the deferral reason", status.Waiting)
 	}
-	if status.Deferrals[0].Reason != "waiting for the annotation window" {
-		t.Fatalf("deferral reason = %q", status.Deferrals[0].Reason)
+	if status.Waiting[0].Reason != "waiting for the annotation window" {
+		t.Fatalf("waiting reason = %q", status.Waiting[0].Reason)
+	}
+	if err := h.store.Hold(context.Background(), []string{"annotate"}, "busyAhead", "other work is expected to need vram"); err != nil {
+		t.Fatal(err)
+	}
+	status = h.status(t)
+	if len(status.Waiting) != 2 || status.Waiting[0].Hold == status.Waiting[1].Hold {
+		t.Fatalf("waiting = %+v, want the hold counted beside the deferral", status.Waiting)
 	}
 	if status.Budget.SecondsRemaining != 100 || status.Budget.JobsRemaining != 10 || status.Budget.ModelLoadsRemaining != 5 {
 		t.Fatalf("budget = %+v, want full budget before any run", status.Budget)
@@ -91,51 +97,8 @@ func TestStatusReportsQueueReasonsAndBudget(t *testing.T) {
 	}
 }
 
-func TestStatusReportsWindowState(t *testing.T) {
-	window, err := ParseWindow([]time.Weekday{time.Wednesday}, "10:00", "11:00")
-	if err != nil {
-		t.Fatalf("parse window: %v", err)
-	}
-	h := newGrantHarness(t, Policy{Mode: ModeBalanced, Location: time.UTC, Windows: []Window{window}})
-	status := h.status(t)
-	if !status.Window.Configured || status.Window.Open {
-		t.Fatalf("window = %+v, want configured and closed", status.Window)
-	}
-	want := time.Date(2026, time.November, 18, 10, 0, 0, 0, time.UTC)
-	if status.Window.NextOpen == nil || !status.Window.NextOpen.Equal(want) {
-		t.Fatalf("next open = %v, want %s", status.Window.NextOpen, want)
-	}
-	h.clock.Set(want)
-	status = h.status(t)
-	if !status.Window.Open || status.Window.NextOpen != nil {
-		t.Fatalf("window = %+v, want open with no next opening", status.Window)
-	}
-}
-
-func TestStatusReportsIdleGate(t *testing.T) {
-	observer := &fakeObserver{state: HostState{Load1: 4, AvailableRAMBytes: 1 << 30}}
-	h := newHarness(t, harnessOptions{
-		Policy:    Policy{Mode: ModeIdle, Location: time.UTC, IdleLoadBelow: 1, IdleRAMFreeBytes: 4 << 30},
-		Admission: &fakeAdmission{},
-		Executor:  &fakeExecutor{},
-		Observer:  observer,
-	})
-	status := h.status(t)
-	if !status.Idle.Required || status.Idle.Idle {
-		t.Fatalf("idle = %+v, want required but busy", status.Idle)
-	}
-	if status.Idle.Reason == "" || !status.Idle.Observed {
-		t.Fatalf("idle = %+v, want an observed reason", status.Idle)
-	}
-	observer.set(HostState{Load1: 0.1, AvailableRAMBytes: 8 << 30})
-	status = h.status(t)
-	if !status.Idle.Idle {
-		t.Fatalf("idle = %+v, want idle", status.Idle)
-	}
-}
-
 func TestStatusReportsRunningJob(t *testing.T) {
-	h := newGrantHarness(t, Policy{Mode: ModeBalanced, Location: time.UTC})
+	h := newGrantHarness(t, Policy{Mode: ModeOn})
 	h.submit(t, jobSpec("job", "embed", "owner"))
 	if _, err := h.store.Lease(context.Background(), LeaseOptions{
 		JobIDs: []string{"job"},
@@ -153,9 +116,9 @@ func TestStatusReportsRunningJob(t *testing.T) {
 	}
 }
 
-func TestSortDeferrals(t *testing.T) {
-	counts := []DeferCount{{Reason: "b", Count: 1}, {Reason: "a", Count: 1}, {Reason: "c", Count: 5}}
-	SortDeferrals(counts)
+func TestSortWaiting(t *testing.T) {
+	counts := []WaitCount{{Reason: "b", Count: 1}, {Reason: "a", Count: 1}, {Reason: "c", Count: 5}}
+	SortWaiting(counts)
 	if counts[0].Reason != "c" || counts[1].Reason != "a" || counts[2].Reason != "b" {
 		t.Fatalf("sorted = %+v, want count then reason order", counts)
 	}

@@ -90,6 +90,7 @@ func Build(spec Spec, now time.Time) (modelvariant.DatasetManifest, Report, erro
 	if len(clean) == 0 {
 		return modelvariant.DatasetManifest{}, report, errors.New("dataset has no rows after deduplication and scrubbing")
 	}
+	coalesceGroups(clean)
 
 	assignments, rebalanced, err := assignSplits(clean, spec.Split)
 	if err != nil {
@@ -164,11 +165,13 @@ func Build(spec Spec, now time.Time) (modelvariant.DatasetManifest, Report, erro
 }
 
 type inputRow struct {
-	Source  string
-	Index   int
-	ID      string
-	Group   string
-	Payload map[string]any
+	Source      string
+	Index       int
+	ID          string
+	Group       string
+	GroupValues []string
+	GroupStrict bool
+	Payload     map[string]any
 }
 
 func validateSpec(spec Spec) error {
@@ -189,6 +192,15 @@ func validateSpec(spec Spec) error {
 	}
 	if len(spec.Sources) == 0 {
 		return errors.New("dataset spec needs at least one source")
+	}
+	for _, source := range spec.Sources {
+		mode := strings.TrimSpace(source.GroupMode)
+		if mode != "" && mode != "composite" && mode != "overlap" {
+			return fmt.Errorf("source %q has invalid group_mode %q; use composite or overlap", source.Path, mode)
+		}
+		if mode == "overlap" && len(source.GroupFields) == 0 {
+			return fmt.Errorf("source %q uses group_mode overlap without group_fields", source.Path)
+		}
 	}
 	if spec.Rights.Ref == "" || !digestPattern.MatchString(spec.Rights.SHA256) || spec.Rights.License == "" {
 		return errors.New("dataset rights need a canonical ref, digest, and license")
@@ -212,8 +224,15 @@ func validateSpec(spec Spec) error {
 		}
 		total += ratio
 	}
-	if spec.Split.Ratios["train"] <= 0 || spec.Split.Ratios["heldout"] <= 0 {
-		return errors.New("split.ratios must give train and heldout a positive share")
+	if spec.Split.Ratios["train"] <= 0 {
+		return errors.New("split.ratios must give train a positive share")
+	}
+	// A curated, prepartitioned source can intentionally contain only the
+	// training partition. Its qualification split may live in a separate,
+	// independently governed dataset. Hash-assigned builds still require a
+	// positive heldout share so they cannot silently omit qualification data.
+	if spec.Split.Field == "" && spec.Split.Ratios["heldout"] <= 0 {
+		return errors.New("hash-assigned split.ratios must give heldout a positive share")
 	}
 	if math.Abs(total-1) > 0.001 {
 		return fmt.Errorf("split ratios must sum to 1 (got %.6f)", total)
@@ -348,7 +367,12 @@ func readRows(files []string, sources []Source) ([]inputRow, error) {
 		for index, payload := range items {
 			row := inputRow{Source: path, Index: index, Payload: payload}
 			row.Group = groupFor(payload, source, path)
+			row.GroupValues = groupValuesFor(payload, source, row.Group)
+			row.GroupStrict = strings.TrimSpace(source.GroupMode) == "overlap"
 			row.ID = idFor(payload, path, index)
+			if strings.TrimSpace(source.GroupMode) == "overlap" && len(row.GroupValues) != len(source.GroupFields) {
+				return nil, fmt.Errorf("row %s is missing one or more declared overlap group fields", row.ID)
+			}
 			rows = append(rows, row)
 		}
 	}
@@ -440,6 +464,63 @@ func groupFor(payload map[string]any, source Source, path string) string {
 		return "path=" + path
 	}
 	return strings.Join(parts, "|")
+}
+
+func groupValuesFor(payload map[string]any, source Source, fallback string) []string {
+	if len(source.GroupFields) == 0 || strings.TrimSpace(source.GroupMode) != "overlap" {
+		return []string{fallback}
+	}
+	values := make([]string, 0, len(source.GroupFields))
+	for _, field := range source.GroupFields {
+		value, ok := payload[field]
+		if !ok || value == nil {
+			continue
+		}
+		text := strings.TrimSpace(fmt.Sprint(value))
+		if text != "" {
+			values = append(values, field+"="+text)
+		}
+	}
+	return values
+}
+
+// coalesceGroups closes transitive overlap across independent grouping
+// dimensions. Composite keys alone allow one speaker in two environments,
+// or one environment with two speakers, to leak across splits. Connected
+// components keep every row sharing any declared identity together.
+func coalesceGroups(rows []inputRow) {
+	parent := make([]int, len(rows))
+	for i := range parent {
+		parent[i] = i
+	}
+	var find func(int) int
+	find = func(i int) int {
+		if parent[i] != i {
+			parent[i] = find(parent[i])
+		}
+		return parent[i]
+	}
+	first := map[string]int{}
+	for i, row := range rows {
+		for _, value := range row.GroupValues {
+			if previous, ok := first[value]; ok {
+				a, b := find(i), find(previous)
+				if a != b {
+					if a < b {
+						parent[b] = a
+					} else {
+						parent[a] = b
+					}
+				}
+			} else {
+				first[value] = i
+			}
+		}
+	}
+	for i := range rows {
+		root := find(i)
+		rows[i].Group = "component=" + rows[root].ID
+	}
 }
 
 // canonicalContent is the deduplication identity. It deliberately ignores
@@ -572,6 +653,7 @@ func assignSplits(rows []inputRow, spec SplitSpec) (map[string]string, []string,
 	}
 	if field := strings.TrimSpace(spec.Field); field != "" {
 		assignments := map[string]string{}
+		groupSplits := map[string]string{}
 		for _, row := range rows {
 			raw, _ := row.Payload[field].(string)
 			name := strings.TrimSpace(raw)
@@ -580,6 +662,12 @@ func assignSplits(rows []inputRow, spec SplitSpec) (map[string]string, []string,
 			}
 			if spec.Ratios[name] <= 0 {
 				return nil, nil, fmt.Errorf("row %s assigns split %q but that split has no ratio", row.ID, name)
+			}
+			if previous, ok := groupSplits[row.Group]; row.GroupStrict && ok && previous != name {
+				return nil, nil, fmt.Errorf("group %q crosses explicit splits %q and %q", row.Group, previous, name)
+			}
+			if row.GroupStrict {
+				groupSplits[row.Group] = name
 			}
 			assignments[row.ID] = name
 		}

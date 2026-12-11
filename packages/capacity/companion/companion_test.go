@@ -3,16 +3,16 @@ package companion_test
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"os/exec"
-	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	capacityapp "github.com/vrooli/vrooli/internal/app/capacity"
+	engine "github.com/vrooli/vrooli/internal/capacity"
 	"github.com/vrooli/vrooli/packages/capacity/companion"
+	"github.com/vrooli/vrooli/packages/capacity/companion/companiontest"
 )
 
 // Scenario: the broker's upshift callback is accepted by every adopter.
@@ -58,7 +58,7 @@ func TestRunnerStopsAfterParentDeath(t *testing.T) {
 			t.Fatal("observer ran after parent death")
 			return companion.Footprint{}, nil
 		}),
-		Exec:        func(context.Context, string, ...string) ([]byte, error) { return []byte(`{"claims":[]}`), nil },
+		Ledger:      newHost(t).Ledger,
 		ParentPID:   4242,
 		ParentAlive: func(pid int) bool { return pid != 4242 },
 		Interval:    time.Millisecond,
@@ -89,7 +89,7 @@ func TestRunnerUsesLiveParentPIDWithoutInjectedSeam(t *testing.T) {
 			observed++
 			return companion.Footprint{}, nil
 		}),
-		Exec:      func(context.Context, string, ...string) ([]byte, error) { return []byte(`{"claims":[]}`), nil },
+		Ledger:    newHost(t).Ledger,
 		ParentPID: parent.Process.Pid,
 		Interval:  time.Millisecond,
 		Log:       &log,
@@ -128,7 +128,7 @@ func TestRunnerDetectsDeadParentPIDWithoutInjectedSeam(t *testing.T) {
 			t.Fatal("observer ran after production parent check reported death")
 			return companion.Footprint{}, nil
 		}),
-		Exec:      func(context.Context, string, ...string) ([]byte, error) { return []byte(`{"claims":[]}`), nil },
+		Ledger:    newHost(t).Ledger,
 		ParentPID: pid,
 		Interval:  time.Millisecond,
 		Log:       &log,
@@ -149,7 +149,7 @@ func TestCommandRequiresExplicitParentPID(t *testing.T) {
 		Config: companion.Config{
 			Resource: "demo",
 			Observer: companion.ObserverFunc(func(context.Context) (companion.Footprint, error) { return companion.Footprint{}, nil }),
-			Exec:     func(context.Context, string, ...string) ([]byte, error) { return []byte(`{"claims":[]}`), nil },
+			Ledger:   newHost(t).Ledger,
 		},
 		Stderr: &bytes.Buffer{},
 	}, []string{"--once"})
@@ -160,264 +160,110 @@ func TestCommandRequiresExplicitParentPID(t *testing.T) {
 
 // Feature: one reporting loop, three observations
 //
-//	As three resource CLIs
-//	I want the claim, resize, release and heartbeat logic in one place
-//	So that a fix lands once instead of three times, and a broker outage never
+//	As the resource CLIs that run the companion
+//	I want the claim, release and heartbeat logic in one place
+//	So that a fix lands once instead of per resource, and a ledger outage never
 //	stops inference.
+//
+// Every scenario below runs against a real ledger in a temporary directory.
 
-// recorder captures the CLI calls the loop makes.
-type recorder struct {
-	calls   []string
-	list    string
-	listErr error
-	failOn  string
-	// claimResp is the JSON a successful `capacity claim` returns.
-	claimResp   string
-	releaseResp string
-}
-
-func (r *recorder) exec(_ context.Context, name string, args ...string) ([]byte, error) {
-	call := name + " " + strings.Join(args, " ")
-	r.calls = append(r.calls, call)
-	if len(args) >= 2 && args[1] == "list" {
-		if r.listErr != nil {
-			return nil, r.listErr
-		}
-		return []byte(r.list), nil
-	}
-	if r.failOn != "" && strings.Contains(call, r.failOn) {
-		return nil, errors.New("broker unavailable")
-	}
-	if len(args) >= 2 && args[1] == "release" && r.releaseResp != "" {
-		return []byte(r.releaseResp), nil
-	}
-	if len(args) >= 2 && args[1] == "claim" && r.claimResp != "" {
-		return []byte(r.claimResp), nil
-	}
-	if len(args) >= 2 && (args[1] == "heartbeat" || args[1] == "resize") {
-		var payload struct {
-			Claims []map[string]any `json:"claims"`
-		}
-		if json.Unmarshal([]byte(r.list), &payload) == nil && len(payload.Claims) == 1 {
-			c := payload.Claims[0]
-			if args[1] == "resize" {
-				c["generation"] = c["generation"].(float64) + 1
-			}
-			return json.Marshal(c)
-		}
-	}
-	return []byte(`{}`), nil
-}
-
-func (r *recorder) sawCall(fragment string) bool {
-	return slices.ContainsFunc(r.calls, func(call string) bool { return strings.Contains(call, fragment) })
-}
-
-func runnerFor(t *testing.T, rec *recorder, footprint companion.Footprint, observeErr error) *companion.Runner {
-	t.Helper()
-	runner, err := companion.New(companion.Config{
-		Resource: "ollama",
-		Observer: companion.ObserverFunc(func(context.Context) (companion.Footprint, error) {
-			return footprint, observeErr
-		}),
-		Exec:           rec.exec,
-		PreferredBytes: 11 << 30,
-		FloorBytes:     3 << 30,
-		Priority:       "service",
-	})
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	return runner
-}
-
-const noClaims = `{"claims":[]}`
-
-func oneClaim(amount int64) string {
-	return `{"claims":[{"claim_id":"clm-o","owner_id":"ollama","owner_kind":"resource","resource_kind":"vram","gpu_index":0,"amount_bytes":` + itoa(amount) + `,"generation":3,"status":"granted"}]}`
-}
-
-func TestAdmissionRequiredReservationNeverResizesAnExistingClaimUpward(t *testing.T) {
-	rec := &recorder{list: oneClaim(4 << 30)}
-	var log bytes.Buffer
-	runner, err := companion.New(companion.Config{
-		Resource: "ollama",
-		Observer: companion.ObserverFunc(func(context.Context) (companion.Footprint, error) {
-			return companion.Footprint{Bytes: 8 << 30, AdmissionRequired: true, ObservedBytes: 2 << 30}, nil
-		}),
-		Exec:           rec.exec,
-		PreferredBytes: 8 << 30,
-		FloorBytes:     8 << 30,
-		Log:            &log,
-	})
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	runner.SyncOnce(context.Background())
-	if rec.sawCall("capacity resize") {
-		t.Fatalf("calls = %v; a pending reservation cannot bypass admission by resizing an existing claim", rec.calls)
-	}
-	if !strings.Contains(log.String(), "refusing an unadmitted resize") {
-		t.Fatal("expected an actionable admission refusal in companion log")
-	}
-}
-
-func TestEmptyOllamaReleasesAnUndersizedClaimBeforeStrictReadmission(t *testing.T) {
-	rec := &recorder{
-		list:        oneClaim(4 << 30),
-		releaseResp: `{"claim_id":"clm-o","owner_id":"ollama","owner_kind":"resource","resource_kind":"vram","gpu_index":0,"amount_bytes":4294967296,"generation":4,"status":"released"}`,
-		claimResp:   `{"claim":{"claim_id":"clm-new","owner_id":"ollama","owner_kind":"resource","resource_kind":"vram","gpu_index":0,"amount_bytes":8589934592,"generation":1,"status":"granted"}}`,
-	}
-	runner, err := companion.New(companion.Config{
-		Resource: "ollama",
-		Observer: companion.ObserverFunc(func(context.Context) (companion.Footprint, error) {
-			return companion.Footprint{Bytes: 8 << 30, AdmissionRequired: true, ClaimPreferredBytes: 8 << 30, ClaimFloorBytes: 8 << 30}, nil
-		}),
-		Exec:           rec.exec,
-		PreferredBytes: 12 << 30,
-		FloorBytes:     3 << 30,
-	})
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	runner.SyncOnce(context.Background())
-	if !rec.sawCall("capacity release --claim-id clm-o") || !rec.sawCall("capacity claim --no-reclaim") {
-		t.Fatalf("calls = %v, want release followed by fresh no-reclaim claim", rec.calls)
-	}
-	if rec.sawCall("capacity resize") {
-		t.Fatalf("calls = %v, undersized claim must not be resized upward", rec.calls)
-	}
-}
-
-func TestModelReservationCreatesAnExactNoReclaimClaim(t *testing.T) {
-	rec := &recorder{list: noClaims}
-	runner, err := companion.New(companion.Config{
-		Resource: "ollama",
-		Observer: companion.ObserverFunc(func(context.Context) (companion.Footprint, error) {
-			return companion.Footprint{Bytes: 8 << 30, AdmissionRequired: true, ClaimPreferredBytes: 8 << 30, ClaimFloorBytes: 8 << 30}, nil
-		}),
-		Exec:           rec.exec,
-		PreferredBytes: 12 << 30,
-		FloorBytes:     3 << 30,
-		Profile:        `{"steps":[{"label":"small"}]}`,
-	})
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	runner.SyncOnce(context.Background())
-	if len(rec.calls) < 2 {
-		t.Fatalf("calls = %v, want list and exact claim", rec.calls)
-	}
-	claim := rec.calls[1]
-	if !strings.Contains(claim, "--no-reclaim") || !strings.Contains(claim, "--preferred 8589934592") || !strings.Contains(claim, "--floor 8589934592") || strings.Contains(claim, "--profile") {
-		t.Fatalf("claim = %q, want exact model-sized no-reclaim rung without manifest profile", claim)
-	}
-}
-
-type syncLockFixture struct{ held bool }
-
-func (f *syncLockFixture) LockSync(context.Context) (func(), error) {
-	f.held = true
-	return func() { f.held = false }, nil
-}
-
-func TestSyncOnceHoldsReservationLockAcrossObserveAndBrokerMutation(t *testing.T) {
-	lock := &syncLockFixture{}
-	var log bytes.Buffer
-	runner, err := companion.New(companion.Config{
-		Resource: "ollama",
-		Observer: observerWithSyncLock{SyncLocker: lock, observe: func() (companion.Footprint, error) {
-			if !lock.held {
-				t.Fatal("observation ran outside the reservation handoff lock")
-			}
-			return companion.Footprint{Bytes: 8 << 30, AdmissionRequired: true, ClaimPreferredBytes: 8 << 30, ClaimFloorBytes: 8 << 30}, nil
-		}},
-		Exec: func(context.Context, string, ...string) ([]byte, error) {
-			if !lock.held {
-				t.Fatal("broker mutation ran outside the reservation handoff lock")
-			}
-			return []byte(`{"claims":[]}`), nil
-		},
-		Log: &log,
-	})
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	runner.SyncOnce(context.Background())
-	if lock.held {
-		t.Fatal("sync lock remained held after reconciliation")
-	}
-}
-
-type observerWithSyncLock struct {
-	companion.SyncLocker
-	observe func() (companion.Footprint, error)
-}
-
-func (o observerWithSyncLock) Observe(context.Context) (companion.Footprint, error) {
-	return o.observe()
-}
-
-func itoa(v int64) string {
-	digits := ""
-	if v == 0 {
-		return "0"
-	}
-	for v > 0 {
-		digits = string(rune('0'+v%10)) + digits
-		v /= 10
-	}
-	return digits
-}
-
-// Scenario: one claim id survives a claim, resize and release cycle.
+// Scenario: one claim id survives a load, a growing footprint and an unload.
 func TestOneClaimIDSurvivesTheWholeCycle(t *testing.T) {
-	// Given a resource that loads a model, grows, then unloads
-	steps := []struct {
-		scenario  string
-		ledger    string
-		footprint int64
-		wantCall  string
-		banned    string
-	}{
-		{
-			scenario:  "Given nothing claimed and a model loaded, Then a claim is created",
-			ledger:    noClaims,
-			footprint: 4 << 30,
-			wantCall:  "capacity claim --no-reclaim --owner-kind resource --owner-id ollama",
-		},
-		{
-			scenario:  "Given a claim and a materially larger footprint, Then it is resized in place",
-			ledger:    oneClaim(4 << 30),
-			footprint: 12 << 30,
-			wantCall:  "capacity resize --claim-id clm-o --generation 3",
-			banned:    "capacity release",
-		},
-		{
-			scenario:  "Given a claim and everything unloaded, Then it is released",
-			ledger:    oneClaim(12 << 30),
-			footprint: 0,
-			wantCall:  "capacity release --claim-id clm-o",
-		},
+	h := newHost(t)
+	footprint := gib(4)
+	runner := h.runner("ollama", companion.ObserverFunc(func(context.Context) (companion.Footprint, error) {
+		return companion.Footprint{Bytes: footprint}, nil
+	}), func(c *companion.Config) { c.PreferredBytes, c.FloorBytes, c.Priority = gib(11), gib(3), "service" })
+
+	// Given nothing claimed and a model loaded, a claim is created
+	runner.SyncOnce(context.Background())
+	first := h.Only("ollama")
+	if first.AmountBytes != gib(11) || first.Status != "granted" {
+		t.Fatalf("claim = %+v, want the declared 11 GiB granted", first)
+	}
+	row := h.Stored(first.ClaimID)
+	if row.OwnerKind != "resource" || row.Priority != engine.PriorityService || row.GPUIndex == nil || *row.GPUIndex != 0 {
+		t.Fatalf("stored claim = %+v, want a resource-owned service claim on GPU0", row)
 	}
 
-	for _, step := range steps {
-		t.Run(step.scenario, func(t *testing.T) {
-			rec := &recorder{list: step.ledger}
-			runner := runnerFor(t, rec, companion.Footprint{Bytes: step.footprint}, nil)
+	// And a much larger footprint keeps it: same id, same amount, renewed
+	footprint = gib(12)
+	h.Advance(time.Minute)
+	runner.SyncOnce(context.Background())
+	second := h.Only("ollama")
+	if second.ClaimID != first.ClaimID || second.AmountBytes != first.AmountBytes {
+		t.Fatalf("after growth claim = %+v, want the same claim as %+v", second, first)
+	}
+	if beat := h.Stored(first.ClaimID).LastHeartbeatAt; beat == nil || !beat.Equal(h.Now()) {
+		t.Fatalf("last heartbeat = %v, want the growth sync's heartbeat at %v", beat, h.Now())
+	}
 
-			// When the loop syncs once
-			runner.SyncOnce(context.Background())
+	// And everything unloaded releases it, leaving no live claim
+	footprint = 0
+	runner.SyncOnce(context.Background())
+	if live := h.Live("ollama"); len(live) != 0 {
+		t.Fatalf("live claims after unload = %+v, want none", live)
+	}
+	if got := h.Stored(first.ClaimID).Status; got != engine.StatusReleased {
+		t.Fatalf("status after unload = %s, want released", got)
+	}
 
-			// Then it takes the expected ledger action
-			if !rec.sawCall(step.wantCall) {
-				t.Fatalf("calls = %v, want one containing %q", rec.calls, step.wantCall)
-			}
-			// And never the one that would churn the ledger
-			if step.banned != "" && rec.sawCall(step.banned) {
-				t.Fatalf("calls = %v, must not contain %q", rec.calls, step.banned)
-			}
-		})
+	// And the next load is admitted afresh
+	footprint = gib(4)
+	runner.SyncOnce(context.Background())
+	if again := h.Only("ollama"); again.ClaimID == first.ClaimID {
+		t.Fatalf("re-load reused released claim %s", again.ClaimID)
+	}
+}
+
+// Scenario: each heartbeat moves the claim's deadline forward.
+func TestHeartbeatsAdvanceTheClaimDeadline(t *testing.T) {
+	h := newHost(t)
+	runner := h.runner("reranker", observed(gib(2)))
+	runner.SyncOnce(context.Background())
+	id := h.Only("reranker").ClaimID
+	before := h.Stored(id)
+	if before.HeartbeatDeadlineAt == nil {
+		t.Fatalf("new claim has no heartbeat deadline: %+v", before)
+	}
+
+	h.Advance(5 * time.Minute)
+	runner.SyncOnce(context.Background())
+
+	after := h.Stored(id)
+	if after.HeartbeatDeadlineAt == nil || !after.HeartbeatDeadlineAt.After(*before.HeartbeatDeadlineAt) {
+		t.Fatalf("deadline %v did not advance past %v", after.HeartbeatDeadlineAt, before.HeartbeatDeadlineAt)
+	}
+	if after.LastHeartbeatAt == nil || !after.LastHeartbeatAt.Equal(h.Now()) {
+		t.Fatalf("last heartbeat = %v, want %v", after.LastHeartbeatAt, h.Now())
+	}
+	if after.AmountBytes != before.AmountBytes {
+		t.Fatalf("a heartbeat changed the amount from %d to %d", before.AmountBytes, after.AmountBytes)
+	}
+}
+
+// Scenario: a claim the ledger lost is admitted again.
+func TestALostClaimIsReadmitted(t *testing.T) {
+	h := newHost(t)
+	runner := h.runner("reranker", observed(gib(2)))
+	runner.SyncOnce(context.Background())
+	lost := h.Only("reranker")
+
+	// Given an operator releases the claim while the resource keeps running
+	if _, err := h.Writer().Release(context.Background(), capacityapp.Ref{ClaimID: lost.ClaimID}); err != nil {
+		t.Fatal(err)
+	}
+	if live := h.Live("reranker"); len(live) != 0 {
+		t.Fatalf("fixture left live claims: %+v", live)
+	}
+
+	// When the companion next syncs
+	runner.SyncOnce(context.Background())
+
+	// Then exactly one live claim exists again, and it is a new one
+	again := h.Only("reranker")
+	if again.ClaimID == lost.ClaimID {
+		t.Fatalf("released claim %s was reused", lost.ClaimID)
 	}
 }
 
@@ -427,61 +273,75 @@ func TestOneClaimIDSurvivesTheWholeCycle(t *testing.T) {
 // claim is the record of that mode; releasing it would erase the degraded state
 // and the broker could never upshift it back.
 func TestDegradedZeroByteClaimHeartbeatsInsteadOfReleasing(t *testing.T) {
-	rec := &recorder{list: strings.Replace(oneClaim(0), `"status":"granted"`, `"status":"degraded"`, 1)}
-	runner := runnerFor(t, rec, companion.Footprint{Bytes: 0}, nil)
+	h := newHost(t)
+	profile := `{"steps":[{"label":"gpu","amount_bytes":4294967296},{"label":"cpu","amount_bytes":0}],"upshift":true}`
+	request := companiontest.VRAM("ollama", "resource", 0, gib(4), 0)
+	request.ProfileJSON = profile
+	created := h.Seed(request)
+	if _, err := h.Writer().Degrade(context.Background(), capacityapp.Ref{ClaimID: created.ClaimID, ToStep: "cpu"}); err != nil {
+		t.Fatal(err)
+	}
+	parked := h.Only("ollama")
+	if parked.Status != "degraded" || parked.AmountBytes != 0 {
+		t.Fatalf("fixture claim = %+v, want a degraded zero-byte claim", parked)
+	}
+	spy := h.spy()
+	runner := h.runner("ollama", observed(0), func(c *companion.Config) { c.Ledger = spy })
 
 	runner.SyncOnce(context.Background())
 
-	if !rec.sawCall("capacity heartbeat --claim-id clm-o") {
-		t.Fatalf("calls = %v, want a heartbeat for the parked claim", rec.calls)
+	if spy.heartbeats != 1 || spy.releases != 0 {
+		t.Fatalf("heartbeats=%d releases=%d, want a heartbeat for the parked claim and no release", spy.heartbeats, spy.releases)
 	}
-	if rec.sawCall("capacity release") {
-		t.Fatalf("calls = %v, a parked claim must not be released", rec.calls)
+	if got := h.Only("ollama"); got.ClaimID != parked.ClaimID || got.Status != "degraded" {
+		t.Fatalf("claim = %+v, want the parked claim still degraded", got)
 	}
 }
 
 func TestGrantedZeroFootprintStillReleases(t *testing.T) {
-	rec := &recorder{list: oneClaim(0)}
-	runner := runnerFor(t, rec, companion.Footprint{Bytes: 0}, nil)
+	h := newHost(t)
+	h.runner("ollama", observed(gib(4))).SyncOnce(context.Background())
+	id := h.Only("ollama").ClaimID
 
-	runner.SyncOnce(context.Background())
+	h.runner("ollama", observed(0)).SyncOnce(context.Background())
 
-	if !rec.sawCall("capacity release --claim-id clm-o") {
-		t.Fatalf("calls = %v, a zero footprint on a granted claim is an unload", rec.calls)
+	if got := h.Stored(id).Status; got != engine.StatusReleased {
+		t.Fatalf("status = %s, a zero footprint on a granted claim is an unload", got)
 	}
 }
 
 func TestActiveClaimListIsCachedDuringNoopBurst(t *testing.T) {
-	rec := &recorder{list: noClaims}
-	runner := runnerFor(t, rec, companion.Footprint{Bytes: 0}, nil)
+	h := newHost(t)
+	spy := h.spy()
+	runner := h.runner("ollama", observed(0), func(c *companion.Config) { c.Ledger = spy })
 	runner.SyncOnce(context.Background())
 	runner.SyncOnce(context.Background())
-	listCalls := 0
-	for _, call := range rec.calls {
-		if strings.Contains(call, "capacity list") {
-			listCalls++
-		}
-	}
-	if listCalls != 1 {
-		t.Fatalf("capacity list calls = %d, want one during a cached noop burst: %v", listCalls, rec.calls)
+	if spy.lists != 1 {
+		t.Fatalf("ledger reads = %d, want one during a cached noop burst", spy.lists)
 	}
 }
 
-// Scenario: footprint jitter heartbeats instead of resizing.
-func TestSmallFootprintChangeHeartbeatsInsteadOfResizing(t *testing.T) {
-	// Given a claim and a footprint that moved less than the threshold
-	rec := &recorder{list: oneClaim(4 << 30)}
-	runner := runnerFor(t, rec, companion.Footprint{Bytes: 4<<30 + 1<<20}, nil)
+// Scenario: an observed size never sets the claim's amount.
+//
+// The ledger sizes each rung from the measured footprint; the companion only
+// reports presence. Whatever the observed size, an existing claim is
+// heartbeated and keeps its amount.
+func TestObservedFootprintNeverResizesTheClaim(t *testing.T) {
+	for _, footprint := range []int64{gib(4) + 1<<20, gib(12), gib(1)} {
+		h := newHost(t)
+		h.runner("ollama", observed(gib(4))).SyncOnce(context.Background())
+		before := h.Only("ollama")
+		spy := h.spy()
 
-	// When the loop syncs
-	runner.SyncOnce(context.Background())
+		h.runner("ollama", observed(footprint), func(c *companion.Config) { c.Ledger = spy }).SyncOnce(context.Background())
 
-	// Then it heartbeats rather than resizing, so jitter does not churn
-	if !rec.sawCall("capacity heartbeat --claim-id clm-o") {
-		t.Fatalf("calls = %v, want a heartbeat", rec.calls)
-	}
-	if rec.sawCall("capacity resize") {
-		t.Fatalf("calls = %v, jitter must not trigger a resize", rec.calls)
+		after := h.Only("ollama")
+		if spy.heartbeats != 1 || spy.releases != 0 || spy.claims != 0 {
+			t.Fatalf("footprint %d: heartbeats=%d releases=%d claims=%d, want one heartbeat only", footprint, spy.heartbeats, spy.releases, spy.claims)
+		}
+		if after.ClaimID != before.ClaimID || after.AmountBytes != before.AmountBytes {
+			t.Fatalf("footprint %d changed the claim from %+v to %+v", footprint, before, after)
+		}
 	}
 }
 
@@ -490,57 +350,49 @@ func TestSmallFootprintChangeHeartbeatsInsteadOfResizing(t *testing.T) {
 // Treating "could not tell" as "holds nothing" would release a live
 // reservation every time a poll timed out.
 func TestFailedObservationLeavesTheLedgerUntouched(t *testing.T) {
-	// Given an observer that cannot answer
-	rec := &recorder{list: oneClaim(4 << 30)}
-	runner := runnerFor(t, rec, companion.Footprint{}, errors.New("api unavailable"))
+	h := newHost(t)
+	h.runner("ollama", observed(gib(4))).SyncOnce(context.Background())
+	before := h.Only("ollama")
+	spy := h.spy()
 
-	// When the loop syncs
-	runner.SyncOnce(context.Background())
+	h.runner("ollama", companion.ObserverFunc(func(context.Context) (companion.Footprint, error) {
+		return companion.Footprint{}, errors.New("api unavailable")
+	}), func(c *companion.Config) { c.Ledger = spy }).SyncOnce(context.Background())
 
-	// Then no ledger mutation happens at all
-	for _, call := range rec.calls {
-		for _, mutation := range []string{"capacity claim", "capacity release", "capacity resize", "capacity heartbeat"} {
-			if strings.Contains(call, mutation) {
-				t.Fatalf("an unavailable observation caused %q; unknown is not zero", call)
-			}
-		}
+	if spy.heartbeats+spy.releases+spy.claims+spy.activities != 0 {
+		t.Fatalf("an unavailable observation mutated the ledger: %+v; unknown is not zero", spy)
+	}
+	if after := h.Only("ollama"); after.Generation != before.Generation {
+		t.Fatalf("claim moved from %+v to %+v", before, after)
 	}
 }
 
-// Scenario: a broker error never stops the loop.
+// Scenario: a ledger error never stops the loop, and is reported.
 func TestLedgerErrorsFailOpen(t *testing.T) {
 	cases := []struct {
 		scenario string
-		rec      *recorder
+		seed     bool
+		shape    func(*spy)
+		wantLog  string
 	}{
-		{scenario: "Given the ledger listing fails, Then the loop skips mutations and continues", rec: &recorder{listErr: errors.New("broker down")}},
-		{scenario: "Given the claim call fails, Then the loop continues", rec: &recorder{list: noClaims, failOn: "capacity claim"}},
-		{scenario: "Given the resize call fails, Then the loop continues", rec: &recorder{list: oneClaim(1 << 30), failOn: "capacity resize"}},
+		{scenario: "Given the ledger read fails, Then the loop skips mutations and continues", shape: func(s *spy) { s.listErr = errors.New("ledger down") }, wantLog: "ledger unavailable"},
+		{scenario: "Given the claim call fails, Then the loop continues", shape: func(s *spy) { s.claimErr = errors.New("ledger down") }, wantLog: "claim failed"},
+		{scenario: "Given the heartbeat call fails, Then the loop continues", seed: true, shape: func(s *spy) { s.heartbeatErr = errors.New("ledger down") }, wantLog: "heartbeat failed"},
 	}
-
 	for _, tc := range cases {
 		t.Run(tc.scenario, func(t *testing.T) {
-			// Given a broker that errors
-			var log strings.Builder
-			runner, err := companion.New(companion.Config{
-				Resource: "ollama",
-				Observer: companion.ObserverFunc(func(context.Context) (companion.Footprint, error) {
-					return companion.Footprint{Bytes: 12 << 30}, nil
-				}),
-				Exec: tc.rec.exec,
-				Log:  &log,
-			})
-			if err != nil {
-				t.Fatalf("New: %v", err)
+			h := newHost(t)
+			if tc.seed {
+				h.runner("ollama", observed(gib(4))).SyncOnce(context.Background())
 			}
+			spy := h.spy(tc.shape)
+			var log strings.Builder
+			runner := h.runner("ollama", observed(gib(12)), func(c *companion.Config) { c.Ledger, c.Log = spy, &log })
 
-			// When the loop syncs
-			// Then it does not panic and does not stop
 			runner.SyncOnce(context.Background())
 
-			// And the failure is reported rather than swallowed silently
-			if tc.rec.failOn != "" && !strings.Contains(log.String(), "failed") {
-				t.Fatalf("log = %q, want a visible mutation failure", log.String())
+			if !strings.Contains(log.String(), tc.wantLog) {
+				t.Fatalf("log = %q, want a visible %q", log.String(), tc.wantLog)
 			}
 		})
 	}
@@ -548,40 +400,33 @@ func TestLedgerErrorsFailOpen(t *testing.T) {
 
 // Scenario: an observer that reports activity has it forwarded.
 func TestActivityIsForwardedWhenTheObserverReportsIt(t *testing.T) {
-	// Given an observer that knows the resource is working
-	rec := &recorder{list: oneClaim(4 << 30)}
-	runner, err := companion.New(companion.Config{
-		Resource: "whisper",
-		Observer: companion.ObserverFunc(func(context.Context) (companion.Footprint, error) {
-			return companion.Footprint{Bytes: 4 << 30, Activity: companion.ActivityActive}, nil
-		}),
-		Exec: rec.exec,
-	})
-	if err != nil {
-		t.Fatalf("New: %v", err)
+	h := newHost(t)
+	h.runner("whisper", observed(gib(4))).SyncOnce(context.Background())
+	if state := h.Only("whisper").ActivityState; state == "active" {
+		t.Fatalf("fixture claim already %s", state)
 	}
-	rec.list = `{"claims":[{"claim_id":"clm-w","owner_id":"whisper","owner_kind":"resource","resource_kind":"vram","gpu_index":0,"amount_bytes":4294967296,"generation":2,"status":"granted"}]}`
 
-	// When the loop syncs
-	runner.SyncOnce(context.Background())
+	h.runner("whisper", companion.ObserverFunc(func(context.Context) (companion.Footprint, error) {
+		return companion.Footprint{Bytes: gib(4), Activity: companion.ActivityActive}, nil
+	})).SyncOnce(context.Background())
 
-	// Then the activity state reaches the broker, which is the idleness truth
-	// source and must never be inferred from the footprint alone
-	if !rec.sawCall("capacity activity --claim-id clm-w --generation 2 --state active") {
-		t.Fatalf("calls = %v, want the activity report", rec.calls)
+	// The broker is the idleness truth source; it must hold what the work owner said.
+	if state := h.Only("whisper").ActivityState; state != "active" {
+		t.Fatalf("activity state = %q, want the reported active", state)
 	}
 }
 
 // Scenario: a misconfigured companion is refused at construction.
 func TestNewRefusesAnIncompleteConfig(t *testing.T) {
+	ledger := newHost(t).Ledger
 	cases := []struct {
 		scenario string
 		cfg      companion.Config
 		wantErr  string
 	}{
-		{scenario: "Given no resource name, Then it is refused", cfg: companion.Config{Observer: companion.ObserverFunc(nil), Exec: func(context.Context, string, ...string) ([]byte, error) { return nil, nil }}, wantErr: "resource name is required"},
-		{scenario: "Given no observer, Then it is refused", cfg: companion.Config{Resource: "ollama", Exec: func(context.Context, string, ...string) ([]byte, error) { return nil, nil }}, wantErr: "observer is required"},
-		{scenario: "Given no exec seam, Then it is refused", cfg: companion.Config{Resource: "ollama", Observer: companion.ObserverFunc(nil)}, wantErr: "exec seam is required"},
+		{scenario: "Given no resource name, Then it is refused", cfg: companion.Config{Observer: companion.ObserverFunc(nil), Ledger: ledger}, wantErr: "resource name is required"},
+		{scenario: "Given no observer, Then it is refused", cfg: companion.Config{Resource: "ollama", Ledger: ledger}, wantErr: "observer is required"},
+		{scenario: "Given no ledger, Then it is refused", cfg: companion.Config{Resource: "ollama", Observer: companion.ObserverFunc(nil)}, wantErr: "ledger is required"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.scenario, func(t *testing.T) {
@@ -595,272 +440,305 @@ func TestNewRefusesAnIncompleteConfig(t *testing.T) {
 
 // Scenario: cancelling the context stops the loop cleanly.
 func TestRunReturnsCleanlyOnCancellation(t *testing.T) {
-	// Given a running loop
-	rec := &recorder{list: noClaims}
-	runner := runnerFor(t, rec, companion.Footprint{}, nil)
+	runner := newHost(t).runner("ollama", observed(0))
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	// When the context is already cancelled
-	// Then Run returns nil: being asked to stop is not a failure
+	// Run returns nil: being asked to stop is not a failure
 	if err := runner.Run(ctx); err != nil {
 		t.Fatalf("Run() = %v, want nil on cancellation", err)
 	}
 }
 
-func TestReporterHeartbeatRejectsForeignIdentityAndPreservesCAS(t *testing.T) {
-	for _, mode := range []string{"foreign-owner", "foreign-kind", "missing-generation", "stale-generation"} {
-		t.Run(mode, func(t *testing.T) {
-			heartbeats := 0
-			payload := `{"claims":[{"claim_id":"mine","owner_id":"model","owner_kind":"resource","resource_kind":"vram","gpu_index":0,"status":"granted","generation":7}]}`
-			switch mode {
-			case "foreign-owner":
-				payload = strings.ReplaceAll(payload, `"model"`, `"ollama"`)
-			case "foreign-kind":
-				payload = strings.ReplaceAll(payload, `"resource"`, `"op"`)
-			case "missing-generation":
-				payload = strings.ReplaceAll(payload, `:7`, `:0`)
-			}
-			r := companion.Reporter{Resource: "model", Exec: func(_ context.Context, _ string, args ...string) ([]byte, error) {
-				if args[1] == "list" {
-					return []byte(payload), nil
-				}
-				if args[1] != "heartbeat" {
-					t.Fatalf("liveness attempted other mutation: %v", args)
-				}
-				heartbeats++
-				joined := strings.Join(args, " ")
-				if !strings.Contains(joined, "--claim-id mine --generation 7") {
-					t.Fatalf("lost exact identity/CAS: %v", args)
-				}
-				return nil, errors.New("stale generation")
-			}}
-			if err := r.Heartbeat(context.Background()); err == nil {
-				t.Fatal("bad/stale identity accepted")
-			}
-			want := 0
-			if mode == "stale-generation" {
-				want = 1
-			}
-			if heartbeats != want {
-				t.Fatalf("mutations=%d want%d", heartbeats, want)
-			}
-		})
+// Scenario: a pending model reservation never resizes an existing claim up.
+func TestAdmissionRequiredReservationNeverResizesAnExistingClaimUpward(t *testing.T) {
+	h := newHost(t)
+	h.runner("ollama", observed(gib(4))).SyncOnce(context.Background())
+	before := h.Only("ollama")
+	var log strings.Builder
+	spy := h.spy()
+	runner := h.runner("ollama", companion.ObserverFunc(func(context.Context) (companion.Footprint, error) {
+		return companion.Footprint{Bytes: gib(8), AdmissionRequired: true, ObservedBytes: gib(2)}, nil
+	}), func(c *companion.Config) { c.Ledger, c.Log, c.PreferredBytes, c.FloorBytes = spy, &log, gib(8), gib(8) })
+
+	runner.SyncOnce(context.Background())
+
+	if after := h.Only("ollama"); after.ClaimID != before.ClaimID || after.AmountBytes != before.AmountBytes {
+		t.Fatalf("claim changed from %+v to %+v; a pending reservation cannot bypass admission", before, after)
+	}
+	if spy.releases+spy.claims != 0 || !strings.Contains(log.String(), "refusing an unadmitted resize") {
+		t.Fatalf("releases=%d claims=%d log=%q, want an actionable admission refusal", spy.releases, spy.claims, log.String())
 	}
 }
 
+func TestEmptyOllamaReleasesAnUndersizedClaimBeforeStrictReadmission(t *testing.T) {
+	h := newHost(t)
+	h.runner("ollama", observed(gib(4))).SyncOnce(context.Background())
+	old := h.Only("ollama")
+	runner := h.runner("ollama", companion.ObserverFunc(func(context.Context) (companion.Footprint, error) {
+		return companion.Footprint{Bytes: gib(8), AdmissionRequired: true, ClaimPreferredBytes: gib(8), ClaimFloorBytes: gib(8)}, nil
+	}), func(c *companion.Config) { c.PreferredBytes, c.FloorBytes = gib(12), gib(3) })
+
+	runner.SyncOnce(context.Background())
+
+	fresh := h.Only("ollama")
+	if fresh.ClaimID == old.ClaimID || fresh.AmountBytes != gib(8) {
+		t.Fatalf("claim = %+v, want a fresh exact 8 GiB claim replacing %s", fresh, old.ClaimID)
+	}
+	if got := h.Stored(old.ClaimID).Status; got != engine.StatusReleased {
+		t.Fatalf("undersized claim status = %s, want released", got)
+	}
+}
+
+func TestModelReservationCreatesAnExactNoReclaimClaim(t *testing.T) {
+	h := newHost(t)
+	runner := h.runner("ollama", companion.ObserverFunc(func(context.Context) (companion.Footprint, error) {
+		return companion.Footprint{Bytes: gib(8), AdmissionRequired: true, ClaimPreferredBytes: gib(8), ClaimFloorBytes: gib(8)}, nil
+	}), func(c *companion.Config) {
+		c.PreferredBytes, c.FloorBytes, c.Profile = gib(12), gib(3), `{"steps":[{"label":"small","amount_bytes":3221225472}]}`
+	})
+
+	runner.SyncOnce(context.Background())
+
+	claim := h.Only("ollama")
+	row := h.Stored(claim.ClaimID)
+	if row.AmountBytes != gib(8) || row.PreferredBytes != gib(8) || row.FloorBytes != gib(8) || row.DegradeProfile != nil {
+		t.Fatalf("claim = %+v, want the exact model-sized rung without the manifest profile", row)
+	}
+}
+
+// Scenario: the claim stays untouched unless the whole observe-and-mutate runs
+// under the reservation handoff lock.
+type observerWithSyncLock struct {
+	companion.SyncLocker
+	observe func() (companion.Footprint, error)
+}
+
+func (o observerWithSyncLock) Observe(context.Context) (companion.Footprint, error) {
+	return o.observe()
+}
+
+type syncLockFixture struct{ held bool }
+
+func (f *syncLockFixture) LockSync(context.Context) (func(), error) {
+	f.held = true
+	return func() { f.held = false }, nil
+}
+
+func TestSyncOnceHoldsReservationLockAcrossObserveAndLedgerMutation(t *testing.T) {
+	h := newHost(t)
+	lock := &syncLockFixture{}
+	spy := h.spy(func(s *spy) { s.lockHeld = func() bool { return lock.held } })
+	runner := h.runner("ollama", observerWithSyncLock{SyncLocker: lock, observe: func() (companion.Footprint, error) {
+		if !lock.held {
+			t.Fatal("observation ran outside the reservation handoff lock")
+		}
+		return companion.Footprint{Bytes: gib(8), AdmissionRequired: true, ClaimPreferredBytes: gib(8), ClaimFloorBytes: gib(8)}, nil
+	}}, func(c *companion.Config) { c.Ledger = spy })
+
+	runner.SyncOnce(context.Background())
+
+	if lock.held {
+		t.Fatal("sync lock remained held after reconciliation")
+	}
+	if spy.lists == 0 || spy.claims != 1 {
+		t.Fatalf("lists=%d claims=%d, want the reconciliation to have read and claimed under the lock", spy.lists, spy.claims)
+	}
+}
+
+// Scenario: a ledger that cannot be trusted causes no mutation and no cached absence.
 func TestUntrustedLedgerCannotCauseMutation(t *testing.T) {
-	valid := `{"claim_id":"mine","owner_id":"ollama","owner_kind":"resource","resource_kind":"vram","gpu_index":0,"generation":3,"status":"granted","amount_bytes":4294967296}`
-	for _, mode := range []string{"error", "malformed", "missing-claims", "null-claims", "duplicate", "missing-gpu", "missing-generation", "unknown-owner-kind", "unknown-resource-kind", "unknown-status"} {
+	for _, mode := range []string{"error", "duplicate", "missing-generation"} {
 		t.Run(mode, func(t *testing.T) {
-			payload := `{"claims":[` + valid + `]}`
-			switch mode {
-			case "malformed":
-				payload = "{"
-			case "missing-claims":
-				payload = "{}"
-			case "null-claims":
-				payload = `{"claims":null}`
-			case "duplicate":
-				payload = `{"claims":[` + valid + `,` + valid + `]}`
-			case "missing-gpu":
-				payload = strings.ReplaceAll(payload, `"gpu_index":0,`, "")
-			case "missing-generation":
-				payload = strings.ReplaceAll(payload, `"generation":3,`, "")
-			case "unknown-owner-kind":
-				payload = strings.ReplaceAll(payload, `"owner_kind":"resource"`, `"owner_kind":"resourc"`)
-			case "unknown-resource-kind":
-				payload = strings.ReplaceAll(payload, `"resource_kind":"vram"`, `"resource_kind":"vrma"`)
-			case "unknown-status":
-				payload = strings.ReplaceAll(payload, `"status":"granted"`, `"status":"grantd"`)
-			}
-			lists, mutations := 0, 0
-			runner, err := companion.New(companion.Config{Resource: "ollama", Observer: companion.ObserverFunc(func(context.Context) (companion.Footprint, error) {
-				return companion.Footprint{Bytes: 4 << 30, Activity: "active"}, nil
-			}), Exec: func(_ context.Context, _ string, args ...string) ([]byte, error) {
-				if args[1] == "list" {
-					lists++
-					if mode == "error" {
-						return nil, errors.New("list down")
-					}
-					return []byte(payload), nil
-				}
-				mutations++
-				return nil, nil
-			}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			h := newHost(t)
+			h.Seed(companiontest.VRAM("ollama", "resource", 0, gib(4), gib(4)))
+			spy := h.spy(func(s *spy) {
+				s.Ledger = &listShaper{Ledger: h.Ledger, mode: mode}
+			})
+			runner := h.runner("ollama", companion.ObserverFunc(func(context.Context) (companion.Footprint, error) {
+				return companion.Footprint{Bytes: gib(4), Activity: "active"}, nil
+			}), func(c *companion.Config) { c.Ledger = spy })
+
 			runner.SyncOnce(context.Background())
 			runner.SyncOnce(context.Background())
-			if mutations != 0 || lists != 2 {
-				t.Fatalf("unknown list mutated or cached absence: mutations=%d lists=%d", mutations, lists)
+
+			if spy.heartbeats+spy.releases+spy.claims+spy.activities != 0 || spy.lists != 2 {
+				t.Fatalf("untrusted list mutated or cached absence: %+v", spy)
 			}
-			reporterPayload := payload
-			if strings.HasPrefix(mode, "unknown-") {
-				reporterPayload = `{"claims":[` + strings.TrimSuffix(strings.TrimPrefix(payload, `{"claims":[`), `]}`) + `,` + valid + `]}`
-			}
-			reporter := companion.Reporter{Resource: "ollama", Exec: func(_ context.Context, _ string, args ...string) ([]byte, error) {
-				if args[1] != "list" {
-					t.Fatalf("unknown Reporter evidence caused mutation: %v", args)
-				}
-				if mode == "error" {
-					return nil, errors.New("list down")
-				}
-				return []byte(reporterPayload), nil
-			}}
+			reporter := companion.Reporter{Resource: "ollama", Ledger: spy.Ledger}
 			if claim, ok := reporter.ActiveClaim(context.Background()); ok {
-				t.Fatalf("Reporter accepted untrusted list: %+v", claim)
+				t.Fatalf("Reporter accepted an untrusted list: %+v", claim)
 			}
 			reporter.ReportActivity(context.Background(), "active")
+			if got := h.Stored(h.Live("ollama")[0].ClaimID).ActivityState; got == "active" {
+				t.Fatalf("Reporter wrote activity from an untrusted list")
+			}
 		})
 	}
 }
 
-func TestRunnerAndReporterShareExactResourceVRAMGPUSelection(t *testing.T) {
-	payload := `{"claims":[{"claim_id":"scenario","owner_id":"ollama","owner_kind":"scenario","resource_kind":"vram","gpu_index":0,"generation":1,"status":"granted"},{"claim_id":"cpu","owner_id":"ollama","owner_kind":"resource","resource_kind":"cpu","generation":1,"status":"granted"},{"claim_id":"ram","owner_id":"ollama","owner_kind":"resource","resource_kind":"ram","generation":1,"status":"granted"},{"claim_id":"operation","owner_id":"ollama","owner_kind":"op","resource_kind":"vram","gpu_index":0,"generation":1,"status":"granted"},{"claim_id":"other-gpu","owner_id":"ollama","owner_kind":"resource","resource_kind":"vram","gpu_index":1,"generation":1,"status":"granted"},{"claim_id":"right","owner_id":"ollama","owner_kind":"resource","resource_kind":"vram","gpu_index":0,"generation":7,"status":"degraded","amount_bytes":4294967296}]}`
-	var calls []string
-	exec := func(_ context.Context, _ string, args ...string) ([]byte, error) {
-		calls = append(calls, strings.Join(args, " "))
-		if args[1] == "list" {
-			return []byte(payload), nil
+// listShaper answers the claim list the way a damaged ledger would.
+type listShaper struct {
+	companion.Ledger
+	mode string
+}
+
+func (l *listShaper) ActiveClaims(ctx context.Context, owner string) ([]companion.LedgerClaim, error) {
+	claims, err := l.Ledger.ActiveClaims(ctx, owner)
+	switch l.mode {
+	case "error":
+		return nil, errors.New("list down")
+	case "duplicate":
+		return append(claims, claims...), err
+	case "missing-generation":
+		for i := range claims {
+			claims[i].Generation = 0
 		}
-		return []byte(`{}`), nil
 	}
-	runner, err := companion.New(companion.Config{Resource: "ollama", Observer: companion.ObserverFunc(func(context.Context) (companion.Footprint, error) { return companion.Footprint{Bytes: 4 << 30}, nil }), Exec: exec})
-	if err != nil {
-		t.Fatal(err)
+	return claims, err
+}
+
+// Scenario: the runner and the reporter pick the same exact claim.
+func TestRunnerAndReporterShareExactResourceVRAMGPUSelection(t *testing.T) {
+	h := newHost(t)
+	decoys := []capacityapp.ClaimView{
+		h.Seed(companiontest.VRAM("ollama", "scenario", 0, gib(1), gib(1))),
+		h.Seed(companiontest.VRAM("ollama", "op", 0, gib(1), gib(1))),
+		h.Seed(companiontest.VRAM("ollama", "resource", 1, gib(1), gib(1))),
+		h.Seed(capacityapp.ClaimRequest{OwnerKind: "resource", OwnerID: "ollama", ResourceKind: engine.ResourceKindRAM, PreferredBytes: gib(1), FloorBytes: gib(1), NoReclaim: true}),
 	}
-	runner.SyncOnce(context.Background())
-	if len(calls) != 2 || !strings.Contains(calls[1], "heartbeat --claim-id right --generation 7") {
-		t.Fatalf("wrong selection: %v", calls)
+	right := h.Seed(companiontest.VRAM("ollama", "resource", 0, gib(2), gib(2)))
+	spy := h.spy()
+
+	h.runner("ollama", observed(gib(2)), func(c *companion.Config) { c.Ledger = spy }).SyncOnce(context.Background())
+
+	if spy.heartbeats != 1 || spy.heartbeatGenerations[0] != right.Generation {
+		t.Fatalf("heartbeats=%d generations=%v, want exactly the right claim at generation %d", spy.heartbeats, spy.heartbeatGenerations, right.Generation)
 	}
-	r := companion.Reporter{Resource: "ollama", Exec: exec}
-	got, ok := r.ActiveClaim(context.Background())
-	if !ok || got.ClaimID != "right" {
-		t.Fatalf("reporter selection differs: %+v %v", got, ok)
+	for _, decoy := range decoys {
+		if got := h.Stored(decoy.ClaimID); got.Generation != decoy.Generation {
+			t.Fatalf("decoy %s (%s %s) was touched: %+v", decoy.ClaimID, decoy.OwnerKind, decoy.ResourceKind, got)
+		}
+	}
+	got, ok := (companion.Reporter{Resource: "ollama", Ledger: h.Ledger}).ActiveClaim(context.Background())
+	if !ok || got.ClaimID != right.ClaimID {
+		t.Fatalf("reporter selected %+v ok=%v, want %s", got, ok, right.ClaimID)
+	}
+}
+
+// Scenario: a lifecycle-admitted VRAM row without a device is GPU0.
+func TestDefaultDeviceVRAMRowIsSelectableAsGPU0(t *testing.T) {
+	h := newHost(t)
+	lifecycle := h.Seed(capacityapp.ClaimRequest{OwnerKind: "resource", OwnerID: "model", ResourceKind: engine.ResourceKindVRAM, PreferredBytes: gib(4), FloorBytes: gib(4)})
+	if row := h.Stored(lifecycle.ClaimID); row.GPUIndex != nil {
+		t.Fatal("fixture must exercise the lifecycle-compatible nil device row")
+	}
+
+	got, ok := (companion.Reporter{Resource: "model", Ledger: h.Ledger}).ActiveClaim(context.Background())
+
+	if !ok || got.ClaimID != lifecycle.ClaimID || got.GPUIndex == nil || *got.GPUIndex != 0 {
+		t.Fatalf("selected=%+v ok=%v, want the lifecycle row as GPU0", got, ok)
 	}
 }
 
 func TestRAMCompanionUsesRAMClaimWithoutGPUIdentity(t *testing.T) {
-	noClaims := &recorder{list: `{"claims":[]}`}
-	runner, err := companion.New(companion.Config{
-		Resource:     "unstructured-io",
-		ResourceKind: "ram",
-		Observer: companion.ObserverFunc(func(context.Context) (companion.Footprint, error) {
-			return companion.Footprint{Bytes: 1536 << 20}, nil
-		}),
-		Exec: noClaims.exec,
-	})
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	runner.SyncOnce(context.Background())
-	if !noClaims.sawCall("capacity claim --no-reclaim --owner-kind resource --owner-id unstructured-io --resource-kind ram") {
-		t.Fatalf("calls = %v, want a RAM capacity claim", noClaims.calls)
-	}
-	if noClaims.sawCall("--gpu-index") {
-		t.Fatalf("RAM claim unexpectedly included a GPU identity: %v", noClaims.calls)
+	h := newHost(t)
+	ram := func(c *companion.Config) { c.ResourceKind, c.PreferredBytes, c.FloorBytes = "ram", gib(2), gib(2) }
+
+	// Given nothing claimed, a RAM claim is created with no device
+	h.runner("unstructured-io", observed(1536<<20), ram).SyncOnce(context.Background())
+	created := h.Only("unstructured-io")
+	if created.ResourceKind != "ram" || h.Stored(created.ClaimID).GPUIndex != nil {
+		t.Fatalf("claim = %+v, want a RAM claim without a GPU identity", created)
 	}
 
-	withBothKinds := `{"claims":[{"claim_id":"gpu","owner_id":"unstructured-io","owner_kind":"resource","resource_kind":"vram","gpu_index":0,"amount_bytes":4294967296,"generation":1,"status":"granted"},{"claim_id":"ram","owner_id":"unstructured-io","owner_kind":"resource","resource_kind":"ram","amount_bytes":1610612736,"generation":7,"status":"granted"}]}`
-	var calls []string
-	exec := func(_ context.Context, _ string, args ...string) ([]byte, error) {
-		calls = append(calls, strings.Join(args, " "))
-		if args[1] == "list" {
-			return []byte(withBothKinds), nil
-		}
-		return []byte(`{"claim_id":"ram","owner_id":"unstructured-io","owner_kind":"resource","resource_kind":"ram","amount_bytes":1610612736,"generation":7,"status":"granted"}`), nil
+	// And with a VRAM claim also present, only the RAM claim is renewed
+	gpu := h.Seed(companiontest.VRAM("unstructured-io", "resource", 0, gib(4), gib(4)))
+	spy := h.spy()
+	h.runner("unstructured-io", observed(1536<<20), ram, func(c *companion.Config) { c.Ledger = spy }).SyncOnce(context.Background())
+	if spy.heartbeats != 1 || spy.heartbeatGenerations[0] != created.Generation {
+		t.Fatalf("heartbeats=%v, want one for the RAM claim at generation %d", spy.heartbeatGenerations, created.Generation)
 	}
-	runner, err = companion.New(companion.Config{
-		Resource:     "unstructured-io",
-		ResourceKind: "ram",
-		Observer: companion.ObserverFunc(func(context.Context) (companion.Footprint, error) {
-			return companion.Footprint{Bytes: 1536 << 20}, nil
-		}),
-		Exec: exec,
-	})
-	if err != nil {
-		t.Fatalf("New with existing claim: %v", err)
+	if h.Stored(gpu.ClaimID).Generation != gpu.Generation {
+		t.Fatal("the VRAM claim was touched by a RAM companion")
 	}
-	runner.SyncOnce(context.Background())
-	if len(calls) != 2 || !strings.Contains(calls[1], "heartbeat --claim-id ram --generation 7") {
-		t.Fatalf("calls = %v, want heartbeat for the RAM claim", calls)
-	}
-	reporter := companion.Reporter{Resource: "unstructured-io", ResourceKind: "ram", Exec: exec}
-	if got, ok := reporter.ActiveClaim(context.Background()); !ok || got.ClaimID != "ram" {
-		t.Fatalf("Reporter selected %+v, ok=%t; want RAM claim", got, ok)
+	got, ok := (companion.Reporter{Resource: "unstructured-io", ResourceKind: "ram", Ledger: h.Ledger}).ActiveClaim(context.Background())
+	if !ok || got.ClaimID != created.ClaimID {
+		t.Fatalf("Reporter selected %+v ok=%v; want the RAM claim", got, ok)
 	}
 }
 
+// Scenario: activity is reported only against a claim the mutation proved current.
 func TestRunnerUsesCurrentMutationResponseForImmediateActivity(t *testing.T) {
-	for _, mode := range []string{"claim", "resize", "heartbeat", "resize-error", "malformed-response", "release"} {
+	for _, mode := range []string{"claim", "heartbeat", "heartbeat-error", "unreadable-response", "release"} {
 		t.Run(mode, func(t *testing.T) {
-			current := map[string]any{"claim_id": "mine", "owner_id": "ollama", "owner_kind": "resource", "resource_kind": "vram", "gpu_index": 0, "generation": int64(3), "status": "granted", "amount_bytes": int64(4 << 30)}
-			bytes := int64(8 << 30)
-			if mode == "heartbeat" {
-				bytes = 4 << 30
+			h := newHost(t)
+			footprint := gib(8)
+			if mode != "claim" {
+				h.Seed(companiontest.VRAM("ollama", "resource", 0, gib(4), gib(4)))
 			}
 			if mode == "release" {
-				bytes = 0
+				footprint = 0
 			}
-			activities := 0
-			var actions []string
-			runner, err := companion.New(companion.Config{Resource: "ollama", Observer: companion.ObserverFunc(func(context.Context) (companion.Footprint, error) {
-				return companion.Footprint{Bytes: bytes, Activity: "active"}, nil
-			}), Exec: func(_ context.Context, _ string, args ...string) ([]byte, error) {
-				verb := args[1]
-				actions = append(actions, verb)
-				if verb == "list" {
-					if mode == "claim" {
-						return []byte(noClaims), nil
-					}
-					return json.Marshal(map[string]any{"claims": []any{current}})
+			spy := h.spy(func(s *spy) {
+				s.blank = mode == "unreadable-response"
+				if mode == "heartbeat-error" {
+					s.heartbeatErr = errors.New("heartbeat refused")
 				}
-				flag := func(name string) string {
-					for i, a := range args {
-						if a == name && i+1 < len(args) {
-							return args[i+1]
-						}
-					}
-					return ""
-				}
-				if verb == "activity" {
-					activities++
-					gen, _ := strconv.ParseInt(flag("--generation"), 10, 64)
-					if gen != current["generation"].(int64) {
-						t.Fatalf("stale activity gen=%d current=%v", gen, current)
-					}
-					return json.Marshal(current)
-				}
-				if verb == "resize" {
-					if mode == "resize-error" {
-						return nil, errors.New("resize refused")
-					}
-					current["generation"] = int64(4)
-				}
-				if verb == "release" {
-					current["status"] = "released"
-				}
-				if mode == "malformed-response" {
-					return []byte(`{}`), nil
-				}
-				if verb == "claim" {
-					current["generation"] = int64(1)
-					return json.Marshal(map[string]any{"claim": current})
-				}
-				return json.Marshal(current)
-			}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			})
+			runner := h.runner("ollama", companion.ObserverFunc(func(context.Context) (companion.Footprint, error) {
+				return companion.Footprint{Bytes: footprint, Activity: "active"}, nil
+			}), func(c *companion.Config) { c.Ledger = spy })
+
 			runner.SyncOnce(context.Background())
+
 			want := 1
-			if mode == "resize-error" || mode == "malformed-response" || mode == "release" {
+			if mode == "heartbeat-error" || mode == "unreadable-response" || mode == "release" {
 				want = 0
 			}
-			if activities != want {
-				t.Fatalf("activities=%d want=%d actions=%v", activities, want, actions)
+			if spy.activities != want {
+				t.Fatalf("activities = %d, want %d", spy.activities, want)
+			}
+			if want == 1 {
+				// The ledger took the report at the current generation: it would
+				// have refused a stale one.
+				if state := h.Only("ollama").ActivityState; state != "active" {
+					t.Fatalf("activity state = %q, want active", state)
+				}
+			}
+		})
+	}
+}
+
+// Feature: a Reporter heartbeat keeps the claim's exact identity and generation.
+func TestReporterHeartbeatRejectsForeignIdentityAndPreservesCAS(t *testing.T) {
+	for _, mode := range []string{"foreign-owner", "foreign-kind", "missing-generation", "current"} {
+		t.Run(mode, func(t *testing.T) {
+			h := newHost(t)
+			var mine capacityapp.ClaimView
+			switch mode {
+			case "foreign-owner":
+				h.Seed(companiontest.VRAM("ollama", "resource", 0, gib(1), gib(1)))
+			case "foreign-kind":
+				h.Seed(companiontest.VRAM("model", "op", 0, gib(1), gib(1)))
+			default:
+				mine = h.Seed(companiontest.VRAM("model", "resource", 0, gib(1), gib(1)))
+			}
+			spy := h.spy(func(s *spy) {
+				if mode == "missing-generation" {
+					s.Ledger = &listShaper{Ledger: h.Ledger, mode: mode}
+				}
+			})
+			err := companion.Reporter{Resource: "model", Ledger: spy}.Heartbeat(context.Background())
+
+			if mode == "current" {
+				if err != nil || spy.heartbeats != 1 || spy.heartbeatGenerations[0] != mine.Generation {
+					t.Fatalf("err=%v heartbeats=%d generations=%v, want one heartbeat at generation %d", err, spy.heartbeats, spy.heartbeatGenerations, mine.Generation)
+				}
+				return
+			}
+			if err == nil || spy.heartbeats != 0 {
+				t.Fatalf("err=%v heartbeats=%d, want a refusal with no mutation", err, spy.heartbeats)
 			}
 		})
 	}

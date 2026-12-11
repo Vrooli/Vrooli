@@ -35,10 +35,36 @@ type SessionRecord struct {
 // ToolCallRecord is one tool invocation observed in a transcript. Error is the
 // tool's own message, not a synthesized classification.
 type ToolCallRecord struct {
-	Name      string `json:"name"`
-	Status    string `json:"status"`
-	Error     string `json:"error,omitempty"`
-	ErrorType string `json:"error_type,omitempty"`
+	Name       string `json:"name"`
+	Status     string `json:"status"`
+	Error      string `json:"error,omitempty"`
+	ErrorType  string `json:"error_type,omitempty"`
+	DurationMS int64  `json:"duration_ms,omitempty"`
+}
+
+// TurnPhases is the measured latency breakdown of one assistant turn. The
+// phases are disjoint and ordered, so they add up to the turn duration (modulo
+// clock granularity): the provider takes the turn to its first token, the model
+// streams the response or tool call, tools execute (possibly in parallel), and
+// the harness settles the turn.
+//
+// The breakdown is deliberately explicit instead of one latency number. "The
+// turn was slow" is not actionable; "first token took 4.2s and tool handoff
+// took 11s" names the layer to change.
+type TurnPhases struct {
+	FirstTokenMS int64 `json:"first_token_ms"`
+	GenerationMS int64 `json:"generation_ms"`
+	ToolMS       int64 `json:"tool_ms"`
+	SettlementMS int64 `json:"settlement_ms"`
+}
+
+// LatencyBreakdown is the average of each turn phase over the measured samples.
+type LatencyBreakdown struct {
+	Samples      int   `json:"samples"`
+	FirstTokenMS int64 `json:"first_token_ms"`
+	GenerationMS int64 `json:"generation_ms"`
+	ToolMS       int64 `json:"tool_ms"`
+	SettlementMS int64 `json:"settlement_ms"`
 }
 
 // TurnRecord is one assistant turn: what the model emitted and what it cost.
@@ -57,6 +83,7 @@ type TurnRecord struct {
 	ReasoningTokens int              `json:"reasoning_tokens,omitempty"`
 	Cost            float64          `json:"cost,omitempty"`
 	DurationMS      int64            `json:"duration_ms,omitempty"`
+	Phases          *TurnPhases      `json:"phases,omitempty"`
 	At              time.Time        `json:"at,omitempty"`
 }
 
@@ -132,8 +159,48 @@ type ModelTelemetry struct {
 	OutlierTurns       int               `json:"outlier_turns,omitempty"`
 	CacheObserved      bool              `json:"cache_observed"`
 	CacheReadShare     float64           `json:"cache_read_share"`
+	Phases             LatencyBreakdown  `json:"phases,omitempty"`
 	Errors             []CategorySummary `json:"errors,omitempty"`
 	Judged             bool              `json:"judged"`
+
+	// phaseTotals is the running sum behind Phases. It is not serialized: the
+	// report exposes averages, while totals are only needed while aggregating.
+	phaseTotals phaseAggregate
+}
+
+// phaseAggregate accumulates raw phase durations so all averages are computed
+// once, after every sample is known.
+type phaseAggregate struct {
+	Samples      int
+	FirstTokenMS int64
+	GenerationMS int64
+	ToolMS       int64
+	SettlementMS int64
+}
+
+func (a *phaseAggregate) add(phases *TurnPhases) {
+	if phases == nil {
+		return
+	}
+	a.Samples++
+	a.FirstTokenMS += phases.FirstTokenMS
+	a.GenerationMS += phases.GenerationMS
+	a.ToolMS += phases.ToolMS
+	a.SettlementMS += phases.SettlementMS
+}
+
+func (a phaseAggregate) breakdown() LatencyBreakdown {
+	if a.Samples <= 0 {
+		return LatencyBreakdown{}
+	}
+	n := int64(a.Samples)
+	return LatencyBreakdown{
+		Samples:      a.Samples,
+		FirstTokenMS: a.FirstTokenMS / n,
+		GenerationMS: a.GenerationMS / n,
+		ToolMS:       a.ToolMS / n,
+		SettlementMS: a.SettlementMS / n,
+	}
 }
 
 // CalibrationFinding is one measured deviation from a contract threshold.
@@ -167,6 +234,11 @@ type TelemetryReport struct {
 	Errors            ErrorSummary         `json:"errors"`
 	Unmapped          []UnmappedValue      `json:"unmapped,omitempty"`
 	ExcludedSynthetic int                  `json:"excluded_synthetic,omitempty"`
+	Agents            []DimensionTelemetry `json:"agents,omitempty"`
+	Providers         []DimensionTelemetry `json:"providers,omitempty"`
+	Trees             []DimensionTelemetry `json:"trees,omitempty"`
+	Tools             []ToolTelemetry      `json:"tools,omitempty"`
+	Permissions       PermissionTelemetry  `json:"permissions"`
 	Calibration       []CalibrationFinding `json:"calibration,omitempty"`
 	Pass              bool                 `json:"pass"`
 }
@@ -307,6 +379,7 @@ func (a *telemetryAggregate) addTurn(turn TurnRecord) {
 		a.allSessions[turn.SessionID] = true
 	}
 	entry.Turns++
+	entry.phaseTotals.add(turn.Phases)
 	if turn.DurationMS > 0 {
 		// A session may stay open for hours; that is not model latency. Bound
 		// the sample and count the rest so the average stays honest.
@@ -326,21 +399,18 @@ func (a *telemetryAggregate) addTurn(turn TurnRecord) {
 	a.addPriced(entry, key, turn.SessionID, turn.Usage, turn.Cost)
 	if turn.EmptyCompletion() {
 		entry.EmptyTurns++
-		a.observe(key, Observation{Empty: true, HasToolCalls: turn.HasToolCalls})
-	}
-	if strings.TrimSpace(turn.FinishReason) == "error" {
-		a.observe(key, Observation{Error: turn.Error, ErrorType: turn.ErrorType, FinishReason: "error"})
 	}
 	for _, call := range turn.ToolCalls {
 		entry.ToolCalls++
 		if _, ok := a.contract.ObservedState(ObservedToolStatus, call.Status); !ok {
 			a.recordUnmapped(ObservedToolStatus, call.Status, call.Name+" "+call.Error)
 		}
-		if !strings.EqualFold(strings.TrimSpace(call.Status), "error") {
-			continue
+		if strings.EqualFold(strings.TrimSpace(call.Status), "error") {
+			entry.ToolErrors++
 		}
-		entry.ToolErrors++
-		a.observe(key, Observation{Error: call.Error, ErrorType: call.ErrorType, Tool: call.Name})
+	}
+	for _, observation := range turnObservations(turn) {
+		a.observe(key, observation)
 	}
 }
 
@@ -353,12 +423,41 @@ func (a *telemetryAggregate) addCompaction(compaction CompactionRecord) {
 		a.recordUnmapped(ObservedCompactionStatus, compaction.Status, observationLabel(Observation{Error: compaction.Error}))
 	}
 	a.addPriced(entry, key, compaction.SessionID, compaction.Usage, compaction.Cost)
+	if strings.EqualFold(strings.TrimSpace(compaction.Status), "failed") {
+		entry.CompactionFailures++
+	}
+	for _, observation := range compactionObservations(compaction) {
+		a.observe(key, observation)
+	}
+}
+
+// turnObservations is the single definition of the failure shapes one assistant
+// turn contributes. The aggregator and the dimension views must agree on it.
+func turnObservations(turn TurnRecord) []Observation {
+	var observations []Observation
+	if turn.EmptyCompletion() {
+		observations = append(observations, Observation{Empty: true, HasToolCalls: turn.HasToolCalls, Agent: turn.Agent})
+	}
+	if strings.TrimSpace(turn.FinishReason) == "error" {
+		observations = append(observations, Observation{Error: turn.Error, ErrorType: turn.ErrorType, FinishReason: "error", Agent: turn.Agent})
+	}
+	for _, call := range turn.ToolCalls {
+		if !strings.EqualFold(strings.TrimSpace(call.Status), "error") {
+			continue
+		}
+		observations = append(observations, Observation{Error: call.Error, ErrorType: call.ErrorType, Tool: call.Name, Agent: turn.Agent})
+	}
+	return observations
+}
+
+func compactionObservations(compaction CompactionRecord) []Observation {
 	switch strings.ToLower(strings.TrimSpace(compaction.Status)) {
 	case "failed":
-		entry.CompactionFailures++
-		a.observe(key, Observation{Error: compaction.Error, ErrorType: compaction.ErrorType})
+		return []Observation{{Error: compaction.Error, ErrorType: compaction.ErrorType, Agent: compaction.Agent}}
 	case "cancelled", "canceled":
-		a.observe(key, Observation{Cancelled: true})
+		return []Observation{{Cancelled: true, Agent: compaction.Agent}}
+	default:
+		return nil
 	}
 }
 
@@ -426,6 +525,7 @@ func (a *telemetryAggregate) report(telemetry Telemetry) TelemetryReport {
 		sort.Strings(agents)
 		entry.Agents = agents
 		entry.CacheReadShare = entry.Usage.CacheReadShare()
+		entry.Phases = entry.phaseTotals.breakdown()
 		if entry.LatencySamples > 0 {
 			entry.AvgTurnMS = entry.TurnMS / int64(entry.LatencySamples)
 		}
@@ -439,6 +539,7 @@ func (a *telemetryAggregate) report(telemetry Telemetry) TelemetryReport {
 	}
 	report.Totals.CacheReadShare = report.Totals.Usage.CacheReadShare()
 	report.Totals.CacheObserved = report.Totals.Usage.CachedInputTokens > 0 || report.Totals.Usage.CacheWriteTokens > 0
+	report.Totals.Phases = report.Totals.phaseTotals.breakdown()
 	if report.Totals.LatencySamples > 0 {
 		report.Totals.AvgTurnMS = report.Totals.TurnMS / int64(report.Totals.LatencySamples)
 	}
@@ -460,6 +561,9 @@ func (a *telemetryAggregate) report(telemetry Telemetry) TelemetryReport {
 	if finding := a.contract.judgeCompactions(report.Totals); finding != nil {
 		report.Calibration = append(report.Calibration, *finding)
 	}
+	dimensions := a.contract.Dimensions(telemetry)
+	report.Agents, report.Providers, report.Trees = dimensions.Agents, dimensions.Providers, dimensions.Trees
+	report.Tools, report.Permissions = dimensions.Tools, dimensions.Permissions
 	for _, finding := range report.Calibration {
 		if finding.Severity == SeverityError {
 			report.Pass = false
@@ -491,6 +595,20 @@ func (c *Contract) calibrate(model ModelTelemetry) []CalibrationFinding {
 		}
 		if measurement.MaxAvgTurnMS > 0 && model.LatencySamples > 0 && model.AvgTurnMS > measurement.MaxAvgTurnMS {
 			add(SeverityWarning, "turn_latency", "harness", fmt.Sprintf("average turn is %dms, above the %dms ceiling; generation or prehook time is dominating", model.AvgTurnMS, measurement.MaxAvgTurnMS))
+		}
+		if model.Phases.Samples >= measurement.MinTurns {
+			if ceiling := measurement.MaxAvgFirstTokenMS; ceiling > 0 && model.Phases.FirstTokenMS > ceiling {
+				add(SeverityWarning, "first_token_latency", "provider", fmt.Sprintf("average first token takes %dms, above the %dms ceiling; provider prefill or queueing is dominating", model.Phases.FirstTokenMS, ceiling))
+			}
+			if ceiling := measurement.MaxAvgGenerationMS; ceiling > 0 && model.Phases.GenerationMS > ceiling {
+				add(SeverityWarning, "generation_latency", "model", fmt.Sprintf("average generation takes %dms, above the %dms ceiling; output streaming is slow", model.Phases.GenerationMS, ceiling))
+			}
+			if ceiling := measurement.MaxAvgToolMS; ceiling > 0 && model.Phases.ToolMS > ceiling {
+				add(SeverityWarning, "tool_latency", "harness", fmt.Sprintf("average tool execution takes %dms, above the %dms ceiling; tool calls are dominating the turn", model.Phases.ToolMS, ceiling))
+			}
+			if ceiling := measurement.MaxAvgSettlementMS; ceiling > 0 && model.Phases.SettlementMS > ceiling {
+				add(SeverityWarning, "settlement_latency", "harness", fmt.Sprintf("average turn settlement takes %dms, above the %dms ceiling; post-tool harness work is dominating", model.Phases.SettlementMS, ceiling))
+			}
 		}
 	}
 
@@ -588,6 +706,11 @@ func mergeTotals(total, model ModelTelemetry) ModelTelemetry {
 	total.TurnMS += model.TurnMS
 	total.LatencySamples += model.LatencySamples
 	total.OutlierTurns += model.OutlierTurns
+	total.phaseTotals.Samples += model.phaseTotals.Samples
+	total.phaseTotals.FirstTokenMS += model.phaseTotals.FirstTokenMS
+	total.phaseTotals.GenerationMS += model.phaseTotals.GenerationMS
+	total.phaseTotals.ToolMS += model.phaseTotals.ToolMS
+	total.phaseTotals.SettlementMS += model.phaseTotals.SettlementMS
 	if model.MaxTurnMS > total.MaxTurnMS {
 		total.MaxTurnMS = model.MaxTurnMS
 	}

@@ -11,7 +11,7 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
-import { analyzeExperience, buildSessions, loadDeclaredSpec, renderFrictionMarkdown } from './report.js'
+import { analyzeExperience, buildSessions, loadDeclaredSpec, renderFrictionMarkdown, summarizeTasks } from './report.js'
 import {
   createObservedEvidence,
   createPacketObservedBlock,
@@ -21,18 +21,22 @@ import {
 } from './contracts.js'
 import { experienceDataDir, experienceScenarioName, readExperiencePolicy } from './gate.js'
 import { pruneSessions, readSessions, sessionStatus } from './store.js'
+import { selectionIdPattern, traceSelection } from './trace.js'
 import type { ExperienceObservedFlow } from './types.js'
 
 interface Args {
   command: string
   sessions?: string
   scenario?: string
+  selection?: string
+  operation?: string
   spec?: string
   out?: string
   build?: string
   minCount?: number
   maxFlows?: number
   days?: number
+  windowDays?: number
   max?: number
   json: boolean
   quiet: boolean
@@ -50,6 +54,7 @@ function usage(): string {
     'Commands:',
     '  report     Analyze recorded sessions into a friction report (default)',
     '  status     Show session count, size, and retention settings',
+    '  trace      Read browser timing for one selection and operation as JSON',
     '  prune      Delete expired or excess session files',
     '  path       Print the default session directory',
     '  doctor     Check the installed api-base, instrumentation and session attribution',
@@ -57,11 +62,14 @@ function usage(): string {
     'Options:',
     '  --sessions <dir>   Session directory (or its parent)',
     '  --scenario <name>  Scenario name; selects the default directory',
+    '  --selection <id>  Trace: exact selection UUID',
+    '  --operation <id>  Trace: exact operation name',
     '  --spec <dir>       Scenario root or experience/ directory for journey diff',
     '  --out <dir>        Report output directory',
     '  --build <id>       Expected build identity (mismatch marks evidence stale)',
     '  --min-count <n>    Minimum repetitions for a flow (default 3)',
     '  --max-flows <n>    Maximum flows in the report (default 12)',
+    '  --window-days <n>  Report sessions started within the last n days; keeps older data stored',
     '  --days <n>         Retention age for prune (default 30)',
     '  --max <n>          Maximum session files for prune (default 500)',
     '  --automation       Prune: remove sessions a browser automation driver owned',
@@ -80,7 +88,7 @@ function usage(): string {
 
 function parseArgs(argv: string[]): Args {
   const args: Args = { command: 'report', json: false, quiet: false, includeAutomation: false, pruneAutomation: false, pruneEmpty: false }
-  const valueOptions = new Set(['--sessions', '--scenario', '--spec', '--out', '--build', '--min-count', '--max-flows', '--days', '--max'])
+  const valueOptions = new Set(['--sessions', '--scenario', '--selection', '--operation', '--spec', '--out', '--build', '--min-count', '--max-flows', '--days', '--max', '--window-days'])
   let index = 0
   if (argv[0] && !argv[0].startsWith('-')) {
     args.command = argv[0]
@@ -119,6 +127,8 @@ function parseArgs(argv: string[]): Args {
       switch (token) {
         case '--sessions': args.sessions = value; break
         case '--scenario': args.scenario = value; break
+        case '--selection': args.selection = value; break
+        case '--operation': args.operation = value; break
         case '--spec': args.spec = value; break
         case '--out': args.out = value; break
         case '--build': args.build = value; break
@@ -126,6 +136,12 @@ function parseArgs(argv: string[]): Args {
         case '--max-flows': args.maxFlows = Number.parseInt(value, 10); break
         case '--days': args.days = Number.parseInt(value, 10); break
         case '--max': args.max = Number.parseInt(value, 10); break
+        case '--window-days': {
+          const days = Number.parseFloat(value)
+          if (!Number.isFinite(days) || days <= 0) throw new Error('--window-days must be a positive number')
+          args.windowDays = days
+          break
+        }
         default: break
       }
       continue
@@ -195,7 +211,7 @@ function runDoctor(args: Args, scenario: string): number {
   const sessionsDir = resolveSessionsDir(args, scenario)
   const { batches } = readSessions(sessionsDir)
   const sessions = buildSessions(batches)
-  const human = sessions.filter((session) => session.automation === false).length
+  const nonAutomatedSessions = sessions.filter((session) => session.automation === false)
   const automation = sessions.filter((session) => session.automation === true).length
   const unknown = sessions.filter((session) => session.automation === undefined).length
   const fragments = sessions.filter((session) =>
@@ -209,8 +225,14 @@ function runDoctor(args: Args, scenario: string): number {
     process.stdout.write('WARN: the UI serves a different api-base build. Run `pnpm install --ignore-workspace --force` in the UI directory, then restart the scenario.\n')
   }
   process.stdout.write(`server: ${server}\n`)
-  process.stdout.write(`policy: ${policy ? JSON.stringify({ localHosts: policy.localHosts ?? [], capabilities: policy.capabilities?.map((item) => item.id) ?? [] }) : 'none'}\n`)
-  process.stdout.write(`sessions: ${human} human, ${automation} automation, ${unknown} unknown, ${fragments} fragment(s)\n`)
+  process.stdout.write(`policy: ${policy ? JSON.stringify({ localHosts: policy.localHosts ?? [], routeParams: Object.keys(policy.routeParams ?? {}), taskOperations: policy.taskOperations ?? [], capabilities: policy.capabilities?.map((item) => item.id) ?? [] }) : 'none'}\n`)
+  process.stdout.write(`sessions: ${nonAutomatedSessions.length} non-automated, ${automation} automation, ${unknown} unknown, ${fragments} fragment(s)\n`)
+  const operations = policy?.taskOperations ?? []
+  const coverage = new Map(summarizeTasks(nonAutomatedSessions, operations).map((metric) => [metric.operation, metric]))
+  for (const operation of operations) {
+    const metric = coverage.get(operation)
+    process.stdout.write(`non-automated tasks ${operation}: ${metric?.starts ?? 0} started, ${metric?.finished ?? 0} finished, ${metric?.backendMeasured ?? 0} backend measured\n`)
+  }
   if (unknown > 0) {
     process.stdout.write('NOTE: unknown sessions predate attribution or came from a driver that hides itself; prune with --empty if they recorded no actions.\n')
   }
@@ -243,6 +265,9 @@ function runReport(args: Args, scenario: string): number {
     scenario,
     ...(specDir ? { specDir } : {}),
     ...(capabilities ? { capabilities } : {}),
+    ...(policy?.routeParams ? { routeParams: policy.routeParams } : {}),
+    ...(policy?.taskOperations ? { taskOperations: policy.taskOperations } : {}),
+    ...(args.windowDays !== undefined ? { sinceMs: Date.now() - args.windowDays * 24 * 60 * 60 * 1000 } : {}),
     ...(args.includeAutomation ? { includeAutomation: true } : {}),
     ...(args.minCount !== undefined ? { minFlowCount: args.minCount } : {}),
     ...(args.maxFlows !== undefined ? { maxFlows: args.maxFlows } : {}),
@@ -310,6 +335,21 @@ function main(argv: string[]): number {
   switch (args.command) {
     case 'report':
       return runReport(args, scenario)
+    case 'trace': {
+      if (!args.scenario || !args.selection || !selectionIdPattern.test(args.selection) ||
+          !args.operation || !/^[a-z][a-z0-9-]{0,79}$/.test(args.operation)) {
+        process.stderr.write('Trace requires --scenario, a selection UUID, and an operation name.\n')
+        return 2
+      }
+      const { batches, malformed } = readSessions(sessionsDir)
+      const sessions = buildSessions(batches.filter((batch) => batch.scenario === scenario))
+        .filter((session) => args.includeAutomation || session.automation !== true)
+      const attempts = traceSelection(sessions, args.selection, args.operation)
+      process.stdout.write(`${JSON.stringify({
+        scenario, selectionId: args.selection, operation: args.operation, attempts, malformed,
+      }, null, 2)}\n`)
+      return 0
+    }
     case 'status': {
       const status = sessionStatus(sessionsDir)
       process.stdout.write(`${JSON.stringify({

@@ -9,10 +9,11 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	capacity "github.com/vrooli/vrooli/packages/capacity"
 )
 
-// testEpoch is a Wednesday at 09:00 UTC. Window tests use UTC explicitly so
-// weekday and hour arithmetic is independent of the host timezone.
+// testEpoch is a Wednesday at 09:00 UTC.
 var testEpoch = time.Date(2026, time.November, 18, 9, 0, 0, 0, time.UTC)
 
 type fakeClock struct {
@@ -54,46 +55,57 @@ func (l *fakeLease) Release(context.Context) error {
 	return nil
 }
 
-// fakeAdmission grants by default and consumes queued verdicts in order.
+func (l *fakeLease) Heartbeat(context.Context) error { return nil }
+
+// fakeAdmission starts by default and consumes queued answers in order. It
+// holds a lease only for work that does not admit itself, as Broker.Start does.
 type fakeAdmission struct {
 	mu       sync.Mutex
-	verdicts []Verdict
+	answers  []capacity.Start
 	err      error
-	requests []AdmissionRequest
+	requests []StartRequest
 	active   int
 	granted  int
 }
 
-func (f *fakeAdmission) Acquire(_ context.Context, req AdmissionRequest) (Lease, Verdict, error) {
+func (f *fakeAdmission) Start(_ context.Context, req StartRequest) (Lease, capacity.Start, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.requests = append(f.requests, req)
 	if f.err != nil {
-		return nil, Verdict{Kind: VerdictDeny, Reason: f.err.Error()}, f.err
+		return nil, capacity.Start{}, f.err
 	}
-	verdict := Verdict{Kind: VerdictGrant}
-	if len(f.verdicts) > 0 {
-		verdict = f.verdicts[0]
-		f.verdicts = f.verdicts[1:]
+	answer := capacity.Start{Run: true}
+	if len(f.answers) > 0 {
+		answer = f.answers[0]
+		f.answers = f.answers[1:]
 	}
-	if !verdict.Granted() {
-		return nil, verdict, nil
+	if !answer.Run {
+		return nil, answer, nil
+	}
+	f.granted++
+	if req.SelfAdmits {
+		return nil, answer, nil
 	}
 	f.active++
-	f.granted++
-	return &fakeLease{admission: f}, verdict, nil
+	return &fakeLease{admission: f}, answer, nil
 }
 
-func (f *fakeAdmission) push(verdicts ...Verdict) {
+// push queues answers; hold is shorthand for a held answer.
+func (f *fakeAdmission) push(answers ...capacity.Start) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.verdicts = append(f.verdicts, verdicts...)
+	f.answers = append(f.answers, answers...)
 }
 
-func (f *fakeAdmission) snapshot() (requests []AdmissionRequest, active, granted int) {
+func hold(kind, reason string) capacity.Start {
+	return capacity.Start{Hold: kind, Reason: reason}
+}
+
+func (f *fakeAdmission) snapshot() (requests []StartRequest, active, granted int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return append([]AdmissionRequest(nil), f.requests...), f.active, f.granted
+	return append([]StartRequest(nil), f.requests...), f.active, f.granted
 }
 
 type fakeExecutor struct {
@@ -129,32 +141,11 @@ func (f *fakeExecutor) seen() []Job {
 	return append([]Job(nil), f.calls...)
 }
 
-type fakeObserver struct {
-	mu    sync.Mutex
-	state HostState
-	err   error
-	calls int
-}
-
-func (o *fakeObserver) Observe(context.Context) (HostState, error) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	o.calls++
-	return o.state, o.err
-}
-
-func (o *fakeObserver) set(state HostState) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	o.state = state
-}
-
 type harness struct {
 	store     *Store
 	clock     *fakeClock
 	admission *fakeAdmission
 	executor  *fakeExecutor
-	observer  *fakeObserver
 	scheduler *Scheduler
 }
 
@@ -162,7 +153,7 @@ type harnessOptions struct {
 	Policy    Policy
 	Admission Admission
 	Executor  Executor
-	Observer  HostObserver
+	Kinds     []string
 	LeaseTTL  time.Duration
 }
 
@@ -179,8 +170,9 @@ func newHarness(t *testing.T, opts harnessOptions) *harness {
 	t.Cleanup(func() { _ = store.Close() })
 
 	policy := opts.Policy
-	if policy.Location == nil {
-		policy.Location = time.UTC
+	kinds := opts.Kinds
+	if len(kinds) == 0 {
+		kinds = []string{"embed", "annotate", "other", KindCommand}
 	}
 	admission := &fakeAdmission{}
 	admissionImpl := Admission(admission)
@@ -203,20 +195,18 @@ func newHarness(t *testing.T, opts harnessOptions) *harness {
 		Policy:     policy,
 		Admission:  admissionImpl,
 		Executor:   executorImpl,
-		Observer:   opts.Observer,
+		Kinds:      kinds,
 		LeaseOwner: "test-runner",
 		LeaseTTL:   opts.LeaseTTL,
 	})
 	if err != nil {
 		t.Fatalf("new scheduler: %v", err)
 	}
-	observer, _ := opts.Observer.(*fakeObserver)
 	return &harness{
 		store:     store,
 		clock:     clock,
 		admission: admission,
 		executor:  executor,
-		observer:  observer,
 		scheduler: scheduler,
 	}
 }
@@ -272,10 +262,10 @@ func jobSpec(id, kind, owner string, mutate ...func(*Job)) Job {
 		ID:            id,
 		Kind:          kind,
 		Owner:         owner,
-		Priority:      PriorityBatch,
-		ResourceClass: ResourceClassCompute,
+		Tier:          TierBatch,
+		Demand:        capacity.Demand{RAMBytes: 64 << 20},
 		ModelAffinity: "nomic-embed-text",
-		Estimate:      Estimate{Seconds: 10, RAMBytes: 64 << 20, Items: 4, Tokens: 512},
+		Estimate:      Estimate{Seconds: 10, Items: 4, Tokens: 512},
 		Value:         1,
 	}
 	for _, apply := range mutate {
@@ -322,7 +312,7 @@ func mustNoError(t *testing.T, err error) {
 func describeJobs(jobs []Job) string {
 	out := ""
 	for _, job := range jobs {
-		out += fmt.Sprintf("%s(%s/%s/%s) ", job.ID, job.State, job.Priority, job.ModelAffinity)
+		out += fmt.Sprintf("%s(%s/%s/%s) ", job.ID, job.State, job.Tier, job.ModelAffinity)
 	}
 	return out
 }

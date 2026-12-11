@@ -11,6 +11,56 @@ viewport clipping. A prior direct-LAN connection used a setup-installed,
 verified persistent admission rule. Trusted local HTTPS and endpoint-change/
 travel qualification remain separate work.
 
+## Launcher startup and Home scene — 10 December 2026
+
+Android remains the authority for selecting the Home app. Portal does not
+self-launch at boot or silently change that selection. The native Home screen
+renders its packaged scene first; seasonal and weather treatments are optional
+local decoration and never hold app launch or initial paint on network access.
+The automatic/manual seasons select locally packaged, distinct seasonal art
+over the accepted Horizon photograph; the base photograph remains shared. The
+calendar season is selected automatically, with a manual season choice in
+Settings → Preferences. A time-of-day wash updates from the TV clock. Cached
+weather adds local condition-specific scene art and tint. The Home weather icon
+can follow the saved condition or use a fixed cloud/sun style, and can be hidden
+from Preferences. Portal's Vrooli and TV-app cards use full-card artwork, a
+corner favorite marker, and a reserved title line that appears on focus without
+changing card geometry.
+
+The weather scene is opt-in. The Home icon opens Settings → Preferences. Enter
+a city or postal code, or enable approximate device location there. Device
+location is requested only after the user presses its control and confirms
+Portal's disclosure; only coarse permission is requested. Coordinates are sent
+to Open-Meteo for the forecast and are not stored by Portal. A manually entered
+place is saved on the TV and sent to Open-Meteo's geocoder and forecast API.
+Ambiguous place names are rejected with a prompt to add a state, region, or
+country instead of silently choosing one match.
+Successful results refresh every 30 minutes; failed or interrupted lookups
+retry after five minutes. The cached condition is applied before lookup; a
+lookup failure keeps the last scene in place. Weather can be turned off, and
+its Home icon style and visibility are configurable. Weather data loads off the
+first-frame path; cached scene art is applied before any refresh. Place names
+use GeoNames.
+Open-Meteo's free API is for non-commercial use and its data require CC BY 4.0
+attribution; commercial deployment must use an eligible plan or another data
+source ([terms](https://open-meteo.com/en/terms), [geocoding API](https://open-meteo.com/en/docs/geocoding-api),
+[forecast API](https://open-meteo.com/en/docs), [GeoNames](https://www.geonames.org/)).
+
+The `PortalApplication` startup hook records build and boot identity and the
+Android process exit associated with the prior app start. It queries exit
+history off the first-frame path. Read-only shell status separates `home.selected`,
+the activity's last foreground/resume times, accessibility service binding,
+and typed `process.exit.history_*` metadata:
+
+```sh
+adb shell content query --uri content://com.vrooli.portal.tv.home.vrooli.status/state
+```
+
+An Android process exit is evidence of process termination, not necessarily
+the reason a Home intent failed. Use system log/Device Control evidence for
+stack traces and OEM/system-server startup failures. The current machine has
+not yet qualified this change on the physical TV.
+
 ## Interaction polish target — 23 October 2026
 
 Operator-directed W3 repair: switch tabs without network/package-discovery or
@@ -60,8 +110,9 @@ One centered opening overlay survives both route resolution and WebView startup;
 the old bottom loading bar is removed. Actual WebView errors retain one return
 control. No Home/accessibility permission or network preference is changed.
 
-The owner build runs navigation, Home-policy/resource, origin and catalogue
-checks. Desired preservation and initial-row regressions failed before repair
+The owner build runs twelve dependency-free policy checks covering navigation,
+Home lifecycle/recovery, metadata safety, weather, and status diagnostics.
+Desired preservation and initial-row regressions failed before repair
 and pass afterwards; additional tests cover alphabetical groups, native app
 return markers and adjacent-tab navigation. Native status timing rows use
 `count/last_us/average_us/max_us`, with no screen text or account content.

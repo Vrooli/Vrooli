@@ -1,0 +1,25 @@
+{
+  "id": "near-miss-values",
+  "order": 11,
+  "detector": "pageRuleCheck",
+  "severity": "info",
+  "threshold": { "maxViolations": 0, "nearMissRatio": 0.1, "minimumGreyLightnessSeparation": 15 },
+  "fixTemplate": "Use the same value or make typography, neutral greys and spacing clearly distinct.",
+  "pastFailure": "A page used nearly identical font sizes, grey tones or gaps that looked like inconsistent attempts at one value.",
+  "source": "L01.4",
+  "calibration": "near-miss-values.json",
+  "core": true,
+  "copy": {
+    "labelKey": "workbench.component.fitLabelNearMissValues",
+    "label": "No near-miss values",
+    "detailKey": "workbench.component.fitDetailNearMissValuesFail",
+    "detail": "Typography, grey tones and spacing are either equal or clearly distinct.",
+    "report": { "probes": ["{\"violations\":1,\"fontPairs\":1,\"greyPairs\":0,\"gapPairs\":0,\"sample\":\"font 16px/17px\"}"] },
+    "details": [
+      { "verdict": "fail", "key": "workbench.component.fitDetailNearMissValuesFail", "fallback": "The page contains nearly identical typography, grey tones or spacing values." },
+      { "verdict": "pass", "key": "workbench.component.fitDetailNearMissValuesPass", "fallback": "No near-miss values were measured." },
+      { "verdict": "unmeasured", "key": "workbench.component.fitDetailNoStage", "fallback": "Nothing was rendered to measure.", "reason": "no-stage" },
+      { "verdict": "unmeasured", "key": "workbench.component.fitDetailUnreported", "fallback": "The preview harness did not report this check." }
+    ]
+  }
+}

@@ -1,0 +1,97 @@
+{
+  "id": "contain",
+  "order": 5,
+  "detector": "buildFixtureChecks",
+  "severity": "error",
+  "threshold": {
+    "slackPixels": 1
+  },
+  "fixTemplate": "Keep rendered content within the component bounds.",
+  "pastFailure": "content spills outside its box",
+  "source": "fixture://contain",
+  "calibration": "contain.json",
+  "appliesTo": "every-reading",
+  "core": true,
+  "copy": {
+    "labelKey": "workbench.component.fitLabelContain",
+    "label": "Stays inside its box",
+    "detailKey": "workbench.component.fitDetailContainFail",
+    "detail": "Content spills {{overflow}} px outside the component box.",
+    "report": {
+      "template": "content spills {{overflowX}}px outside the component",
+      "probes": [
+        "{\"overflowX\":12}",
+        "{\"overflowX\":0,\"viewportX\":9}"
+      ],
+      "cases": [
+        {
+          "conditions": {
+            "overflowX": 0,
+            "viewportX": {
+              "gt": 0
+            }
+          },
+          "template": "component extends {{viewportX}}px past the viewport"
+        }
+      ]
+    },
+    "details": [
+      {
+        "verdict": "pass",
+        "key": "workbench.component.fitDetailContainPass",
+        "fallback": "Nothing spills outside the component box."
+      },
+      {
+        "verdict": "fail",
+        "key": "workbench.component.fitDetailContainViewport",
+        "fallback": "Extends {{overflow}} px past the screen.",
+        "conditions": {
+          "overflowX": 0,
+          "viewportX": {
+            "gt": 0
+          }
+        },
+        "values": {
+          "overflow": {
+            "field": "viewportX",
+            "format": "round"
+          }
+        }
+      },
+      {
+        "verdict": "fail",
+        "key": "workbench.component.fitDetailContainFail",
+        "fallback": "Content spills {{overflow}} px outside the component box.",
+        "values": {
+          "overflow": {
+            "field": "overflowX",
+            "format": "round"
+          }
+        }
+      },
+      {
+        "verdict": "na",
+        "key": "workbench.component.fitDetailRenderEmpty",
+        "fallback": "This fixture renders no visible content by design.",
+        "reason": "renders-nothing"
+      },
+      {
+        "verdict": "na",
+        "key": "workbench.component.fitDetailNotApplicable",
+        "fallback": "This check does not apply to this fixture."
+      },
+      {
+        "verdict": "unmeasured",
+        "key": "workbench.component.fitDetailNoStage",
+        "fallback": "Nothing was rendered to measure.",
+        "reason": "no-stage"
+      },
+      {
+        "verdict": "unmeasured",
+        "key": "workbench.component.fitDetailUnreported",
+        "fallback": "The preview harness did not report this check."
+      }
+    ]
+  },
+  "display": "core"
+}

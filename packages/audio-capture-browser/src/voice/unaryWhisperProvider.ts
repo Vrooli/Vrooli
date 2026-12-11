@@ -3,7 +3,7 @@ import type { PcmCapture } from "../pcmCapture";
 import { RetainedPcmBuffer } from "../retainedPcmBuffer";
 import { VOICE_CAPTURE_AUDIO_CONSTRAINTS } from "./audioConstraints";
 import { acquireMicStream, releaseMicLease, type MicLease, type MicReleaseReason } from "./micOwnership";
-import { AUDIO_BITRATE, classifyMicError, WHISPER_FAILED_SENTINEL, type LastTurnAudio, type TranscriptionProvider } from "./types";
+import { AUDIO_BITRATE, classifyMicFailure, createVoiceProviderFailure, type LastTurnAudio, type TranscriptionProvider } from "./types";
 import type { WakeWordCaptureHandoff } from "./wakeword/passiveListener";
 
 type TranscribeTurn = (blob: Blob, attempts: number, language: string) => Promise<string>;
@@ -27,7 +27,7 @@ export class UnaryWhisperProvider implements TranscriptionProvider {
   private lastTurn: LastTurnAudio | null = null;
   language = "en";
   onResult: ((text: string) => void) | null = null;
-  onError: ((error: string) => void) | null = null;
+  onError: TranscriptionProvider["onError"] = null;
 
   constructor(private readonly transcribe: TranscribeTurn, private readonly options: UnaryWhisperOptions = {}) {}
 
@@ -73,7 +73,7 @@ export class UnaryWhisperProvider implements TranscriptionProvider {
         this.stream = this.lease.stream;
       }
     } catch (err) {
-      this.onError?.(this.options.acquireLegacyStream ? "Microphone access denied" : classifyMicError(err));
+      this.onError?.(classifyMicFailure(err));
       return;
     }
     console.info("[voice] WhisperHTTP: microphone ready in %dms", Date.now() - micStart);
@@ -103,7 +103,7 @@ export class UnaryWhisperProvider implements TranscriptionProvider {
     const resampler = new StreamingPcm16Resampler();
     const capture = await handoff.captureFactory(this.stream, (samples, rate) => {
       this.pcm.append(resampler.process(samples, rate));
-      if (this.pcm.isOverflowed) this.onError?.("This recording exceeds the batch audio limit. Try a shorter turn.");
+      if (this.pcm.isOverflowed) this.onError?.(createVoiceProviderFailure("retained_audio_budget_exceeded"));
     });
     if (this.lease !== handoff.lease) {
       capture.stop();
@@ -131,7 +131,7 @@ export class UnaryWhisperProvider implements TranscriptionProvider {
       this.onResult?.(text);
     } catch {
       console.warn("[voice] WhisperHTTP: transcription failed after %dms", Date.now() - startedAt);
-      this.onError?.(WHISPER_FAILED_SENTINEL);
+      this.onError?.(createVoiceProviderFailure("transcription_failed"));
     }
   }
 

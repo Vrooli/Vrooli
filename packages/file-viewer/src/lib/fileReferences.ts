@@ -1,3 +1,5 @@
+import { dirname, joinPath } from "./paths.js";
+
 const externalSchemes = /^(https?:\/\/|mailto:|tel:)/i;
 
 // Any URL carrying a scheme other than file:// is a navigable link, never a
@@ -45,6 +47,16 @@ function hasFileLikeShape(value: string): boolean {
     withoutLine.includes("\\") ||
     /\.[a-z0-9]+$/i.test(withoutLine)
   );
+}
+
+/** Resolve a file reference against the document that contains it. */
+export function resolveDocumentReference(documentPath: string, reference: string): string {
+  const { path, anchor } = splitHtmlFileReference(reference.trim());
+  let decoded = path;
+  try { decoded = decodeURIComponent(path); } catch { /* A literal percent escape may be part of a filename. */ }
+  const target = /^(?:file:\/\/|[\/\\]|~[\/\\]|[a-z]:[\/\\])/i.test(decoded)
+    ? decoded : joinPath(dirname(documentPath) ?? "", decoded);
+  return anchor === undefined ? target : `${target}#${anchor}`;
 }
 
 /** Only a literal # after an HTML filename introduces a document fragment.

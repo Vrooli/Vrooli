@@ -42,6 +42,12 @@ describe('buildExperienceScriptTag', () => {
     const tag = buildExperienceScriptTag({ ...config, automation: true })
     expect(tag).toContain('data-automation="1"')
   })
+
+  it('publishes only the configured route-value allowlist to the agent', () => {
+    const tag = buildExperienceScriptTag({ ...config, routeParams: { primary: ['commit'] }, captureAgent: 'agent-1234567890abcdef' })
+    expect(tag).toContain('data-route-params="{&quot;primary&quot;:[&quot;commit&quot;]}"')
+    expect(tag).toContain('data-capture-agent="agent-1234567890abcdef"')
+  })
 })
 
 describe('injectExperienceTelemetry', () => {

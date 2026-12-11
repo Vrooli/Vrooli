@@ -1,0 +1,127 @@
+{
+  "id": "contrast",
+  "order": 3,
+  "detector": "contrastCheck",
+  "severity": "error",
+  "threshold": {
+    "passRatio": 4.5,
+    "warnRatio": 3
+  },
+  "fixTemplate": "Increase text-to-background contrast.",
+  "pastFailure": "low-contrast text",
+  "source": "fixture://contrast",
+  "calibration": "contrast.json",
+  "appliesTo": "every-reading",
+  "core": true,
+  "copy": {
+    "labelKey": "workbench.component.fitLabelContrast",
+    "label": "Text contrast",
+    "detailKey": "workbench.component.fitDetailContrast",
+    "detail": "{{ratio}}:1 · {{label}}",
+    "report": {
+      "template": "contrast {{ratio:.2f}}:1 on {{label:q}}",
+      "probes": [
+        "{\"ratio\":2.5,\"label\":\"Label\"}"
+      ]
+    },
+    "details": [
+      {
+        "verdict": "na",
+        "key": "workbench.component.fitDetailContrastInactive",
+        "fallback": "Only inactive controls carry text, and those are exempt.",
+        "conditions": {
+          "exemptDisabled": {
+            "gt": 0
+          }
+        }
+      },
+      {
+        "verdict": "na",
+        "key": "workbench.component.fitDetailContrastNone",
+        "fallback": "No readable text, so there is no contrast to measure."
+      },
+      {
+        "verdict": null,
+        "key": "workbench.component.fitDetailContrastPartial",
+        "fallback": "{{ratio}}:1 · {{label}}. {{count}} more text samples sit over something unmeasurable and were skipped.",
+        "conditions": {
+          "ratio": {
+            "exists": true
+          },
+          "unresolved": {
+            "gt": 0
+          }
+        },
+        "values": {
+          "ratio": {
+            "field": "ratio",
+            "format": "oneDecimal"
+          },
+          "label": {
+            "field": "label"
+          },
+          "count": {
+            "field": "unresolved"
+          }
+        },
+        "notVerdict": "unmeasured"
+      },
+      {
+        "verdict": null,
+        "key": "workbench.component.fitDetailContrast",
+        "fallback": "{{ratio}}:1 · {{label}}",
+        "conditions": {
+          "ratio": {
+            "exists": true
+          }
+        },
+        "values": {
+          "ratio": {
+            "field": "ratio",
+            "format": "oneDecimal"
+          },
+          "label": {
+            "field": "label"
+          }
+        },
+        "notVerdict": "unmeasured"
+      },
+      {
+        "verdict": null,
+        "key": "workbench.component.fitDetailContrastImage",
+        "fallback": "The text sits over an image, so its contrast cannot be computed.",
+        "reason": "background-image"
+      },
+      {
+        "verdict": null,
+        "key": "workbench.component.fitDetailContrastCovered",
+        "fallback": "Something sits between the text and its background.",
+        "reason": "background-covered"
+      },
+      {
+        "verdict": null,
+        "key": "workbench.component.fitDetailContrastNotSolid",
+        "fallback": "The text is not a solid colour, so its contrast cannot be computed.",
+        "reason": "text-not-solid"
+      },
+      {
+        "verdict": null,
+        "key": "workbench.component.fitDetailContrastBackground",
+        "fallback": "The background behind the text could not be resolved.",
+        "reason": "background-unresolved"
+      },
+      {
+        "verdict": "unmeasured",
+        "key": "workbench.component.fitDetailNoStage",
+        "fallback": "Nothing was rendered to measure.",
+        "reason": "no-stage"
+      },
+      {
+        "verdict": "unmeasured",
+        "key": "workbench.component.fitDetailUnreported",
+        "fallback": "The preview harness did not report this check."
+      }
+    ]
+  },
+  "display": "core"
+}

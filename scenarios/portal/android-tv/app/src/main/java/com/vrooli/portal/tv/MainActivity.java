@@ -2,13 +2,21 @@ package com.vrooli.portal.tv;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.Manifest;
+import android.content.BroadcastReceiver;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.content.pm.ResolveInfo;
+import android.content.pm.PackageManager;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.location.Criteria;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.TextUtils;
@@ -21,6 +29,8 @@ import android.widget.*;
 import org.json.*;
 import java.net.URI;
 import java.util.*;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.concurrent.*;
 
 /** Native TV Home with optional Portal experiences. Android owns Home selection. */
@@ -38,8 +48,10 @@ public final class MainActivity extends Activity {
     }
     private final Map<String, PageView> pages = new HashMap<>();
     private final Set<String> dirtyPages = new HashSet<>();
+    private final Map<View, View.OnFocusChangeListener> focusHandlers = new WeakHashMap<>();
     private final ExecutorService packageWorker = Executors.newSingleThreadExecutor();
-    private boolean packagesRefreshing, catalogueRefreshing;
+    private final ExecutorService weatherWorker = Executors.newSingleThreadExecutor();
+    private boolean packagesRefreshing, packagesLoaded, catalogueRefreshing;
     private long catalogueCheckedAt;
     private String cataloguePayload = "";
     private FrameLayout pageHost;
@@ -58,9 +70,24 @@ public final class MainActivity extends Activity {
     private FrameLayout root, content, browser;
     private LinearLayout shell;
     private View libraryShade;
+    private View ambientWash;
+    private View weatherShade;
+    private ImageView weatherArtwork;
+    private android.widget.ImageButton weatherButton;
+    private boolean weatherRefreshing;
+    private volatile Thread weatherThread;
+    private int weatherRequestVersion;
+    private boolean timeReceiverRegistered;
+    private android.os.CancellationSignal locationCancellation;
+    private LocationListener legacyLocationListener;
+    private Runnable locationTimeout;
+    private android.os.Handler locationHandler;
+    private static final int WEATHER_LOCATION_PERMISSION_REQUEST = 4701;
+    private static final long WEATHER_LOCATION_MAX_AGE_MS = 30 * 60 * 1000L;
     private WebView web;
     private ScrollView currentScroll;
     private Future<?> pending;
+    private Future<?> weatherPending;
     private volatile int requestVersion;
     private boolean destroyed, catalogueLoaded, staleCatalogue, webIsSignIn;
     private boolean nativeRefreshPending;
@@ -74,6 +101,9 @@ public final class MainActivity extends Activity {
     private String settingsSection = BuildConfig.HOME_ENABLED ? "Home" : "Portal";
     private FrameLayout settingsPane;
     private final Map<String, TextView> settingsCategories = new LinkedHashMap<>();
+    private final BroadcastReceiver timeChanged = new BroadcastReceiver() {
+        @Override public void onReceive(android.content.Context context, Intent intent) { refreshTimeWash(); refreshWeather(false); }
+    };
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -107,9 +137,27 @@ public final class MainActivity extends Activity {
         render(true);
         handleConnection(getIntent());
         refreshTvApps();
+        refreshWeather(false);
         android.os.Looper.myQueue().addIdleHandler(() -> { if (!destroyed) prewarmPage(LIBRARY); return false; });
     }
     private int dp(float value) { return TvTheme.dp(this, value); }
+    private String automaticSeason() {
+        int month = LocalDate.now().getMonthValue();
+        if (month == 3 || month == 4 || month == 5) return "spring";
+        if (month >= 6 && month <= 8) return "summer";
+        if (month >= 9 && month <= 11) return "autumn";
+        return "winter";
+    }
+    private void applyAmbientScene(ImageView scene) {
+        String selected = preferences.getString("wallpaper-season", "auto");
+        String season = "auto".equals(selected) ? automaticSeason() : selected;
+        int image = R.drawable.horizon_dusk;
+        if ("spring".equals(season)) image = R.drawable.horizon_spring;
+        else if ("summer".equals(season)) image = R.drawable.horizon_summer;
+        else if ("autumn".equals(season)) image = R.drawable.horizon_autumn;
+        else if ("winter".equals(season)) image = R.drawable.horizon_winter;
+        scene.setImageResource(image);
+    }
     private TextView text(String value, int size, int color) { return TvTheme.text(this, value, size, color); }
     private LinearLayout column() { return TvTheme.column(this); }
     private LinearLayout row() {
@@ -121,16 +169,25 @@ public final class MainActivity extends Activity {
     private void buildShell() {
         root = new FrameLayout(this);
         ImageView scene = new ImageView(this);
-        scene.setImageResource(R.drawable.horizon_dusk);
+        applyAmbientScene(scene);
         scene.setScaleType(ImageView.ScaleType.CENTER_CROP);
         scene.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         root.addView(scene, new FrameLayout.LayoutParams(-1, -1));
+        weatherShade = new View(this);
+        weatherShade.setBackgroundColor(weatherTint(preferences.getString("weather-condition", "")));
+        root.addView(weatherShade, new FrameLayout.LayoutParams(-1, -1));
+        weatherArtwork = new ImageView(this);
+        weatherArtwork.setScaleType(ImageView.ScaleType.FIT_XY);
+        weatherArtwork.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        root.addView(weatherArtwork, new FrameLayout.LayoutParams(-1, -1));
+        applyWeatherVisuals(preferences.getString("weather-condition", ""));
         View wash = new View(this);
-        wash.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x50071322, 0x00071322, 0xE0081320}));
+        ambientWash = wash;
+        refreshTimeWash();
         root.addView(wash, new FrameLayout.LayoutParams(-1, -1));
         libraryShade = new View(this); libraryShade.setBackgroundColor(0xE6081425);
         root.addView(libraryShade, new FrameLayout.LayoutParams(-1, -1));
-        shell = column(); shell.setPadding(dp(48), dp(28), dp(48), dp(30));
+        shell = column(); shell.setPadding(dp(48), dp(28), dp(48), dp(30)); shell.setClipChildren(false); shell.setClipToPadding(false);
         root.addView(shell, new FrameLayout.LayoutParams(-1, -1));
         LinearLayout navigation = row();
         for (String name : new String[]{"Home", "TV apps", LIBRARY, "Inputs"}) {
@@ -152,6 +209,17 @@ public final class MainActivity extends Activity {
             navigation.addView(tab, params); tabs.put(name, tab);
         }
         View space = new View(this); navigation.addView(space, new LinearLayout.LayoutParams(0, 1, 1));
+        weatherButton = new ImageButton(this); weatherButton.setImageResource(weatherIconResource(preferences.getString("weather-condition", ""))); weatherButton.setId(View.generateViewId());
+        weatherButton.setContentDescription("Weather settings"); weatherButton.setFocusable(true); weatherButton.setClickable(true);
+        weatherButton.setPadding(dp(10), dp(10), dp(10), dp(10)); weatherButton.setBackground(null); weatherButton.setStateListAnimator(null);
+        weatherButton.setImageTintList(ColorStateList.valueOf(TvTheme.SECONDARY));
+        weatherButton.setOnFocusChangeListener((view, focused) -> {
+            weatherButton.setForeground(focused ? TvTheme.surface(this, android.graphics.Color.TRANSPARENT, true) : null);
+            weatherButton.setImageTintList(ColorStateList.valueOf(focused ? TvTheme.FOCUS : TvTheme.SECONDARY));
+            if (focused) state.focused.put("Home", "home-weather-icon");
+        });
+        weatherButton.setOnClickListener(view -> openWeatherSettings());
+        navigation.addView(weatherButton, new LinearLayout.LayoutParams(dp(44), dp(44)));
         TextClock clock = new TextClock(this);
         clock.setFormat12Hour("h:mm a"); clock.setFormat24Hour("HH:mm");
         clock.setTextSize(21); clock.setTextColor(TvTheme.SECONDARY); clock.setGravity(Gravity.CENTER_VERTICAL);
@@ -164,11 +232,286 @@ public final class MainActivity extends Activity {
         settings.setOnClickListener(v -> navigate("Settings"));
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(dp(44), dp(44)); sp.leftMargin = dp(20);
         navigation.addView(settings, sp); tabs.put("Settings", settings);
+        tabs.get("Inputs").setNextFocusRightId(weatherButton.getId()); weatherButton.setNextFocusLeftId(tabs.get("Inputs").getId());
+        weatherButton.setNextFocusRightId(settings.getId()); settings.setNextFocusLeftId(weatherButton.getId());
         shell.addView(navigation, new LinearLayout.LayoutParams(-1, dp(46)));
-        content = new FrameLayout(this); content.setClipChildren(true); content.setClipToPadding(true);
-        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, 0, 1); cp.topMargin = dp(16);
+        content = new FrameLayout(this); content.setClipChildren(false); content.setClipToPadding(false);
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, 0, 1); cp.topMargin = dp(16); cp.leftMargin = -dp(48); cp.rightMargin = -dp(48);
         shell.addView(content, cp); root.setClipChildren(false);
         setContentView(root);
+    }
+    private void refreshTimeWash() {
+        if (ambientWash == null) return;
+        int hour = LocalTime.now().getHour();
+        int sky = hour < 6 || hour >= 21 ? 0x80071322 : hour < 10 ? 0x602F3852 : hour < 16 ? 0x3019273A : hour < 20 ? 0x703A2939 : 0x80071322;
+        ambientWash.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{sky, 0x00071322, 0xE0081320}));
+    }
+    private int weatherTint(String condition) {
+        switch (condition) {
+            case "clear": return 0x12F0B35A;
+            case "cloudy": return 0x1E708397;
+            case "fog": return 0x247A8A93;
+            case "rain": return 0x38436C91;
+            case "snow": return 0x287BA6BC;
+            case "storm": return 0x44403D59;
+            default: return android.graphics.Color.TRANSPARENT;
+        }
+    }
+    private int weatherEffectResource(String condition) {
+        switch (condition) {
+            case "clear": return R.drawable.horizon_weather_clear;
+            case "fog": return R.drawable.horizon_weather_fog;
+            case "rain": return R.drawable.horizon_weather_rain;
+            case "snow": return R.drawable.horizon_weather_snow;
+            case "storm": return R.drawable.horizon_weather_storm;
+            default: return 0;
+        }
+    }
+    private void applyWeatherVisuals(String condition) {
+        if (weatherShade != null) weatherShade.setBackgroundColor(weatherTint(condition));
+        if (weatherArtwork == null) return;
+        int image = weatherEffectResource(condition);
+        if (image == 0) {
+            weatherArtwork.setImageDrawable(null);
+            weatherArtwork.setVisibility(View.GONE);
+        } else {
+            weatherArtwork.setImageResource(image);
+            weatherArtwork.setVisibility(View.VISIBLE);
+        }
+    }
+    private String weatherMode() {
+        String mode = preferences.getString("weather-location-mode", "");
+        if (!mode.isEmpty()) return mode;
+        return preferences.getString("weather-query", "").trim().isEmpty() ? "none" : "city";
+    }
+    private String weatherIconDescription() {
+        if (!preferences.getBoolean("weather-icon-enabled", true)) return "Weather icon hidden";
+        String place = preferences.getString("weather-place", "");
+        String condition = preferences.getString("weather-condition", "");
+        String style = preferences.getString("weather-icon-style", "condition");
+        String iconLabel = "cloud".equals(style) ? "Simple cloud icon" : "sun".equals(style) ? "Fixed sun icon" : "";
+        String scene = !iconLabel.isEmpty()
+                ? place.isEmpty() ? "Weather setup" : "Weather for " + place
+                : condition.isEmpty() ? place.isEmpty() ? "Set up weather" : "saved scene for " + place
+                : conditionLabel(condition) + (place.isEmpty() ? "" : " · " + place);
+        return (iconLabel.isEmpty() ? "" : iconLabel + " · ") + scene + " · open weather settings";
+    }
+    private int weatherIconResource(String condition) {
+        String style = preferences.getString("weather-icon-style", "condition");
+        if ("cloud".equals(style)) return R.drawable.ic_weather;
+        if ("sun".equals(style)) return R.drawable.ic_weather_sun;
+        switch (condition) {
+            case "clear": return R.drawable.ic_weather_sun;
+            case "rain": return R.drawable.ic_weather_rain;
+            case "snow": return R.drawable.ic_weather_snow;
+            case "storm": return R.drawable.ic_weather_storm;
+            case "fog": return R.drawable.ic_weather_fog;
+            default: return R.drawable.ic_weather;
+        }
+    }
+    private void openWeatherSettings() {
+        settingsSection = "Preferences";
+        state.focused.put("Settings", "settings-control:weather-device-location");
+        navigate("Settings");
+    }
+    private boolean hasCoarseLocationPermission() {
+        return checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
+    private boolean isRecentWeatherLocation(Location location) {
+        if (location == null) return false;
+        long age = System.currentTimeMillis() - location.getTime();
+        return age >= 0 && age < WEATHER_LOCATION_MAX_AGE_MS;
+    }
+    private void cancelWeatherRequest() {
+        weatherRequestVersion++;
+        Thread worker = weatherThread;
+        if (weatherPending != null) { weatherPending.cancel(true); weatherPending = null; }
+        WeatherClient.cancelRequest(worker);
+        weatherThread = null;
+        clearLocationRequest();
+        weatherRefreshing = false;
+    }
+    private void clearLocationRequest() {
+        if (locationCancellation != null) { locationCancellation.cancel(); locationCancellation = null; }
+        if (legacyLocationListener != null) {
+            LocationManager manager = (LocationManager) getSystemService(LOCATION_SERVICE);
+            if (manager != null) try { manager.removeUpdates(legacyLocationListener); } catch (RuntimeException ignored) { }
+            legacyLocationListener = null;
+        }
+        if (locationTimeout != null) {
+            if (locationHandler != null) locationHandler.removeCallbacks(locationTimeout);
+            locationTimeout = null;
+        }
+        locationHandler = null;
+    }
+    private void refreshWeather(boolean force) {
+        String mode = weatherMode();
+        String query = preferences.getString("weather-query", "").trim();
+        if (weatherRefreshing && !force) return;
+        if (weatherRefreshing) cancelWeatherRequest();
+        if (("device".equals(mode) && !hasCoarseLocationPermission())
+                || (!"device".equals(mode) && ("none".equals(mode) || query.isEmpty()))) return;
+        long now = System.currentTimeMillis();
+        long attemptedAt = preferences.getLong("weather-attempted-at-ms", 0);
+        long fetchedAt = preferences.getLong("weather-fetched-at-ms", 0);
+        if (!force && (preferences.contains("weather-error") || attemptedAt > 0)) {
+            long retryAge = now - attemptedAt;
+            if (retryAge >= 0 && retryAge < 5 * 60 * 1000L) return;
+        } else if (!force) {
+            long successAge = now - fetchedAt;
+            if (successAge >= 0 && successAge < 30 * 60 * 1000L) return;
+        }
+        weatherRefreshing = true;
+        int generation = ++weatherRequestVersion;
+        preferences.edit().putLong("weather-attempted-at-ms", System.currentTimeMillis()).apply();
+        if ("device".equals(mode)) { requestWeatherLocation(generation); return; }
+        fetchWeather(generation, () -> WeatherClient.current(query));
+    }
+    private void fetchWeather(int generation, java.util.concurrent.Callable<WeatherClient.Current> fetch) {
+        weatherPending = weatherWorker.submit(() -> {
+            Thread worker = Thread.currentThread(); weatherThread = worker;
+            try {
+                WeatherClient.Current result = fetch.call();
+                runOnUiThread(() -> {
+                    if (destroyed || generation != weatherRequestVersion) return;
+                    weatherRefreshing = false;
+                    preferences.edit().putString("weather-place", result.place).putString("weather-condition", result.condition)
+                            .putLong("weather-fetched-at-ms", System.currentTimeMillis()).remove("weather-attempted-at-ms").remove("weather-error").apply();
+                    applyWeatherVisuals(result.condition);
+                    if (weatherButton != null) {
+                        weatherButton.setContentDescription(weatherIconDescription());
+                        weatherButton.setImageResource(weatherIconResource(result.condition));
+                    }
+                    if (!destroyed && "Settings".equals(state.page) && "Preferences".equals(settingsSection)) { dirtyPages.add("Settings"); showPage(false); }
+                });
+            } catch (Exception failure) {
+                String message = failure instanceof IllegalStateException && "place_ambiguous".equals(failure.getMessage())
+                        ? "Several places match · add a state, region, or country"
+                        : failure instanceof IllegalStateException && "place_not_found".equals(failure.getMessage())
+                        ? "Place not found · check the city or postal code"
+                        : failure instanceof IllegalArgumentException && "invalid_weather_place".equals(failure.getMessage())
+                        ? "Enter at least 2 characters for a city or postal code"
+                        : "Weather update unavailable · keeping the saved scene";
+                runOnUiThread(() -> failWeather(generation, message));
+            } finally {
+                if (weatherThread == worker) weatherThread = null;
+            }
+        });
+    }
+    private void failWeather(int generation, String message) {
+        if (destroyed || generation != weatherRequestVersion) return;
+        weatherRefreshing = false;
+        preferences.edit().putString("weather-error", message).apply();
+        if (!destroyed && "Settings".equals(state.page) && "Preferences".equals(settingsSection)) { dirtyPages.add("Settings"); showPage(false); }
+    }
+    private void requestWeatherLocation(int generation) {
+        if (!hasCoarseLocationPermission()) { failWeather(generation, "Approximate location permission is off"); return; }
+        LocationManager manager = (LocationManager) getSystemService(LOCATION_SERVICE);
+        if (manager == null) { failWeather(generation, "TV location is unavailable · enter a city instead"); return; }
+        List<String> providers;
+        try {
+            Criteria criteria = new Criteria(); criteria.setAccuracy(Criteria.ACCURACY_COARSE);
+            List<String> availableProviders = manager.getProviders(criteria, true);
+            providers = availableProviders == null ? new ArrayList<>() : new ArrayList<>(availableProviders);
+            providers.removeIf(LocationManager.GPS_PROVIDER::equals);
+            // Prefer the standard approximate provider, then accept another enabled
+            // provider matching coarse criteria (for example an OEM fused provider).
+            if (manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+                    && !providers.contains(LocationManager.NETWORK_PROVIDER)) {
+                providers.add(LocationManager.NETWORK_PROVIDER);
+            }
+            providers.sort(Comparator.comparingInt(name -> LocationManager.NETWORK_PROVIDER.equals(name) ? 0 : 1));
+            if (providers.size() > 3) providers = new ArrayList<>(providers.subList(0, 3));
+        } catch (RuntimeException unavailable) { failWeather(generation, "TV location is unavailable · enter a city instead"); return; }
+        tryWeatherLocationProvider(generation, manager, providers, 0);
+    }
+    private void tryWeatherLocationProvider(int generation, LocationManager manager, List<String> providers, int index) {
+        if (destroyed || generation != weatherRequestVersion) return;
+        if (index >= providers.size()) { failWeather(generation, "TV location unavailable · enter a city instead"); return; }
+        String provider = providers.get(index);
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                android.os.CancellationSignal signal = new android.os.CancellationSignal(); locationCancellation = signal;
+                android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper()); locationHandler = handler;
+                locationTimeout = () -> { if (generation == weatherRequestVersion && locationCancellation == signal) { clearLocationRequest(); tryWeatherLocationProvider(generation, manager, providers, index + 1); } };
+                handler.postDelayed(locationTimeout, 6000);
+                manager.getCurrentLocation(provider, signal, getMainExecutor(), location -> {
+                    if (generation != weatherRequestVersion || locationCancellation != signal) return;
+                    handler.removeCallbacks(locationTimeout); locationTimeout = null; locationHandler = null; locationCancellation = null;
+                    if (location == null) tryWeatherLocationProvider(generation, manager, providers, index + 1);
+                    else fetchWeather(generation, () -> WeatherClient.current(location.getLatitude(), location.getLongitude(), "Approximate device location"));
+                });
+            } else {
+                Location cached = manager.getLastKnownLocation(provider);
+                if (isRecentWeatherLocation(cached)) {
+                    fetchWeather(generation, () -> WeatherClient.current(cached.getLatitude(), cached.getLongitude(), "Approximate device location")); return;
+                }
+                android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper()); locationHandler = handler;
+                LocationListener listener = new LocationListener() {
+                    @Override public void onLocationChanged(Location location) {
+                        if (generation != weatherRequestVersion || legacyLocationListener != this) return;
+                        handler.removeCallbacks(locationTimeout); locationTimeout = null; locationHandler = null; legacyLocationListener = null;
+                        if (isRecentWeatherLocation(location)) fetchWeather(generation, () -> WeatherClient.current(location.getLatitude(), location.getLongitude(), "Approximate device location"));
+                        else tryWeatherLocationProvider(generation, manager, providers, index + 1);
+                    }
+                    @Override public void onStatusChanged(String name, int status, android.os.Bundle extras) { }
+                    @Override public void onProviderEnabled(String name) { }
+                    @Override public void onProviderDisabled(String name) { }
+                };
+                legacyLocationListener = listener;
+                locationTimeout = () -> {
+                    if (generation != weatherRequestVersion || legacyLocationListener != listener) return;
+                    clearLocationRequest();
+                    tryWeatherLocationProvider(generation, manager, providers, index + 1);
+                };
+                manager.requestSingleUpdate(provider, listener, android.os.Looper.getMainLooper()); handler.postDelayed(locationTimeout, 6000);
+            }
+        } catch (SecurityException denied) { clearLocationRequest(); tryWeatherLocationProvider(generation, manager, providers, index + 1); }
+        catch (RuntimeException unavailable) { clearLocationRequest(); tryWeatherLocationProvider(generation, manager, providers, index + 1); }
+    }
+    private void enableWeatherLocation() {
+        if ("device".equals(weatherMode())) {
+            cancelWeatherRequest();
+            String city = preferences.getString("weather-query", "").trim();
+            preferences.edit().putString("weather-location-mode", city.isEmpty() ? "none" : "city")
+                    .remove("weather-attempted-at-ms").apply();
+            if (city.isEmpty()) clearWeatherScene(); else refreshWeather(true);
+            render(false); return;
+        }
+        if (hasCoarseLocationPermission()) {
+            preferences.edit().putString("weather-location-mode", "device").remove("weather-error").remove("weather-attempted-at-ms").apply();
+            refreshWeather(true); render(false); return;
+        }
+        boolean asked = preferences.getBoolean("weather-location-permission-asked", false);
+        if (asked && !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_COARSE_LOCATION)) {
+            try { launchExternal(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); }
+            catch (RuntimeException ignored) { notice("Enable approximate location in Android app permissions."); }
+            return;
+        }
+        new AlertDialog.Builder(this).setTitle("Approximate location")
+                .setMessage("Portal uses approximate location only to choose current weather for the background. The location is sent to Open-Meteo and isn't saved by Portal.")
+                .setNegativeButton("Cancel", null).setPositiveButton("Continue", (dialog, which) -> {
+                    preferences.edit().putBoolean("weather-location-permission-asked", true).apply();
+                    requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION}, WEATHER_LOCATION_PERMISSION_REQUEST);
+                }).show();
+    }
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != WEATHER_LOCATION_PERMISSION_REQUEST) return;
+        if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            preferences.edit().putString("weather-location-mode", "device").remove("weather-attempted-at-ms").remove("weather-error").apply();
+            refreshWeather(true);
+        } else preferences.edit().putString("weather-error", "Approximate location permission was declined").apply();
+        if ("Settings".equals(state.page) && "Preferences".equals(settingsSection)) render(false);
+    }
+    private void clearWeatherScene() {
+        preferences.edit().remove("weather-place").remove("weather-condition").remove("weather-fetched-at-ms")
+                .remove("weather-attempted-at-ms").remove("weather-error").apply();
+        applyWeatherVisuals("");
+        if (weatherButton != null) {
+            weatherButton.setContentDescription(weatherIconDescription());
+            weatherButton.setImageResource(weatherIconResource(""));
+        }
     }
     private void savePosition() {
         if (currentScroll != null) state.scroll.put(state.page, currentScroll.getScrollY());
@@ -199,7 +542,7 @@ public final class MainActivity extends Activity {
         PageView page = pages.get(state.page);
         boolean cached = page != null;
         if (!cached) { page = new PageView(new FrameLayout(this)); pages.put(state.page, page); content.addView(page.host, new FrameLayout.LayoutParams(-1, -1)); }
-        pageHost = page.host; targets = page.targets; currentScroll = page.scroll; pageHost.setVisibility(View.VISIBLE);
+        pageHost = page.host; pageHost.setClipChildren(false); pageHost.setClipToPadding(false); targets = page.targets; currentScroll = page.scroll; pageHost.setVisibility(View.VISIBLE);
         libraryShade.setVisibility("Home".equals(state.page) ? View.GONE : View.VISIBLE);
         for (Map.Entry<String, View> item : tabs.entrySet()) {
             boolean selected = item.getKey().equals(state.page);
@@ -209,6 +552,11 @@ public final class MainActivity extends Activity {
             }
             item.getValue().setSelected(selected);
         }
+        boolean weatherVisible = "Home".equals(state.page) && preferences.getBoolean("weather-icon-enabled", true);
+        weatherButton.setVisibility(weatherVisible ? View.VISIBLE : View.GONE); weatherButton.setFocusable(weatherVisible);
+        weatherButton.setContentDescription(weatherIconDescription());
+        tabs.get("Inputs").setNextFocusRightId(weatherVisible ? weatherButton.getId() : tabs.get("Settings").getId());
+        tabs.get("Settings").setNextFocusLeftId(weatherVisible ? weatherButton.getId() : tabs.get("Inputs").getId());
         if (!cached) {
             if ("Home".equals(state.page)) home();
             else if ("TV apps".equals(state.page)) tvApps();
@@ -254,9 +602,10 @@ public final class MainActivity extends Activity {
             try { changed = tvApplications.refresh(); } catch (RuntimeException ignored) { /* Retain the last installed snapshot. */ }
             final boolean updated = changed;
             runOnUiThread(() -> {
-                packagesRefreshing = false; if (destroyed) return;
-                if (updated || nativeRefreshPending) {
-                    dirtyPages.add("Home"); if (updated) dirtyPages.add("TV apps"); nativeRefreshPending = false;
+                boolean firstLoad = !packagesLoaded;
+                packagesRefreshing = false; packagesLoaded = true; if (destroyed) return;
+                if (updated || nativeRefreshPending || firstLoad) {
+                    dirtyPages.add("Home"); if (updated || nativeRefreshPending || firstLoad) dirtyPages.add("TV apps"); nativeRefreshPending = false;
                     if (browser == null && dirtyPages.contains(state.page) && ("Home".equals(state.page) || "TV apps".equals(state.page))) { savePosition(); showPage(false); }
                     android.os.Looper.myQueue().addIdleHandler(() -> { if (!destroyed) prewarmPage("TV apps"); return false; });
                 }
@@ -267,7 +616,7 @@ public final class MainActivity extends Activity {
         final String page = state.page;
         view.setId(View.generateViewId()); view.setTag(id);
         view.setFocusable(true); view.setClickable(true); view.setContentDescription(label);
-        view.setOnFocusChangeListener((v, focused) -> {
+        registerFocusHandler(view, (v, focused) -> {
             TvTheme.focus(v, focused);
             if (focused) state.focused.put(page, id);
         });
@@ -275,10 +624,21 @@ public final class MainActivity extends Activity {
         targets.put(id, view);
         return view;
     }
+    private void registerFocusHandler(View view, View.OnFocusChangeListener handler) {
+        focusHandlers.put(view, handler); view.setOnFocusChangeListener(handler);
+    }
+    private void addFocusHandler(View view, View.OnFocusChangeListener additional) {
+        View.OnFocusChangeListener previous = focusHandlers.get(view);
+        registerFocusHandler(view, (target, focused) -> {
+            if (previous != null) previous.onFocusChange(target, focused);
+            additional.onFocusChange(target, focused);
+        });
+    }
     private void restoreFocus(String fallback) {
         if (retainTabFocus) return;
         String id = state.focused.get(state.page);
-        View target = targets.get(id);
+        View target = "Home".equals(state.page) && "home-weather-icon".equals(id)
+                && weatherButton != null && weatherButton.getVisibility() == View.VISIBLE ? weatherButton : targets.get(id);
         if (target == null) target = targets.get(fallback);
         if (target == null && !targets.isEmpty()) target = targets.values().iterator().next();
         if (target != null) target.requestFocus();
@@ -291,24 +651,39 @@ public final class MainActivity extends Activity {
     private List<ResolveInfo> installedApps() {
         return tvApplications.installed();
     }
-    private LinearLayout appTile(ResolveInfo app, boolean compact) {
+    private View appTile(ResolveInfo app, boolean compact) {
         String identity = app.activityInfo.packageName;
         String label = tvApplications.label(app);
-        LinearLayout tile = column(); tile.setGravity(Gravity.CENTER); tile.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
-        tile.setPadding(dp(12), dp(10), dp(12), dp(10));
-        ImageView image = new ImageView(this); image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        FrameLayout tile = new FrameLayout(this); tile.setClipChildren(false); tile.setClipToPadding(false);
+        int titleHeight = dp(24);
+        FrameLayout card = new FrameLayout(this); card.setBackground(TvTheme.surface(this, TvTheme.SURFACE, false)); card.setClipToOutline(true);
+        FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(-1, -1); cardParams.topMargin = titleHeight;
+        tile.addView(card, cardParams);
+        ImageView image = new ImageView(this); image.setScaleType(ImageView.ScaleType.CENTER_CROP); image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         Drawable banner = tvApplications.artwork(app, getResources());
         image.setImageDrawable(banner);
-        FrameLayout art = new FrameLayout(this); art.addView(image, new FrameLayout.LayoutParams(-1, -1));
+        card.addView(image, new FrameLayout.LayoutParams(-1, -1));
+        View shade = new View(this); shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x68071322, 0x00071322, 0x68071322}));
+        card.addView(shade, new FrameLayout.LayoutParams(-1, -1));
         if (favoriteApps.contains(identity)) {
             ImageView favorite = new ImageView(this); favorite.setImageResource(R.drawable.ic_favorite);
             favorite.setImageTintList(ColorStateList.valueOf(TvTheme.ACCENT)); favorite.setContentDescription("Favorite");
-            art.addView(favorite, new FrameLayout.LayoutParams(dp(18), dp(18), Gravity.TOP | Gravity.RIGHT));
+            favorite.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            FrameLayout.LayoutParams favoriteParams = new FrameLayout.LayoutParams(dp(20), dp(20), Gravity.TOP | Gravity.RIGHT); favoriteParams.setMargins(0, dp(8), dp(8), 0);
+            card.addView(favorite, favoriteParams);
         }
-        tile.addView(art, new LinearLayout.LayoutParams(-1, dp(compact ? 44 : 42)));
-        TextView name = text(label, compact ? 18 : 17, TvTheme.TEXT); name.setGravity(Gravity.CENTER); name.setMaxLines(1); name.setEllipsize(TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(-1, -2); np.topMargin = dp(7); tile.addView(name, np);
+        TextView name = text(label, compact ? 18 : 17, TvTheme.TEXT); name.setGravity(Gravity.CENTER_VERTICAL | Gravity.LEFT); name.setMaxLines(1); name.setEllipsize(TextUtils.TruncateAt.END); name.setAlpha(0f);
+        name.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        name.setShadowLayer(dp(3), 0, dp(1), 0xCC000000);
+        FrameLayout.LayoutParams nameParams = new FrameLayout.LayoutParams(-1, titleHeight, Gravity.TOP); nameParams.leftMargin = dp(4); nameParams.rightMargin = dp(4);
+        tile.addView(name, nameParams);
         remember(tile, "app:" + identity, label + (favoriteApps.contains(identity) ? ", favorite" : "") + ", hold OK for options");
+        tile.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+        registerFocusHandler(tile, (v, focused) -> {
+            TvTheme.focus(card, focused);
+            name.animate().cancel(); name.setAlpha(focused ? 1f : 0f);
+            if (focused) state.focused.put(state.page, "app:" + identity);
+        });
         tile.setOnLongClickListener(v -> { appOptions(app); return true; });
         tile.setOnKeyListener((v, key, event) -> {
             if (key != android.view.KeyEvent.KEYCODE_MENU) return false;
@@ -324,23 +699,30 @@ public final class MainActivity extends Activity {
                 saveList("recent-apps", recentApps);
                 dirtyPages.add("Home");
             }
-            catch (Exception ignored) { notice("This app is unavailable. Your TV apps list will refresh when you return."); }
+            catch (Exception ignored) {
+                nativeRefreshPending = true;
+                refreshTvApps();
+                notice("This app is unavailable. Refreshing your TV apps list.");
+            }
         });
         return tile;
     }
     private void home() {
-        LinearLayout body = column(); body.setGravity(Gravity.BOTTOM);
+        LinearLayout body = column(); body.setGravity(Gravity.BOTTOM); body.setClipChildren(false); body.setClipToPadding(false);
         TextView title = text("Your apps", 18, TvTheme.TEXT); title.setContentDescription("Your apps"); title.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
         if (android.os.Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
         title.setPadding(dp(6), 0, 0, dp(14)); body.addView(title);
-        HorizontalScrollView strip = new HorizontalScrollView(this); strip.setHorizontalScrollBarEnabled(false); strip.setClipToPadding(false); strip.setSmoothScrollingEnabled(true);
-        LinearLayout apps = row(); apps.setPadding(dp(6), dp(5), dp(6), dp(5));
+        HorizontalScrollView strip = new HorizontalScrollView(this); strip.setHorizontalScrollBarEnabled(false); strip.setClipToPadding(false); strip.setClipChildren(false); strip.setSmoothScrollingEnabled(true);
+        LinearLayout apps = row(); apps.setPadding(dp(8), dp(5), dp(8), dp(5)); apps.setClipChildren(false); apps.setClipToPadding(false);
         List<ResolveInfo> installed = installedApps();
         Map<String, ResolveInfo> byPackage = new LinkedHashMap<>(); for (ResolveInfo app : installed) byPackage.put(app.activityInfo.packageName, app);
         List<String> identities = NavigationState.homeApps(new ArrayList<>(byPackage.keySet()), recentApps, favoriteApps);
         for (String identity : identities) {
             LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(dp(176), dp(100)); tp.rightMargin = dp(16);
             apps.addView(appTile(byPackage.get(identity), true), tp);
+        }
+        if (identities.isEmpty() && !packagesLoaded) {
+            for (int i = 0; i < 5; i++) { LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(dp(176), dp(100)); tp.rightMargin = dp(16); apps.addView(appSkeletonTile(), tp); }
         }
         apps.addView(homeDestination("All TV apps", "all-tv", android.R.drawable.ic_menu_agenda, () -> navigate("TV apps")), homeCardParams());
         apps.addView(homeDestination("All Vrooli apps", "all-vrooli", R.drawable.portal, () -> {
@@ -372,15 +754,18 @@ public final class MainActivity extends Activity {
         if (description != null) { TextView subtitle = text(description, 16, TvTheme.SECONDARY); subtitle.setPadding(0, dp(6), 0, dp(12)); body.addView(subtitle); }
     }
     private ScrollView grid(LinearLayout body, List<View> cards, int columns, int height) {
-        return grid(body, cards.size(), cards::get, columns, height, null);
+        return grid(body, cards.size(), cards::get, columns, height, null, null);
     }
     private ScrollView grid(LinearLayout body, int count, java.util.function.IntFunction<View> createCard, int columns, int height, CatalogueWindow window) {
+        return grid(body, count, createCard, columns, height, window, null);
+    }
+    private ScrollView grid(LinearLayout body, int count, java.util.function.IntFunction<View> createCard, int columns, int height, CatalogueWindow window, View upFocusTarget) {
         // The parent controls whether the ScrollView's render node clips to its
         // bounds. TvTheme.column disables it for focus effects; grid pages need
         // a real viewport so offscreen rows cannot cover the fixed controls.
         body.setClipChildren(true); body.setClipToPadding(true);
         ScrollView scroll = new ScrollView(this); scroll.setClipChildren(true); scroll.setClipToPadding(true); scroll.setFillViewport(false); scroll.setVerticalScrollBarEnabled(false);
-        LinearLayout rows = column(); rows.setPadding(dp(6), dp(6), dp(6), dp(8));
+        LinearLayout rows = column(); rows.setPadding(dp(8), dp(14), dp(8), dp(14));
         List<View> cards = new ArrayList<>();
         Runnable append = new Runnable() {
             @Override public void run() {
@@ -395,9 +780,7 @@ public final class MainActivity extends Activity {
                         line.addView(item, lp);
                         if (index < end) {
                             cards.add(item);
-                            View.OnFocusChangeListener previous = item.getOnFocusChangeListener();
-                            item.setOnFocusChangeListener((view, focused) -> {
-                                if (previous != null) previous.onFocusChange(view, focused);
+                            addFocusHandler(item, (view, focused) -> {
                                 if (focused && window != null && window.hasMore() && index >= cards.size() - columns * 2) run();
                             });
                         }
@@ -415,6 +798,10 @@ public final class MainActivity extends Activity {
             }
         };
         append.run();
+        if (upFocusTarget != null && upFocusTarget.getId() != View.NO_ID) {
+            int topRowCount = CatalogueFocusPolicy.topRowFocusCount(cards.size(), columns);
+            for (int i = 0; i < topRowCount; i++) cards.get(i).setNextFocusUpId(upFocusTarget.getId());
+        }
         if (window != null) scroll.setOnScrollChangeListener((view, x, y, oldX, oldY) -> {
             if (currentScroll == scroll && window.hasMore() && y + scroll.getHeight() >= rows.getHeight() - dp((height + 14) * 2)) append.run();
         });
@@ -428,6 +815,7 @@ public final class MainActivity extends Activity {
     private void tvApps() {
         LinearLayout body = column(); List<View> cards = new ArrayList<>();
         for (ResolveInfo app : NavigationState.libraryApps(installedApps(), value -> value.activityInfo.packageName, tvApplications::label, favoriteApps)) cards.add(appTile(app, false));
+        if (cards.isEmpty() && !packagesLoaded) for (int i = 0; i < 10; i++) cards.add(appSkeletonTile());
         grid(body, cards, 5, 98); pageHost.addView(body, new FrameLayout.LayoutParams(-1, -1));
         for (int i = 0; i < Math.min(5, cards.size()); i++) cards.get(i).setNextFocusUpId(tabs.get("TV apps").getId());
         if (!cards.isEmpty()) restoreFocus((String) cards.get(0).getTag());
@@ -438,7 +826,7 @@ public final class MainActivity extends Activity {
         boolean system = (app.activityInfo.applicationInfo.flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0;
         List<String> actions = new ArrayList<>(Arrays.asList(favorite ? "Remove from favorites" : "Add to favorites", "App info / Force stop"));
         if (!system) actions.add("Uninstall…");
-        AlertDialog options = new AlertDialog.Builder(this).setTitle(app.loadLabel(getPackageManager())).setItems(actions.toArray(new String[0]), (dialog, which) -> {
+        AlertDialog options = new AlertDialog.Builder(this).setTitle(tvApplications.label(app)).setItems(actions.toArray(new String[0]), (dialog, which) -> {
             if (which == 0) {
                 if (favorite) favoriteApps.remove(identity); else favoriteApps.add(identity);
                 saveList("favorite-apps", favoriteApps); dirtyPages.add("Home"); dirtyPages.add("TV apps"); savePosition(); render(false);
@@ -460,7 +848,7 @@ public final class MainActivity extends Activity {
     private void library(boolean refresh) {
         LinearLayout body = column();
         LinearLayout toolbar = row();
-        EditText search = new EditText(this); search.setSingleLine(true); search.setTextColor(TvTheme.TEXT); search.setTextSize(16); search.setHintTextColor(TvTheme.SECONDARY); search.setHint("Find an app"); search.setContentDescription("Find an app"); search.setText(state.filter); search.setSelectAllOnFocus(true); search.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        EditText search = new EditText(this); search.setId(View.generateViewId()); search.setSingleLine(true); search.setTextColor(TvTheme.TEXT); search.setTextSize(16); search.setHintTextColor(TvTheme.SECONDARY); search.setHint("Find an app"); search.setContentDescription("Find an app"); search.setText(state.filter); search.setSelectAllOnFocus(true); search.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(0, dp(42), 1); ip.leftMargin = dp(12); toolbar.addView(search, ip);
         Runnable find = () -> { hideKeyboard(search); state.filter = search.getText().toString().trim(); state.scroll.put(LIBRARY, 0); state.focused.remove(LIBRARY); render(false); };
         search.setOnEditorActionListener((v, action, event) -> { if (action == EditorInfo.IME_ACTION_SEARCH) { find.run(); return true; } return false; });
@@ -484,7 +872,13 @@ public final class MainActivity extends Activity {
         librarySummary = text(status, 14, TvTheme.SECONDARY); librarySummary.setPadding(dp(3), dp(12), 0, dp(9)); body.addView(librarySummary);
         int restoredIndex = -1;
         for (int i = 0; i < matches.size(); i++) if (("experience:" + matches.get(i).optString("scenario")).equals(state.focused.get(LIBRARY))) restoredIndex = i;
-        grid(body, matches.size(), index -> experienceTile(matches.get(index)), 3, 108, new CatalogueWindow(matches.size(), restoredIndex));
+        boolean showCatalogueSkeleton = !catalogueLoaded && catalogueError == null && matches.isEmpty();
+        if (showCatalogueSkeleton) {
+            List<View> placeholders = new ArrayList<>();
+            for (int i = 0; i < 6; i++) placeholders.add(experienceSkeletonTile());
+            grid(body, placeholders, 3, 108);
+        } else grid(body, matches.size(), index -> experienceTile(matches.get(index)), 3, 108,
+                new CatalogueWindow(matches.size(), restoredIndex), search);
         LinearLayout footer = row();
         TextView retry = TvTheme.action(this, server.isEmpty() ? "Find Portal" : "Refresh", () -> { beginDiscovery(); if (!server.isEmpty()) { cancelRequest(); catalogueError = null; refreshCatalogue(); } });
         footer.addView(retry, new LinearLayout.LayoutParams(-2, dp(36)));
@@ -497,36 +891,81 @@ public final class MainActivity extends Activity {
         pageHost.addView(body, new FrameLayout.LayoutParams(-1, -1));
         if (!matches.isEmpty()) restoreFocus("experience:" + matches.get(0).optString("scenario")); else if (!retainTabFocus) retry.requestFocus();
     }
+    private View experienceSkeletonTile() {
+        FrameLayout tile = new FrameLayout(this);
+        tile.setBackground(TvTheme.surface(this, 0xB817293C, false));
+        tile.setFocusable(false); tile.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        View art = new View(this); art.setBackground(TvTheme.surface(this, 0x553E566D, false));
+        FrameLayout.LayoutParams artParams = new FrameLayout.LayoutParams(dp(78), dp(48), Gravity.TOP | Gravity.LEFT);
+        artParams.setMargins(dp(14), dp(14), 0, 0); tile.addView(art, artParams);
+        View title = new View(this); title.setBackground(TvTheme.surface(this, 0x554E657A, false));
+        FrameLayout.LayoutParams titleParams = new FrameLayout.LayoutParams(dp(130), dp(9), Gravity.BOTTOM | Gravity.LEFT);
+        titleParams.setMargins(dp(14), 0, 0, dp(20)); tile.addView(title, titleParams);
+        View subtitle = new View(this); subtitle.setBackground(TvTheme.surface(this, 0x333C536A, false));
+        FrameLayout.LayoutParams subtitleParams = new FrameLayout.LayoutParams(dp(92), dp(6), Gravity.BOTTOM | Gravity.LEFT);
+        subtitleParams.setMargins(dp(14), 0, 0, dp(8)); tile.addView(subtitle, subtitleParams);
+        return tile;
+    }
+
+    private View appSkeletonTile() {
+        FrameLayout tile = new FrameLayout(this); tile.setFocusable(false);
+        int titleHeight = dp(24);
+        FrameLayout card = new FrameLayout(this); card.setBackground(TvTheme.surface(this, 0xB817293C, false));
+        FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(-1, -1); cardParams.topMargin = titleHeight; tile.addView(card, cardParams);
+        View art = new View(this); art.setBackground(TvTheme.surface(this, 0x553E566D, false));
+        FrameLayout.LayoutParams artParams = new FrameLayout.LayoutParams(-1, -1); artParams.setMargins(dp(8), dp(8), dp(8), dp(8)); card.addView(art, artParams);
+        View label = new View(this); label.setBackground(TvTheme.surface(this, 0x554E657A, false));
+        FrameLayout.LayoutParams labelParams = new FrameLayout.LayoutParams(dp(92), dp(8), Gravity.TOP | Gravity.LEFT);
+        labelParams.setMargins(dp(4), dp(7), 0, 0); tile.addView(label, labelParams);
+        return tile;
+    }
+
     private View experienceTile(JSONObject app) {
         String identity = app.optString("scenario"), label = app.optString("label", identity);
         PageView owner = pages.get(LIBRARY); PortalClient connection = client;
-        LinearLayout card = row(); card.setPadding(dp(16), dp(12), dp(16), dp(12)); card.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
-        FrameLayout art = new FrameLayout(this);
-        TextView letter = text(label.isEmpty() ? "V" : label.substring(0, 1).toUpperCase(Locale.ROOT), 30, TvTheme.ACCENT); letter.setGravity(Gravity.CENTER); art.addView(letter, new FrameLayout.LayoutParams(-1, -1));
-        ImageView image = new ImageView(this); image.setScaleType(ImageView.ScaleType.FIT_CENTER); art.addView(image, new FrameLayout.LayoutParams(-1, -1));
+        FrameLayout tile = new FrameLayout(this); tile.setClipChildren(false); tile.setClipToPadding(false);
+        int titleHeight = dp(24);
+        FrameLayout card = new FrameLayout(this); card.setBackground(TvTheme.surface(this, TvTheme.SURFACE, false)); card.setClipToOutline(true);
+        FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(-1, -1); cardParams.topMargin = titleHeight; tile.addView(card, cardParams);
+        TextView letter = text(label.isEmpty() ? "V" : label.substring(0, 1).toUpperCase(Locale.ROOT), 38, TvTheme.ACCENT);
+        letter.setGravity(Gravity.CENTER); letter.setBackgroundColor(0xFF15293A); letter.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO); card.addView(letter, new FrameLayout.LayoutParams(-1, -1));
+        ImageView image = new ImageView(this); image.setScaleType(ImageView.ScaleType.CENTER_CROP); image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO); card.addView(image, new FrameLayout.LayoutParams(-1, -1));
         if ("web-console".equals(identity)) { image.setImageResource(R.drawable.aquila); letter.setVisibility(View.GONE); }
         String icon = app.optString("iconPath");
         if (!icon.isEmpty()) artwork.load(connection, icon, bitmap -> { if (!destroyed && pages.get(LIBRARY) == owner && client == connection) { image.setImageBitmap(bitmap); letter.setVisibility(View.GONE); } });
-        card.addView(art, new LinearLayout.LayoutParams(dp(48), dp(48)));
-        LinearLayout details = column(); LinearLayout.LayoutParams dp = new LinearLayout.LayoutParams(0, -2, 1); dp.leftMargin = dp(14); card.addView(details, dp);
-        TextView title = text(label, 18, TvTheme.TEXT); title.setTypeface(null, Typeface.BOLD); title.setMaxLines(1); title.setEllipsize(TextUtils.TruncateAt.END); details.addView(title);
-        if (icon.isEmpty() && !"web-console".equals(identity)) {
-            card.removeView(art); dp.leftMargin = 0; details.setLayoutParams(dp); title.setTextSize(22);
-        }
-        String description = app.optString("description");
-        TextView subtitle = text(description, 14, TvTheme.SECONDARY); subtitle.setMaxLines(1); subtitle.setEllipsize(TextUtils.TruncateAt.END); subtitle.setPadding(0, dp(5), 0, dp(5)); details.addView(subtitle);
-        boolean running = "running".equals(app.optString("runtimeState"));
+        View shade = new View(this); shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x68071322, 0x00071322, 0x9A071322}));
+        card.addView(shade, new FrameLayout.LayoutParams(-1, -1));
+        TextView subtitle = text(app.optString("description"), 14, TvTheme.SECONDARY); subtitle.setMaxLines(1); subtitle.setEllipsize(TextUtils.TruncateAt.END);
+        subtitle.setShadowLayer(dp(3), 0, dp(1), 0xCC000000);
+        FrameLayout.LayoutParams subtitleParams = new FrameLayout.LayoutParams(-1, dp(22), Gravity.BOTTOM | Gravity.LEFT);
+        subtitleParams.setMargins(dp(14), 0, dp(40), dp(10)); card.addView(subtitle, subtitleParams);
+        boolean running = !staleCatalogue && "running".equals(app.optString("runtimeState"));
         String availability = staleCatalogue ? "Saved · availability unknown" : running ? "" : "Not running";
-        if (!availability.isEmpty()) details.addView(text(availability, 12, TvTheme.SECONDARY));
-        FrameLayout tile = new FrameLayout(this); tile.addView(card, new FrameLayout.LayoutParams(-1, -1));
-        tile.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        if (!availability.isEmpty()) subtitle.setText(availability);
+        subtitle.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        if (running) { View marker = new View(this); marker.setBackgroundColor(TvTheme.ACCENT); FrameLayout.LayoutParams markerParams = new FrameLayout.LayoutParams(dp(3), -1, Gravity.LEFT); card.addView(marker, markerParams); }
         if (favoriteExperiences.contains(identity)) {
             ImageView favorite = new ImageView(this); favorite.setImageResource(R.drawable.ic_favorite);
             favorite.setImageTintList(ColorStateList.valueOf(TvTheme.ACCENT)); favorite.setContentDescription("Favorite");
-            FrameLayout.LayoutParams star = new FrameLayout.LayoutParams(dp(18), dp(18), Gravity.TOP | Gravity.RIGHT); star.topMargin = dp(8); star.rightMargin = dp(8); tile.addView(favorite, star);
-            details.setPadding(0, 0, dp(16), 0);
+            favorite.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            FrameLayout.LayoutParams star = new FrameLayout.LayoutParams(dp(20), dp(20), Gravity.TOP | Gravity.RIGHT); star.setMargins(0, dp(8), dp(8), 0); card.addView(favorite, star);
         }
-        remember(tile, "experience:" + identity, (running ? "Open " : "") + label + (favoriteExperiences.contains(identity) ? ", favorite" : "") + (running ? "" : ", Not running"));
+        TextView title = text(label, 18, TvTheme.TEXT); title.setTypeface(null, Typeface.BOLD); title.setMaxLines(1); title.setEllipsize(TextUtils.TruncateAt.END); title.setAlpha(0f);
+        title.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        title.setShadowLayer(dp(3), 0, dp(1), 0xCC000000);
+        FrameLayout.LayoutParams titleParams = new FrameLayout.LayoutParams(-1, titleHeight, Gravity.TOP); titleParams.leftMargin = dp(4); titleParams.rightMargin = dp(4); tile.addView(title, titleParams);
+        String accessibleStatus = availability;
+        if (android.os.Build.VERSION.SDK_INT >= 30 && !availability.isEmpty()) accessibleStatus = "";
+        else if (availability.isEmpty()) accessibleStatus = app.optString("description");
+        remember(tile, "experience:" + identity, (running ? "Open " : "") + label
+                + (favoriteExperiences.contains(identity) ? ", favorite" : "")
+                + (accessibleStatus.isEmpty() ? "" : ", " + accessibleStatus));
+        tile.setBackgroundColor(android.graphics.Color.TRANSPARENT);
+        registerFocusHandler(tile, (view, focused) -> {
+            TvTheme.focus(card, focused);
+            title.animate().cancel(); title.setAlpha(focused ? 1f : 0f);
+            if (focused) state.focused.put(LIBRARY, "experience:" + identity);
+        });
         if (android.os.Build.VERSION.SDK_INT >= 30 && !availability.isEmpty()) tile.setStateDescription(availability);
         tile.setOnClickListener(v -> {
             if (!running && !staleCatalogue) { unavailableApp(identity, label); return; }
@@ -734,6 +1173,9 @@ public final class MainActivity extends Activity {
             boolean active = homeIntegration.selected() || homeIntegration.overrideRequested() && homeIntegration.overrideConnected();
             String status = active ? "Home active" : homeIntegration.overrideRequested() ? homeIntegration.overrideAllowed() ? "Home override disconnected" : "Permission needed" : "Home override paused";
             settingsStatus(body, status, active ? TvTheme.ACCENT : TvTheme.SECONDARY);
+            String pauseReason = preferences.getString("home-override-pause", "");
+            String recovery = active ? "" : HomeOverrideRecoveryPolicy.message(pauseReason);
+            if (!recovery.isEmpty()) settingsStatus(body, recovery, TvTheme.SECONDARY);
             if (homeIntegration.overrideRequested() && homeIntegration.overrideAllowed() && !homeIntegration.overrideConnected()) {
                 settingsStatus(body, "Android has not connected the Home service. Open Accessibility to reconnect it.", TvTheme.SECONDARY);
             }
@@ -766,6 +1208,61 @@ public final class MainActivity extends Activity {
             fallback.setOnClickListener(view -> { setHomeFallback(!toggle.isChecked()); render(false); });
             settingsRow(body, fallback);
         } else {
+            String season = preferences.getString("wallpaper-season", "auto");
+            String[] choices = new String[]{"auto", "spring", "summer", "autumn", "winter"};
+            String[] labels = new String[]{"Automatic · " + automaticSeason(), "Spring", "Summer", "Autumn", "Winter"};
+            int selected = 0; for (int i = 0; i < choices.length; i++) if (choices[i].equals(season)) selected = i;
+            final int selectedIndex = selected;
+            settingsAction(body, "wallpaper-season", "Seasonal wallpaper", labels[selected], () -> {
+                int next = (selectedIndex + 1) % choices.length;
+                preferences.edit().putString("wallpaper-season", choices[next]).apply();
+                applyAmbientScene((ImageView) root.getChildAt(0));
+                render(false);
+            });
+            boolean iconEnabled = preferences.getBoolean("weather-icon-enabled", true);
+            settingsAction(body, "weather-icon", "Home weather icon", iconEnabled ? "Shown · focus it to open weather settings" : "Hidden", () -> {
+                preferences.edit().putBoolean("weather-icon-enabled", !iconEnabled).apply();
+                if (weatherButton != null) {
+                    boolean visible = "Home".equals(state.page) && !iconEnabled;
+                    weatherButton.setVisibility(visible ? View.VISIBLE : View.GONE); weatherButton.setFocusable(visible);
+                }
+                render(false);
+            });
+            String iconStyle = preferences.getString("weather-icon-style", "condition");
+            settingsAction(body, "weather-icon-style", "Weather icon style",
+                    "cloud".equals(iconStyle) ? "Simple cloud" : "sun".equals(iconStyle) ? "Fixed sun" : "Current conditions", () -> {
+                        String next = "condition".equals(iconStyle) ? "cloud" : "cloud".equals(iconStyle) ? "sun" : "condition";
+                        preferences.edit().putString("weather-icon-style", next).apply();
+                        if (weatherButton != null) weatherButton.setImageResource(weatherIconResource(preferences.getString("weather-condition", "")));
+                        render(false);
+                    });
+            String mode = weatherMode();
+            String deviceLocationStatus = "device".equals(mode)
+                    ? hasCoarseLocationPermission() ? "On · approximate location · tap to turn off" : "Permission off · tap to turn off or choose a city"
+                    : hasCoarseLocationPermission() ? "Off · tap to enable" : "Off · tap to request approximate location";
+            settingsAction(body, "weather-device-location", "Use device location", deviceLocationStatus, this::enableWeatherLocation);
+            String query = preferences.getString("weather-query", "");
+            settingsAction(body, "weather-location", "City or postal code", query.isEmpty() ? "Not set" : query, this::editWeatherLocation);
+            String weatherLocation = preferences.getString("weather-place", "");
+            String condition = preferences.getString("weather-condition", "");
+            String weatherSummary = weatherLocation.isEmpty() ? "Weather off" : "Saved scene: " + conditionLabel(condition) + " · " + weatherLocation;
+            if ("device".equals(mode) && !hasCoarseLocationPermission()) weatherSummary = "Location permission off · showing the saved scene";
+            if (weatherRefreshing) weatherSummary = "Updating in background… · showing saved scene";
+            else if (preferences.contains("weather-error")) weatherSummary = preferences.getString("weather-error", "Weather update unavailable") + (weatherLocation.isEmpty() ? "" : " · saved for " + weatherLocation);
+            settingsStatus(body, weatherSummary, condition.isEmpty() ? TvTheme.SECONDARY : TvTheme.ACCENT);
+            if (!weatherLocation.isEmpty()) settingsAction(body, "weather-refresh", "Refresh weather now", "Automatic refresh every 30 minutes", () -> { refreshWeather(true); render(false); });
+            settingsAction(body, "weather-off", "Turn off weather scene", null, () -> {
+                cancelWeatherRequest(); preferences.edit().putString("weather-location-mode", "none").remove("weather-query").apply();
+                clearWeatherScene(); render(false);
+            });
+            settingsAction(body, "weather-attribution", "Weather data by Open-Meteo.com", "CC BY 4.0 · condition scene treatment", () -> {
+                try { launchExternal(new Intent(Intent.ACTION_VIEW, Uri.parse("https://open-meteo.com/en/license"))); }
+                catch (RuntimeException ignored) { notice("Open-Meteo provides the weather data under CC BY 4.0."); }
+            });
+            settingsAction(body, "geocoding-attribution", "Place names by GeoNames.org", "Open-Meteo geocoding", () -> {
+                try { launchExternal(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.geonames.org/"))); }
+                catch (RuntimeException ignored) { notice("Place names are provided by GeoNames.org."); }
+            });
             settingsAction(body, "clear-recents", "Recent apps", recentApps.size() + " saved", () -> new AlertDialog.Builder(this).setTitle("Clear recent apps?").setPositiveButton("Clear", (dialog, which) -> { recentApps.clear(); saveList("recent-apps", recentApps); dirtyPages.add("Home"); render(false); }).setNegativeButton("Cancel", null).show());
         }
         ScrollView scroll = new ScrollView(this); scroll.setFillViewport(false); scroll.setClipToPadding(true); scroll.setVerticalScrollBarEnabled(false); scroll.addView(body); currentScroll = scroll;
@@ -778,6 +1275,47 @@ public final class MainActivity extends Activity {
     }
     private void settingsStatus(LinearLayout body, String value, int color) {
         TextView status = text(value, 20, color); status.setPadding(dp(14), dp(3), 0, dp(20)); body.addView(status);
+    }
+    private String conditionLabel(String condition) {
+        switch (condition) {
+            case "clear": return "clear";
+            case "cloudy": return "cloudy";
+            case "fog": return "foggy";
+            case "rain": return "rain";
+            case "snow": return "snow";
+            case "storm": return "stormy";
+            default: return "weather unavailable";
+        }
+    }
+    private void editWeatherLocation() {
+        EditText input = new EditText(this); input.setSingleLine(true); input.setHint("City or postal code");
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(80)});
+        input.setText(preferences.getString("weather-query", "")); input.setSelectAllOnFocus(true);
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Weather city or postal code")
+                .setMessage("The entered place is saved on this TV and sent to Open-Meteo to find local conditions. If several places match, add a state, region, or country. Device location permission is separate.")
+                .setView(input).setNegativeButton("Cancel", null).setPositiveButton("Save", null).create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+                    String value = input.getText().toString().trim();
+                    if (!value.isEmpty()) {
+                        try { value = WeatherPolicy.normalizePlaceQuery(value); }
+                        catch (IllegalArgumentException invalid) { notice("Enter at least 2 characters for a city or postal code."); input.requestFocus(); return; }
+                    }
+                    dialog.dismiss(); saveWeatherLocation(value);
+                }));
+        dialog.show();
+    }
+    private void saveWeatherLocation(String value) {
+        cancelWeatherRequest();
+        if (value.isEmpty()) {
+            String nextMode = "device".equals(weatherMode()) ? "device" : "none";
+            preferences.edit().remove("weather-query").putString("weather-location-mode", nextMode)
+                    .remove("weather-attempted-at-ms").remove("weather-error").apply();
+            if ("device".equals(nextMode)) refreshWeather(true); else clearWeatherScene();
+            render(false); return;
+        }
+        preferences.edit().putString("weather-query", value).putString("weather-location-mode", "city")
+                .remove("weather-attempted-at-ms").remove("weather-error").apply();
+        refreshWeather(true); render(false);
     }
     private void settingsRow(LinearLayout body, View view) {
         LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, dp(62)); rp.bottomMargin = dp(12); body.addView(view, rp);
@@ -817,7 +1355,11 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onNewIntent(Intent intent) { super.onNewIntent(intent); setIntent(intent); handleConnection(intent); }
     private void handleConnection(Intent intent) {
-        if (BuildConfig.HOME_ENABLED && intent != null && HomeOverrideService.SETTINGS_ACTION.equals(intent.getAction())) { navigate("Settings"); return; }
+        if (BuildConfig.HOME_ENABLED && intent != null && HomeOverrideService.SETTINGS_ACTION.equals(intent.getAction())) {
+            cancelRequest(); closeWeb(false); settingsSection = "Home";
+            String focus = homeIntegration.overrideRequested() ? "settings-control:override" : "settings-control:default-home";
+            state.focused.put("Settings", focus); navigate("Settings"); return;
+        }
         if (isHomeIntent(intent)) {
             savePosition(); cancelRequest(); closeWeb(false); state.systemHome(); showPage(false); refreshTvApps(); HomeOverrideService.homeArrived(); return;
         }
@@ -949,9 +1491,24 @@ public final class MainActivity extends Activity {
         Bundle scroll = new Bundle(); for (Map.Entry<String, Integer> entry : state.scroll.entrySet()) scroll.putInt(entry.getKey(), entry.getValue()); out.putBundle("scroll", scroll);
         super.onSaveInstanceState(out);
     }
-    @Override protected void onPause() { savePosition(); if (web != null) web.onPause(); super.onPause(); }
+    @Override protected void onPause() {
+        if (preferences != null) preferences.edit().putBoolean("launcher.foreground", false)
+                .putLong("launcher.last_paused_at_ms", System.currentTimeMillis()).apply();
+        if (timeReceiverRegistered) { unregisterReceiver(timeChanged); timeReceiverRegistered = false; }
+        savePosition(); if (web != null) web.onPause(); super.onPause();
+    }
     @Override protected void onResume() {
         super.onResume();
+        if (preferences != null) preferences.edit().putBoolean("launcher.foreground", true)
+                .putLong("launcher.last_resumed_at_ms", System.currentTimeMillis()).apply();
+        refreshTimeWash(); refreshWeather(false);
+        if (!timeReceiverRegistered) {
+            IntentFilter filter = new IntentFilter(Intent.ACTION_TIME_TICK);
+            filter.addAction(Intent.ACTION_TIME_CHANGED); filter.addAction(Intent.ACTION_TIMEZONE_CHANGED);
+            if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(timeChanged, filter, android.content.Context.RECEIVER_NOT_EXPORTED);
+            else registerReceiver(timeChanged, filter);
+            timeReceiverRegistered = true;
+        }
         if (web != null) web.onResume();
         else if (browser == null && content != null) {
             boolean returning = state.appReturn != null; String before = state.page; state.appReturned();
@@ -969,5 +1526,7 @@ public final class MainActivity extends Activity {
         savePosition(); state.appOpened();
         try { startActivity(intent); } catch (RuntimeException error) { state.appReturned(); throw error; }
     }
-    @Override protected void onDestroy() { destroyed = true; discovery.stop(); cancelRequest(); network.shutdownNow(); packageWorker.shutdownNow(); artwork.close(); destroyWeb(); super.onDestroy(); }
+    @Override protected void onDestroy() {
+        destroyed = true; cancelWeatherRequest(); discovery.stop(); cancelRequest(); network.shutdownNow(); packageWorker.shutdownNow(); weatherWorker.shutdownNow(); artwork.close(); destroyWeb(); super.onDestroy();
+    }
 }

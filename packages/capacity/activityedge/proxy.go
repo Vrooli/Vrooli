@@ -2,8 +2,8 @@
 // accelerated resources to report request and stream activity to the capacity
 // broker.
 //
-// Why the edge and not the caller (plan §2, internal/capacity/doc.go
-// activity-source contract): whisper is request/response HTTP, and the two
+// Why the edge and not the caller (the activity-source rule in
+// docs/configuration/host/capacity.md): whisper is request/response HTTP, and the two
 // consumers that dominate live use — the host dictation tool and the browser
 // WhisperProvider — are clients Vrooli does not own and cannot instrument
 // caller-side. The ONE place that sees every `POST /asr` is whisper's own request
@@ -136,8 +136,12 @@ type Handlers struct {
 	Stdout          io.Writer
 	Stderr          io.Writer
 	GetEnv          func(string) string
-	// Exec runs a `vrooli capacity …` call and returns its stdout. Tests inject a
-	// fake; production shells the on-PATH vrooli binary.
+	// Ledger is the host capacity ledger the edge reports activity and renews
+	// its claim through, in this process. Tests inject a ledger over a temporary
+	// database.
+	Ledger companion.Ledger
+	// Exec runs the lifecycle command that wakes a stopped resource. Tests
+	// inject a fake; production shells the on-PATH vrooli binary.
 	Exec func(ctx context.Context, name string, args ...string) ([]byte, error)
 	// Debounce overrides the idle debounce (default mirrors idle_grace's spirit:
 	// long enough that back-to-back dictation segments don't flap the signal).
@@ -240,6 +244,7 @@ func Default() *Handlers {
 		Stdout: os.Stdout,
 		Stderr: os.Stderr,
 		GetEnv: os.Getenv,
+		Ledger: &companion.HostLedger{},
 		Exec: func(ctx context.Context, name string, args ...string) ([]byte, error) {
 			return exec.CommandContext(ctx, name, args...).Output()
 		},
@@ -932,7 +937,7 @@ func (h *Handlers) report(resource, state string) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
-	companion.Reporter{Resource: resource, Exec: h.Exec}.ReportActivity(ctx, state)
+	companion.Reporter{Resource: resource, Ledger: h.Ledger}.ReportActivity(ctx, state)
 }
 
 func (h *Handlers) env(key, fallback string) string {
@@ -1054,12 +1059,12 @@ func (h *Handlers) startHeartbeat(tr *tracker, since time.Time, parentPIDs ...in
 			if h.parentGone(parentPID) {
 				return false
 			}
-			if h.Exec == nil {
+			if h.Ledger == nil {
 				return true
 			}
 			callCtx, stop := context.WithTimeout(ctx, h.livenessInterval())
 			defer stop()
-			if err := (companion.Reporter{Resource: h.resource(), Exec: h.Exec}).Heartbeat(callCtx); err != nil && ctx.Err() == nil {
+			if err := (companion.Reporter{Resource: h.resource(), Ledger: h.Ledger}).Heartbeat(callCtx); err != nil && ctx.Err() == nil {
 				h.errorf("activity-edge capacity renewal (%s): %v\n", h.resource(), err)
 			}
 			return true

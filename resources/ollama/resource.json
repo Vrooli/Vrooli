@@ -373,6 +373,10 @@
             "default_amount_bytes": 11811160064
           },
           {
+            "label": "model-forge/granite-opencode:lora-v3",
+            "default_amount_bytes": 9663676416
+          },
+          {
             "label": "qwen3.5:4b",
             "default_amount_bytes": 6442450944
           },

@@ -21,6 +21,35 @@ describe("HTML evidence link paths", () => {
 });
 
 describe("HTML link transport", () => {
+  it("keeps exact-version checkmarks across documents in the same directory", () => {
+    const frame = document.createElement("iframe");
+    document.body.append(frame);
+    const activation = vi.fn(() => true);
+    const key = "a".repeat(64);
+    let dispose = attachHtmlPreviewLinks(frame, "/review/week-one.html", vi.fn(), activation);
+    const send = (data: object, source = frame.contentWindow) =>
+      window.dispatchEvent(new MessageEvent("message", { source, data }));
+    const post = vi.spyOn(frame.contentWindow!, "postMessage");
+    try {
+      activation.mockReturnValueOnce(false);
+      send({ type: "fv-html-checkmarks-write", key, checked: true });
+      send({ type: "fv-html-checkmarks-write", key: "invalid", checked: true });
+      send({ type: "fv-html-checkmarks-write", key, checked: true }, window);
+      expect(post).not.toHaveBeenCalled();
+      send({ type: "fv-html-checkmarks-write", key, checked: true });
+      dispose();
+      dispose = attachHtmlPreviewLinks(frame, "/review/week-two.html", vi.fn(), activation);
+      send({ type: "fv-html-checkmarks-read" });
+      expect(post).toHaveBeenLastCalledWith({ type: "fv-html-checkmarks-state", keys: [key] }, "*");
+      send({ type: "fv-html-checkmarks-write", key, checked: false });
+      expect(post).toHaveBeenLastCalledWith({ type: "fv-html-checkmarks-state", keys: [] }, "*");
+    } finally {
+      dispose();
+      localStorage.removeItem("fv-html-checkmarks:/review");
+      frame.remove();
+    }
+  });
+
   it("requires the active frame and a current user activation, then hands off only a path", () => {
     const frame = document.createElement("iframe");
     document.body.append(frame);

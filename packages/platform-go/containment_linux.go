@@ -51,8 +51,7 @@ func containedCommand(spec ContainedSpec) (*Contained, error) {
 		}
 		argv = append(argv, "--", spec.Path)
 		argv = append(argv, spec.Args...)
-		cmd := exec.Command(path, argv...)
-		applySpec(cmd, spec)
+		cmd := containedExecCommand(path, argv, spec)
 		// systemd-run must reach the caller's own user manager; a shell entered
 		// with su carries another uid's XDG_RUNTIME_DIR and would fail
 		// silently. The child inherits the corrected bus, which is its own.
@@ -63,8 +62,7 @@ func containedCommand(spec ContainedSpec) (*Contained, error) {
 	if err != nil {
 		return nil, err
 	}
-	cmd := exec.Command(spec.Path, spec.Args...)
-	applySpec(cmd, spec)
+	cmd := containedExecCommand(spec.Path, spec.Args, spec)
 	containment := spec.Containment
 	return &Contained{
 		Cmd:    cmd,
@@ -81,14 +79,6 @@ func containedCommand(spec ContainedSpec) (*Contained, error) {
 		},
 		cleanup: func() { _ = os.Remove(dir) },
 	}, nil
-}
-
-func applySpec(cmd *exec.Cmd, spec ContainedSpec) {
-	cmd.Env = spec.Env
-	cmd.Dir = spec.Dir
-	cmd.Stdin = spec.Stdin
-	cmd.Stdout = spec.Stdout
-	cmd.Stderr = spec.Stderr
 }
 
 // systemdProperties renders the ceilings as systemd-run -p arguments.
@@ -621,6 +611,12 @@ func scopeOccupancy(ref ScopeRef) (Occupancy, error) {
 		MemoryMaxBytes:   cgroupNumber(dir, "memory.max"),
 		MemoryHighEvents: cgroupEvent(dir, "memory.events", "high"),
 		SwapBytes:        cgroupNumber(dir, "memory.swap.current"),
+		MemoryCacheBytes: Unknown,
+		CPUUsageMicros:   cgroupEvent(dir, "cpu.stat", "usage_usec"),
+	}
+	// Shared memory is charged as file pages but is not droppable.
+	if file, shmem := cgroupEvent(dir, "memory.stat", "file"), cgroupEvent(dir, "memory.stat", "shmem"); file >= 0 && shmem >= 0 && file >= shmem {
+		out.MemoryCacheBytes = file - shmem
 	}
 	if out.TasksMaxEvents < 0 {
 		out.TasksMaxEvents = Unknown

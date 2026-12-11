@@ -3,6 +3,8 @@ package schedule
 import (
 	"testing"
 	"time"
+
+	capacity "github.com/vrooli/vrooli/packages/capacity"
 )
 
 func idsOf(groups []*candidate) []string {
@@ -86,7 +88,7 @@ func TestRankCandidatesLadder(t *testing.T) {
 	t.Run("priority tier wins over value", func(t *testing.T) {
 		order := rank([]Job{
 			jobSpec("batch", "embed", "owner", func(j *Job) { j.Value = 1000 }),
-			jobSpec("interactive", "embed", "owner", func(j *Job) { j.Priority = PriorityInteractive; j.Value = 1 }),
+			jobSpec("interactive", "embed", "owner", func(j *Job) { j.Tier = TierInteractive; j.Value = 1 }),
 		}, func(groups []*candidate) {
 			for _, group := range groups {
 				group.Hot = group.Key.Model == "nomic-embed-text"
@@ -193,28 +195,28 @@ func TestTrimBatch(t *testing.T) {
 	}
 }
 
-func TestAggregateEstimate(t *testing.T) {
+func TestAggregateDemand(t *testing.T) {
 	jobs := []Job{
-		{Estimate: Estimate{Seconds: 5, RAMBytes: 100, VRAMBytes: 10, Items: 2, Tokens: 100}},
-		{Estimate: Estimate{Seconds: 7, RAMBytes: 50, VRAMBytes: 40, Items: 3, Tokens: 200}},
+		{Demand: capacity.Demand{RAMBytes: 100, CPUMilli: 500, VRAMBytes: 10, GPUUUID: "GPU-1"}, Estimate: Estimate{Seconds: 5}},
+		{Demand: capacity.Demand{RAMBytes: 50, CPUMilli: 2000, VRAMBytes: 40}, Estimate: Estimate{Seconds: 7}},
 	}
-	estimate := aggregateEstimate(jobs)
-	want := Estimate{Seconds: 12, RAMBytes: 100, VRAMBytes: 40, Items: 5, Tokens: 300}
-	if estimate != want {
-		t.Fatalf("aggregate = %+v, want %+v", estimate, want)
+	demand, seconds := aggregateDemand(jobs)
+	want := capacity.Demand{RAMBytes: 100, CPUMilli: 2000, VRAMBytes: 40, GPUUUID: "GPU-1"}
+	if demand != want || seconds != 12 {
+		t.Fatalf("aggregate = %+v %vs, want %+v 12s (largest per pool, summed time)", demand, seconds, want)
 	}
 }
 
 func TestReadyForModeFiltersPassive(t *testing.T) {
 	jobs := []Job{
 		jobSpec("batch", "embed", "owner"),
-		jobSpec("service", "embed", "owner", func(j *Job) { j.Priority = PriorityService }),
-		jobSpec("interactive", "embed", "owner", func(j *Job) { j.Priority = PriorityInteractive }),
+		jobSpec("service", "embed", "owner", func(j *Job) { j.Tier = TierService }),
+		jobSpec("interactive", "embed", "owner", func(j *Job) { j.Tier = TierInteractive }),
 	}
 	if got := readyForMode(jobs, ModePassive); len(got) != 1 || got[0].ID != "interactive" {
 		t.Fatalf("passive filter = %v, want only interactive", describeJobs(got))
 	}
-	if got := readyForMode(jobs, ModeBalanced); len(got) != 3 {
+	if got := readyForMode(jobs, ModeOn); len(got) != 3 {
 		t.Fatalf("balanced filter = %d jobs, want 3", len(got))
 	}
 }

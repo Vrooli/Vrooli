@@ -50,10 +50,15 @@ public final class HomeOverrideService extends AccessibilityService {
     public static final class BootReceiver extends BroadcastReceiver {
         @Override public void onReceive(Context context, Intent intent) {
             if (intent == null || !Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) return;
-            int boot = Settings.Global.getInt(context.getContentResolver(), Settings.Global.BOOT_COUNT, -1);
-            context.getSharedPreferences("portal-tv", MODE_PRIVATE).edit()
-                    .putInt("home-override-broadcast-boot", boot)
-                    .putLong("home-override-broadcast-time", System.currentTimeMillis()).apply();
+            int boot = HomeBootMetadataPolicy.read(() -> Settings.Global.getInt(context.getContentResolver(), Settings.Global.BOOT_COUNT, -1));
+            try {
+                context.getSharedPreferences("portal-tv", MODE_PRIVATE).edit()
+                        .putInt("home-override-broadcast-boot", boot)
+                        .putString("home-override-broadcast-state", boot >= 0 ? "observed" : "unavailable")
+                        .putLong("home-override-broadcast-time", System.currentTimeMillis()).apply();
+            } catch (RuntimeException unavailable) {
+                android.util.Log.w("PortalTV", "Boot metadata could not be saved (" + unavailable.getClass().getSimpleName() + ")");
+            }
         }
     }
 
@@ -86,10 +91,11 @@ public final class HomeOverrideService extends AccessibilityService {
                 else registerReceiver(wake, filter);
                 receiverRegistered = true;
             }
-            boot = Settings.Global.getInt(getContentResolver(), Settings.Global.BOOT_COUNT, -1);
+            boot = HomeBootMetadataPolicy.read(() -> Settings.Global.getInt(getContentResolver(), Settings.Global.BOOT_COUNT, -1));
             preferences.edit().putInt("home-override-connected-boot", boot).apply();
             recordLifecycle("connected");
-            bootPending = HomeOverridePolicy.startForBoot(boot, preferences.getInt("home-override-boot", -1));
+            int previousBoot = HomeBootMetadataPolicy.read(() -> preferences.getInt("home-override-boot", -1));
+            bootPending = HomeOverridePolicy.startForBoot(boot, previousBoot);
             if (requested()) { startKeepAlive(); considerWake(); deferWake(); }
         } catch (RuntimeException unavailable) { pause("connect-" + unavailable.getClass().getSimpleName()); }
     }

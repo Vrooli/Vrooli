@@ -6,7 +6,7 @@ import { join, relative } from "node:path";
 import test from "node:test";
 import ts from "typescript";
 
-import { analyzeUI, importsIn, moduleRequests } from "./fleet-adoption-census.mjs";
+import { analyzeUI, discoverScenarioUIs, importsIn, moduleRequests } from "./fleet-adoption-census.mjs";
 
 async function fixture(t, { withKit = true } = {}) {
   const root = await mkdtemp(join(tmpdir(), "rcl-fleet-census-"));
@@ -101,4 +101,16 @@ test("reports an empty kit inventory cleanly when a UI has no selected local kit
   assert.deepEqual(result.localKitCopies, []);
   assert.equal(result.localKitCopies.length, 0);
   assert.equal(result.sourceFingerprint, replay.sourceFingerprint);
+});
+
+test("does not count hidden staging worktrees as scenario UI targets", async (t) => {
+  const { root } = await fixture(t, { withKit: false });
+  const scenariosRoot = join(root, "scenarios");
+  const stagedUI = join(scenariosRoot, ".fixture-staging", "ui");
+  await mkdir(stagedUI, { recursive: true });
+  await writeFile(join(stagedUI, "package.json"), JSON.stringify({ dependencies: { react: "18", "react-dom": "18" } }));
+
+  const scenarios = await discoverScenarioUIs(scenariosRoot);
+
+  assert.deepEqual(scenarios.map(({ scenario }) => scenario), ["fixture"]);
 });

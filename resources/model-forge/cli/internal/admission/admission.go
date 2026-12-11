@@ -1,10 +1,11 @@
 // Package admission acquires and settles the host capacity a transformation
 // job needs.
 //
-// It speaks the supported `vrooli capacity` owner CLI rather than reaching into
-// the capacity store. That keeps the transformation plane independent of the
-// broker's ledger implementation while still producing exact, owner-scoped
-// claims with generation pins and private disk lease files.
+// It admits in-process through packages/capacity: one Broker.Admit grants the
+// plan's VRAM, RAM, and CPU together or not at all, and Broker.ReserveDiskJob
+// reserves the plan's write paths. Both record this process as their holder,
+// so the trainer's GPU use is attributed to the job and the claims are
+// released if the process dies.
 //
 // Admission is optional. The default `jobs run` path remains manual: an
 // operator admits externally, then runs. `--admit` uses this package and
@@ -12,75 +13,50 @@
 package admission
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/vrooli/vrooli/internal/process"
+	"github.com/vrooli/vrooli/packages/capacity"
 	"github.com/vrooli/vrooli/packages/modelvariant"
 )
 
 const (
-	// DefaultTTL matches the capacity owner's operation lease TTL.
-	DefaultTTL = 15 * time.Minute
-	// DefaultPriority keeps training behind interactive and service work.
+	// DefaultPriority keeps training behind interactive and service work. It is
+	// the capacity tier of the claims.
 	DefaultPriority = "batch"
+	// defaultCPUMilli stands in when a plan names RAM but no CPU. GPU transforms
+	// need host memory and a small dataloader loop, not four dedicated cores.
+	// Two cores avoids a spurious admission refusal on a host whose CPU is
+	// shared with interactive work.
+	defaultCPUMilli = 2000
 )
-
-// Runner executes the capacity owner's CLI. Tests inject a fake runner.
-type Runner interface {
-	Run(context.Context, ...string) ([]byte, error)
-}
-
-// CLIRunner runs the real `vrooli` binary.
-type CLIRunner struct {
-	Binary string
-}
-
-// Run executes `vrooli <args>` and returns stdout.
-func (r CLIRunner) Run(ctx context.Context, args ...string) ([]byte, error) {
-	binary := strings.TrimSpace(r.Binary)
-	if binary == "" {
-		binary = "vrooli"
-	}
-	command := exec.CommandContext(ctx, binary, args...)
-	var stdout, stderr bytes.Buffer
-	command.Stdout = &stdout
-	command.Stderr = &stderr
-	if err := command.Run(); err != nil {
-		return stdout.Bytes(), fmt.Errorf("%s %s: %w: %s", binary, strings.Join(args, " "), err, strings.TrimSpace(stderr.String()))
-	}
-	return stdout.Bytes(), nil
-}
 
 // Options controls one admission.
 type Options struct {
-	Root              string
-	Runner            Runner
-	TTL               time.Duration
+	// Broker admits the work. Nil opens the host broker, which Settle closes;
+	// tests pass a broker over a ledger of their own.
+	Broker *capacity.Broker
+	// HeartbeatInterval overrides the renewal cadence (tests). Zero uses the
+	// capacity package's cadence, which tolerates a slow ledger call.
 	HeartbeatInterval time.Duration
-	Priority          string
-	AllowReclaim      bool
-	Now               func() time.Time
-	ProcessID         int
-	ProcessStart      string
+	// AllowReclaim lets the grant step idle claims of lower tiers down.
+	// Without it only capacity that is already free is taken.
+	AllowReclaim bool
+	Now          func() time.Time
 	// DiskJobID scopes the disk reservation. A resumed attempt must use a new
 	// id because the capacity ledger keeps completed rows under the original
 	// owner/job key. Empty means the plan's job id.
 	DiskJobID string
 }
 
-// ClaimPin is the exact owner claim returned by the capacity CLI.
+// ClaimPin is one exact claim the grant holds.
 type ClaimPin struct {
 	ClaimID      string `json:"claim_id"`
 	Generation   int64  `json:"generation"`
@@ -90,14 +66,13 @@ type ClaimPin struct {
 	Status       string `json:"status"`
 }
 
-// DiskPin is the private disk lease and its durable receipt identity.
+// DiskPin is the disk reservation and its durable receipt identity.
 type DiskPin struct {
-	LeaseFile string                  `json:"lease_file"`
-	ID        string                  `json:"id"`
-	OwnerID   string                  `json:"owner_id"`
-	JobID     string                  `json:"job_id"`
-	Status    string                  `json:"status"`
-	Paths     []modelvariant.DiskPath `json:"paths"`
+	ID      string                  `json:"id"`
+	OwnerID string                  `json:"owner_id"`
+	JobID   string                  `json:"job_id"`
+	Status  string                  `json:"status"`
+	Paths   []modelvariant.DiskPath `json:"paths"`
 }
 
 // Receipt is the admission evidence recorded on the job.
@@ -117,265 +92,154 @@ type Receipt struct {
 // transport or cleanup failure so a scheduler can retry it.
 type UnavailableError struct {
 	Reason string
+	cause  error
 }
 
 func (e *UnavailableError) Error() string {
 	return "capacity admission refused: " + e.Reason
 }
 
+// Unwrap exposes the capacity package's refusal (for example
+// capacity.ErrDiskAdmissionDenied) when there is one.
+func (e *UnavailableError) Unwrap() error { return e.cause }
+
+// Lease is one job's admitted capacity: the claims, the disk reservation, and
+// the broker connection they were taken on.
 type Lease struct {
 	mu        sync.Mutex
-	runner    Runner
 	opts      Options
 	plan      modelvariant.Plan
+	claims    capacity.RenewableLease
+	disk      capacity.DiskJobLease
+	closeFn   func() error
 	receipt   Receipt
-	disk      *DiskPin
+	stop      func()
 	settled   bool
 	settleErr error
 }
 
-// Acquire claims the plan's VRAM, RAM, CPU, and disk envelope. Every claim is
-// exact (floor == preferred) and non-reclaiming; partial failures are released
-// before returning.
+// Acquire admits the plan's VRAM, RAM, and CPU in one grant, then reserves its
+// disk paths. A refusal of either returns *UnavailableError and leaves nothing
+// held: if the disk is refused the capacity lease is released first.
 func Acquire(ctx context.Context, plan modelvariant.Plan, opts Options) (*Lease, error) {
-	if opts.Runner == nil {
-		opts.Runner = CLIRunner{}
-	}
-	if opts.TTL <= 0 {
-		opts.TTL = DefaultTTL
-	}
-	if opts.Priority == "" {
-		opts.Priority = DefaultPriority
-	}
 	if opts.Now == nil {
 		opts.Now = func() time.Time { return time.Now().UTC() }
-	}
-	if strings.TrimSpace(opts.Root) == "" || !filepath.IsAbs(opts.Root) {
-		return nil, errors.New("admission root must be an absolute path")
 	}
 	if plan.Capacity.RAMPeakBytes <= 0 && plan.Capacity.VRAMPeakBytes <= 0 && plan.Capacity.CPUMilli <= 0 && len(plan.Capacity.DiskPaths) == 0 {
 		return nil, errors.New("plan declares no capacity to admit")
 	}
-	owner := "model-forge:" + plan.JobID
-	acquired := make([]ClaimPin, 0, 3)
-	releaseAll := func(cause error) error {
+	owner := OwnerID(plan)
+	work := Work(plan, opts.AllowReclaim)
+
+	l := &Lease{opts: opts, plan: plan, closeFn: func() error { return nil }}
+	broker := opts.Broker
+	if broker == nil {
+		opened, err := capacity.NewBroker(ctx, "")
+		if err != nil {
+			return nil, fmt.Errorf("open capacity broker: %w", err)
+		}
+		broker, l.closeFn = opened, opened.Close
+	}
+	fail := func(err error) (*Lease, error) {
 		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 45*time.Second)
 		defer cancel()
-		errs := []error{cause}
-		for index := len(acquired) - 1; index >= 0; index-- {
-			if err := releaseClaim(cleanup, opts.Runner, acquired[index]); err != nil {
-				errs = append(errs, err)
+		errs := []error{err}
+		if l.claims != nil {
+			if releaseErr := l.claims.Release(cleanup); releaseErr != nil {
+				errs = append(errs, fmt.Errorf("release capacity claims: %w", releaseErr))
 			}
 		}
-		return errors.Join(errs...)
-	}
-	claim := func(kind string, amount int64) error {
-		if amount <= 0 {
-			return nil
+		if closeErr := l.closeFn(); closeErr != nil {
+			errs = append(errs, closeErr)
 		}
-		pin, err := claimCapacity(ctx, opts.Runner, owner+":"+kind, kind, amount, opts)
+		return nil, errors.Join(errs...)
+	}
+
+	if work.Demand != (capacity.Demand{}) {
+		lease, verdict, err := broker.Admit(ctx, work)
 		if err != nil {
-			return err
+			return fail(fmt.Errorf("admit capacity: %w", err))
 		}
-		acquired = append(acquired, pin)
-		return nil
-	}
-	if err := claim("vram", plan.Capacity.VRAMPeakBytes); err != nil {
-		return nil, releaseAll(err)
-	}
-	if err := claim("ram", plan.Capacity.RAMPeakBytes); err != nil {
-		return nil, releaseAll(err)
-	}
-	cpu := plan.Capacity.CPUMilli
-	if cpu <= 0 && plan.Capacity.RAMPeakBytes > 0 {
-		// GPU transforms need host memory and a small dataloader loop, not four
-		// dedicated cores. Two cores avoids a spurious admission refusal on a
-		// host whose CPU is shared with interactive work.
-		cpu = 2000
-	}
-	if err := claim("cpu", cpu); err != nil {
-		return nil, releaseAll(err)
+		if lease == nil {
+			reason := strings.TrimSpace(verdict.Reason)
+			if reason == "" {
+				reason = "the capacity owner returned no grant"
+			}
+			return fail(&UnavailableError{Reason: reason})
+		}
+		l.claims = lease
 	}
 
 	receipt := Receipt{
 		Schema: "model-forge.admission-receipt/v1", OwnerID: owner, JobID: plan.JobID,
-		Priority: opts.Priority, Claims: acquired, AcquiredAt: opts.Now().UTC(), TTLSeconds: int(opts.TTL.Seconds()),
-		Note: "Exact owner-scoped claims acquired through the capacity CLI; model-forge does not implement a second admission policy.",
+		Priority: DefaultPriority, Claims: claimPins(l.claims, owner), AcquiredAt: opts.Now().UTC(),
+		TTLSeconds: int(3 * capacity.RecommendedLeaseHeartbeatInterval() / time.Second),
+		Note:       "Exact owner-scoped claims acquired in-process through the capacity broker; model-forge does not implement a second admission policy.",
 	}
-	l := &Lease{runner: opts.Runner, opts: opts, plan: plan, receipt: receipt}
 	if len(plan.Capacity.DiskPaths) > 0 {
-		disk, err := reserveDisk(ctx, opts, plan, owner)
+		diskJobID := strings.TrimSpace(opts.DiskJobID)
+		if diskJobID == "" {
+			diskJobID = plan.JobID
+		}
+		request := capacity.DiskJobRequest{OwnerID: owner, JobID: diskJobID}
+		for _, path := range plan.Capacity.DiskPaths {
+			request.Paths = append(request.Paths, capacity.DiskJobPath{Path: path.Path, Role: path.Role, PeakBytes: path.PeakBytes})
+		}
+		disk, err := broker.ReserveDiskJob(ctx, request)
 		if err != nil {
-			return nil, releaseAll(err)
+			if errors.Is(err, capacity.ErrDiskAdmissionDenied) {
+				return fail(&UnavailableError{Reason: "disk: " + err.Error(), cause: err})
+			}
+			return fail(fmt.Errorf("reserve disk: %w", err))
 		}
 		l.disk = disk
-		l.receipt.Disk = disk
+		reservation := disk.Reservation()
+		receipt.Disk = &DiskPin{
+			ID: reservation.ID, OwnerID: reservation.OwnerID, JobID: reservation.JobID, Status: reservation.Status,
+			Paths: append([]modelvariant.DiskPath(nil), plan.Capacity.DiskPaths...),
+		}
 	}
+	l.receipt = receipt
 	return l, nil
 }
 
-func claimCapacity(ctx context.Context, runner Runner, ownerID, kind string, amount int64, opts Options) (ClaimPin, error) {
-	args := []string{
-		"capacity", "claim",
-		"--owner-kind", "op",
-		"--owner-id", ownerID,
-		"--resource-kind", kind,
-		"--preferred", strconv.FormatInt(amount, 10),
-		"--floor", strconv.FormatInt(amount, 10),
-		"--priority", opts.Priority,
-		"--protected",
-		"--ttl", opts.TTL.String(),
-		"--json",
-	}
-	if !opts.AllowReclaim {
-		args = append(args, "--no-reclaim", "--require-admission")
-	}
-	body, err := runner.Run(ctx, args...)
-	if err != nil {
-		return ClaimPin{}, err
-	}
-	var response struct {
-		Verdict struct {
-			Kind   string `json:"kind"`
-			Reason string `json:"reason"`
-		} `json:"verdict"`
-		Claim ClaimPin `json:"claim"`
-	}
-	if err := json.Unmarshal(body, &response); err != nil {
-		return ClaimPin{}, fmt.Errorf("decode %s capacity claim: %w", kind, err)
-	}
-	pin := response.Claim
-	if response.Verdict.Kind != "grant" || pin.ClaimID == "" || pin.Generation <= 0 || pin.OwnerID != ownerID || pin.ResourceKind != kind || pin.AmountBytes < amount || pin.Status != "granted" {
-		if pin.ClaimID != "" {
-			_ = releaseClaim(context.WithoutCancel(ctx), runner, pin)
-		}
-		reason := strings.TrimSpace(response.Verdict.Reason)
-		if reason == "" {
-			reason = "the capacity owner returned no grant"
-		}
-		return ClaimPin{}, &UnavailableError{Reason: fmt.Sprintf("%s: %s", kind, reason)}
-	}
-	return pin, nil
+// OwnerID is the ledger owner of a job's claims and disk reservation.
+func OwnerID(plan modelvariant.Plan) string { return "model-forge:" + plan.JobID }
+
+// Work is what the plan asks the host to admit: its demand, as a batch job, and
+// whether it may step idle claims down to get it.
+func Work(plan modelvariant.Plan, allowReclaim bool) capacity.Work {
+	return capacity.Work{OwnerID: OwnerID(plan), Tier: DefaultPriority, Demand: Demand(plan), NoReclaim: !allowReclaim}
 }
 
-func releaseClaim(ctx context.Context, runner Runner, pin ClaimPin) error {
-	if pin.ClaimID == "" {
-		return nil
+// Demand is the capacity the plan asks of the host. CPU defaults to two cores
+// when the plan names RAM but no CPU.
+func Demand(plan modelvariant.Plan) capacity.Demand {
+	demand := capacity.Demand{
+		RAMBytes: max(plan.Capacity.RAMPeakBytes, 0), VRAMBytes: max(plan.Capacity.VRAMPeakBytes, 0), CPUMilli: max(plan.Capacity.CPUMilli, 0),
 	}
-	_, err := runner.Run(ctx, "capacity", "release", "--claim-id", pin.ClaimID, "--json")
-	return err
+	if demand.CPUMilli == 0 && demand.RAMBytes > 0 {
+		demand.CPUMilli = defaultCPUMilli
+	}
+	return demand
 }
 
-func heartbeatClaim(ctx context.Context, runner Runner, pin ClaimPin, ttl time.Duration) error {
-	body, err := runner.Run(ctx, "capacity", "heartbeat", "--claim-id", pin.ClaimID, "--generation", strconv.FormatInt(pin.Generation, 10), "--ttl", ttl.String(), "--json")
-	if err != nil {
-		return err
+// claimPins reads the claims a lease holds. A lease that cannot list them
+// yields none; the receipt then records the disk reservation alone.
+func claimPins(lease capacity.RenewableLease, owner string) []ClaimPin {
+	claimed, ok := lease.(capacity.ClaimedLease)
+	if !ok {
+		return []ClaimPin{}
 	}
-	var response struct {
-		ClaimID    string `json:"claim_id"`
-		Generation int64  `json:"generation"`
-		Status     string `json:"status"`
+	refs := claimed.Claims()
+	pins := make([]ClaimPin, 0, len(refs))
+	for _, ref := range refs {
+		pins = append(pins, ClaimPin{
+			ClaimID: ref.ID, Generation: ref.Generation, OwnerID: owner,
+			ResourceKind: ref.ResourceKind, AmountBytes: ref.AmountBytes, Status: "granted",
+		})
 	}
-	if err := json.Unmarshal(body, &response); err != nil {
-		return fmt.Errorf("decode capacity heartbeat: %w", err)
-	}
-	if response.ClaimID != pin.ClaimID || response.Generation != pin.Generation || response.Status != "granted" {
-		return errors.New("capacity heartbeat changed claim identity, generation, or status")
-	}
-	return nil
-}
-
-type diskRequest struct {
-	OwnerID      string                  `json:"owner_id"`
-	JobID        string                  `json:"job_id"`
-	ProcessID    int                     `json:"process_id"`
-	ProcessStart string                  `json:"process_start"`
-	Paths        []modelvariant.DiskPath `json:"paths"`
-	FloorBytes   int64                   `json:"floor_bytes"`
-}
-
-// capacityProcessStart returns the identity token the capacity owner compares
-// against /proc on Linux. The capacity CLI stores only the start-time field on
-// Linux, while the broader process registry stores boot-id:start-time. Sending
-// the registry incarnation here makes every real disk reservation fail closed.
-func capacityProcessStart(pid int) (string, error) {
-	if pid <= 0 {
-		return "", fmt.Errorf("invalid process ID %d", pid)
-	}
-	if runtime.GOOS != "linux" {
-		return process.Incarnation(pid)
-	}
-	raw, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
-	if err != nil {
-		return "", err
-	}
-	text := string(raw)
-	end := strings.LastIndexByte(text, ')')
-	if end < 0 || end+2 >= len(text) {
-		return "", fmt.Errorf("malformed /proc/%d/stat", pid)
-	}
-	fields := strings.Fields(text[end+2:])
-	if len(fields) <= 19 {
-		return "", fmt.Errorf("/proc/%d/stat lacks start time", pid)
-	}
-	if _, err := strconv.ParseUint(fields[19], 10, 64); err != nil {
-		return "", err
-	}
-	return fields[19], nil
-}
-
-func reserveDisk(ctx context.Context, opts Options, plan modelvariant.Plan, owner string) (*DiskPin, error) {
-	processID := opts.ProcessID
-	if processID <= 0 {
-		processID = os.Getpid()
-	}
-	processStart := strings.TrimSpace(opts.ProcessStart)
-	if processStart == "" {
-		incarnation, err := capacityProcessStart(processID)
-		if err != nil {
-			return nil, fmt.Errorf("identify admission process for disk reservation: %w", err)
-		}
-		processStart = incarnation
-	}
-	leaseDir := filepath.Join(opts.Root, "leases")
-	if err := os.MkdirAll(leaseDir, 0o700); err != nil {
-		return nil, err
-	}
-	diskJobID := strings.TrimSpace(opts.DiskJobID)
-	if diskJobID == "" {
-		diskJobID = plan.JobID
-	}
-	job := safeName(diskJobID)
-	requestPath := filepath.Join(leaseDir, job+".disk-request.json")
-	leasePath := filepath.Join(leaseDir, job+".disk-lease.json")
-	request := diskRequest{
-		OwnerID: owner, JobID: diskJobID, ProcessID: processID, ProcessStart: processStart,
-		Paths: append([]modelvariant.DiskPath(nil), plan.Capacity.DiskPaths...),
-	}
-	if err := writeJSON(requestPath, request); err != nil {
-		return nil, err
-	}
-	body, err := opts.Runner.Run(ctx, "capacity", "disk-reserve", "--request-file", requestPath, "--lease-file", leasePath, "--json")
-	if err != nil {
-		return nil, err
-	}
-	var receipt struct {
-		ID      string `json:"id"`
-		OwnerID string `json:"owner_id"`
-		JobID   string `json:"job_id"`
-		Status  string `json:"status"`
-	}
-	if err := json.Unmarshal(body, &receipt); err != nil {
-		return nil, fmt.Errorf("decode disk reservation: %w", err)
-	}
-	if receipt.ID == "" || receipt.OwnerID != owner || receipt.JobID != diskJobID || receipt.Status != "active" {
-		_, _ = opts.Runner.Run(ctx, "capacity", "disk-complete", "--lease-file", leasePath, "--cleanup-verified", "--json")
-		return nil, errors.New("capacity owner returned an unexpected disk reservation")
-	}
-	return &DiskPin{
-		LeaseFile: leasePath, ID: receipt.ID, OwnerID: receipt.OwnerID, JobID: receipt.JobID, Status: receipt.Status,
-		Paths: append([]modelvariant.DiskPath(nil), plan.Capacity.DiskPaths...),
-	}, nil
+	return pins
 }
 
 // Receipt returns a copy of the admission evidence.
@@ -397,106 +261,105 @@ func (l *Lease) WriteReceipt(path string) error {
 	return writeJSON(path, l.Receipt())
 }
 
-// Maintain renews every claim and the disk lease until ctx ends or stop is
-// called. A renewal failure invokes onLoss, which should cancel the engine
-// context: capacity loss is admission loss.
-func (l *Lease) Maintain(ctx context.Context, onLoss func(error)) (stop func()) {
-	interval := l.opts.HeartbeatInterval
-	if interval <= 0 {
-		interval = l.opts.TTL / 3
-	}
-	if interval <= 0 {
-		interval = time.Minute
-	}
-	stopCh := make(chan struct{})
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		ticker := time.NewTicker(interval)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-stopCh:
-				return
-			case <-ticker.C:
-				if err := l.heartbeat(ctx); err != nil {
-					onLoss(err)
-					return
-				}
-			}
-		}
-	}()
-	var once sync.Once
-	return func() {
-		once.Do(func() {
-			close(stopCh)
-			<-done
-		})
-	}
+// held renews the claims and the disk lease together, so one renewal loop
+// covers both and the loss of either is the loss of admission.
+type held struct {
+	claims capacity.RenewableLease
+	disk   capacity.DiskJobLease
 }
 
-func (l *Lease) heartbeat(ctx context.Context) error {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	if l.settled {
-		return errors.New("admission is already settled")
-	}
-	for _, pin := range l.receipt.Claims {
-		if err := heartbeatClaim(ctx, l.runner, pin, l.opts.TTL); err != nil {
-			return fmt.Errorf("renew %s claim: %w", pin.ResourceKind, err)
-		}
-	}
-	if l.disk != nil {
-		body, err := l.runner.Run(ctx, "capacity", "disk-heartbeat", "--lease-file", l.disk.LeaseFile, "--json")
-		if err != nil {
-			return fmt.Errorf("renew disk lease: %w", err)
-		}
-		var receipt struct {
-			Status string `json:"status"`
-		}
-		if err := json.Unmarshal(body, &receipt); err != nil {
+func (h held) Heartbeat(ctx context.Context) error {
+	if h.claims != nil {
+		if err := h.claims.Heartbeat(ctx); err != nil {
 			return err
 		}
-		if receipt.Status != "active" {
-			return fmt.Errorf("disk lease is %q after heartbeat", receipt.Status)
+	}
+	if h.disk != nil {
+		if err := h.disk.Heartbeat(ctx); err != nil {
+			return fmt.Errorf("renew disk lease: %w", err)
 		}
 	}
 	return nil
 }
 
-// Settle samples the declared output paths, completes the disk lease, and
-// releases every claim. It is idempotent and safe to call on success or
-// failure.
+// Release is never called: Settle owns release because the disk lease is
+// completed, not released, and only after its paths are sampled.
+func (h held) Release(context.Context) error { return nil }
+
+// Maintain renews every claim and the disk lease until ctx ends or stop is
+// called. A renewal failure invokes onLoss, which should cancel the engine
+// context: capacity loss is admission loss.
+func (l *Lease) Maintain(ctx context.Context, onLoss func(error)) (stop func()) {
+	renewing := held{claims: l.claims, disk: l.disk}
+	var scope *capacity.Scope
+	if l.opts.HeartbeatInterval > 0 {
+		scope = capacity.MaintainWithInterval(ctx, renewing, l.opts.HeartbeatInterval)
+	} else {
+		scope = capacity.Maintain(ctx, renewing)
+	}
+	stopCh := make(chan struct{})
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		select {
+		case <-scope.Context().Done():
+			if err := scope.Lost(); err != nil {
+				onLoss(err)
+			}
+		case <-stopCh:
+		}
+	}()
+	var once sync.Once
+	stop = func() {
+		once.Do(func() {
+			close(stopCh)
+			scope.StopRenew()
+			<-done
+		})
+	}
+	l.mu.Lock()
+	l.stop = stop
+	l.mu.Unlock()
+	return stop
+}
+
+// Settle samples the declared output paths, completes the disk lease with
+// cleanup verified, releases every claim, and closes the broker. It is
+// idempotent and safe to call on success or failure.
 func (l *Lease) Settle(ctx context.Context) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.settled {
 		return l.settleErr
 	}
+	if l.stop != nil {
+		l.stop()
+	}
 	errs := make([]error, 0)
 	if l.disk != nil {
-		for _, path := range l.disk.Paths {
+		for _, path := range l.receipt.Disk.Paths {
 			bytes, err := pathBytes(path.Path)
 			if err != nil {
 				errs = append(errs, fmt.Errorf("measure disk path %s: %w", path.Path, err))
 				continue
 			}
-			if _, err := l.runner.Run(ctx, "capacity", "disk-sample", "--lease-file", l.disk.LeaseFile, "--path", path.Path, "--bytes", strconv.FormatInt(bytes, 10), "--json"); err != nil {
+			if _, err := l.disk.SamplePath(ctx, path.Path, bytes, 0); err != nil {
 				errs = append(errs, fmt.Errorf("sample disk path %s: %w", path.Path, err))
 			}
 		}
-		if _, err := l.runner.Run(ctx, "capacity", "disk-complete", "--lease-file", l.disk.LeaseFile, "--cleanup-verified", "--json"); err != nil {
+		if completed, err := l.disk.Complete(ctx); err != nil {
 			errs = append(errs, fmt.Errorf("complete disk lease: %w", err))
 		} else {
-			l.disk.Status = "completed"
+			l.receipt.Disk.Status = completed.Status
 		}
 	}
-	for _, pin := range l.receipt.Claims {
-		if err := releaseClaim(ctx, l.runner, pin); err != nil {
-			errs = append(errs, fmt.Errorf("release %s claim: %w", pin.ResourceKind, err))
+	if l.claims != nil {
+		if err := l.claims.Release(ctx); err != nil {
+			errs = append(errs, fmt.Errorf("release capacity claims: %w", err))
 		}
+	}
+	if err := l.closeFn(); err != nil {
+		errs = append(errs, fmt.Errorf("close capacity broker: %w", err))
 	}
 	l.settled = true
 	l.settleErr = errors.Join(errs...)
@@ -572,19 +435,49 @@ func writeJSON(path string, value any) error {
 	return os.Rename(tempPath, path)
 }
 
-func safeName(value string) string {
-	value = strings.TrimSpace(value)
-	if value == "" {
-		return "job"
+// Forecast is what the host would do with the job if it were queued now.
+type Forecast struct {
+	Owner  string
+	Demand capacity.Demand
+	Disk   []modelvariant.DiskPath
+	// Run is the run time the decision assumed. Zero means it is unknown, and
+	// then there is no decision: the start rule weighs the hours the run
+	// touches, so an unknown run time is not zero.
+	Run time.Duration
+	// Start is the host's answer for a job started now: it may run, or the
+	// hold (notDue, downtime, busyAhead, noRoom) and why.
+	Start capacity.Start
+}
+
+// Decided reports whether the host weighed the job.
+func (f Forecast) Decided() bool { return f.Run > 0 }
+
+// Check asks the host, without claiming anything, what the queue would do with
+// the plan now. The queue's command takes its own claims and may step idle
+// model servers down, so the question is asked with reclaim allowed. A nil
+// broker opens the host broker for the question and closes it.
+func Check(ctx context.Context, plan modelvariant.Plan, run time.Duration, broker *capacity.Broker) (Forecast, error) {
+	work := Work(plan, true)
+	forecast := Forecast{Owner: work.OwnerID, Demand: work.Demand, Disk: append([]modelvariant.DiskPath(nil), plan.Capacity.DiskPaths...), Run: max(run, 0)}
+	if !forecast.Decided() {
+		return forecast, nil
 	}
-	var builder strings.Builder
-	for _, r := range value {
-		switch {
-		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '.', r == '-', r == '_':
-			builder.WriteRune(r)
-		default:
-			builder.WriteByte('-')
+	if work.Demand == (capacity.Demand{}) {
+		forecast.Start = capacity.Start{Run: true, Reason: "the plan asks for no CPU, RAM, or VRAM"}
+		return forecast, nil
+	}
+	if broker == nil {
+		opened, err := capacity.NewBroker(ctx, "")
+		if err != nil {
+			return forecast, fmt.Errorf("open capacity broker: %w", err)
 		}
+		defer opened.Close()
+		broker = opened
 	}
-	return builder.String()
+	_, start, err := broker.Start(ctx, capacity.Deferred{Work: work, Run: run}, false)
+	if err != nil {
+		return forecast, fmt.Errorf("ask the host for a start: %w", err)
+	}
+	forecast.Start = start
+	return forecast, nil
 }

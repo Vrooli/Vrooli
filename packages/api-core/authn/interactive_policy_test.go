@@ -33,6 +33,23 @@ func TestMailInteractivePoliciesRequireExactAccount(t *testing.T) {
 	}
 }
 
+func TestIntegrationConnectionReadGrantRequiresExactSelfTarget(t *testing.T) {
+	if err := ValidateInteractiveTarget("integration-connections-reading", "integration-hub:connections/self"); err != nil {
+		t.Fatalf("exact owner-scoped target refused: %v", err)
+	}
+	for _, target := range []string{
+		"integration-hub:*",
+		"integration-hub:connections/*",
+		"integration-hub:connections/other",
+		"integration-hub:connections/self/extra",
+		"other:connections/self",
+	} {
+		if err := ValidateInteractiveTarget("integration-connections-reading", target); err == nil {
+			t.Errorf("broad or foreign target accepted: %s", target)
+		}
+	}
+}
+
 // A refused agent has to be told the exact request that lets the operator
 // approve this one action, without losing errors.Is compatibility.
 func TestRequireOperationRefusalCarriesTheExactRequest(t *testing.T) {
@@ -45,6 +62,7 @@ func TestRequireOperationRefusalCarriesTheExactRequest(t *testing.T) {
 		{"narrowest policy wins", "agent-manager:write", "agent.investigate", "agent-manager:run/abc", "agent-investigation"},
 		{"swarm", "swarm-manager:write", "swarm.bookkeeping", "swarm-manager:backlog/execute/x", "swarm-bookkeeping"},
 		{"mail read", "vrooli-mail:read", "mail.message.read", "vrooli-mail:account/account1", "mail-reading"},
+		{"integration connection read", "integration-hub:read", "integration.connection.read", "integration-hub:connections/self", "integration-connections-reading"},
 		{"mail draft", "vrooli-mail:write", "mail.draft.write", "vrooli-mail:account/account1", "mail-drafting"},
 		{"mail organize", "vrooli-mail:write", "mail.message.organize", "vrooli-mail:account/account1", "mail-organizing"},
 		{"mail approved send", "vrooli-mail:write", "mail.send.approved", "vrooli-mail:account/account1", "mail-approved-sending"},

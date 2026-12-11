@@ -93,8 +93,8 @@ type ListResult struct {
 }
 
 // InventoryModel is the storage identity reported for one installed model.
-// Regenerable is true because Ollama can re-pull model weights; the reason is
-// always present so a future non-regenerable classification cannot be opaque.
+// The live Ollama tag inventory does not prove an exact source or recreation
+// recipe, so regeneration remains false until the owner has that evidence.
 type InventoryModel struct {
 	Name              string `json:"name"`
 	Digest            string `json:"digest,omitempty"`
@@ -225,8 +225,8 @@ func Inventory(ctx context.Context, d Daemon, p policy.Policy) (InventoryResult,
 			Digest:            model.Digest,
 			Size:              model.Size,
 			PolicyReachable:   reachable[model.Name],
-			Regenerable:       true,
-			RegenerableReason: "model weights can be re-pulled from the Ollama registry",
+			Regenerable:       false,
+			RegenerableReason: "the live tag inventory does not prove same-artifact restoration or retention authorization",
 		})
 		out.TotalBytes += model.Size
 	}
@@ -304,37 +304,6 @@ func ProbeVision(ctx context.Context, d Daemon, model string, image []byte, auth
 		SupportsVision: true,
 		Evidence:       "chat returned no visible content; model returned a non-empty response through image-bearing /api/generate, the gateway production path",
 	}, nil
-}
-
-// toolSmokeRequest builds the deterministic write-file tool smoke. Temperature
-// 0 keeps the probe reproducible.
-func toolSmokeRequest(model string) ensure.ChatRequest {
-	zero := 0.0
-	maxTok := 256
-	return ensure.ChatRequest{
-		Model: model,
-		Messages: []ensure.ChatMessage{
-			{Role: "system", Content: "You are a coding agent. When asked to create or modify a file, you MUST call the write_file tool. Do not describe the call in prose."},
-			{Role: "user", Content: "Create a file named hello.txt containing the text \"hi\" in the current directory. Use the write_file tool."},
-		},
-		Temperature: &zero,
-		NumPredict:  &maxTok,
-		Tools: []ensure.ChatTool{{
-			Type: "function",
-			Function: ensure.ChatToolFunction{
-				Name:        "write_file",
-				Description: "Write text content to a file at the given path.",
-				Parameters: map[string]any{
-					"type": "object",
-					"properties": map[string]any{
-						"path":    map[string]any{"type": "string", "description": "File path to write."},
-						"content": map[string]any{"type": "string", "description": "File contents."},
-					},
-					"required": []string{"path", "content"},
-				},
-			},
-		}},
-	}
 }
 
 // DoctorOptions selects which roles to validate.

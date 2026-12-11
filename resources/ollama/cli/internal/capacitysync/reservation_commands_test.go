@@ -7,14 +7,61 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	broker "github.com/vrooli/vrooli/internal/capacity"
+	sharedcapacity "github.com/vrooli/vrooli/packages/capacity"
+	"github.com/vrooli/vrooli/packages/capacity/kernel"
 	"github.com/vrooli/vrooli/resources/ollama/cli/internal/ensure"
 )
+
+// fakeClaims is the claim ledger of a test: list scripts what Ollama's owner
+// reads back, and every release is recorded.
+type fakeClaims struct {
+	list     func() ([]sharedcapacity.ClaimInfo, error)
+	mu       sync.Mutex
+	released []string
+}
+
+func (f *fakeClaims) ActiveClaims(context.Context, string) ([]sharedcapacity.ClaimInfo, error) {
+	return f.list()
+}
+
+func (f *fakeClaims) ReleaseClaim(_ context.Context, claimID string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.released = append(f.released, claimID)
+	return nil
+}
+
+func (f *fakeClaims) releasedIDs() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string(nil), f.released...)
+}
+
+func (f *fakeClaims) releasedAny() bool { return len(f.releasedIDs()) > 0 }
+
+func ollamaVRAM(id string, amount int64) sharedcapacity.ClaimInfo {
+	return sharedcapacity.ClaimInfo{ClaimID: id, OwnerKind: "resource", OwnerID: "ollama", ResourceKind: "vram", Status: "granted", AmountBytes: amount}
+}
+
+func fixedClaims(claims ...sharedcapacity.ClaimInfo) *fakeClaims {
+	return &fakeClaims{list: func() ([]sharedcapacity.ClaimInfo, error) { return claims, nil }}
+}
+
+// stoppedRuntime answers the one control-plane command the handoff still runs,
+// the resource status check, with a proven stop.
+func stoppedRuntime(_ context.Context, name string, args ...string) ([]byte, error) {
+	if name == "vrooli" && len(args) >= 2 && args[0] == "resource" && args[1] == "status" {
+		return []byte(`{"success":true,"running":false,"status":"stopped"}`), nil
+	}
+	return nil, errors.New("unexpected command: " + name + " " + strings.Join(args, " "))
+}
 
 func TestReserveModelRightsRefusalHasNoReservationSideEffect(t *testing.T) {
 	_, source, _, ok := runtime.Caller(0)
@@ -77,9 +124,7 @@ func TestConfirmModelReservationBindsTheAdmittedClaim(t *testing.T) {
 		}
 		return "claim-1", claimBytes, true, nil
 	}
-	h.Exec = func(context.Context, string, ...string) ([]byte, error) {
-		return []byte(`{"claims":[{"claim_id":"claim-1","owner_kind":"resource","owner_id":"ollama","resource_kind":"vram","status":"granted","amount_bytes":8589934592}]}`), nil
-	}
+	h.Claims = fixedClaims(ollamaVRAM("claim-1", 8589934592))
 	if err := h.ConfirmModelReservation([]string{"--id", reservation.ID, "--wait-seconds", "0", "--json"}); err != nil {
 		t.Fatal(err)
 	}
@@ -100,16 +145,14 @@ func TestConfirmModelReservationAdmitsBeforeStartingAStoppedResource(t *testing.
 	h.ReservationFile = path
 	h.Stdout = &bytes.Buffer{}
 	var admitted bool
-	h.Exec = func(_ context.Context, name string, args ...string) ([]byte, error) {
-		if len(args) >= 3 && args[0] == "resource" && args[1] == "status" {
-			return []byte(`{"success":true,"running":false,"status":"stopped"}`), nil
-		}
+	h.Exec = stoppedRuntime
+	h.Claims = &fakeClaims{list: func() ([]sharedcapacity.ClaimInfo, error) {
 		amount := int64(0)
 		if admitted {
 			amount = 8 << 30
 		}
-		return []byte(`{"claims":[{"claim_id":"claim-1","owner_kind":"resource","owner_id":"ollama","resource_kind":"vram","status":"granted","amount_bytes":` + strconv.FormatInt(amount, 10) + `}]}`), nil
-	}
+		return []sharedcapacity.ClaimInfo{ollamaVRAM("claim-1", amount)}, nil
+	}}
 	h.AdmitModel = func(_ context.Context, claimBytes, admissionBytes, observedBytes int64) (string, int64, bool, error) {
 		if claimBytes != 8<<30 || admissionBytes != 8<<30 {
 			t.Fatalf("pre-start admission = claim %d / admission %d, want target model estimate", claimBytes, admissionBytes)
@@ -140,35 +183,23 @@ func TestConfirmationPersistsAdmittedClaimBeforeFollowUpVerification(t *testing.
 	h.ReservationFile = path
 	h.Stdout = &bytes.Buffer{}
 	var listCalls atomic.Int32
-	var released atomic.Bool
-	h.Exec = func(_ context.Context, name string, args ...string) ([]byte, error) {
-		if name != "vrooli" || len(args) < 2 {
-			return nil, errors.New("unexpected command")
-		}
-		switch {
-		case args[0] == "capacity" && args[1] == "list":
-			switch listCalls.Add(1) {
-			case 1:
-				return []byte(`{"claims":[]}`), nil
-			case 2:
-				return []byte(`not-json`), nil
-			default:
-				return []byte(`{"claims":[{"claim_id":"claim-new","owner_kind":"resource","owner_id":"ollama","resource_kind":"vram","status":"granted","amount_bytes":8589934592}]}`), nil
-			}
-		case args[0] == "resource" && args[1] == "status":
-			return []byte(`{"success":true,"running":false,"status":"stopped"}`), nil
-		case args[0] == "capacity" && args[1] == "release":
-			released.Store(true)
-			return []byte(`{"success":true}`), nil
+	claims := &fakeClaims{list: func() ([]sharedcapacity.ClaimInfo, error) {
+		switch listCalls.Add(1) {
+		case 1:
+			return nil, nil
+		case 2:
+			return nil, errors.New("ledger unreadable")
 		default:
-			return nil, errors.New("unexpected command: " + strings.Join(args, " "))
+			return []sharedcapacity.ClaimInfo{ollamaVRAM("claim-new", 8<<30)}, nil
 		}
-	}
+	}}
+	h.Claims = claims
+	h.Exec = stoppedRuntime
 	h.AdmitModel = func(context.Context, int64, int64, int64) (string, int64, bool, error) {
 		return "claim-new", 8 << 30, true, nil
 	}
 	err = h.ConfirmModelReservation([]string{"--id", reservation.ID, "--wait-seconds", "0"})
-	if err == nil || !strings.Contains(err.Error(), "decode Ollama broker capacity claims") {
+	if err == nil || !strings.Contains(err.Error(), "read Ollama's broker capacity claim") {
 		t.Fatalf("confirmation error = %v, want follow-up verification failure", err)
 	}
 	confirmed, err := store.Read()
@@ -178,8 +209,8 @@ func TestConfirmationPersistsAdmittedClaimBeforeFollowUpVerification(t *testing.
 	if err := h.ReleaseModelReservation([]string{"--id", reservation.ID}); err != nil {
 		t.Fatal(err)
 	}
-	if !released.Load() {
-		t.Fatal("cleanup did not release the admitted claim after proving Ollama stopped")
+	if got := claims.releasedIDs(); len(got) != 1 || got[0] != "claim-new" {
+		t.Fatalf("released claims = %v, want the admitted claim after proving Ollama stopped", got)
 	}
 }
 
@@ -194,26 +225,14 @@ func TestInterruptedAdmissionCleanupDoesNotReleaseUnboundOwnerClaim(t *testing.T
 	h.ReservationFile = path
 	h.Stdout = &bytes.Buffer{}
 	var listCalls atomic.Int32
-	var released atomic.Bool
-	h.Exec = func(_ context.Context, name string, args ...string) ([]byte, error) {
-		if name != "vrooli" || len(args) < 2 {
-			return nil, errors.New("unexpected command")
+	claims := &fakeClaims{list: func() ([]sharedcapacity.ClaimInfo, error) {
+		if listCalls.Add(1) < 3 {
+			return nil, nil
 		}
-		switch {
-		case args[0] == "capacity" && args[1] == "list":
-			if listCalls.Add(1) < 3 {
-				return []byte(`{"claims":[]}`), nil
-			}
-			return []byte(`{"claims":[{"claim_id":"claim-new","owner_kind":"resource","owner_id":"ollama","resource_kind":"vram","status":"granted","amount_bytes":8589934592}]}`), nil
-		case args[0] == "resource" && args[1] == "status":
-			return []byte(`{"success":true,"running":false,"status":"stopped"}`), nil
-		case args[0] == "capacity" && args[1] == "release":
-			released.Store(true)
-			return []byte(`{"success":true}`), nil
-		default:
-			return nil, errors.New("unexpected command: " + strings.Join(args, " "))
-		}
-	}
+		return []sharedcapacity.ClaimInfo{ollamaVRAM("claim-new", 8<<30)}, nil
+	}}
+	h.Claims = claims
+	h.Exec = stoppedRuntime
 	h.AdmitModel = func(context.Context, int64, int64, int64) (string, int64, bool, error) {
 		// The broker committed the owner claim, then the command was canceled
 		// before it could return the receipt to the reservation writer.
@@ -230,7 +249,7 @@ func TestInterruptedAdmissionCleanupDoesNotReleaseUnboundOwnerClaim(t *testing.T
 	if err := h.ReleaseModelReservation([]string{"--id", reservation.ID}); err != nil {
 		t.Fatal(err)
 	}
-	if released.Load() {
+	if claims.releasedAny() {
 		t.Fatal("interrupted-admission cleanup released a claim without its exact durable identity")
 	}
 	if current, err := store.Read(); err != nil || current != nil {
@@ -249,13 +268,13 @@ func TestConfirmModelReservationUsesStrictReplacementAdmissionForResidentModels(
 	h.ReservationFile = path
 	h.Stdout = &bytes.Buffer{}
 	admitted := false
-	h.Exec = func(context.Context, string, ...string) ([]byte, error) {
+	h.Claims = &fakeClaims{list: func() ([]sharedcapacity.ClaimInfo, error) {
 		amount := int64(4 << 30)
 		if admitted {
 			amount = 10 << 30
 		}
-		return []byte(`{"claims":[{"claim_id":"claim-1","owner_kind":"resource","owner_id":"ollama","resource_kind":"vram","status":"granted","amount_bytes":` + strconv.FormatInt(amount, 10) + `}]}`), nil
-	}
+		return []sharedcapacity.ClaimInfo{ollamaVRAM("claim-1", amount)}, nil
+	}}
 	h.AdmitModel = func(_ context.Context, claimBytes, admissionBytes, observedBytes int64) (string, int64, bool, error) {
 		if claimBytes != 10<<30 || admissionBytes != 8<<30 {
 			t.Fatalf("strict replacement request = claim %d / admission %d, want aggregate 10 GiB / target 8 GiB", claimBytes, admissionBytes)
@@ -288,9 +307,7 @@ func TestConfirmModelReservationReusesCoveredAlreadyLoadedTarget(t *testing.T) {
 	}})
 	h.ReservationFile = path
 	h.Stdout = &bytes.Buffer{}
-	h.Exec = func(context.Context, string, ...string) ([]byte, error) {
-		return []byte(`{"claims":[{"claim_id":"claim-1","owner_kind":"resource","owner_id":"ollama","resource_kind":"vram","status":"granted","amount_bytes":10737418240}]}`), nil
-	}
+	h.Claims = fixedClaims(ollamaVRAM("claim-1", 10737418240))
 	h.AdmitModel = func(context.Context, int64, int64, int64) (string, int64, bool, error) {
 		t.Fatal("already-loaded model should reuse its covered claim without incremental admission")
 		return "", 0, false, nil
@@ -318,13 +335,13 @@ func TestConfirmModelReservationCorrectsAnUnderClaimedResidentFromGPUAttribution
 	h.ReservationFile = path
 	h.Stdout = &bytes.Buffer{}
 	var admitted atomic.Bool
-	h.Exec = func(context.Context, string, ...string) ([]byte, error) {
+	h.Claims = &fakeClaims{list: func() ([]sharedcapacity.ClaimInfo, error) {
 		amount := int64(8 << 30)
 		if admitted.Load() {
 			amount = 10 << 30
 		}
-		return []byte(`{"claims":[{"claim_id":"claim-1","owner_kind":"resource","owner_id":"ollama","resource_kind":"vram","status":"granted","amount_bytes":` + strconv.FormatInt(amount, 10) + `}]}`), nil
-	}
+		return []sharedcapacity.ClaimInfo{ollamaVRAM("claim-1", amount)}, nil
+	}}
 	h.AdmitModel = func(_ context.Context, claimBytes, admissionBytes, observedBytes int64) (string, int64, bool, error) {
 		if claimBytes != 10<<30 || admissionBytes != 0 || observedBytes != 10<<30 {
 			t.Fatalf("observed-resident correction = claim %d / incremental %d / verified %d, want 10 / 0 / 10 GiB", claimBytes, admissionBytes, observedBytes)
@@ -340,14 +357,15 @@ func TestConfirmModelReservationCorrectsAnUnderClaimedResidentFromGPUAttribution
 		t.Fatalf("corrected resident reservation = %+v err=%v", confirmed, err)
 	}
 	h.NewClient = func() psClient { return fakePS{} }
-	h.Exec = func(_ context.Context, _ string, args ...string) ([]byte, error) {
-		if len(args) >= 2 && args[0] == "capacity" && args[1] == "release" {
-			t.Fatal("cleanup released a pre-existing claim after the corrected model unloaded")
-		}
-		return []byte(`{"claims":[{"claim_id":"claim-1","owner_kind":"resource","owner_id":"ollama","resource_kind":"vram","status":"granted","amount_bytes":10737418240}]}`), nil
-	}
+	cleanup := &fakeClaims{list: func() ([]sharedcapacity.ClaimInfo, error) {
+		return []sharedcapacity.ClaimInfo{ollamaVRAM("claim-1", 10<<30)}, nil
+	}}
+	h.Claims = cleanup
 	if err := h.ReleaseModelReservation([]string{"--id", reservation.ID, "--json"}); err != nil {
 		t.Fatal(err)
+	}
+	if cleanup.releasedAny() {
+		t.Fatal("cleanup released a pre-existing claim after the corrected model unloaded")
 	}
 }
 
@@ -362,10 +380,10 @@ func TestConfirmationWaitsForTheCompanionReconciliationLock(t *testing.T) {
 	h.ReservationFile = path
 	h.Stdout = &bytes.Buffer{}
 	var queried atomic.Bool
-	h.Exec = func(context.Context, string, ...string) ([]byte, error) {
+	h.Claims = &fakeClaims{list: func() ([]sharedcapacity.ClaimInfo, error) {
 		queried.Store(true)
-		return []byte(`{"claims":[{"claim_id":"claim-1","owner_kind":"resource","owner_id":"ollama","resource_kind":"vram","status":"granted","amount_bytes":8589934592}]}`), nil
-	}
+		return []sharedcapacity.ClaimInfo{ollamaVRAM("claim-1", 8<<30)}, nil
+	}}
 	h.AdmitModel = func(_ context.Context, claimBytes, admissionBytes, observedBytes int64) (string, int64, bool, error) {
 		if claimBytes != 8<<30 || admissionBytes != 8<<30 {
 			t.Fatalf("admission claim/increment = %d/%d, want 8 GiB", claimBytes, admissionBytes)
@@ -418,9 +436,7 @@ func TestConfirmationRevalidatesReservationAfterWaitingForSyncLock(t *testing.T)
 		admitted.Store(true)
 		return "claim-1", 8 << 30, true, nil
 	}
-	h.Exec = func(context.Context, string, ...string) ([]byte, error) {
-		return []byte(`{"claims":[{"claim_id":"claim-1","owner_kind":"resource","owner_id":"ollama","resource_kind":"vram","status":"granted","amount_bytes":8589934592}]}`), nil
-	}
+	h.Claims = fixedClaims(ollamaVRAM("claim-1", 8589934592))
 	unlock, err := store.LockSync(context.Background())
 	if err != nil {
 		t.Fatal(err)
@@ -454,9 +470,7 @@ func TestConfirmModelReservationRefusesAnUnderSizedClaim(t *testing.T) {
 	}
 	h := handlersFor(fakePS{})
 	h.ReservationFile = path
-	h.Exec = func(context.Context, string, ...string) ([]byte, error) {
-		return []byte(`{"claims":[{"claim_id":"claim-1","owner_kind":"resource","owner_id":"ollama","resource_kind":"vram","status":"granted","amount_bytes":4294967296}]}`), nil
-	}
+	h.Claims = fixedClaims(ollamaVRAM("claim-1", 4294967296))
 	h.AdmitModel = func(context.Context, int64, int64, int64) (string, int64, bool, error) {
 		return "", 0, false, errors.New("insufficient no-reclaim capacity")
 	}
@@ -478,9 +492,7 @@ func TestReleaseModelReservationRetainsMarkerUntilResidencyIsCovered(t *testing.
 	}
 	h := handlersFor(fakePS{running: []ensure.RunningModel{{Name: "target:8b", SizeVRAM: 8 << 30}}})
 	h.ReservationFile = path
-	h.Exec = func(context.Context, string, ...string) ([]byte, error) {
-		return []byte(`{"claims":[{"claim_id":"claim-1","owner_kind":"resource","owner_id":"ollama","resource_kind":"vram","status":"granted","amount_bytes":4294967296}]}`), nil
-	}
+	h.Claims = fixedClaims(ollamaVRAM("claim-1", 4294967296))
 	err = h.ReleaseModelReservation([]string{"--id", reservation.ID})
 	if err == nil || !strings.Contains(err.Error(), "below model reservation") {
 		t.Fatalf("ReleaseModelReservation error = %v, want coverage refusal", err)
@@ -499,9 +511,7 @@ func TestReleaseModelReservationChecksOtherModelsWhenTargetIsAbsent(t *testing.T
 	}
 	h := handlersFor(fakePS{running: []ensure.RunningModel{{Name: "other:12b", SizeVRAM: 10 << 30}}})
 	h.ReservationFile = path
-	h.Exec = func(context.Context, string, ...string) ([]byte, error) {
-		return []byte(`{"claims":[{"claim_id":"claim-1","owner_kind":"resource","owner_id":"ollama","resource_kind":"vram","status":"granted","amount_bytes":8589934592}]}`), nil
-	}
+	h.Claims = fixedClaims(ollamaVRAM("claim-1", 8589934592))
 	err = h.ReleaseModelReservation([]string{"--id", reservation.ID})
 	if err == nil || !strings.Contains(err.Error(), "current model footprint") {
 		t.Fatalf("ReleaseModelReservation error = %v, want uncovered other-model refusal", err)
@@ -524,28 +534,16 @@ func TestReleaseModelReservationReleasesNewClaimWhenRuntimeIsStopped(t *testing.
 	h := handlersFor(fakePS{err: errors.New("Ollama API is unavailable")})
 	h.ReservationFile = path
 	h.Stdout = &bytes.Buffer{}
-	var released atomic.Bool
-	h.Exec = func(_ context.Context, name string, args ...string) ([]byte, error) {
-		if name != "vrooli" || len(args) < 2 {
-			return nil, errors.New("unexpected command")
-		}
-		switch {
-		case args[0] == "resource" && args[1] == "status":
-			return []byte(`{"success":true,"running":false,"status":"stopped"}`), nil
-		case args[0] == "capacity" && args[1] == "list":
-			return []byte(`{"claims":[{"claim_id":"claim-1","owner_kind":"resource","owner_id":"ollama","resource_kind":"vram","status":"granted","amount_bytes":8589934592}]}`), nil
-		case args[0] == "capacity" && args[1] == "release":
-			released.Store(true)
-			return []byte(`{"success":true}`), nil
-		default:
-			return nil, errors.New("unexpected command: " + strings.Join(args, " "))
-		}
-	}
+	claims := &fakeClaims{list: func() ([]sharedcapacity.ClaimInfo, error) {
+		return []sharedcapacity.ClaimInfo{ollamaVRAM("claim-1", 8<<30)}, nil
+	}}
+	h.Claims = claims
+	h.Exec = stoppedRuntime
 	if err := h.ReleaseModelReservation([]string{"--id", reservation.ID, "--json"}); err != nil {
 		t.Fatal(err)
 	}
-	if !released.Load() {
-		t.Fatal("stopped runtime cleanup did not release its newly created capacity claim")
+	if got := claims.releasedIDs(); len(got) != 1 || got[0] != "claim-1" {
+		t.Fatalf("released claims = %v, want the newly created claim", got)
 	}
 	if current, err := store.Read(); err != nil || current != nil {
 		t.Fatalf("reservation after stopped cleanup = %+v err=%v, want removed", current, err)
@@ -573,5 +571,52 @@ func TestReleaseModelReservationRetainsMarkerWhenStoppedStateIsUnproven(t *testi
 	}
 	if current, err := store.Read(); err != nil || current == nil || current.ID != reservation.ID {
 		t.Fatalf("reservation after unproven stopped state = %+v err=%v, want retained", current, err)
+	}
+}
+
+// A model reservation holds the ledger's sized amount for the model's rung,
+// not the policy estimate; when the ledger cannot size it, the estimate.
+func TestReserveModelHoldsTheLedgersSizedAmount(t *testing.T) {
+	_, source, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("runtime.Caller did not resolve the test source")
+	}
+	repo := filepath.Clean(filepath.Join(filepath.Dir(source), "../../../../.."))
+	for _, tc := range []struct {
+		name  string
+		sized broker.SizedRung
+		err   error
+		want  int64
+	}{
+		{"the sized amount", broker.SizedRung{Label: "qwen3.5:4b", DeclaredBytes: 6 << 30, AmountBytes: 11 << 30, Basis: kernel.Measured}, nil, 11 << 30},
+		{"the estimate when the ledger cannot size it", broker.SizedRung{}, errors.New("ledger unavailable"), 6 << 30},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := handlersFor(fakePS{})
+			h.Stdout, h.Stderr = &bytes.Buffer{}, &bytes.Buffer{}
+			h.ReservationFile = filepath.Join(t.TempDir(), "reservation.json")
+			h.GetEnv = func(key string) string {
+				if key == "OLLAMA_MODEL_POLICY_PATH" {
+					return filepath.Join(repo, "resources", "ollama", "model-policy.json")
+				}
+				return ""
+			}
+			var asked string
+			var askedEstimate int64
+			h.SizeModel = func(_ context.Context, model string, estimate int64) (broker.SizedRung, string, error) {
+				asked, askedEstimate = model, estimate
+				return tc.sized, "", tc.err
+			}
+			if err := h.ReserveModel([]string{"--role", "chat.default", "--json"}); err != nil {
+				t.Fatalf("ReserveModel: %v", err)
+			}
+			reservation, err := h.reservationStore().Read()
+			if err != nil || reservation == nil {
+				t.Fatalf("reservation = %v, %v", reservation, err)
+			}
+			if asked != "qwen3.5:4b" || askedEstimate != 6<<30 || reservation.RequestedBytes != tc.want {
+				t.Fatalf("sized %q (estimate %d) and reserved %d; want qwen3.5:4b at estimate %d reserved at %d", asked, askedEstimate, reservation.RequestedBytes, int64(6<<30), tc.want)
+			}
+		})
 	}
 }

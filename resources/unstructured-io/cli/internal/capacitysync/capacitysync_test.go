@@ -5,15 +5,16 @@ import (
 	"errors"
 	"io"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
 	"github.com/vrooli/vrooli/internal/capacity"
+	"github.com/vrooli/vrooli/packages/capacity/companion"
+	"github.com/vrooli/vrooli/packages/capacity/companion/companiontest"
 )
 
 func TestManifestDeclaresTheMeasuredRAMClaim(t *testing.T) {
-	h := &Handlers{Stderr: io.Discard, Exec: func(context.Context, string, ...string) ([]byte, error) { return nil, nil }, Interval: time.Second}
+	h := &Handlers{Stderr: io.Discard, Ledger: companiontest.NewHost(t).Ledger, Interval: time.Second}
 	cfg := h.config()
 	if cfg.Resource != resourceName {
 		t.Fatalf("resource identity = %q, want %q", cfg.Resource, resourceName)
@@ -30,11 +31,12 @@ func TestManifestDeclaresTheMeasuredRAMClaim(t *testing.T) {
 }
 
 func TestObserveUsesOnlyTheUnstructuredRAMClaim(t *testing.T) {
-	var calls []string
-	h := &Handlers{Exec: func(_ context.Context, name string, args ...string) ([]byte, error) {
-		calls = append(calls, name+" "+strings.Join(args, " "))
-		return []byte(`{"claims":[{"owner_id":"other","owner_kind":"resource","resource_kind":"ram","amount_bytes":10},{"owner_id":"unstructured-io","owner_kind":"resource","resource_kind":"vram","amount_bytes":20},{"owner_id":"unstructured-io","owner_kind":"resource","resource_kind":"ram","amount_bytes":30,"observed_bytes":40}]}`), nil
-	}}
+	host := companiontest.NewHost(t)
+	host.Seed(companiontest.RAM("other", "resource", 10, 10))
+	host.Seed(companiontest.VRAM("unstructured-io", "resource", 0, 20, 20))
+	ram := host.Seed(companiontest.RAM("unstructured-io", "resource", 30, 30))
+	host.Measure(ram.ClaimID, 40)
+	h := &Handlers{Ledger: host.Ledger}
 	got, err := h.Observe(context.Background())
 	if err != nil {
 		t.Fatalf("Observe: %v", err)
@@ -42,23 +44,27 @@ func TestObserveUsesOnlyTheUnstructuredRAMClaim(t *testing.T) {
 	if got.Bytes != 40 {
 		t.Fatalf("footprint = %d, want observed RAM 40", got.Bytes)
 	}
-	if len(calls) != 1 || calls[0] != "vrooli capacity list --owner unstructured-io --active --json" {
-		t.Fatalf("calls = %v, want one read-only capacity-list request", calls)
-	}
 }
 
 func TestObserveDoesNotCreateClaimAndPreservesReadFailure(t *testing.T) {
-	h := &Handlers{Exec: func(context.Context, string, ...string) ([]byte, error) {
-		return []byte(`{"claims":[]}`), nil
-	}}
+	host := companiontest.NewHost(t)
+	h := &Handlers{Ledger: host.Ledger}
 	got, err := h.Observe(context.Background())
 	if err != nil || got.Bytes != 0 {
 		t.Fatalf("Observe without claim = %+v, %v; want zero without error", got, err)
 	}
+	if live := host.Live("unstructured-io"); len(live) != 0 {
+		t.Fatalf("observation created claims: %+v", live)
+	}
 
-	wantErr := errors.New("capacity unavailable")
-	h.Exec = func(context.Context, string, ...string) ([]byte, error) { return nil, wantErr }
-	if _, err := h.Observe(context.Background()); !errors.Is(err, wantErr) {
-		t.Fatalf("Observe error = %v, want %v", err, wantErr)
+	h.Ledger = companiontest.UnreadableLedger(t)
+	if _, err := h.Observe(context.Background()); err == nil {
+		t.Fatal("Observe swallowed a ledger failure")
+	}
+}
+
+func TestObserveWithoutALedgerIsATypedError(t *testing.T) {
+	if _, err := (&Handlers{}).Observe(context.Background()); !errors.Is(err, companion.ErrNoLedger) {
+		t.Fatalf("Observe error = %v, want companion.ErrNoLedger", err)
 	}
 }

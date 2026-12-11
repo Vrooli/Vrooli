@@ -58,6 +58,7 @@ type Decision struct {
 	Model         string   `json:"model"`
 	RequiresTools bool     `json:"requires_tools"`
 	Reason        string   `json:"reason"`
+	Warning       string   `json:"warning,omitempty"`
 	Missing       []string `json:"missing,omitempty"`
 	Failed        []string `json:"failed,omitempty"`
 }
@@ -152,6 +153,48 @@ func (c *Contract) Admit(requirement Requirement, evidence *ModelEvidence, now t
 	return decision
 }
 
+// Measurement modes from admission.measurement_mode. They govern what a
+// probe-admitted model's observed production behavior does to admission.
+const (
+	MeasurementModeOff     = "off"
+	MeasurementModeWarn    = "warn"
+	MeasurementModeEnforce = "enforce"
+)
+
+// AdmitMeasured is the single capability decision. It keeps the deterministic
+// probe gate (Admit) and applies the model's durable production measurement to
+// it. Before this existed, config projection and conformance each reimplemented
+// the measurement rule, so a probe-passing model could be refused by one caller
+// and projected by another.
+//
+// A chat-only requirement is unaffected. A probe failure is never overridden by
+// good measurement: deterministic evidence is the floor, not a suggestion. A
+// measured regression either warns (the default) or refuses, according to the
+// contract's declared mode.
+func (c *Contract) AdmitMeasured(requirement Requirement, evidence *ModelEvidence, measurement *ModelMeasurement, now time.Time) Decision {
+	decision := c.Admit(requirement, evidence, now)
+	if !decision.Admitted || measurement == nil || !measurement.Judged || measurement.Pass {
+		return decision
+	}
+	mode := strings.ToLower(strings.TrimSpace(c.Admission.MeasurementMode))
+	if mode == "" {
+		mode = MeasurementModeWarn
+	}
+	if mode == MeasurementModeOff {
+		return decision
+	}
+	reason := fmt.Sprintf("measured %d turns are outside the contract thresholds (empty %.1f%%, unclassified %.1f%%)",
+		measurement.Turns, measurement.EmptyCompletionRate*100, measurement.UnclassifiedErrorRate*100)
+	if mode == MeasurementModeEnforce {
+		decision.Admitted = false
+		decision.Reason = "measured regression: " + reason
+		decision.Failed = append(decision.Failed, "measurement")
+		return decision
+	}
+	decision.Warning = "measured regression: " + reason
+	return decision
+}
+
 // DefaultEvidencePath is the durable operator evidence record.
 func DefaultEvidencePath() string { return EvidencePath(nil) }
 
@@ -160,11 +203,17 @@ func DefaultEvidencePath() string { return EvidencePath(nil) }
 // environment is the next authority. The home fallback is last so a command
 // still works before an operator has configured anything.
 func EvidencePath(getenv func(string) string) string {
+	return harnessStatePath(getenv, EvidenceConfigEnv, "evidence.json")
+}
+
+// harnessStatePath resolves one durable harness artifact: caller override, then
+// process environment, then the home state directory.
+func harnessStatePath(getenv func(string) string, env, filename string) string {
 	for _, lookup := range []func(string) string{getenv, os.Getenv} {
 		if lookup == nil {
 			continue
 		}
-		if path := strings.TrimSpace(lookup(EvidenceConfigEnv)); path != "" {
+		if path := strings.TrimSpace(lookup(env)); path != "" {
 			return path
 		}
 	}
@@ -172,7 +221,7 @@ func EvidencePath(getenv func(string) string) string {
 	if err != nil {
 		return ""
 	}
-	return filepath.Join(home, ".vrooli", "state", "harness", "evidence.json")
+	return filepath.Join(home, ".vrooli", "state", "harness", filename)
 }
 
 // EvidenceFor finds the record for a model, if any.

@@ -90,18 +90,8 @@ type Reservation struct {
 	ExpiresAt time.Time `json:"expires_at"`
 }
 
-type claim struct {
-	ClaimID      string `json:"claim_id"`
-	OwnerKind    string `json:"owner_kind"`
-	OwnerID      string `json:"owner_id"`
-	ResourceKind string `json:"resource_kind"`
-	AmountBytes  int64  `json:"amount_bytes"`
-	Status       string `json:"status"`
-}
-
-type claimList struct {
-	Claims []claim `json:"claims"`
-}
+// claim is one ledger claim as the host reports it.
+type claim = capacity.ClaimInfo
 
 func Commands(getEnv func(string) string, stdout, stderr io.Writer) cliapp.SubcommandGroup {
 	if getEnv == nil {
@@ -135,18 +125,15 @@ func runBuild(args []string, getEnv func(string) string, stdout, stderr io.Write
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Minute)
 	defer cancel()
 	jobID := llamabuild.NewBuildJobID(time.Now().UTC())
-	host, err := llamabuild.AdmitBuildHostCapacity(ctx, llamabuild.BuildOwner+":"+jobID, nil)
+	broker, err := capacity.NewBroker(ctx, "")
+	if err != nil {
+		return fmt.Errorf("open shared capacity broker: %w", err)
+	}
+	defer broker.Close()
+	host, err := llamabuild.AdmitBuildHostCapacity(ctx, llamabuild.BuildOwner+":"+jobID, broker)
 	if err != nil {
 		return fmt.Errorf("host capacity admission refused pinned runtime build: %w", err)
 	}
-	broker, err := capacity.NewBroker(ctx, "")
-	if err != nil {
-		cleanupCtx, stop := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
-		cleanupErr := host.Release(cleanupCtx)
-		stop()
-		return errors.Join(fmt.Errorf("open shared disk capacity broker: %w", err), cleanupErr)
-	}
-	defer broker.Close()
 	receipt, err := llamabuild.Build(ctx, jobID, *source, dataDir, broker, host, nil, time.Now().UTC())
 	if encodeErr := json.NewEncoder(stdout).Encode(receipt); encodeErr != nil {
 		return errors.Join(err, encodeErr)
@@ -924,19 +911,27 @@ func newReservation(role, model string, bytes int64, expires time.Time) (Reserva
 	return Reservation{ID: hex.EncodeToString(raw[:]), Role: role, Model: model, Requested: bytes, ExpiresAt: expires.UTC()}, nil
 }
 
+// activeRAMClaim reads the resource's one granted RAM claim from the host
+// ledger.
 func activeRAMClaim(ctx context.Context) (claim, error) {
-	cmd := exec.CommandContext(ctx, "vrooli", "capacity", "list", "--owner", resourceName, "--active", "--json")
-	body, err := cmd.Output()
+	broker, err := capacity.NewBroker(ctx, "")
 	if err != nil {
 		return claim{}, fmt.Errorf("read shared capacity claim: %w", err)
 	}
-	var list claimList
-	if err := json.Unmarshal(body, &list); err != nil {
-		return claim{}, fmt.Errorf("decode shared capacity claims: %w", err)
+	claims, err := broker.ActiveClaims(ctx, resourceName)
+	if closeErr := broker.Close(); err == nil {
+		err = closeErr
 	}
+	if err != nil {
+		return claim{}, fmt.Errorf("read shared capacity claim: %w", err)
+	}
+	return grantedRAMClaim(claims)
+}
+
+func grantedRAMClaim(claims []claim) (claim, error) {
 	var found *claim
-	for i := range list.Claims {
-		item := list.Claims[i]
+	for i := range claims {
+		item := claims[i]
 		if item.OwnerKind != "resource" || item.OwnerID != resourceName || item.ResourceKind != "ram" || item.Status != "granted" {
 			continue
 		}

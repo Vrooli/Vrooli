@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/vrooli/vrooli/packages/capacity/companion"
+	"github.com/vrooli/vrooli/packages/capacity/companion/companiontest"
 )
 
 // Feature: the reranker reports what it holds, and nothing else
@@ -16,24 +17,26 @@ import (
 //	So that the claim, resize, release and heartbeat logic is the same code
 //	every other accelerated resource runs.
 
-func handlersWith(output string, err error) (*Handlers, *[]string) {
-	var calls []string
-	h := &Handlers{
-		Exec: func(_ context.Context, name string, args ...string) ([]byte, error) {
-			calls = append(calls, name+" "+strings.Join(args, " "))
-			if err != nil {
-				return nil, err
-			}
-			return []byte(output), nil
-		},
-	}
-	return h, &calls
+// resourceStarts records the control-plane calls the observer makes.
+type resourceStarts struct{ calls []string }
+
+func (r *resourceStarts) exec(_ context.Context, name string, args ...string) ([]byte, error) {
+	r.calls = append(r.calls, name+" "+strings.Join(args, " "))
+	return []byte(`{}`), nil
+}
+
+func handlersOn(h *companiontest.Host) (*Handlers, *resourceStarts) {
+	starts := &resourceStarts{}
+	return &Handlers{Ledger: h.Ledger, Exec: starts.exec}, starts
 }
 
 // Scenario: the observed figure wins over the claimed one.
 func TestObserveReportsTheObservedFootprint(t *testing.T) {
 	// Given a claim the host has measured
-	h, _ := handlersWith(`{"claims":[{"owner_id":"reranker","amount_bytes":1447034880,"observed_bytes":1380000000}]}`, nil)
+	host := companiontest.NewHost(t)
+	claim := host.Seed(companiontest.VRAM("reranker", "resource", 0, 1447034880, 1447034880))
+	host.Measure(claim.ClaimID, 1380000000)
+	h, _ := handlersOn(host)
 
 	// When the observer looks
 	footprint, err := h.Observe(context.Background())
@@ -50,15 +53,20 @@ func TestObserveReportsTheObservedFootprint(t *testing.T) {
 // Scenario: with no measurement yet, the claim keeps its own size.
 func TestObserveFallsBackToTheClaimedAmount(t *testing.T) {
 	// Given a claim the host has not measured yet
-	h, _ := handlersWith(`{"claims":[{"owner_id":"reranker","amount_bytes":1447034880,"observed_bytes":0}]}`, nil)
+	host := companiontest.NewHost(t)
+	host.Seed(companiontest.VRAM("reranker", "resource", 0, 1447034880, 1447034880))
+	h, starts := handlersOn(host)
 
 	// When the observer looks
 	footprint, err := h.Observe(context.Background())
 
 	// Then the reservation is carried through unchanged rather than a
-	// measurement being invented
+	// measurement being invented, and nothing is re-admitted
 	if err != nil || footprint.Bytes != 1447034880 {
 		t.Fatalf("Observe() = %+v, %v; want the claimed amount", footprint, err)
+	}
+	if len(starts.calls) != 0 {
+		t.Fatalf("calls = %v, a held claim needs no re-admission", starts.calls)
 	}
 }
 
@@ -68,7 +76,8 @@ func TestObserveFallsBackToTheClaimedAmount(t *testing.T) {
 // Reconstructing it here would make the companion a second source of policy.
 func TestObserveReadmitsAMissingClaimThroughTheControlPlane(t *testing.T) {
 	// Given no active claim
-	h, calls := handlersWith(`{"claims":[]}`, nil)
+	host := companiontest.NewHost(t)
+	h, starts := handlersOn(host)
 
 	// When the observer looks
 	footprint, err := h.Observe(context.Background())
@@ -77,24 +86,30 @@ func TestObserveReadmitsAMissingClaimThroughTheControlPlane(t *testing.T) {
 	if err != nil || footprint.Bytes != 0 {
 		t.Fatalf("Observe() = %+v, %v; want an empty footprint", footprint, err)
 	}
-	joined := strings.Join(*calls, " | ")
-	if !strings.Contains(joined, "resource start reranker --json") {
-		t.Fatalf("calls = %v, want control-plane re-admission", *calls)
+	if joined := strings.Join(starts.calls, " | "); !strings.Contains(joined, "resource start reranker --json") {
+		t.Fatalf("calls = %v, want control-plane re-admission", starts.calls)
+	}
+	if live := host.Live("reranker"); len(live) != 0 {
+		t.Fatalf("observation created claims itself: %+v", live)
 	}
 }
 
 // Scenario: an unreadable ledger is an error, never an empty footprint.
 func TestObserveSurfacesALedgerError(t *testing.T) {
-	// Given a ledger that cannot be read
-	h, _ := handlersWith("", errors.New("broker unavailable"))
+	// Given a ledger that cannot be opened
+	h, starts := handlersOn(companiontest.NewHost(t))
+	h.Ledger = companiontest.UnreadableLedger(t)
 
 	// When the observer looks
 	_, err := h.Observe(context.Background())
 
 	// Then the error surfaces, so the shared loop leaves the ledger alone
-	// rather than releasing a live reservation
+	// rather than releasing a live reservation, and no start is attempted
 	if err == nil {
 		t.Fatal("Observe() = nil error; an unreadable ledger must not read as zero held")
+	}
+	if len(starts.calls) != 0 {
+		t.Fatalf("calls = %v, an unreadable ledger must not trigger re-admission", starts.calls)
 	}
 }
 
@@ -114,4 +129,15 @@ func TestConfigDeclaresTheResource(t *testing.T) {
 		t.Fatalf("Interval = %s, want %s", cfg.Interval, defaultInterval)
 	}
 	var _ companion.Observer = h
+}
+
+func TestObserveWithoutALedgerIsATypedErrorAndStartsNothing(t *testing.T) {
+	starts := &resourceStarts{}
+	h := &Handlers{Exec: starts.exec}
+	if _, err := h.Observe(context.Background()); !errors.Is(err, companion.ErrNoLedger) {
+		t.Fatalf("Observe error = %v, want companion.ErrNoLedger", err)
+	}
+	if len(starts.calls) != 0 {
+		t.Fatalf("calls = %v, a missing ledger must not trigger re-admission", starts.calls)
+	}
 }

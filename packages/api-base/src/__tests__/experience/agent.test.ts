@@ -37,11 +37,14 @@ beforeAll(() => {
     captureLabels: true,
     performance: false,
     maxEvents: 1000,
+    routeParams: { primary: ['commit'] },
+    captureAgent: 'agent-current123456',
   })
 })
 
 afterAll(() => {
   controller?.flush(false)
+  controller?.disable()
   vi.unstubAllGlobals()
   vi.useRealTimers()
 })
@@ -51,6 +54,7 @@ describe('experience agent', () => {
     expect(controller).not.toBeNull()
     expect((window as unknown as { __vrooliExperience?: AgentController }).__vrooliExperience).toBe(controller)
     expect(controller!.status().sessionId).toMatch(/^[A-Za-z0-9_-]{8,64}$/)
+    expect(sessionStorage.getItem('vrooli.experience.session.agent-current123456')).toBe(controller!.status().sessionId)
   })
 
   it('captures semantic actions, redacted fields, navigation keys, and friction', () => {
@@ -107,6 +111,17 @@ describe('experience agent', () => {
     expect(kinds).toContain('dead_click')
 
     expect(JSON.stringify(bodies[0])).not.toContain('super-secret-value')
+  })
+
+  it('keeps only scenario-approved query values in route events', () => {
+    bodies.length = 0
+    window.history.pushState({}, '', '/?file=private%2Fname&primary=commit&reviewScenario=ai-gateway#secret')
+    controller!.flush(false)
+    const routes = bodies.flatMap((body) => body.events).filter((event) => event.type === 'route')
+    expect(routes.at(-1)?.route).toBe('/?primary=commit')
+    expect(JSON.stringify(routes)).not.toContain('private')
+    expect(JSON.stringify(routes)).not.toContain('ai-gateway')
+    expect(JSON.stringify(routes)).not.toContain('#secret')
   })
 
   it('reads the accessible name without visually hidden status labels', () => {
@@ -241,6 +256,25 @@ describe('element identity and text safety', () => {
     expect(json).not.toContain('private details')
   })
 
+  it('keeps exception class and source location while dropping error text and URL secrets', () => {
+    bodies.length = 0
+    window.dispatchEvent(new ErrorEvent('error', {
+      message: 'TypeError: token=exception-secret',
+      filename: 'https://app.example/assets/main.js?token=url-secret#private-fragment',
+      lineno: 42,
+      error: new TypeError('token=exception-secret'),
+    }))
+    controller!.flush(false)
+
+    const error = bodies.flatMap((body) => body.events).find((event) => event.type === 'error')
+    expect(error).toMatchObject({
+      type: 'error', message: 'TypeError', source: 'https://app.example/assets/main.js', line: 42,
+    })
+    expect(JSON.stringify(bodies)).not.toContain('exception-secret')
+    expect(JSON.stringify(bodies)).not.toContain('url-secret')
+    expect(JSON.stringify(bodies)).not.toContain('private-fragment')
+  })
+
   it('never copies alert or container text into an element name', () => {
     document.body.insertAdjacentHTML(
       'beforeend',
@@ -264,6 +298,25 @@ describe('element identity and text safety', () => {
     const events = bodies.flatMap(body => body.events)
     const signal = events.find(event => event.type === 'signal') as Record<string, unknown> | undefined
     expect(signal).toMatchObject({ name: 'scroll_restore', detail: { container: 'changes-scroll-region', scope: 'overview', expected: 808, actual: 4, ok: false, note: 'line one line two' } })
+  })
+
+  it('captures queue task markers without collecting undeclared detail', () => {
+    bodies.length = 0
+    const detail = {
+      operation: 'queue-admission',
+      taskId: 'a4ecce50-1748-4081-917a-58f833e10827',
+      selectionId: 'ca27e18a-8351-4ac1-8c37-2c3e4df1b8dd',
+    }
+    controller!.signal('task.start', { ...detail, actionToRequestMs: 12, path: '/private/repo/file' })
+    controller!.signal('task.finish', { ...detail, status: 'succeeded', backendDurationMs: 145, message: 'private text' })
+    controller!.signal('task.start', { ...detail, taskId: '/private/repo/file' })
+    controller!.flush(false)
+
+    const signals = bodies.flatMap(body => body.events).filter(event => event.type === 'signal')
+    expect(signals.map(({ name, detail }) => ({ name, detail }))).toEqual([
+      { name: 'task.start', detail: { ...detail, actionToRequestMs: 12 } },
+      { name: 'task.finish', detail: { ...detail, status: 'succeeded', backendDurationMs: 145 } },
+    ])
   })
 
 })

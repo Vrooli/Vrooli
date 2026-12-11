@@ -1,9 +1,11 @@
 package runtimecmd
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -175,20 +177,160 @@ func TestCandidateIdentityRejectsStoppedStateBeforeAnyCapacityMutation(t *testin
 	}
 }
 
-func TestCandidateCapacityRefreshRejectsForeignClaimBeforeHeartbeat(t *testing.T) {
-	candidateID := strings.Repeat("b", 24)
+// fakeCandidateBroker stands in for the capacity ledger: it holds the claims a
+// candidate was admitted with and records how it was asked about them.
+type fakeCandidateBroker struct {
+	claims        []capacity.ClaimRef
+	found         bool
+	reattachErr   error
+	reattachOwner string
+	reattached    int
+	heartbeats    int
+	heartbeatErr  error
+	closed        int
+}
+
+func (b *fakeCandidateBroker) Admit(context.Context, capacity.Work) (capacity.RenewableLease, capacity.Verdict, error) {
+	return nil, capacity.Verdict{}, errors.New("refresh must not admit")
+}
+
+func (b *fakeCandidateBroker) ReattachResources(_ context.Context, owner string, ram, cpu int64) (capacity.RenewableLease, bool, error) {
+	b.reattached++
+	b.reattachOwner = owner
+	if b.reattachErr != nil || !b.found {
+		return nil, b.found, b.reattachErr
+	}
+	return &fakeReattachedLease{broker: b}, true, nil
+}
+
+func (b *fakeCandidateBroker) Close() error { b.closed++; return nil }
+
+type fakeReattachedLease struct{ broker *fakeCandidateBroker }
+
+func (l *fakeReattachedLease) Heartbeat(context.Context) error {
+	l.broker.heartbeats++
+	return l.broker.heartbeatErr
+}
+func (l *fakeReattachedLease) Release(context.Context) error { return nil }
+func (l *fakeReattachedLease) Claims() []capacity.ClaimRef   { return l.broker.claims }
+
+func useCandidateBroker(t *testing.T, broker *fakeCandidateBroker) {
+	t.Helper()
+	previous := openCandidateBroker
+	openCandidateBroker = func(context.Context) (candidateBroker, error) { return broker, nil }
+	t.Cleanup(func() { openCandidateBroker = previous })
+}
+
+func candidateStateWithClaims(candidateID string) candidateState {
 	owner := resourceName + ":candidate-" + candidateID
-	state := candidateState{
+	return candidateState{
 		CandidateID:   candidateID,
 		ContextTokens: 4096,
 		HostCapacity: llamabuild.HostCapacityReceipt{
-			RAM: llamabuild.HostClaim{ClaimID: "ram-claim", Generation: 1, OwnerID: owner + ":wrong", ResourceKind: "ram", Amount: 8 << 30, Status: "granted"},
-			CPU: llamabuild.HostClaim{ClaimID: "cpu-claim", Generation: 1, OwnerID: owner + ":cpu", ResourceKind: "cpu", Amount: 4000, Status: "granted"},
+			RAM: llamabuild.HostClaim{ClaimID: "ram-claim", Generation: 1, OwnerID: owner, ResourceKind: "ram", Amount: 8 << 30, Status: "granted"},
+			CPU: llamabuild.HostClaim{ClaimID: "cpu-claim", Generation: 3, OwnerID: owner, ResourceKind: "cpu", Amount: 4000, Status: "granted"},
 		},
 		Lease: modelruntime.Lease{ReservationID: candidateID, ClaimID: "ram-claim", RequestedBytes: 8 << 30, AdmittedBytes: 8 << 30, ExpiresAt: time.Now().Add(time.Minute)},
 	}
-	if err := refreshCandidateCapacity(&state); err == nil || !strings.Contains(err.Error(), "does not match") {
+}
+
+func TestCandidateCapacityRefreshRejectsForeignClaimBeforeHeartbeat(t *testing.T) {
+	candidateID := strings.Repeat("b", 24)
+	broker := &fakeCandidateBroker{found: true}
+	useCandidateBroker(t, broker)
+	state := candidateStateWithClaims(candidateID)
+	state.HostCapacity.RAM.OwnerID += ":wrong"
+	if err := refreshCandidateCapacity(context.Background(), &state); err == nil || !strings.Contains(err.Error(), "does not match") {
 		t.Fatalf("foreign candidate claim error=%v, want refusal before capacity heartbeat", err)
+	}
+	if broker.reattached != 0 || broker.heartbeats != 0 {
+		t.Fatalf("a foreign claim reached the ledger: reattached=%d heartbeats=%d", broker.reattached, broker.heartbeats)
+	}
+}
+
+func TestCandidateCapacityRefreshHeartbeatsTheExactReattachedClaims(t *testing.T) {
+	candidateID := strings.Repeat("c", 24)
+	state := candidateStateWithClaims(candidateID)
+	broker := &fakeCandidateBroker{found: true, claims: []capacity.ClaimRef{
+		{ID: "cpu-claim", Generation: 3, ResourceKind: "cpu", AmountBytes: 4000},
+		{ID: "ram-claim", Generation: 1, ResourceKind: "ram", AmountBytes: 8 << 30},
+	}}
+	useCandidateBroker(t, broker)
+	state.Lease.ExpiresAt = time.Now().Add(time.Second)
+	if err := refreshCandidateCapacity(context.Background(), &state); err != nil {
+		t.Fatal(err)
+	}
+	if broker.reattachOwner != resourceName+":candidate-"+candidateID || broker.heartbeats != 1 || broker.closed != 1 {
+		t.Fatalf("refresh reattached %q, heartbeats=%d closed=%d", broker.reattachOwner, broker.heartbeats, broker.closed)
+	}
+	if time.Until(state.Lease.ExpiresAt) < 10*time.Minute {
+		t.Fatalf("lease expiry %s was not extended to the broker's claim TTL", state.Lease.ExpiresAt)
+	}
+}
+
+func TestCandidateCapacityRefreshRefusesClaimsThatChangedOrVanished(t *testing.T) {
+	cases := map[string]*fakeCandidateBroker{
+		"claims released":    {found: false},
+		"generation changed": {found: true, claims: []capacity.ClaimRef{{ID: "cpu-claim", Generation: 4}, {ID: "ram-claim", Generation: 1}}},
+		"different claims":   {found: true, claims: []capacity.ClaimRef{{ID: "cpu-other", Generation: 3}, {ID: "ram-claim", Generation: 1}}},
+		"ledger refused":     {reattachErr: errors.New("existing claims are not reusable")},
+		"heartbeat refused": {found: true, heartbeatErr: errors.New("claim expired"), claims: []capacity.ClaimRef{
+			{ID: "cpu-claim", Generation: 3}, {ID: "ram-claim", Generation: 1}}},
+	}
+	for name, broker := range cases {
+		t.Run(name, func(t *testing.T) {
+			useCandidateBroker(t, broker)
+			state := candidateStateWithClaims(strings.Repeat("d", 24))
+			if err := refreshCandidateCapacity(context.Background(), &state); err == nil {
+				t.Fatal("refresh succeeded")
+			}
+		})
+	}
+}
+
+type fakeHostAdmission struct {
+	heartbeatErr error
+	heartbeats   int
+	releases     int
+}
+
+func (h *fakeHostAdmission) Heartbeat(context.Context) error { h.heartbeats++; return h.heartbeatErr }
+func (h *fakeHostAdmission) Release(context.Context) error   { h.releases++; return nil }
+func (h *fakeHostAdmission) Receipt() llamabuild.HostCapacityReceipt {
+	return llamabuild.HostCapacityReceipt{}
+}
+
+func TestCandidateRenewalRecordsExpiryAndSettlesOnce(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "candidate.json")
+	host := &fakeHostAdmission{}
+	state := candidateStateWithClaims(strings.Repeat("e", 24))
+	state.Status, state.Lease.ExpiresAt = "ready", time.Now().Add(time.Second)
+	renewal := &candidateRenewal{host: host, path: path, state: state}
+	if err := renewal.Heartbeat(context.Background()); err != nil || host.heartbeats != 1 {
+		t.Fatalf("heartbeat err=%v count=%d", err, host.heartbeats)
+	}
+	var written candidateState
+	body, err := os.ReadFile(path)
+	if err != nil || json.Unmarshal(body, &written) != nil || written.Status != "ready" || time.Until(written.Lease.ExpiresAt) < 10*time.Minute {
+		t.Fatalf("renewal did not persist the extended expiry: err=%v state=%+v", err, written)
+	}
+	if err := renewal.settle("stopped"); err != nil || host.releases != 1 {
+		t.Fatalf("settle err=%v releases=%d", err, host.releases)
+	}
+	body, _ = os.ReadFile(path)
+	if err := json.Unmarshal(body, &written); err != nil || written.Status != "stopped" {
+		t.Fatalf("settled state = %+v err=%v", written, err)
+	}
+}
+
+func TestCandidateRenewalFailureIsLossOfAdmission(t *testing.T) {
+	host := &fakeHostAdmission{heartbeatErr: errors.New("renewal refused")}
+	renewal := &candidateRenewal{host: host, path: filepath.Join(t.TempDir(), "candidate.json"), state: candidateStateWithClaims(strings.Repeat("f", 24))}
+	if err := renewal.Heartbeat(context.Background()); err == nil || !strings.Contains(err.Error(), "renewal refused") {
+		t.Fatalf("heartbeat err=%v, want the renewal failure", err)
+	}
+	if _, err := os.Stat(renewal.path); err == nil {
+		t.Fatal("a failed renewal still wrote a fresh expiry")
 	}
 }
 

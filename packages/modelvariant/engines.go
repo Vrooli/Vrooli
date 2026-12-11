@@ -38,19 +38,22 @@ func (e EngineEnv) lookPath(name string) (string, error) {
 
 // EngineContext is the resolved input for one step invocation.
 type EngineContext struct {
-	Plan       Plan
-	Recipe     Recipe
-	Step       Step
-	OutputPath string
-	WorkDir    string
-	ResumeFrom string
-	Env        []string
+	Plan                Plan
+	Recipe              Recipe
+	Step                Step
+	OutputPath          string
+	WorkDir             string
+	ResumeFrom          string
+	DatasetFilePinsPath string
+	Env                 []string
 }
 
 // StepOptions carries run-scoped input that is deliberately not part of the
 // immutable plan, such as a checkpoint discovered after an interruption.
 type StepOptions struct {
-	ResumeFrom string
+	ResumeFrom          string
+	DatasetFilePinsPath string
+	Env                 []string
 }
 
 // Engine builds exact argv for one recipe kind. It never executes anything.
@@ -72,6 +75,7 @@ func NewRegistry() *Registry {
 	engines := []Engine{
 		LlamaQuantizeEngine{},
 		PEFTSFTEngine{},
+		AudioCTCLoRAEngine{},
 		ImageLoRAEngine{},
 		HereticEngine{},
 		MergeExportEngine{},
@@ -81,6 +85,98 @@ func NewRegistry() *Registry {
 		r.engines[engine.Name()] = engine
 	}
 	return r
+}
+
+// AudioCTCLoRAEngine trains a Wav2Vec2 CTC adapter with an audio-aware
+// processor and CTC objective. It is a distinct route from text SFT so a
+// speech manifest can never be sent to the causal-language-model trainer.
+type AudioCTCLoRAEngine struct{}
+
+func (AudioCTCLoRAEngine) Name() string { return "audio-ctc-lora" }
+func (AudioCTCLoRAEngine) Supports(kind RecipeKind) bool {
+	return kind == KindAudioCTCLoRA
+}
+
+func (AudioCTCLoRAEngine) Probe(env EngineEnv) ToolchainReport {
+	report := probeOneTool("audio-ctc-lora-trainer", "MODEL_FORGE_AUDIO_CTC_TRAINER", "", env)
+	if !report.Ready {
+		report.Notes = append(report.Notes,
+			"Audio CTC training requires the separately pinned Wav2Vec2/PEFT trainer wrapper; it is not the text PEFT SFT engine.")
+	}
+	return report
+}
+
+func (AudioCTCLoRAEngine) Build(ctx EngineContext) (Invocation, error) {
+	tool, err := resolveTool("MODEL_FORGE_AUDIO_CTC_TRAINER", "", envFor(ctx))
+	if err != nil {
+		return Invocation{}, err
+	}
+	baseSource, err := baseArtifactSource(ctx.Plan, ctx.Step)
+	if err != nil {
+		return Invocation{}, err
+	}
+	if baseSource == "" {
+		return Invocation{}, fmt.Errorf("%w: audio CTC adapter training needs the base model files", ErrInvalidPlan)
+	}
+	if ctx.Plan.Dataset == nil || len(ctx.Plan.Dataset.Files) == 0 {
+		return Invocation{}, fmt.Errorf("%w: audio CTC adapter training needs a pinned dataset", ErrInvalidPlan)
+	}
+	if strings.TrimSpace(ctx.DatasetFilePinsPath) == "" {
+		return Invocation{}, fmt.Errorf("%w: audio CTC needs a runtime dataset file-pins manifest", ErrInvalidPlan)
+	}
+	var datasetManifestPaths []string
+	for _, file := range ctx.Plan.Dataset.Files {
+		if strings.EqualFold(filepath.Ext(file.Path), ".jsonl") || strings.EqualFold(filepath.Ext(file.Path), ".ndjson") {
+			datasetManifestPaths = append(datasetManifestPaths, file.Path)
+		}
+	}
+	if len(datasetManifestPaths) != 1 {
+		return Invocation{}, fmt.Errorf("%w: audio CTC requires exactly one pinned JSONL dataset manifest; found %d", ErrInvalidPlan, len(datasetManifestPaths))
+	}
+	p := ctx.Recipe.Parameters
+	args := []string{
+		"--base", baseSource,
+		"--base-model-id", ctx.Plan.Base.ModelID,
+		"--base-revision", ctx.Plan.Base.Revision,
+		"--dataset", datasetManifestPaths[0],
+		"--file-pins", ctx.DatasetFilePinsPath,
+		"--plan-sha256", ctx.Plan.PlanSHA256,
+		"--dataset-id", ctx.Plan.Dataset.ID,
+		"--dataset-revision", ctx.Plan.Dataset.Revision,
+		"--dataset-split", ctx.Plan.Dataset.Split,
+		"--output", ctx.OutputPath,
+		"--work-dir", ctx.WorkDir,
+		"--rank", strconv.Itoa(p.Rank),
+		"--alpha", strconv.Itoa(p.Alpha),
+		"--dropout", strconv.FormatFloat(p.Dropout, 'f', -1, 64),
+		"--epochs", strconv.FormatFloat(p.Epochs, 'f', -1, 64),
+		"--learning-rate", strconv.FormatFloat(p.LearningRate, 'g', -1, 64),
+		"--batch-size", strconv.Itoa(p.BatchSize),
+		"--gradient-accumulation", strconv.Itoa(p.GradientAccumulation),
+		"--max-audio-seconds", strconv.Itoa(p.MaxAudioSeconds),
+		"--target-modules", strings.Join(p.TargetModules, ","),
+		"--seed", strconv.FormatInt(p.Seed, 10),
+	}
+	if p.MaxSteps > 0 {
+		args = append(args, "--max-steps", strconv.Itoa(p.MaxSteps))
+	}
+	env := []string{}
+	if strings.TrimSpace(ctx.ResumeFrom) != "" {
+		args = append(args, "--resume-from", ctx.ResumeFrom)
+		env = append(env, "MODEL_FORGE_RESUME_FROM="+ctx.ResumeFrom)
+	}
+	return Invocation{
+		Engine:     "audio-ctc-lora",
+		Executable: tool,
+		Args:       args,
+		WorkDir:    ctx.WorkDir,
+		Env:        env,
+		Notes: []string{
+			"Inputs must be immutable, rights-reviewed audio/transcript JSONL manifests and every referenced waveform must have an exact file pin in the runtime dataset file-pins manifest.",
+			"The trainer writes an HF PEFT adapter and processor assets. This does not make the artifact loadable by whisper.cpp or Sherpa; inference/export ownership remains separate.",
+			"Capacity estimates are heuristic until a measured training receipt exists for this exact model and host.",
+		},
+	}, nil
 }
 
 // Names returns the engine names in stable order.
@@ -117,12 +213,14 @@ func (r *Registry) BuildStepWithOptions(plan Plan, step Step, opts StepOptions) 
 		return Invocation{}, fmt.Errorf("%w: engine %q does not support recipe kind %q", ErrInvalidPlan, step.Engine, plan.Recipe.Kind)
 	}
 	return engine.Build(EngineContext{
-		Plan:       plan,
-		Recipe:     plan.Recipe,
-		Step:       step,
-		OutputPath: plan.Output.Path,
-		WorkDir:    filepath.Dir(plan.Output.Path),
-		ResumeFrom: opts.ResumeFrom,
+		Plan:                plan,
+		Recipe:              plan.Recipe,
+		Step:                step,
+		OutputPath:          plan.Output.Path,
+		WorkDir:             filepath.Dir(plan.Output.Path),
+		ResumeFrom:          opts.ResumeFrom,
+		DatasetFilePinsPath: opts.DatasetFilePinsPath,
+		Env:                 opts.Env,
 	})
 }
 

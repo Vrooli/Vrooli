@@ -101,6 +101,7 @@ describe("archive inspection", () => {
     listArchive.mockResolvedValue({ format: "", status: "limit", entries: [] });
     await open();
     expect(screen.getByText(strings.archivePreview.limit)).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("file-preview-actions"));
     expect(screen.getByTestId("file-preview-download")).toBeInTheDocument();
   });
   it("retains original download when the archive request fails", async () => {

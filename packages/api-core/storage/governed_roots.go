@@ -25,7 +25,7 @@ type GovernedRootInputs struct {
 	RepoRoot string
 	// TempDir is the platform temporary directory ($TMPDIR).
 	TempDir string
-	// CacheDir is the platform user cache directory ($XDG_CACHE_HOME).
+	// CacheDir is the platform user cache directory.
 	CacheDir string
 	// GoCache and GoModCache are the Go toolchain caches, when configured.
 	GoCache    string
@@ -47,9 +47,7 @@ func HostGovernedRootInputs(repoRoot string) (GovernedRootInputs, error) {
 	if cache, cacheErr := os.UserCacheDir(); cacheErr == nil {
 		in.CacheDir = cache
 	}
-	if cache := strings.TrimSpace(os.Getenv("GOCACHE")); cache != "" && !strings.EqualFold(cache, "off") {
-		in.GoCache = cache
-	}
+	in.GoCache, _ = HostGoCache()
 	in.GoModCache = strings.TrimSpace(os.Getenv("GOMODCACHE"))
 	if override := strings.TrimSpace(os.Getenv("VROOLI_HOME")); override != "" {
 		in.RuntimeHome = filepath.Clean(override)
@@ -95,6 +93,7 @@ func ResolveGovernedRoot(raw string, in GovernedRootInputs) string {
 		{"${HOME}", in.Home},
 		{"$HOME", in.Home},
 		{"$REPO_ROOT", in.RepoRoot},
+		{"$USER_CACHE_DIR", in.CacheDir},
 		{"$XDG_CACHE_HOME", in.CacheDir},
 		{"$TMPDIR", in.TempDir},
 		{"$GOMODCACHE", in.GoModCache},

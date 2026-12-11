@@ -162,6 +162,16 @@ func TestValidateRejectsTransportBindingDefects(t *testing.T) {
 	op = operationForTest(broken, "spawn_subagent")
 	op.Transport.FollowUp.Operation = "teleport"
 	assertInvalid(t, broken, "follow-up names unknown operation")
+
+	broken = cloneContract(t, contract)
+	op = operationForTest(broken, "submit")
+	op.Transport.CreatePath = "session"
+	assertInvalid(t, broken, "create path must start")
+
+	broken = cloneContract(t, contract)
+	op = operationForTest(broken, "submit")
+	op.Transport.CreateBody["title"] = TransportField{From: "title", Type: "mystery"}
+	assertInvalid(t, broken, "create field")
 }
 
 func operationForTest(contract *Contract, id string) *Operation {

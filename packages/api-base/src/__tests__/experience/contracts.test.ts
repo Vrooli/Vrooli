@@ -18,7 +18,7 @@ function report(overrides: Partial<ExperienceFrictionReport> = {}): ExperienceFr
     window: { from: '2026-11-24T00:00:00.000Z', to: '2026-11-24T00:05:00.000Z', sessions: 2 },
     builds: ['sha256:build-a'],
     sessionRefs: [
-      { id: 'sess-a', build: 'sha256:build-a', startedAt: '2026-11-24T00:00:00.000Z', endedAt: '2026-11-24T00:02:00.000Z' },
+      { id: 'sess-a', build: 'sha256:build-a', startedAt: '2026-11-24T00:00:00.000Z', endedAt: '2026-11-24T00:02:00.000Z', attribution: 'non-automated' },
       { id: 'sess-b', build: 'sha256:build-a', startedAt: '2026-11-24T00:03:00.000Z', endedAt: '2026-11-24T00:05:00.000Z' },
     ],
     totals: { sessions: 2, events: 10, actions: 4, activeMs: 5000, awayMs: 0, returns: 0, automationSessions: 0, medianSessionMs: 2500, routes: 2 },
@@ -81,6 +81,22 @@ describe('createObservedEvidence', () => {
     expect(evidence.state).toBe('fresh')
     expect(evidence.build).toBe('sha256:build-a')
     expect(evidence.reportDigest).toMatch(/^sha256:/)
+  })
+
+  it('preserves attribution while projecting only the observed-session contract', () => {
+    const evidence = createObservedEvidence(report({
+      window: { from: '2026-11-24T00:00:00.000Z', to: '2026-11-24T00:02:00.000Z', sessions: 1 },
+      totals: { sessions: 1, events: 4, actions: 2, activeMs: 900, awayMs: 0, returns: 0, automationSessions: 0, medianSessionMs: 900, routes: 1 },
+      sessionRefs: [{
+        id: 'sess-a', build: 'sha256:build-a', startedAt: '2026-11-24T00:00:00.000Z', endedAt: '2026-11-24T00:02:00.000Z',
+        attribution: 'non-automated', agent: 'capture-agent', actions: 4, activeMs: 900,
+      }],
+    }))
+
+    expect(evidence.sessions).toEqual([{
+      id: 'sess-a', build: 'sha256:build-a', startedAt: '2026-11-24T00:00:00.000Z', endedAt: '2026-11-24T00:02:00.000Z',
+      attribution: 'non-automated',
+    }])
   })
 
   it('is stale when the expected build was not observed', () => {
@@ -195,9 +211,17 @@ describe('validateReport', () => {
       totals: { sessions: 1, events: 10, actions: 4, activeMs: 5000, awayMs: 0, returns: 0, automationSessions: 1, medianSessionMs: 2500, routes: 2 },
       automationIncluded: false,
       sessionRefs: [
-        { id: 'human1234567890', build: null, startedAt: '2026-11-24T00:00:00.000Z', endedAt: '2026-11-24T00:01:00.000Z', attribution: 'human' },
+        { id: 'session1234567890', build: null, startedAt: '2026-11-24T00:00:00.000Z', endedAt: '2026-11-24T00:01:00.000Z', attribution: 'non-automated' },
         { id: 'robot1234567890', build: null, startedAt: '2026-11-24T00:02:00.000Z', endedAt: '2026-11-24T00:02:10.000Z', attribution: 'automation' },
       ],
+    })
+    expect(validateReport({ ...base, reportDigest: computeReportDigest(base) }).ok).toBe(true)
+  })
+
+  it('accepts legacy human attribution in v1 reports', () => {
+    const base = report({
+      totals: { sessions: 1, events: 10, actions: 4, activeMs: 5000, awayMs: 0, returns: 0, automationSessions: 0, medianSessionMs: 2500, routes: 2 },
+      sessionRefs: [{ id: 'legacyhuman123456', build: null, startedAt: '2026-11-24T00:00:00.000Z', endedAt: '2026-11-24T00:01:00.000Z', attribution: 'human' }],
     })
     expect(validateReport({ ...base, reportDigest: computeReportDigest(base) }).ok).toBe(true)
   })

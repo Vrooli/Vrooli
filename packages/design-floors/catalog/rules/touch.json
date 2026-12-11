@@ -1,0 +1,94 @@
+{
+  "id": "touch",
+  "order": 2,
+  "detector": "buildFixtureChecks",
+  "severity": "warning",
+  "threshold": {
+    "defaultProfile": "apple",
+    "profileMinimumPixels": {
+      "apple": 44,
+      "material": 48,
+      "desktop": 40,
+      "absolute": 28
+    }
+  },
+  "fixTemplate": "Increase interactive target size or add adequate padding.",
+  "pastFailure": "undersized interactive control",
+  "source": "fixture://touch",
+  "calibration": "touch.json",
+  "appliesTo": "every-reading",
+  "core": true,
+  "copy": {
+    "labelKey": "workbench.component.fitLabelTouchPlain",
+    "label": "Touch targets",
+    "labelWhenPresent": {
+      "field": "threshold",
+      "key": "workbench.component.fitLabelTouch",
+      "fallback": "Touch targets ≥ {{min}} px",
+      "valueName": "min"
+    },
+    "detailKey": "workbench.component.fitDetailTouchSmall",
+    "detail": "{{small}} of {{total}} interactive elements are under the minimum size.",
+    "report": {
+      "template": "{{small}} of {{total}} interactive targets under {{threshold}}px",
+      "probes": [
+        "{\"small\":1,\"total\":3,\"threshold\":44}"
+      ]
+    },
+    "details": [
+      {
+        "verdict": "na",
+        "key": "workbench.component.fitDetailTouchNone",
+        "fallback": "No interactive elements."
+      },
+      {
+        "verdict": "pass",
+        "key": "workbench.component.fitDetailTouchPass",
+        "fallback": "All {{total}} interactive elements meet the minimum size.",
+        "values": {
+          "total": {
+            "field": "total"
+          }
+        }
+      },
+      {
+        "verdict": "warn",
+        "key": "workbench.component.fitDetailTouchSmall",
+        "fallback": "{{small}} of {{total}} interactive elements are under the minimum size.",
+        "values": {
+          "small": {
+            "field": "small"
+          },
+          "total": {
+            "field": "total"
+          }
+        }
+      },
+      {
+        "verdict": "fail",
+        "key": "workbench.component.fitDetailTouchSmall",
+        "fallback": "{{small}} of {{total}} interactive elements are under the minimum size.",
+        "values": {
+          "small": {
+            "field": "small"
+          },
+          "total": {
+            "field": "total"
+          }
+        }
+      },
+      {
+        "verdict": "unmeasured",
+        "key": "workbench.component.fitDetailNoStage",
+        "fallback": "Nothing was rendered to measure.",
+        "reason": "no-stage"
+      },
+      {
+        "verdict": "unmeasured",
+        "key": "workbench.component.fitDetailUnreported",
+        "fallback": "The preview harness did not report this check."
+      }
+    ]
+  },
+  "display": "core"
+}

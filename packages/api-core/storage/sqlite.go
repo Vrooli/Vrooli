@@ -393,8 +393,8 @@ func SQLiteDSNAt(path string, tuning SQLiteTuning) (string, error) {
 // as SQLiteDSNAt, plus query_only so a write misrouted to the pool fails
 // instead of competing with the writer for the database lock.
 //
-// It differs from SQLiteReadOnlyDSNAt in intent. That constructor inspects a
-// database the caller does not own and takes no part in its locking; a read
+// It differs from SQLiteReadOnlyDSNAt in intent. That constructor is for
+// external inspection and uses immutable mode for a quiescent database; a read
 // pool belongs to the owning process, participates in WAL locking like any
 // other connection, and therefore sees every committed write immediately.
 // The writer must have opened the database first (database.Open does), so the
@@ -405,6 +405,14 @@ func SQLiteReadPoolDSNAt(path string, tuning SQLiteTuning) (string, error) {
 		return "", err
 	}
 	return dsn + "&_pragma=query_only(1)", nil
+}
+
+// SQLiteLiveReadOnlyDSNAt builds a non-creating, read-only DSN for a database
+// that may still have a live writer. It participates in SQLite locking and
+// reads committed WAL content; unlike SQLiteReadOnlyDSNAt, it never uses
+// immutable or nolock modes. A missing database remains missing when opened.
+func SQLiteLiveReadOnlyDSNAt(path string) (string, error) {
+	return sqliteReadOnlyDSNAt(path, "")
 }
 
 // SQLiteReadOnlyDSNAt builds a DSN that opens an existing database for
@@ -427,10 +435,10 @@ func SQLiteReadPoolDSNAt(path string, tuning SQLiteTuning) (string, error) {
 //     lock and creates no journal, so it cannot block or be blocked. This is
 //     the cheapest correct read of a quiescent database.
 //
-//   - A "-wal" file exists: nolock=1 instead. immutable=1 promises SQLite the
-//     file cannot change, which lets it skip the WAL entirely — so a reader
-//     would silently miss every committed transaction still in the WAL and
-//     report a stale view as authoritative. That is worse than failing.
+//   - A "-wal" file exists: use normal SQLite locking. immutable=1 promises
+//     SQLite the file cannot change, which lets it skip the WAL entirely — so a
+//     reader would silently miss every committed transaction still in the WAL
+//     and report a stale view as authoritative. That is worse than failing.
 //
 // The check is a stat of the sidecar file rather than a query, because there is
 // no connection yet to ask.
@@ -439,16 +447,29 @@ func SQLiteReadOnlyDSNAt(path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	uri, err := sqliteFileURI(trimmed)
+	lockingMode := "&immutable=1"
+	if _, statErr := os.Stat(trimmed + "-wal"); statErr == nil {
+		// A live database with pending WAL content.
+		lockingMode = ""
+	}
+	return sqliteReadOnlyDSNFromValidatedPath(trimmed, lockingMode)
+}
+
+func sqliteReadOnlyDSNAt(path, lockingMode string) (string, error) {
+	trimmed, err := validateSQLitePath(path)
+	if err != nil {
+		return "", err
+	}
+	return sqliteReadOnlyDSNFromValidatedPath(trimmed, lockingMode)
+}
+
+func sqliteReadOnlyDSNFromValidatedPath(path, lockingMode string) (string, error) {
+	uri, err := sqliteFileURI(path)
 	if err != nil {
 		return "", err
 	}
 	const readOnlyPragmas = "&_pragma=query_only(1)&_pragma=busy_timeout(10000)&_pragma=temp_store(MEMORY)"
-	if _, statErr := os.Stat(trimmed + "-wal"); statErr == nil {
-		// A live database with pending WAL content.
-		return uri + "?mode=ro&nolock=1" + readOnlyPragmas, nil
-	}
-	return uri + "?mode=ro&immutable=1" + readOnlyPragmas, nil
+	return uri + "?mode=ro" + lockingMode + readOnlyPragmas, nil
 }
 
 // validateSQLitePath checks that a caller-supplied path can be used in a DSN.
@@ -464,16 +485,6 @@ func validateSQLitePath(path string) (string, error) {
 		return "", &Error{
 			Kind:    ErrInvalidInput,
 			Message: "sqlite path must be a filesystem path, not an assembled DSN; pass the path and let this package apply the pragmas",
-			Details: trimmed,
-		}
-	}
-	// "?" begins the DSN query string and "#" a fragment, so a path containing
-	// either would silently truncate — the connection would open a DIFFERENT
-	// file, or none, rather than fail. Refuse instead of guessing.
-	if strings.ContainsAny(trimmed, "?#") {
-		return "", &Error{
-			Kind:    ErrInvalidInput,
-			Message: "sqlite path must not contain '?' or '#': both terminate the path in a DSN, so the connection would silently address a different file",
 			Details: trimmed,
 		}
 	}
@@ -510,25 +521,28 @@ func sqliteDSNAt(path string, tuning SQLiteTuning, dirPerm os.FileMode) (string,
 var sqliteURIEscape = regexp.MustCompile(`%[0-9A-Fa-f]{2}`)
 
 func sqliteFileURI(path string) (string, error) {
-	if !strings.Contains(path, "%") {
-		return sqliteDSNScheme + path, nil
-	}
-	// SQLite decodes URI escapes in filenames. Check whether the legacy
-	// unescaped URI could have stored data at a different path before changing
-	// where an existing workspace opens.
-	legacyPath := sqliteURIEscape.ReplaceAllStringFunc(path, func(escape string) string {
-		value, _ := strconv.ParseUint(escape[1:], 16, 8)
-		return string([]byte{byte(value)})
-	})
-	if legacyPath != path {
-		legacyPath, _, _ = strings.Cut(legacyPath, "\x00")
-		if _, err := os.Lstat(legacyPath); err == nil {
-			return "", &Error{Kind: ErrInvalidInput, Message: "a different file exists at the previous SQLite URI path", Details: legacyPath}
-		} else if !os.IsNotExist(err) {
-			return "", &Error{Kind: ErrIO, Message: "inspect the previous SQLite URI path", Details: legacyPath, Err: err}
+	if strings.Contains(path, "%") {
+		// SQLite decodes URI escapes in filenames. Check whether the legacy
+		// unescaped URI could have stored data at a different path before changing
+		// where an existing workspace opens.
+		legacyPath := sqliteURIEscape.ReplaceAllStringFunc(path, func(escape string) string {
+			value, _ := strconv.ParseUint(escape[1:], 16, 8)
+			return string([]byte{byte(value)})
+		})
+		if legacyPath != path {
+			legacyPath, _, _ = strings.Cut(legacyPath, "\x00")
+			if _, err := os.Lstat(legacyPath); err == nil {
+				return "", &Error{Kind: ErrInvalidInput, Message: "a different file exists at the previous SQLite URI path", Details: legacyPath}
+			} else if !os.IsNotExist(err) {
+				return "", &Error{Kind: ErrIO, Message: "inspect the previous SQLite URI path", Details: legacyPath, Err: err}
+			}
 		}
 	}
-	return sqliteDSNScheme + strings.ReplaceAll(path, "%", "%25"), nil
+	// Query and fragment delimiters are valid filesystem characters but must be
+	// escaped before the DSN query is appended. Literal percent signs are also
+	// escaped so SQLite cannot reinterpret a user path as a URI escape.
+	escaped := strings.NewReplacer("%", "%25", "?", "%3F", "#", "%23").Replace(path)
+	return sqliteDSNScheme + escaped, nil
 }
 
 // sqliteDSNParams renders the DSN query string.

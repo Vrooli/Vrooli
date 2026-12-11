@@ -11,7 +11,7 @@
     "scenario": { "type": "string", "minLength": 1 },
     "build": { "type": ["string", "null"] },
     "builds": { "type": "array", "items": { "type": "string" } },
-    "sessions": { "type": "array", "items": { "type": "object", "required": ["id", "build", "startedAt", "endedAt"], "properties": { "id": { "type": "string", "minLength": 1 }, "build": { "type": ["string", "null"] }, "startedAt": { "type": "string" }, "endedAt": { "type": "string" } }, "additionalProperties": false } },
+    "sessions": { "type": "array", "items": { "type": "object", "required": ["id", "build", "startedAt", "endedAt"], "properties": { "id": { "type": "string", "minLength": 1 }, "build": { "type": ["string", "null"] }, "startedAt": { "type": "string" }, "endedAt": { "type": "string" }, "attribution": { "enum": ["human", "non-automated", "automation", "unknown"] } }, "additionalProperties": false } },
     "expectedBuild": { "type": "string" },
     "window": {
       "type": "object",

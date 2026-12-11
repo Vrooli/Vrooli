@@ -10,6 +10,8 @@
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
+import { createHash } from 'node:crypto'
+import { fileURLToPath } from 'node:url'
 import {
   EXPERIENCE_DEFAULTS,
   type ExperienceCapabilityDeclaration,
@@ -75,6 +77,51 @@ function optionalStrings(value: unknown): string[] | undefined {
   return parsed.length > 0 ? parsed : undefined
 }
 
+function optionalTaskOperations(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  const parsed = Array.from(new Set(value
+    .filter((item): item is string => typeof item === 'string' && /^[a-z][a-z0-9-]{0,39}$/.test(item.trim()))
+    .map((item) => item.trim()))).slice(0, 32)
+  return parsed.length > 0 ? parsed : undefined
+}
+
+function optionalRouteParams(value: unknown): Record<string, string[]> | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const result: Record<string, string[]> = {}
+  for (const [key, rawValues] of Object.entries(value as Record<string, unknown>).slice(0, 16)) {
+    if (!/^[a-z][a-z0-9_-]{0,31}$/i.test(key) || /token|code|key|secret|password|session|auth|sig/i.test(key)) continue
+    if (!Array.isArray(rawValues)) continue
+    const values = Array.from(new Set(rawValues
+      .filter((item): item is string => typeof item === 'string' && /^[a-z0-9_-]{1,40}$/i.test(item))))
+      .slice(0, 32)
+    if (values.length > 0) result[key] = values
+  }
+  return Object.keys(result).length > 0 ? result : undefined
+}
+
+function captureAgentVersion(assetFile?: string): string | undefined {
+  const candidates = assetFile ? [assetFile] : []
+  try {
+    const moduleUrl = new URL(import.meta.url)
+    if (moduleUrl.protocol === 'file:') {
+      candidates.push(fileURLToPath(new URL('./agent.js', moduleUrl)))
+      candidates.push(fileURLToPath(new URL('./agent.ts', moduleUrl)))
+    }
+  } catch {
+    // Bundlers can use virtual module URLs; tests may provide assetFile.
+  }
+  for (const candidate of candidates) {
+    try {
+      if (fs.statSync(candidate).isFile()) {
+        return `agent-${createHash('sha256').update(fs.readFileSync(candidate)).digest('hex').slice(0, 16)}`
+      }
+    } catch {
+      // Try the source or built module beside the running gate.
+    }
+  }
+  return undefined
+}
+
 function hostListFrom(value: string | undefined): string[] | undefined {
   if (!value) return undefined
   return optionalStrings(value.split(','))
@@ -133,6 +180,8 @@ export function readExperiencePolicy(explicitPath?: string): ExperiencePolicy | 
         ...(optionalBoolean(parsed.performance) !== undefined ? { performance: optionalBoolean(parsed.performance)! } : {}),
         ...(optionalBoolean(parsed.allowRemoteHosts) !== undefined ? { allowRemoteHosts: optionalBoolean(parsed.allowRemoteHosts)! } : {}),
         ...(optionalStrings(parsed.localHosts) !== undefined ? { localHosts: optionalStrings(parsed.localHosts)! } : {}),
+        ...(optionalRouteParams(parsed.routeParams) !== undefined ? { routeParams: optionalRouteParams(parsed.routeParams)! } : {}),
+        ...(optionalTaskOperations(parsed.taskOperations) !== undefined ? { taskOperations: optionalTaskOperations(parsed.taskOperations)! } : {}),
         ...(optionalNumber(parsed.maxAgeDays) !== undefined ? { maxAgeDays: optionalNumber(parsed.maxAgeDays)! } : {}),
         ...(optionalNumber(parsed.maxSessions) !== undefined ? { maxSessions: optionalNumber(parsed.maxSessions)! } : {}),
         ...(optionalCapabilities(parsed.capabilities) !== undefined ? { capabilities: optionalCapabilities(parsed.capabilities)! } : {}),
@@ -247,12 +296,14 @@ export function resolveExperienceTelemetry(
 
   const sample = options.sample ?? policy?.sample ?? EXPERIENCE_DEFAULTS.sample
   const dataDir = options.dataDir || env.VROOLI_EXPERIENCE_DIR || experienceDataDir(scenario)
+  const captureAgent = captureAgentVersion(options.assetFile)
   const resolved: ResolvedExperienceTelemetry = {
     enabled: true,
     source,
     scenario: experienceScenarioName(scenario),
     ...(options.build || env.VROOLI_BUILD_IDENTITY ? { build: options.build || env.VROOLI_BUILD_IDENTITY } : {}),
     dataDir,
+    ...(captureAgent ? { captureAgent } : {}),
     assetPath: options.assetPath || EXPERIENCE_DEFAULTS.assetPath,
     ingestPath: options.ingestPath || EXPERIENCE_DEFAULTS.ingestPath,
     statusPath: options.statusPath || EXPERIENCE_DEFAULTS.statusPath,
@@ -269,6 +320,7 @@ export function resolveExperienceTelemetry(
       ?? hostListFrom(env.VROOLI_EXPERIENCE_LOCAL_HOSTS)
       ?? policy?.localHosts
       ?? [],
+    routeParams: options.routeParams ?? policy?.routeParams ?? {},
     verbose: options.verbose ?? false,
     ...(options.assetFile ? { assetFile: options.assetFile } : {}),
   }
@@ -335,6 +387,8 @@ export function experienceInjectionConfig(resolved: ResolvedExperienceTelemetry)
   captureLabels: boolean
   performance: boolean
   maxEvents: number
+  routeParams: Record<string, string[]>
+  captureAgent?: string
   build?: string
 } {
   return {
@@ -346,5 +400,7 @@ export function experienceInjectionConfig(resolved: ResolvedExperienceTelemetry)
     captureLabels: resolved.captureLabels,
     performance: resolved.performance,
     maxEvents: resolved.maxEventsPerSession,
+    routeParams: resolved.routeParams,
+    ...(resolved.captureAgent ? { captureAgent: resolved.captureAgent } : {}),
   }
 }

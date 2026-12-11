@@ -99,4 +99,41 @@ describe("unary Whisper recorder lifecycle", () => {
     expect(transcribe).toHaveBeenCalledOnce();
     expect(stopTrack).toHaveBeenCalledTimes(2);
   });
+
+  it.each([
+    ["NotAllowedError", "microphone_permission_denied", "authorization", false],
+    ["NotReadableError", "microphone_device_busy", "dependency", true],
+  ] as const)("classifies microphone startup %s without exposing browser details", async (name, code, category, retry) => {
+    const getUserMedia = vi.fn().mockRejectedValue(Object.assign(new Error("private browser detail"), { name }));
+    vi.stubGlobal("navigator", { mediaDevices: { getUserMedia } });
+    const provider = new UnaryWhisperProvider(vi.fn(async () => ""));
+    provider.onError = vi.fn();
+
+    await provider.start();
+
+    expect(provider.onError).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      source: "capture",
+      code,
+      category,
+      retry,
+      message: expect.any(String),
+    }));
+    expect(JSON.stringify(vi.mocked(provider.onError).mock.calls[0]?.[0])).not.toContain("private browser detail");
+  });
+
+  it("classifies an unavailable microphone API as a secure-context failure", async () => {
+    vi.stubGlobal("navigator", { mediaDevices: undefined });
+    const provider = new UnaryWhisperProvider(vi.fn(async () => ""));
+    provider.onError = vi.fn();
+
+    await provider.start();
+
+    expect(provider.onError).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      source: "capture",
+      code: "microphone_secure_context_required",
+      category: "dependency",
+      retry: false,
+      message: expect.any(String),
+    }));
+  });
 });

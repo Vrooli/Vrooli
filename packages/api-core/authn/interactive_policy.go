@@ -33,6 +33,9 @@ var interactivePolicies = []struct {
 	{"ledger-corpus-appending", Policy{[]string{"source-ledger:write"}, []string{"ledger.append"}, []string{"source-ledger"}}},
 	{"ledger-publication-reading", Policy{[]string{"source-ledger:read"}, []string{"ledger.read_publication"}, []string{"source-ledger"}}},
 	{"mail-reading", Policy{[]string{"vrooli-mail:read"}, []string{"mail.message.read"}, []string{"vrooli-mail"}}},
+	// Connection inspection exposes only the verified owner's metadata. The
+	// Hub strips credential references and mutation actions from this projection.
+	{"integration-connections-reading", Policy{[]string{"integration-hub:read"}, []string{"integration.connection.read"}, []string{"integration-hub"}}},
 	{"mail-drafting", Policy{[]string{"vrooli-mail:write"}, []string{"mail.draft.write"}, []string{"vrooli-mail"}}},
 	{"mail-organizing", Policy{[]string{"vrooli-mail:write"}, []string{"mail.message.organize"}, []string{"vrooli-mail"}}},
 	{"mail-approved-sending", Policy{[]string{"vrooli-mail:write"}, []string{"mail.send.approved"}, []string{"vrooli-mail"}}},
@@ -124,6 +127,11 @@ func ValidateInteractiveTarget(policyName, target string) error {
 		return errors.New("target is outside the reviewed policy domain")
 	}
 	switch policyName {
+	case "integration-connections-reading":
+		if object != "connections/self" {
+			return errors.New("requires the exact integration-hub:connections/self target")
+		}
+		return nil
 	case "mail-reading", "mail-drafting", "mail-organizing", "mail-approved-sending":
 		id, matched := strings.CutPrefix(object, "account/")
 		if !matched || len(id) == 0 || len(id) > 128 {

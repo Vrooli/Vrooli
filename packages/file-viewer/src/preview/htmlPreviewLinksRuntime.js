@@ -10,6 +10,15 @@ export function installHtmlPreviewLinks(previewWindow) {
     if (event.defaultPrevented || event.button !== 0) return;
     const target = event.target;
     if (!(target instanceof previewWindow.Element)) return;
+    const checkmark = target.closest("button[data-fv-checkmark][data-fv-checked]");
+    if (checkmark && event.isTrusted) {
+      previewWindow.parent.postMessage({
+        type: "fv-html-checkmarks-write",
+        key: checkmark.getAttribute("data-fv-checkmark"),
+        checked: checkmark.getAttribute("data-fv-checked") === "true",
+      }, "*");
+      return;
+    }
     const anchor = target.closest("a[href]");
     if (!anchor) return;
     const href = (anchor.getAttribute("href") || "").trim();

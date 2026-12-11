@@ -1,86 +1,49 @@
-// Package schedule is the shared, durable, capacity-aware deferred-work
-// scheduler.
+// Package schedule is the host's queue for deferred work: heavy work that is
+// not time-sensitive, submitted once and started when the machine has room.
 //
-// The capacity broker (package capacity and the control plane's internal
-// capacity engine) answers one question: may this operation run right now? It
-// does not remember work that should run later, and it deliberately owns no
-// queue, batching, or fairness policy. This package supplies that missing half:
-// durable jobs that wait for a window, a budget, or free capacity, grouped by
-// model affinity so a local model is loaded once instead of once per job, and
-// admitted through the broker so there is still exactly one admission policy in
-// the system.
+// Whether a job may start now is not decided here. capacity.Broker.Start
+// answers it with the capacity model's start rule: due, no planned downtime, a
+// quiet forecast for the hours the run touches (learned from the host's usage
+// record, with the quiet_hours lever where history is missing) or a near
+// deadline, and an admission grant. This package owns what surrounds that
+// answer: durable jobs, selection, batching, budgets, leases, execution and the
+// record of what ran.
 //
 // # Layering
 //
 //	schedule.Job ──> Store (SQLite: jobs, runs, model dwell)
 //	                    │
 //	                    ▼
-//	              Scheduler.Tick
-//	                    │  selection + grouping + fair share
-//	                    ▼
-//	              Admission ──> packages/capacity.Broker (RAM/CPU/VRAM policy)
+//	              Scheduler.Tick ── selection: tier, model dwell, value, age, share
 //	                    │
 //	                    ▼
-//	              Executor (embeddings, annotations, any batch work)
+//	              Admission.Start ──> capacity.Broker.Start (the start rule)
+//	                    │
+//	                    ▼
+//	              Executor (CommandExecutor for commands; in-process for others)
 //
-// The scheduler never re-implements admission. A denied or queued verdict is a
-// deferral with the broker's own reason preserved, retried with backoff. The
-// scheduler always asks for capacity without reclaim: deferred work must not
-// evict a resident interactive model to make progress.
+// # A tick
 //
-// # Selection algorithm
-//
-// One tick admits one batch at a time and continues while the gate, budget and
-// capacity allow it:
-//
-//  1. Ready jobs are those in state queued or deferred with NotBefore <= now and
-//     a deadline that has not passed. Overdue deadlines fail before selection.
-//  2. Ready jobs are grouped by (Kind, Owner, ResourceClass, ModelAffinity,
-//     BatchKey). Kind is part of the key so an embedding job and an annotation
-//     job that happen to name the same model are never executed as one batch;
-//     owner and resource class are part of it because one capacity claim can
-//     only be attributed to one owner and one resource dimension.
-//  3. A group whose model is still resident inside Policy.ModelDwell is
-//     preferred, because running it costs no model load.
-//  4. Groups are ordered by: priority tier (interactive, service, batch), then
-//     hot model, then value density (sum of Value divided by sum of estimated
-//     seconds), then age (oldest NotBefore first), then fair-share deficit
-//     (owners furthest below their share first).
-//  5. Up to MaxBatch jobs are taken from the chosen group, trimmed again so the
-//     batch fits the remaining seconds budget.
-//  6. A group whose owner is already at MaxSharePerOwner yields to a remaining
-//     group that is still below its share. When every remaining group is at its
-//     share the gate stands down, so the queue cannot deadlock.
-//  7. Admission is called once for the batch with the aggregate estimate. A
-//     non-grant verdict defers every job in the batch with the verdict reason
-//     and exponential backoff, and ends the tick: the host is full.
-//  8. Each leased job is executed, checkpointed, completed with its actual cost,
-//     and its admission lease released.
-//
-// # Modes
-//
-//   - off: nothing runs, including urgent work.
-//   - passive: only explicit interactive-priority jobs run; no background fill,
-//     no window/idle/budget gating, because an operator asked for that work now.
-//   - idle: background fill only when the host observation is idle and the
-//     current time is inside a configured window.
-//   - balanced: background fill inside windows, within budgets.
-//   - eager: any capacity the broker admits, ignoring windows and idle gating.
-//     Explicit budget caps are still enforced; they are safety limits, not
-//     scheduling preferences.
+//  1. Expired leases are requeued with their attempt counted; waiting jobs past
+//     their deadline fail.
+//  2. Ready jobs of the scheduler's kinds are taken; passive mode keeps only
+//     interactive-tier jobs. Each job's run time is its measured one when
+//     completed runs of its kind and owner exist (Store.MeasuredSeconds),
+//     otherwise its submitted estimate.
+//  3. Jobs are grouped by kind, owner, model affinity, batch key, device and
+//     flags, ranked by tier, resident model, value density, age and fair share,
+//     and trimmed to the hourly budgets. A command is always a batch of one.
+//  4. Each batch asks Admission.Start. A hold records its kind and reason on
+//     the jobs and they are asked again next tick; a hold uses no attempt.
+//     Planned downtime ends the tick. Work that admits itself (SelfAdmits) is
+//     asked without admission and the queue holds no claims for it.
+//  5. A started batch is leased, executed and recorded. Its claims and its job
+//     lease are renewed while it runs; losing either stops it.
 //
 // # Durability
 //
-// Jobs, execution attempts, modelled dwell, and every run's estimated and actual
-// cost live in a dedicated SQLite database (never the broker's claim ledger).
-// A running job whose lease expires - process crash, host reboot, lost renewer -
-// is requeued by the next tick, preserving its attempt count and its checkpoint.
-// Executors that accept a Checkpointer can persist progress mid-run and resume
-// from Job.Checkpoint after a crash.
-//
-// # Status
-//
-// Status reports queue depth by kind and model, the oldest due job, counts per
-// deferral reason, remaining budget in the rolling hour, the window and idle
-// gate, and the last run's actual versus estimated cost.
+// Jobs, attempts, model dwell and every run's estimated and actual seconds live
+// in their own SQLite database, never the capacity ledger. A running job whose
+// lease expires (a crashed runner, a reboot) is requeued by the next tick with
+// its attempt counted and its checkpoint kept.
 package schedule

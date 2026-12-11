@@ -237,7 +237,7 @@ export interface ProxyOptions {
   timeout?: number
   /** Additional headers to add/override (can be static or a function that receives the request) */
   headers?: Record<string, string> | ((req: any) => Record<string, string>)
-  /** Whether to log proxy requests */
+  /** Log successful proxy requests. Failures are always logged. */
   verbose?: boolean
   /** Whether to reuse HTTP connections (defaults to true) */
   keepAlive?: boolean

@@ -13,6 +13,8 @@ export type {
   TestProvider,
 } from "./renderWithProviders.js";
 export { expectNoA11yViolations } from "./a11y.js";
+export { installConsoleGuard, withExpectedConsoleErrors } from "./console.js";
+export { installJsdomTestEnvironment } from "./jsdom.js";
 
 // chooseOption lives in this module rather than its own file on purpose:
 // consumer copies of this package are hard links to dist/, so a rebuild updates

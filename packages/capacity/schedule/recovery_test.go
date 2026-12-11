@@ -28,7 +28,7 @@ func countRuns(t *testing.T, store *Store, jobID string) map[string]int {
 }
 
 func TestCrashRecoveryRequeuesAndRuns(t *testing.T) {
-	h := newGrantHarness(t, Policy{Mode: ModeBalanced, Location: time.UTC})
+	h := newGrantHarness(t, Policy{Mode: ModeOn})
 	h.submit(t, jobSpec("job", "embed", "owner"))
 
 	// Simulate a runner that leased the job and died without completing it.
@@ -62,7 +62,7 @@ func TestCrashRecoveryRequeuesAndRuns(t *testing.T) {
 }
 
 func TestCrashRecoveryFailsJobThatExhaustedAttempts(t *testing.T) {
-	h := newGrantHarness(t, Policy{Mode: ModeBalanced, Location: time.UTC})
+	h := newGrantHarness(t, Policy{Mode: ModeOn})
 	h.submit(t, jobSpec("job", "embed", "owner", func(j *Job) { j.MaxAttempts = 1 }))
 	if _, err := h.store.Lease(context.Background(), LeaseOptions{
 		JobIDs: []string{"job"},
@@ -87,7 +87,7 @@ func TestCrashRecoveryFailsJobThatExhaustedAttempts(t *testing.T) {
 }
 
 func TestRecoveryLeavesLiveLeaseAlone(t *testing.T) {
-	h := newGrantHarness(t, Policy{Mode: ModeBalanced, Location: time.UTC})
+	h := newGrantHarness(t, Policy{Mode: ModeOn})
 	h.submit(t, jobSpec("job", "embed", "owner"))
 	if _, err := h.store.Lease(context.Background(), LeaseOptions{
 		JobIDs: []string{"job"},
@@ -142,7 +142,7 @@ func (e *resumingExecutor) seen() []string {
 func TestCheckpointResumeAfterFailure(t *testing.T) {
 	executor := &resumingExecutor{failures: 1}
 	h := newHarness(t, harnessOptions{
-		Policy:    Policy{Mode: ModeBalanced, Location: time.UTC},
+		Policy:    Policy{Mode: ModeOn},
 		Admission: &fakeAdmission{},
 		Executor:  executor,
 	})
@@ -173,7 +173,7 @@ func TestCheckpointResumeAfterFailure(t *testing.T) {
 func TestCrashRecoveryPreservesCheckpoint(t *testing.T) {
 	executor := &fakeExecutor{}
 	h := newHarness(t, harnessOptions{
-		Policy:    Policy{Mode: ModeBalanced, Location: time.UTC},
+		Policy:    Policy{Mode: ModeOn},
 		Admission: &fakeAdmission{},
 		Executor:  executor,
 	})

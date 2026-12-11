@@ -1,0 +1,92 @@
+{
+  "id": "context",
+  "order": 7,
+  "detector": "contextCheck",
+  "severity": "warning",
+  "threshold": {
+    "maximumOutsideElements": 0
+  },
+  "fixTemplate": "Render the component itself without unrelated page chrome.",
+  "pastFailure": "story fixture includes unrelated surrounding content",
+  "source": "fixture://context",
+  "calibration": "context.json",
+  "appliesTo": "every-reading",
+  "core": true,
+  "copy": {
+    "labelKey": "workbench.component.fitLabelContext",
+    "label": "Only the component renders",
+    "detailKey": "workbench.component.fitDetailContextFail",
+    "detail": "{{text}} text and {{boxes}} boxes sit outside the component: “{{sample}}”",
+    "report": {
+      "template": "{{text}} text and {{boxes}} box element(s) outside the component, e.g. {{sample:join}}",
+      "probes": [
+        "{}"
+      ],
+      "cases": [
+        {
+          "reason": "no-owned-root",
+          "template": "none of the painted content is the component's own element"
+        }
+      ]
+    },
+    "details": [
+      {
+        "verdict": "pass",
+        "key": "workbench.component.fitDetailContextPass",
+        "fallback": "Nothing but the component is drawn."
+      },
+      {
+        "verdict": "fail",
+        "key": "workbench.component.fitDetailContextNoOwnedRoot",
+        "fallback": "The fixture paints content, but none of it is this component's own. Declare that it renders nothing and paint nothing, or render the component itself.",
+        "reason": "no-owned-root"
+      },
+      {
+        "verdict": "fail",
+        "key": "workbench.component.fitDetailContextFail",
+        "fallback": "{{text}} text and {{boxes}} boxes sit outside the component: “{{sample}}”",
+        "values": {
+          "text": {
+            "field": "text"
+          },
+          "boxes": {
+            "field": "boxes"
+          },
+          "sample": {
+            "field": "sample",
+            "format": "list"
+          }
+        }
+      },
+      {
+        "verdict": "na",
+        "key": "workbench.component.fitDetailRenderEmpty",
+        "fallback": "This fixture renders no visible content by design.",
+        "reason": "renders-nothing"
+      },
+      {
+        "verdict": "na",
+        "key": "workbench.component.fitDetailContextNothingRendered",
+        "fallback": "The fixture painted nothing, so there is nothing to check.",
+        "reason": "nothing-rendered"
+      },
+      {
+        "verdict": "na",
+        "key": "workbench.component.fitDetailContextDirect",
+        "fallback": "The preview mounts this component itself, so nothing else is drawn around it."
+      },
+      {
+        "verdict": "unmeasured",
+        "key": "workbench.component.fitDetailNoStage",
+        "fallback": "Nothing was rendered to measure.",
+        "reason": "no-stage"
+      },
+      {
+        "verdict": "unmeasured",
+        "key": "workbench.component.fitDetailUnreported",
+        "fallback": "The preview harness did not report this check."
+      }
+    ]
+  },
+  "display": "optional"
+}

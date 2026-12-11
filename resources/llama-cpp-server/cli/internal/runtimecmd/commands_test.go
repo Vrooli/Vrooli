@@ -77,6 +77,27 @@ func TestConfirmedLeaseRequiresExactCurrentResourceClaim(t *testing.T) {
 	}
 }
 
+func TestGrantedRAMClaimSelectsTheResourcesOneGrantedClaim(t *testing.T) {
+	ram := claim{ClaimID: "ram-1", OwnerKind: "resource", OwnerID: resourceName, ResourceKind: "ram", AmountBytes: requestedRAM, Status: "granted"}
+	noise := []claim{
+		{ClaimID: "vram", OwnerKind: "resource", OwnerID: resourceName, ResourceKind: "vram", Status: "granted"},
+		{ClaimID: "other-owner", OwnerKind: "resource", OwnerID: "ollama", ResourceKind: "ram", Status: "granted"},
+		{ClaimID: "op", OwnerKind: "op", OwnerID: resourceName, ResourceKind: "ram", Status: "granted"},
+		{ClaimID: "reserved", OwnerKind: "resource", OwnerID: resourceName, ResourceKind: "ram", Status: "reserved"},
+	}
+	if got, err := grantedRAMClaim(append(noise, ram)); err != nil || got.ClaimID != "ram-1" {
+		t.Fatalf("grantedRAMClaim = %+v, %v; want ram-1", got, err)
+	}
+	if _, err := grantedRAMClaim(noise); err == nil {
+		t.Fatal("a ledger with no granted RAM claim of the resource was accepted")
+	}
+	second := ram
+	second.ClaimID = "ram-2"
+	if _, err := grantedRAMClaim([]claim{ram, second}); err == nil {
+		t.Fatal("two granted RAM claims were not refused as ambiguous")
+	}
+}
+
 func TestRuntimeServeRefusesUntilPinnedBuildReceiptExists(t *testing.T) {
 	dataDir := t.TempDir()
 	env := func(key string) string {

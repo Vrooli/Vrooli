@@ -1,5 +1,5 @@
-// Package factgraph projects Code Facts graph responses into one normalized,
-// reusable file index for scanners and graph consumers.
+// Package factgraph projects Code Facts graph responses into reusable file and
+// graph-unit indexes for scanners and graph consumers.
 package factgraph
 
 import (
@@ -76,11 +76,12 @@ func (f File) Imports() int     { return f.imports }
 // Nodes returns graph nodes with target-relative file paths.
 func (f File) Nodes() []Node { return append([]Node(nil), f.nodes...) }
 
-// Index is an immutable path/language projection of a Code Facts graph report.
-// File indexes include only target-relative source paths. Unit projections
-// preserve every graph node, including external references, and mark whether
-// its path is inside the declared target. Accessors return copies, so
-// concurrent consumers can safely share one index.
+// Index is an immutable projection of a Code Facts graph report. The selected
+// constructor determines whether file summaries, graph units, or both are
+// populated. File indexes include only target-relative source paths. Unit
+// projections preserve every graph node, including external references, and
+// mark whether its path is inside the declared target. Accessors return copies,
+// so concurrent consumers can safely share one index.
 type Index struct {
 	files    map[string]map[string]File
 	warnings []string
@@ -88,17 +89,32 @@ type Index struct {
 }
 
 func NewIndex(report *facts.CodeFactsReport) *Index {
-	return newIndex(report, true, false)
+	return newIndex(report, true, true, false)
+}
+
+// NewFileIndex builds target-relative file summaries without retaining unit
+// nodes or edges. Units returns no entries. Consumers that need graph units
+// should use NewUnitIndex; consumers that need both views should use NewIndex.
+func NewFileIndex(report *facts.CodeFactsReport) *Index {
+	return newIndex(report, true, false, false)
+}
+
+// NewUnitIndex builds graph units containing all nodes and edges without
+// materializing target-relative file summaries. Files returns no entries.
+// Consumers that need both views should use NewIndex.
+func NewUnitIndex(report *facts.CodeFactsReport) *Index {
+	return newIndex(report, false, true, false)
 }
 
 // NewImportIndex builds graph units containing nodes and only import edges,
 // without materializing target-relative file summaries. Consumers that need a
-// broader graph or file queries should use NewIndex.
+// broader graph should use NewUnitIndex; consumers that need both views should
+// use NewIndex.
 func NewImportIndex(report *facts.CodeFactsReport) *Index {
-	return newIndex(report, false, true)
+	return newIndex(report, false, true, true)
 }
 
-func newIndex(report *facts.CodeFactsReport, includeFiles, importEdgesOnly bool) *Index {
+func newIndex(report *facts.CodeFactsReport, includeFiles, includeUnits, importEdgesOnly bool) *Index {
 	index := &Index{}
 	if includeFiles {
 		index.files = map[string]map[string]File{}
@@ -138,10 +154,13 @@ func newIndex(report *facts.CodeFactsReport, includeFiles, importEdgesOnly bool)
 			unitPrefix, targetPrefix, unitRoot = ".", filepath.ToSlash(inverse), "."
 		}
 		graph := envelope.GetGraph()
-		projected := Unit{language: unit.GetLanguage(), root: unitRoot, profile: envelope.GetExtractionProfile(), extractionMS: envelope.GetExtractionMs()}
-		for _, omission := range envelope.GetOmittedInformation() {
-			if omission != nil {
-				projected.omissions = append(projected.omissions, Omission{Capability: omission.GetCapability(), Reason: omission.GetReason()})
+		var projected Unit
+		if includeUnits {
+			projected = Unit{language: unit.GetLanguage(), root: unitRoot, profile: envelope.GetExtractionProfile(), extractionMS: envelope.GetExtractionMs()}
+			for _, omission := range envelope.GetOmittedInformation() {
+				if omission != nil {
+					projected.omissions = append(projected.omissions, Omission{Capability: omission.GetCapability(), Reason: omission.GetReason()})
+				}
 			}
 		}
 		var modulePaths, moduleLanguages map[string]string
@@ -153,19 +172,10 @@ func newIndex(report *facts.CodeFactsReport, includeFiles, importEdgesOnly bool)
 			if source == nil {
 				continue
 			}
-			attrs := cloneAttributes(source.GetAttributes())
-			language := attrs["language"]
-			if language == "" {
-				language = unit.GetLanguage()
-			}
-			node := Node{unitID: unit.GetId(), id: source.GetId(), name: source.GetName(), path: source.GetPath(), language: language, kind: source.GetKind().String(), attributes: attrs}
-			projected.nodes = append(projected.nodes, node)
 			path, ok := graphPath(unitPrefix, source.GetPath())
 			if ok {
 				path, ok = scopeToTargetPath(targetPrefix, path)
 			}
-			node.targetPath = ok
-			projected.nodes[len(projected.nodes)-1] = node
 			if !ok {
 				// Nodes outside the requested subdirectory are expected when the
 				// parse unit is an ancestor; only a source escaping its own unit is
@@ -173,6 +183,20 @@ func newIndex(report *facts.CodeFactsReport, includeFiles, importEdgesOnly bool)
 				if source.GetPath() != "" && targetPrefix == "." {
 					index.warnings = append(index.warnings, "symbol outside target: "+source.GetPath())
 				}
+			}
+			if !includeUnits && !ok {
+				continue
+			}
+			attrs := cloneAttributes(source.GetAttributes())
+			language := attrs["language"]
+			if language == "" {
+				language = unit.GetLanguage()
+			}
+			node := Node{unitID: unit.GetId(), id: source.GetId(), name: source.GetName(), path: source.GetPath(), targetPath: ok, language: language, kind: source.GetKind().String(), attributes: attrs}
+			if includeUnits {
+				projected.nodes = append(projected.nodes, node)
+			}
+			if !ok {
 				continue
 			}
 			if language == "" {
@@ -193,16 +217,16 @@ func newIndex(report *facts.CodeFactsReport, includeFiles, importEdgesOnly bool)
 				file.imports++
 			}
 			index.put(file)
-			if includeFiles && attrs["kind"] == "TS_NODE_KIND_MODULE" {
+			if attrs["kind"] == "TS_NODE_KIND_MODULE" {
 				modulePaths[source.GetId()] = path
 				moduleLanguages[source.GetId()] = language
 			}
 		}
 		for _, edge := range graph.GetEdges() {
-			if edge != nil && (!importEdgesOnly || edge.GetKind() == commonv1.EdgeKind_EDGE_KIND_IMPORT) {
+			if includeUnits && edge != nil && (!importEdgesOnly || edge.GetKind() == commonv1.EdgeKind_EDGE_KIND_IMPORT) {
 				projected.edges = append(projected.edges, Edge{kind: edge.GetKind().String(), from: edge.GetFromNodeId(), to: edge.GetToNodeId(), attributes: cloneAttributes(edge.GetAttributes())})
 			}
-			if !includeFiles || edge.GetKind() != commonv1.EdgeKind_EDGE_KIND_IMPORT {
+			if edge == nil || !includeFiles || edge.GetKind() != commonv1.EdgeKind_EDGE_KIND_IMPORT {
 				continue
 			}
 			path := modulePaths[edge.GetFromNodeId()]
@@ -214,7 +238,9 @@ func newIndex(report *facts.CodeFactsReport, includeFiles, importEdgesOnly bool)
 			file.imports++
 			index.put(file)
 		}
-		index.units = append(index.units, projected)
+		if includeUnits {
+			index.units = append(index.units, projected)
+		}
 	}
 	return index
 }

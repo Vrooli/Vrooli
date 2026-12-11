@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"testing"
@@ -17,7 +18,7 @@ func TestEnsureAllDirs(t *testing.T) {
 		t.Fatalf("EnsureAllDirs() error = %v", err)
 	}
 
-	for _, p := range []string{paths.ConfigDir, paths.DataDir, paths.CacheDir, paths.LogsDir, paths.StateDir} {
+	for _, p := range []string{paths.ConfigDir, paths.DataDir, paths.CredentialDir, paths.CacheDir, paths.LogsDir, paths.StateDir} {
 		info, err := os.Stat(p)
 		if err != nil {
 			t.Fatalf("Stat(%q) error = %v", p, err)
@@ -25,6 +26,44 @@ func TestEnsureAllDirs(t *testing.T) {
 		if !info.IsDir() {
 			t.Fatalf("%q is not a directory", p)
 		}
+		if p == paths.CredentialDir && info.Mode().Perm() != 0o700 {
+			t.Fatalf("credential directory mode = %v, want 0700", info.Mode().Perm())
+		}
+	}
+}
+
+func TestCredentialStorageHelpersEnforcePrivateModes(t *testing.T) {
+	r := mustResolver(t, ResolverConfig{AppID: "vrooli", EnvGet: mapEnv(nil)})
+	dir, err := EnsureCredentialDir(r, Options{ScenarioID: "demo", RootOverride: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o700 {
+		t.Fatalf("credential directory mode=%v, want 0700", info.Mode().Perm())
+	}
+	for _, parent := range []string{filepath.Dir(dir), filepath.Dir(filepath.Dir(dir))} {
+		info, err := os.Stat(parent)
+		if err != nil {
+			t.Fatalf("credential parent %s: %v", parent, err)
+		}
+		if info.Mode().Perm() != 0o700 {
+			t.Fatalf("credential parent %s mode=%v, want 0700", parent, info.Mode().Perm())
+		}
+	}
+	file := filepath.Join(dir, "recovery-password")
+	if err := WriteCredentialFile(file, []byte("synthetic-secret")); err != nil {
+		t.Fatal(err)
+	}
+	info, err = os.Stat(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o600 {
+		t.Fatalf("credential file mode=%v, want 0600", info.Mode().Perm())
 	}
 }
 
@@ -72,6 +111,44 @@ func TestWriteFileAtomic(t *testing.T) {
 		t.Fatalf("second write content = %q", string(data))
 	}
 }
+
+func TestWriteReaderAtomicStreamsAndPublishes(t *testing.T) {
+	t.Parallel()
+	target := filepath.Join(t.TempDir(), "nested", "artifact.bin")
+	size, err := WriteReaderAtomic(target, bytes.NewReader(bytes.Repeat([]byte("x"), 1<<20)), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if size != 1<<20 {
+		t.Fatalf("size=%d want %d", size, 1<<20)
+	}
+	info, err := os.Stat(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Size() != size || info.Mode().Perm() != 0o600 {
+		t.Fatalf("published file size=%d mode=%o", info.Size(), info.Mode().Perm())
+	}
+}
+
+func TestWriteReaderAtomicPreservesPriorFileOnReadError(t *testing.T) {
+	t.Parallel()
+	target := filepath.Join(t.TempDir(), "artifact.bin")
+	if err := os.WriteFile(target, []byte("prior"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := WriteReaderAtomic(target, errorReader{}, 0o600); err == nil {
+		t.Fatal("expected source read error")
+	}
+	got, err := os.ReadFile(target)
+	if err != nil || string(got) != "prior" {
+		t.Fatalf("prior target changed: %q err=%v", got, err)
+	}
+}
+
+type errorReader struct{}
+
+func (errorReader) Read([]byte) (int, error) { return 0, os.ErrInvalid }
 
 func TestWriteFileAtomicInRootContainsWrites(t *testing.T) {
 	dir := t.TempDir()

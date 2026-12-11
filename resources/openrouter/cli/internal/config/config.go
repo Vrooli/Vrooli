@@ -12,8 +12,6 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/vrooli/vrooli/internal/cliout"
-
 	resourceenv "github.com/vrooli/vrooli/resources/openrouter/cli/internal/env"
 )
 
@@ -145,28 +143,6 @@ func (s ContentStore) Remove(kind, name string) error {
 		return err
 	}
 	return nil
-}
-
-// SaveCredentialsFile writes a file-backed OpenRouter API key.
-func SaveCredentialsFile(path, apiKey string) error {
-	payload := struct {
-		Data struct {
-			APIKey string `json:"apiKey"`
-		} `json:"data"`
-	}{
-		Data: struct {
-			APIKey string `json:"apiKey"`
-		}{APIKey: apiKey},
-	}
-	data, err := cliout.MarshalIndent(payload)
-	if err != nil {
-		return err
-	}
-	data = append(data, '\n')
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-	return os.WriteFile(path, data, 0o600)
 }
 
 // ModelsEndpoint returns the OpenRouter model catalog URL.

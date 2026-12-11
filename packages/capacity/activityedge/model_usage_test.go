@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/vrooli/vrooli/packages/capacity/companion/companiontest"
 	"github.com/vrooli/vrooli/packages/capacity/modelretention"
 )
 
@@ -35,7 +36,7 @@ func TestModelStoreEdgeRecordsRequestsAndHoldsTheEvictionFence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.Exec = func(context.Context, string, ...string) ([]byte, error) { return nil, nil }
+	h.Ledger = companiontest.NewHost(t).Ledger
 	h.startModelGate()
 	server, _, err := h.serverWithTrackerMode("127.0.0.1:0", upstream.URL, 0, false)
 	if err != nil {
@@ -76,7 +77,14 @@ func TestModelStoreEdgeRecordsRequestsAndHoldsTheEvictionFence(t *testing.T) {
 		t.Fatalf("in-flight request status = %d", status)
 	}
 
-	evict, err := fence.AcquireEviction("llama3.2:1b")
+	// The edge releases the fence after the response is written, so the client
+	// can see the response a moment before the fence is free.
+	var evict func()
+	for deadline := time.Now().Add(2 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+		if evict, err = fence.AcquireEviction("llama3.2:1b"); err == nil || !errors.Is(err, modelretention.ErrModelInUse) || time.Now().After(deadline) {
+			break
+		}
+	}
 	if err != nil {
 		t.Fatalf("eviction after the request ended: %v", err)
 	}
@@ -126,7 +134,7 @@ func TestModelStoreEdgeAttributesUseToTheConnectionCallerAndNotDeletes(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.Exec = func(context.Context, string, ...string) ([]byte, error) { return nil, nil }
+	h.Ledger = companiontest.NewHost(t).Ledger
 	var identified atomic.Int32
 	h.IdentifyCaller = func(local, remote net.Addr) string {
 		identified.Add(1)

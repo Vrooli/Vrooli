@@ -32,9 +32,10 @@ func TestSQLiteDSNBuildersKeepLiteralPercentPathsAndRefuseLegacyAliases(t *testi
 	path := filepath.Join(dir, "100%-save%20copy.db")
 	legacyPath := filepath.Join(dir, "100%-save copy.db")
 	constructors := map[string]func(string) (string, error){
-		"writer":     func(path string) (string, error) { return SQLiteDSNAt(path, SQLiteTuning{}) },
-		"read pool":  func(path string) (string, error) { return SQLiteReadPoolDSNAt(path, SQLiteTuning{}) },
-		"inspection": SQLiteReadOnlyDSNAt,
+		"writer":         func(path string) (string, error) { return SQLiteDSNAt(path, SQLiteTuning{}) },
+		"read pool":      func(path string) (string, error) { return SQLiteReadPoolDSNAt(path, SQLiteTuning{}) },
+		"live read-only": SQLiteLiveReadOnlyDSNAt,
+		"inspection":     SQLiteReadOnlyDSNAt,
 	}
 	for name, build := range constructors {
 		t.Run(name, func(t *testing.T) {
@@ -596,10 +597,13 @@ func TestSQLiteReadOnlyDSNAtOnALiveDatabase(t *testing.T) {
 	if strings.Contains(dsn, "immutable=1") {
 		t.Fatalf("immutable=1 on a database with a WAL would skip committed data: %s", dsn)
 	}
-	for _, want := range []string{"mode=ro", "nolock=1", "query_only(1)"} {
+	for _, want := range []string{"mode=ro", "query_only(1)"} {
 		if !strings.Contains(dsn, want) {
 			t.Fatalf("expected %q in %s", want, dsn)
 		}
+	}
+	if strings.Contains(dsn, "nolock=1") {
+		t.Fatalf("live WAL inspection should use normal SQLite locking: %s", dsn)
 	}
 }
 
@@ -623,17 +627,21 @@ func TestSQLiteReadOnlyDSNAtRejectsBadInput(t *testing.T) {
 	}
 }
 
-// TestSQLitePathSeparatorsAreRejected covers the characters that terminate a
-// path inside a DSN. Accepting one would silently address a different file
-// rather than fail.
-func TestSQLiteDSNRejectsDSNTerminatingCharacters(t *testing.T) {
-	for _, path := range []string{"/tmp/we?ird.db", "/tmp/we#ird.db"} {
-		if _, err := SQLiteDSNAt(path, SQLiteTuning{}); err == nil {
-			t.Fatalf("expected %q to be rejected", path)
-		}
-		if _, err := SQLiteReadOnlyDSNAt(path); err == nil {
-			t.Fatalf("expected %q to be rejected for read-only too", path)
-		}
+func TestSQLiteDSNBuildersEscapeQueryAndFragmentPathCharacters(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "literal?#.db")
+	constructors := map[string]func(string) (string, error){
+		"writer":         func(path string) (string, error) { return SQLiteDSNAt(path, SQLiteTuning{}) },
+		"read pool":      func(path string) (string, error) { return SQLiteReadPoolDSNAt(path, SQLiteTuning{}) },
+		"live read-only": SQLiteLiveReadOnlyDSNAt,
+		"inspection":     SQLiteReadOnlyDSNAt,
+	}
+	for name, build := range constructors {
+		t.Run(name, func(t *testing.T) {
+			dsn, err := build(path)
+			if err != nil || !strings.Contains(dsn, "literal%3F%23.db?") {
+				t.Fatalf("path characters were not escaped in DSN %q: %v", dsn, err)
+			}
+		})
 	}
 }
 

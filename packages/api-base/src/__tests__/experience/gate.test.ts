@@ -28,10 +28,11 @@ describe('isLoopbackHost', () => {
 
 describe('resolveExperienceTelemetry', () => {
   it('defaults on for a local run', () => {
-    const resolved = resolveExperienceTelemetry(undefined, env, 'git-control-tower')
+    const resolved = resolveExperienceTelemetry({ assetFile: path.resolve('src/experience/agent.ts') }, env, 'git-control-tower')
     expect(resolved?.enabled).toBe(true)
     expect(resolved?.scenario).toBe('git-control-tower')
     expect(resolved?.dataDir).toContain('git-control-tower')
+    expect(resolved?.captureAgent).toMatch(/^agent-[a-f0-9]{16}$/)
   })
 
   it('defaults off under tests and CI', () => {
@@ -85,6 +86,11 @@ describe('resolveExperienceTelemetry', () => {
       const enabled = resolveExperienceTelemetry({ policyFile: file }, { ...env, NODE_ENV: 'test' } as NodeJS.ProcessEnv, 'x')
       expect(enabled?.source).toBe('policy')
       expect(enabled?.captureLabels).toBe(false)
+
+      fs.writeFileSync(file, JSON.stringify({ routeParams: { primary: ['commit', 'review'], token: ['secret'] }, taskOperations: ['staged-message', 'User Draft', '../private'] }))
+      expect(readExperiencePolicy(file)?.routeParams).toEqual({ primary: ['commit', 'review'] })
+      expect(readExperiencePolicy(file)?.taskOperations).toEqual(['staged-message'])
+      expect(resolveExperienceTelemetry({ policyFile: file }, env, 'x')?.routeParams).toEqual({ primary: ['commit', 'review'] })
 
       // Capability declarations are read from the same file.
       fs.writeFileSync(file, JSON.stringify({

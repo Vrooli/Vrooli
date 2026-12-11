@@ -1,0 +1,25 @@
+{
+  "id": "unique-view-transition-name",
+  "order": 10,
+  "detector": "pageRuleCheck",
+  "severity": "info",
+  "threshold": { "maxViolations": 0 },
+  "fixTemplate": "Give each view-transition-name one unique element in the page.",
+  "pastFailure": "Two elements shared a view-transition-name, so the browser could not identify the transition source uniquely.",
+  "source": "L07.12",
+  "calibration": "unique-view-transition-name.json",
+  "core": true,
+  "copy": {
+    "labelKey": "workbench.component.fitLabelUniqueTransitionName",
+    "label": "Unique transition names",
+    "detailKey": "workbench.component.fitDetailUniqueTransitionNameFail",
+    "detail": "Each view-transition-name must occur once on the page.",
+    "report": { "probes": ["{\"violations\":1,\"sample\":\"hero\"}"] },
+    "details": [
+      { "verdict": "fail", "key": "workbench.component.fitDetailUniqueTransitionNameFail", "fallback": "A view-transition-name is used by more than one element." },
+      { "verdict": "pass", "key": "workbench.component.fitDetailUniqueTransitionNamePass", "fallback": "Every view-transition-name is unique." },
+      { "verdict": "unmeasured", "key": "workbench.component.fitDetailNoStage", "fallback": "Nothing was rendered to measure.", "reason": "no-stage" },
+      { "verdict": "unmeasured", "key": "workbench.component.fitDetailUnreported", "fallback": "The preview harness did not report this check." }
+    ]
+  }
+}

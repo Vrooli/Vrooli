@@ -1,10 +1,13 @@
 package factgraph
 
 import (
+	"fmt"
+	"os"
 	"testing"
 
 	facts "github.com/vrooli/vrooli/packages/proto/gen/go/code-facts/v1/facts"
 	commonv1 "github.com/vrooli/vrooli/packages/proto/gen/go/common/v1"
+	"google.golang.org/protobuf/encoding/protojson"
 )
 
 func TestNewIndexProjectsFilesAcrossParseUnitRoots(t *testing.T) {
@@ -56,6 +59,28 @@ func TestNewIndexProjectsFilesAcrossParseUnitRoots(t *testing.T) {
 	importEdges := importUnits[0].Edges()
 	if len(importsOnly.Files()) != 0 || len(importUnits) != 1 || len(importUnits[0].Nodes()) != 3 || len(importEdges) != 1 || importEdges[0].Kind() != commonv1.EdgeKind_EDGE_KIND_IMPORT.String() || importEdges[0].From() != "module" || importEdges[0].To() != "other" {
 		t.Fatalf("import-only projection lost facts or retained other edges: files=%+v units=%+v", importsOnly.Files(), importUnits)
+	}
+
+	fileOnly := NewFileIndex(report)
+	fileNodes := fileOnly.Files()[0].Nodes()
+	if len(fileOnly.Units()) != 0 || len(fileNodes) != 2 || fileNodes[1].Attribute("body_hash") != "body" {
+		t.Fatalf("file-only projection lost file facts or retained units: files=%+v units=%+v", fileOnly.Files(), fileOnly.Units())
+	}
+	// File-only indexes own their attributes just like the combined index.
+	report.GetGraphs()[0].GetGraph().GetNodes()[1].GetAttributes()["body_hash"] = "changed"
+	if fileOnly.Files()[0].Nodes()[1].Attribute("body_hash") != "body" {
+		t.Fatal("file-only projection aliases source report attributes")
+	}
+
+	unitOnly := NewUnitIndex(report)
+	unitOnlyUnits := unitOnly.Units()
+	unitOnlyNodes := unitOnlyUnits[0].Nodes()
+	if len(unitOnly.Files()) != 0 || len(unitOnlyUnits) != 1 || len(unitOnlyNodes) != 3 || unitOnlyNodes[2].HasTargetPath() || unitOnlyNodes[2].Attribute("import_path") != "ui" || len(unitOnlyUnits[0].Edges()) != 2 {
+		t.Fatalf("unit-only projection lost graph facts or retained files: files=%+v units=%+v", unitOnly.Files(), unitOnlyUnits)
+	}
+	unitOnlyNodes[2].id = "mutated"
+	if unitOnly.Units()[0].Nodes()[2].ID() != "package" {
+		t.Fatal("unit accessor leaked mutable node state")
 	}
 }
 
@@ -127,5 +152,78 @@ func TestNewIndexProjectsAncestorParseUnitOntoRequestedTarget(t *testing.T) {
 	}
 	if !units[0].Nodes()[0].HasTargetPath() || units[0].Nodes()[1].HasTargetPath() {
 		t.Fatalf("target membership not marked: %+v", units[0].Nodes())
+	}
+}
+
+func BenchmarkFactGraphIndexViews(b *testing.B) {
+	const nodeCount = 20_000
+	nodes := make([]*commonv1.CodeGraphNode, 0, nodeCount)
+	for i := 0; i < nodeCount; i++ {
+		nodes = append(nodes, &commonv1.CodeGraphNode{
+			Id:   fmt.Sprintf("node-%d", i),
+			Path: fmt.Sprintf("src/file-%d.go", i),
+			Attributes: map[string]string{
+				"language":  "go",
+				"kind":      "go_func",
+				"signature": "func Example()",
+			},
+		})
+	}
+	report := &facts.CodeFactsReport{
+		Target: &facts.TargetContext{RootPath: "/repo"},
+		Graphs: []*facts.LanguageGraph{{
+			ParseUnit: &facts.ParseUnit{Id: "go:/repo", Language: "go", RootPath: "/repo"},
+			Graph:     &commonv1.CodeGraph{Nodes: nodes},
+		}},
+	}
+
+	benchmarkIndexViews(b, report)
+}
+
+// BenchmarkFactGraphIndexViewsFromReport measures constructors against one
+// real Code Facts response at a time. Capture a response with
+// `code-facts facts describe <target> --include parse_units --graphs --json`
+// and set FACTGRAPH_REPORT_JSON to its path. Loading and protobuf decoding are
+// outside the timed section; use the same report when comparing constructors.
+func BenchmarkFactGraphIndexViewsFromReport(b *testing.B) {
+	path := os.Getenv("FACTGRAPH_REPORT_JSON")
+	if path == "" {
+		b.Skip("set FACTGRAPH_REPORT_JSON to a Code Facts protobuf JSON response")
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		b.Fatal(err)
+	}
+	var report facts.CodeFactsReport
+	if err := protojson.Unmarshal(raw, &report); err != nil {
+		b.Fatalf("decode Code Facts report %s: %v", path, err)
+	}
+	if len(report.GetGraphs()) == 0 {
+		b.Fatalf("Code Facts report %s contains no graphs", path)
+	}
+	benchmarkIndexViews(b, &report)
+}
+
+func benchmarkIndexViews(b *testing.B, report *facts.CodeFactsReport) {
+	b.Helper()
+	for _, constructor := range []struct {
+		name string
+		new  func(*facts.CodeFactsReport) *Index
+	}{
+		{name: "combined", new: NewIndex},
+		{name: "files", new: NewFileIndex},
+		{name: "units", new: NewUnitIndex},
+	} {
+		name := constructor.name
+		if scenario := report.GetTarget().GetScenario(); scenario != "" {
+			name = scenario + "/" + name
+		}
+		b.Run(name, func(b *testing.B) {
+			b.ReportAllocs()
+			b.ResetTimer()
+			for i := 0; i < b.N; i++ {
+				_ = constructor.new(report)
+			}
+		})
 	}
 }

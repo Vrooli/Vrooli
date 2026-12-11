@@ -75,8 +75,12 @@ resource-openrouter generate --role image.generate.logo --input-json-stdin --jso
 {"prompt":"Describe this image briefly.","images":[{"media_type":"image/png","data_b64":"...base64..."}]}
 JSON
 
-# Store credentials for future commands
-resource-openrouter configure --api-key sk-or-v1-example
+# Store credentials through Credential Authority. The key is read from stdin,
+# never accepted as a command argument.
+read -rsp "OpenRouter API key: " openrouter_key
+printf '\n'
+printf '%s' "$openrouter_key" | resource-openrouter configure
+unset openrouter_key
 
 # Show resolved runtime configuration (default role + resolved model)
 resource-openrouter show-config --json
@@ -129,8 +133,9 @@ repo-contract check).
   consumer.
 
 The control plane resolves `vrooli/openrouter:api-key` and injects
-`OPENROUTER_API_KEY` only into the resource process. The resource does not
-invoke Vault, read user credential files, or manage secret storage.
+`OPENROUTER_API_KEY` only into the resource process. `configure` provisions
+through Credential Authority from stdin. The resource does not read or write
+user credential files or manage secret storage.
 
 ## Notes
 

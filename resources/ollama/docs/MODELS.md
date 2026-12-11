@@ -136,6 +136,7 @@ OpenCode configuration is projected from the policy, not hand-patched:
 
 ```bash
 resource-opencode config ensure          # project + reconcile the operator config
+resource-opencode config ensure --check  # fail without writing when the projection is stale
 resource-opencode harness conformance    # verify no patch agents and every exposed local model is measured
 ```
 
@@ -148,7 +149,24 @@ OpenCode provider is selectable by the default coding agent, so a chat model
 there is an agent trap. Use `resource-ollama gateway chat --role <chat-role>`
 for local conversation.
 
-A local model is admitted only after it passes the deterministic tool suite:
+A cloud-default config exposes no local model in the picker. Select one through
+the managed path, which also projects the compact agent whose tool map matches
+the probe suite:
+
+```bash
+resource-opencode local-model select --role code.local.finetuned
+```
+
+A model-only selection under OpenCode's `build` agent is refused by
+`harness conformance` (`local_model_exposed_to_unsafe_agent`): `build` exposes
+`execute`, `experimental_image_generate` and other tools the local probe never
+measured. The fine-tuned Granite adapter is measured at 8.04 GiB VRAM for a 16K
+context, so its capacity rung is 9 GiB rather than the base model's 11.5 GiB.
+
+A local model is admitted only after it passes the deterministic v2 tool suite
+over the real OpenCode tool surface (`shell`, `read`, `write`, `edit`, `glob`,
+`grep`): exact `write` arguments, an exact `image-tools ai generate` shell
+command, tool-result use, error reporting, no silent retry, and no empty turn.
 
 ```bash
 resource-ollama models probe-tools --model <model> \
@@ -163,6 +181,10 @@ canonical `~/.config/vrooli/resources/opencode/opencode.json`, so there is one
 source of truth. OpenCode loads agent changes at service start; restart it
 after applying.
 
+To train a local chat model into an admitted OpenCode agent, use the
+end-to-end recipe in
+[OPENCODE-TOOL-ADAPTER.md](../../model-forge/docs/OPENCODE-TOOL-ADAPTER.md).
+
 The executable contract (state machines, error taxonomy, context and cache
 economics) lives in `packages/cli-core/harnesscontract/contract.json` and is
 documented in [HARNESS-CONTRACT.md](../../opencode/docs/HARNESS-CONTRACT.md).
@@ -175,10 +197,11 @@ marks whether each installed tag is reachable from a policy role or fallback.
 Storage Manager reports policy reachability separately from installation
 provenance. Successful `resource-ollama ensure` pulls write a receipt for the
 pinned public-registry source and verified installed digest; Storage Manager
-reports it as matched only while the current tag digest agrees. Policy
-reachability and this source history do not prove the registry still serves
-the same artifact, so the inventory keeps `regenerable: false`; disk eviction
-uses the separate retention view below. Do not infer model identity by walking the `blobs/`
+reports it as matched only while the current tag digest agrees. Neither policy
+reachability nor a historical install receipt proves exact restoration or
+retention authorization, so `resource-ollama models inventory` keeps
+`regenerable: false`; disk eviction uses the separate retention view below.
+Do not infer model identity by walking the `blobs/`
 directory: Ollama shares blobs between models, so filesystem paths cannot
 safely attribute bytes to a single tag.
 

@@ -148,6 +148,13 @@ func ContainedCommand(spec ContainedSpec) (*Contained, error) {
 	return containedCommand(spec)
 }
 
+func containedExecCommand(path string, args []string, spec ContainedSpec) *exec.Cmd {
+	cmd := exec.Command(path, args...)
+	cmd.Env, cmd.Dir = spec.Env, spec.Dir
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = spec.Stdin, spec.Stdout, spec.Stderr
+	return cmd
+}
+
 // Start starts the command and applies the containment step that must
 // follow a start on this platform.
 func (c *Contained) Start() error {
@@ -488,6 +495,14 @@ type Occupancy struct {
 	// SwapBytes is the tree's swap use (memory.swap.current on Linux), or
 	// Unknown where the platform does not expose it.
 	SwapBytes int64
+	// MemoryCacheBytes is the part of MemoryBytes that is file cache the
+	// kernel drops under pressure (memory.stat file minus shmem on Linux).
+	// The rest of MemoryBytes cannot be dropped without swapping.
+	MemoryCacheBytes int64
+	// CPUUsageMicros is the CPU time the tree has used since it was created,
+	// in microseconds (cpu.stat usage_usec on Linux). Two readings a known
+	// time apart give a rate.
+	CPUUsageMicros int64
 }
 
 const (

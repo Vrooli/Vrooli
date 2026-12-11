@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useVoiceCore } from "./useVoiceCore";
+import { createVoiceProviderFailure, type VoiceProviderFailure } from "./voice/types";
 import type { VoiceCoreServices } from "./voice/services";
 import type { TranscriptionProvider } from "./voice/types";
 
@@ -16,7 +17,7 @@ class StartFailProvider implements TranscriptionProvider {
   readonly disposeLastTurn = vi.fn();
   readonly dropTail = vi.fn();
   onResult: ((text: string) => void) | null = null;
-  onError: ((error: string) => void) | null = null;
+  onError: ((error: VoiceProviderFailure) => void) | null = null;
   onPartial: ((text: string, segmentLocal?: boolean) => void) | null = null;
   onStatus: ((status: { code: string; message: string }) => void) | null = null;
   onDiagnostic = null;
@@ -296,6 +297,8 @@ describe("useVoiceCore provider startup", () => {
 
   it("returns to idle with an explicit error when capture startup rejects", async () => {
     const provider = new StartFailProvider();
+    provider.start.mockRejectedValue(Object.assign(new Error("capture device disappeared"), { code: "capture_start_failed" }));
+    const onProviderFailure = vi.fn();
     const { result } = renderHook(() => useVoiceCore({
       services: services(provider),
       voiceEnabled: true,
@@ -305,6 +308,7 @@ describe("useVoiceCore provider startup", () => {
       wakeWordEnabled: false,
       segmentSilenceMs: 900,
       onTranscript: vi.fn(),
+      onProviderFailure,
     }));
 
     await waitFor(() => expect(result.current.supported).toBe(true));
@@ -313,9 +317,88 @@ describe("useVoiceCore provider startup", () => {
     });
 
     await waitFor(() => expect(result.current.voiceState).toBe("idle"));
-    expect(result.current.error).toBe("capture device disappeared");
+    expect(result.current.error).toBe("Voice input could not start. Check microphone access and try again.");
     expect(provider.start).toHaveBeenCalledOnce();
     expect(provider.dispose).toHaveBeenCalledOnce();
+    expect(onProviderFailure).toHaveBeenCalledExactlyOnceWith({
+      source: "capture",
+      code: "capture_start_failed",
+      category: "internal",
+      retry: true,
+      message: expect.any(String),
+    });
+  });
+
+  it("reports transcription failures with stable fields and keeps raw details out of diagnostics", async () => {
+    const provider = new StartFailProvider();
+    provider.start.mockResolvedValue(undefined);
+    const onProviderFailure = vi.fn();
+    const consoleWarn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { result } = renderHook(() => useVoiceCore({
+      services: services(provider),
+      voiceEnabled: true,
+      voiceLanguage: "en",
+      vadSilenceTimeoutMs: 900,
+      persistentMode: false,
+      wakeWordEnabled: false,
+      segmentSilenceMs: 900,
+      onTranscript: vi.fn(),
+      onProviderFailure,
+    }));
+
+    try {
+      await waitFor(() => expect(result.current.supported).toBe(true));
+      await act(async () => { await result.current.startRecording(); });
+      act(() => { provider.onError?.(createVoiceProviderFailure("transcription_failed")); });
+
+      expect(onProviderFailure).toHaveBeenCalledExactlyOnceWith({
+        source: "transcription",
+        code: "transcription_failed",
+        category: "dependency",
+        retry: true,
+        message: expect.any(String),
+      });
+      expect(consoleWarn).not.toHaveBeenCalled();
+      expect(result.current.error).toContain("Durable transcription failed");
+      expect(provider.dispose).toHaveBeenCalledOnce();
+    } finally {
+      consoleWarn.mockRestore();
+    }
+  });
+
+  it("reports an unavailable speech dependency before a provider is created", async () => {
+    const provider = new StartFailProvider();
+    const handoff = { claim: vi.fn(() => null), cancel: vi.fn() };
+    const onProviderFailure = vi.fn();
+    const capabilityCheck = vi.fn(async () => ({
+      whisperHealthy: false,
+      streamingAvailable: false,
+      capabilityReason: "private probe detail",
+    }));
+    const { result } = renderHook(() => useVoiceCore({
+      services: { ...services(provider), prepareCaptureBeforeReadiness: async () => handoff },
+      capabilityCheck,
+      voiceEnabled: true,
+      voiceLanguage: "en",
+      vadSilenceTimeoutMs: 900,
+      persistentMode: false,
+      wakeWordEnabled: false,
+      segmentSilenceMs: 900,
+      onTranscript: vi.fn(),
+      onProviderFailure,
+    }));
+
+    await act(async () => { await result.current.startRecording(); });
+
+    expect(result.current.error).toBe("private probe detail");
+    expect(provider.start).not.toHaveBeenCalled();
+    expect(onProviderFailure).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      source: "transcription",
+      code: "transcription_unavailable",
+      category: "dependency",
+      retry: true,
+      message: expect.any(String),
+    }));
   });
 
   it("ignores an unhealthy capability result from a stopped turn after a newer turn starts", async () => {

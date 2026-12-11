@@ -37,6 +37,18 @@ func Default() *Handlers {
 	return &Handlers{GetEnv: os.Getenv, Stdout: os.Stdout, Stderr: os.Stderr}
 }
 
+// stderrLogf routes projection warnings to the handler's stderr. A nil writer
+// falls back to the process stderr so a test handler cannot panic.
+func (h *Handlers) stderrLogf() func(string, ...any) {
+	writer := h.Stderr
+	if writer == nil {
+		writer = os.Stderr
+	}
+	return func(format string, args ...any) {
+		fmt.Fprintf(writer, format+"\n", args...)
+	}
+}
+
 // Commands returns the `config` subcommand group for registration.
 func Commands(h *Handlers) cliapp.SubcommandGroup {
 	if h == nil {
@@ -49,7 +61,7 @@ func Commands(h *Handlers) cliapp.SubcommandGroup {
 			{
 				Name:        "ensure",
 				Description: "Resolve secrets + write/self-heal opencode.json and OpenRouter auth",
-				Usage:       "resource-opencode config ensure",
+				Usage:       "resource-opencode config ensure [--check]",
 				Run:         h.Ensure,
 			},
 			{
@@ -95,6 +107,7 @@ func (h *Handlers) Ensure(args []string) error {
 func (h *Handlers) EnsureContext(ctx context.Context, args []string) error {
 	fs := flag.NewFlagSet("config ensure", flag.ContinueOnError)
 	fs.SetOutput(h.Stderr)
+	check := fs.Bool("check", false, "Verify the projection without writing; exit nonzero on drift")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -131,13 +144,18 @@ func (h *Handlers) EnsureContext(ctx context.Context, args []string) error {
 		HaveSubQ:         haveSubQ,
 		Resolver:         config.NewExecResolver(),
 		ProviderModels:   providerModels,
-		AdmitOllamaModel: localModelAdmitter(getenv),
+		AdmitOllamaModel: localModelAdmitter(getenv, h.stderrLogf()),
+		Check:            *check,
 		Logf: func(format string, a ...any) {
 			fmt.Fprintf(h.Stdout, format+"\n", a...)
 		},
 	})
 	if err != nil {
 		return err
+	}
+	if *check {
+		fmt.Fprintln(h.Stdout, "opencode.json is current")
+		return nil
 	}
 
 	// Sync available keys into the auth file.
@@ -213,12 +231,17 @@ func (h *Handlers) PrepareLocalModelContext(ctx context.Context, model string) e
 	if getenv == nil {
 		getenv = os.Getenv
 	}
+	defaults := config.DefaultDefaults(getenv)
+	// A local preparation is an explicit local selection. Without this the
+	// cloud tier wins, `useOllama` stays false, and the compact agent that owns
+	// the measured tool surface is never projected.
+	defaults.ProviderPreference = "ollama"
 	changed, err := config.Ensure(ctx, config.EnsureOptions{
 		ConfigPath:          configPath(getenv),
-		Defaults:            config.DefaultDefaults(getenv),
+		Defaults:            defaults,
 		Resolver:            config.NewExecResolver(),
 		ProviderModels:      providerModels,
-		AdmitOllamaModel:    localModelAdmitter(getenv),
+		AdmitOllamaModel:    localModelAdmitter(getenv, h.stderrLogf()),
 		SelectedOllamaModel: model,
 		Logf: func(format string, a ...any) {
 			fmt.Fprintf(h.Stdout, format+"\n", a...)
@@ -249,7 +272,7 @@ func (h *Handlers) PrepareLocalLlamaCPPContext(ctx context.Context, model, baseU
 		getenv = os.Getenv
 	}
 	model = strings.TrimSpace(model)
-	if ok, reason := localModelAdmitter(getenv)(model); !ok {
+	if ok, reason := localModelAdmitter(getenv, h.stderrLogf())(model); !ok {
 		return fmt.Errorf("local model %q is not admitted for agent work: %s", model, reason)
 	}
 	path := configPath(getenv)
@@ -287,7 +310,9 @@ func (h *Handlers) SelectLocalModel(model string) error {
 	return h.SelectLocalModelContext(context.Background(), model)
 }
 
-// SelectLocalModelContext preserves cancellation around local config I/O.
+// SelectLocalModelContext preserves cancellation around local config I/O. It
+// projects the managed compact agent in the same write, so a selected local
+// model never runs under an agent whose tool surface was not measured.
 func (h *Handlers) SelectLocalModelContext(ctx context.Context, model string) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -310,7 +335,11 @@ func (h *Handlers) SelectLocalModelContext(ctx context.Context, model string) er
 	if err != nil {
 		return fmt.Errorf("read OpenCode config before model selection: %w", err)
 	}
-	rendered, err := config.SelectOllamaModel(existing, model)
+	profile, err := config.LocalAgentProfile()
+	if err != nil {
+		return err
+	}
+	rendered, err := config.SelectOllamaModelWithProfile(existing, model, profile)
 	if err != nil {
 		return err
 	}

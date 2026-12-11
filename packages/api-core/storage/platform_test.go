@@ -239,12 +239,13 @@ func TestResolveVPSProfileUnchanged(t *testing.T) {
 		t.Fatalf("Resolve() error = %v", err)
 	}
 	want := Paths{
-		ConfigDir:   filepath.Join("/etc", "vrooli", "demo"),
-		DataDir:     filepath.Join("/var/lib", "vrooli", "demo"),
-		CacheDir:    filepath.Join("/var/cache", "vrooli", "demo"),
-		LogsDir:     filepath.Join("/var/log", "vrooli", "demo"),
-		StateDir:    filepath.Join("/var/lib/vrooli-state", "vrooli", "demo"),
-		TestRunsDir: filepath.Join("/var/lib/vrooli-test-runs", "demo"),
+		ConfigDir:     filepath.Join("/etc", "vrooli", "demo"),
+		DataDir:       filepath.Join("/var/lib", "vrooli", "demo"),
+		CredentialDir: filepath.Join("/var/lib/vrooli-credentials", "scenario", "demo"),
+		CacheDir:      filepath.Join("/var/cache", "vrooli", "demo"),
+		LogsDir:       filepath.Join("/var/log", "vrooli", "demo"),
+		StateDir:      filepath.Join("/var/lib/vrooli-state", "vrooli", "demo"),
+		TestRunsDir:   filepath.Join("/var/lib/vrooli-test-runs", "demo"),
 	}
 	if paths != want {
 		t.Fatalf("VPS paths = %+v, want %+v", paths, want)

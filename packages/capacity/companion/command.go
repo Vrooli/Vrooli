@@ -22,8 +22,8 @@ import (
 // CommandOptions are the pieces a resource CLI supplies to get a complete
 // capacity-sync command.
 type CommandOptions struct {
-	// Config is the companion declaration. Its Exec and Log default to the
-	// production shell and stderr when left nil. The resource's declared claim
+	// Config is the companion declaration. Its Ledger and Log default to the
+	// host ledger and stderr when left nil. The resource's declared claim
 	// (kind, tier, idle policy) is applied over it by Run.
 	Config Config
 	// Claim reads the resource's declared claim. nil reads resource.json
@@ -34,9 +34,15 @@ type CommandOptions struct {
 	Stderr io.Writer
 }
 
+// Exec runs a control-plane command and returns its stdout. Resource CLIs use
+// it for lifecycle commands the ledger cannot answer (`vrooli resource start`,
+// `vrooli resource status`); capacity itself is read and written through
+// Ledger, never through a subprocess.
+type Exec func(ctx context.Context, name string, args ...string) ([]byte, error)
+
 // DefaultExec shells the on-PATH vrooli binary. A failing command's stderr is
-// part of the returned error: the verbs report why they refused there, and a
-// bare "exit status 1" cannot tell a lost generation race from a real failure.
+// part of the returned error, because a bare "exit status 1" cannot tell a
+// refusal from a failure.
 func DefaultExec(ctx context.Context, name string, args ...string) ([]byte, error) {
 	out, err := exec.CommandContext(ctx, name, args...).Output()
 	var exitErr *exec.ExitError
@@ -64,8 +70,10 @@ func Run(options CommandOptions, args []string) error {
 		stderr = os.Stderr
 	}
 	cfg := options.Config
-	if cfg.Exec == nil {
-		cfg.Exec = DefaultExec
+	if cfg.Ledger == nil {
+		host := &HostLedger{}
+		defer host.Close()
+		cfg.Ledger = host
 	}
 	if cfg.Log == nil {
 		cfg.Log = stderr

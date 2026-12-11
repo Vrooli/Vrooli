@@ -1,6 +1,8 @@
+import { ViewerCopyButton } from "./ViewerControls.js";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { useResizeObserver } from "@vrooli/react-component-library/useResizeObserver";
-import { BookOpen, ChevronLeft, ChevronRight, Code2, Copy, List, Search, X } from "lucide-react";
+import { BookOpen, Code2, List, Search } from "lucide-react";
+import { resolveDocumentReference } from "../../lib/fileReferences.js";
 import { useFileViewerText } from "../../i18n/context.js";
 import { MarkdownRenderer } from "../../markdown/index.js";
 import { strings } from "../../i18n/strings.js";
@@ -8,12 +10,11 @@ import { selectors } from "../../selectors.js";
 import { looksLikeFileReference } from "../../lib/fileReferences.js";
 import { formatBytes } from "../format.js";
 import { findHeading, useMarkdownReader, useRevealAnchor } from "../useMarkdownReader.js";
-import { usePreviewClipboard } from "../usePreviewClipboard.js";
 import { useReaderFontSize } from "../useReaderFontSize.js";
 import { useTypographyPinch } from "../../lib/typography.js";
 import type { PreviewRendererProps } from "../types.js";
-import { ArtifactFooter, ArtifactFrame, InspectionOptions, InspectionSetting, PreviewButton, PreviewToolbar, previewTextButtonClass } from "./ArtifactChrome.js";
-import { viewerFieldClass, viewerSelectClass } from "./ViewerControls.js";
+import { ArtifactFooter, ArtifactFrame, ReaderSearch, InspectionOptions, InspectionSetting, PreviewButton, PreviewToolbar } from "./ArtifactChrome.js";
+import { viewerSelectClass } from "./ViewerControls.js";
 import { CodeLinePreview } from "./CodeLinePreview.js";
 import { PreviewNotice } from "./shared.js";
 
@@ -37,8 +38,6 @@ function MarkdownReader({ model, text, onNavigate, source: imageSource, anchor }
   const reader = useMarkdownReader(content, query, source);
   useRevealAnchor(anchor, reader);
   const readerRef = useRef(reader); readerRef.current = reader;
-  const clipboard = usePreviewClipboard();
-  const copyStatus = clipboard.status ? t(clipboard.status === "copied" ? strings.viewer.copied : strings.artifactPreview.copyFailed) : "";
   useEffect(() => { if (search) input.current?.focus(); }, [search]);
   useEffect(() => {
     if (!pendingHeading) return;
@@ -47,10 +46,7 @@ function MarkdownReader({ model, text, onNavigate, source: imageSource, anchor }
   }, [pendingHeading]);
   const closeSearch = () => { setSearch(false); setQuery(""); frame.current?.querySelector<HTMLButtonElement>(`[data-testid="${selectors.readerPreview.searchToggle}"]`)?.focus(); };
   const navigate = useCallback((path: string) => {
-    let decoded = path;
-    try { decoded = decodeURIComponent(path); } catch { /* Preserve a literal malformed escape. */ }
-    if (/^(file:\/\/|\/|~\/)/.test(decoded)) onNavigate(decoded);
-    else onNavigate(`${model.resolvedPath.slice(0, model.resolvedPath.lastIndexOf("/") + 1)}${decoded}`);
+    onNavigate(resolveDocumentReference(model.resolvedPath, path));
   }, [model.resolvedPath, onNavigate]);
   const link = useCallback((href: string, event: MouseEvent<HTMLAnchorElement>) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -66,7 +62,6 @@ function MarkdownReader({ model, text, onNavigate, source: imageSource, anchor }
       className="block min-h-11 w-full break-words rounded-lg py-2 pe-2 text-start text-xs text-fv-text-secondary outline-none hover:bg-fv-surface-input focus-visible:ring-2 focus-visible:ring-fv-accent" style={{ paddingInlineStart: 8 + Math.min(heading.level - 1, 3) * 12 }}>{heading.label}</button>) : <p className="p-2 text-sm text-fv-text-muted">{t(c.noHeadings)}</p>}
   </nav>;
   return <ArtifactFrame testId="file-preview-markdown" frameRef={frame}>
-    <span role="status" className="sr-only">{copyStatus}</span>
     <style>{reader.highlightStyle}</style>
     <div ref={ref} className="flex min-h-0 flex-1 flex-col">
       <PreviewToolbar label={t(c.readingControls)}>
@@ -83,15 +78,9 @@ function MarkdownReader({ model, text, onNavigate, source: imageSource, anchor }
         )}</InspectionOptions>
       </PreviewToolbar>
       <div className="relative flex min-h-0 flex-1 flex-col">
-      {search && !source && <div role="search" aria-label={t(c.findDocument)} className="absolute inset-x-2 top-2 z-20 rounded-lg border border-fv-default bg-fv-surface-raised px-2 py-1.5 shadow-lg">
-        <div className="flex items-center gap-1"><input ref={input} type="search" aria-label={t(c.findDocument)} placeholder={t(c.findDocument)} value={query} onChange={(event) => { setQuery(event.target.value); }}
-          onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); reader.next(event.shiftKey ? -1 : 1); } else if (event.key === "Escape") { event.stopPropagation(); closeSearch(); } }}
-          className={`${viewerFieldClass} w-full`} />
-          <PreviewButton label={t(strings.artifactPreview.previousMatch)} disabled={!reader.matches} onClick={() => { reader.next(-1); }}><ChevronLeft /></PreviewButton>
-          <PreviewButton label={t(strings.artifactPreview.nextMatch)} disabled={!reader.matches} onClick={() => { reader.next(1); }}><ChevronRight /></PreviewButton>
-          <PreviewButton label={t(strings.artifactPreview.closeSearch)} onClick={closeSearch}><X /></PreviewButton></div>
-        <p role="status" className="pb-1 text-xs text-fv-text-muted">{query ? t(c.searchCount, { current: reader.matches ? reader.selected + 1 : 0, total: reader.matches, cap: reader.matches === 500 ? "+" : "" }) : t(strings.artifactPreview.searchHint)}</p>
-      </div>}
+      {search && !source && <ReaderSearch inputRef={input} label={t(c.findDocument)} query={query} onQuery={setQuery}
+        onNavigate={reader.next} onClose={closeSearch} hasMatches={reader.matches > 0}
+        status={query ? t(c.searchCount, { current: reader.matches ? reader.selected + 1 : 0, total: reader.matches, cap: reader.matches === 500 ? "+" : "" }) : t(strings.artifactPreview.searchHint)} />}
       {text?.truncated && <PreviewNotice message={t(strings.viewer.truncatedNotice)} tone="info" />}
       {source ? <div className="min-h-0 flex-1"><CodeLinePreview content={content} path={model.resolvedPath} highlightLine={model.line ?? null} truncated={text?.truncated} /></div> : <div className="flex min-h-0 flex-1">
         {outline && <aside className={wide ? "flex w-52 shrink-0 flex-col border-e border-fv-default" : "flex min-w-0 flex-1 flex-col"}>{contents}</aside>}
@@ -103,8 +92,8 @@ function MarkdownReader({ model, text, onNavigate, source: imageSource, anchor }
       </div>}
       </div>
     </div>
-    <ArtifactFooter model={model} metadata={copyStatus || `Markdown · ${formatBytes(model.sizeBytes)}`}>
-      <button type="button" className={previewTextButtonClass} onClick={() => { void clipboard.copy(content); }}><Copy className="h-4 w-4" />{t(c.copySource)}</button>
+    <ArtifactFooter model={model} metadata={`Markdown · ${formatBytes(model.sizeBytes)}`}>
+      <ViewerCopyButton label={t(c.copySource)} value={content} row />
     </ArtifactFooter>
   </ArtifactFrame>;
 }

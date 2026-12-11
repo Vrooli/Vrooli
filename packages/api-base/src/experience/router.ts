@@ -15,6 +15,7 @@ import express, { type Request, type Response, type NextFunction, type Router } 
 import * as fs from 'node:fs'
 import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
+import { safeErrorDetails, sanitizeTaskSignalDetail } from './agent.js'
 import {
   EXPERIENCE_PROTOCOL_VERSION,
   type ExperienceBatch,
@@ -39,15 +40,16 @@ function readPayload(req: Request): unknown {
 interface ParsedBatch {
   sessionId: string
   build?: string
-  automation?: boolean
+  automation: boolean
   events: ExperienceEvent[]
 }
 
-function parseBatchRequest(input: unknown, maxEvents: number): ParsedBatch | { error: string } {
+export function parseBatchRequest(input: unknown, maxEvents: number): ParsedBatch | { error: string; discard?: boolean } {
   if (!input || typeof input !== 'object') return { error: 'body must be a JSON object' }
   const body = input as Record<string, unknown>
   if (body.v !== EXPERIENCE_PROTOCOL_VERSION) return { error: 'unsupported protocol version' }
   if (!isSessionId(body.sessionId)) return { error: 'invalid sessionId' }
+  if (typeof body.automation !== 'boolean') return { error: 'automation attribution is required', discard: true }
   if (!Array.isArray(body.events)) return { error: 'events must be an array' }
   if (body.events.length === 0) return { error: 'events must not be empty' }
   if (body.events.length > maxEvents) return { error: `events must not exceed ${maxEvents}` }
@@ -58,15 +60,37 @@ function parseBatchRequest(input: unknown, maxEvents: number): ParsedBatch | { e
     const event = raw as Record<string, unknown>
     if (typeof event.type !== 'string' || !EVENT_TYPE.test(event.type)) return { error: 'invalid event type' }
     if (typeof event.ts !== 'number' || !Number.isFinite(event.ts)) return { error: 'invalid event timestamp' }
+    if (event.type === 'session_start' && event.automation !== body.automation) {
+      return { error: 'session attribution is missing or inconsistent', discard: true }
+    }
+    if (event.type === 'signal' && (event.name === 'task.start' || event.name === 'task.finish')) {
+      const detail = sanitizeTaskSignalDetail(event.detail)
+      if (detail && typeof event.seq === 'number' && Number.isSafeInteger(event.seq) && event.seq >= 0) {
+        events.push({ type: 'signal', ts: event.ts, seq: event.seq, name: event.name, detail })
+      }
+      continue
+    }
+    if (event.type === 'error') {
+      if (typeof event.seq !== 'number' || !Number.isSafeInteger(event.seq) || event.seq < 0 ||
+          (event.kind !== 'error' && event.kind !== 'unhandledrejection')) continue
+      const safe = safeErrorDetails(event.message, event.source)
+      const line = typeof event.line === 'number' && Number.isSafeInteger(event.line) && event.line > 0 ? event.line : undefined
+      events.push({
+        type: 'error', ts: event.ts, seq: event.seq, kind: event.kind, ...safe,
+        ...(line === undefined ? {} : { line }),
+      })
+      continue
+    }
     events.push(event as unknown as ExperienceEvent)
   }
+  if (events.length === 0) return { error: 'no valid events' }
 
   const build = typeof body.build === 'string' && body.build.length <= 128 ? body.build : undefined
   return {
     sessionId: body.sessionId,
     events,
+    automation: body.automation,
     ...(build ? { build } : {}),
-    ...(typeof body.automation === 'boolean' ? { automation: body.automation } : {}),
   }
 }
 
@@ -147,7 +171,17 @@ export function createExperienceTelemetryRouter(resolved: ResolvedExperienceTele
   router.post(resolved.ingestPath, parseBody, (req: Request, res: Response) => {
     const parsed = parseBatchRequest(readPayload(req), resolved.maxEventsPerBatch)
     if ('error' in parsed) {
+      if (parsed.discard) {
+        res.status(204).end()
+        return
+      }
       res.status(400).json({ error: parsed.error })
+      return
+    }
+    // Automation-owned browser sessions are not useful for human experience
+    // analysis. Acknowledge the batch so the best-effort client does not retry it.
+    if (parsed.automation) {
+      res.status(204).end()
       return
     }
 
@@ -158,6 +192,7 @@ export function createExperienceTelemetryRouter(resolved: ResolvedExperienceTele
       scenario: resolved.scenario,
       receivedAt: Date.now(),
       ...(parsed.build ? { build: parsed.build } : {}),
+      automation: false,
       ...(agent ? { agent } : {}),
       events: parsed.events,
     }

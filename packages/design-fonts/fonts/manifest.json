@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "fonts": [
+    {
+      "id": "archivo",
+      "family": "Archivo",
+      "roles": ["display", "heading"],
+      "license": "OFL-1.1",
+      "license_file": "fonts/Archivo-OFL.txt",
+      "file": "fonts/Archivo-variable.ttf",
+      "sha256": "664bbeb10522dac35c174a3860aaecad7b1ad3a0fc8b0d26888e26c824ec556d",
+      "source": {
+        "url": "https://github.com/Omnibus-Type/Archivo",
+        "revision": "b5d63988ce19d044d3e10362de730af00526b672",
+        "file": "fonts/variable/Archivo[wdth,wght].ttf"
+      }
+    }
+  ]
+}

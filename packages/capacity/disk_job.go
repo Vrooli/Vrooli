@@ -211,6 +211,16 @@ func (b *Broker) ReattachDiskJobForCleanup(ctx context.Context, ownerID, jobID, 
 	return &diskJobLease{store: b.store, capability: capability, processID: r.ProcessID, processStart: r.ProcessStart, reservation: fromInternalDiskJobReceipt(r)}, nil
 }
 
+// DiskFloor returns the free space the ledger holds every ordinary disk job to
+// (the host's disk_floor policy lever). Owners use it to show or plan headroom;
+// they do not copy it into a DiskJobRequest, because the ledger applies it.
+func (b *Broker) DiskFloor(ctx context.Context) (int64, error) {
+	if b == nil || b.store == nil {
+		return 0, errors.New("capacity broker is unavailable")
+	}
+	return b.store.HostDiskFloor(ctx)
+}
+
 // ListDiskJobs returns durable receipts from the shared capacity owner. A
 // non-empty ownerID scopes the result to one scenario owner.
 func (b *Broker) ListDiskJobs(ctx context.Context, ownerID string, activeOnly bool) ([]DiskJobReceipt, error) {

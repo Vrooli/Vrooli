@@ -96,7 +96,7 @@ Source references: [`execute.ts`](https://github.com/n8n-io/n8n/blob/n8n@2.48.0/
 
 `acquire` is the only image-pull path. It uses the shared capacity disk owner on
 Docker's reported data-root filesystem, reserves a 3 GiB peak while retaining
-at least 120 GiB free, heartbeats the admission lease for the complete pull,
+the host disk floor (`disk_floor`) free, heartbeats the admission lease for the complete pull,
 verifies the exact digest, and returns the admission receipt. `start` never
 pulls. If the image is absent, it fails with an instruction to run `acquire`.
 

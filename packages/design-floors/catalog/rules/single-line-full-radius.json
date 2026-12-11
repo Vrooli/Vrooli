@@ -1,0 +1,25 @@
+{
+  "id": "single-line-full-radius",
+  "order": 14,
+  "detector": "pageRuleCheck",
+  "severity": "info",
+  "threshold": { "maxViolations": 0, "minimumCornerCoverage": 0.5 },
+  "fixTemplate": "Use a full radius only for a one-line element.",
+  "pastFailure": "A capsule radius was applied to a multi-line surface and distorted its shape.",
+  "source": "L01.60",
+  "calibration": "single-line-full-radius.json",
+  "core": true,
+  "copy": {
+    "labelKey": "workbench.component.fitLabelSingleLineFullRadius",
+    "label": "Full radius stays on one line",
+    "detailKey": "workbench.component.fitDetailSingleLineFullRadiusFail",
+    "detail": "Full-radius surfaces should keep their text to one line.",
+    "report": { "probes": ["{\"violations\":1,\"sample\":\"3 text lines in a capsule\"}"] },
+    "details": [
+      { "verdict": "fail", "key": "workbench.component.fitDetailSingleLineFullRadiusFail", "fallback": "A full-radius surface contains more than one text line." },
+      { "verdict": "pass", "key": "workbench.component.fitDetailSingleLineFullRadiusPass", "fallback": "Full-radius surfaces contain one line or less." },
+      { "verdict": "unmeasured", "key": "workbench.component.fitDetailNoStage", "fallback": "Nothing was rendered to measure.", "reason": "no-stage" },
+      { "verdict": "unmeasured", "key": "workbench.component.fitDetailUnreported", "fallback": "The preview harness did not report this check." }
+    ]
+  }
+}

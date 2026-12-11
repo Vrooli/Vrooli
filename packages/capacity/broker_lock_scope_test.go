@@ -70,10 +70,11 @@ func admissionLockHold(t *testing.T, store *internalcapacity.SQLiteStore, run fu
 	return longest
 }
 
-// Acquire used to sense the host (nvidia-smi, docker, systemd) while holding the
-// fleet-wide admission lock, so one slow probe stalled every release and
-// admission on the host. The lock now covers only the ledger read and write.
-func TestBrokerAcquireDoesNotHoldAdmissionLockWhileSensingHost(t *testing.T) {
+// Admission used to sense the host (nvidia-smi, docker, systemd) while holding
+// the fleet-wide admission lock, so one slow probe stalled every release and
+// admission on the host. The lock now covers only the ledger read and write,
+// for work that demands VRAM as well as work that does not.
+func TestBrokerAdmitDoesNotHoldAdmissionLockWhileSensingHost(t *testing.T) {
 	ctx := context.Background()
 	store, err := internalcapacity.NewSQLiteStore(ctx, internalcapacity.Config{DBPath: filepath.Join(t.TempDir(), "capacity.db")})
 	if err != nil {
@@ -87,32 +88,32 @@ func TestBrokerAcquireDoesNotHoldAdmissionLockWhileSensingHost(t *testing.T) {
 	var hold time.Duration
 	started := time.Now()
 	hold = admissionLockHold(t, store, func() {
-		lease, verdict, err := broker.Acquire(ctx, "test:owner:ram", 1<<30, 0)
+		lease, verdict, err := broker.Admit(ctx, Work{OwnerID: "test:owner:ram", Demand: Demand{RAMBytes: 1 << 30}})
 		if err != nil || lease == nil || verdict.Kind != "grant" {
-			t.Errorf("acquire = %v %+v %v", lease != nil, verdict, err)
+			t.Errorf("admit = %v %+v %v", lease != nil, verdict, err)
 			return
 		}
 		_ = lease.Release(ctx)
 	})
 	if elapsed := time.Since(started); elapsed < sensing {
-		t.Fatalf("acquire returned in %v, before sensing finished", elapsed)
+		t.Fatalf("admit returned in %v, before sensing finished", elapsed)
 	}
 	if hold > sensing/3 {
 		t.Fatalf("admission lock unavailable for %v during a %v sensing pass", hold, sensing)
 	}
-	t.Logf("Acquire: admission lock longest hold %v while sensing took %v", hold, sensing)
+	t.Logf("RAM admit: admission lock longest hold %v while sensing took %v", hold, sensing)
 
 	broker2 := NewBrokerWithSource(store, slowHostSource{delay: sensing, gpus: []hostinventory.GPU{gpu}})
 	hold = admissionLockHold(t, store, func() {
-		lease, verdict, err := broker2.AcquireGPU(ctx, "test:owner:gpu", "GPU-x", 1<<30)
+		lease, verdict, err := broker2.Admit(ctx, Work{OwnerID: "test:owner:gpu", Demand: Demand{VRAMBytes: 1 << 30, GPUUUID: "GPU-x"}})
 		if err != nil || lease == nil || verdict.Kind != "grant" {
-			t.Errorf("acquire GPU = %v %+v %v", lease != nil, verdict, err)
+			t.Errorf("admit VRAM = %v %+v %v", lease != nil, verdict, err)
 			return
 		}
 		_ = lease.Release(ctx)
 	})
 	if hold > sensing/3 {
-		t.Fatalf("GPU admission held the lock for %v during a %v sensing pass", hold, sensing)
+		t.Fatalf("VRAM admission held the lock for %v during a %v sensing pass", hold, sensing)
 	}
-	t.Logf("AcquireGPU: admission lock longest hold %v while sensing took %v", hold, sensing)
+	t.Logf("VRAM admit: admission lock longest hold %v while sensing took %v", hold, sensing)
 }

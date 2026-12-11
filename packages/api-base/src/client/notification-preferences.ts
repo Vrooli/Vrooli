@@ -56,16 +56,48 @@ const DEFAULT_TIMEOUT_MS = 15_000;
 const MAX_TIMEOUT_MS = 60_000;
 const DEFAULT_MAX_RESPONSE_BYTES = 1024 * 1024;
 
+export interface NotificationPreferencesFailureInfo {
+  code?: string;
+  category?: string;
+  recovery?: string;
+  /** Whether replay is safe for this request, independent of automatic retry policy. */
+  retry?: boolean;
+  requestId?: string;
+  operationId?: string;
+}
+
 export class NotificationPreferencesError extends Error {
-  constructor(message: string, readonly status: number) {
+  readonly code: string;
+  readonly category: string;
+  readonly recovery: string;
+  readonly retry: boolean;
+  readonly requestId?: string;
+  readonly operationId?: string;
+
+  constructor(message: string, readonly status: number, failure: NotificationPreferencesFailureInfo = {}) {
     super(message);
     this.name = "NotificationPreferencesError";
+    this.code = failure.code ?? (status >= 500 ? "dependency_unavailable" : "notification_request_failed");
+    this.category = failure.category ?? (
+      status === 401 || status === 403 ? "authorization" :
+        status >= 500 ? "dependency" :
+          status >= 400 ? "validation" : "internal"
+    );
+    this.recovery = failure.recovery ?? "";
+    this.retry = failure.retry ?? false;
+    this.requestId = failure.requestId;
+    this.operationId = failure.operationId;
   }
 }
 
 export class NotificationPreferencesUnavailableError extends NotificationPreferencesError {
-  constructor(message = "Notification Hub is unavailable") {
-    super(message, 503);
+  constructor(message = "Notification Hub is unavailable", retry = false) {
+    super(message, 503, {
+      code: "dependency_unavailable",
+      category: "dependency",
+      recovery: "Retry when Notification Hub is available",
+      retry,
+    });
     this.name = "NotificationPreferencesUnavailableError";
   }
 }
@@ -205,6 +237,7 @@ async function readJSON(
   timeoutMs: number,
   maxResponseBytes: number,
 ): Promise<unknown> {
+  const retrySafe = isReplaySafePreferenceMethod(init?.method);
   const controller = new AbortController();
   const signals = [controller.signal, init?.signal].filter((signal): signal is AbortSignal => Boolean(signal));
   const signal = signals.length === 1 ? signals[0] : AbortSignal.any(signals);
@@ -213,33 +246,70 @@ async function readJSON(
     const timedOut = new Promise<never>((_, reject) => {
       timeout = setTimeout(() => {
         controller.abort();
-        reject(new NotificationPreferencesUnavailableError("Notification Hub request timed out"));
+        reject(new NotificationPreferencesUnavailableError("Notification Hub request timed out", retrySafe));
       }, timeoutMs);
     });
     const response = await Promise.race([
       request(path, { ...init, signal }),
       timedOut,
     ]);
-    if (response.status === 503) throw new NotificationPreferencesUnavailableError();
-    if (!response.ok) throw new NotificationPreferencesError(`Notification request failed (${response.status})`, response.status);
+    if (response.status === 503) throw new NotificationPreferencesUnavailableError(undefined, retrySafe);
+    if (!response.ok) throw new NotificationPreferencesError(`Notification request failed (${response.status})`, response.status, {
+      retry: retrySafe && response.status >= 500,
+    });
     let text: string;
     try {
       text = await Promise.race([boundedResponseText(response, maxResponseBytes, signal), timedOut]);
     } catch (error) {
       if (error instanceof NotificationPreferencesError) throw error;
-      throw new NotificationPreferencesError("Notification Hub returned an invalid response", response.status);
+      throw new NotificationPreferencesError("Notification Hub returned an invalid response", response.status, {
+        retry: retrySafe && response.status >= 500,
+      });
     }
     try {
       return JSON.parse(text) as unknown;
     } catch {
-      throw new NotificationPreferencesError("Notification Hub returned an invalid response", response.status);
+      throw new NotificationPreferencesError("Notification Hub returned an invalid response", response.status, {
+        code: "invalid_upstream_response",
+        category: "dependency",
+        recovery: "Retry the request; if it continues, check Notification Hub health",
+        retry: retrySafe,
+      });
     }
   } catch (error) {
     if (error instanceof NotificationPreferencesError) throw error;
-    throw new NotificationPreferencesUnavailableError(error instanceof Error ? error.message : undefined);
+    const failure = structuredHTTPFailure(error, retrySafe);
+    if (failure) {
+      throw new NotificationPreferencesError(
+        error instanceof Error ? error.message : "Notification request failed",
+        failure.status,
+        failure,
+      );
+    }
+    throw new NotificationPreferencesUnavailableError(error instanceof Error ? error.message : undefined, retrySafe);
   } finally {
     if (timeout) clearTimeout(timeout);
   }
+}
+
+function isReplaySafePreferenceMethod(method?: string): boolean {
+  const normalized = (method ?? "GET").toUpperCase();
+  return normalized === "GET" || normalized === "PUT";
+}
+
+function structuredHTTPFailure(error: unknown, retrySafe: boolean): (NotificationPreferencesFailureInfo & { status: number }) | undefined {
+  const value = object(error);
+  if (!value || typeof value.status !== "number" || !Number.isInteger(value.status)) return undefined;
+  const details = object(value.details);
+  return {
+    status: value.status,
+    ...(typeof value.code === "string" ? { code: value.code } : {}),
+    ...(typeof value.category === "string" ? { category: value.category } : {}),
+    ...(typeof value.recovery === "string" ? { recovery: value.recovery } : {}),
+    retry: typeof value.retry === "boolean" ? value.retry : retrySafe && value.status >= 500,
+    ...(typeof value.requestId === "string" ? { requestId: value.requestId } : {}),
+    ...(typeof details?.operation_id === "string" ? { operationId: details.operation_id } : {}),
+  };
 }
 
 /** Build the shared typed client while leaving credentials, origin and headers to its caller. */

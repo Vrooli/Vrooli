@@ -25,6 +25,8 @@ export const EXPERIENCE_DEFAULTS = {
   maxBodyBytes: 256 * 1024,
   maxEventsPerBatch: 250,
   maxEventsPerSession: 5000,
+  /** Long idle gaps are not credited as time spent using the interface. */
+  maxIdleGapMs: 5 * 60 * 1000,
   maxAgeDays: 30,
   maxSessions: 500,
   sample: 1,
@@ -167,6 +169,7 @@ export interface ExperienceFrictionEvent extends ExperienceEventBase {
 export interface ExperienceErrorEvent extends ExperienceEventBase {
   type: 'error'
   kind: 'error' | 'unhandledrejection'
+  /** Allowlisted exception class. Free-form exception text is never retained. */
   message: string
   source?: string
   line?: number
@@ -308,6 +311,8 @@ export interface ExperienceTelemetryOptions {
   allowRemoteHosts?: boolean
   /** Extra hostnames treated as local, e.g. `*.mydevdomain.com` behind a local tunnel. */
   localHosts?: string[]
+  /** Query keys and exact values safe to retain in route labels. */
+  routeParams?: Record<string, string[]>
   /** Log injection and ingestion decisions. */
   verbose?: boolean
   /** Programmatic policy override; wins over the policy file. */
@@ -328,6 +333,10 @@ export interface ExperiencePolicy {
   performance?: boolean
   allowRemoteHosts?: boolean
   localHosts?: string[]
+  /** Query keys and exact values safe to retain in route labels. */
+  routeParams?: Record<string, string[]>
+  /** Finite semantic operation labels the scenario allows in task reports. */
+  taskOperations?: string[]
   maxAgeDays?: number
   maxSessions?: number
   /**
@@ -365,6 +374,8 @@ export interface ResolvedExperienceTelemetry {
   build?: string
   dataDir: string
   assetFile?: string
+  /** Hash identity of the exact browser capture agent served by this server. */
+  captureAgent?: string
   assetPath: string
   ingestPath: string
   statusPath: string
@@ -383,6 +394,8 @@ export interface ResolvedExperienceTelemetry {
    * so a proxy or tunnel on this machine still counts as local.
    */
   localHosts: string[]
+  /** Query keys and exact values safe to retain in route labels. */
+  routeParams: Record<string, string[]>
   verbose: boolean
 }
 
@@ -414,7 +427,7 @@ export interface ExperienceTotals {
   sessions: number
   events: number
   actions: number
-  /** Foreground time: session span minus time the tab was hidden. */
+  /** Estimated engaged time; visible idle gaps are capped at maxIdleGapMs. */
   activeMs: number
   /** Time the tab spent hidden. */
   awayMs: number
@@ -423,12 +436,15 @@ export interface ExperienceTotals {
   /** Sessions excluded from the metrics because an automation driver owned the browser. */
   automationSessions: number
   medianSessionMs: number
+  /** Median estimated engaged time per session after idle-gap caps. */
+  medianActiveMs?: number
   routes: number
 }
 
 export interface ExperienceRouteMetric {
   route: string
   visits: number
+  /** Estimated engaged time on the route; long idle gaps are capped. */
   dwellMs: number
   medianDwellMs: number
   firstActionMs: number | null
@@ -459,6 +475,20 @@ export interface ExperienceFlowMetric {
   count: number
   medianDurationMs: number
   totalDurationMs: number
+}
+
+export interface ExperienceTaskMetric {
+  /** Scenario-owned, finite operation label. */
+  operation: string
+  starts: number
+  linkedJobs: number
+  finished: number
+  medianDurationMs: number | null
+  totalDurationMs: number
+  backendMeasured: number
+  medianBackendDurationMs: number | null
+  medianUiOverheadMs: number | null
+  outcomes: Array<{ status: string; count: number }>
 }
 
 export interface ExperienceFrictionMetric {
@@ -533,7 +563,7 @@ export interface ExperienceFrictionReport {
     /** Foreground time, excluding hidden time. */
     activeMs?: number
     /** How the session was attributed when the report was generated. */
-    attribution?: 'human' | 'automation' | 'unknown'
+    attribution?: 'human' | 'non-automated' | 'automation' | 'unknown'
     /** Capture agent hash, or null when the session predates agent tracking. */
     agent?: string | null
   }>
@@ -543,6 +573,8 @@ export interface ExperienceFrictionReport {
   routes: ExperienceRouteMetric[]
   controls: ExperienceControlMetric[]
   flows: ExperienceFlowMetric[]
+  /** Durable task spans observed by the local UI, grouped without exposing job ids. */
+  tasks?: ExperienceTaskMetric[]
   friction: ExperienceFrictionMetric[]
   fields: ExperienceFieldMetric[]
   journeys: ExperienceJourneyDiff[]
@@ -615,7 +647,7 @@ export interface ExperienceObservedBehavior {
   agents: string[]
   captureAgent: 'uniform' | 'mixed' | 'untracked'
   /** Session ids and build identities supporting this aggregate. */
-  sessions: Array<{ id: string; build: string | null; agent?: string | null; startedAt: string; endedAt: string }>
+  sessions: Array<{ id: string; build: string | null; startedAt: string; endedAt: string; attribution?: 'human' | 'non-automated' | 'automation' | 'unknown' }>
   expectedBuild?: string
   window: { from: string | null; to: string | null; sessions: number }
   reportDigest: string

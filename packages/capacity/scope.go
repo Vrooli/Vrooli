@@ -20,31 +20,36 @@ func (e *UnavailableError) Error() string {
 // work context. Cancellation never releases capacity early: the owner must reap
 // its worker before calling Release. Failed releases can be retried.
 type Scope struct {
-	ctx   context.Context
-	stop  chan struct{}
-	done  chan struct{}
-	mu    sync.Mutex
-	lease RenewableLease
-	close func() error
+	ctx context.Context
+	// stopLoop cancels the renewal loop and any heartbeat in flight; the loop
+	// treats that as a stop, never as a lost lease.
+	stopLoop context.CancelFunc
+	done     chan struct{}
+	mu       sync.Mutex
+	lease    RenewableLease
+	close    func() error
+
+	lostMu sync.Mutex
+	lost   error
 }
 
-// AcquireScoped acquires CPU/RAM from the shared ledger and owns its connection.
-// It applies no waiting policy; the caller's scheduler owns admission retries.
-func AcquireScoped(ctx context.Context, request Request) (*Scope, error) {
+// scopeCleanupTimeout bounds release and connection cleanup. The ledger's
+// writer lock can be held by another process for up to its SQLite busy timeout
+// (10s) across several retries, so cleanup gets a window that outlives them,
+// while an enclosing caller deadline still wins.
+const scopeCleanupTimeout = 55 * time.Second
+
+// AcquireScoped admits work against the shared ledger, renews the resulting
+// lease while the owner executes, and owns the ledger connection until
+// Release. It applies no waiting policy; the caller's scheduler owns admission
+// retries. A refusal returns *UnavailableError.
+func AcquireScoped(ctx context.Context, work Work) (*Scope, error) {
 	broker, err := NewBroker(ctx, "")
 	if err != nil {
 		return nil, err
 	}
-	lease, verdict, err := broker.AcquireResources(ctx, request)
-	if err != nil || verdict.Kind != "grant" || lease == nil {
-		// The ledger's writer lock can be held by another process for up to its
-		// SQLite busy timeout. Give release a window that outlives a normal busy
-		// wait (and its retries), while an enclosing caller deadline still wins.
-		cleanup, cancel := detachedCleanupContext(ctx, 45*time.Second)
-		defer cancel()
-		if lease != nil {
-			err = errors.Join(err, lease.Release(cleanup))
-		}
+	lease, verdict, err := broker.Admit(ctx, work)
+	if err != nil || lease == nil {
 		err = errors.Join(err, broker.Close())
 		if err == nil {
 			err = &UnavailableError{Verdict: verdict}
@@ -86,7 +91,8 @@ var scopeRenewRetryInterval = 10 * time.Second
 
 func maintain(ctx context.Context, lease RenewableLease, interval, staleBudget time.Duration) *Scope {
 	ctx, cancel := context.WithCancelCause(ctx)
-	s := &Scope{ctx: ctx, stop: make(chan struct{}), done: make(chan struct{}), lease: lease}
+	loopCtx, stopLoop := context.WithCancel(ctx)
+	s := &Scope{ctx: ctx, stopLoop: stopLoop, done: make(chan struct{}), lease: lease}
 	go func() {
 		defer close(s.done)
 		lastRenewed := time.Now()
@@ -94,25 +100,31 @@ func maintain(ctx context.Context, lease RenewableLease, interval, staleBudget t
 		defer timer.Stop()
 		for {
 			select {
-			case <-ctx.Done():
-				return
-			case <-s.stop:
+			case <-loopCtx.Done():
 				return
 			case <-timer.C:
-				beat, stop := context.WithTimeout(ctx, 5*time.Second)
+				beat, end := context.WithTimeout(loopCtx, 5*time.Second)
 				err := lease.Heartbeat(beat)
 				timedOut := beat.Err() != nil || errors.Is(err, context.DeadlineExceeded)
-				stop()
+				end()
 				if err == nil {
 					lastRenewed = time.Now()
 					timer.Reset(interval)
 					continue
 				}
-				if timedOut && ctx.Err() == nil && time.Since(lastRenewed) < staleBudget {
+				if loopCtx.Err() != nil {
+					// Stopped or cancelled mid-heartbeat: the owner is finishing,
+					// the lease was not lost.
+					return
+				}
+				if timedOut && time.Since(lastRenewed) < staleBudget {
 					timer.Reset(min(scopeRenewRetryInterval, interval))
 					continue
 				}
 				err = fmt.Errorf("capacity renewal lost: %w", err)
+				s.lostMu.Lock()
+				s.lost = err
+				s.lostMu.Unlock()
 				cancel(err)
 				return
 			}
@@ -122,6 +134,24 @@ func maintain(ctx context.Context, lease RenewableLease, interval, staleBudget t
 }
 
 func (s *Scope) Context() context.Context { return s.ctx }
+
+// Lease returns the lease the scope renews, or nil once it has been released.
+// A lease admitted with VRAM is also a GPULease, and every admitted lease is a
+// ClaimedLease.
+func (s *Scope) Lease() RenewableLease {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.lease
+}
+
+// Lost returns the renewal failure that cancelled the work context, or nil if
+// renewal has not been lost. Owners join it into their result: a context that
+// merely reads "canceled" does not say the admission was revoked.
+func (s *Scope) Lost() error {
+	s.lostMu.Lock()
+	defer s.lostMu.Unlock()
+	return s.lost
+}
 
 // StopRenew stops and joins the heartbeat loop without releasing the claim.
 // It is useful when a producer has exited but cleanup cannot be verified: the
@@ -137,7 +167,7 @@ func (s *Scope) stopRenewLocked() {
 	if s.done == nil {
 		return
 	}
-	close(s.stop)
+	s.stopLoop()
 	<-s.done
 	s.done = nil
 }
@@ -148,10 +178,7 @@ func (s *Scope) Release(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.stopRenewLocked()
-	// The ledger's writer lock can be held by another process for up to its
-	// SQLite busy timeout. Give release a window that outlives a normal busy
-	// wait (and its retries), while an enclosing caller deadline still wins.
-	cleanup, cancel := detachedCleanupContext(ctx, 45*time.Second)
+	cleanup, cancel := detachedCleanupContext(ctx, scopeCleanupTimeout)
 	defer cancel()
 	if s.lease != nil {
 		if err := s.lease.Release(cleanup); err != nil {

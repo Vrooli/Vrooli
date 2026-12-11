@@ -7,11 +7,12 @@ import (
 
 // WriteJSONResponse writes a JSON response with the standard content type and
 // status handling. The value remains owned by the caller so scenario-specific
-// envelope fields stay at their API boundary.
-func WriteJSONResponse(w http.ResponseWriter, status int, value any) {
+// envelope fields stay at their API boundary. It returns encoding or response
+// write errors so the caller can record them with its request context.
+func WriteJSONResponse(w http.ResponseWriter, status int, value any) error {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(value)
+	return json.NewEncoder(w).Encode(value)
 }
 
 // BearerTokenMiddleware requires an exact Authorization bearer value except

@@ -1,0 +1,78 @@
+{
+  "id": "size",
+  "order": 1,
+  "detector": "buildFixtureChecks",
+  "severity": "error",
+  "threshold": {
+    "minimumPixels": 1
+  },
+  "fixTemplate": "Give the component a usable rendered area.",
+  "pastFailure": "zero-area component",
+  "source": "fixture://size",
+  "calibration": "size.json",
+  "appliesTo": "every-reading",
+  "core": true,
+  "copy": {
+    "labelKey": "workbench.component.fitLabelSize",
+    "label": "Renders at a usable size",
+    "detailKey": "workbench.component.fitDetailSizeEmpty",
+    "detail": "Rendered at {{width}} × {{height}} px, which has no usable area.",
+    "report": {
+      "template": "subject has no usable size ({{width}}x{{height}}px)",
+      "probes": [
+        "{\"width\":0,\"height\":0}"
+      ]
+    },
+    "details": [
+      {
+        "verdict": "pass",
+        "key": "workbench.component.fitDetailSize",
+        "fallback": "{{width}} × {{height}} px rendered.",
+        "values": {
+          "width": {
+            "field": "width"
+          },
+          "height": {
+            "field": "height"
+          }
+        }
+      },
+      {
+        "verdict": "fail",
+        "key": "workbench.component.fitDetailSizeEmpty",
+        "fallback": "Rendered at {{width}} × {{height}} px, which has no usable area.",
+        "values": {
+          "width": {
+            "field": "width"
+          },
+          "height": {
+            "field": "height"
+          }
+        }
+      },
+      {
+        "verdict": "na",
+        "key": "workbench.component.fitDetailRenderEmpty",
+        "fallback": "This fixture renders no visible content by design.",
+        "reason": "renders-nothing"
+      },
+      {
+        "verdict": "na",
+        "key": "workbench.component.fitDetailNotApplicable",
+        "fallback": "This check does not apply to this fixture."
+      },
+      {
+        "verdict": "unmeasured",
+        "key": "workbench.component.fitDetailNoStage",
+        "fallback": "Nothing was rendered to measure.",
+        "reason": "no-stage"
+      },
+      {
+        "verdict": "unmeasured",
+        "key": "workbench.component.fitDetailUnreported",
+        "fallback": "The preview harness did not report this check."
+      }
+    ]
+  },
+  "display": "core"
+}

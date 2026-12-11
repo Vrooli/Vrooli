@@ -70,7 +70,7 @@ func TestResolveOwnerStoragePathAgreesWithResolverForEveryOwnerKindAndClass(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
-	classes := []Class{ClassConfig, ClassData, ClassCache, ClassLogs, ClassState}
+	classes := []Class{ClassConfig, ClassData, ClassCredential, ClassCache, ClassLogs, ClassState}
 	kinds := []OwnerKind{OwnerScenario, OwnerResource, OwnerTool, OwnerSafeguard}
 	for _, kind := range kinds {
 		for _, class := range classes {
@@ -88,6 +88,22 @@ func TestResolveOwnerStoragePathAgreesWithResolverForEveryOwnerKindAndClass(t *t
 				t.Errorf("%s/%s: compatibility path %q differs from resolver %q", kind, class, got, want)
 			}
 		}
+	}
+}
+
+func TestCredentialClassUsesDistinctOwnerScopedRoot(t *testing.T) {
+	root := t.TempDir()
+	home := filepath.Join(root, "home")
+	seams := PlatformSeams{UserHomeDir: func() (string, error) { return home, nil }}
+	owner := OwnerManifest{Kind: OwnerResource, ID: "openemr"}
+	entry := StorageEntry{Class: ClassCredential, Subpath: "secrets"}
+	got, err := ResolveOwnerStoragePath(root, owner, entry, PlatformLinux, seams)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := filepath.Join(home, ".vrooli", "data", "vrooli", "credentials", "resources", "openemr", "secrets")
+	if got != want {
+		t.Fatalf("credential path = %q, want %q", got, want)
 	}
 }
 

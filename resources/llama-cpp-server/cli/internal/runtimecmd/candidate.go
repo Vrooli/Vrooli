@@ -18,16 +18,29 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
 	"github.com/vrooli/vrooli/internal/process"
+	"github.com/vrooli/vrooli/packages/capacity"
 	llamabuild "github.com/vrooli/vrooli/resources/llama-cpp-server/cli/internal/build"
 	"github.com/vrooli/vrooli/resources/llama-cpp-server/cli/internal/models"
 	modelruntime "github.com/vrooli/vrooli/resources/llama-cpp-server/cli/internal/runtime"
 )
 
-const candidateCapacityTTL = 5 * time.Minute
+// candidateBroker is the part of the host capacity broker a candidate uses:
+// admission for serve-candidate and reattachment for candidate-identity.
+type candidateBroker interface {
+	llamabuild.Broker
+	ReattachResources(ctx context.Context, ownerID string, ramBytes, cpuMilli int64) (capacity.RenewableLease, bool, error)
+	Close() error
+}
+
+// openCandidateBroker opens the shared capacity ledger. Tests replace it.
+var openCandidateBroker = func(ctx context.Context) (candidateBroker, error) {
+	return capacity.NewBroker(ctx, "")
+}
 
 type candidateProcessReceipt struct {
 	serverProcessReceipt
@@ -132,7 +145,12 @@ func runServeCandidate(args []string, getEnv func(string) string, stdout, stderr
 	sig := make(chan os.Signal, 2)
 	signalNotify(sig)
 	defer signal.Stop(sig)
-	host, err := llamabuild.AdmitBuildHostCapacity(ctx, owner, nil)
+	broker, err := openCandidateBroker(ctx)
+	if err != nil {
+		return fmt.Errorf("open capacity broker: %w", err)
+	}
+	defer broker.Close()
+	host, err := llamabuild.AdmitBuildHostCapacity(ctx, owner, broker)
 	if err != nil {
 		return fmt.Errorf("candidate host capacity admission refused: %w", err)
 	}
@@ -150,8 +168,8 @@ func runServeCandidate(args []string, getEnv func(string) string, stdout, stderr
 	if err := os.Mkdir(candidateDir, 0o700); err != nil {
 		return fmt.Errorf("create unique candidate runtime directory: %w", err)
 	}
-	capacity := host.Receipt()
-	lease := modelruntime.Lease{ReservationID: candidateID, ClaimID: capacity.RAM.ClaimID, RequestedBytes: 8 << 30, AdmittedBytes: capacity.RAM.Amount, ExpiresAt: time.Now().UTC().Add(candidateCapacityTTL)}
+	hostCapacity := host.Receipt()
+	lease := modelruntime.Lease{ReservationID: candidateID, ClaimID: hostCapacity.RAM.ClaimID, RequestedBytes: llamabuild.BuildRAMBytes, AdmittedBytes: hostCapacity.RAM.Amount, ExpiresAt: time.Now().UTC().Add(capacity.OperationLeaseTTL)}
 	if err := lease.Validate(time.Now().UTC()); err != nil {
 		return err
 	}
@@ -188,7 +206,7 @@ func runServeCandidate(args []string, getEnv func(string) string, stdout, stderr
 	statePath := filepath.Join(candidateDir, "candidate.json")
 	state := candidateState{Schema: "llama-cpp-server.candidate/v1", CandidateID: candidateID, Status: "starting", ImportReceiptRef: *importPath,
 		ImportReceiptSHA: importSHA, Model: model, ProcessReceiptRef: processPath, BuildReceiptRef: buildPath, BuildReceiptSHA: buildSHA,
-		HostCapacity: capacity, Lease: lease, Endpoint: endpoint, ContextTokens: 4096, UpdatedAt: time.Now().UTC()}
+		HostCapacity: hostCapacity, Lease: lease, Endpoint: endpoint, ContextTokens: 4096, UpdatedAt: time.Now().UTC()}
 	if err := writeJSON(statePath, state); err != nil {
 		stopCandidateChild(cmd)
 		_ = os.Remove(processPath)
@@ -196,7 +214,7 @@ func runServeCandidate(args []string, getEnv func(string) string, stdout, stderr
 	}
 	if err := waitCandidateReady(ctx, pin, model, lease, procReceipt, cmd, sig); err != nil {
 		stopCandidateChild(cmd)
-		_ = writeJSON(statePath, candidateState{Schema: state.Schema, CandidateID: candidateID, Status: "failed", ImportReceiptRef: *importPath, ImportReceiptSHA: importSHA, Model: model, ProcessReceiptRef: processPath, BuildReceiptRef: buildPath, HostCapacity: capacity, Lease: lease, Endpoint: endpoint, ContextTokens: 4096, UpdatedAt: time.Now().UTC()})
+		_ = writeJSON(statePath, candidateState{Schema: state.Schema, CandidateID: candidateID, Status: "failed", ImportReceiptRef: *importPath, ImportReceiptSHA: importSHA, Model: model, ProcessReceiptRef: processPath, BuildReceiptRef: buildPath, HostCapacity: hostCapacity, Lease: lease, Endpoint: endpoint, ContextTokens: 4096, UpdatedAt: time.Now().UTC()})
 		return err
 	}
 	state.Status, state.UpdatedAt = "ready", time.Now().UTC()
@@ -213,45 +231,69 @@ func runServeCandidate(args []string, getEnv func(string) string, stdout, stderr
 	}
 	done := make(chan error, 1)
 	go func() { done <- cmd.Wait() }()
-	heartbeat := time.NewTicker(90 * time.Second)
-	defer heartbeat.Stop()
+	renewal := &candidateRenewal{host: host, path: statePath, state: state}
+	scope := capacity.Maintain(ctx, renewal)
+	defer scope.StopRenew()
 	for {
 		select {
 		case <-sig:
 			stopErr := stopCandidateAndWait(cmd, done)
-			state.Status, state.UpdatedAt = "stopped", time.Now().UTC()
-			_ = writeJSON(statePath, state)
-			cleanupCtx, stop := context.WithTimeout(context.Background(), 15*time.Second)
-			releaseErr := host.Release(cleanupCtx)
-			stop()
+			scope.StopRenew()
+			releaseErr := renewal.settle("stopped")
 			settled = releaseErr == nil
 			return errors.Join(stopErr, releaseErr)
 		case err := <-done:
-			state.Status, state.UpdatedAt = "stopped", time.Now().UTC()
-			_ = writeJSON(statePath, state)
-			cleanupCtx, stop := context.WithTimeout(context.Background(), 15*time.Second)
-			releaseErr := host.Release(cleanupCtx)
-			stop()
+			scope.StopRenew()
+			releaseErr := renewal.settle("stopped")
 			settled = releaseErr == nil
 			if err != nil {
 				return errors.Join(fmt.Errorf("candidate llama-server exited: %w", err), releaseErr)
 			}
 			return releaseErr
-		case <-heartbeat.C:
-			hbCtx, stop := context.WithTimeout(context.Background(), 15*time.Second)
-			hbErr := host.Heartbeat(hbCtx)
-			stop()
-			if hbErr != nil {
-				_ = stopCandidateAndWait(cmd, done)
-				return fmt.Errorf("candidate capacity heartbeat failed; server stopped: %w", hbErr)
-			}
-			state.Lease.ExpiresAt, state.UpdatedAt = time.Now().UTC().Add(candidateCapacityTTL), time.Now().UTC()
-			if err := writeJSON(statePath, state); err != nil {
-				_ = stopCandidateAndWait(cmd, done)
-				return fmt.Errorf("persist candidate capacity heartbeat: %w", err)
-			}
+		case <-scope.Context().Done():
+			stopErr := stopCandidateAndWait(cmd, done)
+			return errors.Join(fmt.Errorf("candidate capacity lost; server stopped: %w", scope.Lost()), stopErr)
 		}
 	}
+}
+
+// candidateRenewal renews the candidate's host claims and keeps the lease
+// expiry in its state file current. It is the only writer of that file once
+// the candidate is serving.
+type candidateRenewal struct {
+	mu    sync.Mutex
+	host  llamabuild.HostAdmission
+	path  string
+	state candidateState
+}
+
+// Heartbeat renews the claims, then records the new expiry. A failure of
+// either is the loss of admission.
+func (r *candidateRenewal) Heartbeat(ctx context.Context) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err := r.host.Heartbeat(ctx); err != nil {
+		return err
+	}
+	r.state.Lease.ExpiresAt, r.state.UpdatedAt = time.Now().UTC().Add(capacity.OperationLeaseTTL), time.Now().UTC()
+	if err := writeJSON(r.path, r.state); err != nil {
+		return fmt.Errorf("persist candidate capacity heartbeat: %w", err)
+	}
+	return nil
+}
+
+func (r *candidateRenewal) Release(ctx context.Context) error { return r.host.Release(ctx) }
+
+// settle records the final status and releases the claims. Renewal must be
+// stopped first.
+func (r *candidateRenewal) settle(status string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.state.Status, r.state.UpdatedAt = status, time.Now().UTC()
+	_ = writeJSON(r.path, r.state)
+	cleanupCtx, stop := context.WithTimeout(context.Background(), 15*time.Second)
+	defer stop()
+	return r.host.Release(cleanupCtx)
 }
 
 // signalNotify is a small seam to keep candidate process lifecycle construction
@@ -327,7 +369,7 @@ func runCandidateIdentity(args []string, getEnv func(string) string, stdout, std
 	if err != nil {
 		return err
 	}
-	if err := refreshCandidateCapacity(&state); err != nil {
+	if err := refreshCandidateCapacity(context.Background(), &state); err != nil {
 		return err
 	}
 	observed, err = observeCandidateProcess(procReceipt, pin, state.Model, state.ContextTokens)
@@ -519,36 +561,54 @@ func observeCandidateProcess(receipt candidateProcessReceipt, pin modelruntime.R
 	return modelruntime.Observation{Process: modelruntime.ProcessIdentity{PID: receipt.ChildPID, Incarnation: childInc, ExecutablePath: childExe, ExecutableSHA256: pin.ExecutableSHA256, Running: true}, Endpoint: receipt.Endpoint, Version: pin.Version, SourceCommit: pin.SourceCommit, Placement: "cpu"}, nil
 }
 
-func refreshCandidateCapacity(state *candidateState) error {
-	if state == nil || !candidateIDPattern.MatchString(state.CandidateID) || state.Lease.ClaimID == "" || state.Lease.ReservationID != state.CandidateID || state.Lease.RequestedBytes != 8<<30 || state.Lease.ClaimID != state.HostCapacity.RAM.ClaimID || state.ContextTokens != 4096 {
+// refreshCandidateCapacity renews the exact claims serve-candidate admitted.
+// It reattaches by owner, requires the ledger's claims to be the ones the state
+// recorded, and extends them without admitting anything new.
+func refreshCandidateCapacity(ctx context.Context, state *candidateState) error {
+	if state == nil || !candidateIDPattern.MatchString(state.CandidateID) || state.Lease.ClaimID == "" || state.Lease.ReservationID != state.CandidateID || state.Lease.RequestedBytes != llamabuild.BuildRAMBytes || state.Lease.ClaimID != state.HostCapacity.RAM.ClaimID || state.ContextTokens != 4096 {
 		return errors.New("candidate capacity lease is incomplete")
 	}
 	claims := []llamabuild.HostClaim{state.HostCapacity.RAM, state.HostCapacity.CPU}
 	owner := resourceName + ":candidate-" + state.CandidateID
-	if claims[0].ResourceKind != "ram" || claims[1].ResourceKind != "cpu" || claims[0].OwnerID != owner+":ram" || claims[1].OwnerID != owner+":cpu" || claims[0].ClaimID != state.Lease.ClaimID || claims[0].Amount < state.Lease.RequestedBytes || claims[1].Amount < 4000 {
+	if claims[0].ResourceKind != "ram" || claims[1].ResourceKind != "cpu" || claims[0].OwnerID != owner || claims[1].OwnerID != owner || claims[0].ClaimID != state.Lease.ClaimID || claims[0].Amount < state.Lease.RequestedBytes || claims[1].Amount < llamabuild.BuildCPUMilli {
 		return errors.New("candidate host admission does not match its lease")
 	}
 	for _, item := range claims {
 		if item.ClaimID == "" || item.Generation <= 0 || item.Status != "granted" {
 			return errors.New("candidate host capacity claim is incomplete")
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		cmd := exec.CommandContext(ctx, "vrooli", "capacity", "heartbeat", "--claim-id", item.ClaimID, "--generation", strconv.FormatInt(item.Generation, 10), "--ttl", candidateCapacityTTL.String(), "--json")
-		body, err := cmd.Output()
-		cancel()
-		if err != nil {
-			return fmt.Errorf("refresh candidate %s capacity claim: %w", item.ResourceKind, err)
-		}
-		var reply struct {
-			ClaimID    string `json:"claim_id"`
-			Generation int64  `json:"generation"`
-			Status     string `json:"status"`
-		}
-		if err := json.Unmarshal(body, &reply); err != nil || reply.ClaimID != item.ClaimID || reply.Generation != item.Generation || reply.Status != "granted" {
-			return fmt.Errorf("candidate %s capacity heartbeat did not preserve exact claim identity", item.ResourceKind)
+	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	broker, err := openCandidateBroker(ctx)
+	if err != nil {
+		return fmt.Errorf("open capacity broker: %w", err)
+	}
+	defer broker.Close()
+	lease, found, err := broker.ReattachResources(ctx, owner, claims[0].Amount, claims[1].Amount)
+	if err != nil {
+		return fmt.Errorf("reattach candidate capacity claims: %w", err)
+	}
+	if !found || lease == nil {
+		return errors.New("candidate capacity claims are no longer held")
+	}
+	held, ok := lease.(capacity.ClaimedLease)
+	if !ok {
+		return errors.New("candidate capacity lease does not list its claims")
+	}
+	identity := map[string]int64{}
+	for _, ref := range held.Claims() {
+		identity[ref.ID] = ref.Generation
+	}
+	for _, item := range claims {
+		if generation, ok := identity[item.ClaimID]; !ok || generation != item.Generation {
+			return fmt.Errorf("candidate %s capacity claim no longer has its recorded identity", item.ResourceKind)
 		}
 	}
-	state.Lease.ExpiresAt = time.Now().UTC().Add(candidateCapacityTTL)
+	if err := lease.Heartbeat(ctx); err != nil {
+		return fmt.Errorf("refresh candidate capacity claims: %w", err)
+	}
+	state.Lease.ExpiresAt = time.Now().UTC().Add(capacity.OperationLeaseTTL)
 	return state.Lease.Validate(time.Now().UTC())
 }
 

@@ -116,6 +116,30 @@ func EstimateCapacity(plan Plan) (CapacityEstimate, error) {
 		// small, but checkpoints dominate disk.
 		checkpointCopies := int64(2)
 		add("disk", "adapter checkpoints", adapterWeights*checkpointCopies*2, "final adapter plus bounded checkpoint copies")
+	case KindAudioCTCLoRA:
+		// Wav2Vec2 CTC keeps the encoder in full precision. Its temporal
+		// activations scale with waveform duration (roughly 50 output frames/s),
+		// unlike the token-length estimate used for text SFT.
+		add("vram", "audio CTC base weights", baseBytes, "pinned unquantized checkpoint bytes")
+		add("ram", "audio CTC base weights (host copy)", baseBytes, "processor and checkpoint staging")
+		rank := plan.Recipe.Parameters.Rank
+		if rank <= 0 {
+			rank = 8
+		}
+		modules := len(plan.Recipe.Parameters.TargetModules)
+		if modules <= 0 {
+			modules = 2
+		}
+		trainable := int64(float64(params) * 0.004 * (float64(rank) / 8.0) * (float64(modules) / 2.0))
+		optimizer := trainable * 8
+		add("vram", "audio CTC LoRA optimizer state", optimizer, "8 bytes per trainable parameter for AdamW moments")
+		add("vram", "audio CTC LoRA weights and gradients", trainable*4, "adapter weights and gradients in compute dtype")
+		frames := plan.Recipe.Parameters.MaxAudioSeconds * 50
+		activation := activationBytes(params, plan.Recipe.Parameters.BatchSize, frames)
+		add("vram", "audio CTC temporal activations", activation, "duration-scaled estimate with checkpointing; measured peaks are required for qualification")
+		add("ram", "audio CTC waveform and feature staging", int64(plan.Recipe.Parameters.BatchSize)*int64(plan.Recipe.Parameters.MaxAudioSeconds)*32000*4, "mono 16 kHz float32 input staging")
+		add("ram", "audio CTC host overhead", hostOverhead, "process, CUDA context, and filesystem cache headroom")
+		add("disk", "audio CTC adapter checkpoints", trainable*8, "final adapter and one bounded checkpoint copy")
 	case KindImageLoRASFT:
 		// Diffusion LoRA keeps the base UNet, VAE, and text encoder resident.
 		// Activations scale with pixel area and are the dominant term that the

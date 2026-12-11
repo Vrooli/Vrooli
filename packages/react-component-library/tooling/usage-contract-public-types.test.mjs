@@ -359,3 +359,46 @@ void [valid, missingContractFields, tooMany];
     await rm(fixtureRoot, { recursive: true, force: true });
   }
 });
+
+test("wrapped generic row payloads flow through packaged render, select and reorder callbacks", async () => {
+  const fixtureRoot = await mkdtemp(join(packageRoot, ".rcl-generic-row-consumer-"));
+  try {
+    const fixturePath = join(fixtureRoot, "consumer.tsx");
+    const rows = Array.from({ length: 21 }, (_, index) =>
+      `{ id: "r${index}", label: "Role", value: { profile: { command: "check" } } }`
+    ).join(", ");
+    await writeFile(fixturePath, `
+import { Sortable } from "@vrooli/react-component-library/Sortable/1.1.4";
+import { MasterDetail } from "@vrooli/react-component-library/MasterDetail/1.0.12";
+
+const roles = [{ id: "review", label: "Review", title: "Review", value: { profile: { command: "check" } } }];
+const sortable = <Sortable items={roles}
+  renderItem={(row, state) => row.value.profile.command + state.index}
+  onReorder={(rows, signal) => { rows[0]?.value.profile.command.toUpperCase(); signal.aborted satisfies boolean; }} />;
+const detail = <MasterDetail items={roles}
+  renderDetail={(row) => row.value.profile.command}
+  onSelect={(row) => { row.value.profile.command.toUpperCase(); }} />;
+// @ts-expect-error The inferred payload has no executable field.
+const invalidPayload = <Sortable items={roles} renderItem={(row) => row.value.profile.executable} />;
+// @ts-expect-error Sortable's literal collection is capped at twenty rows.
+const exceedsContract = <Sortable items={[${rows}]} />;
+// @ts-expect-error Sortable's item still requires a value.
+const missingValue = <Sortable items={[{id: "no-value", label: "No value"}]} />;
+void [sortable, detail, invalidPayload, exceedsContract, missingValue];
+`);
+    const program = ts.createProgram([fixturePath], {
+      target: ts.ScriptTarget.ES2022,
+      module: ts.ModuleKind.ESNext,
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      jsx: ts.JsxEmit.ReactJSX,
+      strict: true,
+      skipLibCheck: true,
+      noEmit: true,
+      baseUrl: packageRoot,
+    });
+    const diagnostics = ts.getPreEmitDiagnostics(program);
+    assert.deepEqual(diagnostics.map((item) => ts.flattenDiagnosticMessageText(item.messageText, "\n")), []);
+  } finally {
+    await rm(fixtureRoot, { recursive: true, force: true });
+  }
+});

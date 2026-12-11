@@ -23,7 +23,7 @@ func TestLeaseAcquireUsesOwnerIdentityAndVerifiedResidentWithoutRestart(t *testi
 	role, modelName := "decide.local.accurate", p.Roles["decide.local.accurate"].Model
 	model := p.Models[modelName]
 	var resident atomic.Bool
-	var loads, lifecycleCalls atomic.Int32
+	var loads atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/api/tags":
@@ -64,7 +64,6 @@ func TestLeaseAcquireUsesOwnerIdentityAndVerifiedResidentWithoutRestart(t *testi
 			}
 			return []upstream.ResidentModel{{Name: upstream.InstalledName(modelName) + "@sha256:" + model.Digest, Device: "cuda:0", SizeVRAM: model.Placement.VRAMBytes}}, nil
 		},
-		RunControlPlane: func(context.Context, string, ...string) ([]byte, error) { lifecycleCalls.Add(1); return nil, nil },
 	}
 	h.Stdin = bytes.NewBufferString(fmt.Sprintf(`{"owner":"device-control","resource_role":%q,"max_dwell_ms":120000,"queue_timeout_ms":3000}`, role))
 	if err := h.AcquireResidencyLease([]string{"--input-stdin", "--json"}); err != nil {
@@ -77,8 +76,8 @@ func TestLeaseAcquireUsesOwnerIdentityAndVerifiedResidentWithoutRestart(t *testi
 	if response.Status != "acquired" || response.ResourceRole != role || response.Model != modelName || response.Digest != model.Digest || response.DeclaredVRAMBytes != model.Placement.VRAMBytes || response.LeaseID == "" || response.ExpiresAtUnixMS <= time.Now().UnixMilli() || !response.MemoryObserved || response.ResidentBeforeAcquire || response.ObservedVRAMBytes != model.Placement.VRAMBytes || response.EnsureResidentMS < 0 {
 		t.Fatalf("lease response = %+v", response)
 	}
-	if loads.Load() != 1 || lifecycleCalls.Load() != 0 {
-		t.Fatalf("loads=%d lifecycle calls=%d", loads.Load(), lifecycleCalls.Load())
+	if loads.Load() != 1 {
+		t.Fatalf("loads=%d", loads.Load())
 	}
 }
 

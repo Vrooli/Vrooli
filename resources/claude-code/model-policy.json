@@ -373,7 +373,7 @@
   },
   "provenance": {
     "source": "policy refresh by local user matthalloran8 (no agent signal) from Claude Code 2.1.321 built-in model catalog",
-    "observed_at": "2026-11-24"
+    "observed_at": "2026-12-09"
   },
   "billing": {
     "mode": "subscription",

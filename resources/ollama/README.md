@@ -237,10 +237,16 @@ reserve-model`, `confirm-model-reservation`, and `release-model-reservation`
 commands to hold a VRAM claim for the target model and currently resident
 models across startup, acquisition, and the first live inference checks. The
 reservation owner asks the shared capacity broker for strict no-reclaim
-admission before startup. The managed resource starts with that same exact
-reservation, then the capacity companion reconciles the claim to observed
-`/api/ps` residency after readiness succeeds. Reservations expire automatically
-if the preparing client exits before cleanup.
+admission before startup. The reserved amount is the ledger's sized amount for
+the model: the model tag is its rung, the declared figure is that rung's amount
+in `resource.json` (or the policy's `vram_gb_estimate` for a model the ladder
+does not list), and a settled footprint sets it. The managed resource starts with that same exact
+reservation. After the handoff the capacity companion keeps the claim while
+`/api/ps` shows models loaded and releases it when none are; it never resizes
+the claim to the observed residency. Use above the claim is still counted as
+occupied, and the measured footprint sizes the claim when it is next admitted.
+Reservations expire automatically if the preparing client exits before
+cleanup.
 
 Use the planner before adding a new Ollama dependency or when reviewing model
 churn across scenarios:

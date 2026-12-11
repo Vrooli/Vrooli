@@ -22,7 +22,6 @@ type Runtime struct {
 	PromptsDir         string
 	ConfigContentDir   string
 	RoutesDir          string
-	CredentialsFile    string
 	ManualModelsFile   string
 	APIBaseURL         string
 	DefaultRole        string
@@ -57,7 +56,6 @@ func Load() Runtime {
 		PromptsDir:         filepath.Join(contentRoot, "prompts"),
 		ConfigContentDir:   filepath.Join(contentRoot, "configs"),
 		RoutesDir:          filepath.Join(contentRoot, "routes"),
-		CredentialsFile:    firstNonEmpty(os.Getenv("OPENROUTER_CREDENTIALS_FILE"), filepath.Join(configRoot, "openrouter-credentials.json")),
 		ManualModelsFile:   firstNonEmpty(os.Getenv("OPENROUTER_MANUAL_MODELS_FILE"), filepath.Join(configRoot, "manual-models.json")),
 		APIBaseURL:         firstNonEmpty(os.Getenv("OPENROUTER_API_BASE"), defaultAPIBaseURL),
 		DefaultRole:        firstNonEmpty(os.Getenv("OPENROUTER_DEFAULT_ROLE"), "chat.default"),
@@ -87,7 +85,6 @@ func (r Runtime) Export() map[string]string {
 		"OPENROUTER_STATE_DIR":          r.StateRoot,
 		"OPENROUTER_API_BASE":           r.APIBaseURL,
 		"OPENROUTER_DEFAULT_ROLE":       r.DefaultRole,
-		"OPENROUTER_CREDENTIALS_FILE":   r.CredentialsFile,
 		"OPENROUTER_MANUAL_MODELS_FILE": r.ManualModelsFile,
 	}
 }

@@ -30,8 +30,8 @@ func TestRunQuantizeWithFakePinnedToolPersistsLineageAndSettlesClaims(t *testing
 	if record.State != StateVerified || len(record.Completed) != 1 || record.Completed[0].Output.Files[0].SHA256 == "" {
 		t.Fatalf("worker result = state %s completed %+v", record.State, record.Completed)
 	}
-	if fx.admission.completed != 1 || fx.admission.released != 1 || !fx.admission.heartbeat {
-		t.Fatalf("admission lifecycle = completed %d released %d heartbeated %t", fx.admission.completed, fx.admission.released, fx.admission.heartbeat)
+	if fx.admission.completed != 1 || fx.admission.released != 1 || !fx.admission.heartbeat.Load() {
+		t.Fatalf("admission lifecycle = completed %d released %d heartbeated %t", fx.admission.completed, fx.admission.released, fx.admission.heartbeat.Load())
 	}
 	if fx.process.starts.Load() != 1 {
 		t.Fatalf("fake process starts = %d", fx.process.starts.Load())
@@ -121,6 +121,25 @@ func TestRunQuantizeRetainsAdmissionWhenProcessStopIsUncertain(t *testing.T) {
 	}
 	if _, statErr := os.Stat(fx.plan.ArtifactPath); !os.IsNotExist(statErr) {
 		t.Fatalf("uncertain producer published an output: %v", statErr)
+	}
+}
+
+func TestRunQuantizeLosingTheAdmissionMidRunStopsTheProducerAndSettles(t *testing.T) {
+	fx := newWorkerFixture(t, false)
+	fx.process.runUntilCancelled = true
+	fx.admission.failHeartbeatsAfter = 1 // the pre-launch refresh succeeds; the first renewal fails
+	fx.deps.HeartbeatInterval = 10 * time.Millisecond
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	record, err := RunQuantize(ctx, fx.plan.JobID, fx.deps)
+	if err == nil || !strings.Contains(err.Error(), "variant admission renewal failed") || !strings.Contains(err.Error(), "lease lost mid-run") {
+		t.Fatalf("run error = %v, want the lost renewal named", err)
+	}
+	if record.State != StateInterrupted || fx.admission.completed != 1 || fx.admission.released != 1 {
+		t.Fatalf("lost admission did not stop and settle: state=%s completed=%d released=%d", record.State, fx.admission.completed, fx.admission.released)
+	}
+	if _, statErr := os.Stat(fx.plan.ArtifactPath); !os.IsNotExist(statErr) {
+		t.Fatalf("a producer that lost its admission published an output: %v", statErr)
 	}
 }
 
@@ -440,8 +459,8 @@ func newWorkerFixture(t *testing.T, interrupt bool) workerFixture {
 	processes := &fixtureSupervisor{interrupt: interrupt}
 	admission := &fixtureAdmission{receipt: WorkerAdmissionReceipt{
 		LeaseID: "lease-fixture", Attempt: 1, LeaseExpiresAt: time.Now().Add(time.Hour),
-		RAM:     HostClaimPin{ClaimID: "ram-fixture", Generation: 1, OwnerID: "resource-ollama:variant-fixture:ram", Kind: "ram", Amount: 1024, Status: "granted"},
-		CPU:     HostClaimPin{ClaimID: "cpu-fixture", Generation: 1, OwnerID: "resource-ollama:variant-fixture:cpu", Kind: "cpu", Amount: 4000, Status: "granted"},
+		RAM:     HostClaimPin{ClaimID: "ram-fixture", Generation: 1, OwnerID: workerDiskOwner + ":worker-fixture", Kind: "ram", Amount: 1024, Status: "granted"},
+		CPU:     HostClaimPin{ClaimID: "cpu-fixture", Generation: 1, OwnerID: workerDiskOwner + ":worker-fixture", Kind: "cpu", Amount: 4000, Status: "granted"},
 		DiskJob: capacity.DiskJobReceipt{ID: "disk-fixture", OwnerID: workerDiskOwner, JobID: workerDiskJobID(plan.JobID, 1), Status: "active", HeartbeatDeadline: time.Now().Add(time.Hour), Paths: []capacity.DiskJobPathReceipt{{Path: modelDir, PeakBytes: plan.DiskPaths[0].PeakBytes}}},
 		Paths:   []DiskPath{{Path: modelDir, Role: "variant-output", PeakBytes: 1 << 20}},
 	}}
@@ -525,15 +544,21 @@ func (f fakeStageAuthority) Verify(_ context.Context, req StageRequirement) (Ver
 
 type fixtureAdmission struct {
 	receipt      WorkerAdmissionReceipt
-	heartbeat    bool
+	heartbeat    atomic.Bool
 	heartbeatErr error
-	completed    int
-	released     int
+	// failHeartbeatsAfter, when positive, fails every heartbeat past that many.
+	failHeartbeatsAfter int32
+	heartbeats          atomic.Int32
+	completed           int
+	released            int
 }
 
 func (f *fixtureAdmission) Receipt() WorkerAdmissionReceipt { return f.receipt }
 func (f *fixtureAdmission) Heartbeat(context.Context) error {
-	f.heartbeat = true
+	f.heartbeat.Store(true)
+	if n := f.heartbeats.Add(1); f.failHeartbeatsAfter > 0 && n > f.failHeartbeatsAfter {
+		return errors.New("lease lost mid-run")
+	}
 	return f.heartbeatErr
 }
 func (f *fixtureAdmission) Complete(_ context.Context, samples []capacity.DiskJobPathSample) (capacity.DiskJobReceipt, error) {
@@ -571,16 +596,22 @@ func (f *fixtureAdmitter) Reattach(context.Context, WorkerAdmissionReceipt) (Wor
 }
 
 type fixtureSupervisor struct {
-	starts           atomic.Int32
-	interrupt        bool
-	live             bool
-	livePID          int
-	liveIncarnation  string
-	verifyStoppedErr error
+	starts    atomic.Int32
+	interrupt bool
+	// runUntilCancelled makes the producer run until the context it was started
+	// under is cancelled, as a real producer does.
+	runUntilCancelled bool
+	live              bool
+	livePID           int
+	liveIncarnation   string
+	verifyStoppedErr  error
 }
 
-func (f *fixtureSupervisor) Start(_ context.Context, _ string, argv []string, _ string, _ string, _ string) (ManagedProcess, error) {
+func (f *fixtureSupervisor) Start(ctx context.Context, _ string, argv []string, _ string, _ string, _ string) (ManagedProcess, error) {
 	f.starts.Add(1)
+	if f.runUntilCancelled {
+		return &fixtureProcess{pid: 1236, incarnation: "fixture-cancelled", stopped: true, verifyErr: f.verifyStoppedErr, runUntil: ctx}, nil
+	}
 	if !f.interrupt {
 		if err := os.WriteFile(argv[1], []byte("GGUFcandidate"), 0o600); err != nil {
 			return nil, err
@@ -599,11 +630,18 @@ type fixtureProcess struct {
 	waitErr     error
 	stopped     bool
 	verifyErr   error
+	runUntil    context.Context
 }
 
-func (f *fixtureProcess) PID() int                   { return f.pid }
-func (f *fixtureProcess) Incarnation() string        { return f.incarnation }
-func (f *fixtureProcess) Wait() error                { return f.waitErr }
+func (f *fixtureProcess) PID() int            { return f.pid }
+func (f *fixtureProcess) Incarnation() string { return f.incarnation }
+func (f *fixtureProcess) Wait() error {
+	if f.runUntil != nil {
+		<-f.runUntil.Done()
+		return f.runUntil.Err()
+	}
+	return f.waitErr
+}
 func (f *fixtureProcess) Stop(context.Context) error { f.stopped = true; return nil }
 func (f *fixtureProcess) VerifyStopped(context.Context) error {
 	if f.verifyErr != nil {

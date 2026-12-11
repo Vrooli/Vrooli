@@ -88,6 +88,13 @@ stale. Vrooli's own state, cache, and log directories stay resource-scoped.
 
 `resource-opencode config path` prints the file the current environment writes.
 
+The OpenCode Go default is not a Go constant: `config ensure` resolves the
+`code.flatrate` role from `resources/opencode/model-policy.json` and projects
+that model. `OPENCODE_GO_DEFAULT_MODEL` overrides it explicitly. If the policy
+cannot be read during a bootstrap install, a documented fallback is used and a
+warning names it, so a fresh host can still start. `resource-opencode policy
+refresh` is the one writer that updates that catalog.
+
 `vrooli resource install opencode` writes a default model into
 `opencode.json` (preserving any `permission.bash` map already present) and
 syncs the OpenRouter key into `auth.json`.
@@ -133,30 +140,48 @@ syncs the OpenRouter key into `auth.json`.
 ### Harness contract and admission
 
 The executable contract is `packages/cli-core/harnesscontract/contract.json`.
-It declares the capability ladder, seven run/tool/provider/model/compaction/
-subagent/permission state machines, an executable control surface bound to those
-machines, the ordered error taxonomy, and the context/cache/compression
-economics. See [HARNESS-CONTRACT.md](docs/HARNESS-CONTRACT.md).
+It declares the capability ladder, eleven run/tool/provider/model/compaction/
+subagent/permission/session/mcp/form/inbox state machines, an executable control
+surface bound to those machines, the ordered error taxonomy, and the
+context/cache/compression economics. See [HARNESS-CONTRACT.md](docs/HARNESS-CONTRACT.md).
 
 ```bash
 resource-ollama models probe-tools --model <model> \
   --write-evidence "$HOME/.vrooli/state/harness/evidence.json"
+resource-opencode config ensure --check
 resource-opencode harness conformance
 resource-opencode harness control --operation compact --state running --capabilities tools
-resource-opencode harness measure --since 7d
+resource-opencode harness apply --operation interrupt --state running --session <id>
+resource-opencode harness permissions --session <id>
+resource-opencode harness sessions --limit 5
+resource-opencode harness messages --session <id> --limit 5
+resource-opencode harness wait --session <id> --timeout-seconds 30
+resource-opencode harness evaluate --role code.local --model <model> --since 7d
+resource-opencode harness evaluate --role code.local --model <model> --offline
+resource-opencode harness coverage --check
+resource-opencode harness measure --since 7d --write
+resource-opencode harness measure --since 7d --by all
+resource-opencode harness audit --since 7d
 ```
 
-`probe-tools` exercises the native tool path (exact structured call, argument
-fidelity including a constrained enum, tool-result use, honest error reporting,
-no silent retry, no empty turn). Evidence is digest-bound and expires. The
-projection refuses an unmeasured local model: it cannot become the default and
-it is not exposed in the picker. `config ensure` is the only writer; there is no
-Python projector and no hand-written chat agent.
+`probe-tools` exercises the native tool path using the real OpenCode tool
+surface (exact structured `write` call, argument fidelity, an exact
+`image-tools ai generate` shell command, tool-result use, honest error
+reporting, no silent retry, no empty turn). Evidence is digest-bound and
+expires. The projection refuses an unmeasured local model: it cannot become the
+default and it is not exposed in the picker. `config ensure` is the only writer;
+there is no Python projector and no hand-written chat agent.
+
+For the complete local-model path from chat model to measured OpenCode agent —
+dataset builder, tool-schema-aware QLoRA trainer, GGUF LoRA conversion, Ollama
+derived model, policy/evidence, and a verified multi-turn image-tools run — see
+[OPENCODE-TOOL-ADAPTER.md](../model-forge/docs/OPENCODE-TOOL-ADAPTER.md).
 
 `harness measure` reads the session store read-only and checks observed empty
-turns, tool errors, compaction failures and cache reuse against the contract's
-thresholds. It classifies every failure by the layer that must change and shows
-unclassified samples, so the taxonomy is improved from data rather than guesses.
+turns, tool errors, compaction failures, cache reuse and latency phases against
+the contract's thresholds. It classifies every failure by the layer that must
+change and shows unclassified samples, so the taxonomy is improved from data
+rather than guesses.
 
 ### Local agent profile
 

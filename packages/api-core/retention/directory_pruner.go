@@ -189,7 +189,7 @@ func (p *DirectoryPruner) Delete(ctx context.Context, candidates Candidates, bat
 		if !PathContains(p.cfg.Path, filepath.Clean(candidate.Path)) || ProtectedPathOverlap(candidate.Path, p.protectedRoots) {
 			return receipt, fmt.Errorf("refusing to remove path outside directory target: %s", candidate.Path)
 		}
-		if protectedGlob(candidate.Path, p.cfg.ProtectedGlobs) {
+		if protectedGlobMatch(candidate.Path, p.cfg.ProtectedGlobs) {
 			return receipt, fmt.Errorf("refusing to remove protected path pattern: %s", candidate.Path)
 		}
 		resolved, resolveErr := filepath.EvalSymlinks(candidate.Path)
@@ -242,23 +242,6 @@ func (p *DirectoryPruner) Delete(ctx context.Context, candidates Candidates, bat
 	}
 	receipt.Duration = time.Since(started)
 	return receipt, nil
-}
-
-func protectedGlob(path string, patterns []string) bool {
-	path = filepath.Clean(path)
-	for _, pattern := range patterns {
-		pattern = strings.TrimSpace(pattern)
-		if pattern == "" {
-			continue
-		}
-		if matched, _ := filepath.Match(pattern, path); matched {
-			return true
-		}
-		if matched, _ := filepath.Match(pattern, filepath.Base(path)); matched {
-			return true
-		}
-	}
-	return false
 }
 
 // Measure reports the total size and count of the directory's top-level entries.
@@ -377,7 +360,7 @@ func (p *DirectoryPruner) scan(ctx context.Context) ([]entry, error) {
 }
 
 func (p *DirectoryPruner) eligible(ctx context.Context, path string) (bool, error) {
-	if protectedGlob(path, p.cfg.ProtectedGlobs) {
+	if protectedGlobMatch(path, p.cfg.ProtectedGlobs) {
 		return false, nil
 	}
 	if p.cfg.Eligible != nil {

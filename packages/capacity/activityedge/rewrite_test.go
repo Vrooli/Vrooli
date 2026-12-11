@@ -10,6 +10,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/vrooli/vrooli/packages/capacity/companion/companiontest"
 )
 
 func TestRewriteNormalizesRequestsBeforeForwardingAndRejectsOnError(t *testing.T) {
@@ -73,7 +75,7 @@ func TestRewriteCompletionReachesTheUpstreamDirectlyUntilDrained(t *testing.T) {
 	defer upstream.Close()
 
 	h := New("rewrite-fixture", "127.0.0.1:0", strings.TrimPrefix(upstream.URL, "http://"), MatchPaths([]string{http.MethodPost}, "/work"))
-	h.Exec = func(context.Context, string, ...string) ([]byte, error) { return nil, nil }
+	h.Ledger = companiontest.NewHost(t).Ledger
 	results := make(chan error, 2)
 	h.Rewrite = func(*http.Request) (Completion, error) {
 		return func(u Upstream) {

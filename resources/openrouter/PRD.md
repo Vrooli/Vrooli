@@ -231,9 +231,9 @@ standard_actions:
 
 resource_specific_actions:
   - name: configure
-    description: Set OpenRouter API key and preferences
-    flags: [--api-key <key>, --default-model <model>]
-    example: resource-openrouter configure --api-key "sk-or-..."
+    description: Provision the OpenRouter API key through Credential Authority from standard input
+    flags: []
+    example: resource-openrouter configure
     
   - name: list-models
     description: List all available models with pricing
@@ -593,7 +593,7 @@ release_management:
 
 ### Operational Validation
 - [x] Deployment procedures documented and tested
-- [x] Backup and recovery procedures verified (via credentials file)
+- [ ] Backup and recovery through Credential Authority verified
 - [x] Upgrade and rollback procedures validated
 - [x] Troubleshooting documentation complete
 - [x] Performance under load verified (minimal overhead confirmed)

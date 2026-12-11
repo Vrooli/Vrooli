@@ -5,9 +5,6 @@
 import type { StreamTurnDiagnostic } from "../streamDiagnostic";
 import type { WakeWordCaptureHandoff } from "./wakeword/passiveListener";
 
-/** Sentinel error value indicating Whisper transcription failed after retries. */
-export const WHISPER_FAILED_SENTINEL = "__WHISPER_FAILED__";
-
 /** 48kbps balances Whisper accuracy with minimal bandwidth (~6KB/s on localhost). */
 export const AUDIO_BITRATE = 48_000;
 
@@ -16,50 +13,70 @@ export function computeFinalTimeout(recordingDurationMs: number): number {
   return Math.min(60_000, Math.max(10_000, recordingDurationMs * 2));
 }
 
-/**
- * Map a `getUserMedia` rejection to an honest, user-actionable message — and
- * always log the raw cause.
- *
- * The browser rejects `getUserMedia` with a `DOMException` whose `name` is the
- * real cause. A bare `catch` that unconditionally reports "Microphone access
- * denied" is wrong for the common NON-permission failures and actively
- * misleads: it sends the user to browser permission settings that are already
- * correct. That is exactly the "Settings mic test works, but the main mic
- * button says access denied" report — the same origin/permission is granted
- * (the test proves it), so the button's failure is really `NotReadableError`
- * (device held by another capture — passive wake-word listener, low-latency
- * pre-warm, or another tab/app) or `NotFoundError` (no input device), NOT a
- * denial. Classify by `name` so the message matches reality, and log the raw
- * `name`/`message` so the true cause is never swallowed again.
- */
-export function classifyMicError(err: unknown): string {
-  // Secure-context gate — the #1 "works on my computer, not my phone" cause.
-  //
-  // getUserMedia (on navigator.mediaDevices) is exposed ONLY in a secure context:
-  // HTTPS, or a loopback origin (localhost / 127.0.0.1) which browsers treat as
-  // secure. A desktop hitting http://localhost works; a phone reaching the same
-  // self-hosted machine over a plain http:// LAN address (e.g. 192.168.x.x) is
-  // NOT a secure context, so on iOS/Safari `navigator.mediaDevices` is undefined
-  // and the call throws a plain TypeError — not a permission DOMException.
-  // Reporting "access denied" there is doubly wrong: it isn't a denial, and it
-  // sends the user to permission settings that can never fix it. Detect the
-  // missing secure context first and point at the actual fix (use HTTPS).
-  // Feature-detect via a local — this is detection, not acquisition, and the
-  // audio-boundary guard reserves the getUserMedia access literal for the mic
-  // ownership registry.
+const voiceProviderFailurePolicy = {
+  microphone_permission_denied: { source: "capture", category: "authorization", retry: false, message: "Microphone access was denied. Allow microphone access and try again." },
+  microphone_secure_context_required: { source: "capture", category: "dependency", retry: false, message: "Microphone access requires a secure HTTPS connection." },
+  microphone_device_busy: { source: "capture", category: "dependency", retry: true, message: "The microphone is busy or held by another app or tab. Close the other user and try again." },
+  microphone_device_missing: { source: "capture", category: "dependency", retry: false, message: "No usable microphone was found. Check the input device." },
+  microphone_access_lost: { source: "capture", category: "dependency", retry: true, message: "Microphone access was lost and could not be reacquired." },
+  microphone_permission_revoked: { source: "capture", category: "authorization", retry: false, message: "Microphone permission was revoked. Restore browser microphone access before starting a new turn." },
+  capture_start_failed: { source: "capture", category: "internal", retry: true, message: "Voice input could not start. Check microphone access and try again." },
+  capture_startup_buffer_full: { source: "capture", category: "resource_limit", retry: false, message: "Browser audio storage took too long to open. Try again." },
+  capability_check_failed: { source: "transcription", category: "dependency", retry: true, message: "Voice service readiness could not be confirmed. Try again." },
+  transcription_unavailable: { source: "transcription", category: "dependency", retry: true, message: "The speech service is unavailable. Try again when it recovers." },
+  streaming_unavailable: { source: "transcription", category: "dependency", retry: false, message: "Persistent voice mode requires an available streaming speech backend." },
+  retained_audio_budget_exceeded: { source: "capture", category: "resource_limit", retry: false, message: "This recording exceeds the retained-audio limit. Try a shorter turn." },
+  audio_recovery_storage_failed: { source: "capture", category: "internal", retry: true, message: "Audio recovery storage failed. The captured turn was retained for recovery." },
+  transcription_failed: { source: "transcription", category: "dependency", retry: true, message: "Durable transcription failed. The retained audio can be retried when the speech service is available." },
+  composition_mismatch: { source: "transcription", category: "validation", retry: false, message: "The selected speech model changed during this turn. Start a new turn with the selected model." },
+  incomplete_coverage: { source: "transcription", category: "dependency", retry: true, message: "The speech service could not confirm the complete captured turn. Try again." },
+  retained_route_unavailable: { source: "transcription", category: "dependency", retry: false, message: "Retained audio could not be sent because the exact recovery route is unavailable." },
+  no_recoverable_audio: { source: "transcription", category: "dependency", retry: false, message: "Streaming ended without recoverable audio. Start a new turn and try again." },
+  http_fallback_failed: { source: "transcription", category: "dependency", retry: true, message: "Streaming transcription and retained-audio recovery both failed." },
+  journal_restore_failed: { source: "capture", category: "internal", retry: true, message: "The previous voice session's recovery journal is unavailable. New audio could not be saved; check browser storage and retry." },
+} as const;
+
+export type VoiceProviderFailureCode = keyof typeof voiceProviderFailurePolicy;
+export type VoiceProviderFailure = {
+  [Code in VoiceProviderFailureCode]: Readonly<{ code: Code } & typeof voiceProviderFailurePolicy[Code]>;
+}[VoiceProviderFailureCode];
+
+/** Construct the curated, privacy-safe error record emitted by a provider. */
+export function createVoiceProviderFailure(code: VoiceProviderFailureCode): VoiceProviderFailure {
+  return { code, ...voiceProviderFailurePolicy[code] } as VoiceProviderFailure;
+}
+
+/** Map service codes through the allowlist; unrecognized values never escape. */
+export function classifyVoiceProviderFailure(code: string): VoiceProviderFailure {
+  if (code === "retained_audio_budget_exceeded") {
+    return createVoiceProviderFailure(code);
+  }
+  const policy = Object.prototype.hasOwnProperty.call(voiceProviderFailurePolicy, code)
+    ? voiceProviderFailurePolicy[code as VoiceProviderFailureCode]
+    : undefined;
+  return policy?.source === "transcription"
+    ? createVoiceProviderFailure(code as VoiceProviderFailureCode)
+    : createVoiceProviderFailure("transcription_failed");
+}
+
+/** Preserve provider-owned startup codes; classify browser capture errors by DOMException name. */
+export function classifyProviderStartFailure(error: unknown): VoiceProviderFailure {
+  const code = typeof error === "object" && error !== null && "code" in error
+    ? (error as { code?: unknown }).code
+    : undefined;
+  return typeof code === "string" && Object.prototype.hasOwnProperty.call(voiceProviderFailurePolicy, code)
+    ? createVoiceProviderFailure(code as VoiceProviderFailureCode)
+    : classifyMicFailure(error);
+}
+
+/** Classify a getUserMedia rejection by the browser's stable exception name. */
+export function classifyMicFailure(err: unknown): VoiceProviderFailure {
   const mediaDevices = typeof navigator !== "undefined" ? navigator.mediaDevices : undefined;
   const insecure =
     (typeof window !== "undefined" && window.isSecureContext === false) ||
     !mediaDevices ||
     typeof mediaDevices.getUserMedia !== "function";
-  if (insecure) {
-    console.warn(
-      "[voice] getUserMedia unavailable: isSecureContext=%s hasMediaDevices=%s",
-      typeof window !== "undefined" ? window.isSecureContext : "(no window)",
-      typeof navigator !== "undefined" && !!navigator.mediaDevices,
-    );
-    return "Microphone needs a secure (HTTPS) connection. Open this site over HTTPS — on a phone, a plain http:// address (like a LAN IP) blocks the mic on iOS/Safari.";
-  }
+  if (insecure) return createVoiceProviderFailure("microphone_secure_context_required");
 
   const name =
     err instanceof DOMException
@@ -67,23 +84,18 @@ export function classifyMicError(err: unknown): string {
       : typeof err === "object" && err !== null && "name" in err
         ? String((err as { name: unknown }).name)
         : "";
-  console.warn(
-    "[voice] getUserMedia failed: name=%s message=%s",
-    name || "(unknown)",
-    err instanceof Error ? err.message : String(err),
-  );
   switch (name) {
     case "NotAllowedError":
     case "SecurityError":
-      return "Microphone access denied";
+      return createVoiceProviderFailure("microphone_permission_denied");
     case "NotReadableError":
     case "AbortError":
-      return "Microphone is busy or held by another app/tab — close the other user and try again";
+      return createVoiceProviderFailure("microphone_device_busy");
     case "NotFoundError":
     case "OverconstrainedError":
-      return "No usable microphone found — check your input device";
+      return createVoiceProviderFailure("microphone_device_missing");
     default:
-      return "Could not start the microphone — try again";
+      return createVoiceProviderFailure("capture_start_failed");
   }
 }
 
@@ -298,7 +310,8 @@ export interface TranscriptionProvider {
    * that returns early on empty text leaves the UI wedged in "transcribing".
    */
   onResult: ((text: string) => void) | null;
-  onError: ((error: string) => void) | null;
+  /** Terminal failure with stable classification and curated user-facing copy. */
+  onError: ((error: VoiceProviderFailure) => void) | null;
   onPartial?: ((text: string, segmentLocal?: boolean) => void) | null;
   onStatus?: ((status: { code: string; message: string }) => void) | null;
   onDiagnostic?: ((diagnostic: StreamTurnDiagnostic) => void) | null;

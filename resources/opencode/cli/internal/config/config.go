@@ -24,6 +24,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/vrooli/cli-core/harnesscontract"
 	"github.com/vrooli/vrooli/internal/cliout"
 )
 
@@ -420,6 +421,49 @@ func writeOllamaProvider(top map[string]json.RawMessage, op *OllamaProvider) err
 // model is present in the resource-projected Ollama catalog. It preserves all
 // unrelated config fields and does not add arbitrary model IDs to the provider.
 func SelectOllamaModel(data []byte, model string) ([]byte, error) {
+	top, err := selectOllamaModelDocument(data, model)
+	if err != nil {
+		return nil, err
+	}
+	// Keep an already-managed local agent bound to the model that is now
+	// selected. The agent block itself is owned by Ensure or
+	// SelectOllamaModelWithProfile; this only rebinds it.
+	if raw, ok := top[keyAgent]; ok && len(raw) > 0 {
+		agents := map[string]json.RawMessage{}
+		if err := json.Unmarshal(raw, &agents); err != nil {
+			return nil, fmt.Errorf("parse agent block: %w", err)
+		}
+		if local, ok := agents[localAgentID]; ok && len(local) > 0 {
+			entry := map[string]json.RawMessage{}
+			if err := json.Unmarshal(local, &entry); err != nil {
+				return nil, fmt.Errorf("parse local agent: %w", err)
+			}
+			entry["model"] = mustRaw(ollamaProviderID + "/" + model)
+			agents[localAgentID] = mustRaw(entry)
+			top[keyAgent] = mustRaw(agents)
+			top[keyDefaultAgent] = mustRaw(localAgentID)
+		}
+	}
+	return marshalDoc(top)
+}
+
+// SelectOllamaModelWithProfile selects a projected model and projects the
+// managed compact agent in the same write. A model-only selection would leave
+// OpenCode's full build agent active, exposing tools the model was never
+// measured on.
+func SelectOllamaModelWithProfile(data []byte, model string, profile LocalAgent) ([]byte, error) {
+	top, err := selectOllamaModelDocument(data, model)
+	if err != nil {
+		return nil, err
+	}
+	profile.Model = ollamaProviderID + "/" + model
+	if err := writeLocalAgent(top, &profile); err != nil {
+		return nil, err
+	}
+	return marshalDoc(top)
+}
+
+func selectOllamaModelDocument(data []byte, model string) (map[string]json.RawMessage, error) {
 	model = strings.TrimSpace(model)
 	if model == "" {
 		return nil, fmt.Errorf("Ollama model reference must be non-empty")
@@ -453,26 +497,28 @@ func SelectOllamaModel(data []byte, model string) ([]byte, error) {
 	}
 	top[keyModel] = mustRaw(ollamaProviderID + "/" + model)
 	top[keySmallModel] = mustRaw(ollamaProviderID + "/" + model)
-	// Keep the managed local agent bound to the model that is now selected. The
-	// agent block itself is owned by Ensure; this only rebinds it so a later
-	// selection cannot run the compact prompt against a stale model.
-	if raw, ok := top[keyAgent]; ok && len(raw) > 0 {
-		agents := map[string]json.RawMessage{}
-		if err := json.Unmarshal(raw, &agents); err != nil {
-			return nil, fmt.Errorf("parse agent block: %w", err)
-		}
-		if local, ok := agents[localAgentID]; ok && len(local) > 0 {
-			entry := map[string]json.RawMessage{}
-			if err := json.Unmarshal(local, &entry); err != nil {
-				return nil, fmt.Errorf("parse local agent: %w", err)
-			}
-			entry["model"] = mustRaw(ollamaProviderID + "/" + model)
-			agents[localAgentID] = mustRaw(entry)
-			top[keyAgent] = mustRaw(agents)
-			top[keyDefaultAgent] = mustRaw(localAgentID)
-		}
+	return top, nil
+}
+
+// LocalAgentProfile loads the managed compact agent from the harness contract.
+// It is the single source for the prompt, steps and measured tool map, so the
+// projection and the probe suite cannot drift into two different surfaces.
+func LocalAgentProfile() (LocalAgent, error) {
+	contract, err := harnesscontract.Load("")
+	if err != nil {
+		return LocalAgent{}, fmt.Errorf("load harness contract for the local agent profile: %w", err)
 	}
-	return marshalDoc(top)
+	profile, ok := contract.AgentProfile("local-compact")
+	if !ok {
+		return LocalAgent{}, fmt.Errorf("harness contract does not declare the local-compact agent profile")
+	}
+	return LocalAgent{
+		Description: profile.Description,
+		Mode:        profile.Mode,
+		Prompt:      profile.Prompt,
+		Steps:       profile.Steps,
+		Tools:       profile.Tools,
+	}, nil
 }
 
 // SelectLocalLlamaCPPModel projects the pinned managed llama.cpp endpoint and

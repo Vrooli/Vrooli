@@ -11,23 +11,58 @@ public final class StatusProvider extends ContentProvider {
     @Override public boolean onCreate() { return true; }
     @Override public Cursor query(Uri uri, String[] projection, String selection, String[] args, String sort) {
         if (!"/state".equals(uri.getPath()) || selection != null || args != null || sort != null) throw new IllegalArgumentException("status_state_only");
-        android.content.SharedPreferences p = getContext().getSharedPreferences("portal-tv", android.content.Context.MODE_PRIVATE);
+        android.content.SharedPreferences p = StatusValuePolicy.read(
+                () -> getContext().getSharedPreferences("portal-tv", android.content.Context.MODE_PRIVATE), null);
         MatrixCursor c = new MatrixCursor(new String[]{"key", "value"});
-        c.addRow(new Object[]{"home.requested", Boolean.toString(p.getBoolean(HomeOverrideService.ENABLED, false))});
-        c.addRow(new Object[]{"home.allowed", Boolean.toString(HomeIntegration.overrideAllowed(getContext()))});
+        boolean portalHomeSelected = StatusValuePolicy.read(() -> {
+            android.content.Intent homeIntent = new android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME);
+            android.content.pm.ResolveInfo selectedHome = getContext().getPackageManager().resolveActivity(homeIntent, 0);
+            return selectedHome != null && selectedHome.activityInfo != null
+                    && getContext().getPackageName().equals(selectedHome.activityInfo.packageName);
+        }, false);
+        c.addRow(new Object[]{"home.selected", Boolean.toString(portalHomeSelected)});
+        c.addRow(new Object[]{"launcher.foreground", Boolean.toString(booleanValue(p, "launcher.foreground", false))});
+        c.addRow(new Object[]{"launcher.last_resumed_at_ms", Long.toString(longValue(p, "launcher.last_resumed_at_ms", 0))});
+        c.addRow(new Object[]{"launcher.last_paused_at_ms", Long.toString(longValue(p, "launcher.last_paused_at_ms", 0))});
+        c.addRow(new Object[]{"home.requested", Boolean.toString(booleanValue(p, HomeOverrideService.ENABLED, false))});
+        c.addRow(new Object[]{"home.allowed", Boolean.toString(StatusValuePolicy.read(() -> HomeIntegration.overrideAllowed(getContext()), false))});
         c.addRow(new Object[]{"home.connected", Boolean.toString(HomeOverrideService.connected())});
         c.addRow(new Object[]{"home.foreground", Boolean.toString(HomeOverrideService.foreground())});
-        c.addRow(new Object[]{"home.pause_reason", p.getString("home-override-pause", "none")});
-        c.addRow(new Object[]{"home.previous", p.getString("previous-home", "unknown")});
+        c.addRow(new Object[]{"home.pause_reason", stringValue(p, "home-override-pause", "none")});
+        c.addRow(new Object[]{"home.previous", stringValue(p, "previous-home", "unknown")});
         c.addRow(new Object[]{"home.last_stock_class", HomeOverrideService.lastStockClass()});
-        c.addRow(new Object[]{"home.boot_seen", Integer.toString(p.getInt("home-override-boot", -1))});
-        c.addRow(new Object[]{"home.broadcast_boot", Integer.toString(p.getInt("home-override-broadcast-boot", -1))});
-        c.addRow(new Object[]{"home.broadcast_time_ms", Long.toString(p.getLong("home-override-broadcast-time", 0))});
-        c.addRow(new Object[]{"home.connected_boot", Integer.toString(p.getInt("home-override-connected-boot", -1))});
-        c.addRow(new Object[]{"home.last_event", p.getString("home-override-last-event", "unknown")});
-        c.addRow(new Object[]{"home.last_event_time_ms", Long.toString(p.getLong("home-override-last-event-time", 0))});
+        c.addRow(new Object[]{"home.boot_seen", Integer.toString(intValue(p, "home-override-boot", -1))});
+        c.addRow(new Object[]{"home.broadcast_boot", Integer.toString(intValue(p, "home-override-broadcast-boot", -1))});
+        c.addRow(new Object[]{"home.broadcast_state", stringValue(p, "home-override-broadcast-state", "unknown")});
+        c.addRow(new Object[]{"home.broadcast_time_ms", Long.toString(longValue(p, "home-override-broadcast-time", 0))});
+        c.addRow(new Object[]{"home.connected_boot", Integer.toString(intValue(p, "home-override-connected-boot", -1))});
+        c.addRow(new Object[]{"home.last_event", stringValue(p, "home-override-last-event", "unknown")});
+        c.addRow(new Object[]{"home.last_event_time_ms", Long.toString(longValue(p, "home-override-last-event-time", 0))});
+        c.addRow(new Object[]{"process.started_at_ms", Long.toString(longValue(p, "process.started_at_ms", 0))});
+        c.addRow(new Object[]{"process.started_boot_count", Integer.toString(intValue(p, "process.started_boot_count", -1))});
+        c.addRow(new Object[]{"process.build_version_code", Integer.toString(intValue(p, "process.build_version_code", -1))});
+        c.addRow(new Object[]{"process.build_version_name", stringValue(p, "process.build_version_name", "unknown")});
+        c.addRow(new Object[]{"process.exit.history_state", stringValue(p, "process.exit.state", "unrecorded")});
+        c.addRow(new Object[]{"process.exit.history_reason", stringValue(p, "process.exit.reason", "unknown")});
+        c.addRow(new Object[]{"process.exit.history_reason_code", Integer.toString(intValue(p, "process.exit.reason_code", -1))});
+        c.addRow(new Object[]{"process.exit.history_status", Integer.toString(intValue(p, "process.exit.status", -1))});
+        c.addRow(new Object[]{"process.exit.history_importance", Integer.toString(intValue(p, "process.exit.importance", -1))});
+        c.addRow(new Object[]{"process.exit.history_timestamp_ms", Long.toString(longValue(p, "process.exit.timestamp_ms", 0))});
+        c.addRow(new Object[]{"process.exit.history_observed_at_ms", Long.toString(longValue(p, "process.exit.observed_at_ms", 0))});
         for (java.util.Map.Entry<String, String> metric : UiTimings.snapshot().entrySet()) c.addRow(new Object[]{metric.getKey(), metric.getValue()});
         return c;
+    }
+    private static boolean booleanValue(android.content.SharedPreferences p, String key, boolean fallback) {
+        return StatusValuePolicy.read(() -> p.getBoolean(key, fallback), fallback);
+    }
+    private static int intValue(android.content.SharedPreferences p, String key, int fallback) {
+        return StatusValuePolicy.read(() -> p.getInt(key, fallback), fallback);
+    }
+    private static long longValue(android.content.SharedPreferences p, String key, long fallback) {
+        return StatusValuePolicy.read(() -> p.getLong(key, fallback), fallback);
+    }
+    private static String stringValue(android.content.SharedPreferences p, String key, String fallback) {
+        return StatusValuePolicy.read(() -> p.getString(key, fallback), fallback);
     }
     @Override public String getType(Uri uri) { return "vnd.android.cursor.dir/vnd.vrooli.status"; }
     @Override public Uri insert(Uri uri, ContentValues values) { throw new UnsupportedOperationException("read_only"); }

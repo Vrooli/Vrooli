@@ -6,36 +6,14 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"sync"
 	"testing"
 	"time"
 
 	_ "modernc.org/sqlite"
 
 	"github.com/vrooli/api-core/database"
-	"github.com/vrooli/api-core/schedule"
+	"github.com/vrooli/api-core/scheduletest"
 )
-
-// fakeClock is a minimal Clock fake for lease-TTL tests.
-type fakeClock struct {
-	mu  sync.Mutex
-	now time.Time
-}
-
-func (c *fakeClock) Now() time.Time {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.now
-}
-
-func (c *fakeClock) Advance(d time.Duration) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.now = c.now.Add(d)
-}
-func (c *fakeClock) NewTimer(d time.Duration) schedule.Timer   { return schedule.System().NewTimer(d) }
-func (c *fakeClock) NewTicker(d time.Duration) schedule.Ticker { return schedule.System().NewTicker(d) }
-func (c *fakeClock) Sleep(d time.Duration)                     { c.Advance(d) }
 
 func openWithClock(t *testing.T, clock database.Clock) *database.RoutedDB {
 	t.Helper()
@@ -118,7 +96,7 @@ func TestPrimaryFingerprintCachesEnvironmentResolvedSQLiteTargetAtOpen(t *testin
 }
 
 func TestRoutedDB_Lease_DefaultTTL(t *testing.T) {
-	clock := &fakeClock{now: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}
+	clock := scheduletest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
 	r := openWithClock(t, clock)
 
 	testPath := filepath.Join(t.TempDir(), "test.db")
@@ -145,7 +123,7 @@ func TestRoutedDB_Lease_DefaultTTL(t *testing.T) {
 }
 
 func TestRoutedDB_Lease_PickFallsBackToPrimaryAfterExpiry(t *testing.T) {
-	clock := &fakeClock{now: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}
+	clock := scheduletest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
 	r := openWithClock(t, clock)
 
 	primaryDB := r.Primary()
@@ -181,7 +159,7 @@ func TestRoutedDB_Lease_PickFallsBackToPrimaryAfterExpiry(t *testing.T) {
 }
 
 func TestRoutedDB_InstallDifferentLeaseReclaimsExpiredPoolWithoutRoutingRead(t *testing.T) {
-	clock := &fakeClock{now: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}
+	clock := scheduletest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
 	r := openWithClock(t, clock)
 	if _, err := r.Primary().ExecContext(context.Background(), `CREATE TABLE t (v TEXT)`); err != nil {
 		t.Fatalf("create primary table: %v", err)
@@ -233,7 +211,7 @@ func TestRoutedDB_InstallDifferentLeaseReclaimsExpiredPoolWithoutRoutingRead(t *
 }
 
 func TestRoutedDB_InstallDifferentLeaseRechecksRenewedOwnerAfterPoolPreparation(t *testing.T) {
-	clock := &fakeClock{now: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}
+	clock := scheduletest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
 	r := openWithClock(t, clock)
 	firstPath := filepath.Join(t.TempDir(), "first.db")
 	secondPath := filepath.Join(t.TempDir(), "second.db")
@@ -289,7 +267,7 @@ func TestRoutedDB_InstallDifferentLeaseRechecksRenewedOwnerAfterPoolPreparation(
 }
 
 func TestResumeTestPoolReplacesExpiredBindingAndKeepsOldPinsIsolated(t *testing.T) {
-	clock := &fakeClock{now: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}
+	clock := scheduletest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
 	r := openWithClock(t, clock)
 	if _, err := r.Primary().ExecContext(context.Background(), `CREATE TABLE t (v TEXT)`); err != nil {
 		t.Fatalf("create primary table: %v", err)
@@ -333,7 +311,7 @@ func TestResumeTestPoolReplacesExpiredBindingAndKeepsOldPinsIsolated(t *testing.
 }
 
 func TestResumeTestPoolRefusesSameIDLiveBinding(t *testing.T) {
-	clock := &fakeClock{now: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}
+	clock := scheduletest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
 	r := openWithClock(t, clock)
 	activePath := filepath.Join(t.TempDir(), "active.db")
 	resumePath := filepath.Join(t.TempDir(), "resume.db")
@@ -354,7 +332,7 @@ func TestResumeTestPoolRefusesSameIDLiveBinding(t *testing.T) {
 }
 
 func TestResumeTestPoolRejectsBindingThatExpiresDuringInitialization(t *testing.T) {
-	clock := &fakeClock{now: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}
+	clock := scheduletest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
 	r := openWithClock(t, clock)
 	retainedPath := filepath.Join(t.TempDir(), "retained.db")
 	seedPool(t, retainedPath, "RETAINED")
@@ -485,7 +463,7 @@ func TestPinnedTestPoolFromAnotherOwnerFailsWithoutClosingEitherPool(t *testing.
 }
 
 func TestPinnedTestPoolExpiryFailsClosedWithoutPrimaryFallback(t *testing.T) {
-	clock := &fakeClock{now: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}
+	clock := scheduletest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
 	r := openWithClock(t, clock)
 	primary := r.Primary()
 	if _, err := primary.ExecContext(context.Background(), `CREATE TABLE t (v TEXT)`); err != nil {
@@ -517,7 +495,7 @@ func TestPinnedTestPoolExpiryFailsClosedWithoutPrimaryFallback(t *testing.T) {
 }
 
 func TestRoutedDB_Heartbeat_ExtendsExpiry(t *testing.T) {
-	clock := &fakeClock{now: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}
+	clock := scheduletest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
 	r := openWithClock(t, clock)
 
 	testPath := filepath.Join(t.TempDir(), "test.db")
@@ -540,7 +518,7 @@ func TestRoutedDB_Heartbeat_ExtendsExpiry(t *testing.T) {
 }
 
 func TestRoutedDB_Heartbeat_RejectsWrongLease(t *testing.T) {
-	clock := &fakeClock{now: time.Now()}
+	clock := scheduletest.New(time.Now())
 	r := openWithClock(t, clock)
 
 	testPath := filepath.Join(t.TempDir(), "test.db")
@@ -561,7 +539,7 @@ func TestRoutedDB_Heartbeat_RejectsWrongLease(t *testing.T) {
 }
 
 func TestRoutedDB_LeaseStats_CountsTestPoolRequests(t *testing.T) {
-	clock := &fakeClock{now: time.Now()}
+	clock := scheduletest.New(time.Now())
 	r := openWithClock(t, clock)
 
 	testPath := filepath.Join(t.TempDir(), "test.db")
@@ -586,7 +564,7 @@ func TestRoutedDB_LeaseStats_CountsTestPoolRequests(t *testing.T) {
 }
 
 func TestRoutedDB_LeaseStats_CountsBypassAfterExpiry(t *testing.T) {
-	clock := &fakeClock{now: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}
+	clock := scheduletest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
 	r := openWithClock(t, clock)
 
 	// Seed primary so the post-expiry test-mode read can return a row.
@@ -620,7 +598,7 @@ func TestRoutedDB_LeaseStats_CountsBypassAfterExpiry(t *testing.T) {
 }
 
 func TestPoolForContextRefusesMissingAndExpiredTestLease(t *testing.T) {
-	clock := &fakeClock{now: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}
+	clock := scheduletest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
 	r := openWithClock(t, clock)
 	testCtx := database.WithTestMode(context.Background())
 	if pool, err := r.PoolForContext(testCtx); err == nil || pool != nil {

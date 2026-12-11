@@ -22,7 +22,6 @@ import (
 const (
 	largePIIModelID       = "ab-ai/pii_model_based_on_distilbert"
 	largePIIDiskOwner     = "resource-pii-detector:model-export"
-	largePIIDiskFloor     = int64(120 << 30)
 	largePIIHeartbeatTick = 15 * time.Second
 	largePIIOutputSlack   = int64(512 << 20)
 	largePIITempPeak      = int64(1 << 30)
@@ -107,8 +106,8 @@ func planLargePIIExport(outDir string, policyBytes int64, getEnv func(string) st
 		requestPaths = append(requestPaths, capacity.DiskJobPath{Path: path.Path, Role: path.Role, PeakBytes: path.Peak})
 	}
 	return largeExportPlan{
-		Request: capacity.DiskJobRequest{OwnerID: largePIIDiskOwner, JobID: jobID, Paths: requestPaths, FloorBytes: largePIIDiskFloor},
-		Paths: paths, OutputDir: output, HubCache: hubCache, TempDir: tempDir,
+		Request: capacity.DiskJobRequest{OwnerID: largePIIDiskOwner, JobID: jobID, Paths: requestPaths},
+		Paths:   paths, OutputDir: output, HubCache: hubCache, TempDir: tempDir,
 	}, nil
 }
 

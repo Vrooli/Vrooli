@@ -66,7 +66,13 @@ describe("ported capture-path behavior", () => {
     pushFrame(1_600);
     await settle();
 
-    await vi.waitFor(() => expect(onError).toHaveBeenCalledWith(expect.stringContaining("could not be saved safely")));
+    await vi.waitFor(() => expect(onError).toHaveBeenCalledWith(expect.objectContaining({
+      source: "capture",
+      code: "audio_recovery_storage_failed",
+      category: "internal",
+      retry: true,
+      message: expect.any(String),
+    })));
     expect(provider.getDiagnostic()).toMatchObject({ state: "failed", terminalReason: "capture_write_failed" });
     expect(provider.getDiagnostic().errorCodes).toContain("capture_write_failed");
     expect(onDiagnostic).toHaveBeenCalled();
@@ -211,11 +217,36 @@ describe("ported capture-path behavior", () => {
     socket.onclose?.();
     await vi.advanceTimersByTimeAsync(60_000);
 
-    expect(onError).toHaveBeenCalledExactlyOnceWith("Attach the selected model.");
+    expect(onError).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      source: "transcription",
+      code: "composition_mismatch",
+      category: "validation",
+      retry: false,
+      message: expect.any(String),
+    }));
     expect(provider.getDiagnostic()).toMatchObject({ state: "failed", terminalReason: "composition_mismatch" });
     expect(provider.getStream()).toBeNull();
     expect(FakeWebSocket.instances).toHaveLength(1);
     expect(transcribeRetained).not.toHaveBeenCalled();
+  });
+
+  it("maps unknown stream failures to a safe transcription error", async () => {
+    const socket = await start();
+    const onError = vi.fn();
+    provider.onError = onError;
+    socket.onmessage?.({ data: JSON.stringify({ type: "error", code: "unreviewed_provider_code", text: "private backend payload" }) });
+
+    expect(onError).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      source: "transcription",
+      code: "transcription_failed",
+      category: "dependency",
+      retry: true,
+      message: expect.any(String),
+    }));
+    expect(JSON.stringify(onError.mock.calls[0]?.[0])).not.toContain("private backend payload");
+    expect(provider.getDiagnostic().errorCodes).toContain("transcription_failed");
+    expect(JSON.stringify(provider.getDiagnostic())).not.toContain("unreviewed_provider_code");
+    expect(JSON.stringify(provider.getDiagnostic())).not.toContain("private backend payload");
   });
 
   it("forgets recovery state only after a committed terminal final", async () => {

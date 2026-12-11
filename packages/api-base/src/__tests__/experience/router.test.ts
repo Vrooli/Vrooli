@@ -4,7 +4,7 @@ import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import type { Server } from 'node:http'
-import { createExperienceTelemetryRouter } from '../../experience/router.js'
+import { createExperienceTelemetryRouter, parseBatchRequest } from '../../experience/router.js'
 import { resolveExperienceTelemetry } from '../../experience/gate.js'
 
 const servers: Server[] = []
@@ -98,6 +98,44 @@ describe('experience telemetry router', () => {
       body: JSON.stringify({ v: 1, sessionId: 'abcdefgh12345678', events: [event], padding: 'x'.repeat(2048) }),
     })
     expect(response.status).toBe(413)
+  })
+
+  it('stores only recognized task metadata when a sender bypasses the browser agent', async () => {
+    const { base, dataDir } = setup()
+    const detail = { operation: 'queue-admission', taskId: 'request-12345678', actionToRequestMs: 12 }
+    const response = await fetch(`${base}/__vrooli/experience/events`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        v: 1, sessionId: 'abcdefgh12345678',
+        events: [
+          { type: 'signal', ts: 1, seq: 0, name: 'task.start', detail: { ...detail, path: '/private/file' }, text: 'private' },
+          { type: 'signal', ts: 2, seq: 1, name: 'task.start', detail: { ...detail, taskId: '/private/file' } },
+        ],
+      }),
+    })
+    expect(response.status).toBe(204)
+    const batch = JSON.parse(fs.readFileSync(path.join(dataDir, 'abcdefgh12345678.jsonl'), 'utf-8'))
+    expect(batch.events).toEqual([{ type: 'signal', ts: 1, seq: 0, name: 'task.start', detail }])
+  })
+
+  it('normalizes exception telemetry before persistence', () => {
+    const parsed = parseBatchRequest({
+      v: 1,
+      sessionId: 'abcdefgh12345678',
+      events: [{
+        type: 'error', ts: 1, seq: 0, kind: 'error', message: 'TypeError: token=secret-value',
+        source: 'https://app.example/main.js?token=secret-value#private', line: 12,
+      }],
+    }, 250)
+    expect('error' in parsed).toBe(false)
+    if ('error' in parsed) return
+    expect(parsed.events).toEqual([{
+      type: 'error', ts: 1, seq: 0, kind: 'error', message: 'TypeError',
+      source: 'https://app.example/main.js', line: 12,
+    }])
+    expect(JSON.stringify(parsed)).not.toContain('secret-value')
+    expect(JSON.stringify(parsed)).not.toContain('private')
   })
 
   it('reports bounded status without event contents', async () => {
