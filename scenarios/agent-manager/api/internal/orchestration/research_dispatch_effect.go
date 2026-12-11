@@ -46,8 +46,8 @@ func (o *Orchestrator) ResearchDispatchEffectReady(ctx context.Context, cfg Rese
 	if _, ok := o.idempotency.(repository.ResearchDispatchReservationRepository); !ok {
 		return errors.New("managed research dispatch reservation storage is unavailable")
 	}
-	profile, err := o.profiles.Get(ctx, cfg.ProfileID)
-	if err != nil || profile == nil || profile.OwnerScenario != "research-desk" ||
+	profile, err := o.profiles.GetByKey(ctx, cfg.ProfileKey)
+	if err != nil || profile == nil || profile.ID == uuid.Nil || profile.OwnerScenario != "research-desk" ||
 		!slices.Contains(profile.IdentityScopeCeiling(), researchDispatchScope) {
 		return errors.New("managed research requires a fixed Research Desk orchestration profile")
 	}
@@ -60,7 +60,7 @@ func (o *Orchestrator) ResearchDispatchEffectReady(ctx context.Context, cfg Rese
 		return errors.New("managed research requires a native Codex launch adapter")
 	}
 	request := CreateRunRequest{
-		AgentProfileID: &cfg.ProfileID, PreferredRunner: string(domain.RunnerTypeCodex), ExecutionMode: domain.ExecutionModeInteractive,
+		AgentProfileID: &profile.ID, PreferredRunner: string(domain.RunnerTypeCodex), ExecutionMode: domain.ExecutionModeInteractive,
 	}
 	config, _, err := o.resolveRunConfig(ctx, request)
 	if err != nil || config == nil || config.RunnerType != domain.RunnerTypeCodex {

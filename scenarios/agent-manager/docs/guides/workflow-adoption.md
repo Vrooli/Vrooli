@@ -26,6 +26,13 @@ container networking make it unreliable. Agent Manager removes caller-supplied
 human and agent attribution before dispatch. The workflow revision still checks
 the `programmatic` trigger policy, recursion bounds, budgets, and typed result;
 the exception cannot start another workflow or perform repository mutations.
+Workflow starts use the immutable active revision. Declaration and Prompt
+Manager reconciliation belongs to Agent Manager startup or its explicit
+reconciliation operation. If a GCT message workflow is absent from a fresh
+catalog, its first start bootstraps that declaration once before admission;
+normal starts do not rescan the catalog. This keeps prompt-service availability
+and whole-catalog parsing off the recurring job-start path while retaining
+fresh-install behavior.
 The classifier decodes both Connect `application/proto` and `application/json`
 requests; a JSON-only middleware test is insufficient because the generated Go
 client uses binary protobuf on the live service call.

@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"agent-manager/internal/domain"
+	"github.com/google/uuid"
 	"github.com/vrooli/envkit-go"
 	domainpb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/domain"
 )
@@ -71,6 +72,14 @@ type Waiter interface {
 	Producer() string
 	// Wait blocks until the work identified by key resolves or ctx is done.
 	Wait(ctx context.Context, key string) (string, error)
+}
+
+// RunWaiter extends Waiter for producers whose work is scoped to the parked
+// run as well as the producer key. The registry dispatches this optional seam
+// with the run ID it already owns; all existing Waiter implementations keep
+// using Wait unchanged.
+type RunWaiter interface {
+	WaitForRun(ctx context.Context, runID uuid.UUID, key string) (string, error)
 }
 
 type browserPaneControlWaiter struct{}

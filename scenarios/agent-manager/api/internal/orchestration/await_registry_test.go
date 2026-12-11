@@ -83,6 +83,26 @@ func handle(producer, key string, deadline *time.Time) *domain.AwaitHandle {
 	}
 }
 
+type runWaiterProbe struct {
+	calls chan runWaiterCall
+}
+
+type runWaiterCall struct {
+	runID uuid.UUID
+	key   string
+	path  string
+}
+
+func (w *runWaiterProbe) Producer() string { return orchestration.ProducerMailReply }
+func (w *runWaiterProbe) Wait(_ context.Context, key string) (string, error) {
+	w.calls <- runWaiterCall{key: key, path: "legacy"}
+	return "legacy result", nil
+}
+func (w *runWaiterProbe) WaitForRun(_ context.Context, runID uuid.UUID, key string) (string, error) {
+	w.calls <- runWaiterCall{runID: runID, key: key, path: "run"}
+	return "run result", nil
+}
+
 // eventually polls cond until true or the deadline, failing otherwise.
 func eventually(t *testing.T, cond func() bool, msg string) {
 	t.Helper()
@@ -123,6 +143,25 @@ func TestAwaitRegistry_ResolveWakesRun(t *testing.T) {
 		t.Fatalf("unexpected Wait calls: %v", got)
 	}
 	eventually(t, func() bool { return !reg.Watching(runID) }, "watcher not deregistered after wake")
+}
+
+func TestAwaitRegistry_DispatchesRunWaiterWithParkedIdentity(t *testing.T) {
+	waker := newRecordingWaker()
+	waiter := &runWaiterProbe{calls: make(chan runWaiterCall, 1)}
+	reg := orchestration.NewAwaitRegistry(waker, waiter)
+	waker.reg = reg
+	defer reg.Stop()
+
+	runID := uuid.New()
+	reg.Register(runID, handle(orchestration.ProducerMailReply, "opaque-key", nil))
+	wake := waker.awaitWake(t)
+	call := <-waiter.calls
+	if wake.RunID != runID || wake.TimedOut || wake.Result != "run result" {
+		t.Fatalf("wake = %+v", wake)
+	}
+	if call.path != "run" || call.runID != runID || call.key != "opaque-key" {
+		t.Fatalf("wait call = %+v, want run-scoped dispatch with parked identity and key", call)
+	}
 }
 
 func TestAwaitRegistry_ProducerErrorWakesWithErrorResult(t *testing.T) {

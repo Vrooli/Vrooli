@@ -354,6 +354,48 @@ func TestSandboxLauncherTypesOnlyExactLifecycleAdmissionRefusal(t *testing.T) {
 	}
 }
 
+func TestSandboxLauncherTypesPrivateLifecycleSocketUnavailableAsPreEffect(t *testing.T) {
+	for _, tc := range []struct {
+		name, body, wantDiagnostic string
+	}{
+		{name: "typed response", body: `{"error":"private lifecycle control socket is unavailable","reason":"private_lifecycle_control_unavailable","diagnostic_code":"socket_missing","code":503,"success":false}`, wantDiagnostic: "socket_missing"},
+		{name: "legacy response", body: `{"error":"private lifecycle control socket is unavailable","code":503,"success":false}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			mock := newSandboxTestServer(404)
+			mock.startProcessCode = http.StatusServiceUnavailable
+			mock.startProcessReply = tc.body
+			fixture := newSandboxLauncherFixture(t, mock)
+			_, err := fixture.launcher.startProcess(context.Background(), startProcessBody{Command: "codex"})
+			var sandboxErr *domain.SandboxError
+			if !errors.As(err, &sandboxErr) || sandboxErr.Code() != domain.ErrCodeSandboxLifecycleUnavailable || !sandboxErr.Retryable() {
+				t.Fatalf("error = %#v, want retryable typed lifecycle failure", err)
+			}
+			details := sandboxErr.Details()
+			if details["execution_started_known"] != true || details["execution_started"] != false || mock.procStarted.Load() {
+				t.Fatalf("execution effect receipt=%v process_started=%t; want known pre-effect failure", details, mock.procStarted.Load())
+			}
+			if tc.wantDiagnostic != "" && details["workspace_sandbox_diagnostic_code"] != tc.wantDiagnostic {
+				t.Fatalf("diagnostic code = %v, want %q", details["workspace_sandbox_diagnostic_code"], tc.wantDiagnostic)
+			}
+		})
+	}
+}
+
+func TestWorkspaceSandboxLifecycleDiagnosticCodeIsAllowlisted(t *testing.T) {
+	for input, want := range map[string]string{
+		"socket_mount_target_overlap": "socket_mount_target_overlap",
+		" socket_missing ":            "socket_missing",
+		"secret path /tmp/private":    "",
+		"unknown_failure":             "",
+		"":                            "",
+	} {
+		if got := workspaceSandboxLifecycleDiagnosticCode(input); got != want {
+			t.Errorf("workspaceSandboxLifecycleDiagnosticCode(%q) = %q, want %q", input, got, want)
+		}
+	}
+}
+
 func TestSandboxLauncherPreflightsKnownClosedProviderAdmission(t *testing.T) {
 	mock := newSandboxTestServer(515)
 	mock.lifecycleStatus = &commonv1.LifecycleStanding{

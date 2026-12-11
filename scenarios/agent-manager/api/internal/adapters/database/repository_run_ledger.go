@@ -23,6 +23,19 @@ type RunLedgerRepository struct {
 	parserVersion func(harness string) int
 }
 
+type hierarchyFactRow struct {
+	RunID             string `db:"run_id"`
+	GoalID            string `db:"goal_id"`
+	UsageModeID       string `db:"mode_id"`
+	UsageModeRelation string `db:"mode_relation"`
+	UsageModeBasis    string `db:"mode_basis"`
+	ActiveMS          int64  `db:"active_ms"`
+	WallMS            int64  `db:"wall_ms"`
+	FileStatus        string `db:"file_status"`
+	FileFullyRead     bool   `db:"file_fully_read"`
+	Fresh             bool   `db:"fresh"`
+}
+
 // NewRunLedgerRepository builds the store; parserVersion names the current
 // transcript parser of a harness.
 func NewRunLedgerRepository(db *DB, parserVersion func(string) int) *RunLedgerRepository {
@@ -30,9 +43,85 @@ func NewRunLedgerRepository(db *DB, parserVersion func(string) int) *RunLedgerRe
 }
 
 var (
-	_ outcomeledger.Store  = (*RunLedgerRepository)(nil)
-	_ outcomeledger.Reader = (*RunLedgerRepository)(nil)
+	_ outcomeledger.Store                 = (*RunLedgerRepository)(nil)
+	_ outcomeledger.Reader                = (*RunLedgerRepository)(nil)
+	_ outcomeledger.HierarchyReader       = (*RunLedgerRepository)(nil)
+	_ outcomeledger.HierarchyWindowReader = (*RunLedgerRepository)(nil)
 )
+
+// HierarchyFacts reads the existing per-run ledger rows for one bounded
+// hierarchy. A row is fresh only while its source stamp still matches the
+// underlying run, invocation projection, transcript index and operator signal
+// sources. Missing rows stay missing, not measured zeroes.
+func (r *RunLedgerRepository) HierarchyFacts(ctx context.Context, runIDs []string) (map[string]outcomeledger.HierarchyFact, error) {
+	out := make(map[string]outcomeledger.HierarchyFact, len(runIDs))
+	if r == nil || r.db == nil || len(runIDs) == 0 {
+		return out, nil
+	}
+	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(runIDs)), ",")
+	query := `SELECT l.run_id, l.goal_id, l.mode_id, l.mode_relation, l.mode_basis, l.active_ms, l.wall_ms,
+		l.file_status, l.file_fully_read, CASE WHEN
+			(SELECT COUNT(*) FROM transcript_files tf WHERE tf.run_id = r.id) <= 1 AND
+			l.source_stamp = COALESCE(r.updated_at, '') || '|' || COALESCE(w.projected_at, '') || '|' ||
+			COALESCE((SELECT MAX(tf.indexed_at) FROM transcript_files tf WHERE tf.run_id = r.id), '') || '|' ||
+			COALESCE((SELECT MAX(recorded_at) FROM operator_signals os WHERE os.run_id = r.id AND os.signal_version = '` + interventions.SignalVersion + `'), '')
+			THEN 1 ELSE 0 END AS fresh
+		FROM run_ledger_facts l JOIN runs r ON r.id=l.run_id
+		LEFT JOIN invocation_read_model_watermarks w ON w.run_id=r.id
+		WHERE l.run_id IN (` + placeholders + `)`
+	args := make([]any, len(runIDs))
+	for i, id := range runIDs {
+		args[i] = id
+	}
+	var rows []hierarchyFactRow
+	if err := r.db.SelectContext(ctx, &rows, query, args...); err != nil {
+		return nil, wrapDBError("ledger_hierarchy_facts", "Run", "", err)
+	}
+	for _, row := range rows {
+		out[row.RunID] = outcomeledger.HierarchyFact{
+			RunID: row.RunID, GoalID: row.GoalID, UsageModeID: row.UsageModeID,
+			UsageModeRelation: row.UsageModeRelation, UsageModeBasis: row.UsageModeBasis, ActiveMS: row.ActiveMS, WallMS: row.WallMS,
+			FileStatus: row.FileStatus, FileFullyRead: row.FileFullyRead, Fresh: row.Fresh,
+		}
+	}
+	return out, nil
+}
+
+// HierarchyReports reads only the five-minute halo around the requested
+// interval. The halo is sufficient to clip every active adjacent-report
+// interval because longer report gaps are excluded by outcomeledger.
+func (r *RunLedgerRepository) HierarchyReports(ctx context.Context, runIDs []string, from, to time.Time) (map[string][]time.Time, error) {
+	out := make(map[string][]time.Time, len(runIDs))
+	if r == nil || r.db == nil || len(runIDs) == 0 {
+		return out, nil
+	}
+	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(runIDs)), ",")
+	args := make([]any, 0, len(runIDs)+2)
+	for _, id := range runIDs {
+		args = append(args, id)
+	}
+	args = append(args, from.Add(-5*time.Minute).Format(time.RFC3339Nano), to.Add(5*time.Minute).Format(time.RFC3339Nano))
+	query := `SELECT run_id, observed_at FROM transcript_usage WHERE run_id IN (` + placeholders + `) AND observed_at >= ? AND observed_at <= ? ORDER BY run_id, observed_at`
+	rows, err := r.db.QueryxContext(ctx, query, args...)
+	if err != nil {
+		return nil, wrapDBError("ledger_hierarchy_reports", "Run", "", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var runID, raw string
+		if err := rows.Scan(&runID, &raw); err != nil {
+			return nil, wrapDBError("ledger_hierarchy_reports", "Run", "", err)
+		}
+		at, err := time.Parse(time.RFC3339Nano, raw)
+		if err == nil {
+			out[runID] = append(out[runID], at)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, wrapDBError("ledger_hierarchy_reports", "Run", "", err)
+	}
+	return out, nil
+}
 
 // The stamp includes the run's newest operator-signal record, so a signal that
 // arrives after the row was built (back-fill, retry) refreshes the row.

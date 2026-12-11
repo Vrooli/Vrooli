@@ -4,7 +4,6 @@ import (
 	"context"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"agent-manager/internal/config"
 	"agent-manager/internal/handlers"
@@ -14,20 +13,18 @@ import (
 	repocontract "github.com/vrooli/repo-contract-go"
 )
 
+const researchDispatchProfileKey = "research-desk/commission-manager"
+
 type managedResearchDispatcher struct {
 	owner    *orchestration.Orchestrator
 	config   orchestration.ResearchDispatchConfig
 	callback *handlers.ResearchDispatchCallback
 }
 
-// Dispatch remains unavailable until the deployment explicitly supplies the
-// reviewed, Desk-owned profile and its reverse service credential is issued.
+// Dispatch remains unavailable until the declared Desk-owned profile is
+// reconciled and its reverse service credential is issued.
 func newManagedResearchDispatcher(owner *orchestration.Orchestrator) handlers.ManagedResearchDispatcher {
 	if owner == nil {
-		return nil
-	}
-	profile, err := uuid.Parse(strings.TrimSpace(os.Getenv("VROOLI_RESEARCH_DISPATCH_PROFILE_ID")))
-	if err != nil || profile == uuid.Nil {
 		return nil
 	}
 	project, err := config.RepoRoot()
@@ -43,7 +40,7 @@ func newManagedResearchDispatcher(owner *orchestration.Orchestrator) handlers.Ma
 		return nil
 	}
 	return managedResearchDispatcher{owner: owner, callback: handlers.NewResearchDispatchCallback(), config: orchestration.ResearchDispatchConfig{
-		ResearchHome: filepath.Join(root, "research"), ProjectRoot: project, ProfileID: profile,
+		ResearchHome: filepath.Join(root, "research"), ProjectRoot: project, ProfileKey: researchDispatchProfileKey,
 	}}
 }
 

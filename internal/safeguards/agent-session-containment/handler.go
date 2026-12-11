@@ -11,6 +11,7 @@ import (
 	"github.com/vrooli/vrooli/internal/config"
 	"github.com/vrooli/vrooli/internal/hostreqkit"
 	"github.com/vrooli/vrooli/internal/hostreqspec"
+	"github.com/vrooli/vrooli/internal/safeguards"
 )
 
 // The safeguard's one unit and its four typed settings; see doc.go.
@@ -92,58 +93,43 @@ func DefaultSettings() Settings {
 // the default so a typo never removes the ceiling.
 func ResolveSettings(config map[string]any) Settings {
 	s := DefaultSettings()
-	if v, ok := intFromConfig(config["cpu_weight"]); ok && v >= 1 && v <= maxCPUWeight {
+	if v, ok := safeguards.IntFromConfig(config["cpu_weight"]); ok && v >= 1 && v <= maxCPUWeight {
 		s.CPUWeight = v
 	}
-	if v, ok := intFromConfig(config["memory_high_percent"]); ok && v >= 1 && v <= percent {
+	if v, ok := safeguards.IntFromConfig(config["memory_high_percent"]); ok && v >= 1 && v <= percent {
 		s.MemoryHighPercent = v
 	}
-	if v, ok := intFromConfig(config["memory_max_percent"]); ok && v >= 1 && v <= percent {
+	if v, ok := safeguards.IntFromConfig(config["memory_max_percent"]); ok && v >= 1 && v <= percent {
 		s.MemoryMaxPercent = v
 	}
-	if v, ok := intFromConfig(config["memory_swap_max_percent"]); ok && v >= 1 && v <= percent {
+	if v, ok := safeguards.IntFromConfig(config["memory_swap_max_percent"]); ok && v >= 1 && v <= percent {
 		s.MemorySwapMaxPercent = v
 	}
 	if s.MemoryHighPercent > s.MemoryMaxPercent {
 		s.MemoryHighPercent = s.MemoryMaxPercent
 	}
-	if v, ok := intFromConfig(config["tasks_max"]); ok && v >= minimumTasksMax {
+	if v, ok := safeguards.IntFromConfig(config["tasks_max"]); ok && v >= minimumTasksMax {
 		s.TasksMax = v
 	}
-	if v, ok := intFromConfig(config["occupancy_warn_percent"]); ok && v >= 1 && v <= percent {
+	if v, ok := safeguards.IntFromConfig(config["occupancy_warn_percent"]); ok && v >= 1 && v <= percent {
 		s.OccupancyWarnPercent = v
 	}
-	if v, ok := intFromConfig(config["occupancy_critical_percent"]); ok && v >= 1 && v <= percent {
+	if v, ok := safeguards.IntFromConfig(config["occupancy_critical_percent"]); ok && v >= 1 && v <= percent {
 		s.OccupancyCriticalPercent = v
 	}
 	if s.OccupancyWarnPercent > s.OccupancyCriticalPercent {
 		s.OccupancyWarnPercent = s.OccupancyCriticalPercent
 	}
-	if v, ok := intFromConfig(config["services_cpu_weight"]); ok && v >= 1 && v <= maxCPUWeight {
+	if v, ok := safeguards.IntFromConfig(config["services_cpu_weight"]); ok && v >= 1 && v <= maxCPUWeight {
 		s.ServicesCPUWeight = v
 	}
-	if v, ok := intFromConfig(config["services_memory_high_percent"]); ok && v >= 1 && v <= percent {
+	if v, ok := safeguards.IntFromConfig(config["services_memory_high_percent"]); ok && v >= 1 && v <= percent {
 		s.ServicesMemoryHighPercent = v
 	}
-	if v, ok := intFromConfig(config["services_tasks_max"]); ok && v >= minimumTasksMax {
+	if v, ok := safeguards.IntFromConfig(config["services_tasks_max"]); ok && v >= minimumTasksMax {
 		s.ServicesTasksMax = v
 	}
 	return s
-}
-
-func intFromConfig(value any) (int, bool) {
-	switch v := value.(type) {
-	case int:
-		return v, true
-	case int64:
-		return int(v), true
-	case float64:
-		return int(v), true
-	case string:
-		n, err := strconv.Atoi(strings.TrimSpace(v))
-		return n, err == nil
-	}
-	return 0, false
 }
 
 // Containment is the platform-go ceiling the launcher applies per session.
@@ -304,6 +290,7 @@ func unknownOccupancy() platformgo.Occupancy {
 		Tasks: platformgo.Unknown, TasksMax: platformgo.Unknown,
 		MemoryBytes: platformgo.Unknown, MemoryHighBytes: platformgo.Unknown,
 		MemoryMaxBytes: platformgo.Unknown, MemoryHighEvents: platformgo.Unknown,
+		SwapBytes: platformgo.Unknown, MemoryCacheBytes: platformgo.Unknown, CPUUsageMicros: platformgo.Unknown,
 	}
 }
 

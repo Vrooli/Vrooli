@@ -5,11 +5,13 @@ package orchestration
 import (
 	"context"
 	"slices"
+	"strings"
 	"time"
 
 	"agent-manager/internal/adapters/event"
 	"agent-manager/internal/domain"
 	"agent-manager/internal/orchestration/obs"
+	"agent-manager/internal/outcomeledger"
 	"agent-manager/internal/stepback"
 
 	"github.com/google/uuid"
@@ -22,6 +24,35 @@ const maxRunTreeNodes = 500
 // RunTreeNode is one run in a run tree with its usage and orphan marker.
 type RunTreeNode struct {
 	Run *domain.Run
+	// GoalID is the exact retained goal key from the run/ledger row. Empty
+	// means the source has no goal identity; goal text is never used to group.
+	GoalID            string
+	GoalIdentityKnown bool
+	// UsageModeID is the model/provider usage profile, never the supervisor's
+	// optimize/monitor/recover/calibrate operating mode. These fields require a
+	// fresh ledger row; UsageModeSource distinguishes exact from inferred data.
+	UsageModeID       string
+	UsageModeRelation string
+	UsageModeSource   string
+	UsageModeBasis    string
+	// ActiveMS and WallMS are absent when the measurement coverage is unknown.
+	// Partial coverage retains observed values but must not be read as final.
+	ActiveMS *int64
+	WallMS   *int64
+	// LedgerFreshness is fresh, stale, missing, or unavailable. Measurement
+	// coverage is complete, partial, or unknown, with a reason for non-complete
+	// rows.
+	LedgerFreshness     string
+	MeasurementCoverage string
+	MeasurementReason   string
+	// Window effort is populated only by GetRunTreeEffortWindow. EffortActiveMS
+	// is absent unless fresh retained reports support a measurement.
+	EffortActiveMS          *int64
+	EffortCoverage          string
+	EffortFreshness         string
+	EffortReason            string
+	usageReports            []time.Time
+	usageReportsUnavailable bool
 	// Weighted non-cache tokens, as run report weights them. Known is false
 	// when usage is not final or the model has no known tier weight.
 	WeightedTokens      float64
@@ -39,10 +70,39 @@ type RunTreeNode struct {
 
 // RunTree is one bounded read of a run and its descendants.
 type RunTree struct {
-	Root          *RunTreeNode
-	NodeCount     int
-	Truncated     bool
-	MaxChildDepth int
+	Root            *RunTreeNode
+	NodeCount       int
+	Truncated       bool
+	MaxChildDepth   int
+	EffortFrom      *time.Time
+	EffortTo        *time.Time
+	EffortActiveMS  *int64
+	EffortCoverage  string
+	EffortFreshness string
+	EffortReason    string
+}
+
+// RunTreeResolution preserves whether an exact external session/thread
+// association identified one root. Ambiguous and missing roots carry no tree.
+type RunTreeResolution struct {
+	State          string
+	CandidateCount int
+	RootRunID      *uuid.UUID
+	Tree           *RunTree
+}
+
+const (
+	RunTreeResolutionExact     = "exact"
+	RunTreeResolutionNoMatch   = "no_match"
+	RunTreeResolutionAmbiguous = "ambiguous"
+)
+
+// SetRunTreeFactsReader installs the existing outcome-ledger read seam used
+// to enrich hierarchy nodes with per-run dwell and mode provenance.
+func (o *Orchestrator) SetRunTreeFactsReader(reader outcomeledger.HierarchyReader) {
+	if o != nil {
+		o.runTreeFacts = reader
+	}
 }
 
 // GetRunTree reads id and its descendants breadth first, oldest child first,
@@ -72,6 +132,7 @@ func (o *Orchestrator) GetRunTree(ctx context.Context, id uuid.UUID) (*RunTree, 
 			node.WeightedTokensKnown = account.WeightedKnown
 		}
 	}
+	o.applyRunTreeFacts(ctx, ids, nodes)
 	facts := o.transcriptFacts(ctx, ids)
 	for runID, node := range nodes {
 		node.StepBack = stepback.Assess(stepback.Input{Transcript: facts[runID], Descendants: descendantsOf(node)})
@@ -98,6 +159,112 @@ func (o *Orchestrator) GetRunTree(ctx context.Context, id uuid.UUID) (*RunTree, 
 		}
 	}
 	return tree, nil
+}
+
+// GetRunTreeByWebConsoleThread resolves the root only through the persisted
+// exact session/thread association. Zero and duplicate matches stay explicit;
+// neither creates a candidate tree.
+func (o *Orchestrator) GetRunTreeByWebConsoleThread(ctx context.Context, webConsoleSessionID, threadID string) (*RunTreeResolution, error) {
+	runs, err := o.ListRunsByWebConsoleThread(ctx, webConsoleSessionID, threadID)
+	if err != nil {
+		return nil, err
+	}
+	result := &RunTreeResolution{CandidateCount: len(runs)}
+	switch len(runs) {
+	case 0:
+		result.State = RunTreeResolutionNoMatch
+		return result, nil
+	case 1:
+		result.State = RunTreeResolutionExact
+	default:
+		result.State = RunTreeResolutionAmbiguous
+		return result, nil
+	}
+	rootID := runs[0].ID
+	tree, err := o.GetRunTree(ctx, rootID)
+	if err != nil {
+		return nil, err
+	}
+	result.RootRunID, result.Tree = &rootID, tree
+	return result, nil
+}
+
+func (o *Orchestrator) applyRunTreeFacts(ctx context.Context, ids []uuid.UUID, nodes map[uuid.UUID]*RunTreeNode) {
+	for _, node := range nodes {
+		if node.Run != nil {
+			node.GoalID = node.Run.GoalID
+			node.GoalIdentityKnown = strings.TrimSpace(node.Run.GoalID) != ""
+		}
+		node.LedgerFreshness = "unavailable"
+		node.MeasurementCoverage = "unknown"
+		node.MeasurementReason = "ledger_unavailable"
+		node.UsageModeID = ""
+		node.UsageModeRelation = ""
+		node.UsageModeBasis = ""
+		node.ActiveMS = nil
+		node.WallMS = nil
+		node.UsageModeSource = "unknown"
+		node.usageReports = nil
+	}
+	if o.runTreeFacts == nil {
+		return
+	}
+	keys := make([]string, 0, len(ids))
+	for _, id := range ids {
+		keys = append(keys, id.String())
+	}
+	ledgerFacts, err := o.runTreeFacts.HierarchyFacts(ctx, keys)
+	if err != nil {
+		obs.Component("run-tree").Warn("run tree dwell facts unavailable; measurements reported unknown", obs.KeyError, err.Error())
+		return
+	}
+	for _, id := range ids {
+		node := nodes[id]
+		fact, ok := ledgerFacts[id.String()]
+		if !ok {
+			node.LedgerFreshness = "missing"
+			node.MeasurementReason = "ledger_missing"
+			continue
+		}
+		if !fact.Fresh {
+			node.LedgerFreshness = "stale"
+			node.MeasurementReason = "ledger_stale"
+			continue
+		}
+		node.LedgerFreshness = "fresh"
+		if fact.GoalID != "" {
+			node.GoalID = fact.GoalID
+			node.GoalIdentityKnown = true
+		}
+		node.UsageModeID = fact.UsageModeID
+		node.UsageModeRelation = fact.UsageModeRelation
+		node.UsageModeBasis = fact.UsageModeBasis
+		switch fact.UsageModeBasis {
+		case outcomeledger.BasisSelection:
+			node.UsageModeSource = "exact"
+		case outcomeledger.BasisTimeAndModel, outcomeledger.BasisTime:
+			node.UsageModeSource = "inferred"
+		default:
+			node.UsageModeSource = "unknown"
+			node.UsageModeID = ""
+			node.UsageModeRelation = ""
+			node.UsageModeBasis = ""
+		}
+		if fact.FileFullyRead {
+			active, wall := fact.ActiveMS, fact.WallMS
+			node.ActiveMS, node.WallMS = &active, &wall
+			node.MeasurementCoverage = "complete"
+			node.MeasurementReason = ""
+		} else if fact.FileStatus != "" {
+			active, wall := fact.ActiveMS, fact.WallMS
+			node.ActiveMS, node.WallMS = &active, &wall
+			node.MeasurementCoverage = "partial"
+			node.MeasurementReason = "transcript_incomplete"
+		} else {
+			node.MeasurementCoverage = "unknown"
+			node.MeasurementReason = "transcript_missing"
+		}
+	}
 }
 
 // collectRunTree reads id and its descendants breadth first, oldest child

@@ -36,3 +36,26 @@ func TestListRunsByWebConsoleThreadUsesExactRepositoryAssociation(t *testing.T) 
 		t.Fatalf("empty selector: got=%d err=%v", len(got), err)
 	}
 }
+
+func TestRunTreeResolutionRequiresOneExactSessionThreadAssociation(t *testing.T) {
+	ctx := context.Background()
+	repos, events, cleanup := testutil.SetupTestRepos(t)
+	t.Cleanup(cleanup)
+	o := New(repos.Profiles, repos.Tasks, repos.Runs, WithEvents(events))
+	task := interactiveTestTask(t, o)
+	root := persistInteractiveRun(t, repos.Runs, task.ID, domain.RunStatusRunning, "thread-a", "web-a")
+
+	got, err := o.GetRunTreeByWebConsoleThread(ctx, "web-a", "thread-a")
+	if err != nil || got.State != RunTreeResolutionExact || got.CandidateCount != 1 || got.RootRunID == nil || *got.RootRunID != root.ID || got.Tree == nil || got.Tree.Root.Run.ID != root.ID {
+		t.Fatalf("exact resolution = %+v, err=%v", got, err)
+	}
+	missing, err := o.GetRunTreeByWebConsoleThread(ctx, "web-other", "thread-a")
+	if err != nil || missing.State != RunTreeResolutionNoMatch || missing.CandidateCount != 0 || missing.RootRunID != nil || missing.Tree != nil {
+		t.Fatalf("missing resolution must remain explicit: %+v, err=%v", missing, err)
+	}
+	duplicate := persistInteractiveRun(t, repos.Runs, task.ID, domain.RunStatusRunning, "thread-a", "web-a")
+	ambiguous, err := o.GetRunTreeByWebConsoleThread(ctx, "web-a", "thread-a")
+	if err != nil || ambiguous.State != RunTreeResolutionAmbiguous || ambiguous.CandidateCount != 2 || ambiguous.RootRunID != nil || ambiguous.Tree != nil {
+		t.Fatalf("duplicate session/thread roots must not return a tree: duplicate=%s got=%+v err=%v", duplicate.ID, ambiguous, err)
+	}
+}

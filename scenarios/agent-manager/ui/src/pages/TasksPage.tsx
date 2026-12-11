@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1";
-import { Card, CardContent } from "@vrooli/react-component-library/Card/1.3.1";
+import { Card, CardContent } from "@vrooli/react-component-library/Card/1";
 import {
   Dialog,
   DialogBody,
@@ -25,11 +25,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../components/ui/dialog";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { Label } from "../components/ui/label";
 import { RoleSelector } from "../components/RoleSelector";
 import { Tabs as RclTabs } from "@vrooli/react-component-library/Tabs/1";
-import { Textarea } from "@vrooli/react-component-library/Textarea/1.1.1";
+import { Textarea } from "@vrooli/react-component-library/Textarea/1";
 import type { RolePolicyCatalog } from "@vrooli/proto-types/agent-manager/v1/api/service_pb";
 import type { AgentProfile, ProfileFormData, Run, RunFormData, Task, TaskFormData } from "../types";
 import { RunMode, TaskStatus } from "../types";

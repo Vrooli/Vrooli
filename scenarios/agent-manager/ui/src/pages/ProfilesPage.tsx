@@ -11,7 +11,7 @@ import {
 import { Badge } from "../components/ui/badge";
 import { Button } from "@vrooli/react-component-library/Button/2";
 import { OverlayActionBar } from "@vrooli/react-component-library/OverlayActionBar/1";
-import { Card, CardContent } from "@vrooli/react-component-library/Card/1.3.1";
+import { Card, CardContent } from "@vrooli/react-component-library/Card/1";
 import {
   Dialog,
   DialogBody,
@@ -21,10 +21,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../components/ui/dialog";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { Label } from "../components/ui/label";
 import { RoleSelector } from "../components/RoleSelector";
-import { Textarea } from "@vrooli/react-component-library/Textarea/1.1.1";
+import { Textarea } from "@vrooli/react-component-library/Textarea/1";
 import { durationMs, type Duration } from "@bufbuild/protobuf/wkt";
 import { profileSandboxModeFormValue } from "../lib/utils";
 import type { RolePolicyCatalog } from "@vrooli/proto-types/agent-manager/v1/api/service_pb";

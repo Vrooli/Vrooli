@@ -108,7 +108,9 @@ type CreateRunRequest struct {
 	// Only the private workflow launcher supplies this pre-dispatch receipt.
 	workflowIdentity *domain.WorkflowRunIdentity
 
-	TaskID uuid.UUID `json:"taskId"`
+	TaskID             uuid.UUID                          `json:"taskId"`
+	AdmissionContracts []domain.AdmissionContractSnapshot `json:"admissionContracts,omitempty"`
+	ParentContractID   *string                            `json:"parentContractId,omitempty"`
 	// Attributable workload declarations only; never authorization claims.
 	WorkReferences []*eventpb.WorkReference `json:"workReferences,omitempty"`
 

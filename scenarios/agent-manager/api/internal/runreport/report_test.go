@@ -32,6 +32,15 @@ type durableReportSource struct {
 	accounting runsignal.TimeAccounting
 }
 
+type durableUsageReportSource struct {
+	reportSource
+	usage []*domain.RunEvent
+}
+
+func (s durableUsageReportSource) DurableUsage(context.Context, *domain.Run) ([]*domain.RunEvent, error) {
+	return s.usage, nil
+}
+
 type researchBudgetReportSource struct {
 	reportSource
 	budget  researchbudget.Summary
@@ -107,6 +116,41 @@ func TestBuildPrefersDurableTimeAccountingAfterEventRetention(t *testing.T) {
 	}
 	if report.TimeAccounting != want {
 		t.Fatalf("accounting=%+v want %+v", report.TimeAccounting, want)
+	}
+}
+
+func TestImportedRunReportSurfacesPerUsageModelsWithoutInventingRunModel(t *testing.T) {
+	id := uuid.New()
+	run := &domain.Run{ID: id, ExecutionMode: domain.ExecutionModeImported}
+	usage := []*domain.RunEvent{
+		{Data: &domain.UsageEventData{Model: "gpt-6.2-sol", InputTokens: 10}},
+		{Data: &domain.UsageEventData{Model: "gpt-6.2-sol", OutputTokens: 4}},
+		{Data: &domain.UsageEventData{Model: "  ", InputTokens: 3}},
+		{Data: &domain.UsageEventData{PayloadKind: domain.PayloadKindCharge, Model: "ignored"}},
+	}
+	report, err := Build(context.Background(), durableUsageReportSource{
+		reportSource: reportSource{run: run},
+		usage:        usage,
+	}, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.RequestedModel != "" || report.ActualModel != "" {
+		t.Fatalf("run-level model must remain unknown when only per-usage observations exist: requested=%q actual=%q", report.RequestedModel, report.ActualModel)
+	}
+	want := []UsageModelObservation{{Model: "gpt-6.2-sol", UsageReports: 2}, {Model: "unknown", UsageReports: 1}}
+	if fmt.Sprint(report.UsageModelObservations) != fmt.Sprint(want) {
+		t.Fatalf("usage model observations = %+v, want %+v", report.UsageModelObservations, want)
+	}
+	if report.Tokens != 17 {
+		t.Fatalf("tokens = %d, want 17", report.Tokens)
+	}
+	if report.CostUSD != 0 || report.CostSource != "" || report.ChargeReason != "" {
+		t.Fatalf("model/token observations must not synthesize a charge: cost=%f source=%q reason=%q", report.CostUSD, report.CostSource, report.ChargeReason)
+	}
+	text := Text(report)
+	if !strings.Contains(text, "Model: requested=unavailable actual=unavailable") || !strings.Contains(text, "Usage model reports: gpt-6.2-sol=2 unknown=1") {
+		t.Fatalf("text report lost distinction between run model and usage observations: %s", text)
 	}
 }
 

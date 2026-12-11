@@ -106,12 +106,13 @@ probabilities.
 Embedding and annotation have separate configs and share the capacity-aware scheduler
 (`packages/capacity/schedule`):
 
-- modes: `off`, `passive` (on-demand only), `idle`, `balanced`, `eager`
+- modes: `off`, `passive` (on-demand only), `on` (background passes when the capacity start rule allows)
 - model-affinity grouping and dwell to avoid hot loads; the affinity is derived from the decision roles the
   pack's labels resolve to (`Service.Affinity`), so re-routing a label changes it and no separate pack-wide
   setting can drift from the roles
 - rolling-hour budgets for seconds, jobs and model loads
-- broker admission with no-reclaim for background work
+- the capacity start rule (`Broker.Start`) decides when a pass may start: planned downtime,
+  the usage forecast or quiet hours, and room now; background passes never reclaim
 - explicit backfill horizon (annotation default 30 days; retrieval default 90 days)
 - rotation-aware selection: a bounded pass prefers runs this pack has not answered yet,
   then the least recently answered, so the newest rows cannot starve older runs inside
@@ -119,8 +120,8 @@ Embedding and annotation have separate configs and share the capacity-aware sche
 - checkpoint and crash recovery
 
 Agent Manager's annotation scheduler defaults to `passive`; set
-`AGENT_MANAGER_ANNOTATIONS_SCHEDULE_MODE=idle|balanced|eager` to enable background passes.
-`/api/v1/annotations/scheduler` reports queue depth, deferral reasons and budget.
+`AGENT_MANAGER_ANNOTATIONS_SCHEDULE_MODE=on` to enable background passes.
+`/api/v1/annotations/scheduler` reports queue depth, what waits and why, and budget.
 `runtime.digest_chars` bounds the state JSON sent to the decision model. When a model still
 reports `context_overflow`, the engine splits the question set and retries with a smaller
 digest once before marking the label unavailable, so a small-context model degrades coverage

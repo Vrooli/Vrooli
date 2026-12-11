@@ -198,7 +198,6 @@ export function App() {
         mobileNav="menu-tabs"
         mainMode={mainMode}
         onNavigate={handleNavigate}
-        renderLink={(item, props) => <a {...props} href={item.href} />}
         header={
           <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2">

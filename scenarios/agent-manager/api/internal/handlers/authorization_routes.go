@@ -24,6 +24,7 @@ import (
 	"github.com/vrooli/api-core/lifecycle"
 	"github.com/vrooli/api-core/owneridentity"
 	"github.com/vrooli/api-core/provenance"
+	"github.com/vrooli/cli-core/cliutil"
 	apipb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api"
 	apiconnect "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/api/apiconnect"
 	measurepb "github.com/vrooli/vrooli/packages/proto/gen/go/agent-manager/v1/measures"
@@ -194,6 +195,18 @@ func AgentOperationMiddleware(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
+		// Baseline promotion needs the default, non-forced run drain even when
+		// invoked by a local operator process rather than an identified agent run.
+		// Treat that exact tokenless route as a zero-authority local control-plane
+		// operation. The handler still refuses forced cancellation without verified
+		// human or run authority.
+		if r.Method == http.MethodPost && r.URL.Path == "/api/v1/runs/quiesce" &&
+			r.Header.Get(cliutil.HeaderAgentIdentityToken) == "" {
+			if _, present := identity.PrincipalFromContext(r.Context()); !present {
+				lifecycle.LoopbackOnly(next).ServeHTTP(w, r)
+				return
+			}
+		}
 		p, ok := identity.PrincipalFromContext(r.Context())
 		if r.Method == http.MethodPost && r.URL.Path == HookReceiptPath && ok && p.Kind == identity.ActorAgent && p.IsVerified() {
 			verified := provenance.FromContext(r.Context())
@@ -201,6 +214,19 @@ func AgentOperationMiddleware(next http.Handler) http.Handler {
 				// This append-only receipt route is run self-evidence, not a global
 				// management operation. The handler still requires the one-use
 				// owner-held launch credential and exact run/session binding.
+				next.ServeHTTP(w, r)
+				return
+			}
+			http.Error(w, "verified current run identity required", http.StatusForbidden)
+			return
+		}
+		if r.Method == http.MethodPost && r.URL.Path == apiconnect.AgentManagerServiceStoreRunArtifactProcedure {
+			verified := provenance.FromContext(r.Context())
+			if ok && p.Kind == identity.ActorAgent && p.IsVerified() && p.Subject != "" &&
+				verified.IsVerifiedAgent() && verified.RunID == strings.TrimSpace(p.Subject) &&
+				provenance.ForwardedIdentityToken(r.Context()) != "" {
+				// Exact self-run artifact creation. The RPC handler re-verifies the
+				// token and the owner re-reads the run's current active state.
 				next.ServeHTTP(w, r)
 				return
 			}
@@ -829,37 +855,42 @@ var agentReadPOSTRoute = withReadOnlyServiceRoutes(map[string]bool{
 	"/agent_manager.v1.AgentManagerService/GetRunAccounting":                          true,
 	"/agent_manager.v1.AgentManagerService/GetRunEvents":                              true,
 	"/agent_manager.v1.AgentManagerService/GetRunReport":                              true,
-	"/agent_manager.v1.AgentManagerService/GetRunTree":                                true,
-	"/agent_manager.v1.AgentManagerService/GetSupervisionPolicy":                      true,
-	"/agent_manager.v1.AgentManagerService/GetWorkflowExecution":                      true,
-	"/agent_manager.v1.AgentManagerService/GetWorkflowExecutionResult":                true,
-	"/agent_manager.v1.AgentManagerService/GetWorkflowExecutionTrace":                 true,
-	"/agent_manager.v1.AgentManagerService/GetWorkflowRevision":                       true,
-	"/agent_manager.v1.AgentManagerService/Health":                                    true,
-	"/agent_manager.v1.AgentManagerService/InspectCohortWatch":                        true,
-	"/agent_manager.v1.AgentManagerService/ListCohortWatchActions":                    true,
-	"/agent_manager.v1.AgentManagerService/ListCohortWatches":                         true,
-	"/agent_manager.v1.AgentManagerService/ListEffortDecisions":                       true,
-	"/agent_manager.v1.AgentManagerService/ListEffortSignals":                         true,
-	"/agent_manager.v1.AgentManagerService/ListEfforts":                               true,
-	"/agent_manager.v1.AgentManagerService/ListExecutionOptions":                      true,
-	"/agent_manager.v1.AgentManagerService/ListInvestigations":                        true,
-	"/agent_manager.v1.AgentManagerService/ListProfiles":                              true,
-	"/agent_manager.v1.AgentManagerService/ListRuns":                                  true,
-	apiconnect.AgentManagerServiceGetRuntimeActivityProcedure:                         true,
-	"/agent_manager.v1.AgentManagerService/ListSupervisionOutcomes":                   true,
-	"/agent_manager.v1.AgentManagerService/ListWorkflowExecutionRuns":                 true,
-	"/agent_manager.v1.AgentManagerService/ListWorkflowExecutions":                    true,
-	"/agent_manager.v1.AgentManagerService/ListWorkflowRevisions":                     true,
-	"/agent_manager.v1.AgentManagerService/WaitCohortWatch":                           true,
-	"/agent_manager.v1.AgentManagerService/WaitInvestigation":                         true,
-	"/agent_manager.v1.AgentManagerService/WaitRun":                                   true,
-	"/agent_manager.v1.AgentManagerService/WaitRunChildren":                           true,
-	"/agent_manager.v1.AgentManagerService/WaitWorkflowExecution":                     true,
-	"/agent_manager.v1.ConversationSearchService/GetConversationContext":              true,
-	"/agent_manager.v1.ConversationSearchService/GetConversationIndexStatus":          true,
-	"/agent_manager.v1.ConversationSearchService/SearchConversations":                 true,
-	"/agent_manager.v1.EpisodesService/GetCrossScenarioLedger":                        true,
+	// The owner verifies caller-supplied artifact IDs only after reading the
+	// exact target run, so this read route remains bounded by run-read authority.
+	apiconnect.AgentManagerServiceVerifyRunArtifactsProcedure:                true,
+	"/agent_manager.v1.AgentManagerService/GetRunTree":                       true,
+	"/agent_manager.v1.AgentManagerService/GetRunTreeByWebConsoleThread":     true,
+	"/agent_manager.v1.AgentManagerService/GetRunTreeEffortWindow":           true,
+	"/agent_manager.v1.AgentManagerService/GetSupervisionPolicy":             true,
+	"/agent_manager.v1.AgentManagerService/GetWorkflowExecution":             true,
+	"/agent_manager.v1.AgentManagerService/GetWorkflowExecutionResult":       true,
+	"/agent_manager.v1.AgentManagerService/GetWorkflowExecutionTrace":        true,
+	"/agent_manager.v1.AgentManagerService/GetWorkflowRevision":              true,
+	"/agent_manager.v1.AgentManagerService/Health":                           true,
+	"/agent_manager.v1.AgentManagerService/InspectCohortWatch":               true,
+	"/agent_manager.v1.AgentManagerService/ListCohortWatchActions":           true,
+	"/agent_manager.v1.AgentManagerService/ListCohortWatches":                true,
+	"/agent_manager.v1.AgentManagerService/ListEffortDecisions":              true,
+	"/agent_manager.v1.AgentManagerService/ListEffortSignals":                true,
+	"/agent_manager.v1.AgentManagerService/ListEfforts":                      true,
+	"/agent_manager.v1.AgentManagerService/ListExecutionOptions":             true,
+	"/agent_manager.v1.AgentManagerService/ListInvestigations":               true,
+	"/agent_manager.v1.AgentManagerService/ListProfiles":                     true,
+	"/agent_manager.v1.AgentManagerService/ListRuns":                         true,
+	apiconnect.AgentManagerServiceGetRuntimeActivityProcedure:                true,
+	"/agent_manager.v1.AgentManagerService/ListSupervisionOutcomes":          true,
+	"/agent_manager.v1.AgentManagerService/ListWorkflowExecutionRuns":        true,
+	"/agent_manager.v1.AgentManagerService/ListWorkflowExecutions":           true,
+	"/agent_manager.v1.AgentManagerService/ListWorkflowRevisions":            true,
+	"/agent_manager.v1.AgentManagerService/WaitCohortWatch":                  true,
+	"/agent_manager.v1.AgentManagerService/WaitInvestigation":                true,
+	"/agent_manager.v1.AgentManagerService/WaitRun":                          true,
+	"/agent_manager.v1.AgentManagerService/WaitRunChildren":                  true,
+	"/agent_manager.v1.AgentManagerService/WaitWorkflowExecution":            true,
+	"/agent_manager.v1.ConversationSearchService/GetConversationContext":     true,
+	"/agent_manager.v1.ConversationSearchService/GetConversationIndexStatus": true,
+	"/agent_manager.v1.ConversationSearchService/SearchConversations":        true,
+	"/agent_manager.v1.EpisodesService/GetCrossScenarioLedger":               true,
 })
 
 // readOnlyMeasureRoutes are the measure reads outside the generated service:

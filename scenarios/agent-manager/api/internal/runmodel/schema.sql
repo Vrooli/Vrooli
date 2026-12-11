@@ -97,6 +97,8 @@ CREATE TABLE IF NOT EXISTS runs (
     parent_run_id TEXT,
     depth INTEGER NOT NULL DEFAULT 0,
     charter_path TEXT NOT NULL DEFAULT '',
+    admission_contracts TEXT NOT NULL DEFAULT '[]',
+    admission_contract_binding TEXT NOT NULL DEFAULT '',
     conversation_id TEXT DEFAULT '',
     identity_token_hash TEXT,
     identity_token_revoked_at TEXT,

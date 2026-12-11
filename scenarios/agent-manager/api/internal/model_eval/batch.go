@@ -24,6 +24,10 @@ const (
 	AdmissionDecisionID = "LM2-INFERENCE-ADMISSION-20261116"
 	AdmissionScope      = "one local-only, sequential batch of up to 20 fixed Agent Manager caller cases using the already-installed chat.default model; metadata-only receipts; no acquisition, remote inference, promotion, or deletion"
 	MaximumCases        = 20
+	// MinimumDiskBytes is a named exception to the host disk_floor lever, not a
+	// disk admission: operator decision LM2-INFERENCE-ADMISSION-20261116 approved
+	// this batch only while the host keeps at least 120 GiB free. It changes
+	// only with that decision.
 	MinimumDiskBytes    = int64(120 * 1024 * 1024 * 1024)
 	MaximumArtifactSize = int64(10 * 1024 * 1024)
 	RequiredVRAMBytes   = int64(13_541_310_464)
@@ -307,7 +311,7 @@ func (r Runner) Execute(ctx context.Context, request Request) (receipt Receipt, 
 			receipt.Cases[i].CapacityClaimID = ev.GetCapacityClaimId()
 			receipt.Cases[i].RequiredBytes = ev.GetCapacityRequiredBytes()
 			receipt.Cases[i].GrantedBytes = ev.GetCapacityGrantedBytes()
-			if callErr != nil || ev.GetStatus() != "succeeded" || ev.GetRequestId() != item.Ref.RequestID || ev.GetTaskRole() != item.Ref.TaskRole || ev.GetSelectedLocality() != "local" || strings.TrimSpace(ev.GetSelectedModel()) == "" || (receipt.EffectiveModel != "" && ev.GetSelectedModel() != receipt.EffectiveModel) || ev.GetCapacityVerdict() != "fit" || ev.GetCapacityClaimId() == "" || ev.GetCapacityRequiredBytes() < RequiredVRAMBytes || ev.GetCapacityGrantedBytes() < RequiredVRAMBytes {
+			if callErr != nil || ev.GetStatus() != "succeeded" || ev.GetRequestId() != item.Ref.RequestID || ev.GetTaskRole() != item.Ref.TaskRole || ev.GetSelectedLocality() != "local" || strings.TrimSpace(ev.GetSelectedModel()) == "" || (receipt.EffectiveModel != "" && ev.GetSelectedModel() != receipt.EffectiveModel) || ev.GetCapacityVerdict() != "fit" || ev.GetCapacityRequiredBytes() < RequiredVRAMBytes || ev.GetCapacityGrantedBytes() < RequiredVRAMBytes {
 				receipt.Cases[i].Status = StatusFailed
 				receipt.Cases[i].FailureCode = "gateway_execution_or_receipt_contract_failed"
 			} else {

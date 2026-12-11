@@ -18,6 +18,7 @@ import (
 	"agent-manager/internal/domain"
 	"agent-manager/internal/orchestration/testutil"
 
+	"github.com/google/uuid"
 	"github.com/vrooli/api-core/identity"
 )
 
@@ -83,7 +84,7 @@ func TestManagedResearchDispatchNativeEffectAndExactRecovery(t *testing.T) {
 			cfg, request, principal, stub, _ := researchDispatchFixture(t)
 			principal.ExpiresAt = time.Now().Add(time.Hour)
 			ctx = identity.WithPrincipal(ctx, principal)
-			profile := &domain.AgentProfile{ID: cfg.ProfileID, Name: "bounded research manager", RoleRef: "code.default",
+			profile := &domain.AgentProfile{ID: uuid.New(), ProfileKey: cfg.ProfileKey, Name: "bounded research manager", RoleRef: "code.default",
 				OwnerScenario: "research-desk", DeclaredScopes: []string{researchDispatchScope},
 				NetworkAccess: tc.network,
 				SandboxConfig: &domain.SandboxConfig{Mode: domain.SandboxModeOff}}

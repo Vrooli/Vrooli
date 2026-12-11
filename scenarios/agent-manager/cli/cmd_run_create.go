@@ -2,6 +2,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -134,6 +136,9 @@ func (a *App) runCreate(args []string) error {
 	workloadKey := fs.String("workload-key", "", "Stable workload key for grouping repeated work")
 	workloadKind := fs.String("workload-kind", "", "Workload kind (workflow_node, scheduled, interactive, adhoc, imported)")
 	parentRunID := fs.String("parent-run-id", "", "Parent run ID for durable child lineage (the creating run's own ID; nesting is capped by runExecution.maxChildDepth)")
+	parentContractID := fs.String("parent-contract-id", "", "Bind this child to one opaque contract declared by its exact parent run")
+	var admissionContractFiles cliutil.StringList
+	fs.Var(&admissionContractFiles, "admission-contract", "Declare a child contract as <contract-id>=<exact-json-file> (repeatable; authorized managed parents only)")
 	charter := fs.String("charter", "", "Absolute path of an existing charter file; the task prompt names it and asks the agent to re-read it at every unit start and after any compaction")
 	expectedOwnerSubject := fs.String("expected-owner-subject", "", "Refuse run identity credentials for a different verified owner")
 	var requestedScopes cliutil.StringList
@@ -164,6 +169,39 @@ func (a *App) runCreate(args []string) error {
 
 	req := &apipb.CreateRunRequest{
 		TaskId: *taskID,
+	}
+	if *parentContractID != "" {
+		if *parentRunID == "" {
+			return fmt.Errorf("--parent-contract-id requires --parent-run-id")
+		}
+		req.ParentContractId = protoString(*parentContractID)
+	}
+	contractFiles := admissionContractFiles.Values()
+	if len(contractFiles) > 8 {
+		return fmt.Errorf("at most 8 --admission-contract values are allowed")
+	}
+	totalContractBytes := 0
+	for _, declaration := range contractFiles {
+		id, path, ok := strings.Cut(declaration, "=")
+		if !ok || strings.TrimSpace(id) != id || id == "" || path == "" {
+			return fmt.Errorf("--admission-contract must be <contract-id>=<exact-json-file>")
+		}
+		if !filepath.IsAbs(path) {
+			return fmt.Errorf("admission contract snapshot path %q must be absolute", path)
+		}
+		data, err := os.ReadFile(filepath.Clean(path))
+		if err != nil {
+			return fmt.Errorf("read admission contract %q: %w", id, err)
+		}
+		if len(data) == 0 || len(data) > 256<<10 || !json.Valid(data) {
+			return fmt.Errorf("admission contract %q must be valid JSON up to 256 KiB", id)
+		}
+		totalContractBytes += len(data)
+		if totalContractBytes > 512<<10 {
+			return fmt.Errorf("admission contract snapshots exceed 512 KiB total")
+		}
+		digest := sha256.Sum256(data)
+		req.AdmissionContracts = append(req.AdmissionContracts, &domainpb.AdmissionContractSnapshot{ContractId: id, JsonSnapshot: data, Sha256: hex.EncodeToString(digest[:])})
 	}
 	if *parentRunID != "" {
 		req.ParentRunId = protoString(*parentRunID)

@@ -5,6 +5,7 @@
 package outcomeledger
 
 import (
+	"context"
 	"sort"
 	"strings"
 	"time"
@@ -169,6 +170,37 @@ type RunFacts struct {
 	UnitSource     string
 }
 
+// HierarchyFact is the ledger-owned per-run measurement read needed by the
+// Agent Manager hierarchy projection. It is intentionally a projection of the
+// existing ledger row, not another persisted hierarchy store. Fresh reports
+// whether the ledger source stamp still matches the run, transcript and
+// invocation facts from which the row was built.
+type HierarchyFact struct {
+	RunID             string
+	GoalID            string
+	UsageModeID       string
+	UsageModeRelation string
+	UsageModeBasis    string
+	ActiveMS          int64
+	WallMS            int64
+	FileStatus        string
+	FileFullyRead     bool
+	Fresh             bool
+}
+
+// HierarchyReader returns existing ledger facts for an explicit set of run
+// identities. Missing IDs are absent from the map so callers can report
+// unknown coverage without treating a missing row as zero usage.
+type HierarchyReader interface {
+	HierarchyFacts(context.Context, []string) (map[string]HierarchyFact, error)
+}
+
+// HierarchyWindowReader reads only retained report timestamps needed to clip
+// effort in one bounded window, including a five-minute boundary halo.
+type HierarchyWindowReader interface {
+	HierarchyReports(context.Context, []string, time.Time, time.Time) (map[string][]time.Time, error)
+}
+
 // Child reports a sub-agent or child run; its parent's unit owns it.
 func (r RunFacts) Child() bool { return r.ParentRunID != "" }
 
@@ -307,6 +339,34 @@ func ActiveTime(reports []time.Time) (wall, active time.Duration) {
 		}
 	}
 	return last.Sub(first), active
+}
+
+// ActiveEffortBetween sums the active portions of adjacent retained usage
+// report intervals intersecting [from,to). Intervals longer than activeGap
+// remain idle, matching ActiveTime; effort across parallel runs is additive.
+func ActiveEffortBetween(reports []time.Time, from, to time.Time) (time.Duration, bool) {
+	if !from.Before(to) || len(reports) < 2 {
+		return 0, false
+	}
+	sorted := append([]time.Time(nil), reports...)
+	sortTimes(sorted)
+	var effort time.Duration
+	for i := 1; i < len(sorted); i++ {
+		start, end := sorted[i-1], sorted[i]
+		if end.Sub(start) > activeGap {
+			continue
+		}
+		if start.Before(from) {
+			start = from
+		}
+		if end.After(to) {
+			end = to
+		}
+		if end.After(start) {
+			effort += end.Sub(start)
+		}
+	}
+	return effort, true
 }
 
 func sortTimes(values []time.Time) {

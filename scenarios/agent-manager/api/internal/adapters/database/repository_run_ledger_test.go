@@ -42,6 +42,16 @@ func TestRunLedgerReadsDurableRowsAcrossPaths(t *testing.T) {
 	if pending, err := job.Pass(ctx); err != nil || pending != 3 {
 		t.Fatalf("pass: %d %v", pending, err)
 	}
+	// The bounded report read must exclude retained history outside its five-
+	// minute halo, even when the same run has older transcript usage.
+	exec(`INSERT INTO transcript_usage (file_key, line_offset, ordinal, run_id, observed_at, model, tool_calls, tool_kinds_json) VALUES ('f1', 50, 0, 'imp', ?, 'gpt-6.1-terra', 1, '{}')`, at(-60))
+	hierarchy, err := repo.HierarchyReports(ctx, []string{"imp"}, now.Add(-30*time.Minute), now.Add(-5*time.Minute))
+	if err != nil || len(hierarchy["imp"]) != 4 {
+		t.Fatalf("hierarchy retained report intervals: %+v %v", hierarchy["imp"], err)
+	}
+	if !hierarchy["imp"][0].Equal(now.Add(-30*time.Minute)) || !hierarchy["imp"][3].Equal(now.Add(-5*time.Minute)) {
+		t.Fatalf("hierarchy report range = %v", hierarchy["imp"])
+	}
 	rows, err := repo.FactsInWindow(ctx, now.Add(-2*time.Hour), now.Add(time.Hour))
 	if err != nil || len(rows) != 3 {
 		t.Fatalf("facts: %d %v", len(rows), err)
@@ -83,6 +93,84 @@ func TestRunLedgerReadsDurableRowsAcrossPaths(t *testing.T) {
 	periods, err := repo.ModePeriods(ctx)
 	if err != nil || len(periods) != 1 || periods[0].EndedAt.IsZero() {
 		t.Fatalf("periods: %+v %v", periods, err)
+	}
+}
+
+func TestHierarchyFactsReportExactMissingStaleAndPartialCoverage(t *testing.T) {
+	db := setupTestDB(t)
+	ctx := context.Background()
+	now := time.Now().UTC().Truncate(time.Second)
+	created := now.Add(-time.Hour).Format("2006-01-02 15:04:05")
+	for _, id := range []string{"exact", "partial", "stale", "missing"} {
+		if _, err := db.ExecContext(ctx, `INSERT INTO runs (id, execution_mode, status, goal_id, started_at, ended_at, created_at, updated_at, run_mode) VALUES (?, 'codec_pipe', 'complete', ?, ?, ?, ?, ?, 'in_place')`,
+			id, "goal:"+id, now.Add(-20*time.Minute).Format(time.RFC3339Nano), now.Format(time.RFC3339Nano), created, created); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, spec := range []struct {
+		id   string
+		read int64
+		size int64
+	}{{"exact", 10, 10}, {"partial", 5, 10}, {"stale", 10, 10}} {
+		if _, err := db.ExecContext(ctx, `INSERT INTO transcript_files (file_key, path, root_kind, root_path, harness, run_id, status, read_offset, size, mtime_unix_nano, parser_version, first_seen_at) VALUES (?, '/x', 'codex-home', '/r', 'codex', ?, 'indexed', ?, ?, 1, 1, ?)`,
+			"file-"+spec.id, spec.id, spec.read, spec.size, created); err != nil {
+			t.Fatal(err)
+		}
+	}
+	repo := NewRunLedgerRepository(db, func(string) int { return 1 })
+	rows, err := repo.LoadPending(ctx, now.Add(-2*time.Hour), 10)
+	if err != nil || len(rows) != 4 {
+		t.Fatalf("load pending: rows=%d err=%v", len(rows), err)
+	}
+	persisted := make([]outcomeledger.RunFacts, 0, 3)
+	for _, row := range rows {
+		if row.RunID == "missing" {
+			continue
+		}
+		row.ModeID = "mode:exact"
+		row.ModeRelation = outcomeledger.ModeApplied
+		row.ModeBasis = outcomeledger.BasisSelection
+		row.ActiveMS = 1
+		row.WallMS = 10
+		if row.RunID == "partial" {
+			row.ActiveMS = 2
+		}
+		persisted = append(persisted, row)
+	}
+	if err := repo.SaveFacts(ctx, persisted); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.SaveUnits(ctx, persisted); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE runs SET updated_at=? WHERE id='stale'`, now.Add(time.Minute).Format("2006-01-02 15:04:05")); err != nil {
+		t.Fatal(err)
+	}
+	facts, err := repo.HierarchyFacts(ctx, []string{"exact", "partial", "stale", "missing"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := facts["exact"]; !got.Fresh || !got.FileFullyRead || got.GoalID != "goal:exact" || got.UsageModeID != "mode:exact" || got.UsageModeBasis != outcomeledger.BasisSelection || got.ActiveMS != 1 || got.WallMS != 10 {
+		t.Fatalf("exact hierarchy fact = %+v", got)
+	}
+	if got := facts["partial"]; !got.Fresh || got.FileFullyRead || got.ActiveMS != 2 {
+		t.Fatalf("partial hierarchy fact = %+v", got)
+	}
+	if got := facts["stale"]; got.Fresh {
+		t.Fatalf("stale hierarchy fact marked fresh: %+v", got)
+	}
+	if _, ok := facts["missing"]; ok {
+		t.Fatal("missing ledger row was represented as zero facts")
+	}
+	if _, err := db.ExecContext(ctx, `INSERT INTO transcript_files (file_key, path, root_kind, root_path, harness, run_id, first_seen_at) VALUES ('file-exact-2', '/y', 'codex-home', '/r', 'codex', 'exact', ?)`, created); err != nil {
+		t.Fatal(err)
+	}
+	ambiguous, err := repo.HierarchyFacts(ctx, []string{"exact"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := ambiguous["exact"]; got.Fresh {
+		t.Fatalf("multiple transcript files made the source stamp ambiguous but fact stayed fresh: %+v", got)
 	}
 }
 

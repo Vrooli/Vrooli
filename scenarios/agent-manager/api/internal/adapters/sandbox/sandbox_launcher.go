@@ -517,6 +517,20 @@ func (l *SandboxLauncher) startProcess(ctx context.Context, body startProcessBod
 		if providerAdmissionMaintenanceRefusal(resp.StatusCode, buf) {
 			return 0, domain.RefuseBeforeEffects(domain.ErrProviderAdmissionMaintenance)
 		}
+		var serviceError struct {
+			Error          string `json:"error"`
+			Reason         string `json:"reason"`
+			DiagnosticCode string `json:"diagnostic_code"`
+		}
+		_ = json.Unmarshal(buf, &serviceError)
+		legacyLifecycleRefusal := serviceError.Error == "private lifecycle control socket is unavailable"
+		if resp.StatusCode == http.StatusServiceUnavailable && (serviceError.Reason == "private_lifecycle_control_unavailable" || legacyLifecycleRefusal) {
+			failure := domain.NewSandboxLifecycleUnavailableError(errors.New("Workspace Sandbox private lifecycle control socket is unavailable"))
+			if code := workspaceSandboxLifecycleDiagnosticCode(serviceError.DiagnosticCode); code != "" {
+				failure.ExtraDetails["workspace_sandbox_diagnostic_code"] = code
+			}
+			return 0, failure
+		}
 		return 0, fmt.Errorf("start process: HTTP %d: %s", resp.StatusCode, string(buf))
 	}
 
@@ -530,6 +544,22 @@ func (l *SandboxLauncher) startProcess(ctx context.Context, body startProcessBod
 		return 0, errors.New("start process: workspace-sandbox returned PID 0")
 	}
 	return startResp.PID, nil
+}
+
+// workspaceSandboxLifecycleDiagnosticCode accepts only the stable codes
+// emitted by Workspace Sandbox. The response body is remote input even though
+// it comes from a local service; arbitrary values must not enter durable run
+// events or metrics.
+func workspaceSandboxLifecycleDiagnosticCode(code string) string {
+	switch strings.TrimSpace(code) {
+	case "socket_path_invalid", "socket_stat_failed", "socket_missing",
+		"socket_type_invalid", "socket_parent_stat_failed", "socket_parent_missing",
+		"socket_parent_not_directory", "socket_parent_not_private",
+		"socket_mount_target_overlap", "socket_bind_failed":
+		return strings.TrimSpace(code)
+	default:
+		return ""
+	}
 }
 
 func providerAdmissionMaintenanceRefusal(status int, body []byte) bool {

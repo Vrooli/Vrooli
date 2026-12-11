@@ -30,7 +30,7 @@ var findingSinceFlag = cliapp.Flag{Name: "since", Description: "Start of the win
 
 func frictionCommand(newClient clientFor) cliapp.Command {
 	return usageCommand("friction", "What keeps going wrong for agents? Owner-level tool problems, classified operator interventions and gated inferred annotations [--since RFC3339|YYYY-MM-DD|7d] [--status open|reported|dismissed] [--owner scenario] [--json]",
-		"Lists owner-level tool problems from the tool friction profiles of the window (default the last 7 days): failures clustered by error signature, degradations a CLI reports, shape guessing, heavy output, polling and bypasses of a scenario's CLI. Each names its owner, cost in the unit of its harm (calls, time or context tokens) and share of the window's total, example commands and evidence runs. Operator interventions follow: the operator corrections and failure reports the proven operator-signal gate admits, with example messages; then operator messages the classifier put in a friction category that passed the accuracy gate, counted per category and owner with interventions per agent-hour, the agent work before them and example messages. While no category has passed the gate the section gives the classification coverage and says so. A final section reads the inferred annotations: coverage, the per-label gate state and the measured precision/recall. Only a proven label is shown as a rate; an unproven or insufficient-gold label is evidence, never a rate, and an empty window is unknown, not zero friction. The coverage line says what the profiles could see: an empty list means nothing only beside it. `usage friction-report <fingerprint>` saves a problem in Vrooli Memory and records the observation ID; `usage friction-dismiss <fingerprint>` sets it aside.",
+		"Lists owner-level tool problems from the tool friction profiles of the window (default the last 7 days): failures clustered by error signature, degradations a CLI reports, shape guessing, heavy output, polling and bypasses of a scenario's CLI. Each names its owner, cost in the unit of its harm (calls, time or context tokens) and share of the window's total, example commands and evidence runs. Operator interventions follow: the operator corrections and failure reports the proven operator-signal gate admits, with example messages; then operator messages the classifier put in a friction category that passed the accuracy gate, counted per category and owner with interventions per agent-hour, the agent work before them and example messages. While no category has passed the gate the section gives the classification coverage and says so. A final section reads the inferred annotations: coverage, the per-label gate state and the measured precision/recall. Only a proven label is shown as a rate; an unproven or insufficient-gold label is evidence, never a rate, and an empty window is unknown, not zero friction. The coverage line says what the profiles could see: an empty list means nothing only beside it. `usage friction-report <fingerprint>` records an evidence observation in Vrooli Memory; it does not assign a repair. `usage friction-dismiss <fingerprint>` sets it aside.",
 		[]cliapp.Flag{{Name: "since", Description: "Start of the friction window: RFC 3339, YYYY-MM-DD or an age such as 7d (default 7 days ago)"}, {Name: "status", Description: "open | reported | dismissed (default: all)"}, {Name: "owner", Description: "Filter findings and profiles to one owning scenario"}, limitFlag},
 		func(op cliapp.OperationContext) (proto.Message, error) {
 			limit, err := parseLimit(op)
@@ -67,7 +67,7 @@ func frictionCommand(newClient clientFor) cliapp.Command {
 				report.Results = append(report.Results, "")
 				report.Results = append(report.Results, inferredAnnotationLines(section)...)
 			}
-			report.RetrievalHints = []string{"agent-manager usage friction-report <fingerprint>  # file it with scenario-qa", "agent-manager usage friction-dismiss <fingerprint>  # set it aside", "agent-manager usage annotations  # inferred annotations, coverage and gate state", "agent-manager annotations run <run-id>  # one run's labels and evidence", "agent-manager measures get tool-profiles --param owner=<scenario>  # the 50 costliest command paths"}
+			report.RetrievalHints = []string{"agent-manager usage friction-report <fingerprint>  # record the owner observation in Vrooli Memory", "agent-manager usage friction-dismiss <fingerprint>  # set it aside", "agent-manager usage annotations  # inferred annotations, coverage and gate state", "agent-manager annotations run <run-id>  # one run's labels and evidence", "agent-manager measures get tool-profiles --param owner=<scenario>  # the 50 costliest command paths"}
 			return report
 		})
 }
@@ -177,9 +177,9 @@ func status(value, bugID string) string {
 
 func frictionReportCommand(newClient frictionClientFor) cliapp.Command {
 	cmd := cliapp.Command{
-		Name: "friction-report", NeedsAPI: true, Description: "Save a friction finding in Vrooli Memory [--since RFC3339] [--json]",
+		Name: "friction-report", NeedsAPI: true, Description: "Record a friction observation in Vrooli Memory; it does not assign a repair [--since RFC3339] [--json]",
 		Usage:    "agent-manager usage friction-report <fingerprint> [--since RFC3339] [--json]",
-		HelpText: "Saves the finding with its owner, impact and evidence runs in Vrooli Memory and records the returned observation ID (status reported). The fingerprint is looked up in the window you listed it in: pass the same --since as `usage friction` (default the last 7 days). Reporting a finding that was already reported returns the stored report reference.",
+		HelpText: "Saves the finding with its owner, impact and evidence runs in Vrooli Memory and records the returned observation ID (status reported). This is evidence intake only: it does not open or assign a repair issue. The fingerprint is looked up in the window you listed it in: pass the same --since as `usage friction` (default the last 7 days). Reporting a finding that was already reported returns the stored report reference.",
 		Args:     cliapp.ArgSchema{Positionals: []cliapp.Positional{fingerprintPositional}, Flags: []cliapp.Flag{findingSinceFlag}},
 	}
 	return cmd.WithPrimitive(cliapp.ProtoMutation(
@@ -191,7 +191,7 @@ func frictionReportCommand(newClient frictionClientFor) cliapp.Command {
 			return response.Msg, nil
 		},
 		func(_ cliapp.OperationContext, r *domainpb.ReportFrictionResponse) cliapp.MutationReport {
-			return cliapp.MutationReport{Result: []string{fmt.Sprintf("Reported as %s: %s", r.GetBugId(), r.GetDescription())}}
+			return cliapp.MutationReport{Result: []string{fmt.Sprintf("Observation recorded as %s: %s", r.GetBugId(), r.GetDescription())}}
 		}))
 }
 

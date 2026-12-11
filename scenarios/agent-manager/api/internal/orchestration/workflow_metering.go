@@ -190,7 +190,8 @@ func meteredWorkflowChildState(run *domain.Run, events []*domain.RunEvent, now t
 			}
 		}
 	}
-	if state.Failed && terminalFailure != nil && (state.FailureCode == "" || state.FailureCode == "child_failed") {
+	if state.Failed && terminalFailure != nil && (state.FailureCode == "" || state.FailureCode == "child_failed" ||
+		(state.FailureCode == "child_runner_failed" && legacySandboxLifecycleUnavailableFailure(terminalFailure))) {
 		state.FailureCode, state.FailureMessage, state.FailureRetryable = workflowFailureSummary(terminalFailure)
 	}
 	state.MeterCadence = workflowruntime.MeterCadenceFromObservations(observations)
@@ -226,6 +227,12 @@ func workflowFailureSummary(failure *domain.ErrorEventData) (code, message strin
 	if failure == nil {
 		return "agent_execution_failed", "Agent run failed.", true
 	}
+	// Older Workspace Sandbox versions returned the exact socket failure text
+	// without the structured reason field. Accept that compatibility shape only
+	// when the runner receipt also proves the provider process never started.
+	if legacySandboxLifecycleUnavailableFailure(failure) {
+		return "sandbox_lifecycle_unavailable", "Workspace Sandbox could not access its private lifecycle control socket. The agent did not start; check Workspace Sandbox health, then retry the saved input.", true
+	}
 	// These codes have stable, useful operator meanings. Every other runner or
 	// internal code is collapsed to one safe category; do not forward arbitrary
 	// provider strings through workflow status into consumer UIs.
@@ -244,6 +251,8 @@ func workflowFailureSummary(failure *domain.ErrorEventData) (code, message strin
 		return "runner_communication_failed", "Agent runner communication failed.", failure.Retryable
 	case string(domain.ErrCodeSandboxNoExitInfo):
 		return "runner_result_unavailable", "Agent runner did not provide a completion result.", failure.Retryable
+	case string(domain.ErrCodeSandboxLifecycleUnavailable):
+		return "sandbox_lifecycle_unavailable", "Workspace Sandbox could not access its private lifecycle control socket. The agent did not start; check Workspace Sandbox health, then retry the saved input.", failure.Retryable
 	case string(domain.ErrCodeRunnerSessionExpired), string(domain.ErrCodeRunnerSessionStateLost):
 		return "runner_session_unavailable", "Agent runner session could not be resumed. Retry starts a new execution from the saved input.", true
 	case string(domain.ErrCodeSandboxLaunchFailed), string(domain.ErrCodeSandboxHomeOverlayUnavailable):
@@ -251,6 +260,18 @@ func workflowFailureSummary(failure *domain.ErrorEventData) (code, message strin
 	default:
 		return "agent_execution_failed", "Agent run failed.", failure.Retryable
 	}
+}
+
+func legacySandboxLifecycleUnavailableFailure(failure *domain.ErrorEventData) bool {
+	if failure == nil || strings.ToUpper(strings.TrimSpace(failure.Code)) != string(domain.ErrCodeRunnerExecution) {
+		return false
+	}
+	known, started := executionEffectEvidence(failure.Details)
+	if !known || started {
+		return false
+	}
+	cause, ok := failure.Details["cause"].(string)
+	return ok && strings.Contains(strings.ToLower(cause), "private lifecycle control socket is unavailable")
 }
 
 func executionEffectEvidence(details map[string]interface{}) (known, started bool) {

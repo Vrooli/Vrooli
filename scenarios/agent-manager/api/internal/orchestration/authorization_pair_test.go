@@ -5,6 +5,7 @@ package orchestration
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net"
 	"net/http"
 	"os"
@@ -41,11 +42,36 @@ func newCredentialPairFixtureWithOwnerLifetime(t *testing.T, ownerLifetime time.
 	}
 	owner := requestidentity.Principal{Kind: requestidentity.ActorHuman, Subject: "pair-owner", Source: requestidentity.SourceCloudflareAccess, Verified: true, Scopes: append([]string{"agent-manager:write"}, policy.Scopes...), ExpiresAt: time.Now().Add(ownerLifetime)}
 	ownerCtx := requestidentity.WithPrincipal(ctx, owner)
-	attached, err := o.AttachRun(ownerCtx, AttachRunRequest{HarnessKind: "codex", HarnessSession: "pair-fixture", ProcessID: os.Getpid()})
+	attached, err := attachCredentialPairRun(t, o, ownerCtx, AttachRunRequest{HarnessKind: "codex", HarnessSession: "pair-fixture", ProcessID: os.Getpid()})
 	if err != nil {
 		t.Fatalf("attach owner run: %v", err)
 	}
 	return o, ctx, ownerCtx, attached.Run, attached.Token
+}
+
+// attachCredentialPairRun supplies the persisted run policy that interactive
+// authorization review requires. AttachRun intentionally records identity and
+// liveness only; this test helper models the normal run-creation path's resolved
+// policy snapshot without weakening RequestAuthorization's persisted-run check.
+func attachCredentialPairRun(t *testing.T, o *Orchestrator, ctx context.Context, request AttachRunRequest) (*AttachRunResult, error) {
+	t.Helper()
+	attached, err := o.AttachRun(ctx, request)
+	if err != nil {
+		return nil, err
+	}
+	run, err := o.runs.Get(ctx, attached.Run.ID)
+	if err != nil {
+		return nil, err
+	}
+	if run == nil {
+		return nil, fmt.Errorf("attached run %s was not persisted", attached.Run.ID)
+	}
+	run.ResolvedConfig = &domain.RunConfig{RunnerType: domain.RunnerTypeCodex}
+	if err := o.runs.Update(ctx, run); err != nil {
+		return nil, err
+	}
+	attached.Run = run
+	return attached, nil
 }
 
 func approvePairGrant(t *testing.T, o *Orchestrator, ctx, ownerCtx context.Context, runID uuid.UUID, session string) string {
@@ -188,7 +214,7 @@ func TestCredentialPairKeepsBaselineAndOperationSeparateThroughBroker(t *testing
 
 func TestCredentialPairAcceptsDistinctAttachedRunIDsForSameOwnerAndProcess(t *testing.T) {
 	o, ctx, ownerCtx, baselineRun, baselineToken := newCredentialPairFixture(t)
-	grantAttached, err := o.AttachRun(ownerCtx, AttachRunRequest{
+	grantAttached, err := attachCredentialPairRun(t, o, ownerCtx, AttachRunRequest{
 		HarnessKind: "codex", HarnessSession: "pair-distinct-grant-fixture", ProcessID: os.Getpid(),
 	})
 	if err != nil {
@@ -231,7 +257,7 @@ func TestCredentialPairAcceptsDistinctAttachedRunIDsForSameOwnerAndProcess(t *te
 func TestCredentialPairRejectsParentGrantForManagedChild(t *testing.T) {
 	o, ctx, ownerCtx, parent, parentToken := newCredentialPairFixture(t)
 	parentOperation := approvePairGrant(t, o, ctx, ownerCtx, parent.ID, parent.HarnessSessionID)
-	child, err := o.AttachRun(ownerCtx, AttachRunRequest{HarnessKind: "codex", HarnessSession: "child-pair-fixture", ProcessID: os.Getpid()})
+	child, err := attachCredentialPairRun(t, o, ownerCtx, AttachRunRequest{HarnessKind: "codex", HarnessSession: "child-pair-fixture", ProcessID: os.Getpid()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -278,7 +304,7 @@ func TestOwnerlessAttachedRootKeepsLegacyGrantWhenBaselineIsAbsent(t *testing.T)
 
 func TestValidOwnerlessAttachedBaselineKeepsIndependentLongGrant(t *testing.T) {
 	o, ctx, ownerCtx, _, _ := newCredentialPairFixtureWithOwnerLifetime(t, 24*time.Hour)
-	baseline, err := o.AttachRun(ctx, AttachRunRequest{HarnessKind: "codex", HarnessSession: "ownerless-valid-baseline", ProcessID: os.Getpid()})
+	baseline, err := attachCredentialPairRun(t, o, ctx, AttachRunRequest{HarnessKind: "codex", HarnessSession: "ownerless-valid-baseline", ProcessID: os.Getpid()})
 	if err != nil {
 		t.Fatalf("attach ownerless baseline: %v", err)
 	}
@@ -286,7 +312,7 @@ func TestValidOwnerlessAttachedBaselineKeepsIndependentLongGrant(t *testing.T) {
 	if err != nil || withoutGrant.BaselineToken != baseline.Token || withoutGrant.LegacyToken != "" || withoutGrant.OperationToken != "" {
 		t.Fatalf("ownerless baseline without a grant changed its ordinary identity: baseline=%t legacy=%t operation=%t err=%v", withoutGrant.BaselineToken != "", withoutGrant.LegacyToken != "", withoutGrant.OperationToken != "", err)
 	}
-	alias, err := o.AttachRun(ownerCtx, AttachRunRequest{HarnessKind: "codex", HarnessSession: "ownerless-valid-alias", ProcessID: os.Getpid()})
+	alias, err := attachCredentialPairRun(t, o, ownerCtx, AttachRunRequest{HarnessKind: "codex", HarnessSession: "ownerless-valid-alias", ProcessID: os.Getpid()})
 	if err != nil {
 		t.Fatalf("attach independently owned grant alias: %v", err)
 	}
@@ -318,16 +344,16 @@ func TestValidOwnerlessAttachedBaselineKeepsIndependentLongGrant(t *testing.T) {
 
 func TestOwnerlessAttachedBaselineCannotGiveManagedChildParentGrant(t *testing.T) {
 	o, ctx, ownerCtx, _, _ := newCredentialPairFixture(t)
-	parent, err := o.AttachRun(ctx, AttachRunRequest{HarnessKind: "codex", HarnessSession: "ownerless-parent-baseline", ProcessID: os.Getpid()})
+	parent, err := attachCredentialPairRun(t, o, ctx, AttachRunRequest{HarnessKind: "codex", HarnessSession: "ownerless-parent-baseline", ProcessID: os.Getpid()})
 	if err != nil {
 		t.Fatalf("attach ownerless parent baseline: %v", err)
 	}
-	parentAlias, err := o.AttachRun(ownerCtx, AttachRunRequest{HarnessKind: "codex", HarnessSession: "ownerless-parent-grant-alias", ProcessID: os.Getpid()})
+	parentAlias, err := attachCredentialPairRun(t, o, ownerCtx, AttachRunRequest{HarnessKind: "codex", HarnessSession: "ownerless-parent-grant-alias", ProcessID: os.Getpid()})
 	if err != nil {
 		t.Fatalf("attach parent grant alias: %v", err)
 	}
 	parentGrant := approvePairGrant(t, o, ctx, ownerCtx, parentAlias.Run.ID, parentAlias.Run.HarnessSessionID)
-	child, err := o.AttachRun(ctx, AttachRunRequest{HarnessKind: "codex", HarnessSession: "ownerless-managed-child", ProcessID: os.Getpid()})
+	child, err := attachCredentialPairRun(t, o, ctx, AttachRunRequest{HarnessKind: "codex", HarnessSession: "ownerless-managed-child", ProcessID: os.Getpid()})
 	if err != nil {
 		t.Fatalf("attach ownerless child: %v", err)
 	}
@@ -379,7 +405,7 @@ func TestExpiredOwnerlessAttachedRootKeepsIndependentLongGrant(t *testing.T) {
 	if err := o.runs.Update(ctx, stored); err != nil {
 		t.Fatal(err)
 	}
-	aliasAttached, err := o.AttachRun(ownerCtx, AttachRunRequest{HarnessKind: "codex", HarnessSession: "ownerless-alias-fixture", ProcessID: os.Getpid()})
+	aliasAttached, err := attachCredentialPairRun(t, o, ownerCtx, AttachRunRequest{HarnessKind: "codex", HarnessSession: "ownerless-alias-fixture", ProcessID: os.Getpid()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -403,7 +429,7 @@ func TestExpiredChildBaselineCannotFallBackToParentGrant(t *testing.T) {
 	o, ctx, ownerCtx, parent, _ := newCredentialPairFixture(t)
 	expiredParentToken := expireStoredBaselineToken(t, o, ctx, parent.ID)
 	_ = approvePairGrant(t, o, ctx, ownerCtx, parent.ID, parent.HarnessSessionID)
-	child, err := o.AttachRun(ownerCtx, AttachRunRequest{HarnessKind: "codex", HarnessSession: "expired-child-fixture", ProcessID: os.Getpid()})
+	child, err := attachCredentialPairRun(t, o, ownerCtx, AttachRunRequest{HarnessKind: "codex", HarnessSession: "expired-child-fixture", ProcessID: os.Getpid()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -496,14 +522,14 @@ func TestAuthorizationCredentialReadsAvoidDerivedRunProjection(t *testing.T) {
 // and must still refuse a grant approved for any other session or owner.
 func TestCredentialPairAcceptsUnrecordedBaselinePidOnlyForSameSession(t *testing.T) {
 	o, ctx, ownerCtx, _, _ := newCredentialPairFixture(t)
-	baseline, err := o.AttachRun(ownerCtx, AttachRunRequest{HarnessKind: "codex", HarnessSession: "unrecorded-pid-session"})
+	baseline, err := attachCredentialPairRun(t, o, ownerCtx, AttachRunRequest{HarnessKind: "codex", HarnessSession: "unrecorded-pid-session"})
 	if err != nil {
 		t.Fatalf("attach baseline without pid: %v", err)
 	}
 	if baseline.Run.RunnerPID != 0 || baseline.Run.OwnerSubject == "" {
 		t.Fatalf("fixture must be an owned baseline with no runner pid: %+v", baseline.Run)
 	}
-	operationRun, err := o.AttachRun(ownerCtx, AttachRunRequest{HarnessKind: "codex", HarnessSession: "unrecorded-pid-session", ProcessID: os.Getpid()})
+	operationRun, err := attachCredentialPairRun(t, o, ownerCtx, AttachRunRequest{HarnessKind: "codex", HarnessSession: "unrecorded-pid-session", ProcessID: os.Getpid()})
 	if err != nil {
 		t.Fatalf("attach operation run: %v", err)
 	}
@@ -517,7 +543,7 @@ func TestCredentialPairAcceptsUnrecordedBaselinePidOnlyForSameSession(t *testing
 		t.Fatalf("broker did not deliver the operation grant: credentials=%+v err=%v", credentials, err)
 	}
 
-	otherSession, err := o.AttachRun(ownerCtx, AttachRunRequest{HarnessKind: "codex", HarnessSession: "another-session", ProcessID: os.Getpid()})
+	otherSession, err := attachCredentialPairRun(t, o, ownerCtx, AttachRunRequest{HarnessKind: "codex", HarnessSession: "another-session", ProcessID: os.Getpid()})
 	if err != nil {
 		t.Fatalf("attach other-session run: %v", err)
 	}
@@ -527,7 +553,7 @@ func TestCredentialPairAcceptsUnrecordedBaselinePidOnlyForSameSession(t *testing
 	}
 
 	otherOwner := requestidentity.Principal{Kind: requestidentity.ActorHuman, Subject: "someone-else", Source: requestidentity.SourceCloudflareAccess, Verified: true, Scopes: []string{"agent-manager:write"}, ExpiresAt: time.Now().Add(time.Hour)}
-	strangerBaseline, err := o.AttachRun(requestidentity.WithPrincipal(ctx, otherOwner), AttachRunRequest{HarnessKind: "codex", HarnessSession: "unrecorded-pid-session"})
+	strangerBaseline, err := attachCredentialPairRun(t, o, requestidentity.WithPrincipal(ctx, otherOwner), AttachRunRequest{HarnessKind: "codex", HarnessSession: "unrecorded-pid-session"})
 	if err != nil {
 		t.Fatalf("attach other-owner baseline: %v", err)
 	}

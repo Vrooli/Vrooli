@@ -3,6 +3,7 @@
 package orchestration
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"os"
@@ -20,6 +21,21 @@ func (o *Orchestrator) maxChildDepth() int {
 		return agentconfig.DefaultMaxChildDepth
 	}
 	return o.orchestrationSettings.Get().RunExecution.MaxChildDepth
+}
+
+func validateSelectedParentContractReplay(run *domain.Run, selected *domain.AdmissionContractBinding) error {
+	if run == nil || (run.AdmissionContractBinding == nil) != (selected == nil) {
+		return domain.NewIdempotencyReplayConflictError()
+	}
+	if selected == nil {
+		return nil
+	}
+	stored := run.AdmissionContractBinding
+	if stored.ParentRunID != selected.ParentRunID || stored.ContractID != selected.ContractID || stored.SHA256 != selected.SHA256 ||
+		!bytes.Equal(stored.JSONSnapshot, selected.JSONSnapshot) || admissionContractDigest(stored.JSONSnapshot) != stored.SHA256 {
+		return domain.NewIdempotencyReplayConflictError()
+	}
+	return nil
 }
 
 // admitLineage reads the parent once for the whole creation flow, refuses a
@@ -63,6 +79,24 @@ func (f *createRunFlow) admitLineage(ctx context.Context) error {
 			fmt.Sprintf("parent run %s does not exist", *req.ParentRunID),
 			"pass the creating run's own ID (agent-manager run identity)")
 	}
+	if req.ParentContractID != nil {
+		if req.caller == nil || req.caller.Kind != "run" || req.caller.RunID != parent.ID {
+			return domain.NewValidationError("parentContractId", "binding requires the authenticated direct parent run")
+		}
+		contract, ok := findAdmissionContract(parent.AdmissionContracts, *req.ParentContractID)
+		if !ok {
+			return domain.NewValidationError("parentContractId", "the direct parent has not declared this contract")
+		}
+		if err := validateAdmissionContracts([]domain.AdmissionContractSnapshot{contract}); err != nil {
+			return domain.NewValidationError("parentContractId", "the retained parent contract is invalid: "+err.Error())
+		}
+		f.contractBinding = &domain.AdmissionContractBinding{
+			ParentRunID:  parent.ID.String(),
+			ContractID:   contract.ContractID,
+			SHA256:       contract.SHA256,
+			JSONSnapshot: append([]byte(nil), contract.JSONSnapshot...),
+		}
+	}
 	depth := parent.Depth + 1
 	if depth > f.maxDepth && f.recovery == nil {
 		return &domain.ChildDepthExceededError{ParentRunID: parent.ID, Depth: depth, MaxDepth: f.maxDepth}
@@ -92,12 +126,13 @@ func validateCharterPath(path string) (string, error) {
 // lineageHeader is the header this run's task prompt starts with, or "".
 func (f *createRunFlow) lineageHeader() string {
 	return domain.RunLineage{
-		RunID:       f.runID,
-		TaskID:      f.task.ID,
-		ParentRunID: f.req.ParentRunID,
-		Depth:       f.depth,
-		MaxDepth:    f.maxDepth,
-		CharterPath: f.req.CharterPath,
+		RunID:           f.runID,
+		TaskID:          f.task.ID,
+		ParentRunID:     f.req.ParentRunID,
+		Depth:           f.depth,
+		MaxDepth:        f.maxDepth,
+		CharterPath:     f.req.CharterPath,
+		ContractBinding: f.contractBinding,
 	}.Header()
 }
 

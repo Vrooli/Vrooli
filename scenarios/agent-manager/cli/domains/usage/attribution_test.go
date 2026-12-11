@@ -404,7 +404,7 @@ func TestUsageFrictionReportAndDismissWriteThroughTheFrictionService(t *testing.
 		}
 		return stdout.String()
 	}
-	assertContains(t, run(frictionReportCommand(client), "4454d97b", "--since", "2026-10-01T00:00:00Z"), "Reported as knw-7: Agents run `rg` repeatedly.")
+	assertContains(t, run(frictionReportCommand(client), "4454d97b", "--since", "2026-10-01T00:00:00Z"), "Observation recorded as knw-7: Agents run `rg` repeatedly.")
 	if fixture.reported.GetFingerprint() != "4454d97b" || fixture.reported.GetSince() != "2026-10-01T00:00:00Z" {
 		t.Fatalf("report request = %v", fixture.reported)
 	}

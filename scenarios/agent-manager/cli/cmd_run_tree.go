@@ -312,9 +312,25 @@ func printRunTreeNode(node *apipb.RunTreeNode, indent string) {
 	if goal == "" {
 		goal = "-"
 	}
-	line := fmt.Sprintf("%s%s  d%d  %-11s %s  goal=%s  elapsed=%s  %s",
-		indent, node.GetRunId(), node.GetDepth(), formatEnumValue(node.GetStatus(), "RUN_STATUS_", "_"), runner, goal,
-		(time.Duration(node.GetElapsedSeconds()) * time.Second).String(), weighted)
+	goalID := node.GetGoalId()
+	if !node.GetGoalIdentityKnown() || goalID == "" {
+		goalID = "unknown"
+	}
+	usageMode := node.GetUsageModeId()
+	if usageMode == "" || node.GetUsageModeSource() == "unknown" {
+		usageMode = "unknown"
+	} else {
+		usageMode += "(" + node.GetUsageModeSource() + ":" + node.GetUsageModeRelation() + ")"
+	}
+	active := formatTreeMillis(node.ActiveMs, node.GetMeasurementCoverage())
+	wall := formatTreeMillis(node.WallMs, node.GetMeasurementCoverage())
+	line := fmt.Sprintf("%s%s  d%d  %-11s %s  goal=%s  goal_id=%s  elapsed=%s  %s  usage_mode=%s  active=%s  wall=%s  ledger=%s/%s",
+		indent, node.GetRunId(), node.GetDepth(), formatEnumValue(node.GetStatus(), "RUN_STATUS_", "_"), runner, goal, goalID,
+		(time.Duration(node.GetElapsedSeconds()) * time.Second).String(), weighted, usageMode, active, wall,
+		valueOrUnknown(node.GetLedgerFreshness()), valueOrUnknown(node.GetMeasurementCoverage()))
+	if node.GetMeasurementReason() != "" {
+		line += " (" + node.GetMeasurementReason() + ")"
+	}
 	if node.OwnerExpiresAt != nil && isLiveRunStatus(node.GetStatus()) {
 		left := time.Until(node.GetOwnerExpiresAt().AsTime()).Round(time.Minute)
 		if left <= 0 {
@@ -331,6 +347,24 @@ func printRunTreeNode(node *apipb.RunTreeNode, indent string) {
 	for _, child := range node.GetChildren() {
 		printRunTreeNode(child, indent+"  ")
 	}
+}
+
+func formatTreeMillis(value *int64, coverage string) string {
+	if value == nil || coverage == "" || coverage == "unknown" {
+		return "unknown"
+	}
+	suffix := ""
+	if coverage == "partial" {
+		suffix = "+"
+	}
+	return (time.Duration(*value) * time.Millisecond).String() + suffix
+}
+
+func valueOrUnknown(value string) string {
+	if value == "" {
+		return "unknown"
+	}
+	return value
 }
 
 // printStepBack prints one line per transcript step-back trigger. They are

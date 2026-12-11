@@ -24,20 +24,22 @@ func TestResolveModeDefaultsToPassive(t *testing.T) {
 }
 
 func TestResolveModeUsesEnvironmentAndExplicitOption(t *testing.T) {
-	env := fakeEnv(map[string]string{ModeEnv: "idle"})
+	env := fakeEnv(map[string]string{ModeEnv: "on"})
 	mode, err := resolveMode("", env)
-	if err != nil || mode != schedule.ModeIdle {
+	if err != nil || mode != schedule.ModeOn {
 		t.Fatalf("env mode = %q, err = %v", mode, err)
 	}
-	mode, err = resolveMode(schedule.ModeEager, env)
-	if err != nil || mode != schedule.ModeEager {
+	mode, err = resolveMode(schedule.ModeOff, env)
+	if err != nil || mode != schedule.ModeOff {
 		t.Fatalf("explicit mode = %q, err = %v", mode, err)
 	}
 }
 
 func TestResolveModeRejectsUnknown(t *testing.T) {
-	if _, err := resolveMode(schedule.Mode("sometimes"), fakeEnv(nil)); err == nil {
-		t.Fatal("unknown mode was accepted")
+	for _, removed := range []string{"sometimes", "idle", "balanced", "eager"} {
+		if _, err := resolveMode(schedule.Mode(removed), fakeEnv(nil)); err == nil {
+			t.Fatalf("mode %q was accepted", removed)
+		}
 	}
 }
 

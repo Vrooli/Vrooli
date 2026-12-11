@@ -56,6 +56,13 @@ type RunService interface {
 	ImportTranscript(context.Context, ImportTranscriptRequest) (*domain.Run, error)
 }
 
+// RunArtifactService verifies caller-supplied artifact references
+// against content stored for an exact, readable run.
+type RunArtifactService interface {
+	VerifyRunArtifacts(context.Context, uuid.UUID, []ArtifactVerificationRef) ([]ArtifactVerificationResult, error)
+	StoreRunArtifact(context.Context, uuid.UUID, StoreRunArtifactInput) (*StoredRunArtifact, error)
+}
+
 // DurabilityEvidenceReader supplies observed pushback and rework from the
 // swarm ledger. The seam is optional so agent-manager remains useful when the
 // consumer is temporarily unavailable; missing evidence is reported as
@@ -193,6 +200,8 @@ type RunTreeService interface {
 	WaitRun(context.Context, uuid.UUID, time.Duration) (*RunWaitResult, error)
 	WaitRunChildren(context.Context, uuid.UUID, *time.Time, time.Duration) (*ChildrenWaitResult, error)
 	GetRunTree(context.Context, uuid.UUID) (*RunTree, error)
+	GetRunTreeEffortWindow(context.Context, uuid.UUID, time.Time, time.Time) (*RunTree, error)
+	GetRunTreeByWebConsoleThread(context.Context, string, string) (*RunTreeResolution, error)
 }
 
 type InvocationFactService interface {
@@ -219,6 +228,7 @@ type HandlerServices struct {
 	TaskService
 	WorkflowService
 	RunService
+	RunArtifactService
 	ApprovalService
 	EventService
 	PolicyService
@@ -251,6 +261,7 @@ func NewHandlerServices(orchestrator *Orchestrator) HandlerServices {
 		TaskService:                  orchestrator,
 		WorkflowService:              orchestrator,
 		RunService:                   orchestrator,
+		RunArtifactService:           orchestrator,
 		ApprovalService:              orchestrator,
 		EventService:                 orchestrator,
 		PolicyService:                orchestrator,

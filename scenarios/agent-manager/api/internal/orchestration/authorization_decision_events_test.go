@@ -658,9 +658,22 @@ func TestReconcilerAutomaticallyRetriesAuthorizationNoticeWithSameEvent(t *testi
 	t.Cleanup(server.Close)
 
 	pub := eventbus.Client{BaseURL: server.URL, HTTPClient: server.Client()}
-	o := &Orchestrator{authorizations: repo, approvalPublisher: pub, identitySecret: []byte("retry-test"), clock: func() time.Time { return now }}
+	repos, _, _ := testutil.SetupTestReposWithDB(t, db)
+	task := &domain.Task{ID: uuid.New(), Title: "authorization notice retry", ScopePath: ".", Status: domain.TaskStatusQueued}
+	if err := repos.Tasks.Create(context.Background(), task); err != nil {
+		t.Fatalf("persist authorization run task: %v", err)
+	}
+	runID := uuid.New()
+	run := &domain.Run{
+		ID: runID, TaskID: task.ID, Status: domain.RunStatusRunning, Phase: domain.RunPhaseExecuting,
+		ResolvedConfig: &domain.RunConfig{RunnerType: domain.RunnerTypeClaudeCode},
+	}
+	if err := repos.Runs.Create(context.Background(), run); err != nil {
+		t.Fatalf("persist authorization run/config: %v", err)
+	}
+	o := &Orchestrator{runs: repos.Runs, authorizations: repo, approvalPublisher: pub, identitySecret: []byte("retry-test"), clock: func() time.Time { return now }}
 	request := AuthorizationRequest{
-		RunID: uuid.New(), PID: os.Getpid(), HarnessKind: "codex", HarnessSession: "a221-session",
+		RunID: runID, PID: os.Getpid(), HarnessKind: "codex", HarnessSession: "a221-session",
 		Policy: "swarm-bookkeeping", Targets: []string{"swarm-manager:backlog/execute/obsolete"}, DurationSeconds: 3600,
 	}
 	grant, err := o.RequestAuthorization(context.Background(), request)
@@ -683,7 +696,6 @@ func TestReconcilerAutomaticallyRetriesAuthorizationNoticeWithSameEvent(t *testi
 		t.Fatalf("first attempted EventID=%q, persisted snapshot=%q", firstEnvelope.EventId, firstID)
 	}
 
-	repos, _, _ := testutil.SetupTestReposWithDB(t, db)
 	reconciler := NewReconciler(repos.Runs, nil)
 	reconciler.clock = func() time.Time { return now }
 	o.SetReconciler(reconciler)

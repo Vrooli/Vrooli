@@ -5,8 +5,9 @@ board RPCs. The canonical schema is
 `packages/proto/schemas/agent-manager/v1/domain/effort.proto`; generated Go,
 TypeScript and Python messages use the same contract. No plan family is required.
 The board is an observation projection. Supervision and steering of a delivery
-goal happen through its goal home files (`FEEDBACK.md`, epoch `## Directives`);
-see `large-effort-orchestration` and `docs/agent-system/EFFORT_SUPERVISION.md`.
+goal happen through its goal home files (`FEEDBACK.md`, epoch `## Directives`).
+Finite delivery is a retired construct (`docs/agent-system/RULES.md`); this
+reference is the remaining contract for retained goal homes.
 
 | CLI operation | RPC | Request message |
 | --- | --- | --- |
@@ -242,7 +243,7 @@ Missing observations remain unknown. A frozen outcome is separate from later liv
 
 ## Delivery orchestration commands
 
-These commands serve the epoch model (`large-effort-orchestration`): one
+These commands serve the retained epoch model: one
 long-lived orchestrator per goal. Independent units may execute concurrently within
 the native commission limit; team heartbeat concurrency is a separate boundary.
 
@@ -305,11 +306,79 @@ Code Agent tool. Do not retry Agent Manager in a loop or wait for it to return.
 
 | Command | Contract |
 | --- | --- |
-| `run create --parent-run-id <own-run-id> [--until-file kernel.md] [--charter /abs/CHARTER.md]` | Creates a child of the calling run; a run identity may create only its own children (`agent-manager run identity` prints the ID). The child records `depth` = parent depth + 1. `--charter` must name an existing absolute file, checked on the Agent Manager host; root runs accept it too. |
+| `run create --parent-run-id <own-run-id> [--parent-contract-id <id>] [--admission-contract <id>=/abs/contract.json] [--until-file kernel.md] [--charter /abs/CHARTER.md]` | Creates a child of the calling run; a run identity may create only its own children (`agent-manager run identity` prints the ID). A child may bind one declared contract from that exact direct parent with `--parent-contract-id`. A manager can declare up to eight opaque JSON snapshots for its own children with repeatable `--admission-contract`; each file must be absolute and is read byte-for-byte. Agent Manager stores the declarations and binding immutably, checks the exact-byte SHA-256 and generic size/JSON rules, and does not interpret domain meaning. The child records `depth` = parent depth + 1. `--charter` must name an existing absolute file, checked on the Agent Manager host; root runs accept it too. |
 | `run wait <run-id> [--timeout 30m] [--json]` | Blocks until the run settles: terminal, or `needs_review` with its worker exited (`outcome` is `terminal`, `needs_review` or `timed_out`). Any caller may wait; it need not be a run, parked, or the run's parent. |
 | `run wait --children <parent-run-id> [--since RFC3339] [--timeout 30m] [--json]` | Blocks until a direct child settles at or after `--since` (default: now), or no child is live. Returns the children wake payload: `wake_reason` (`child_run_ended`, `no_active_children` or `timer`), `ended`, `active` (pending, starting, running or parked) and `observed_at`. Pass `observed_at` as the next `--since` so nothing is missed between calls. Children that settled before `--since` are not repeated; read them with `run tree`. |
 | `run list --parent-run-id <id>` | Direct children of one run (also a `ListRuns.parent_run_id` field). |
-| `run tree <run-id> [--json]` | The run and its descendants, oldest child first, up to 500 runs: ID, depth, status, runner/model, goal delivery, elapsed time, weighted non-cache tokens (unknown when usage is not final or the model has no tier weight), an `orphaned` marker, and a `STEP-BACK` line per [transcript step-back trigger](#transcript-step-back-triggers) (`step_back` in JSON). |
+| `run tree <run-id> [--json]` | The run and its descendants, oldest child first, up to 500 runs: run and parent IDs, depth, status, runner/model, goal delivery, elapsed time, weighted non-cache tokens (unknown when usage is not final or the model has no tier weight), an `orphaned` marker, and a `STEP-BACK` line per [transcript step-back trigger](#transcript-step-back-triggers) (`step_back` in JSON). Each node also carries its exact retained `goal_id`, per-run `active_ms` and `wall_ms`, `usage_mode_*` provenance, ledger coverage, opaque `admission_contracts`, and its optional `admission_contract_binding` (`parent_run_id`, `contract_id`, `sha256`). Exact GetRun exposes the same declaration and binding fields. |
+
+Contract binding is available only on managed Agent Manager runs. It does not add execution identity, lifecycle controls, or effect authority to native harness sub-agents; those remain separate unresolved capabilities.
+
+The hierarchy effort fields read the existing `run_ledger_facts` rows. They do
+not create a second measurement store. `usage_mode_id` is the model/provider
+usage profile selected for a run; it is not Research Desk's supervisor
+operating mode (`optimize`, `monitor`, `recover`, or `calibrate`).
+`usage_mode_source` is `exact` when the ledger retained an explicit
+selection-reason assignment, `inferred` when the assignment came from a usage
+mode period/model timing, and `unknown` when no trusted assignment source is
+available. `usage_mode_basis` preserves the evidence basis
+(`selection_reason`, `time_and_model`, or `time`). A missing usage mode ID is
+never filled from a label or prompt. Goal grouping uses exact `goal_id`; empty
+means no retained goal identity.
+
+`ledger_freshness` is `fresh`, `stale`, `missing`, or `unavailable`.
+`measurement_coverage` is `complete`, `partial`, or `unknown`. Active and wall
+milliseconds are absent for unknown coverage. A partial row exposes only the
+ledger's observed values and sets `measurement_reason=transcript_incomplete`;
+do not treat these as final totals. A fresh row without transcript-index
+evidence remains unknown with `measurement_reason=transcript_missing`. Complete
+means the current ledger source stamp matches its run, transcript-index,
+invocation-projection and
+operator-signal inputs, and the transcript file is fully read. A missing row,
+stale source stamp, or read failure reports unknown rather than zero. The
+freshness check can verify the transcript source only when at most one
+transcript file is indexed for the run; multiple files make the retained
+single-file source stamp ambiguous, so the hierarchy reports stale. The
+existing `truncated` bit still means descendants beyond the 500-node cap were
+omitted, so a whole-tree total is incomplete whenever it is true.
+
+`active_ms` sums intervals between usage reports whose gaps are at most five
+minutes. `wall_ms` follows the ledger's source-specific wall-time definition:
+terminal managed runs use lifecycle start/end, while live managed and imported
+runs use the observed transcript usage span. These measurements are current as
+of the ledger inputs; a live run can continue to accrue dwell after the read.
+These measures describe each run separately. Active agent time may be summed
+across distinct runs to report total effort, after checking every node's
+freshness, coverage, and tree truncation. Wall time across a hierarchy must
+use the union of run intervals; summing parent and child wall times counts
+overlapping work more than once. Neither ledger usage mode nor elapsed run time
+identifies the supervisor's operating mode; Research Desk retains that in its
+own dated decision ledger.
+
+The Connect `GetRunTreeEffortWindow` read accepts an exact root run ID and
+required UTC timestamps `from` and `to`; it measures the half-open interval
+`[from,to)` and refuses empty/reversed windows or spans over 90 days. It reuses
+the same tree and ledger source, caps the hierarchy at 500 nodes, and reads only
+retained `transcript_usage` report timestamps inside the window plus a five
+minute boundary halo. Adjacent report intervals count only when their gap is
+at most five minutes; each interval is clipped before summing, and active effort
+is added across runs. It never sums wall time. The response has per-node effort
+and an aggregate effort value only when at least one run has measured effort;
+missing effort remains absent. Coverage is `complete`, `partial` or `unknown`,
+freshness is preserved per node and aggregated as `mixed` when needed, and
+truncation or incomplete sources prevent a complete hierarchy claim.
+
+The existing Research Desk `run-tree <commission-id>` command uses the
+all-time tree read. The separate `run-tree-window <commission-id> --from
+<UTC> --to <UTC>` command requests `GetRunTreeEffortWindow` for an explicit
+half-open interval after resolving the retained exact managed-run binding or
+exact Web Console session/thread pair. Both preserve unresolved native roots.
+The windowed read reports runtime effort, coverage, freshness and truncation;
+it does not itself attribute work to a particular child episode or supervisor
+mode. The current live Research Desk service build remains older than these
+source routes and does not serve the windowed endpoint yet. Neither command
+turns runtime facts into a research-progress judgment or an operating-mode
+assignment.
 
 `run wait` exit codes: 0 the condition held; 5 `--timeout` elapsed with the work
 still live (the work continues); 6 Agent Manager is unreachable; 1 any other
@@ -400,7 +469,7 @@ child settles into `needs_review`, because that child's worker has exited.
 ## Goal-home commands
 
 `epoch-check`, `lint`, `handoff set` and `park` read a delivery goal home
-(`large-effort-orchestration` §3) through `api/internal/goalhome`'s current-format
+(CHARTER, STATUS, LOG, FEEDBACK, `epochs/`) through `api/internal/goalhome`'s current-format
 reader. Runtime operations require CHARTER/STATUS/LOG/FEEDBACK.
 Working epoch briefs remain in `epochs/`; accepted-unit identity and worker
 attribution live in LOG. Start with the [work entry point](../../../../.vrooli/work/README.md). `lint` and `handoff set` read and write files only and

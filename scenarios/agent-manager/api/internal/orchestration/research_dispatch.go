@@ -2,6 +2,7 @@ package orchestration
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -63,18 +64,45 @@ func AuthorizeResearchDispatchCaller(ctx context.Context, now time.Time) error {
 // admissible inbound request body or a replay of a saved launch receipt.
 type ResearchDispatchApproval struct {
 	ResearchDispatchRequest
-	ManagerRuntime string              `json:"manager_runtime"`
-	Operation      string              `json:"operation"`
-	Target         string              `json:"target"`
-	Source         identity.AuthSource `json:"source"`
-	ActorKind      identity.ActorKind  `json:"actor_kind"`
-	ActorID        string              `json:"actor_id"`
-	OwnerSubject   string              `json:"owner_subject"`
-	GrantID        string              `json:"grant_id,omitempty"`
-	CheckedAt      time.Time           `json:"checked_at"`
-	ExpiresAt      time.Time           `json:"expires_at"`
-	Stance         string              `json:"stance"`
-	Kernel         string              `json:"kernel"`
+	ManagerRuntime     string                             `json:"manager_runtime"`
+	Operation          string                             `json:"operation"`
+	Target             string                             `json:"target"`
+	Source             identity.AuthSource                `json:"source"`
+	ActorKind          identity.ActorKind                 `json:"actor_kind"`
+	ActorID            string                             `json:"actor_id"`
+	OwnerSubject       string                             `json:"owner_subject"`
+	GrantID            string                             `json:"grant_id,omitempty"`
+	CheckedAt          time.Time                          `json:"checked_at"`
+	ExpiresAt          time.Time                          `json:"expires_at"`
+	Stance             string                             `json:"stance"`
+	Kernel             string                             `json:"kernel"`
+	AdmissionContracts []ResearchDispatchContractSnapshot `json:"admission_contracts"`
+}
+
+// ResearchDispatchContractSnapshot is the callback wire shape. Base64 keeps
+// every source byte, including whitespace, intact through JSON transport.
+type ResearchDispatchContractSnapshot struct {
+	ContractID         string `json:"contract_id"`
+	JSONSnapshotBase64 string `json:"json_snapshot_base64"`
+	SHA256             string `json:"sha256"`
+}
+
+func (approval ResearchDispatchApproval) admissionContractSnapshots() ([]domain.AdmissionContractSnapshot, error) {
+	if len(approval.AdmissionContracts) > maxAdmissionContracts {
+		return nil, errors.New("at most 8 admission contracts are allowed")
+	}
+	contracts := make([]domain.AdmissionContractSnapshot, 0, len(approval.AdmissionContracts))
+	for _, contract := range approval.AdmissionContracts {
+		if len(contract.JSONSnapshotBase64) > base64.StdEncoding.EncodedLen(maxAdmissionContractBytes) {
+			return nil, fmt.Errorf("admission contract %q exceeds the encoded size bound", contract.ContractID)
+		}
+		raw, err := base64.StdEncoding.DecodeString(contract.JSONSnapshotBase64)
+		if err != nil || base64.StdEncoding.EncodeToString(raw) != contract.JSONSnapshotBase64 {
+			return nil, fmt.Errorf("admission contract %q snapshot is not canonical base64", contract.ContractID)
+		}
+		contracts = append(contracts, domain.AdmissionContractSnapshot{ContractID: contract.ContractID, JSONSnapshot: raw, SHA256: contract.SHA256})
+	}
+	return contracts, nil
 }
 
 // ResearchDispatchApprover must obtain the response from the authenticated
@@ -84,11 +112,11 @@ type ResearchDispatchApprover interface {
 }
 
 // ResearchDispatchConfig is trusted Agent Manager configuration, not request
-// data. ProfileID must identify the reviewed research-manager Codex profile.
+// data. ProfileKey is the source-stable identity of the reviewed manager profile.
 type ResearchDispatchConfig struct {
 	ResearchHome string
 	ProjectRoot  string
-	ProfileID    uuid.UUID
+	ProfileKey   string
 }
 
 // ResearchDispatchPlan covers only task and run construction. Consuming it
@@ -114,7 +142,7 @@ func (cfg ResearchDispatchConfig) Prepare(ctx context.Context, request ResearchD
 	if err := request.Validate(); err != nil {
 		return empty, err
 	}
-	if approver == nil || !filepath.IsAbs(cfg.ResearchHome) || !filepath.IsAbs(cfg.ProjectRoot) || cfg.ProfileID == uuid.Nil {
+	if approver == nil || !filepath.IsAbs(cfg.ResearchHome) || !filepath.IsAbs(cfg.ProjectRoot) || strings.TrimSpace(cfg.ProfileKey) == "" {
 		return empty, errors.New("managed research dispatch owner callback and fixed profile are required")
 	}
 
@@ -157,6 +185,16 @@ func (cfg ResearchDispatchConfig) Prepare(ctx context.Context, request ResearchD
 		!strings.Contains(kernel, charter+":") {
 		return empty, errors.New("approved research launch inputs must retain the exact charter in a one-line Codex goal")
 	}
+	contracts, err := approval.admissionContractSnapshots()
+	if err != nil {
+		return empty, err
+	}
+	if len(contracts) == 0 {
+		return empty, errors.New("approved managed research dispatch must declare at least one child admission contract")
+	}
+	if err := validateAdmissionContracts(contracts); err != nil {
+		return empty, fmt.Errorf("approved admission contracts are invalid: %w", err)
+	}
 	return ResearchDispatchPlan{
 		Approval: approval,
 		Task: domain.Task{
@@ -164,13 +202,13 @@ func (cfg ResearchDispatchConfig) Prepare(ctx context.Context, request ResearchD
 			ProjectRoot: cfg.ProjectRoot,
 		},
 		Run: CreateRunRequest{
-			AgentProfileID:  &cfg.ProfileID,
-			PreferredRunner: string(domain.RunnerTypeCodex),
-			ExecutionMode:   domain.ExecutionModeInteractive,
-			CharterPath:     charter,
-			Until:           kernel,
-			Prompt:          stance + "\n\nBegin the manager unit defined by the charter and installed completion goal.",
-			IdempotencyKey:  "research-desk/commission/" + request.CommissionID,
+			PreferredRunner:    string(domain.RunnerTypeCodex),
+			ExecutionMode:      domain.ExecutionModeInteractive,
+			CharterPath:        charter,
+			Until:              kernel,
+			Prompt:             stance + "\n\nBegin the manager unit defined by the charter and installed completion goal.",
+			IdempotencyKey:     "research-desk/commission/" + request.CommissionID,
+			AdmissionContracts: contracts,
 		},
 	}, nil
 }

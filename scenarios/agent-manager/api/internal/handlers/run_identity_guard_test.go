@@ -360,6 +360,7 @@ func TestQuiesceReadAdmissionAndForcedDrainBoundary(t *testing.T) {
 		router := mux.NewRouter()
 		router.Handle("/api/v1/runs/quiesce", http.HandlerFunc(h.QuiesceScenario)).Methods(http.MethodPost)
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/runs/quiesce", strings.NewReader(fmt.Sprintf(`{"scenario":"browser-automation-studio","force":%t}`, force)))
+		req.RemoteAddr = "127.0.0.1:1234"
 		if principal.Kind != "" {
 			req = req.WithContext(requestidentity.WithPrincipal(req.Context(), principal))
 		}
@@ -391,7 +392,7 @@ func TestQuiesceReadAdmissionAndForcedDrainBoundary(t *testing.T) {
 		{name: "ordinary run cannot force-cancel", principal: agent, result: validResult(workerID), token: "worker-token", force: true, want: http.StatusForbidden},
 		{name: "effort orchestrator retains forced drain authority", principal: agent, result: validResult(orchestratorID), token: "owner-token", force: true, want: http.StatusOK, calls: 1, wantForce: true},
 		{name: "verified human operator retains forced drain path", principal: requestidentity.Principal{Kind: requestidentity.ActorHuman, Subject: "operator", Verified: true, Scopes: []string{"agent-manager:write"}}, force: true, want: http.StatusOK, calls: 1, wantForce: true},
-		{name: "anonymous caller is still refused", want: http.StatusUnauthorized},
+		{name: "anonymous local caller may use the read drain", want: http.StatusOK, calls: 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			status, calls, forceSeen, body := serve(t, tc.principal, tc.result, tc.token, tc.force)
@@ -399,6 +400,9 @@ func TestQuiesceReadAdmissionAndForcedDrainBoundary(t *testing.T) {
 				t.Fatalf("status=%d calls=%d forceSeen=%t body=%s; want status=%d calls=%d forceSeen=%t", status, calls, forceSeen, body, tc.want, tc.calls, tc.wantForce)
 			}
 		})
+	}
+	if status, calls, forceSeen, body := serve(t, requestidentity.Principal{}, nil, "", true); status != http.StatusUnauthorized || calls != 0 || forceSeen {
+		t.Fatalf("anonymous local caller cannot force-cancel: status=%d calls=%d forceSeen=%t body=%s", status, calls, forceSeen, body)
 	}
 	service := requestidentity.Principal{Kind: requestidentity.ActorService, Subject: "qa-service", Verified: true}
 	if status, calls, _, body := serve(t, service, nil, "", false); status != http.StatusForbidden || calls != 0 {
@@ -536,8 +540,8 @@ func TestEffortDestinationScenario(t *testing.T) {
 		"scenarios/x/../../scenarios-evil/y":                                                     "",
 		"workspace:rcl-campaign/README.md#outcome":                                               "",
 		"/home/operator/Vrooli/scenarios/x/GOAL.md":                                              "",
-		"docs/agent-system/EFFORT_SUPERVISION.md":                                                "",
-		"": "",
+		"docs/agent-system/RULES.md":                                                             "",
+		"":                                                                                       "",
 	} {
 		if got := effortDestinationScenario(destination); got != want {
 			t.Errorf("effortDestinationScenario(%q) = %q, want %q", destination, got, want)

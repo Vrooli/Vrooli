@@ -356,6 +356,10 @@ func TestImportedCodexAccountingSurvivesRecallEviction(t *testing.T) {
 			if report.Tokens != account.Tokens || len(report.Events) != 0 {
 				t.Fatalf("report tokens=%d event counts=%v, want indexed tokens=%d and empty recall", report.Tokens, report.Events, account.Tokens)
 			}
+			if report.RequestedModel != "" || report.ActualModel != "" || len(report.UsageModelObservations) != 1 ||
+				report.UsageModelObservations[0].Model != "gpt-6-luna" || report.UsageModelObservations[0].UsageReports == 0 {
+				t.Fatalf("report model evidence = run requested=%q actual=%q usage=%+v", report.RequestedModel, report.ActualModel, report.UsageModelObservations)
+			}
 		})
 	}
 }

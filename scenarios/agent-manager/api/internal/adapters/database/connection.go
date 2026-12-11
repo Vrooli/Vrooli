@@ -722,6 +722,8 @@ var runColumnMigrations = []columnMigration{
 	// for children created before the column existed.
 	{column: "depth", ddl: "ALTER TABLE runs ADD COLUMN depth INTEGER NOT NULL DEFAULT 0"},
 	{column: "charter_path", ddl: "ALTER TABLE runs ADD COLUMN charter_path TEXT NOT NULL DEFAULT ''"},
+	{column: "admission_contracts", ddl: "ALTER TABLE runs ADD COLUMN admission_contracts TEXT NOT NULL DEFAULT '[]'"},
+	{column: "admission_contract_binding", ddl: "ALTER TABLE runs ADD COLUMN admission_contract_binding TEXT NOT NULL DEFAULT ''"},
 }
 
 func (db *DB) migrateColumns(ctx context.Context, table string, migrations []columnMigration) error {

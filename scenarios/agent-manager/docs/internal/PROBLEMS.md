@@ -188,7 +188,7 @@ explicitly granted failed-run CONTINUE with a session and recovery hypothesis.
 It does not synthesize a new session, start a shell driver, or derive grants from
 files. Missing-session pre-admission qualification and recurring legacy-driver
 control/grant integration remain owner work. See the cross-owner contract in
-`docs/agent-system/EFFORT_SUPERVISION.md`.
+[effort-supervision.md](../reference/effort-supervision.md#authority).
 
 Restart also reconfirmed slow synchronous historical recovery before HTTP
 readiness (`main.go::startRecovery`); terminal-accounting warnings were retained,
@@ -954,3 +954,41 @@ authority. Regressions passed for launcher forwarding without delegation and
 for Agent Manager persistence with zero delegated owner scopes. Existing
 non-Web-Console attaches may still have no Web Console session ID; their
 independent process and containment evidence remains authoritative.
+
+## 2026-12-09 — Legacy Workspace Sandbox lifecycle refusal loses classification
+
+Three GCT staged-message child runs recorded Workspace Sandbox HTTP 503
+responses saying the private lifecycle control socket was unavailable. The
+legacy response body had no structured `reason`, so `SandboxLauncher` wrapped
+it as generic `RUNNER_EXECUTION`; the durable error details nevertheless
+proved the provider process had not started. Workflow status consequently
+lost the specific retryable no-start receipt, and GCT blocked the saved input.
+
+The sandbox launcher now maps that exact legacy 503 message to the existing
+typed lifecycle error. Workflow metering can also recover the exact persisted
+legacy event when, and only when, its execution-effect details prove no start.
+Nonmatching errors, unknown starts, and post-start failures remain generic.
+Focused sandbox adapter and workflow metering regressions pass with
+`-buildvcs=false`; the API candidate builds to `/tmp`. Agent Manager had 20
+executing runs at 00:23 UTC, so this source fix was not activated by restarting
+the API at that time. The cause was later established as `/tmp` cleanup unlinking
+the socket pathname while the old API process continued serving; see the GCT
+incident record. The subsequent supported restart and activation are recorded
+below.
+
+### Recovery projection activated (2026-12-09 01:44 UTC)
+
+The socket outage cause was established in the correlated GCT incident: `/tmp`
+cleanup removed the bound pathname while the old Workspace Sandbox process
+continued serving. Workspace Sandbox now runs the managed-state socket build
+and reports the socket connected. The Agent Manager legacy receipt projection
+was activated by supported restart operation
+`startop-a49ad32d388ade1b99a091af15a82af5`; it completed healthy on build
+`sha256:0de3fc5b7dc068637ecf5a0085aeb61b07555cc4d3136f45957c00515c1e75b8`.
+
+Before restart, 43 running records were captured. All attached record IDs
+remained present, three imported records were read as completed, and the
+post-restart physical activity observer remained complete (21 executing at
+01:44 UTC). The exact workflow metering and failure-summary tests passed. This
+activates the classification fix; it does not independently prove a new sandbox
+launch or a full-selection draft.

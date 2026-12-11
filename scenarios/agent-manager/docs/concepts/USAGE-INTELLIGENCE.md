@@ -860,7 +860,9 @@ operator interventions, whose section is always present.
 its commands, evidence runs and caveats. The returned observation ID becomes
 the report reference. A reported finding returns its stored reference, concurrent
 calls for a fingerprint run in order, and Vrooli Memory deduplicates identical
-retries.
+retries. `reported` means that this observation exists; it does not mean a repair
+was assigned or accepted. The Portfolio Steward owns cross-scenario repair
+decisions and review scheduling in its single feedback lifecycle.
 `usage friction-dismiss <fingerprint>` sets it aside. The two actions are
 `FrictionService.ReportFriction` and `DismissFriction`; each request carries
 `since`, the start of the window the finding was listed in (the CLI's

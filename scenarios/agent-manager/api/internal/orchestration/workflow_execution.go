@@ -37,13 +37,14 @@ const (
 	workflowNodeEnv      = "VROOLI_WORKFLOW_NODE_ID"
 	workflowAttemptEnv   = "VROOLI_WORKFLOW_ATTEMPT_ID"
 	personaIDEnv         = "VROOLI_PERSONA_ID"
+	gitControlTowerOwner = "git-control-tower"
+	stagedMessageKey     = "git-control-tower/staged-message"
+	stagedMessageDeepKey = "git-control-tower/staged-message-deep"
 )
 
-const (
-	gitControlTowerOwner       = "git-control-tower"
-	gitControlTowerStagedDraft = "git-control-tower/staged-message"
-	gitControlTowerDeepDraft   = "git-control-tower/staged-message-deep"
-)
+func isGitControlTowerMessageWorkflow(key string) bool {
+	return key == stagedMessageKey || key == stagedMessageDeepKey
+}
 
 func (l workflowChildLauncher) StartFresh(ctx context.Context, req workflowruntime.ChildRequest) (workflowruntime.ChildState, error) {
 	// A durable workflow attempt outlives the generic creation idempotency TTL.
@@ -393,16 +394,6 @@ func (o *Orchestrator) StartWorkflowExecution(ctx context.Context, req StartWork
 		defer releaseAdmission()
 	}
 	owner, key := strings.TrimSpace(req.Owner), strings.TrimSpace(req.WorkflowKey)
-	if prior == nil && owner == gitControlTowerOwner && (key == gitControlTowerStagedDraft || key == gitControlTowerDeepDraft) {
-		// These owner workflows are launched from Git Control Tower's normal UI
-		// path. Refresh their scenario-owned declarations here so source updates
-		// become active without a separate operator reconcile command. The shared
-		// declaration reconciler still validates source ownership, drift and the
-		// complete profile/workflow batch before activation.
-		if _, err := o.ReconcileScenarioDeclarations(ctx, ReconcileScenarioDeclarationsRequest{Scenario: gitControlTowerOwner}); err != nil {
-			return nil, err
-		}
-	}
 	var revision *domain.WorkflowRevision
 	if key == planFamilyWorkflowKey && owner == "plan-manager" && req.DefinitionDigest == "" {
 		if prior, err := o.workflowExecutions.GetByIdempotencyKey(ctx, strings.TrimSpace(req.IdempotencyKey)); err != nil {
@@ -428,6 +419,18 @@ func (o *Orchestrator) StartWorkflowExecution(ctx context.Context, req StartWork
 	}
 	if err != nil {
 		return nil, err
+	}
+	if revision == nil && prior == nil && owner == gitControlTowerOwner && isGitControlTowerMessageWorkflow(key) && strings.TrimSpace(req.DefinitionDigest) == "" {
+		// Declaration discovery is asynchronous during boot. Preserve first-use
+		// behavior for a fresh catalog, but keep the normal admission path on the
+		// immutable active revision without rescanning source or Prompt Manager.
+		if _, reconcileErr := o.ReconcileScenarioDeclarations(ctx, ReconcileScenarioDeclarationsRequest{Scenario: gitControlTowerOwner}); reconcileErr != nil {
+			return nil, fmt.Errorf("bootstrap git-control-tower workflow declaration: %w", reconcileErr)
+		}
+		revision, err = o.workflows.GetActive(ctx, owner, key)
+		if err != nil {
+			return nil, err
+		}
 	}
 	if revision == nil {
 		return nil, domain.NewNotFoundErrorWithID("WorkflowRevision", key+req.DefinitionDigest)

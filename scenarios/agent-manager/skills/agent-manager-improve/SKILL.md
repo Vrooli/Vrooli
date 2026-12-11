@@ -30,7 +30,7 @@ Required reading:
 
 ### 1. Focus and scope
 
-**In scope:** the setpoint rows below; reporting owner-level friction (`usage friction-report`); filing ladder rungs against Agent Manager; recording defects with `vrooli-memory remember` for the scenarios the tool findings name as owners.
+**In scope:** the setpoint rows below; recording owner-level friction observations (`usage friction-report`); filing ladder rungs against Agent Manager; recording evidence observations with `vrooli-memory remember` for the scenarios the tool findings name as owners. The Portfolio Steward owns cross-scenario repair decisions and the canonical feedback lifecycle.
 
 **Out of scope:** editing another scenario's manifest, skills, or programs (file instead); the meta-optimization inbox's own triage (that owner drains it); the usage skill's content; changing a detector threshold without a recorded derivation.
 
@@ -126,10 +126,10 @@ One route per row per cycle. When two rows' predicates hold for the same reading
 | Filing | investigation-completion-rate below band | Read the failed investigation runs with `run report <id>`; a preflight or resource-role failure is W3 here; a prompt-contract failure is `skill-validation` on `agent-manager-process-investigation` | investigation-completion-rate |
 | Filing | skill-and-program-identity-on-facts has an attributable fact without its identity | W3 against agent-manager: reproduce with the exact invocation and inspect `run report <id> --facts`; the parser must identify direct skill reads and `program-runtime library run <name>`. Keep this row unavailable when the selected run has no matching calls; do not infer identity from nearby transcript text or a different run | skill-and-program-identity-on-facts |
 | None | tool-friction-validity `unreliable` for the sample-size reason | No route; journal the sample size | tool-friction-validity |
-| Actuator | bypass-calls above its baseline | `usage friction` → the `bypass` finding names the scenario and method (database, port, state directory); `usage friction-report <fingerprint>` files it so the owner can add the read agents reach for | bypass-calls |
+| Actuator | bypass-calls above its baseline | `usage friction` → the `bypass` finding names the scenario and method (database, port, state directory); `usage friction-report <fingerprint>` records the observation and run evidence; the steward decides whether to assign a source repair | bypass-calls |
 | Actuator, then operator | run-success-rate below band, failures concentrated in one profile (`measures get profile-breakdown`) | `investigation start --file request.json` naming the top failures as the subject run_ids; apply only with an operator decision | run-success-rate |
 | Filing | run-success-rate below band, failures spread across profiles | W2 against agent-manager: the runner or sandbox layer; read `run report` for the exit code class first | run-success-rate |
-| Actuator | shape-guess-rate, vrooli-cli-failure-rate, or polled-share above band | `usage friction` lists owner-level findings ranked by their share of the window's harm; `usage friction-report <fingerprint>` files the top open one with its owner (the inbox deduplicates on the fingerprint); if the owner is agent-manager, W3 here | the row that moved |
+| Actuator | shape-guess-rate, vrooli-cli-failure-rate, or polled-share above band | `usage friction` lists owner-level findings ranked by their share of the window's harm; `usage friction-report <fingerprint>` records the top open observation with its owner; the steward owns any repair assignment, while Agent Manager owns W3 only for its own source | the row that moved |
 | Actuator | quota burn or tool friction worth acting on, and no single row above names its owner | `usage recommendations` ranks quota levers, tool findings, opportunities and gated operator corrections by the share of their own kind of harm; act on or file the top action with its owner, and use its `verify` command as the check | the action's own effect next window |
 | None | any measure row `unreliable` for the sample-size reason | No route; journal the sample size. Do not widen the window to manufacture a sample | none |
 

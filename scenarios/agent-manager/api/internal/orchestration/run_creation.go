@@ -110,6 +110,8 @@ type createRunFlow struct {
 	// the dependent-delegation gate. depth and maxDepth place the run.
 	parent          *domain.Run
 	qualifiedParent *domain.Run
+	contractBinding *domain.AdmissionContractBinding
+	lineageAdmitted bool
 	depth           int
 	maxDepth        int
 
@@ -144,6 +146,14 @@ func (o *Orchestrator) createRun(ctx context.Context, req CreateRunRequest, reco
 	if err := f.prepareRequest(ctx); err != nil {
 		return nil, err
 	}
+	// A contract-bound replay must resolve the same authenticated direct-parent
+	// declaration before it can return the previously accepted child.
+	if f.req.ParentContractID != nil {
+		if err := f.admitLineage(ctx); err != nil {
+			return nil, err
+		}
+		f.lineageAdmitted = true
+	}
 	if replay, err := f.replayAccepted(ctx); replay != nil || err != nil {
 		return replay, err
 	}
@@ -169,8 +179,10 @@ func (o *Orchestrator) createRun(ctx context.Context, req CreateRunRequest, reco
 	if err := f.resolveExistingSandbox(ctx); err != nil {
 		return nil, err
 	}
-	if err := f.admitLineage(ctx); err != nil {
-		return nil, err
+	if !f.lineageAdmitted {
+		if err := f.admitLineage(ctx); err != nil {
+			return nil, err
+		}
 	}
 	if err := f.freezeRunContract(ctx); err != nil {
 		return nil, err
@@ -196,6 +208,21 @@ func (o *Orchestrator) createRun(ctx context.Context, req CreateRunRequest, reco
 // references and resolves the request's identity.
 func (f *createRunFlow) prepareRequest(ctx context.Context) error {
 	req := &f.req
+	if err := validateAdmissionContracts(req.AdmissionContracts); err != nil {
+		return domain.NewValidationError("admissionContracts", err.Error())
+	}
+	if len(req.AdmissionContracts) > 0 {
+		caller := req.caller
+		if caller == nil || (caller.Kind != researchDispatchCallerKind && (caller.Kind != "run" || req.ParentRunID == nil || caller.RunID != *req.ParentRunID)) {
+			return domain.NewValidationError("admissionContracts", "only an authorized managed parent may declare child admission contracts")
+		}
+	}
+	if req.ParentContractID != nil && strings.TrimSpace(*req.ParentContractID) == "" {
+		return domain.NewValidationError("parentContractId", "must name one declared parent contract")
+	}
+	if req.ParentContractID != nil && req.ParentRunID == nil {
+		return domain.NewValidationError("parentContractId", "requires parentRunId")
+	}
 	if req.requestDigest == "" {
 		digest, err := createRunRequestDigest(*req)
 		if err != nil {
@@ -234,6 +261,9 @@ func (f *createRunFlow) replayAccepted(ctx context.Context) (*domain.Run, error)
 			if err := validateRunIdentityReplay(original, req); err != nil {
 				return nil, err
 			}
+			if err := validateSelectedParentContractReplay(original, f.contractBinding); err != nil {
+				return nil, err
+			}
 			o.markIdempotencyComplete(ctx, req.IdempotencyKey, original.ID, "Run")
 			return o.GetRun(ctx, original.ID)
 		}
@@ -251,7 +281,14 @@ func (f *createRunFlow) replayAccepted(ctx context.Context) (*domain.Run, error)
 	}
 	// Request already processed - return cached result
 	if existing.Status == domain.IdempotencyStatusComplete && existing.EntityID != nil {
-		return o.getIdentityBoundRunReplay(ctx, *existing.EntityID, req)
+		run, err := o.getIdentityBoundRunReplay(ctx, *existing.EntityID, req)
+		if err != nil {
+			return nil, err
+		}
+		if err := validateSelectedParentContractReplay(run, f.contractBinding); err != nil {
+			return nil, err
+		}
+		return run, nil
 	}
 	if existing.Status == domain.IdempotencyStatusPending {
 		// A prior accepted dispatch may have persisted its run before
@@ -267,6 +304,9 @@ func (f *createRunFlow) replayAccepted(ctx context.Context) (*domain.Run, error)
 			}
 			if reconciled != nil {
 				if err := validateRunIdentityReplay(reconciled, req); err != nil {
+					return nil, err
+				}
+				if err := validateSelectedParentContractReplay(reconciled, f.contractBinding); err != nil {
 					return nil, err
 				}
 				o.markIdempotencyComplete(ctx, req.IdempotencyKey, reconciled.ID, "Run")
@@ -798,6 +838,8 @@ func (f *createRunFlow) buildRun(ctx context.Context) {
 		ConversationID:           req.ConversationID,
 		ParentRunID:              req.ParentRunID,
 		Depth:                    f.depth,
+		AdmissionContracts:       append([]domain.AdmissionContractSnapshot(nil), req.AdmissionContracts...),
+		AdmissionContractBinding: f.contractBinding,
 		CharterPath:              req.CharterPath,
 		// Persist caller-supplied custom env so the continue/wake path can
 		// re-inject it. Already VROOLI_*-validated at the API boundary.

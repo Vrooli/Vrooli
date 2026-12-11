@@ -20,7 +20,7 @@ const config: Config = {
       colors: {
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
-        ring: "hsl(var(--ring))",
+        ring: "var(--color-focus)",
         background: "hsl(var(--background))",
         foreground: "hsl(var(--foreground))",
         primary: {
@@ -52,11 +52,11 @@ const config: Config = {
           foreground: "hsl(var(--warning-foreground))"
         },
         popover: {
-          DEFAULT: "hsl(var(--popover))",
+          DEFAULT: "var(--color-surface-raised)",
           foreground: "hsl(var(--popover-foreground))"
         },
         card: {
-          DEFAULT: "hsl(var(--card))",
+          DEFAULT: "var(--color-surface)",
           foreground: "hsl(var(--card-foreground))"
         }
       },

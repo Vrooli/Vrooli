@@ -232,7 +232,13 @@ func (r *AwaitRegistry) watch(ctx context.Context, runID uuid.UUID, registration
 		defer cancel()
 	}
 
-	result, waitErr := waiter.Wait(waitCtx, handle.Key)
+	var result string
+	var waitErr error
+	if runWaiter, ok := waiter.(RunWaiter); ok {
+		result, waitErr = runWaiter.WaitForRun(waitCtx, runID, handle.Key)
+	} else {
+		result, waitErr = waiter.Wait(waitCtx, handle.Key)
+	}
 
 	// Distinguish the three terminal conditions. Check the parent ctx first: if
 	// it was cancelled (Cancel/Stop), the run was stopped or externally woken

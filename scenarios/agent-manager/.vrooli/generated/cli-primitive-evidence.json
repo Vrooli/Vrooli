@@ -4,7 +4,7 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "agent-manager",
   "generator": "v1.0.0",
-  "manifest_hash": "4c100e54dcf6afca7be0fea5a5e73e038dcb5f8da1d628d4ec492d599a0a7f5b",
+  "manifest_hash": "62de02d20a1713bce9ddb4965fc865c79a94a6c30154df0aca1692c976824059",
   "commands": [
     {
       "path": "annotations benchmark",
@@ -474,6 +474,12 @@
       "group": "run",
       "command": "approve",
       "binding": "."
+    },
+    {
+      "path": "run artifact",
+      "group": "run",
+      "command": "artifact",
+      "binding": "AgentManagerService.StoreRunArtifact"
     },
     {
       "path": "run assign-workload",

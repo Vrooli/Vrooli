@@ -265,7 +265,7 @@ func TestRenewedOwnerlessBaselineKeepsIndependentGrantOnlyCredential(t *testing.
 	o := New(nil, nil, repos.Runs,
 		WithEvents(events), WithIdentitySecret(secret), WithSessionBindingProofReader(proofReader),
 		WithAuthorizations(database.NewAuthorizationRepository(db)), WithClock(func() time.Time { return clockNow }))
-	root, err := o.AttachRun(ctx, AttachRunRequest{HarnessKind: "codex", HarnessSession: "renewal-grant-root", ProcessID: os.Getpid(), WebConsoleSessionID: "renewal-grant-root-session"})
+	root, err := attachCredentialPairRun(t, o, ctx, AttachRunRequest{HarnessKind: "codex", HarnessSession: "renewal-grant-root", ProcessID: os.Getpid(), WebConsoleSessionID: "renewal-grant-root-session"})
 	if err != nil {
 		t.Fatalf("attach ownerless root: %v", err)
 	}
@@ -277,7 +277,7 @@ func TestRenewedOwnerlessBaselineKeepsIndependentGrantOnlyCredential(t *testing.
 	}
 	principal := requestidentity.Principal{Kind: requestidentity.ActorHuman, Subject: "renewal-grant-owner", Source: requestidentity.SourceCloudflareAccess, Verified: true, Scopes: append([]string{"agent-manager:write"}, policy.Scopes...), ExpiresAt: now.Add(time.Hour)}
 	ownerCtx := requestidentity.WithPrincipal(ctx, principal)
-	alias, err := o.AttachRun(ownerCtx, AttachRunRequest{HarnessKind: "codex", HarnessSession: "renewal-grant-alias", ProcessID: os.Getpid(), WebConsoleSessionID: "renewal-grant-alias-session"})
+	alias, err := attachCredentialPairRun(t, o, ownerCtx, AttachRunRequest{HarnessKind: "codex", HarnessSession: "renewal-grant-alias", ProcessID: os.Getpid(), WebConsoleSessionID: "renewal-grant-alias-session"})
 	if err != nil {
 		t.Fatalf("attach independently authorized alias: %v", err)
 	}

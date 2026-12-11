@@ -3023,6 +3023,49 @@
           }
         },
         {
+          "name": "artifact",
+          "description": "Store exact bytes as an artifact for the current active run",
+          "positionals": [
+            {
+              "name": "file",
+              "required": true,
+              "description": "File whose exact bytes are stored"
+            }
+          ],
+          "flags": [
+            {
+              "name": "type",
+              "required": true,
+              "description": "Artifact type: log, validation, summary, or other"
+            },
+            {
+              "name": "name",
+              "description": "Safe artifact filename (defaults to the input file's basename)"
+            },
+            {
+              "name": "json",
+              "bool": true,
+              "local_only": true,
+              "description": "Print the artifact reference as JSON"
+            }
+          ],
+          "binding": {
+            "kind": "connect-rpc",
+            "service": "AgentManagerService",
+            "method": "StoreRunArtifact"
+          },
+          "governance": {
+            "effect": "write",
+            "run_eligible": true,
+            "permissions": [
+              "network:internal"
+            ]
+          },
+          "architecture": {
+            "primitive": "proto_mutation"
+          }
+        },
+        {
           "name": "event-page",
           "description": "Read one bounded typed page from a run event stream",
           "positionals": [
@@ -5618,6 +5661,21 @@
       "service": "AgentManagerService",
       "method": "CreateTask",
       "reason": "Legacy hand-registered non-workflow CLI surface; outside the first workflow manifest migration."
+    },
+    {
+      "service": "AgentManagerService",
+      "method": "VerifyRunArtifacts",
+      "reason": "Research Desk consumes exact artifact verification through its own owner contract; the Agent Manager CLI exposes only same-run artifact registration."
+    },
+    {
+      "service": "AgentManagerService",
+      "method": "GetRunTreeByWebConsoleThread",
+      "reason": "Internal read used by Web Console run ownership; no standalone CLI operation is exposed."
+    },
+    {
+      "service": "AgentManagerService",
+      "method": "GetRunTreeEffortWindow",
+      "reason": "Internal bounded projection used by effort supervision; no standalone CLI operation is exposed."
     },
     {
       "service": "AgentManagerService",

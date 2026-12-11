@@ -48,6 +48,10 @@ func (h *Handler) denyRunInitiatedQuiesce(w http.ResponseWriter, r *http.Request
 			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "verified caller required"})
 			return true
 		}
+		if force && !present {
+			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "forced quiesce requires verified authority"})
+			return true
+		}
 		// Human operator requests retain the existing no-run-token path. An
 		// agent/service principal cannot turn that absence into forced cancellation.
 		if force && present && principal.Kind != requestidentity.ActorHuman {

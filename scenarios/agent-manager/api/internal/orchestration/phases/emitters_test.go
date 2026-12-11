@@ -63,6 +63,24 @@ func TestEmitFailureEvent_TypedRunnerError_PreservesCode(t *testing.T) {
 	}
 }
 
+func TestEmitFailureEventPreservesRetryableSandboxPrelaunchReceiptThroughRunnerWrapper(t *testing.T) {
+	store := &filterableEventStore{}
+	runID := uuid.New()
+	err := &domain.RunnerError{
+		RunnerType: domain.RunnerTypeCodex, Operation: "execute",
+		Cause:                 domain.NewSandboxLifecycleUnavailableError(errors.New("socket unavailable")),
+		ExecutionStartedKnown: true,
+	}
+	EmitFailureEvent(context.Background(), Deps{Events: store}, runID, err)
+	if len(store.events) != 1 {
+		t.Fatalf("got %d failure events, want 1", len(store.events))
+	}
+	data := store.events[0].Data.(*domain.ErrorEventData)
+	if data.Code != string(domain.ErrCodeSandboxLifecycleUnavailable) || !data.Retryable || data.Details["execution_started_known"] != true || data.Details["execution_started"] != false {
+		t.Fatalf("wrapped prelaunch failure receipt = %+v", data)
+	}
+}
+
 // TestEmitGenericFailureEvent_FallsBackToInternal confirms the
 // fallback path still works when no typed code is available.
 func TestEmitGenericFailureEvent_FallsBackToInternal(t *testing.T) {

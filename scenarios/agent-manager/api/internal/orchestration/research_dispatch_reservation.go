@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"agent-manager/internal/domain"
 	"agent-manager/internal/repository"
@@ -27,13 +28,15 @@ func (o *Orchestrator) ReserveResearchDispatch(ctx context.Context, cfg Research
 	if err != nil {
 		return empty, err
 	}
-	profile, err := o.profiles.Get(ctx, cfg.ProfileID)
+	profile, err := o.profiles.GetByKey(ctx, cfg.ProfileKey)
 	if err != nil {
 		return empty, fmt.Errorf("resolve fixed research manager profile: %w", err)
 	}
-	if profile == nil || profile.ID != cfg.ProfileID {
+	if profile == nil || profile.ID == uuid.Nil || profile.OwnerScenario != "research-desk" ||
+		!slices.Contains(profile.IdentityScopeCeiling(), researchDispatchScope) {
 		return empty, errors.New("fixed research manager profile is unavailable")
 	}
+	plan.Run.AgentProfileID = &profile.ID
 	binding, err := researchDispatchBinding(plan, profile)
 	if err != nil {
 		return empty, err

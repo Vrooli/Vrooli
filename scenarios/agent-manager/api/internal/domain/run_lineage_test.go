@@ -61,6 +61,24 @@ func TestRunLineageHeaderNamesPlaceAndBriefWithoutTheGoal(t *testing.T) {
 	}
 }
 
+func TestRunLineageHeaderCarriesOnlyTheSelectedOpaqueContractBytes(t *testing.T) {
+	parent := uuid.New()
+	raw := []byte("{\n  \"target\": \"exact\",\n  \"nested\": { \"x\": 1 }\n}\n")
+	header := (RunLineage{
+		RunID: uuid.New(), TaskID: uuid.New(), ParentRunID: &parent, Depth: 1, MaxDepth: 3,
+		ContractBinding: &AdmissionContractBinding{ParentRunID: parent.String(), ContractID: "research:topic:stream", SHA256: "digest", JSONSnapshot: raw},
+	}).Header()
+	if !strings.Contains(header, "Parent-required result contract: parent_run_id="+parent.String()+" contract_id=research:topic:stream sha256=digest") || !strings.Contains(header, "Preserve its requirements in your work and result") {
+		t.Fatalf("contract binding missing from header: %s", header)
+	}
+	if !strings.Contains(header, string(raw)) {
+		t.Fatalf("exact opaque bytes missing from header: %q", header)
+	}
+	if strings.Contains(header, "another-contract") {
+		t.Fatalf("header included an unselected declaration: %s", header)
+	}
+}
+
 func TestSettledAndLiveStatusesPartitionWorkerActivity(t *testing.T) {
 	for status, want := range map[RunStatus][2]bool{
 		RunStatusPending: {false, true}, RunStatusStarting: {false, true}, RunStatusRunning: {false, true}, RunStatusParked: {false, true},

@@ -20,7 +20,7 @@ func TestResearchDispatchReservationSurvivesLostResponseAndExpiry(t *testing.T) 
 	approver.response.CheckedAt = approver.response.CheckedAt.Add(123456789 * time.Nanosecond)
 	originalApproval := approver.response
 	ctx := identity.WithPrincipal(t.Context(), principal)
-	profile := &domain.AgentProfile{ID: cfg.ProfileID, Name: "bounded research manager"}
+	profile := &domain.AgentProfile{ID: uuid.New(), ProfileKey: cfg.ProfileKey, OwnerScenario: "research-desk", DeclaredScopes: []string{researchDispatchScope}, Name: "bounded research manager"}
 	if err := repos.Profiles.Create(ctx, profile); err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestResearchDispatchReservationRefusesChangedConsentOrInputs(t *testing.T) 
 	t.Cleanup(cleanup)
 	cfg, request, principal, approver, now := researchDispatchFixture(t)
 	ctx := identity.WithPrincipal(t.Context(), principal)
-	profile := &domain.AgentProfile{ID: cfg.ProfileID, Name: "bounded research manager"}
+	profile := &domain.AgentProfile{ID: uuid.New(), ProfileKey: cfg.ProfileKey, OwnerScenario: "research-desk", DeclaredScopes: []string{researchDispatchScope}, Name: "bounded research manager"}
 	if err := repos.Profiles.Create(ctx, profile); err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +128,7 @@ func TestConcurrentResearchDispatchReservationsShareOneIdentity(t *testing.T) {
 	t.Cleanup(cleanup)
 	cfg, request, principal, approver, now := researchDispatchFixture(t)
 	ctx := identity.WithPrincipal(t.Context(), principal)
-	if err := repos.Profiles.Create(ctx, &domain.AgentProfile{ID: cfg.ProfileID, Name: "bounded research manager"}); err != nil {
+	if err := repos.Profiles.Create(ctx, &domain.AgentProfile{ID: uuid.New(), ProfileKey: cfg.ProfileKey, OwnerScenario: "research-desk", DeclaredScopes: []string{researchDispatchScope}, Name: "bounded research manager"}); err != nil {
 		t.Fatal(err)
 	}
 	svc := New(repos.Profiles, repos.Tasks, repos.Runs, WithIdempotency(repos.Idempotency), WithClock(now))

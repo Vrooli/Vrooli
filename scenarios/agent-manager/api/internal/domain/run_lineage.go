@@ -12,12 +12,13 @@ import (
 // RunLineage is what a run needs to know about its place in a run tree. It is
 // fixed at creation from the admitted parent and the current depth setting.
 type RunLineage struct {
-	RunID       uuid.UUID
-	TaskID      uuid.UUID
-	ParentRunID *uuid.UUID
-	Depth       int
-	MaxDepth    int
-	CharterPath string
+	RunID           uuid.UUID
+	TaskID          uuid.UUID
+	ParentRunID     *uuid.UUID
+	Depth           int
+	MaxDepth        int
+	CharterPath     string
+	ContractBinding *AdmissionContractBinding
 }
 
 // Header returns the lines Agent Manager prepends to the task prompt of a child
@@ -31,7 +32,7 @@ func (l RunLineage) Header() string {
 	if l.ParentRunID == nil && charter == "" {
 		return ""
 	}
-	lines := make([]string, 0, 3)
+	lines := make([]string, 0, 7)
 	if l.ParentRunID != nil {
 		lines = append(lines, fmt.Sprintf("Agent Manager lineage: you are run %s, depth %d of max %d, a child of run %s.", l.RunID, l.Depth, l.MaxDepth, *l.ParentRunID))
 	} else {
@@ -41,6 +42,16 @@ func (l RunLineage) Header() string {
 		lines = append(lines, fmt.Sprintf("Charter: %s. Read it before substantive work, and re-read it at every unit start and after any context compaction.", charter))
 	} else {
 		lines = append(lines, fmt.Sprintf("Brief: no charter was named; after any context compaction, re-read your task with `agent-manager task get %s`.", l.TaskID))
+	}
+	if l.ContractBinding != nil {
+		binding := l.ContractBinding
+		lines = append(lines,
+			fmt.Sprintf("Parent-required result contract: parent_run_id=%s contract_id=%s sha256=%s", binding.ParentRunID, binding.ContractID, binding.SHA256),
+			"Treat this declaration as an opaque task contract. Preserve its requirements in your work and result; Agent Manager does not interpret its contents.",
+			"Opaque declaration bytes begin:",
+			string(binding.JSONSnapshot),
+			"Opaque declaration bytes end.",
+		)
 	}
 	switch {
 	case l.MaxDepth <= 0:

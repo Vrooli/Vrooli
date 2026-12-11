@@ -62,6 +62,9 @@ type gatewayStub struct {
 	previews, executions int
 	promptSeen           string
 	output               string
+	// verdict and claimID are the capacity evidence the gateway returns. A
+	// claim id is the resident's, empty when the model was not loaded.
+	verdict, claimID string
 }
 
 func (s *gatewayStub) Preview(_ context.Context, _ *sharedv1.GatewayRequest) (*routingv1.PreviewRouteResponse, error) {
@@ -74,7 +77,7 @@ func (s *gatewayStub) Execute(_ context.Context, req *routingv1.ExecuteRouteRequ
 	s.promptSeen = req.GetInputText()
 	return &routingv1.ExecuteRouteResponse{Valid: true, OutputText: s.output, Evidence: &routingv1.RouteEvidence{
 		EventId: "gateway-event", RequestId: req.GetRequest().GetRequestId(), TaskRole: req.GetRequest().GetTaskRole(), Status: "succeeded",
-		SelectedLocality: "local", SelectedModel: "qwen3.5:9b", CapacityVerdict: "fit", CapacityClaimId: "claim-1",
+		SelectedLocality: "local", SelectedModel: "qwen3.5:9b", CapacityVerdict: s.verdict, CapacityClaimId: s.claimID,
 		CapacityRequiredBytes: RequiredVRAMBytes, CapacityGrantedBytes: RequiredVRAMBytes,
 	}}, nil
 }
@@ -96,7 +99,7 @@ func testRunner(t *testing.T, answer string) (Runner, *sourceStub, *diskStub, *c
 	source := &sourceStub{refs: []SourceRef{ref}, prompt: "LM2_PROMPT_SENTINEL"}
 	disk := &diskStub{observation: DiskObservation{ObservedAt: time.Now().UTC(), FreeBytes: MinimumDiskBytes, ArtifactHash: hashBytes([]byte("[]"))}}
 	capacity := &capacityStub{}
-	gateway := &gatewayStub{output: "LM2_OUTPUT_SENTINEL"}
+	gateway := &gatewayStub{output: "LM2_OUTPUT_SENTINEL", verdict: "fit", claimID: "claim-1"}
 	return Runner{Approval: approvalStub{answer: answer, scope: AdmissionScope}, Source: source, Selector: source, Privacy: privacyStub{}, Disk: disk, Capacity: capacity, Gateway: gateway}, source, disk, capacity, gateway
 }
 
@@ -152,6 +155,33 @@ func TestModelEvalRunnerDispatchesSequentiallyAndReturnsMetadataOnlyReceipt(t *t
 	canonical, _ := json.Marshal(withoutDigest)
 	if got := hashBytes(canonical); got != receipt.ReceiptSHA256 {
 		t.Fatalf("receipt digest=%s want %s", receipt.ReceiptSHA256, got)
+	}
+}
+
+func TestModelEvalRunnerAdmitsOnTheCapacityVerdictNotAClaimID(t *testing.T) {
+	for _, tc := range []struct {
+		name, verdict, claimID string
+		want                   CaseStatus
+	}{
+		{"cold model that fits", "fit", "", StatusSucceeded},
+		{"loaded model that fits", "fit", "claim-resident", StatusSucceeded},
+		{"unknown capacity", "unknown_capacity", "claim-resident", StatusFailed},
+		{"insufficient capacity", "insufficient_capacity", "claim-resident", StatusFailed},
+		{"reclaim required", "reclaim_required", "claim-resident", StatusFailed},
+		{"advisory reclaim unavailable", "advisory_reclaim_unavailable", "claim-resident", StatusFailed},
+		{"no verdict", "", "claim-resident", StatusFailed},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			runner, _, _, _, gateway := testRunner(t, "approve")
+			gateway.verdict, gateway.claimID = tc.verdict, tc.claimID
+			receipt, _ := runner.Execute(context.Background(), Request{DecisionID: AdmissionDecisionID, MaxCases: 1})
+			if len(receipt.Cases) != 1 || receipt.Cases[0].Status != tc.want {
+				t.Fatalf("case = %+v, want status %s", receipt.Cases, tc.want)
+			}
+			if tc.want == StatusSucceeded && receipt.Cases[0].CapacityClaimID != tc.claimID {
+				t.Fatalf("receipt claim id = %q, want the gateway's %q", receipt.Cases[0].CapacityClaimID, tc.claimID)
+			}
+		})
 	}
 }
 

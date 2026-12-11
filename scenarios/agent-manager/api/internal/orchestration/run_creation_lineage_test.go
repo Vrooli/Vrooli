@@ -227,6 +227,98 @@ func TestNestedChildRunsRecordDepthAndRefuseBeyondTheCap(t *testing.T) {
 	}
 }
 
+func TestChildAdmissionContractRequiresExactAuthenticatedParentAndStableBinding(t *testing.T) {
+	f := newNestedRunFixture(t, 3)
+	contractIDWithoutParent := "research:topic:stream"
+	if _, err := f.o.CreateRun(f.owner, CreateRunRequest{TaskID: f.task("binding without parent").ID, ParentContractID: &contractIDWithoutParent}); err == nil || !strings.Contains(err.Error(), "requires parentRunId") {
+		t.Fatalf("binding without a parent was admitted: %v", err)
+	}
+	root, rootLaunch := f.createRoot("")
+	contractA := admissionSnapshot("research:topic:stream", "{\"target\": \"a\"}\n")
+	contractB := admissionSnapshot("research:topic:other", "{\"target\": \"b\"}")
+	task := f.task("parent with contracts")
+	parent, err := f.o.CreateRun(f.ctx, CreateRunRequest{TaskID: task.ID, AgentProfileID: &f.profile.ID, PreferredRunner: "claude-code", ParentRunID: &root.ID,
+		RunIdentityToken: rootLaunch.Environment["VROOLI_AGENT_IDENTITY_TOKEN"], RequestedScopes: []string{"agent-manager:read"}, IdempotencyKey: "contract-parent",
+		AdmissionContracts: []domain.AdmissionContractSnapshot{contractA, contractB}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	parentLaunch := f.launched()
+	makeRequest := func(key, contractID string, parentID uuid.UUID, token string) CreateRunRequest {
+		childTask := f.task("contract child " + key)
+		return CreateRunRequest{TaskID: childTask.ID, AgentProfileID: &f.profile.ID, PreferredRunner: "claude-code", ParentRunID: &parentID,
+			RunIdentityToken: token, RequestedScopes: []string{"agent-manager:read"}, IdempotencyKey: key, ParentContractID: &contractID}
+	}
+	selected := "research:topic:stream"
+	childReq := makeRequest("contract-child", selected, parent.ID, parentLaunch.Environment["VROOLI_AGENT_IDENTITY_TOKEN"])
+	child, err := f.o.CreateRun(f.ctx, childReq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	childLaunch := f.launched()
+	if child.AdmissionContractBinding == nil || child.AdmissionContractBinding.ParentRunID != parent.ID.String() || child.AdmissionContractBinding.ContractID != contractA.ContractID || child.AdmissionContractBinding.SHA256 != contractA.SHA256 || string(child.AdmissionContractBinding.JSONSnapshot) != string(contractA.JSONSnapshot) {
+		t.Fatalf("child binding = %+v", child.AdmissionContractBinding)
+	}
+	childPrompt := childLaunch.Prompt + childLaunch.SystemPrompt
+	if !strings.Contains(childPrompt, "Parent-required result contract: parent_run_id="+parent.ID.String()+" contract_id="+contractA.ContractID+" sha256="+contractA.SHA256) || !strings.Contains(childPrompt, "Preserve its requirements in your work and result") || !strings.Contains(childPrompt, string(contractA.JSONSnapshot)) {
+		t.Fatalf("assembled child prompt lacks the selected bound bytes:\n%s", childPrompt)
+	}
+	if strings.Contains(childPrompt, string(contractB.JSONSnapshot)) {
+		t.Fatalf("assembled child prompt included an unselected declaration:\n%s", childPrompt)
+	}
+	storedChild, err := f.o.runs.Get(f.ctx, child.ID)
+	if err != nil || storedChild == nil || storedChild.AdmissionContractBinding == nil || string(storedChild.AdmissionContractBinding.JSONSnapshot) != string(contractA.JSONSnapshot) {
+		t.Fatalf("durable child binding lost exact bytes: child=%+v err=%v", storedChild, err)
+	}
+	if _, err := f.o.CreateRun(f.ctx, makeRequest("unknown-contract", "research:topic:missing", parent.ID, parentLaunch.Environment["VROOLI_AGENT_IDENTITY_TOKEN"])); err == nil || !strings.Contains(err.Error(), "has not declared") {
+		t.Fatalf("unknown parent contract was admitted: %v", err)
+	}
+	if _, err := f.o.CreateRun(f.ctx, makeRequest("absent-registry", selected, root.ID, rootLaunch.Environment["VROOLI_AGENT_IDENTITY_TOKEN"])); err == nil || !strings.Contains(err.Error(), "has not declared") {
+		t.Fatalf("parent without declarations admitted a binding: %v", err)
+	}
+	otherTask := f.task("unrelated parent")
+	otherRoot, err := f.o.CreateRun(f.owner, CreateRunRequest{TaskID: otherTask.ID, AgentProfileID: &f.profile.ID, PreferredRunner: "claude-code", OwnerToken: "disposable-nested-owner", IdempotencyKey: "other-contract-parent"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = f.launched()
+	if _, err := f.o.CreateRun(f.ctx, makeRequest("wrong-exact-parent", selected, otherRoot.ID, parentLaunch.Environment["VROOLI_AGENT_IDENTITY_TOKEN"])); err == nil || !strings.Contains(err.Error(), "exact-parent") {
+		t.Fatalf("run identity bound a different parent: %v", err)
+	}
+	conflict := childReq
+	conflict.ParentContractID = &contractB.ContractID
+	if _, err := f.o.CreateRun(f.ctx, conflict); err == nil || !strings.Contains(err.Error(), "idempotency key") {
+		t.Fatalf("changed contract binding replay did not conflict: %v", err)
+	}
+	stillStored, err := f.o.runs.Get(f.ctx, child.ID)
+	if err != nil || stillStored == nil || stillStored.AdmissionContractBinding == nil || string(stillStored.AdmissionContractBinding.JSONSnapshot) != string(contractA.JSONSnapshot) {
+		t.Fatalf("replay changed the admitted child's binding: child=%+v err=%v", stillStored, err)
+	}
+}
+
+func TestSelectedParentContractReplayRequiresSameOpaqueBytesAndBinding(t *testing.T) {
+	parentID := uuid.New().String()
+	raw := []byte("{\n  \"required_result\": \"stable\"\n}\n")
+	selected := &domain.AdmissionContractBinding{ParentRunID: parentID, ContractID: "research:topic:stream", SHA256: admissionContractDigest(raw), JSONSnapshot: raw}
+	original := &domain.Run{AdmissionContractBinding: selected}
+	if err := validateSelectedParentContractReplay(original, selected); err != nil {
+		t.Fatalf("identical selected contract rejected on replay: %v", err)
+	}
+	changedBytes := []byte("{\n  \"required_result\": \"changed\"\n}\n")
+	for name, changed := range map[string]*domain.AdmissionContractBinding{
+		"snapshot bytes":        {ParentRunID: parentID, ContractID: selected.ContractID, SHA256: admissionContractDigest(changedBytes), JSONSnapshot: changedBytes},
+		"parent":                {ParentRunID: uuid.New().String(), ContractID: selected.ContractID, SHA256: selected.SHA256, JSONSnapshot: raw},
+		"contract ID":           {ParentRunID: parentID, ContractID: "research:topic:other", SHA256: selected.SHA256, JSONSnapshot: raw},
+		"invalid stored digest": {ParentRunID: parentID, ContractID: selected.ContractID, SHA256: admissionContractDigest(changedBytes), JSONSnapshot: raw},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if err := validateSelectedParentContractReplay(original, changed); err == nil || domain.GetErrorCode(err) != domain.ErrCodeStateIdempotencyReplayConflict {
+				t.Fatalf("changed %s accepted as replay: %v", name, err)
+			}
+		})
+	}
+}
+
 func TestChildCreationRefusesAnUnusableCharterBeforeAdmission(t *testing.T) {
 	f := newNestedRunFixture(t, 3)
 	root, rootLaunch := f.createRoot("")

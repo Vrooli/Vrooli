@@ -292,6 +292,7 @@ func TestPolicyValidationAndPreviewReadsDoNotOpenMutationRoutes(t *testing.T) {
 		{name: "permission policy validate Connect", path: apiconnect.AgentManagerServiceValidatePermissionPolicyCatalogProcedure, wantStatus: http.StatusNoContent},
 		{name: "permission policy plan Connect", path: apiconnect.AgentManagerServicePlanPermissionPolicyProcedure, wantStatus: http.StatusNoContent},
 		{name: "permission policy doctor Connect", path: apiconnect.AgentManagerServiceDoctorPermissionPolicyProcedure, wantStatus: http.StatusNoContent},
+		{name: "run artifact integrity read Connect", path: apiconnect.AgentManagerServiceVerifyRunArtifactsProcedure, wantStatus: http.StatusNoContent},
 		{name: "browser open admission reaches grant owner", path: "/api/v1/browser/authorize-open", wantStatus: http.StatusNoContent},
 		{name: "browser caller resolution reaches grant owner", path: "/api/v1/browser/resolve-caller", wantStatus: http.StatusNoContent},
 		{name: "browser profile resolution reaches grant owner", path: "/api/v1/browser/resolve-profile", wantStatus: http.StatusNoContent},
@@ -495,6 +496,30 @@ func TestTranscriptContinuityAnonymousNonLoopbackRefused(t *testing.T) {
 	}
 	if w.Code != http.StatusForbidden {
 		t.Fatalf("non-loopback anonymous import-transcript want 403, got %d", w.Code)
+	}
+}
+
+func TestAnonymousQuiesceIsLoopbackOnly(t *testing.T) {
+	h := AgentOperationMiddleware(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }))
+	for _, tc := range []struct {
+		peer string
+		want int
+	}{{"127.0.0.1:5555", http.StatusNoContent}, {"192.0.2.10:5555", http.StatusForbidden}} {
+		r := httptest.NewRequest(http.MethodPost, "/api/v1/runs/quiesce", nil)
+		r.RemoteAddr = tc.peer
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != tc.want {
+			t.Fatalf("anonymous quiesce from %s: got %d, want %d", tc.peer, w.Code, tc.want)
+		}
+	}
+	// The anonymous exception must not spread to adjacent management routes.
+	r := httptest.NewRequest(http.MethodPost, "/api/v1/runs/stop-all", nil)
+	r.RemoteAddr = "127.0.0.1:5555"
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	if w.Code != http.StatusUnauthorized {
+		t.Fatalf("anonymous loopback stop-all: got %d, want %d", w.Code, http.StatusUnauthorized)
 	}
 }
 

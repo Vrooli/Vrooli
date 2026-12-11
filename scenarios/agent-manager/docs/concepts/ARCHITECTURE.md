@@ -354,10 +354,14 @@ sandbox and approval when uncertain), log every failure with correlation IDs, le
 consistent on failure, and tell the caller what to do next (the error taxonomy above carries the
 recovery action).
 
-**Investigation self-spawn refusal.** A run-issued identity token is refused on
-lifecycle routes (create, stop, quiesce, investigation-apply) with `403 run identity cannot
-perform lifecycle operation`. This is intentional: the report records a failed project-owned
-tool call, and the investigator classifies it as a policy boundary instead of retrying.
+**Lifecycle authorization.** Run-issued identity cannot create or stop runs, or
+apply investigations, unless a route has a separately reviewed exact authority
+path. The default `POST /api/v1/runs/quiesce` operation only observes active runs
+and waits; it is available without an agent-run identity to a loopback caller so
+local shadow promotion can drain safely. Forced quiesce remains limited to a
+verified human operator or the authorized root effort orchestrator. A presented
+invalid run token is still refused; local tokenless drain does not treat invalid
+identity as absent.
 
 **Coding-agent identity attachment.** Native launches make a bounded, best-effort
 `POST /api/v1/runs/attach` before the child starts. A refusal is observability degradation, not a

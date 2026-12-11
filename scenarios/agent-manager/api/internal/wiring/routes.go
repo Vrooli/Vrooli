@@ -276,10 +276,20 @@ func SetupRoutes(router *mux.Router, deps RouteDependencies) {
 	connectHandler.RegisterExactRoutes(router)
 	connectHandler.SetWatchActionAuthorizer(deps.WatchActionAuthorizer)
 	apiPath, apiHandler := apiconnect.NewAgentManagerServiceHandler(connectHandler)
+	boundedAPIHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == apiconnect.AgentManagerServiceStoreRunArtifactProcedure {
+			// Connect's JSON encoding base64-expands the exact 64 MiB payload.
+			// Bound only this producer RPC, leaving the existing read/write request
+			// limits for every other procedure unchanged.
+			maxBody := ((64<<20 + 2) / 3 * 4) + (1 << 20)
+			r.Body = http.MaxBytesReader(w, r.Body, int64(maxBody))
+		}
+		apiHandler.ServeHTTP(w, r)
+	})
 	for _, procedure := range []string{apiconnect.AgentManagerServiceWaitWorkflowExecutionProcedure, apiconnect.AgentManagerServiceWaitRunProcedure, apiconnect.AgentManagerServiceWaitRunChildrenProcedure} {
 		router.Handle(procedure, handlers.LongWaitResponse(apiHandler)).Methods(http.MethodPost)
 	}
-	connectx.RegisterServices(router, connectx.ServiceMount{Path: apiPath, Handler: apiHandler})
+	connectx.RegisterServices(router, connectx.ServiceMount{Path: apiPath, Handler: boundedAPIHandler})
 	episodesPath, episodesHandler := domainconnect.NewEpisodesServiceHandler(handler)
 	router.PathPrefix(strings.TrimRight(episodesPath, "/")).Handler(episodesHandler)
 	frictionPath, frictionHandler := domainconnect.NewFrictionServiceHandler(handler)

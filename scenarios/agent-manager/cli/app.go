@@ -210,6 +210,7 @@ func (a *App) runCommands() []cliapp.Command {
 		{"detach", "Close an attached harness session", "agent-manager run detach <id> [--reason text]", a.runDetach},
 		{"recent", "Show recent work and evidence-bounded durability", "agent-manager run recent [--limit n] [--json]", a.runRecent},
 		{"result", "Show final-output and structured-result provenance", "agent-manager run result <id>", a.runResult},
+		{"artifact", "Store exact bytes as an artifact for the current active run", "agent-manager run artifact <file> --type <log|validation|summary|other> [--name <basename>] [--json]", a.runArtifact},
 		{"ledger", "Show cross-scenario receipt ledger", "agent-manager run ledger <id> [--with-projections] [--json]", a.runLedger},
 		{"import-transcript", "Adopt an external harness transcript as a read-only run", "agent-manager run import-transcript <path> [--runner type] [--label value] [--local-owner] [--json]", a.runImportTranscript},
 		{"assign-workload", "Assign explicit workload attribution to an existing run", "agent-manager run assign-workload <id> --kind kind --key key [--instance value] [--local-owner] [--json]", a.runAssignWorkload},

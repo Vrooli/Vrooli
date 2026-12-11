@@ -3,6 +3,7 @@ package database
 import (
 	"context"
 	"database/sql"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -117,6 +118,8 @@ type runRow struct {
 	ParentRunID              NullableUUID          `db:"parent_run_id"`
 	Depth                    int                   `db:"depth"`
 	CharterPath              string                `db:"charter_path"`
+	AdmissionContracts       sql.NullString        `db:"admission_contracts"`
+	AdmissionContractBinding sql.NullString        `db:"admission_contract_binding"`
 	ConversationID           sql.NullString        `db:"conversation_id"`
 	// Identity token fields
 	IdentityTokenHash         sql.NullString `db:"identity_token_hash"`
@@ -214,6 +217,8 @@ func (row *runRow) toDomain() *domain.Run {
 		ParentRunID:                    row.ParentRunID.ToPtr(),
 		Depth:                          row.Depth,
 		CharterPath:                    row.CharterPath,
+		AdmissionContracts:             parseAdmissionContractsJSON(row.AdmissionContracts),
+		AdmissionContractBinding:       parseAdmissionContractBindingJSON(row.AdmissionContractBinding),
 		ConversationID:                 row.ConversationID.String,
 		// Identity token fields
 		IdentityTokenHash:         row.IdentityTokenHash.String,
@@ -319,6 +324,8 @@ func runFromDomain(r *domain.Run) *runRow {
 		ParentRunID:                    NewNullableUUID(r.ParentRunID),
 		Depth:                          r.Depth,
 		CharterPath:                    r.CharterPath,
+		AdmissionContracts:             sql.NullString{String: marshalAdmissionContractsJSON(r.AdmissionContracts), Valid: true},
+		AdmissionContractBinding:       sql.NullString{String: marshalAdmissionContractBindingJSON(r.AdmissionContractBinding), Valid: true},
 		ConversationID:                 sql.NullString{String: r.ConversationID, Valid: r.ConversationID != ""},
 		// Identity token fields
 		IdentityTokenHash:         sql.NullString{String: r.IdentityTokenHash, Valid: r.IdentityTokenHash != ""},
@@ -507,7 +514,7 @@ const runColumns = `id, lifecycle_version, owner_identity, owner_epoch, task_id,
 	finalization_status, finalization_error, finalized_at,
 	resolved_config, diff_path, log_path, changed_files, total_size_bytes, commit_hash, sandbox_config, session_id,
 	runner_pid, runner_pgid, transcript_path, transcript_cursor, transcript_last_seq, import_source_harness, import_source_session_id, imported_at,
-	source_run_ids, source_investigation_run_id, parent_run_id, depth, charter_path, conversation_id,
+	source_run_ids, source_investigation_run_id, parent_run_id, depth, charter_path, conversation_id, admission_contracts, admission_contract_binding,
 	identity_token_hash, identity_token_revoked_at, identity_renewal_anchor_hash, identity_token_issued_at, custom_env, await_handle,
 	effort_signal_cursors,
 	last_await_key, last_await_result, last_await_resolved_at, last_wake_seq, same_key_park_streak,
@@ -603,6 +610,66 @@ type listRunLiteRow struct {
 	UpdatedAt                SQLiteTime     `db:"updated_at"`
 	// Computed field from JOIN
 	PromptPreview sql.NullString `db:"prompt_preview"`
+}
+
+func marshalAdmissionContractsJSON(value []domain.AdmissionContractSnapshot) string {
+	if len(value) == 0 {
+		return "[]"
+	}
+	type storedContract struct {
+		ContractID     string `json:"contract_id"`
+		SnapshotBase64 string `json:"snapshot_base64"`
+		SHA256         string `json:"sha256"`
+	}
+	stored := make([]storedContract, 0, len(value))
+	for _, contract := range value {
+		stored = append(stored, storedContract{ContractID: contract.ContractID, SnapshotBase64: base64.StdEncoding.EncodeToString(contract.JSONSnapshot), SHA256: contract.SHA256})
+	}
+	raw, err := json.Marshal(stored)
+	if err != nil {
+		return "[]"
+	}
+	return string(raw)
+}
+func parseAdmissionContractsJSON(value sql.NullString) []domain.AdmissionContractSnapshot {
+	type storedContract struct {
+		ContractID     string `json:"contract_id"`
+		SnapshotBase64 string `json:"snapshot_base64"`
+		SHA256         string `json:"sha256"`
+	}
+	var stored []storedContract
+	if !value.Valid || json.Unmarshal([]byte(value.String), &stored) != nil {
+		return nil
+	}
+	result := make([]domain.AdmissionContractSnapshot, 0, len(stored))
+	for _, contract := range stored {
+		snapshot, err := base64.StdEncoding.DecodeString(contract.SnapshotBase64)
+		if err != nil {
+			continue
+		}
+		result = append(result, domain.AdmissionContractSnapshot{ContractID: contract.ContractID, JSONSnapshot: snapshot, SHA256: contract.SHA256})
+	}
+	return result
+}
+func marshalAdmissionContractBindingJSON(value *domain.AdmissionContractBinding) string {
+	if value == nil {
+		return ""
+	}
+	raw, err := json.Marshal(value)
+	if err != nil {
+		return ""
+	}
+	return string(raw)
+}
+func parseAdmissionContractBindingJSON(value sql.NullString) *domain.AdmissionContractBinding {
+	if !value.Valid || value.String == "" {
+		return nil
+	}
+	var result domain.AdmissionContractBinding
+	if json.Unmarshal([]byte(value.String), &result) != nil {
+		return nil
+	}
+	return &result
 }
 
 func (row *listRunLiteRow) toDomain() *domain.Run {
@@ -716,7 +783,7 @@ func (r *runRepository) insertRun(ctx context.Context, tx *Tx, run *domain.Run) 
 			finalization_status, finalization_error, finalized_at,
 			resolved_config, diff_path, log_path, changed_files, total_size_bytes, commit_hash, sandbox_config, session_id,
 			runner_pid, runner_pgid, transcript_path, transcript_cursor, transcript_last_seq, import_source_harness, import_source_session_id, imported_at,
-			source_run_ids, source_investigation_run_id, parent_run_id, depth, charter_path, conversation_id,
+			source_run_ids, source_investigation_run_id, parent_run_id, depth, charter_path, conversation_id, admission_contracts, admission_contract_binding,
 			identity_token_hash, identity_token_revoked_at, identity_renewal_anchor_hash, identity_token_issued_at, custom_env, await_handle,
 			last_await_key, last_await_result, last_await_resolved_at, last_wake_seq, same_key_park_streak,
 			requested_model, actual_model, canary_arm,
@@ -728,7 +795,7 @@ func (r *runRepository) insertRun(ctx context.Context, tx *Tx, run *domain.Run) 
 			:finalization_status, :finalization_error, :finalized_at,
 			:resolved_config, :diff_path, :log_path, :changed_files, :total_size_bytes, :commit_hash, :sandbox_config, :session_id,
 			:runner_pid, :runner_pgid, :transcript_path, :transcript_cursor, :transcript_last_seq, :import_source_harness, :import_source_session_id, :imported_at,
-			:source_run_ids, :source_investigation_run_id, :parent_run_id, ` + derivedRunDepthSQL + `, :charter_path, :conversation_id,
+			:source_run_ids, :source_investigation_run_id, :parent_run_id, ` + derivedRunDepthSQL + `, :charter_path, :conversation_id, :admission_contracts, :admission_contract_binding,
 			:identity_token_hash, :identity_token_revoked_at, :identity_renewal_anchor_hash, :identity_token_issued_at, :custom_env, :await_handle,
 			:last_await_key, :last_await_result, :last_await_resolved_at, :last_wake_seq, :same_key_park_streak,
 			:requested_model, :actual_model, :canary_arm,

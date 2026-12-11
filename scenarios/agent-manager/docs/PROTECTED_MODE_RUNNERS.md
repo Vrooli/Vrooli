@@ -122,7 +122,7 @@ It also checks that the local execution host remains enabled.
 This does not prove a real agent's complete tool inventory or attempted service
 calls. The outer `vrooli-aware` launcher still has network access for the model
 transport. See
-[`EFFORT_SUPERVISION.md`](../../../docs/agent-system/EFFORT_SUPERVISION.md)
+[effort supervision](reference/effort-supervision.md#authority)
 for the supervision contract. Do not
 infer qualification of arbitrary runner versions from configuration alone.
 

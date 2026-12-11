@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -260,6 +262,42 @@ func TestRunCreateParentRunIDIsForwarded(t *testing.T) {
 	}
 	if received.GetParentRunId() != "33333333-3333-4333-8333-333333333333" {
 		t.Fatalf("parent run ID = %q, want 33333333-3333-4333-8333-333333333333", received.GetParentRunId())
+	}
+}
+
+func TestRunCreateReadsExactAdmissionContractAndForwardsParentBinding(t *testing.T) {
+	raw := []byte("{\"target\": \"frozen\"}\n")
+	path := filepath.Join(t.TempDir(), "contract.json")
+	if err := os.WriteFile(path, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var received apipb.CreateRunRequest
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := (protojson.UnmarshalOptions{DiscardUnknown: false}).Unmarshal(readAll(t, r), &received); err != nil {
+			t.Error(err)
+		}
+		body, err := protojson.Marshal(&apipb.CreateRunResponse{Run: &domainpb.Run{Id: "child-run"}})
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(body)
+	}))
+	defer server.Close()
+	api := cliutil.NewAPIClient(cliutil.NewHTTPClient(cliutil.HTTPClientOptions{}), func() cliutil.APIBaseOptions { return cliutil.APIBaseOptions{DefaultBase: server.URL} }, nil)
+	args := []string{"create", "--task-id=11111111-1111-4111-8111-111111111111", "--profile-id=22222222-2222-4222-8222-222222222222",
+		"--parent-run-id=33333333-3333-4333-8333-333333333333", "--parent-contract-id=research:topic:stream", "--admission-contract=research:topic:stream=" + path, "--json"}
+	if err := (&App{services: NewServices(api)}).cmdRun(args); err != nil {
+		t.Fatal(err)
+	}
+	if received.ParentContractId == nil || received.GetParentContractId() != "research:topic:stream" || len(received.GetAdmissionContracts()) != 1 {
+		t.Fatalf("contract request = %+v", received)
+	}
+	contract := received.GetAdmissionContracts()[0]
+	sum := sha256.Sum256(raw)
+	if string(contract.GetJsonSnapshot()) != string(raw) || contract.GetSha256() != hex.EncodeToString(sum[:]) {
+		t.Fatalf("snapshot changed in transit: %+v", contract)
 	}
 }
 

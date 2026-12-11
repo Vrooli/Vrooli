@@ -2,6 +2,8 @@ package database
 
 import (
 	"context"
+	"crypto/sha256"
+	"fmt"
 	"testing"
 
 	"agent-manager/internal/domain"
@@ -33,6 +35,44 @@ func insertLineage(t *testing.T, repos *Repositories, length int) []*domain.Run 
 		chain = append(chain, run)
 	}
 	return chain
+}
+
+func TestRunAdmissionContractSnapshotsPersistAndSurviveUnrelatedUpdates(t *testing.T) {
+	db := setupTestDB(t)
+	repos := NewRepositories(db, logrus.New())
+	task := &domain.Task{ID: uuid.New(), Title: "contracts", ScopePath: "/contracts", Status: domain.TaskStatusQueued}
+	if err := repos.Tasks.Create(context.Background(), task); err != nil {
+		t.Fatal(err)
+	}
+	parentID := uuid.New()
+	raw := []byte("{\"target\": \"exact bytes\",\"n\":1}\n")
+	digest := fmt.Sprintf("%x", sha256.Sum256(raw))
+	parent := &domain.Run{ID: parentID, TaskID: task.ID, RunMode: domain.RunModeInPlace, Status: domain.RunStatusRunning, Phase: domain.RunPhaseExecuting,
+		AdmissionContracts: []domain.AdmissionContractSnapshot{{ContractID: "research:topic:stream", JSONSnapshot: raw, SHA256: digest}}}
+	if err := repos.Runs.Create(context.Background(), parent); err != nil {
+		t.Fatal(err)
+	}
+	binding := &domain.AdmissionContractBinding{ParentRunID: parentID.String(), ContractID: "research:topic:stream", SHA256: digest, JSONSnapshot: append([]byte(nil), raw...)}
+	child := &domain.Run{ID: uuid.New(), TaskID: task.ID, ParentRunID: &parentID, RunMode: domain.RunModeInPlace, Status: domain.RunStatusRunning, Phase: domain.RunPhaseExecuting, AdmissionContractBinding: binding}
+	if err := repos.Runs.Create(context.Background(), child); err != nil {
+		t.Fatal(err)
+	}
+	savedParent, err := repos.Runs.Get(context.Background(), parentID)
+	if err != nil || savedParent == nil || len(savedParent.AdmissionContracts) != 1 || string(savedParent.AdmissionContracts[0].JSONSnapshot) != string(raw) || savedParent.AdmissionContracts[0].SHA256 != digest {
+		t.Fatalf("parent snapshot readback = %+v, %v", savedParent, err)
+	}
+	savedChild, err := repos.Runs.Get(context.Background(), child.ID)
+	if err != nil || savedChild == nil || savedChild.AdmissionContractBinding == nil || savedChild.AdmissionContractBinding.ParentRunID != binding.ParentRunID || savedChild.AdmissionContractBinding.ContractID != binding.ContractID || savedChild.AdmissionContractBinding.SHA256 != binding.SHA256 || string(savedChild.AdmissionContractBinding.JSONSnapshot) != string(binding.JSONSnapshot) {
+		t.Fatalf("child binding readback = %+v, %v", savedChild, err)
+	}
+	savedChild.Label = "unrelated update"
+	if err := repos.Runs.Update(context.Background(), savedChild); err != nil {
+		t.Fatal(err)
+	}
+	savedChild, err = repos.Runs.Get(context.Background(), child.ID)
+	if err != nil || savedChild.AdmissionContractBinding == nil || savedChild.AdmissionContractBinding.ParentRunID != binding.ParentRunID || savedChild.AdmissionContractBinding.ContractID != binding.ContractID || savedChild.AdmissionContractBinding.SHA256 != binding.SHA256 || string(savedChild.AdmissionContractBinding.JSONSnapshot) != string(binding.JSONSnapshot) {
+		t.Fatalf("binding changed after run update: %+v, %v", savedChild, err)
+	}
 }
 
 func requireDepths(t *testing.T, repos *Repositories, chain []*domain.Run, want ...int) {

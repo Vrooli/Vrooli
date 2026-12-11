@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Button } from "@vrooli/react-component-library/Button/2";
-import { Card, CardContent } from "@vrooli/react-component-library/Card/1.3.1";
+import { Card, CardContent } from "@vrooli/react-component-library/Card/1";
 import { queryClient } from "../../../providers/QueryProvider";
 import { useApiQuery } from "../../../hooks/useApiQuery";
 import { apiRequest } from "../../../hooks/useApiTransport";

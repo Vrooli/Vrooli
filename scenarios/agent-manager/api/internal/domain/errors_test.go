@@ -353,6 +353,24 @@ func TestRunnerError_Permanent(t *testing.T) {
 	assert.Contains(t, err.UserMessage(), "check runner configuration")
 }
 
+func TestRunnerErrorPreservesRetryableSandboxLifecyclePrelaunchFailure(t *testing.T) {
+	cause := NewSandboxLifecycleUnavailableError(errors.New("socket unavailable"))
+	err := &RunnerError{RunnerType: RunnerTypeCodex, Operation: "execute", Cause: cause, ExecutionStartedKnown: true}
+	if got := err.Code(); got != ErrCodeSandboxLifecycleUnavailable {
+		t.Fatalf("Code() = %q, want %q", got, ErrCodeSandboxLifecycleUnavailable)
+	}
+	if !err.Retryable() {
+		t.Fatal("wrapped lifecycle outage must remain retryable")
+	}
+	if got := err.Recovery(); got != RecoveryRetryImmediate {
+		t.Fatalf("Recovery() = %q, want %q", got, RecoveryRetryImmediate)
+	}
+	details := err.Details()
+	if details["execution_started_known"] != true || details["execution_started"] != false {
+		t.Fatalf("wrapped prelaunch evidence lost: %v", details)
+	}
+}
+
 func TestRunnerError_NilCause(t *testing.T) {
 	err := &RunnerError{RunnerType: RunnerTypeClaudeCode, Operation: "execute"}
 	assert.Equal(t, "runner claude-code error during execute", err.Error())

@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -15,7 +15,6 @@ import (
 	"agent-manager/internal/adapters/runner"
 	"agent-manager/internal/adapters/webconsole"
 	"agent-manager/internal/domain"
-	"agent-manager/internal/identity"
 	"agent-manager/internal/orchestration/obs"
 	"agent-manager/internal/orchestration/phases"
 	"agent-manager/internal/repository"
@@ -313,6 +312,9 @@ func extractTagFromCommand(command string) string {
 }
 
 func extractTagFromEnv(pid int) string {
+	if runtime.GOOS != "linux" {
+		return ""
+	}
 	envPath := fmt.Sprintf("/proc/%d/environ", pid)
 	data, err := os.ReadFile(envPath)
 	if err != nil || len(data) == 0 {
@@ -338,6 +340,9 @@ func extractTagFromEnv(pid int) string {
 }
 
 func extractStoreOwnerIDFromEnv(pid int) string {
+	if runtime.GOOS != "linux" {
+		return ""
+	}
 	envPath := fmt.Sprintf("/proc/%d/environ", pid)
 	data, err := os.ReadFile(envPath)
 	if err != nil || len(data) == 0 {
@@ -516,31 +521,7 @@ func (hostReconcilerProcessEffects) ProcessAlive(pid int) bool {
 }
 
 func (hostReconcilerProcessEffects) AttachedIdentityAlive(hash string) bool {
-	entries, err := os.ReadDir("/proc")
-	if err != nil {
-		return false
-	}
-	for _, entry := range entries {
-		if !entry.IsDir() {
-			continue
-		}
-		if _, err := strconv.Atoi(entry.Name()); err != nil {
-			continue
-		}
-		data, err := os.ReadFile(filepath.Join("/proc", entry.Name(), "environ"))
-		if err != nil {
-			continue
-		}
-		for _, value := range strings.Split(string(data), "\x00") {
-			if strings.HasPrefix(value, "VROOLI_AGENT_IDENTITY_TOKEN=") {
-				token := strings.TrimPrefix(value, "VROOLI_AGENT_IDENTITY_TOKEN=")
-				if token != "" && identity.HashToken(token) == hash {
-					return true
-				}
-			}
-		}
-	}
-	return false
+	return attachedIdentityAlive(hash)
 }
 func (hostReconcilerProcessEffects) KillProcess(pid int) error { return killHostProcess(pid) }
 func (hostReconcilerProcessEffects) CleanupRunnerResources(ctx context.Context) error {
@@ -548,32 +529,5 @@ func (hostReconcilerProcessEffects) CleanupRunnerResources(ctx context.Context) 
 }
 
 func hostProcessStartTime(pid int, now time.Time) time.Time {
-	statPath := fmt.Sprintf("/proc/%d/stat", pid)
-	data, err := os.ReadFile(statPath)
-	if err != nil {
-		return time.Time{}
-	}
-	fields := strings.Fields(string(data))
-	if len(fields) < 22 {
-		return time.Time{}
-	}
-	startTicks, err := strconv.ParseInt(fields[21], 10, 64)
-	if err != nil {
-		return time.Time{}
-	}
-	uptimeData, err := os.ReadFile("/proc/uptime")
-	if err != nil {
-		return time.Time{}
-	}
-	uptimeFields := strings.Fields(string(uptimeData))
-	if len(uptimeFields) == 0 {
-		return time.Time{}
-	}
-	uptime, err := strconv.ParseFloat(uptimeFields[0], 64)
-	if err != nil {
-		return time.Time{}
-	}
-	processUptimeSeconds := float64(startTicks) / 100
-	bootTime := now.Add(-time.Duration(uptime * float64(time.Second)))
-	return bootTime.Add(time.Duration(processUptimeSeconds * float64(time.Second)))
+	return hostProcessStartTimePlatform(pid, now)
 }

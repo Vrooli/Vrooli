@@ -131,6 +131,15 @@ type ToolSummary struct {
 	Returned       int    `json:"returned"`
 	UnknownOutcome int    `json:"unknownOutcome"`
 }
+
+// UsageModelObservation summarizes model labels retained on individual usage
+// reports. It is intentionally separate from RequestedModel and ActualModel,
+// which describe the run-level request and resolved model.
+type UsageModelObservation struct {
+	Model        string `json:"model"`
+	UsageReports int    `json:"usageReports"`
+}
+
 type ResultSummary struct {
 	SelectionStatus  domain.FinalOutputSelectionStatus `json:"selectionStatus"`
 	SelectionRule    string                            `json:"selectionRule,omitempty"`
@@ -188,6 +197,7 @@ type RunReport struct {
 	ExternalToolCalls      int                          `json:"externalToolCalls"`
 	RequestedModel         string                       `json:"requestedModel,omitempty"`
 	ActualModel            string                       `json:"actualModel,omitempty"`
+	UsageModelObservations []UsageModelObservation      `json:"usageModelObservations,omitempty"`
 	FallbackCount          int                          `json:"fallbackCount"`
 	Diff                   DiffSummary                  `json:"diff"`
 	EventsAvailability     Availability                 `json:"eventsAvailability"`
@@ -241,6 +251,7 @@ func Build(ctx context.Context, source Source, runID uuid.UUID) (*RunReport, err
 		}
 		if len(usage) > 0 {
 			r.Tokens = runsignal.AccountUsage(usage).TotalTokens()
+			r.UsageModelObservations = summarizeUsageModels(usage)
 		}
 	}
 	if !imported {
@@ -277,6 +288,37 @@ func Build(ctx context.Context, source Source, runID uuid.UUID) (*RunReport, err
 		}
 	}
 	return r, nil
+}
+
+func summarizeUsageModels(events []*domain.RunEvent) []UsageModelObservation {
+	counts := make(map[string]int)
+	for _, event := range events {
+		if event == nil {
+			continue
+		}
+		usage, ok := event.Data.(*domain.UsageEventData)
+		if !ok || usage.PayloadKind == domain.PayloadKindCharge {
+			continue
+		}
+		model := strings.TrimSpace(usage.Model)
+		if model == "" {
+			model = "unknown"
+		}
+		counts[model]++
+	}
+	if len(counts) == 0 {
+		return nil
+	}
+	models := make([]string, 0, len(counts))
+	for model := range counts {
+		models = append(models, model)
+	}
+	sort.Strings(models)
+	observations := make([]UsageModelObservation, 0, len(models))
+	for _, model := range models {
+		observations = append(observations, UsageModelObservation{Model: model, UsageReports: counts[model]})
+	}
+	return observations
 }
 
 // newReport is the report before any evidence is read: every availability
@@ -694,6 +736,13 @@ func Text(r *RunReport) string {
 		fmt.Fprintf(&b, "Structured result: %s (%s) diagnostics=%s\n", r.Result.StructuredStatus, r.Result.StructuredMethod, strings.Join(r.Result.DiagnosticCodes, ","))
 	}
 	fmt.Fprintf(&b, "Model: requested=%s actual=%s fallbacks=%d\n", unavailable(r.RequestedModel), unavailable(r.ActualModel), r.FallbackCount)
+	if len(r.UsageModelObservations) > 0 {
+		b.WriteString("Usage model reports:")
+		for _, observation := range r.UsageModelObservations {
+			fmt.Fprintf(&b, " %s=%d", observation.Model, observation.UsageReports)
+		}
+		b.WriteByte('\n')
+	}
 	fmt.Fprintf(&b, "Tools: project-owned=%d external=%d\n", r.ProjectOwnedToolCalls, r.ExternalToolCalls)
 	fmt.Fprintf(&b, "Efficiency: recognized command retries=%d files reread=%d longest event gap=%s\n", r.RepeatedToolCalls, r.FilesReadMoreThanOnce, r.LongestEventGap.Round(0))
 	for _, tool := range r.Tools {

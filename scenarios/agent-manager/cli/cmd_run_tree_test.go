@@ -120,13 +120,26 @@ func TestBoundedWaitGivesUpOnAPersistentOutage(t *testing.T) {
 }
 
 func TestRunTreePrintsDepthAndOrphans(t *testing.T) {
-	server := clitest.NewRecordingServer(t, `{"root":{"run_id":"`+nestedRunID+`","depth":0,"status":"RUN_STATUS_CANCELLED","runner":"codex","model":"gpt-5","children":[{"run_id":"child","depth":1,"status":"RUN_STATUS_RUNNING","goal_delivery":"native_verified","elapsed_seconds":90,"weighted_tokens":1200,"weighted_tokens_known":true,"orphaned":true,"owner_expires_at":"`+time.Now().Add(-time.Minute).UTC().Format(time.RFC3339)+`"}]},"node_count":2,"max_child_depth":3}`)
+	server := clitest.NewRecordingServer(t, `{"root":{"run_id":"`+nestedRunID+`","depth":0,"status":"RUN_STATUS_CANCELLED","runner":"codex","model":"gpt-5","children":[{"run_id":"child","depth":1,"status":"RUN_STATUS_RUNNING","goal_delivery":"native_verified","elapsed_seconds":90,"weighted_tokens":1200,"weighted_tokens_known":true,"orphaned":true,"owner_expires_at":"`+time.Now().Add(-time.Minute).UTC().Format(time.RFC3339)+`","goal_id":"topic:research/RS1","goal_identity_known":true,"usage_mode_id":"um-low-cost","usage_mode_relation":"applied","usage_mode_source":"exact","usage_mode_basis":"selection_reason","active_ms":120000,"wall_ms":240000,"ledger_freshness":"fresh","measurement_coverage":"complete"}]},"node_count":2,"max_child_depth":3}`)
 	app := appForServer(t, server.URL())
 	output := captureStdout(t, func() error { return app.runTree([]string{nestedRunID}) })
-	for _, want := range []string{nestedRunID + "  d0", "codex/gpt-5", "  child  d1", "goal=native_verified", "elapsed=1m30s", "weighted=1200", "ORPHANED", "AUTHORITY EXPIRED", "2 run(s); max child depth 3"} {
+	for _, want := range []string{nestedRunID + "  d0", "codex/gpt-5", "  child  d1", "goal=native_verified", "elapsed=1m30s", "weighted=1200", "ORPHANED", "AUTHORITY EXPIRED", "goal_id=topic:research/RS1", "usage_mode=um-low-cost(exact:applied)", "active=2m0s", "wall=4m0s", "ledger=fresh/complete", "2 run(s); max child depth 3"} {
 		if !strings.Contains(output, want) {
 			t.Fatalf("run tree output lacks %q:\n%s", want, output)
 		}
+	}
+}
+
+func TestRunTreeMeasurementFormatterPreservesPartialAndUnknown(t *testing.T) {
+	value := int64(1250)
+	if got := formatTreeMillis(&value, "partial"); got != "1.25s+" {
+		t.Fatalf("partial measurement = %q, want lower-bound suffix", got)
+	}
+	if got := formatTreeMillis(&value, "unknown"); got != "unknown" {
+		t.Fatalf("unknown measurement leaked a value: %q", got)
+	}
+	if got := formatTreeMillis(nil, "complete"); got != "unknown" {
+		t.Fatalf("missing measurement leaked as zero: %q", got)
 	}
 }
 

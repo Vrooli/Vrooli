@@ -34,7 +34,6 @@ import (
 	"agent-manager/internal/sqlcompat"
 
 	"github.com/gorilla/mux"
-	clockschedule "github.com/vrooli/api-core/schedule"
 	capacity "github.com/vrooli/vrooli/packages/capacity"
 	"github.com/vrooli/vrooli/packages/capacity/schedule"
 )
@@ -57,7 +56,8 @@ const (
 )
 
 // ModeEnv overrides the pack's default scheduling mode without editing data.
-// Accepted values: off, passive, idle, balanced, eager.
+// Accepted values: off, passive, on. When a pass may start is not a mode: the
+// capacity model's start rule decides it from the host's forecast and room.
 const ModeEnv = "AGENT_MANAGER_ANNOTATIONS_SCHEDULE_MODE"
 
 // Options configures the annotation scheduler.
@@ -149,9 +149,7 @@ func Start(ctx context.Context, opts Options) (*Runner, error) {
 		_ = store.Close()
 		return nil, fmt.Errorf("open capacity broker for annotation scheduling: %w", err)
 	}
-	admission, err := schedule.NewBrokerAdmission(broker, schedule.BrokerAdmissionOptions{
-		OwnerPrefix: "schedule:" + Owner,
-	})
+	admission, err := schedule.NewBrokerAdmission(broker, schedule.DefaultOwnerPrefix)
 	if err != nil {
 		_ = store.Close()
 		_ = broker.Close()
@@ -195,23 +193,13 @@ func Start(ctx context.Context, opts Options) (*Runner, error) {
 		MaxSharePerOwner:     1,
 		Interval:             30 * time.Second,
 	}
-	if mode == schedule.ModeIdle {
-		policy.RequireIdle = true
-	}
-	maintenanceFile, err := clockschedule.MaintenancePath(getenv)
-	if err != nil {
-		_ = store.Close()
-		_ = broker.Close()
-		return nil, fmt.Errorf("resolve shared compute maintenance file: %w", err)
-	}
 	scheduler, err := schedule.New(schedule.SchedulerConfig{
-		Store:           store,
-		Policy:          policy,
-		Admission:       admission,
-		Executor:        executor,
-		Observer:        schedule.BrokerObserver{Source: broker},
-		LeaseOwner:      "agent-manager-annotations",
-		MaintenanceFile: maintenanceFile,
+		Store:      store,
+		Policy:     policy,
+		Admission:  admission,
+		Executor:   executor,
+		Kinds:      []string{JobKind},
+		LeaseOwner: "agent-manager-annotations",
 	})
 	if err != nil {
 		_ = store.Close()
@@ -255,7 +243,7 @@ func resolveMode(explicit schedule.Mode, getenv func(string) string) (schedule.M
 	}
 	normalized := schedule.Mode(strings.ToLower(strings.TrimSpace(string(raw))))
 	if !normalized.Valid() {
-		return "", fmt.Errorf("annotation scheduler: unknown mode %q (want off, passive, idle, balanced or eager)", raw)
+		return "", fmt.Errorf("annotation scheduler: unknown mode %q (want off, passive or on)", raw)
 	}
 	return normalized, nil
 }
@@ -293,15 +281,16 @@ func (r *Runner) submitIfIdle(ctx context.Context, limit int) {
 		return
 	}
 	job := schedule.Job{
-		Kind:          JobKind,
-		Owner:         Owner,
-		Priority:      schedule.PriorityBatch,
-		ResourceClass: schedule.ResourceClassCompute,
+		Kind:   JobKind,
+		Owner:  Owner,
+		Tier:   schedule.TierBatch,
+		Demand: capacity.Demand{RAMBytes: defaultEstimateRAM},
+		// Background annotation never displaces another owner's claims.
+		NoReclaim:     true,
 		ModelAffinity: r.options.Service.Affinity(),
 		Estimate: schedule.Estimate{
-			Seconds:  defaultEstimateSeconds,
-			RAMBytes: defaultEstimateRAM,
-			Items:    limit,
+			Seconds: defaultEstimateSeconds,
+			Items:   limit,
 		},
 		Value:       1,
 		BatchKey:    "annotations",

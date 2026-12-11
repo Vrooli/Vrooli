@@ -28,6 +28,7 @@ import (
 	"agent-manager/internal/orchestration/obs"
 	"agent-manager/internal/orchestration/phases"
 	"agent-manager/internal/orchestration/spawn"
+	"agent-manager/internal/outcomeledger"
 	"agent-manager/internal/piimask"
 	"agent-manager/internal/policy"
 	"agent-manager/internal/pricing"
@@ -50,6 +51,9 @@ import (
 // Orchestrator coordinates agent execution using injected dependencies.
 type Orchestrator struct {
 	nativeTargets nativeTargetAuthority
+	// runTreeFacts reads the existing per-run outcome ledger for hierarchy
+	// projections. It is optional in tests and degraded installations.
+	runTreeFacts outcomeledger.HierarchyReader
 
 	// usageModes lets run creation consult the operator usage mode file.
 	usageModes            bool

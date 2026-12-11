@@ -48,7 +48,26 @@ type RunCreationReceipt struct {
 	CreatedAt      time.Time
 }
 
+// AdmissionContractSnapshot preserves caller-owned JSON bytes exactly. Agent
+// Manager verifies syntax and digest but does not assign domain meaning.
+type AdmissionContractSnapshot struct {
+	ContractID   string          `json:"contract_id"`
+	JSONSnapshot json.RawMessage `json:"json_snapshot"`
+	SHA256       string          `json:"sha256"`
+}
+
+// AdmissionContractBinding is the immutable parent declaration selected at
+// child creation.
+type AdmissionContractBinding struct {
+	ParentRunID  string `json:"parent_run_id"`
+	ContractID   string `json:"contract_id"`
+	SHA256       string `json:"sha256"`
+	JSONSnapshot []byte `json:"json_snapshot"`
+}
+
 type Run struct {
+	AdmissionContracts       []AdmissionContractSnapshot `json:"admissionContracts,omitempty" db:"admission_contracts"`
+	AdmissionContractBinding *AdmissionContractBinding   `json:"admissionContractBinding,omitempty" db:"-"`
 	// LifecycleVersion fences snapshots from an earlier status/continuation.
 	// Repository-owned; heartbeat and stream updates do not advance it.
 	LifecycleVersion int64 `json:"-" db:"lifecycle_version"`

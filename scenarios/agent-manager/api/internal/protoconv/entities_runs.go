@@ -58,6 +58,10 @@ func RunToProto(r *domain.Run) *pb.Run {
 		SubAgentCount:         int32(r.SubAgentCount),
 		Depth:                 int32(r.Depth),
 		CharterPath:           validUTF8(r.CharterPath),
+		AdmissionContracts:    admissionContractsToProto(r.AdmissionContracts),
+	}
+	if r.AdmissionContractBinding != nil {
+		run.AdmissionContractBinding = &pb.AdmissionContractBinding{ParentRunId: r.AdmissionContractBinding.ParentRunID, ContractId: r.AdmissionContractBinding.ContractID, Sha256: r.AdmissionContractBinding.SHA256}
 	}
 
 	if r.ParentRunID != nil {
@@ -153,6 +157,25 @@ func RunToProto(r *domain.Run) *pb.Run {
 	}
 
 	return run
+}
+
+func admissionContractsToProto(values []domain.AdmissionContractSnapshot) []*pb.AdmissionContractSnapshot {
+	out := make([]*pb.AdmissionContractSnapshot, 0, len(values))
+	for _, value := range values {
+		out = append(out, &pb.AdmissionContractSnapshot{ContractId: value.ContractID, JsonSnapshot: append([]byte(nil), value.JSONSnapshot...), Sha256: value.SHA256})
+	}
+	return out
+}
+
+func AdmissionContractsFromProto(values []*pb.AdmissionContractSnapshot) []domain.AdmissionContractSnapshot {
+	out := make([]domain.AdmissionContractSnapshot, 0, len(values))
+	for _, value := range values {
+		if value == nil {
+			continue
+		}
+		out = append(out, domain.AdmissionContractSnapshot{ContractID: value.GetContractId(), JSONSnapshot: append([]byte(nil), value.GetJsonSnapshot()...), SHA256: value.GetSha256()})
+	}
+	return out
 }
 
 // AwaitHandleToProto converts a domain AwaitHandle to proto. Returns nil for a

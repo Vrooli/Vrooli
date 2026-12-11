@@ -388,6 +388,116 @@ func TestSharedGrantPoolAcrossProductionProducers(t *testing.T) {
 	t.Logf("shared pool proved: baseline=%d, PM and Swarm admitted under cap=%d, PM and Swarm cap outcomes retained, final IDs=%v traces=%+v", initial.Usage.ConcurrentRuns, cap, final.RunIDs, final.Traces)
 }
 
+// TestSharedGrantPoolAllowsPromptManagerScheduledWakeBelowCapWith20Unrelated
+// proves the real scheduled Prompt Manager wake reaches Agent Manager admission
+// while 20 unrelated sessions are open and the grant owner's two runs remain
+// below the declared cap of three.
+func TestSharedGrantPoolAllowsPromptManagerScheduledWakeBelowCapWith20Unrelated(t *testing.T) {
+	ctx := context.Background()
+	repos, events, cleanup := testutil.SetupTestRepos(t)
+	t.Cleanup(cleanup)
+	fixtureBytes, err := os.ReadFile(filepath.Join("testdata", "standing-grant-concurrency-20.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fixture standingGrantConcurrencyFixture
+	if err := json.Unmarshal(fixtureBytes, &fixture); err != nil {
+		t.Fatal(err)
+	}
+	if len(fixture.OpenRuns) != 24 {
+		t.Fatalf("expected 24 rows (2 owner, 20 unrelated, 2 excluded), got %d", len(fixture.OpenRuns))
+	}
+	task := &domain.Task{ID: uuid.New(), Title: "ST2 Prompt Manager scheduled wake", ScopePath: ".", Status: domain.TaskStatusQueued}
+	if err := repos.Tasks.Create(ctx, task); err != nil {
+		t.Fatal(err)
+	}
+	for i, seeded := range fixture.OpenRuns {
+		run := &domain.Run{ID: uuid.New(), TaskID: task.ID, Status: domain.RunStatusRunning, Phase: domain.RunPhaseExecuting, OwnerSubject: seeded.Owner, ExecutionMode: domain.ExecutionMode(seeded.Mode), Summary: &domain.RunSummary{CostEstimate: seeded.Cost}}
+		if err := repos.Runs.Create(ctx, run); err != nil {
+			t.Fatalf("seed fixture row %d: %v", i, err)
+		}
+	}
+	reader := standingGrantUsageReader{orch: orchestration.New(nil, repos.Tasks, repos.Runs, orchestration.WithEvents(events))}
+	grant := &requestidentity.OperationGrant{ID: "st2-synthetic-prompt-wake", Approver: fixture.TargetOwner, Policy: "run-creation", Operations: []string{"run.create"}, Targets: []string{"agent-manager:*"}, ExpiresAt: time.Now().Add(time.Hour)}
+	token := uuid.NewString()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/fixture/admit" {
+			http.NotFound(w, r)
+			return
+		}
+		if r.Header.Get("Authorization") != "Bearer "+token || r.Header.Get("X-ST2-Subject") != fixture.TargetOwner {
+			http.Error(w, "synthetic fixture identity required", http.StatusUnauthorized)
+			return
+		}
+		var in struct {
+			Producer string `json:"producer"`
+			TaskID   string `json:"task_id"`
+			Key      string `json:"run_idempotency_key"`
+		}
+		if json.NewDecoder(r.Body).Decode(&in) != nil || in.Producer != "prompt-manager" || in.TaskID == "" || in.Key == "" {
+			http.Error(w, "invalid Prompt Manager fixture request", http.StatusBadRequest)
+			return
+		}
+		usage, _, readErr := reader.StandingGrantUsageWithRuns(r.Context(), fixture.TargetOwner, 100)
+		if readErr != nil {
+			http.Error(w, "grant usage unavailable", http.StatusInternalServerError)
+			return
+		}
+		if authErr := authn.AuthorizeStandingGrant(grant, authn.StandingGrantLimits{MaxConcurrentRuns: 3}, usage, "run.create", "agent-manager:*", time.Now()); authErr != nil {
+			http.Error(w, "grant_limit_reached", http.StatusTooManyRequests)
+			return
+		}
+		run := &domain.Run{ID: uuid.New(), TaskID: task.ID, Status: domain.RunStatusRunning, Phase: domain.RunPhaseExecuting, OwnerSubject: fixture.TargetOwner, ExecutionMode: domain.ExecutionModeCodecPipe, Summary: &domain.RunSummary{CostEstimate: 0.625}}
+		if err := repos.Runs.Create(r.Context(), run); err != nil {
+			http.Error(w, "run persistence failed", http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusAccepted)
+		_ = json.NewEncoder(w).Encode(map[string]string{"run_id": run.ID.String(), "task_id": task.ID.String()})
+	}))
+	defer server.Close()
+	childCtx, cancel := context.WithTimeout(ctx, 90*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(childCtx, "go", "test", "-run", "^TestST2SharedGrantPoolProducer$", "-count=1", "-v", "./internal/heartbeat")
+	cmd.Dir = filepath.Join(repositoryRoot(t), "scenarios", "prompt-manager", "api")
+	cmd.Env = append(os.Environ(), "ST2_GRANT_POOL_URL="+server.URL, "ST2_GRANT_POOL_TOKEN="+token, "ST2_GRANT_POOL_SUBJECT="+fixture.TargetOwner, "ST2_GRANT_POOL_MODE=wake-admit")
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("Prompt Manager scheduled wake failed: %v\n%s", err, output)
+	}
+	var runID string
+	for _, line := range strings.Split(string(output), "\n") {
+		if strings.HasPrefix(line, "ST2_PROMPT_WAKE_ADMITTED=") {
+			runID = strings.TrimPrefix(line, "ST2_PROMPT_WAKE_ADMITTED=")
+		}
+	}
+	if runID == "" {
+		t.Fatalf("Prompt Manager scheduled wake omitted admission marker:\n%s", output)
+	}
+	usage, counted, err := reader.StandingGrantUsageWithRuns(ctx, fixture.TargetOwner, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if usage.ConcurrentRuns != 3 || usage.CommittedBudgetUSD != 5.625 || len(counted) != 3 {
+		t.Fatalf("shared usage after scheduled wake = %+v, rows=%d; want three owner runs and $5.625", usage, len(counted))
+	}
+	parsedRunID, err := uuid.Parse(runID)
+	if err != nil {
+		t.Fatalf("invalid scheduled wake run ID %q: %v", runID, err)
+	}
+	found := false
+	for _, run := range counted {
+		if run.ID == parsedRunID {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("scheduled wake run %s was not counted in the shared grant pool", runID)
+	}
+	t.Logf("Prompt Manager scheduled wake admitted run %s with 20 unrelated sessions and 2 of 3 grant slots previously in use", runID)
+}
+
 func repositoryRoot(t *testing.T) string {
 	t.Helper()
 	_, file, _, ok := runtime.Caller(0)

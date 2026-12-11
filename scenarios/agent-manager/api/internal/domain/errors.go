@@ -183,7 +183,8 @@ const (
 	// the workspace-sandbox WaitForExit fix, this should not happen
 	// for a real exit; callers must surface it as a hard failure
 	// rather than a clean success.
-	ErrCodeSandboxNoExitInfo ErrorCode = "SANDBOX_NO_EXIT_INFO"
+	ErrCodeSandboxNoExitInfo           ErrorCode = "SANDBOX_NO_EXIT_INFO"
+	ErrCodeSandboxLifecycleUnavailable ErrorCode = "SANDBOX_LIFECYCLE_UNAVAILABLE"
 	// ErrCodeSandboxHomeOverlayUnavailable marks a sandbox-launch attempt
 	// where the agent CLI lives under $HOME/.local/... but the sandbox's
 	// per-run home overlay is not Present. Surfaced when
@@ -773,6 +774,13 @@ func (e *RunnerError) Unwrap() error {
 func (e *RunnerError) Code() ErrorCode {
 	switch e.Operation {
 	case "execute", "execution":
+		// Preserve this typed pre-launch host failure through the runner wrapper
+		// so workflow consumers can offer a safe retry instead of collapsing it
+		// into a generic runner execution error.
+		var coded interface{ Code() ErrorCode }
+		if errors.As(e.Cause, &coded) && coded.Code() == ErrCodeSandboxLifecycleUnavailable {
+			return ErrCodeSandboxLifecycleUnavailable
+		}
 		return ErrCodeRunnerExecution
 	case "connect", "communication":
 		return ErrCodeRunnerCommunication
@@ -791,6 +799,10 @@ func (e *RunnerError) Recovery() RecoveryAction {
 	if e.Alternative != "" {
 		return RecoveryUseAlternative
 	}
+	var coded interface{ Code() ErrorCode }
+	if errors.As(e.Cause, &coded) && coded.Code() == ErrCodeSandboxLifecycleUnavailable {
+		return RecoveryRetryImmediate
+	}
 	if e.IsTransient {
 		return RecoveryRetryBackoff
 	}
@@ -798,7 +810,11 @@ func (e *RunnerError) Recovery() RecoveryAction {
 }
 
 func (e *RunnerError) Retryable() bool {
-	return e.IsTransient
+	if e.IsTransient {
+		return true
+	}
+	var retryable interface{ Retryable() bool }
+	return errors.As(e.Cause, &retryable) && retryable.Retryable()
 }
 
 func (e *RunnerError) UserMessage() string {
@@ -905,8 +921,26 @@ func (e *SandboxError) Code() ErrorCode {
 		return ErrCodeSandboxLaunchFailed
 	case "no_exit_info":
 		return ErrCodeSandboxNoExitInfo
+	case "lifecycle_control_unavailable":
+		return ErrCodeSandboxLifecycleUnavailable
 	default:
 		return ErrCodeSandboxOperation
+	}
+}
+
+// NewSandboxLifecycleUnavailableError records a transient host-control
+// failure before the agent process exists. The execution-effect receipt is
+// authoritative, so consumers can report zero usage without guessing.
+func NewSandboxLifecycleUnavailableError(cause error) *SandboxError {
+	return &SandboxError{
+		Operation:   "lifecycle_control_unavailable",
+		Cause:       cause,
+		IsTransient: true,
+		CanRetry:    true,
+		ExtraDetails: map[string]interface{}{
+			"execution_started_known": true,
+			"execution_started":       false,
+		},
 	}
 }
 
@@ -988,6 +1022,8 @@ func (e *SandboxError) UserMessage() string {
 		return "The agent's sandbox failed to launch and produced no output. This usually indicates a configuration error inside the sandbox (missing executable, bad working directory, or namespace setup). Check the workspace-sandbox stderr log and re-dispatch."
 	case "no_exit_info":
 		return "The sandbox process ended without reporting exit information. Check workspace-sandbox health and re-dispatch."
+	case "lifecycle_control_unavailable":
+		return "Workspace Sandbox could not access its private lifecycle control socket. The agent did not start; check Workspace Sandbox health, then retry the saved input."
 	default:
 		return "A sandbox operation failed. Please try again."
 	}

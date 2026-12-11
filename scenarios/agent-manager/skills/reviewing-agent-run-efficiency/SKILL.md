@@ -57,5 +57,5 @@ observation, reasoning, disruption and method-improvement cost in the assessment
 Before reading more evidence, name the decision it could change. A necessary
 investigation with a small repair or a retained negative result can be efficient.
 Compare similar assignments; event, diff and intervention counts are not accepted
-outcomes. Follow `path:docs/agent-system/EFFORT_SUPERVISION.md` for effort metrics,
-unknown cost, independent samples and bounded inward improvement.
+outcomes. Keep unknown cost unknown, compare independent samples, and keep
+improvement bounded and inward (`path:scenarios/agent-manager/docs/reference/effort-supervision.md`).

@@ -3,6 +3,7 @@ package orchestration
 import (
 	"context"
 	"encoding/json"
+	"path/filepath"
 	"testing"
 
 	"agent-manager/internal/domain"
@@ -23,6 +24,31 @@ func waitWorkflowDefinition() *domain.WorkflowRevision {
 	}
 	revision.Definition.Edges = []domain.WorkflowEdge{{From: "wait", To: "end"}}
 	return revision
+}
+
+func TestGCTWorkflowStartUsesPinnedActiveRevisionWithoutCatalogReconcile(t *testing.T) {
+	const owner, key = "git-control-tower", "git-control-tower/staged-message"
+	ctx := t.Context()
+	o, repos := newRelayOrchestrator(t, newFakeRunLauncher())
+	revision := waitWorkflowDefinition()
+	revision.Owner = owner
+	revision.Key = key
+	revision.Definition.Owner = revision.Owner
+	revision.Definition.Key = revision.Key
+	if err := repos.Workflows.ActivateBatch(ctx, []*domain.WorkflowRevision{revision}); err != nil {
+		t.Fatalf("activate pinned GCT workflow: %v", err)
+	}
+	// A new suggestion uses the immutable active catalog revision. Declaration
+	// refresh is the Agent Manager startup/explicit-operation responsibility; a
+	// bad source root must not turn each start into a filesystem/prompt-manager
+	// reconciliation request.
+	t.Setenv("PROJECT_ROOT", filepath.Join(t.TempDir(), "no-repository-here"))
+	execution, err := o.StartWorkflowExecution(ctx, StartWorkflowExecutionRequest{
+		Owner: revision.Owner, WorkflowKey: revision.Key, Input: json.RawMessage(`{}`), IdempotencyKey: "gct-pinned-start",
+	})
+	if err != nil || execution == nil || execution.Status != domain.WorkflowExecutionWaiting {
+		t.Fatalf("start pinned GCT workflow = %+v, err=%v", execution, err)
+	}
 }
 
 func startWaitWorkflow(t *testing.T, o *Orchestrator) *domain.WorkflowExecution {

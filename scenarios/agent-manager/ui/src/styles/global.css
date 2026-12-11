@@ -3,30 +3,16 @@
 @tailwind utilities;
 
 :root {
-  --background: 222 47% 5%;
-  --foreground: 210 20% 98%;
-  --card: 222 47% 8%;
-  --card-foreground: 210 20% 96%;
-  --popover: 222 40% 13%;
-  --popover-foreground: 210 20% 96%;
-  --primary: 217 91% 60%;
-  --primary-foreground: 210 100% 98%;
-  --secondary: 217 33% 17%;
-  --secondary-foreground: 210 20% 96%;
-  --muted: 215 25% 20%;
-  --muted-foreground: 215 20% 72%;
-  --accent: 217 91% 60%;
-  --accent-foreground: 210 100% 98%;
-  --destructive: 0 62% 50%;
-  --destructive-foreground: 210 20% 96%;
-  --success: 142 71% 45%;
-  --success-foreground: 210 20% 96%;
-  --warning: 38 92% 50%;
-  --warning-foreground: 210 20% 10%;
-  --border: 215 20% 22%;
-  --input: 215 20% 22%;
-  --ring: 217 91% 60%;
-  --radius: 0.5rem;
+  --color-background: hsl(222 47% 5%);
+  --color-foreground: hsl(210 20% 98%);
+  --color-surface: hsl(222 47% 8%);
+  --color-surface-raised: hsl(222 40% 13%);
+  --color-surface-muted: hsl(215 25% 20%);
+  --color-muted-foreground: hsl(215 20% 72%);
+  --color-danger: hsl(0 62% 50%);
+  --color-success: hsl(142 71% 45%);
+  --color-border: hsl(215 20% 22%);
+  --color-focus: hsl(217 91% 60%);
 }
 
 html,
@@ -50,17 +36,17 @@ body {
 }
 
 ::-webkit-scrollbar-track {
-  background: hsl(var(--muted));
+  background: var(--color-surface-muted);
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: hsl(var(--border));
+  background: var(--color-border);
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: hsl(var(--muted-foreground));
+  background: var(--color-muted-foreground);
 }
 
 /* Hide scrollbar for horizontal tab scroll areas */
@@ -72,14 +58,14 @@ tr.diff-add td {
   background-color: rgba(34, 197, 94, 0.10);
 }
 tr.diff-add td:last-child {
-  border-left: 3px solid hsl(var(--success));
+  border-left: 3px solid var(--color-success);
 }
 
 tr.diff-remove td {
   background-color: rgba(239, 68, 68, 0.10);
 }
 tr.diff-remove td:last-child {
-  border-left: 3px solid hsl(var(--destructive));
+  border-left: 3px solid var(--color-danger);
 }
 
 /* Dialog animations */

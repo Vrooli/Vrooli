@@ -1498,3 +1498,13 @@ func TestRunActionsReviewUnavailableReasonRoundTrip(t *testing.T) {
 		t.Fatalf("review unavailable reason did not round trip: %+v", got.Actions)
 	}
 }
+
+func TestRunToProtoExposesAdmissionContractSnapshotAndBinding(t *testing.T) {
+	parentID := uuid.New()
+	raw := []byte("{\"target\": \"exact\"}\n")
+	run := &domain.Run{ID: uuid.New(), AdmissionContracts: []domain.AdmissionContractSnapshot{{ContractID: "research:topic:stream", JSONSnapshot: raw, SHA256: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}}, AdmissionContractBinding: &domain.AdmissionContractBinding{ParentRunID: parentID.String(), ContractID: "research:topic:stream", SHA256: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"}}
+	got := RunToProto(run)
+	if len(got.GetAdmissionContracts()) != 1 || string(got.GetAdmissionContracts()[0].GetJsonSnapshot()) != string(raw) || got.GetAdmissionContractBinding() == nil || got.GetAdmissionContractBinding().GetParentRunId() != parentID.String() {
+		t.Fatalf("admission facts disappeared from exact run read: %+v", got)
+	}
+}
