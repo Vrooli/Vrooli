@@ -243,10 +243,10 @@ Production wiring: `main.go` and sqlite tests pass a real `*sql.DB`; each domain
 | | |
 |---|---|
 | **Seam** | Local-route capacity eligibility via the platform capacity broker |
-| **Interface** | `api/internal/routing/capacity.go::CapacityAdapter` (`Claim`, `Release`) |
-| **Production wiring** | `routing.NewSQLService(...)` injects `&CLICapacityAdapter{}` via `routing.WithCapacity`, which speaks the sanctioned `vrooli capacity …` CLI contract. AI Gateway never probes GPU/RAM directly and never couples to the broker's storage internals. |
-| **Test fake** | Capacity tests inject a programmable `fakeCapacity` returning a fixed verdict; a nil adapter disables capacity gating so routing tests that do not exercise capacity pass unchanged. |
-| **Why it exists** | Local-vs-remote routing must consult the platform capacity broker before selecting a local candidate, but the business logic must stay fakeable and must not shell out from route policy. The footprint requirement is read from explicit request metadata (`required_vram_bytes`), never inferred from model names. The broker is consulted only when a request declares a footprint, so ordinary requests incur no CLI call. |
+| **Interface** | `api/internal/routing/capacity.go::CapacityAdapter` (`Plan`), over `CapacityBroker` (`Probe`, `ActiveClaims`) |
+| **Production wiring** | `routing.NewSQLService(...)` injects `NewBrokerCapacityAdapter(&capacity.HostBroker{})` via `routing.WithCapacity`; `main.go` passes its own `HostBroker` and closes it. The adapter reads the shared ledger in-process: a resident claim of the serving resource covering the footprint is a fit, any other footprint is a `Broker.Probe` dry run. AI Gateway never probes GPU/RAM directly, never holds a capacity claim, and never couples to the ledger's storage internals. |
+| **Test fake** | Service tests inject a programmable `fakeCapacity` (`Plan`) returning a fixed verdict; adapter tests inject a `fakeBroker` that can only probe and read claims, so a gateway claim would not compile. A nil adapter disables capacity gating so routing tests that do not exercise capacity pass unchanged. |
+| **Why it exists** | Local-vs-remote routing must consult the platform capacity broker before selecting a local candidate, but the business logic must stay fakeable and must not reach into the ledger from route policy. The footprint requirement is read from explicit request metadata (`required_vram_bytes`), never inferred from model names. The broker is consulted only when a request declares a footprint, so ordinary requests incur no broker call. |
 
 ### database.SystemSchema (cross-cutting infrastructure)
 

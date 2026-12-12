@@ -8,12 +8,16 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
+	"ai-gateway/internal/caller"
 	"connectrpc.com/connect"
 	"github.com/stretchr/testify/require"
 	"github.com/vrooli/cli-core/cliutil"
+
 	inferencev1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/inference"
 	inferenceconnect "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/inference/inference_v1connect"
+	routingv1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/routing"
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/shared"
 
 	handler "ai-gateway/handlers/inference"
@@ -305,6 +309,13 @@ func (r *sourceCaptureRepository) DecideBatch(ctx context.Context, items []infer
 
 type embeddingCaptureRepository struct{ requests []inference.EmbeddingRequest }
 
+type testRouteEvidenceRecorder chan *routingv1.RouteEvidence
+
+func (r testRouteEvidenceRecorder) Create(_ context.Context, event *routingv1.RouteEvidence) error {
+	r <- event
+	return nil
+}
+
 func (r *embeddingCaptureRepository) Run(context.Context, inference.ProviderRequest) (inference.ProviderResult, error) {
 	return inference.ProviderResult{}, nil
 }
@@ -328,6 +339,27 @@ func TestEmbedPreservesSourcedPrivacyAndLocalOnlyContract(t *testing.T) {
 	require.Equal(t, sharedv1.Profile_PROFILE_LOCAL_ONLY, repository.requests[0].Profile)
 	require.Equal(t, sharedv1.PrivacyClass_PRIVACY_CLASS_CONFIDENTIAL, repository.requests[0].PrivacyClass)
 	require.Equal(t, "prose_studio.private_editorial_content", repository.requests[0].PrivacyProvenance)
+}
+
+func TestEmbedConnectHandlerCarriesRequestIDIntoRouteEvidence(t *testing.T) {
+	recorder := testRouteEvidenceRecorder(make(chan *routingv1.RouteEvidence, 1))
+	service := inference.NewService(&embeddingCaptureRepository{}, inference.WithRouteRecorder(recorder, caller.NewScenarios([]string{"source-ledger"})))
+	connectHandler := handler.NewConnectHandler(service)
+	request := connect.NewRequest(&inferencev1.EmbedRequest{
+		Role: "embedding.default", Texts: []string{"synthetic"},
+		Profile: sharedv1.Profile_PROFILE_LOCAL_ONLY, PrivacyClass: sharedv1.PrivacyClass_PRIVACY_CLASS_INTERNAL,
+		PrivacyProvenance: "source_ledger.internal_journal",
+	})
+	request.Header().Set("X-Vrooli-Request-ID", "req-0123456789abcdef")
+	response, err := connectHandler.Embed(t.Context(), request)
+	require.NoError(t, err)
+	require.Nil(t, response.Msg.GetError())
+	select {
+	case event := <-recorder:
+		require.Equal(t, "req-0123456789abcdef", event.GetRequestId())
+	case <-time.After(5 * time.Second):
+		t.Fatal("timed out waiting for the correlated route evidence")
+	}
 }
 
 type embeddingRunPolicyResolver struct {

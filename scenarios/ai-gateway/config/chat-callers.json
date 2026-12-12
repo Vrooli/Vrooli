@@ -449,7 +449,7 @@
       "rationale": "Text-to-speech summarization calls resource-ollama gateway chat locally."
     },
     {
-      "path": "scenarios/backdrop-studio/api/internal/vector/authoring/gateway.go",
+      "path": "scenarios/graphics-studio/api/internal/vector/authoring/gateway.go",
       "class": "in_app",
       "rationale": "Sends an operator-authored generator prompt through a generic gateway role; no feature digest/purpose check is present in this caller."
     },

@@ -281,9 +281,11 @@ route preview must say what tie-breaker was used.
 
 ### Capacity-Aware Local Eligibility
 
-Before a local candidate is admitted, AI Gateway consults the platform capacity
-broker (via the `vrooli capacity` CLI contract — never direct GPU/RAM probing)
-when the request declares a footprint. The footprint is an explicit request
+Before a local candidate is admitted, AI Gateway asks the platform capacity
+broker (in-process through the shared capacity ledger, never direct GPU/RAM
+probing) whether the declared footprint fits, when the request declares one.
+The gateway only asks: it holds no capacity claim of its own, because it does
+not load models. The footprint is an explicit request
 metadata constraint (`metadata.required_vram_bytes`, also `local_vram_bytes` /
 `required_bytes`); it is never inferred from model names. Requests without a
 declared footprint are not capacity-gated.
@@ -293,19 +295,39 @@ evidence:
 
 | Verdict | Meaning | Effect on local candidate |
 |---|---|---|
-| `fit` | Broker admits the footprint. | Eligible. |
+| `fit` | The footprint is already held by the serving resource's resident claim, or the broker would admit it from free capacity. | Eligible. |
 | `unknown_capacity` | Broker unavailable/errored, or no footprint was declared. | With no declared footprint, capacity is not gated. With a declared footprint, the local candidate is rejected until admission is verified. |
-| `reclaim_required` | Admitted, but only by reclaiming, with enforcement on. | Eligible. |
-| `insufficient_capacity` | Broker cannot admit the footprint. | Rejected. |
-| `advisory_reclaim_unavailable` | Admission needs reclaim but enforcement is advisory. | Rejected (treated as unavailable to avoid OOM). |
+| `reclaim_required` | Would fit only once idle claims step down, enforcement is on, and the request set `capacity_allow_reclaim`. | Eligible. Nothing is reclaimed at planning; reclaim happens when the resource loads the model. |
+| `insufficient_capacity` | Broker would refuse the footprint: not enough free capacity, the pool is under pressure, or it could not be sensed. A request that does not set `capacity_allow_reclaim` takes free capacity only. | Rejected. |
+| `advisory_reclaim_unavailable` | Would fit only by reclaiming, but enforcement is advisory, so no reclaim will happen. | Rejected (treated as unavailable to avoid OOM). |
 
-Planning probes release any temporary claim immediately. A declared footprint
-must pass that probe for a local route to be planned. Execution then takes a new
-claim and requires a live claim ID plus a grant at least as large as the declared
-footprint; a prior `fit` probe alone is not execution admission. If the
-execution-time claim is denied, unknown, too small, or lacks a claim ID, the
-local attempt is skipped before provider generation. Any claim ID returned by a
-denied attempt is released best-effort.
+Planning decides capacity once per local candidate and execution reuses the
+answer; neither takes a claim. For a candidate the gateway:
+
+1. Looks for the serving resource's resident claim. The resource is named by
+   its command (`resource-ollama` is the resource `ollama`), which is also the
+   owner of its claim in the ledger. A live VRAM claim at least as large as the
+   footprint means the model is loaded and already counted in the host's
+   observed VRAM, so the route is `fit` and the evidence carries that claim id
+   as `capacity_claim_id`.
+2. Otherwise asks the broker for a dry run (`Broker.Probe`). It plans and
+   decides the footprint exactly as admission would, and records nothing,
+   counts nothing in the usage record and reclaims nothing. A grant from free
+   capacity is `fit` with an empty `capacity_claim_id`.
+
+Asking for a model that is loaded as if it were new would count it twice: its
+VRAM is in the observed use and a gateway claim would add the footprint again,
+which refused routes the host could serve. When the resource loads an unloaded
+model it admits and claims it itself, so a route that fit at planning can still
+be refused then; that surfaces as a provider failure on the walk, not as a
+gateway capacity claim. `capacity_allow_reclaim=true` therefore reclaims
+nothing when the route is planned. It lets a footprint that needs idle claims
+to step down count as eligible (`reclaim_required`, enforcement on), and the
+step-down happens when the resource loads the model.
+
+A declared footprint must pass planning for a local route to be selected, so
+an unavailable or erroring broker is `unknown_capacity` and rejects the local
+candidate.
 
 Profile behavior when a local candidate is rejected for capacity:
 
@@ -315,11 +337,7 @@ Profile behavior when a local candidate is rejected for capacity:
 - `privacy-sensitive` / confidential / secret requests fail closed — they never
   route remote merely because local capacity is constrained.
 
-An op-scoped capacity claim is held around the local execution attempt and
-released best-effort afterward, including provider failures and execution-time
-rejection. If release cannot complete or the process crashes, the claim's
-bounded TTL is the cleanup backstop. Successful fallback evidence retains the
-capacity rejection that caused the prior local attempt to be skipped. Capacity
+A rejected local candidate keeps the capacity verdict that rejected it, and a plan that falls back to another route records why the local one was passed over in its policy reasons, which route evidence persists. Capacity
 verdicts feed analytics (the `route_events.capacity_rejections` measure) but
 are policy filters only — never hidden route scoring.
 

@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"log"
+	"strings"
 	"time"
 
 	inferencev1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/inference"
@@ -49,6 +50,7 @@ const callerWait = 5 * time.Second
 // routeRequest is what a typed request declares about itself.
 type routeRequest struct {
 	operation, role   string
+	requestID         string
 	profile           sharedv1.Profile
 	privacyClass      sharedv1.PrivacyClass
 	privacyProvenance string
@@ -96,7 +98,7 @@ func routeEvent(request routeRequest, outcome routeOutcome, trace routeTraceSnap
 	total := max(int64(finished.Sub(started)), 0)
 	ev := &routingv1.RouteEvidence{
 		EventId:                     newRouteID("rt"),
-		RequestId:                   newRouteID("req"),
+		RequestId:                   firstNonEmpty(correlatedRequestID(request.requestID), newRouteID("req")),
 		Operation:                   request.operation,
 		Role:                        request.role,
 		TaskRole:                    request.role,
@@ -132,6 +134,17 @@ func routeEvent(request routeRequest, outcome routeOutcome, trace routeTraceSnap
 	}
 	ev.OverheadDurationNs = max(total-providerNS, 0)
 	return ev
+}
+
+func correlatedRequestID(value string) string {
+	value = strings.TrimSpace(value)
+	if len(value) != len("req-")+16 || !strings.HasPrefix(value, "req-") {
+		return ""
+	}
+	if _, err := hex.DecodeString(value[len("req-"):]); err != nil {
+		return ""
+	}
+	return value
 }
 
 // routeStatus uses ExecuteRoute's vocabulary: a request that never reached a

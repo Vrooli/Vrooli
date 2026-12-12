@@ -16,7 +16,6 @@ type executionState struct {
 	failures                    []string
 	lastFailureClass            FailureClass
 	lastCapacityEval            CapacityEvaluation
-	capacityRejection           *CapacityEvaluation
 	resolvedProfileRejection    bool
 	providerExecutionDispatched bool
 	preparationDurationNS       int64
@@ -36,7 +35,6 @@ type candidateAttempt struct {
 	temperature                 *float64
 	capacity                    CapacityEvaluation
 	capacitySeen                bool
-	capacityRejected            bool
 	failureReason               string
 	failureClass                FailureClass
 	profileRejected             bool
@@ -44,7 +42,6 @@ type candidateAttempt struct {
 	stop                        bool
 	roleResolutionDurationNS    int64
 	eligibilityDurationNS       int64
-	capacityAdmissionDurationNS int64
 	providerExecutionDurationNS int64
 	providerTiming              providers.ProviderTiming
 	resourceAttempt             *routingv1.ResourceAttemptTelemetry
@@ -63,6 +60,7 @@ func (s *Service) execute(ctx context.Context, req *sharedv1.GatewayRequest, inp
 	phaseStarted = s.now()
 	plan := s.plan(ctx, req)
 	state.routePlanDurationNS = durationNS(phaseStarted, s.now())
+	state.capacityAdmissionDurationNS = plan.capacityDurationNS
 	if plan.selectedProvider == "" {
 		return s.persistBlockedExecution(ctx, req, plan, started, state)
 	}
@@ -130,20 +128,11 @@ func (s *Service) tryCandidate(ctx context.Context, req *sharedv1.GatewayRequest
 		admission.eligibilityDurationNS = attempt.eligibilityDurationNS
 		return admission
 	}
-	phaseStarted = s.now()
-	capacity := s.admitExecutionCapacity(ctxExec, req, candidate)
-	capacity.capacityAdmissionDurationNS = durationNS(phaseStarted, s.now())
-	if capacity.failureReason != "" {
-		capacity.stop = stopAfterPrimary(index, plan)
-		capacity.roleResolutionDurationNS = attempt.roleResolutionDurationNS
-		capacity.eligibilityDurationNS = attempt.eligibilityDurationNS
-		return capacity
-	}
-	dispatched := s.dispatchCandidate(ctxExec, req, input, plan, candidate, role, admission.temperature, capacity.capacity, dispatchedAttempts)
+	planned, local := plan.capacity[candidateKey(candidate.GetProvider(), candidate.GetRole())]
+	dispatched := s.dispatchCandidate(ctxExec, req, input, plan, candidate, role, admission.temperature, planned, dispatchedAttempts)
 	dispatched.roleResolutionDurationNS = attempt.roleResolutionDurationNS
 	dispatched.eligibilityDurationNS = attempt.eligibilityDurationNS
-	dispatched.capacityAdmissionDurationNS = capacity.capacityAdmissionDurationNS
-	dispatched.capacitySeen = capacity.capacitySeen
+	dispatched.capacitySeen = local
 	return dispatched
 }
 
@@ -178,22 +167,6 @@ func candidateNeedsPlannedRights(candidate *routingv1.RouteCandidate, role provi
 	return (strings.EqualFold(candidate.GetLocality(), "local") || strings.EqualFold(role.Locality, "local")) && (planned || knownOwner || localModel)
 }
 
-func (s *Service) admitExecutionCapacity(ctx context.Context, req *sharedv1.GatewayRequest, candidate *routingv1.RouteCandidate) candidateAttempt {
-	capacity := s.acquireCapacity(ctx, req, candidate)
-	if !strings.EqualFold(candidate.GetLocality(), "local") || requestCapacityRequirementBytes(req) <= 0 {
-		return candidateAttempt{capacity: capacity}
-	}
-	if capacityExecutionAdmitted(capacity, requestCapacityRequirementBytes(req), allowReclaim(req)) {
-		return candidateAttempt{capacity: capacity, capacitySeen: true}
-	}
-	if capacity.Verdict == CapacityFit {
-		capacity.Verdict = CapacityUnknown
-	}
-	candidate.CapacityVerdict, candidate.RejectionReason = string(capacity.Verdict), "insufficient_capacity"
-	s.releaseCapacity(ctx, capacity)
-	return candidateAttempt{capacity: capacity, capacitySeen: true, capacityRejected: true, failureReason: failureReasonCapacity, failureClass: FailurePolicyError}
-}
-
 func (s *Service) dispatchCandidate(ctx context.Context, req *sharedv1.GatewayRequest, input string, plan routePlan, candidate *routingv1.RouteCandidate, role providers.ResolvedRole, temperature *float64, capacity CapacityEvaluation, dispatchedAttempts int) candidateAttempt {
 	key := candidateKey(candidate.GetProvider(), candidate.GetRole())
 	rights := plan.rights[key]
@@ -207,7 +180,6 @@ func (s *Service) dispatchCandidate(ctx context.Context, req *sharedv1.GatewayRe
 		Temperature: temperature, Attachments: req.GetAttachments(), ExpectedWorkerDigest: strings.TrimSpace(req.GetMetadata()["expected_worker_digest"]),
 	})
 	providerDurationNS := durationNS(started, s.now())
-	s.releaseCapacity(ctx, capacity)
 	if err != nil {
 		failure := ClassifyProviderFailure(err)
 		// The resource may have refused evidence planned from a fact that has
@@ -227,6 +199,14 @@ func (s *Service) persistSuccessfulExecution(ctx context.Context, req *sharedv1.
 	ev := s.evidence(req, plan, "succeeded", s.now().Sub(started), fallbackUsed, state.failures)
 	applyExecutionTimings(ev, state)
 	ev.SelectedProvider, ev.SelectedLocality, ev.SelectedModel = candidate.GetProvider(), candidate.GetLocality(), attempt.role.Model
+	if identity := attempt.role.RuntimeIdentity; identity != nil && hasVerifiedRuntimeArtifactIdentity(
+		attempt.role.Provider, attempt.role.Model, attempt.role.Rights, identity, attempt.role.ObservedRuntimeDigest,
+	) {
+		ev.SelectedArtifactId = identity.ArtifactID
+		ev.SelectedArtifactRevision = identity.ArtifactRevision
+		ev.SelectedArtifactDigestKind = identity.DigestKind
+		ev.SelectedArtifactDigest = attempt.role.ObservedRuntimeDigest
+	}
 	ev.TaskRole = strings.TrimSpace(req.GetTaskRole())
 	if ev.TaskRole == "" {
 		ev.TaskRole = strings.TrimSpace(req.GetRole())
@@ -237,11 +217,7 @@ func (s *Service) persistSuccessfulExecution(ctx context.Context, req *sharedv1.
 	}
 	ev.BreakerState = candidate.GetBreakerState()
 	applySamplingEvidence(ev, attempt.temperature, attempt.role.TemperatureSupport())
-	evidenceCapacity := attempt.capacity
-	if evidenceCapacity.RequiredBytes == 0 && state.capacityRejection != nil {
-		evidenceCapacity = *state.capacityRejection
-	}
-	applyCapacityEvidence(ev, candidate, evidenceCapacity)
+	applyCapacityEvidence(ev, candidate, attempt.capacity)
 	if err := s.repo.Create(ctx, ev); err != nil {
 		return nil, fmt.Errorf("persist successful route evidence: %w", err)
 	}
@@ -287,10 +263,6 @@ func (s *executionState) absorb(attempt candidateAttempt) {
 	if attempt.capacitySeen {
 		s.lastCapacityEval = attempt.capacity
 	}
-	if attempt.capacityRejected {
-		rejected := attempt.capacity
-		s.capacityRejection = &rejected
-	}
 	s.resolvedProfileRejection = s.resolvedProfileRejection || attempt.profileRejected
 	s.providerExecutionDispatched = s.providerExecutionDispatched || attempt.dispatched
 	if attempt.dispatched {
@@ -298,7 +270,6 @@ func (s *executionState) absorb(attempt candidateAttempt) {
 	}
 	s.roleResolutionDurationNS += attempt.roleResolutionDurationNS
 	s.eligibilityDurationNS += attempt.eligibilityDurationNS
-	s.capacityAdmissionDurationNS += attempt.capacityAdmissionDurationNS
 	s.providerExecutionDurationNS += attempt.providerExecutionDurationNS
 	s.providerTiming.AdmissionWaitNS += attempt.providerTiming.AdmissionWaitNS
 	s.providerTiming.RuntimeNS += attempt.providerTiming.RuntimeNS

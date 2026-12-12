@@ -185,7 +185,7 @@ func validateReplayReceiptAdmission(receipt ReplayReceipt, c ReplayCase, request
 	if receipt.GatewayRequestID != requestID {
 		return fmt.Errorf("gateway route receipt request identity does not match Agent Manager source")
 	}
-	if receipt.CapacityVerdict != "fit" || receipt.CapacityClaimID == "" || receipt.CapacityRequiredBytes != c.RequiredVRAMBytes || receipt.CapacityGrantedBytes < c.RequiredVRAMBytes {
+	if receipt.CapacityVerdict != "fit" || receipt.CapacityRequiredBytes != c.RequiredVRAMBytes || receipt.CapacityGrantedBytes < c.RequiredVRAMBytes {
 		return fmt.Errorf("gateway route receipt omitted verified capacity admission")
 	}
 	return nil

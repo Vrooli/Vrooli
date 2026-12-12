@@ -25,7 +25,11 @@ const (
 	agentManagerModelEvalScope = "one local-only, sequential batch of up to 20 fixed Agent Manager caller cases using the already-installed chat.default model; metadata-only receipts; no acquisition, remote inference, promotion, or deletion"
 	agentManagerModelEvalMax   = 20
 	agentManagerMinClaimBytes  = int64(13_541_310_464)
-	agentManagerMinDiskBytes   = int64(120 * 1024 * 1024 * 1024)
+	// agentManagerMinDiskBytes is a named exception to the host disk_floor lever, not a
+	// disk admission: operator decision LM2-INFERENCE-ADMISSION-20261116 approved
+	// this batch only while the host keeps at least 120 GiB free. It changes
+	// only with that decision.
+	agentManagerMinDiskBytes = int64(120 * 1024 * 1024 * 1024)
 )
 
 // DiscoveredAgentManagerModelEvalExecutor delegates source selection, source
@@ -169,7 +173,7 @@ func validateAgentManagerModelEvalReceipt(receipt agentManagerModelEvalReceipt, 
 			return errors.New("case identity or status is invalid")
 		}
 		counts[item.Status]++
-		if item.Status == "succeeded" && (item.Locality != "local" || item.EffectiveModel == "" || item.RightsResult != "allowed" || item.CapacityClaimID == "" || item.RequiredBytes < agentManagerMinClaimBytes || item.GrantedBytes < agentManagerMinClaimBytes) {
+		if item.Status == "succeeded" && (item.Locality != "local" || item.EffectiveModel == "" || item.RightsResult != "allowed" || item.RequiredBytes < agentManagerMinClaimBytes || item.GrantedBytes < agentManagerMinClaimBytes) {
 			return errors.New("successful case lacks local route, rights, or capacity proof")
 		}
 	}

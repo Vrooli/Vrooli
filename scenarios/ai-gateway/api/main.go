@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 	"os"
@@ -31,6 +32,7 @@ import (
 	"github.com/vrooli/api-core/lpbsbatch"
 	"github.com/vrooli/api-core/preflight"
 	apiserver "github.com/vrooli/api-core/server"
+	sharedcapacity "github.com/vrooli/vrooli/packages/capacity"
 	monetization "github.com/vrooli/vrooli/packages/monetization-go"
 	inferenceconnect "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/inference/inference_v1connect"
 	_ "modernc.org/sqlite"
@@ -227,7 +229,7 @@ func loadPrivateFeatures(root string) ([]internalrouting.PrivateFeature, monetiz
 	return privateAIFeatures, owners
 }
 
-func buildGatewayServer(db *database.RoutedDB, consentStore *privacyconsent.Store, measuresModule module.Module, inferenceRepository inference.Repository, roleCatalog rolecatalog.RoleCatalog, privateAIFeatures []internalrouting.PrivateFeature, rightsSource internalrouting.RightsContextSource, lpbsConsumerProvider *internalidentity.LPBSConsumerProvider, resourceRunner providers.CommandRunner, speechRoute internalrouting.PrivateBatchSpeechRoute, synthesisRoute internalrouting.PrivateBatchSynthesisRoute) http.Handler {
+func buildGatewayServer(db *database.RoutedDB, capacityBroker *sharedcapacity.HostBroker, consentStore *privacyconsent.Store, measuresModule module.Module, inferenceRepository inference.Repository, roleCatalog rolecatalog.RoleCatalog, privateAIFeatures []internalrouting.PrivateFeature, rightsSource internalrouting.RightsContextSource, lpbsConsumerProvider *internalidentity.LPBSConsumerProvider, resourceRunner providers.CommandRunner, speechRoute internalrouting.PrivateBatchSpeechRoute, synthesisRoute internalrouting.PrivateBatchSynthesisRoute) http.Handler {
 	routeEvidenceRepository := internalrouting.NewSQLRepository(db.Primary())
 	profileCatalog, profileCatalogErr := loadProfileCatalog(repoRoot())
 	if profileCatalogErr != nil {
@@ -252,7 +254,7 @@ func buildGatewayServer(db *database.RoutedDB, consentStore *privacyconsent.Stor
 		measuresModule,
 		routingH.Module(routingH.Deps{
 			DB:                    db.Primary(),
-			Service:               internalrouting.NewSQLService(db.Primary(), providers.NewDefaultAdapters(resourceRunner), internalrouting.WithRightsContextSource(rightsSource), internalrouting.WithRemoteConsentVerifier(consentStore)),
+			Service:               internalrouting.NewSQLService(db.Primary(), providers.NewDefaultAdapters(resourceRunner), internalrouting.WithRightsContextSource(rightsSource), internalrouting.WithRemoteConsentVerifier(consentStore), internalrouting.WithCapacity(internalrouting.NewBrokerCapacityAdapter(capacityBroker))),
 			MediaExecutor:         internalrouting.NewResourceOpenRouterMediaExecutor(nil),
 			ProviderDecisionHub:   internalrouting.NewDefaultProviderDecisionHubClient(),
 			PrivatePolicy:         internalrouting.NewResourcePrivatePolicyService(db.Primary(), privateAIFeatures, internalrouting.NewDefaultProviderDecisionHubClient()),
@@ -297,7 +299,7 @@ func buildRootHandler(db *database.RoutedDB, consentStore *privacyconsent.Store,
 	return apihttp.TestModeMiddleware(rootMux)
 }
 
-func serveGateway(db *database.RoutedDB, handler http.Handler, lpbsConsumerProvider authn.Provider) {
+func serveGateway(db *database.RoutedDB, capacityBroker *sharedcapacity.HostBroker, handler http.Handler, lpbsConsumerProvider authn.Provider) {
 	// AI consent is user-account scoped through LPBS's signed consumer token.
 	// Do not trust app request JSON or a selected provider to choose the owner.
 	identityConfig := authn.Config{Providers: []authn.Provider{lpbsConsumerProvider}}
@@ -340,7 +342,7 @@ func serveGateway(db *database.RoutedDB, handler http.Handler, lpbsConsumerProvi
 		Cleanup: func(ctx context.Context) error {
 			stopRetention()
 			<-retentionDone
-			return db.Close()
+			return errors.Join(capacityBroker.Close(), db.Close())
 		},
 	}); err != nil {
 		log.Fatalf("Server error: %v", err)
@@ -371,7 +373,8 @@ func main() {
 	inferenceRepository, roleCatalog := loadInferenceRuntime(db, consentStore, rightsSource, resourceRunner)
 	lpbsConsumerProvider := internalidentity.NewLPBSConsumerProvider(os.Getenv("LPBS_CONSUMER_TOKEN_ISSUER"))
 	privateFeatures, _ := loadPrivateFeatures(repoRoot())
-	apiHandler := buildGatewayServer(db, consentStore, measuresModule, inferenceRepository, roleCatalog, privateFeatures, rightsSource, lpbsConsumerProvider, resourceRunner, speechRoute, synthesisRoute)
+	capacityBroker := &sharedcapacity.HostBroker{}
+	apiHandler := buildGatewayServer(db, capacityBroker, consentStore, measuresModule, inferenceRepository, roleCatalog, privateFeatures, rightsSource, lpbsConsumerProvider, resourceRunner, speechRoute, synthesisRoute)
 	speechBudget := max(speechRoute.WorkTimeout, synthesisRoute.WorkTimeout)
-	serveGateway(db, buildRootHandler(db, consentStore, apiHandler, speechBudget), lpbsConsumerProvider)
+	serveGateway(db, capacityBroker, buildRootHandler(db, consentStore, apiHandler, speechBudget), lpbsConsumerProvider)
 }

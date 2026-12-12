@@ -84,6 +84,22 @@ type Adapter struct {
 	Door        *HostedDoorClient
 }
 
+// resourceCommandPrefix starts every resource command name: the command of the
+// resource "ollama" is "resource-ollama".
+const resourceCommandPrefix = "resource-"
+
+// ResourceName is the name the resource goes by in the host capacity ledger:
+// its resident claim is owned by that name. It is read from the declared
+// command name, so a registered provider needs no second mapping. Empty when
+// the command is not a resource command.
+func (a Adapter) ResourceName() string {
+	name, found := strings.CutPrefix(strings.TrimSpace(a.CommandName), resourceCommandPrefix)
+	if !found {
+		return ""
+	}
+	return strings.TrimSpace(name)
+}
+
 // CredentialIdentity returns the owner-declared Credential Authority identity
 // for this provider. It reads the generated provider catalog, never request
 // data or a credential value.

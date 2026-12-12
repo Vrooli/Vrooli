@@ -107,7 +107,6 @@ func stableFailureReasons(reasons []string) []string {
 		failureReasonProfile:        {},
 		failureReasonRights:         {},
 		failureReasonSampling:       {},
-		failureReasonCapacity:       {},
 		failureReasonExecute:        {},
 		failureReasonNoProvider:     {},
 	}

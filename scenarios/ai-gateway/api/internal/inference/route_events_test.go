@@ -174,3 +174,14 @@ func TestRouteEventOverheadUsesTheResourceReportedRuntime(t *testing.T) {
 	require.EqualValues(t, 150*time.Millisecond, ev.GetOverheadDurationNs(), "total minus runtime and admission wait")
 	require.EqualValues(t, 250, ev.GetLatencyMs())
 }
+
+func TestRouteEventUsesValidatedUpstreamRequestID(t *testing.T) {
+	started := time.Unix(100, 0)
+	id := "req-0123456789abcdef"
+	ev := routeEvent(routeRequest{operation: OperationEmbed, requestID: id}, routeOutcome{}, routeTraceSnapshot{}, started, started)
+	require.Equal(t, id, ev.GetRequestId())
+
+	invalid := routeEvent(routeRequest{operation: OperationEmbed, requestID: "PRIVATE_TEXT_SENTINEL"}, routeOutcome{}, routeTraceSnapshot{}, started, started)
+	require.NotEqual(t, "PRIVATE_TEXT_SENTINEL", invalid.GetRequestId())
+	require.Regexp(t, `^req-[0-9a-f]{16}$`, invalid.GetRequestId())
+}

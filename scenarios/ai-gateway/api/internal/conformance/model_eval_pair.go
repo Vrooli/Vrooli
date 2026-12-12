@@ -440,11 +440,19 @@ func validateCodeEvalPair(input CodeEvalPairInput) error {
 func validCodeEvalSourceIdentity(item CodeEvalCase) bool {
 	return validUUID(item.SourceRunID) && validUUID(item.SourceEventID) && strings.TrimSpace(item.ConversationID) != "" && strings.TrimSpace(item.SourceActorID) != "" && item.SourceRunStatus == "complete" && item.SourceMessageRole == "user" && item.SourceMessageSource == "operator" &&
 		strings.TrimSpace(item.GatewayEventID) != "" && strings.TrimSpace(item.GatewayRequestID) != "" &&
-		item.GatewayRoleEvidenceURI == "gateway-ledger://events/"+item.GatewayEventID && item.SelectedResourceRole == CodeEvalRole && strings.TrimSpace(item.TaskRole) != "" && strings.TrimSpace(item.Consumer) != "" && item.RouteLocality == "local" && strings.TrimSpace(item.CapacityClaimID) != "" && item.CapacityRequiredBytes > 0 && item.CapacityGrantedBytes >= item.CapacityRequiredBytes && item.CapacityVerdict == "fit" && strings.HasPrefix(item.CapacityEstimateEvidenceURI, "capacity-footprint://") &&
+		item.GatewayRoleEvidenceURI == "gateway-ledger://events/"+item.GatewayEventID && item.SelectedResourceRole == CodeEvalRole && strings.TrimSpace(item.TaskRole) != "" && strings.TrimSpace(item.Consumer) != "" && item.RouteLocality == "local" && item.CapacityRequiredBytes > 0 && item.CapacityGrantedBytes >= item.CapacityRequiredBytes && item.CapacityVerdict == "fit" && strings.HasPrefix(item.CapacityEstimateEvidenceURI, "capacity-footprint://") &&
 		validSHA256(item.SourceMessageSHA256) && validSHA256(item.TaskSpecSHA256) && validSHA256(item.ExpectedBehaviorSHA256) &&
 		strings.TrimSpace(item.RepositoryID) != "" && validGitRevision(item.RepositoryRevision) && validSHA256(item.RepositoryTreeSHA256) &&
 		strings.TrimSpace(item.ObjectiveSuiteID) != "" && validGitRevision(item.ObjectiveSuiteRevision) && strings.EqualFold(item.ObjectiveSuiteRevision, item.RepositoryRevision) && validSHA256(item.ObjectiveSuiteSHA256) && strings.TrimSpace(item.ObjectiveSuiteReceiptID) != "" && validSHA256(item.ObjectiveSuiteReceiptSHA256) &&
 		validSHA256(item.IndependentLabelReceiptSHA256) && strings.TrimSpace(item.IndependentReviewerID) != "" && item.IndependentReviewerID != item.SourceActorID && strings.TrimSpace(item.RightsDecisionID) != "" && strings.TrimSpace(item.PrivacyDecisionID) != ""
+}
+
+func validSHA256(value string) bool {
+	if len(strings.TrimSpace(value)) != sha256.Size*2 {
+		return false
+	}
+	decoded, err := hex.DecodeString(value)
+	return err == nil && len(decoded) == sha256.Size
 }
 
 func validUUID(value string) bool {

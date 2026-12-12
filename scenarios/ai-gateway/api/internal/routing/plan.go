@@ -16,11 +16,13 @@ import (
 	"github.com/vrooli/ai-provider-go/policy"
 )
 
-// probeCapacity returns a capacity verdict for a local candidate without holding
-// a reservation (claim then immediate release). Used by planning/preview. A nil
-// adapter or an absent footprint yields a non-blocking verdict. A declared
-// footprint requires an actual fit before the route can be selected.
-func (s *Service) probeCapacity(ctx context.Context, req *sharedv1.GatewayRequest) CapacityEvaluation {
+// planCapacity asks the broker whether a local candidate's declared footprint
+// fits, holding nothing. A nil adapter or an absent footprint yields a
+// non-blocking verdict; a declared footprint requires an actual fit before the
+// route can be selected. The resource that serves the model takes its own
+// claim when it loads the model, so the gateway reserves nothing here or at
+// execution.
+func (s *Service) planCapacity(ctx context.Context, req *sharedv1.GatewayRequest, providerName string) CapacityEvaluation {
 	bytes := requestCapacityRequirementBytes(req)
 	if bytes <= 0 {
 		return CapacityEvaluation{Verdict: CapacityUnknown}
@@ -28,46 +30,14 @@ func (s *Service) probeCapacity(ctx context.Context, req *sharedv1.GatewayReques
 	if s.capacity == nil {
 		return CapacityEvaluation{Verdict: CapacityUnknown, RequiredBytes: bytes}
 	}
-	eval, err := s.capacity.Claim(ctx, CapacityRequest{OwnerID: capacityOwner(req), RequiredBytes: bytes, AllowReclaim: allowReclaim(req)})
-	if eval.ClaimID != "" {
-		s.capacity.Release(ctx, eval.ClaimID)
-		eval.ClaimID = ""
-	}
+	eval, err := s.capacity.Plan(ctx, CapacityRequest{
+		OwnerID: capacityOwner(req), Resident: s.adapters[providerName].ResourceName(),
+		RequiredBytes: bytes, AllowReclaim: allowReclaim(req),
+	})
 	if err != nil {
 		return CapacityEvaluation{Verdict: CapacityUnknown, RequiredBytes: bytes}
 	}
 	return eval
-}
-
-// acquireCapacity holds an op-scoped claim around a local execution attempt. The
-// returned evaluation carries the live ClaimID the caller must release. Non-local
-// candidates and absent footprints return a zero evaluation; a missing adapter
-// for a declared footprint returns unknown and is rejected before execution.
-func (s *Service) acquireCapacity(ctx context.Context, req *sharedv1.GatewayRequest, candidate *routingv1.RouteCandidate) CapacityEvaluation {
-	if !strings.EqualFold(candidate.GetLocality(), "local") {
-		return CapacityEvaluation{}
-	}
-	bytes := requestCapacityRequirementBytes(req)
-	if bytes <= 0 {
-		return CapacityEvaluation{Verdict: CapacityUnknown}
-	}
-	if s.capacity == nil {
-		return CapacityEvaluation{Verdict: CapacityUnknown, RequiredBytes: bytes}
-	}
-	eval, err := s.capacity.Claim(ctx, CapacityRequest{OwnerID: capacityOwner(req), RequiredBytes: bytes, AllowReclaim: allowReclaim(req)})
-	if err != nil {
-		if eval.ClaimID != "" {
-			s.releaseCapacity(ctx, eval)
-		}
-		return CapacityEvaluation{Verdict: CapacityUnknown, RequiredBytes: bytes}
-	}
-	return eval
-}
-
-func (s *Service) releaseCapacity(ctx context.Context, eval CapacityEvaluation) {
-	if s.capacity != nil && eval.ClaimID != "" {
-		s.capacity.Release(ctx, eval.ClaimID)
-	}
 }
 
 func capacityReason(eval CapacityEvaluation) string {
@@ -89,6 +59,10 @@ type routePlan struct {
 	policyReasons    []string
 	fallbackAllowed  bool
 	rights           map[string]plannedLocalRight
+	// capacity holds the capacity answer of each local candidate that declared a
+	// footprint, by candidateKey. capacityDurationNS is what asking cost.
+	capacity           map[string]CapacityEvaluation
+	capacityDurationNS int64
 }
 
 type plannedLocalRight struct {
@@ -125,12 +99,12 @@ func hasVerifiedRuntimeArtifactIdentity(provider, model string, rights *policy.A
 // candidates carry a stable rejection_reason. The evaluation order is hard
 // policy first (role/capability/locality), then provider breaker state, then
 // local capacity — never opaque scoring.
-func (s *Service) classifyCandidate(ctx context.Context, req *sharedv1.GatewayRequest, providerName string) (*routingv1.RouteCandidate, providers.Role, bool) {
+func (s *Service) classifyCandidate(ctx context.Context, req *sharedv1.GatewayRequest, providerName string) (*routingv1.RouteCandidate, providers.Role, *plannedCapacity, bool) {
 	adapter := s.adapters[providerName]
 	allowConsent := s.remoteConsentAllowed(ctx, req, providerName, adapter.Locality)
 	role, rejected := policyCandidate(ctx, req, providerName, adapter, allowConsent)
 	if rejected != nil {
-		return rejected, providers.Role{}, false
+		return rejected, providers.Role{}, nil, false
 	}
 	candidate := &routingv1.RouteCandidate{
 		Provider: providerName,
@@ -139,15 +113,13 @@ func (s *Service) classifyCandidate(ctx context.Context, req *sharedv1.GatewayRe
 		Reasons:  []string{"eligible by role capability and profile policy"},
 	}
 	if requiresLocalModelRights(providerName, role) && !s.localModelRightsAdmit(ctx, providerName, role, candidate) {
-		return candidate, role, false
+		return candidate, role, nil, false
 	}
 	if !s.applyCandidateBreaker(ctx, req, role, candidate) {
-		return candidate, role, false
+		return candidate, role, nil, false
 	}
-	if !s.capacityAdmits(ctx, req, candidate) {
-		return candidate, role, false
-	}
-	return candidate, role, true
+	planned, admitted := s.capacityAdmits(ctx, req, candidate)
+	return candidate, role, planned, admitted
 }
 
 func (s *Service) localModelRightsAdmit(ctx context.Context, provider string, role providers.Role, candidate *routingv1.RouteCandidate) bool {
@@ -209,32 +181,38 @@ func policyCandidate(ctx context.Context, req *sharedv1.GatewayRequest, provider
 	return role, nil
 }
 
+// plannedCapacity is the capacity answer a plan rests on for one candidate, and
+// what asking cost. Execution reads it rather than asking again.
+type plannedCapacity struct {
+	eval       CapacityEvaluation
+	durationNS int64
+}
+
 // capacityAdmits evaluates local capacity for a local candidate, annotates its
 // verdict, and reports whether it stays eligible. Remote candidates and
-// requests without a declared footprint always admit.
-func (s *Service) capacityAdmits(ctx context.Context, req *sharedv1.GatewayRequest, candidate *routingv1.RouteCandidate) bool {
+// requests without a declared footprint always admit and have no planned
+// capacity.
+func (s *Service) capacityAdmits(ctx context.Context, req *sharedv1.GatewayRequest, candidate *routingv1.RouteCandidate) (*plannedCapacity, bool) {
 	if !strings.EqualFold(candidate.GetLocality(), "local") {
-		return true
+		return nil, true
 	}
 	if requestCapacityRequirementBytes(req) <= 0 {
-		return true
+		return nil, true
 	}
-	eval := s.probeCapacity(ctx, req)
+	started := s.now()
+	eval := s.planCapacity(ctx, req, candidate.GetProvider())
+	planned := &plannedCapacity{eval: eval, durationNS: durationNS(started, s.now())}
 	candidate.CapacityVerdict = string(eval.Verdict)
 	if !capacityVerdictAdmitted(eval, allowReclaim(req)) || eval.GrantedBytes < eval.RequiredBytes {
 		candidate.RejectionReason = "insufficient_capacity"
 		candidate.Reasons = append(candidate.Reasons, capacityReason(eval))
-		return false
+		return planned, false
 	}
-	return true
+	return planned, true
 }
 
 func capacityVerdictAdmitted(eval CapacityEvaluation, allowReclaim bool) bool {
 	return eval.Verdict == CapacityFit || (allowReclaim && eval.Verdict == CapacityReclaimRequired)
-}
-
-func capacityExecutionAdmitted(eval CapacityEvaluation, requiredBytes int64, allowReclaim bool) bool {
-	return capacityVerdictAdmitted(eval, allowReclaim) && eval.ClaimID != "" && eval.GrantedBytes >= requiredBytes
 }
 
 func rejectedCandidate(provider, role, locality, reason, code string) *routingv1.RouteCandidate {
@@ -248,14 +226,23 @@ func rejectedCandidate(provider, role, locality, reason, code string) *routingv1
 }
 
 func (s *Service) plan(ctx context.Context, req *sharedv1.GatewayRequest) routePlan {
-	plan := routePlan{id: newID("plan"), policyReasons: []string{profileReason(req.GetProfile())}, rights: map[string]plannedLocalRight{}}
+	plan := routePlan{id: newID("plan"), policyReasons: []string{profileReason(req.GetProfile())}, rights: map[string]plannedLocalRight{}, capacity: map[string]CapacityEvaluation{}}
 	var eligible []*routingv1.RouteCandidate
 	for _, classified := range s.classifyAll(ctx, req) {
+		if classified.capacity != nil {
+			plan.capacity[candidateKey(classified.provider, classified.candidate.GetRole())] = classified.capacity.eval
+			plan.capacityDurationNS += classified.capacity.durationNS
+		}
 		candidate, ok := s.planProvider(ctx, req, classified, &plan)
 		if ok {
 			eligible = append(eligible, candidate)
 		} else {
 			plan.candidates = append(plan.candidates, candidate)
+			if candidate.GetRejectionReason() == "insufficient_capacity" {
+				// Evidence carries the selected route only, so a fallback must say
+				// here why a local route was passed over.
+				plan.policyReasons = append(plan.policyReasons, fmt.Sprintf("%s not used: %s (%s)", candidate.GetProvider(), capacityReason(plan.capacity[candidateKey(classified.provider, candidate.GetRole())]), candidate.GetCapacityVerdict()))
+			}
 		}
 	}
 
@@ -296,6 +283,7 @@ type classifiedProvider struct {
 	provider  string
 	candidate *routingv1.RouteCandidate
 	role      providers.Role
+	capacity  *plannedCapacity
 	eligible  bool
 }
 
@@ -310,8 +298,8 @@ func (s *Service) classifyAll(ctx context.Context, req *sharedv1.GatewayRequest)
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			candidate, role, eligible := s.classifyCandidate(ctx, req, provider)
-			out[i] = classifiedProvider{provider: provider, candidate: candidate, role: role, eligible: eligible}
+			candidate, role, capacity, eligible := s.classifyCandidate(ctx, req, provider)
+			out[i] = classifiedProvider{provider: provider, candidate: candidate, role: role, capacity: capacity, eligible: eligible}
 		}()
 	}
 	wg.Wait()
@@ -376,10 +364,10 @@ func (s *Service) evaluatePlanRights(ctx context.Context, provider string, role 
 	return currentContext, decision, valid
 }
 
-// applyCapacityEvidence records the capacity verdict and any acquired claim on
-// route evidence. The execution claim (capEval) is preferred; when no claim was
-// acquired (remote route or absent footprint) the planning verdict on the
-// selected candidate is used.
+// applyCapacityEvidence records the capacity verdict on route evidence, with the
+// resident claim that covered the footprint when the model was already loaded.
+// The planned evaluation (capEval) is preferred; a remote route or an absent
+// footprint has none, and the verdict on the selected candidate is used.
 func applyCapacityEvidence(ev *routingv1.RouteEvidence, candidate *routingv1.RouteCandidate, capEval CapacityEvaluation) {
 	verdict := string(capEval.Verdict)
 	if verdict == "" {

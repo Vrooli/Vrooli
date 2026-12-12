@@ -92,6 +92,30 @@ func TestCompareCodeEvalPairRequiresSourceLinkedObjectiveCaseIdentity(t *testing
 	}
 }
 
+func TestCompareCodeEvalPairAdmitsGatewayCapacityOnTheVerdictNotAClaimID(t *testing.T) {
+	// A model that was not loaded has no resident claim, so the gateway's
+	// evidence names none; a loaded one names the resident's claim.
+	for _, claimID := range []string{"", "claim-resident"} {
+		input := validCodeEvalPairInput()
+		input.Cases[0].CapacityClaimID = claimID
+		if _, err := CompareCodeEvalPair(input); err != nil {
+			t.Fatalf("claim id %q: a fit verdict with sufficient bytes must be admitted: %v", claimID, err)
+		}
+	}
+	for _, verdict := range []string{"", "unknown_capacity", "insufficient_capacity", "reclaim_required", "advisory_reclaim_unavailable"} {
+		input := validCodeEvalPairInput()
+		input.Cases[0].CapacityVerdict = verdict
+		if _, err := CompareCodeEvalPair(input); err == nil {
+			t.Fatalf("verdict %q must not be admitted even with a claim id", verdict)
+		}
+	}
+	input := validCodeEvalPairInput()
+	input.Cases[0].CapacityGrantedBytes = input.Cases[0].CapacityRequiredBytes - 1
+	if _, err := CompareCodeEvalPair(input); err == nil {
+		t.Fatal("a grant smaller than the requirement must not be admitted")
+	}
+}
+
 func TestCompareCodeEvalPairRetainsFailuresAndDisqualifiesHardGate(t *testing.T) {
 	input := validCodeEvalPairInput()
 	input.CandidateOutcomes[0].Status = "refused"

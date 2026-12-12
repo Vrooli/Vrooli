@@ -166,3 +166,49 @@ func TestAgentManagerModelEvalReceiptRejectsTamperedBodyAndCaseSet(t *testing.T)
 		})
 	}
 }
+
+// The owner receipt proves capacity by the bytes the gateway admitted for a
+// case it marked succeeded, which it does only on a fit verdict. A claim id is
+// the resident's, so a model that was not yet loaded has none.
+func TestAgentManagerModelEvalReceiptAdmitsCapacityWithoutAClaimID(t *testing.T) {
+	succeeded := func(mutate func(*agentManagerModelEvalCaseReceipt)) error {
+		cases := []agentManagerModelEvalCaseReceipt{{
+			SourceEventID: "11111111-1111-1111-1111-111111111111", SourceRunID: "22222222-2222-2222-2222-222222222222",
+			SourceSequence: 3, EventTimestamp: "2026-11-15T03:00:00Z", RequestID: "request",
+			TaskRole: "task", PolicyRole: "chat.default", Consumer: "agent-manager",
+			EffectiveModel: "installed", Locality: "local", RightsResult: "allowed",
+			RequiredBytes: agentManagerMinClaimBytes, GrantedBytes: agentManagerMinClaimBytes, Status: "succeeded",
+		}}
+		mutate(&cases[0])
+		digest, err := ownerCaseSetDigest(cases)
+		if err != nil {
+			t.Fatal(err)
+		}
+		receipt := agentManagerModelEvalReceipt{
+			DecisionID: agentManagerModelEvalID, DecisionScope: agentManagerModelEvalScope,
+			CaseSetSHA256: digest, Denominator: 1, Succeeded: 1, EffectiveModel: "installed",
+			DiskFreeBefore: agentManagerMinDiskBytes, DiskFreeAfter: agentManagerMinDiskBytes,
+			ArtifactHashBefore: strings.Repeat("a", 64), ArtifactHashAfter: strings.Repeat("b", 64), Cases: cases,
+		}
+		var response agentManagerModelEvalResponse
+		if err := json.Unmarshal(ownerReceiptResponse(t, "succeeded", receipt), &response); err != nil || response.Receipt == nil {
+			t.Fatalf("decode fixture receipt: %v", err)
+		}
+		return validateAgentManagerModelEvalReceipt(*response.Receipt, response.State)
+	}
+	for _, claimID := range []string{"", "claim-resident"} {
+		if err := succeeded(func(c *agentManagerModelEvalCaseReceipt) { c.CapacityClaimID = claimID }); err != nil {
+			t.Fatalf("claim id %q: %v", claimID, err)
+		}
+	}
+	for name, mutate := range map[string]func(*agentManagerModelEvalCaseReceipt){
+		"required below the floor": func(c *agentManagerModelEvalCaseReceipt) { c.RequiredBytes = agentManagerMinClaimBytes - 1 },
+		"granted below the floor":  func(c *agentManagerModelEvalCaseReceipt) { c.GrantedBytes = agentManagerMinClaimBytes - 1 },
+		"no bytes":                 func(c *agentManagerModelEvalCaseReceipt) { c.RequiredBytes, c.GrantedBytes = 0, 0 },
+		"remote route":             func(c *agentManagerModelEvalCaseReceipt) { c.Locality = "remote" },
+	} {
+		if err := succeeded(mutate); err == nil {
+			t.Fatalf("%s: a succeeded case without capacity proof was accepted", name)
+		}
+	}
+}

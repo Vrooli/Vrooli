@@ -589,11 +589,11 @@ func (h *connectHandler) Embed(ctx context.Context, req *connect.Request[inferen
 	ctx = caller.Observe(ctx, req.Peer().Addr)
 	ctx = providers.WithAccessToken(ctx, req.Header().Get("Authorization"))
 	ctx = providers.WithCreditCallerAuthorization(ctx, req.Header().Get(providers.CreditCallerAuthorizationHeader))
-	response := h.service.Embed(ctx, internalinference.EmbeddingRequest{
+	response := h.service.EmbedWithRequestID(ctx, internalinference.EmbeddingRequest{
 		Role: req.Msg.GetRole(), Texts: req.Msg.GetTexts(), Sampling: req.Msg.GetSampling() != nil,
 		Profile: req.Msg.GetProfile(), PrivacyClass: req.Msg.GetPrivacyClass(),
 		PrivacyProvenance: req.Msg.GetPrivacyProvenance(),
-	})
+	}, req.Header().Get("X-Vrooli-Request-ID"))
 	return connect.NewResponse(response), nil
 }
 

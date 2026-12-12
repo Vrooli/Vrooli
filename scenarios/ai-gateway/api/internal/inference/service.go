@@ -653,7 +653,14 @@ func decisionRefusal(err error) *inferencev1.DecideResponse {
 
 // Embed answers one embedding request and records its route event.
 func (s *Service) Embed(ctx context.Context, request EmbeddingRequest) *inferencev1.EmbedResponse {
-	ctx, finish := s.beginRoute(ctx, routeRequest{operation: OperationEmbed, role: request.Role, profile: request.Profile, privacyClass: request.PrivacyClass, privacyProvenance: request.PrivacyProvenance})
+	return s.EmbedWithRequestID(ctx, request, "")
+}
+
+// EmbedWithRequestID preserves a validated upstream request ID in Gateway
+// route evidence so an internal caller can correlate its boundary receipt.
+func (s *Service) EmbedWithRequestID(ctx context.Context, request EmbeddingRequest, requestID string) *inferencev1.EmbedResponse {
+	ctx, finish := s.beginRoute(ctx, routeRequest{operation: OperationEmbed, role: request.Role, requestID: requestID,
+		profile: request.Profile, privacyClass: request.PrivacyClass, privacyProvenance: request.PrivacyProvenance})
 	response := s.embed(ctx, request)
 	finish(embedOutcome(response))
 	return response

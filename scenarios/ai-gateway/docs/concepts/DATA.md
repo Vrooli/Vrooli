@@ -78,7 +78,9 @@ so route history is analytics-ready without log parsing: `breaker_state`,
 `input_tokens`, `output_tokens`, `cost_estimate`, and `selected_model`. These
 columns are additive with safe defaults; token/cost/model fields stay zero/empty
 unless the resource reports them, and capacity fields are populated by the
-capacity-aware routing phase. None of these fields contain prompt or response
+capacity-aware routing phase. `capacity_claim_id` is the resident claim of the
+serving resource that already held the footprint when the route was planned,
+and is empty otherwise: the gateway holds no claim of its own. None of these fields contain prompt or response
 text. `provider_health` (keyed by provider/role/kind) persists circuit-breaker
 state, consecutive failures, last failure class, cooldown, and generation.
 

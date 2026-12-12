@@ -528,7 +528,7 @@
       },
       "provenance": {
         "source": "policy refresh by local user matthalloran8 (no agent signal) from Claude Code 2.1.321 built-in model catalog",
-        "observed_at": "2026-11-24"
+        "observed_at": "2026-12-09"
       },
       "billing": {
         "mode": "subscription",
@@ -918,7 +918,7 @@
       },
       "provenance": {
         "source": "policy refresh by local user matthalloran8 (no agent signal) from codex-cli 0.167.0 codex debug models; earlier: Operator-directed update 2026-11-17: use GPT-6.2 Sol as the direct replacement for GPT-6.1 Sol; keep Sol restricted to code.fallback and make it the interactive default. GPT-6.2 Astra replaces the excluded GPT-6 Astra. Availability was reported by the operator; live discovery could not run because the local capacity admission lock is on a read-only filesystem. Prior verified catalog: codex-cli 0.167.0. No automatic provider fallback.",
-        "observed_at": "2026-11-26"
+        "observed_at": "2026-12-11"
       },
       "billing": {
         "mode": "subscription",

@@ -752,3 +752,18 @@ func TestLocalWritingAndSummaryCarryTheGovernedRoleDeadline(t *testing.T) {
 		}
 	}
 }
+
+func TestAdapterResourceNameIsTheCommandsResource(t *testing.T) {
+	for command, want := range map[string]string{
+		"resource-ollama":       "ollama",
+		"resource-pii-detector": "pii-detector",
+		" resource-ollaya ":     "ollaya",
+		"ollama":                "",
+		"resource-":             "",
+		"":                      "",
+	} {
+		if got := (Adapter{CommandName: command}).ResourceName(); got != want {
+			t.Errorf("ResourceName(%q) = %q, want %q", command, got, want)
+		}
+	}
+}

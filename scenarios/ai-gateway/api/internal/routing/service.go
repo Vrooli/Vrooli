@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	sharedcapacity "github.com/vrooli/vrooli/packages/capacity"
 	routingv1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/routing"
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/shared"
 
@@ -34,7 +35,6 @@ const (
 	failureReasonProfile        = "policy.profile_rejected"
 	failureReasonRights         = "policy.local_rights_rejected"
 	failureReasonSampling       = "policy.sampling_unsupported"
-	failureReasonCapacity       = "capacity.admission_unverified"
 	failureReasonExecute        = "provider.execution_failed"
 	failureReasonNoProvider     = "route.no_eligible_provider"
 	failureReasonUnknown        = "provider.failure"
@@ -118,10 +118,14 @@ func NewService(adapters []providers.Adapter, repo Repository, opts ...Option) *
 	return s
 }
 
+// NewSQLService builds the persistent routing service. Unless opts replace it
+// with WithCapacity, capacity admission uses a lazily opened shared ledger
+// connection that lives for the process; a caller that shuts down cleanly
+// passes its own HostBroker through WithCapacity and closes it.
 func NewSQLService(db *sql.DB, adapters []providers.Adapter, opts ...Option) *Service {
 	base := []Option{
 		WithHealth(NewSQLHealthRepository(db)),
-		WithCapacity(&CLICapacityAdapter{}),
+		WithCapacity(NewBrokerCapacityAdapter(&sharedcapacity.HostBroker{})),
 	}
 	return NewService(adapters, NewSQLRepository(db), append(base, opts...)...)
 }

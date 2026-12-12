@@ -2,12 +2,12 @@ package routing
 
 import (
 	"context"
-	"encoding/json"
+	"errors"
 	"fmt"
-	"os/exec"
 	"strconv"
 	"strings"
 
+	sharedcapacity "github.com/vrooli/vrooli/packages/capacity"
 	sharedv1 "github.com/vrooli/vrooli/packages/proto/gen/go/ai-gateway/v1/shared"
 )
 
@@ -35,14 +35,22 @@ const (
 	CapacityAdvisoryReclaimUnavailable CapacityVerdict = "advisory_reclaim_unavailable"
 )
 
-// CapacityRequest is the footprint a local route wants to reserve.
+// CapacityRequest is the footprint a local route wants, asked about without
+// reserving it.
 type CapacityRequest struct {
-	OwnerID       string
+	// OwnerID names the gateway request in the broker's answers.
+	OwnerID string
+	// Resident is the ledger name of the resource that serves the route's
+	// model, the owner of its resident claim. Empty when the provider has no
+	// local resident to look for.
+	Resident      string
 	RequiredBytes int64
 	AllowReclaim  bool
 }
 
-// CapacityEvaluation is the broker's verdict plus the acquired claim (if any).
+// CapacityEvaluation is the broker's verdict on a footprint. ClaimID is the
+// resident claim that already covers it, and is empty when the model is not
+// loaded: the gateway holds no claim of its own.
 type CapacityEvaluation struct {
 	Verdict         CapacityVerdict
 	RequiredBytes   int64
@@ -53,107 +61,119 @@ type CapacityEvaluation struct {
 }
 
 // CapacityAdapter consults the platform capacity broker for local-route
-// eligibility. It is a seam: production wires CLICapacityAdapter (the sanctioned
-// `vrooli capacity` CLI contract), tests wire a fake. A nil adapter disables
-// capacity gating entirely — local routes proceed exactly as before.
+// eligibility. It is a seam: production wires BrokerCapacityAdapter (in-process
+// reads of the shared capacity ledger), tests wire a fake. A nil adapter
+// disables capacity gating entirely - local routes proceed exactly as before.
 type CapacityAdapter interface {
-	// Claim asks whether a local route of req.RequiredBytes fits, acquiring an
-	// op-scoped claim. Any returned ClaimID must be released. An operational error
-	// (broker unavailable) is returned so the caller can degrade to unknown.
-	Claim(ctx context.Context, req CapacityRequest) (CapacityEvaluation, error)
-	// Release frees a prior claim; a no-op on the empty claim id.
-	Release(ctx context.Context, claimID string)
+	// Plan reports whether a local route of req.RequiredBytes fits, holding
+	// nothing. The resource that serves the model takes its own claim when it
+	// loads the model, so a plan that fits is not a reservation. An operational
+	// error (broker unavailable) is returned so the caller can degrade to
+	// unknown.
+	Plan(ctx context.Context, req CapacityRequest) (CapacityEvaluation, error)
 }
 
-const capacityClaimTTL = "5m"
-
-// CLICapacityAdapter speaks the `vrooli capacity …` CLI so AI Gateway never
-// couples to the broker's storage internals. It never probes GPU/RAM directly.
-type CLICapacityAdapter struct {
-	GPUIndex int
-	// Exec runs `vrooli capacity …` and returns stdout. Injectable for tests;
-	// nil resolves the real vrooli binary on PATH.
-	Exec func(ctx context.Context, args ...string) ([]byte, error)
+// CapacityBroker is the part of the shared host capacity broker the gateway
+// reads. Production passes a capacity.HostBroker; tests inject a fake.
+type CapacityBroker interface {
+	Probe(context.Context, sharedcapacity.Work) (sharedcapacity.Verdict, error)
+	ActiveClaims(ctx context.Context, ownerID string) ([]sharedcapacity.ClaimInfo, error)
 }
 
-func (a *CLICapacityAdapter) run(ctx context.Context, args ...string) ([]byte, error) {
-	if a.Exec != nil {
-		return a.Exec(ctx, args...)
-	}
-	return exec.CommandContext(ctx, "vrooli", args...).Output()
+const (
+	// capacityTierReclaim and capacityTierNoReclaim are the tiers the request's
+	// reclaim permission selects: a request that allows reclaim asks as a
+	// service and may step idle lower-tier claims down; every other request asks
+	// as batch and takes only capacity that is already free.
+	capacityTierReclaim   = "service"
+	capacityTierNoReclaim = "batch"
+	// residentOwnerKind and residentResourceKind pick a resident's claim out of
+	// the ledger: held by a resource, in GPU memory.
+	residentOwnerKind    = "resource"
+	residentResourceKind = "vram"
+)
+
+// BrokerCapacityAdapter plans local-route footprints in-process against the
+// shared capacity ledger. It never probes GPU or RAM directly and never holds
+// a claim: the gateway does not load models, so it has nothing to reserve. A
+// resource that serves the model holds the claim for what is loaded, and a
+// footprint that model already holds is covered by it; any other footprint is
+// asked of the broker as a dry run.
+type BrokerCapacityAdapter struct {
+	Broker CapacityBroker
+	// GPUUUID names the device the footprint is asked of. Empty selects the
+	// only GPU; a host with several must name one.
+	GPUUUID string
 }
 
-type capacityClaimResponse struct {
-	Verdict struct {
-		Kind         string   `json:"kind"`
-		Step         string   `json:"step"`
-		Warnings     []string `json:"warnings,omitempty"`
-		ReclaimBytes int64    `json:"reclaim_bytes,omitempty"`
-		GrantedBytes int64    `json:"granted_bytes,omitempty"`
-	} `json:"verdict"`
-	Claim struct {
-		ClaimID string `json:"claim_id"`
-	} `json:"claim"`
-	Enforce string `json:"enforce"`
+// NewBrokerCapacityAdapter wraps a broker for route planning.
+func NewBrokerCapacityAdapter(broker CapacityBroker) *BrokerCapacityAdapter {
+	return &BrokerCapacityAdapter{Broker: broker}
 }
 
-func (a *CLICapacityAdapter) Claim(ctx context.Context, req CapacityRequest) (CapacityEvaluation, error) {
-	priority := "service"
-	if !req.AllowReclaim {
-		priority = "batch"
+func (a *BrokerCapacityAdapter) Plan(ctx context.Context, req CapacityRequest) (CapacityEvaluation, error) {
+	unknown := CapacityEvaluation{Verdict: CapacityUnknown, RequiredBytes: req.RequiredBytes}
+	if a == nil || a.Broker == nil {
+		return unknown, errors.New("capacity plan: no broker")
 	}
-	args := []string{
-		"capacity", "claim",
-		"--owner-kind", "op",
-		"--owner-id", req.OwnerID,
-		"--resource-kind", "vram",
-		"--gpu-index", strconv.Itoa(a.GPUIndex),
-		"--preferred", strconv.FormatInt(req.RequiredBytes, 10),
-		"--floor", strconv.FormatInt(req.RequiredBytes, 10),
-		"--priority", priority,
-		"--ttl", capacityClaimTTL,
-		"--json",
+	if claim, err := a.resident(ctx, req); err != nil {
+		return unknown, err
+	} else if claim != nil {
+		return CapacityEvaluation{Verdict: CapacityFit, RequiredBytes: req.RequiredBytes, GrantedBytes: claim.AmountBytes, ClaimID: claim.ClaimID}, nil
 	}
-	if !req.AllowReclaim {
-		args = append(args, "--no-reclaim")
+	tier := capacityTierNoReclaim
+	if req.AllowReclaim {
+		tier = capacityTierReclaim
 	}
-	out, err := a.run(ctx, args...)
+	verdict, err := a.Broker.Probe(ctx, sharedcapacity.Work{
+		OwnerID: req.OwnerID, Tier: tier, NoReclaim: !req.AllowReclaim,
+		Demand: sharedcapacity.Demand{VRAMBytes: req.RequiredBytes, GPUUUID: a.GPUUUID},
+	})
 	if err != nil {
-		return CapacityEvaluation{Verdict: CapacityUnknown, RequiredBytes: req.RequiredBytes}, fmt.Errorf("capacity claim: %w", err)
+		return unknown, fmt.Errorf("capacity plan: %w", err)
 	}
-	var resp capacityClaimResponse
-	if err := json.Unmarshal(out, &resp); err != nil {
-		return CapacityEvaluation{Verdict: CapacityUnknown, RequiredBytes: req.RequiredBytes}, fmt.Errorf("capacity claim: decode verdict: %w", err)
-	}
-	eval := CapacityEvaluation{
-		RequiredBytes:   req.RequiredBytes,
-		GrantedBytes:    resp.Verdict.GrantedBytes,
-		ReclaimRequired: resp.Verdict.ReclaimBytes > 0,
-		ClaimID:         resp.Claim.ClaimID,
-		Warnings:        resp.Verdict.Warnings,
-	}
-	eval.Verdict = classifyCapacity(resp)
-	return eval, nil
+	return evaluationOf(verdict, req), nil
 }
 
-func classifyCapacity(resp capacityClaimResponse) CapacityVerdict {
-	if resp.Verdict.Kind != "grant" || resp.Verdict.Step == "cpu" {
-		return CapacityInsufficient
+// resident returns the live VRAM claim of the resource that serves the model
+// when it already holds the footprint, or nil. A model that is loaded is
+// counted in the host's observed VRAM, so asking the broker for it again
+// would count it twice.
+func (a *BrokerCapacityAdapter) resident(ctx context.Context, req CapacityRequest) (*sharedcapacity.ClaimInfo, error) {
+	if strings.TrimSpace(req.Resident) == "" {
+		return nil, nil
 	}
-	if resp.Verdict.ReclaimBytes > 0 {
-		if strings.EqualFold(resp.Enforce, "on") {
-			return CapacityReclaimRequired
+	claims, err := a.Broker.ActiveClaims(ctx, req.Resident)
+	if err != nil {
+		return nil, fmt.Errorf("capacity plan: read %s claims: %w", req.Resident, err)
+	}
+	for _, claim := range claims {
+		if claim.OwnerKind == residentOwnerKind && claim.ResourceKind == residentResourceKind && claim.AmountBytes >= req.RequiredBytes {
+			return &claim, nil
 		}
-		return CapacityAdvisoryReclaimUnavailable
 	}
-	return CapacityFit
+	return nil, nil
 }
 
-func (a *CLICapacityAdapter) Release(ctx context.Context, claimID string) {
-	if strings.TrimSpace(claimID) == "" {
-		return
+// evaluationOf names the broker's dry-run answer in the route vocabulary. A
+// grant that needs idle claims stepped down is reclaim_required when the host
+// enforces reclaim and advisory_reclaim_unavailable when it only reports it;
+// every other refusal is insufficient capacity.
+func evaluationOf(verdict sharedcapacity.Verdict, req CapacityRequest) CapacityEvaluation {
+	eval := CapacityEvaluation{Verdict: CapacityInsufficient, RequiredBytes: req.RequiredBytes}
+	if verdict.Kind != "grant" && verdict.Kind != "degrade" {
+		return eval
 	}
-	_, _ = a.run(ctx, "capacity", "release", "--claim-id", claimID, "--json")
+	eval.GrantedBytes = req.RequiredBytes
+	switch {
+	case verdict.ReclaimBytes <= 0:
+		eval.Verdict = CapacityFit
+	case verdict.Reclaims():
+		eval.Verdict, eval.ReclaimRequired = CapacityReclaimRequired, true
+	default:
+		eval.Verdict = CapacityAdvisoryReclaimUnavailable
+	}
+	return eval
 }
 
 // capacityRequirementBytes resolves the local footprint a request declares.

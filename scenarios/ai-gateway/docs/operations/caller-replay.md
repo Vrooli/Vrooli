@@ -32,17 +32,25 @@ Use `--mode execute` to opt into local inference after the source set and
 capacity are admitted. Execute mode requires each case to declare a VRAM
 reservation from 1 byte through 16 GiB and a `capacity-footprint://` evidence
 URI identifying its owner-measured sizing basis; AI Gateway must return a
-matching `fit` claim with granted bytes at least equal to that reservation.
+`fit` capacity verdict for exactly that reservation with granted bytes at least
+equal to it. `unknown_capacity`, `insufficient_capacity`, `reclaim_required` and
+`advisory_reclaim_unavailable` are refused.
 `preview` is the default and does not require a VRAM reservation.
 The URI is retained as provenance, but the replay command does not resolve or
 authenticate it; the corpus owner must verify that the referenced owner
 footprint record supports the requested byte estimate before accepting the case.
-For each local execution, AI Gateway's existing capacity adapter requests an
-op-scoped broker claim for exactly that byte count and releases it after the
-provider attempt. With the default replay request, the claim is `batch` priority
-and `--no-reclaim`; it does not displace another owner. The claim owner is
-`ai-gateway:<scenario>:<operation>`. Do not add a second manual VRAM claim for
-the same request. Test Genie model-evaluation execution also requires its
+For each local route, AI Gateway's capacity adapter asks the broker whether
+exactly that byte count fits and holds nothing: if the serving resource already
+holds a resident claim covering it the route is `fit` and the evidence names
+that claim, otherwise the broker answers a dry run and the evidence has no
+claim id. The dry run asks as `batch` priority and `--no-reclaim` unless the
+request sets `capacity_allow_reclaim`, so it does not displace another owner.
+The dry-run owner is `ai-gateway:<scenario>:<operation>`. Do not add a manual
+VRAM claim for the same request; the resource takes its own when it loads the
+model. A case whose model is not yet loaded reports `fit` with an empty claim
+id; the receipt's `capacity_claim_id` is the resident's claim when the model was
+already loaded, and is evidence, not a requirement.
+Test Genie model-evaluation execution also requires its
 separate LM2 inference-admission gate; a broker claim does not satisfy that
 gate.
 

@@ -189,15 +189,44 @@ func TestReplayRequiresDeclaredCapacityBeforeVerifyingOrDispatching(t *testing.T
 }
 
 func TestReplayRequiresGatewayCapacityReceiptForLocalExecution(t *testing.T) {
-	cases := []ReplayCase{{CaseID: "c", SourceRunID: "r", SourceEventID: "e", SourceSequence: 1, Role: "chat.default", Scenario: "fixture", PrivacyProvenance: "fixture.user_supplied_text", InputText: "q", RequiredVRAMBytes: 1 << 20, CapacityEstimateEvidenceURI: "capacity-footprint://ollama/dynamic"}}
-	receipts, err := ReplayCallerCases(context.Background(), cases, 1, func(context.Context, ReplayCase) error { return nil }, func(context.Context, *routingv1.ExecuteRouteRequest) (*routingv1.ExecuteRouteResponse, error) {
-		return &routingv1.ExecuteRouteResponse{Valid: true, Evidence: &routingv1.RouteEvidence{EventId: "route", RequestId: replaySourceRequestID(cases[0]), Status: "succeeded", Scenario: "fixture", TaskRole: "chat.default", SelectedResourceRole: "chat.default"}}, nil
-	})
-	if err != nil {
-		t.Fatal(err)
+	const required = 1 << 20
+	cases := []ReplayCase{{CaseID: "c", SourceRunID: "r", SourceEventID: "e", SourceSequence: 1, Role: "chat.default", Scenario: "fixture", PrivacyProvenance: "fixture.user_supplied_text", InputText: "q", RequiredVRAMBytes: required, CapacityEstimateEvidenceURI: "capacity-footprint://ollama/dynamic"}}
+	replay := func(evidence *routingv1.RouteEvidence) ReplayReceipt {
+		t.Helper()
+		evidence.EventId, evidence.RequestId, evidence.Status = "route", replaySourceRequestID(cases[0]), "succeeded"
+		evidence.Scenario, evidence.TaskRole, evidence.SelectedResourceRole = "fixture", "chat.default", "chat.default"
+		receipts, err := ReplayCallerCases(context.Background(), cases, 1, func(context.Context, ReplayCase) error { return nil }, func(context.Context, *routingv1.ExecuteRouteRequest) (*routingv1.ExecuteRouteResponse, error) {
+			return &routingv1.ExecuteRouteResponse{Valid: true, Evidence: evidence}, nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return receipts[0]
 	}
-	if receipts[0].Status != "error" || receipts[0].Error != "gateway route receipt omitted verified capacity admission" {
-		t.Fatalf("execution without admission was captured: %+v", receipts[0])
+	const refused = "gateway route receipt omitted verified capacity admission"
+
+	// The verdict is the proof of admission. A claim id is only the resident's,
+	// present when the model was already loaded.
+	cold := replay(&routingv1.RouteEvidence{CapacityVerdict: "fit", CapacityRequiredBytes: required, CapacityGrantedBytes: required})
+	if cold.Status != "succeeded" || cold.CapacityClaimID != "" {
+		t.Fatalf("a cold model that fits must be captured without a claim id: %+v", cold)
+	}
+	loaded := replay(&routingv1.RouteEvidence{CapacityVerdict: "fit", CapacityClaimId: "clm-resident", CapacityRequiredBytes: required, CapacityGrantedBytes: 2 * required})
+	if loaded.Status != "succeeded" || loaded.CapacityClaimID != "clm-resident" {
+		t.Fatalf("a loaded model must be captured with the resident's claim id: %+v", loaded)
+	}
+	for _, verdict := range []string{"", "unknown_capacity", "insufficient_capacity", "reclaim_required", "advisory_reclaim_unavailable"} {
+		if got := replay(&routingv1.RouteEvidence{CapacityVerdict: verdict, CapacityClaimId: "clm-resident", CapacityRequiredBytes: required, CapacityGrantedBytes: required}); got.Status != "error" || got.Error != refused {
+			t.Fatalf("verdict %q must not be captured as admitted: %+v", verdict, got)
+		}
+	}
+	for name, ev := range map[string]*routingv1.RouteEvidence{
+		"wrong required bytes": {CapacityVerdict: "fit", CapacityRequiredBytes: required + 1, CapacityGrantedBytes: required + 1},
+		"under-granted":        {CapacityVerdict: "fit", CapacityRequiredBytes: required, CapacityGrantedBytes: required - 1},
+	} {
+		if got := replay(ev); got.Status != "error" || got.Error != refused {
+			t.Fatalf("%s must not be captured as admitted: %+v", name, got)
+		}
 	}
 }
 
