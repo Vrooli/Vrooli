@@ -8,19 +8,25 @@ import { presentationSystemUi } from '../../public-landing/presentation/systemUi
 import { updateMetaTags } from '../../../shared/lib/seo';
 import { rememberVariantSession } from '../../../shared/lib/adminExperience';
 import { LocalFilmStage } from './LocalFilmStage';
+import { useActionDialogs } from '../../../shared/ui/ActionDialogProvider';
 
 /** BrowserRouter-compatible guard scoped to this editor, not global history patches. */
 function DirtyNavigation({ dirty, children }: { dirty: boolean; children: ReactNode }) {
+  const { requestConfirmation } = useActionDialogs();
   const context = useContext(UNSAFE_NavigationContext);
   const approvedPop = useRef(false);
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
-  const allow = useCallback(() => !dirtyRef.current || window.confirm(presentationSystemUi.leave), []);
+  const allow = useCallback((action: () => void) => {
+    if (!dirtyRef.current) return true;
+    void requestConfirmation({ title: 'Leave without saving?', message: presentationSystemUi.leave, danger: true }).then(approved => { if (approved) action(); });
+    return false;
+  }, [requestConfirmation]);
   const guarded = useMemo(() => ({ ...context, navigator: {
     ...context.navigator,
-    push: (...args: Parameters<typeof context.navigator.push>) => { if (allow()) context.navigator.push(...args); },
-    replace: (...args: Parameters<typeof context.navigator.replace>) => { if (allow()) context.navigator.replace(...args); },
-    go: (delta: number) => { if (allow()) { approvedPop.current = true; context.navigator.go(delta); } },
+    push: (...args: Parameters<typeof context.navigator.push>) => { allow(() => context.navigator.push(...args)); },
+    replace: (...args: Parameters<typeof context.navigator.replace>) => { allow(() => context.navigator.replace(...args)); },
+    go: (delta: number) => { allow(() => { approvedPop.current = true; context.navigator.go(delta); }); },
   } }), [allow, context]);
   useEffect(() => {
     const index = () => {
@@ -32,9 +38,11 @@ function DirtyNavigation({ dirty, children }: { dirty: boolean; children: ReactN
     const pop = (event: PopStateEvent) => {
       const next = index();
       if (restoring) { restoring = false; event.stopImmediatePropagation(); return; }
-      if (approvedPop.current || allow()) { approvedPop.current = false; acceptedIndex = next; return; }
+      if (approvedPop.current) { approvedPop.current = false; acceptedIndex = next; return; }
       if (next !== undefined && acceptedIndex !== undefined && next !== acceptedIndex) {
-        event.stopImmediatePropagation(); restoring = true; window.history.go(acceptedIndex - next);
+        const delta = next - acceptedIndex;
+        event.stopImmediatePropagation(); restoring = true; window.history.go(-delta);
+        allow(() => { approvedPop.current = true; window.history.go(delta); });
       }
     };
     window.addEventListener('popstate', pop, true);
@@ -68,16 +76,17 @@ function EditorSelection({ onDirtyChange, dirty, localFilmStage, onLocalFilmStag
       try { rememberVariantSession({ slug: variantSlug, surface: 'section' }); } catch { /* blocked local storage must not prevent editing */ }
     }
   }, [selected, variantSlug]);
-  return <AdminLayout maxWidth="full" beforeLogout={() => { const leave = !dirty || window.confirm(presentationSystemUi.leave); if (leave) onDirtyChange(false); return leave; }}>
+  const { requestConfirmation } = useActionDialogs();
+  return <AdminLayout maxWidth="full" beforeLogout={async () => { const leave = !dirty || await requestConfirmation({ title: 'Leave without saving?', message: presentationSystemUi.leave, danger: true }); if (leave) onDirtyChange(false); return leave; }}>
     {selected && variantSlug && localFilmStage && <div className="mb-6"><LocalFilmStage variantSlug={variantSlug} /></div>}
     <section className="mb-6 space-y-2" aria-label="Presentation variant selection">
       <label htmlFor="presentation-variant">Presentation variant</label>
-      <select id="presentation-variant" className="block max-w-full rounded border border-white/20 bg-slate-900 px-3 py-2" value={selected ? variantSlug : ''} disabled={!variants} onChange={event => { navigate(event.target.value ? `/admin/presentation/${encodeURIComponent(event.target.value)}` : '/admin/presentation'); }}>
+      <select id="presentation-variant" className="block max-w-full rounded border border-app-foreground/20 bg-app-surface px-3 py-2" value={selected ? variantSlug : ''} disabled={!variants} onChange={event => { navigate(event.target.value ? `/admin/presentation/${encodeURIComponent(event.target.value)}` : '/admin/presentation'); }}>
         <option value="">Choose a variant</option>
         {variants?.map(variant => <option key={variant.slug} value={variant.slug}>{variant.name || variant.slug}</option>)}
       </select>
       {error ? <p role="alert">Variants could not be loaded. Reload to try again.</p> : !variants ? <p role="status">Loading variants…</p> : variantSlug && !selected ? <p role="alert">The selected variant is unavailable.</p> : null}
-      {selected && <button type="button" className="rounded border border-cyan-200/30 px-3 py-2 text-sm hover:bg-white/10" onClick={() => onLocalFilmStageChange(!localFilmStage)}>{localFilmStage ? 'Hide local film stage' : 'Open private local film stage'}</button>}
+      {selected && <button type="button" className="rounded border border-app-info/30 px-3 py-2 text-sm hover:bg-app-foreground/10" onClick={() => onLocalFilmStageChange(!localFilmStage)}>{localFilmStage ? 'Hide local film stage' : 'Open private local film stage'}</button>}
     </section>
     {selected && variantSlug && <PresentationEditorRoute key={variantSlug} variantSlug={variantSlug} onDirtyChange={onDirtyChange} linkBase={linkBase} />}
   </AdminLayout>;

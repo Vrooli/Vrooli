@@ -22,8 +22,8 @@ describe('PageHeader', () => {
         title="User Accounts"
         description="Manage users"
         icon={Users}
-        iconBgClass="bg-emerald-500/10"
-        iconColorClass="text-emerald-400"
+        iconBgClass="bg-app-success/10"
+        iconColorClass="text-app-success"
         testId="header"
       />
     );
@@ -38,8 +38,8 @@ describe('PageHeader', () => {
       <PageHeader
         title="Settings"
         icon={Users}
-        iconBgClass="bg-emerald-500/10"
-        iconColorClass="text-emerald-400"
+        iconBgClass="bg-app-success/10"
+        iconColorClass="text-app-success"
         testId="header"
       />
     );
@@ -52,13 +52,13 @@ describe('PageHeader', () => {
       <PageHeader
         title="User Accounts"
         icon={Users}
-        iconBgClass="bg-emerald-500/10"
-        iconColorClass="text-emerald-400"
+        iconBgClass="bg-app-success/10"
+        iconColorClass="text-app-success"
         testId="header"
       />
     );
 
-    expect(container.querySelector('.bg-emerald-500\\/10')).toBeInTheDocument();
+    expect(container.querySelector('.bg-app-success\\/10')).toBeInTheDocument();
   });
 
   it('renders with actions', () => {
@@ -66,8 +66,8 @@ describe('PageHeader', () => {
       <PageHeader
         title="User Accounts"
         icon={Users}
-        iconBgClass="bg-emerald-500/10"
-        iconColorClass="text-emerald-400"
+        iconBgClass="bg-app-success/10"
+        iconColorClass="text-app-success"
         actions={<Button data-testid="action-btn">Add User</Button>}
         testId="header"
       />
@@ -83,8 +83,8 @@ describe('PageHeader', () => {
         {...legacyProps}
         title="User Accounts"
         icon={Users}
-        iconBgClass="bg-emerald-500/10"
-        iconColorClass="text-emerald-400"
+        iconBgClass="bg-app-success/10"
+        iconColorClass="text-app-success"
         testId="header"
       />
     );
@@ -97,8 +97,8 @@ describe('PageHeader', () => {
       <PageHeader
         title="Admin Home"
         icon={Users}
-        iconBgClass="bg-emerald-500/10"
-        iconColorClass="text-emerald-400"
+        iconBgClass="bg-app-success/10"
+        iconColorClass="text-app-success"
         testId="header"
       />,
       '/admin'

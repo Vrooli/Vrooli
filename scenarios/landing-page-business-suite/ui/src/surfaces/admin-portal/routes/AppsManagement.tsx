@@ -38,14 +38,14 @@ export function AppsManagement() {
         <PageHeader
           title="Apps Dashboard"
           icon={AppWindow}
-          iconBgClass="bg-blue-500/10"
-          iconColorClass="text-blue-400"
+          iconBgClass="bg-app-primary/10"
+          iconColorClass="text-app-primary"
           testId="apps-dashboard-header"
         />
 
         {/* Quick Flows */}
         <div className="mb-8" data-testid="apps-quick-flows">
-          <p className="text-xs uppercase tracking-[0.3em] text-slate-500 mb-4">
+          <p className="text-xs uppercase tracking-[0.3em] text-app-muted-foreground mb-4">
             Quick flows
           </p>
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -53,8 +53,8 @@ export function AppsManagement() {
               title="Configure downloads"
               description="Set up app registry, platforms, and installers"
               icon={Download}
-              iconBg="bg-blue-500/20"
-              iconColor="text-blue-300"
+              iconBg="bg-app-primary/20"
+              iconColor="text-app-primary"
               onClick={() => { navigate('/admin/downloads'); }}
               testId="flow-downloads"
             />
@@ -62,8 +62,8 @@ export function AppsManagement() {
               title="View usage"
               description="Monitor credit consumption across apps"
               icon={Activity}
-              iconBg="bg-purple-500/20"
-              iconColor="text-purple-300"
+              iconBg="bg-app-accent/20"
+              iconColor="text-app-accent"
               onClick={() => { navigate('/admin/usage'); }}
               testId="flow-usage"
             />
@@ -71,8 +71,8 @@ export function AppsManagement() {
               title="Tier limits"
               description="Set credit limits per subscription tier"
               icon={Gauge}
-              iconBg="bg-amber-500/20"
-              iconColor="text-amber-300"
+              iconBg="bg-app-warning/20"
+              iconColor="text-app-warning"
               onClick={() => { navigate('/admin/tier-limits'); }}
               testId="flow-tier-limits"
             />
@@ -80,8 +80,8 @@ export function AppsManagement() {
               title="App limits"
               description="Configure per-app usage limits"
               icon={Gauge}
-              iconBg="bg-emerald-500/20"
-              iconColor="text-emerald-300"
+              iconBg="bg-app-success/20"
+              iconColor="text-app-success"
               onClick={() => { navigate('/admin/app-limits'); }}
               testId="flow-app-limits"
             />
@@ -90,15 +90,15 @@ export function AppsManagement() {
 
         {/* Downloads Health */}
         <div
-          className="mb-8 rounded-2xl border border-white/10 bg-white/5 p-6"
+          className="mb-8 rounded-2xl border border-app-foreground/10 bg-app-foreground/5 p-6"
           data-testid="apps-downloads-health"
         >
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between mb-6">
             <div>
-              <p className="text-xs uppercase tracking-[0.3em] text-slate-500">
+              <p className="text-xs uppercase tracking-[0.3em] text-app-muted-foreground">
                 Downloads status
               </p>
-              <h2 className="text-xl font-semibold text-white mt-1">
+              <h2 className="text-xl font-semibold text-app-foreground mt-1">
                 App registry and platform coverage
               </h2>
             </div>
@@ -124,7 +124,7 @@ export function AppsManagement() {
           {downloadsLoading ? (
             <div className="grid gap-4 md:grid-cols-3">
               {[0, 1, 2].map((i) => (
-                <div key={i} className="h-24 rounded-xl bg-white/5 animate-pulse" />
+                <div key={i} className="h-24 rounded-xl bg-app-foreground/5 animate-pulse" />
               ))}
             </div>
           ) : downloadsHealth ? (
@@ -133,8 +133,8 @@ export function AppsManagement() {
                 label="Apps configured"
                 value={downloadsHealth.appCount}
                 icon={Package}
-                iconColor="text-blue-300"
-                iconBg="bg-blue-500/20"
+                iconColor="text-app-primary"
+                iconBg="bg-app-primary/20"
                 description={
                   downloadsHealth.hasApps
                     ? `${String(downloadsHealth.appCount)} app${downloadsHealth.appCount !== 1 ? 's' : ''} in registry`
@@ -145,8 +145,8 @@ export function AppsManagement() {
                 label="Platforms"
                 value={downloadsHealth.platformsConfigured}
                 icon={Download}
-                iconColor="text-purple-300"
-                iconBg="bg-purple-500/20"
+                iconColor="text-app-accent"
+                iconBg="bg-app-accent/20"
                 description={
                   downloadsHealth.platformsConfigured > 0
                     ? `${String(downloadsHealth.platformsConfigured)} platform${downloadsHealth.platformsConfigured !== 1 ? 's' : ''} with installers`
@@ -157,8 +157,8 @@ export function AppsManagement() {
                 label="Store links"
                 value={downloadsHealth.storefrontsConfigured}
                 icon={AppWindow}
-                iconColor="text-emerald-300"
-                iconBg="bg-emerald-500/20"
+                iconColor="text-app-success"
+                iconBg="bg-app-success/20"
                 description={
                   downloadsHealth.storefrontsConfigured > 0
                     ? `${String(downloadsHealth.storefrontsConfigured)} storefront${downloadsHealth.storefrontsConfigured !== 1 ? 's' : ''} linked`
@@ -167,7 +167,7 @@ export function AppsManagement() {
               />
             </div>
           ) : (
-            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-100 flex items-center gap-3">
+            <div className="rounded-xl border border-app-danger/30 bg-app-danger/10 px-4 py-3 text-sm text-app-danger flex items-center gap-3">
               <AlertTriangle className="h-4 w-4" />
               <span>Unable to load downloads status</span>
               <Button
@@ -186,18 +186,18 @@ export function AppsManagement() {
         {/* Guidance */}
         {downloadsHealth && !downloadsHealth.hasApps && (
           <div
-            className="rounded-2xl border border-white/10 bg-gradient-to-br from-slate-900/80 via-slate-900/40 to-slate-900/90 p-6"
+            className="rounded-2xl border border-app-foreground/10 bg-gradient-to-br from-app-surface/80 via-app-surface/40 to-app-surface/90 p-6"
             data-testid="apps-guidance"
           >
             <div className="flex items-start gap-4">
-              <div className="p-3 rounded-xl bg-blue-500/20">
-                <Info className="h-6 w-6 text-blue-300" />
+              <div className="p-3 rounded-xl bg-app-primary/20">
+                <Info className="h-6 w-6 text-app-primary" />
               </div>
               <div className="flex-1">
-                <h3 className="text-lg font-semibold text-white mb-2">
+                <h3 className="text-lg font-semibold text-app-foreground mb-2">
                   Add your first app
                 </h3>
-                <p className="text-sm text-slate-400 mb-4">
+                <p className="text-sm text-app-muted-foreground mb-4">
                   Configure downloadable apps to enable the download section on your landing page.
                   You can add multiple apps with platform-specific installers and store links.
                 </p>
@@ -215,18 +215,18 @@ export function AppsManagement() {
 
         {/* Usage Info */}
         <div
-          className="mt-8 rounded-2xl border border-white/10 bg-white/5 p-6"
+          className="mt-8 rounded-2xl border border-app-foreground/10 bg-app-foreground/5 p-6"
           data-testid="apps-usage-info"
         >
           <div className="flex items-start gap-4">
-            <div className="p-3 rounded-xl bg-purple-500/20">
-              <Activity className="h-6 w-6 text-purple-300" />
+            <div className="p-3 rounded-xl bg-app-accent/20">
+              <Activity className="h-6 w-6 text-app-accent" />
             </div>
             <div className="flex-1">
-              <h3 className="text-lg font-semibold text-white mb-2">
+              <h3 className="text-lg font-semibold text-app-foreground mb-2">
                 Credit usage monitoring
               </h3>
-              <p className="text-sm text-slate-400 mb-4">
+              <p className="text-sm text-app-muted-foreground mb-4">
                 Track how users consume credits across your apps. Set tier-level limits to control
                 subscription entitlements, and app-level limits to balance load across services.
               </p>
@@ -277,17 +277,17 @@ function QuickFlowCard({
     <button
       type="button"
       onClick={onClick}
-      className="group rounded-xl border border-white/10 bg-white/5 p-4 text-left hover:bg-white/10 transition-all"
+      className="group rounded-xl border border-app-foreground/10 bg-app-foreground/5 p-4 text-left hover:bg-app-foreground/10 transition-all"
       data-testid={testId}
     >
       <div className="flex items-center gap-3 mb-2">
         <div className={`p-2 rounded-lg ${iconBg}`}>
           <Icon className={`h-4 w-4 ${iconColor}`} />
         </div>
-        <p className="font-semibold text-white">{title}</p>
+        <p className="font-semibold text-app-foreground">{title}</p>
       </div>
-      <p className="text-sm text-slate-400">{description}</p>
-      <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-slate-300 group-hover:translate-x-1 transition-transform">
+      <p className="text-sm text-app-muted-foreground">{description}</p>
+      <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-app-muted-foreground group-hover:translate-x-1 transition-transform">
         Go →
       </span>
     </button>
@@ -312,15 +312,15 @@ function StatCard({
   description,
 }: StatCardProps) {
   return (
-    <div className="rounded-xl border border-white/10 bg-slate-900/40 p-4">
+    <div className="rounded-xl border border-app-foreground/10 bg-app-surface/40 p-4">
       <div className="flex items-center gap-3 mb-3">
         <div className={`p-2 rounded-lg ${iconBg}`}>
           <Icon className={`h-5 w-5 ${iconColor}`} />
         </div>
-        <p className="text-xs uppercase tracking-[0.3em] text-slate-500">{label}</p>
+        <p className="text-xs uppercase tracking-[0.3em] text-app-muted-foreground">{label}</p>
       </div>
-      <p className="text-3xl font-semibold text-white mb-1">{value}</p>
-      <p className="text-xs text-slate-400">{description}</p>
+      <p className="text-3xl font-semibold text-app-foreground mb-1">{value}</p>
+      <p className="text-xs text-app-muted-foreground">{description}</p>
     </div>
   );
 }

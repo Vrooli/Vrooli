@@ -42,6 +42,24 @@ describe('CreateCouponModal', () => {
     expect(screen.getByPlaceholderText('e.g., 20')).toHaveValue(null);
   });
 
+  it('resets the form when the RCL backdrop dismisses it', () => {
+    const onClose = vi.fn();
+    render(<CreateCouponModal isOpen onClose={onClose} onCreate={vi.fn()} creating={false} error={null} />);
+    fireEvent.change(screen.getByPlaceholderText('e.g., 20'), { target: { value: '10' } });
+    fireEvent.click(screen.getByTestId('overlays.responsive-dialog.backdrop'));
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(screen.getByPlaceholderText('e.g., 20')).toHaveValue(null);
+  });
+
+  it('resets the form when Escape dismisses it', () => {
+    const onClose = vi.fn();
+    render(<CreateCouponModal isOpen onClose={onClose} onCreate={vi.fn()} creating={false} error={null} />);
+    fireEvent.change(screen.getByPlaceholderText('e.g., 20'), { target: { value: '10' } });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(screen.getByPlaceholderText('e.g., 20')).toHaveValue(null);
+  });
+
   it('creates a repeating fixed-amount coupon with currency and expiration', async () => {
     const onCreate = vi.fn().mockResolvedValue({ success: true });
     render(<CreateCouponModal isOpen onClose={vi.fn()} onCreate={onCreate} creating={false} error={null} />);

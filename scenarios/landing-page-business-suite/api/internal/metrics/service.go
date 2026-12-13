@@ -380,9 +380,9 @@ func (s *Service) GetBusinessDigest(ctx context.Context, days int32) (*lpbsv1.Bu
 		return nil, fmt.Errorf("read commerce acquisition: %w", err)
 	}
 	commerceFunnels = append(commerceFunnels, acquisition...)
-	artifactPreviews, err := s.aquilaTutorialAcquisition(start, end)
+	artifactPreviews, err := s.aquilaCampaignAcquisition(ctx, start, end)
 	if err != nil {
-		return nil, fmt.Errorf("read Aquila tutorial acquisition: %w", err)
+		return nil, fmt.Errorf("read Aquila campaign acquisition: %w", err)
 	}
 	commerceFunnels = append(commerceFunnels, artifactPreviews...)
 	creditCheckouts, err := s.creditCheckoutRefunds(start, end)

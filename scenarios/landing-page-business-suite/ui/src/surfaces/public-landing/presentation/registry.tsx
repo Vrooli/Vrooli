@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components -- finite dispatch module; PresentationPage owns the refresh boundary. */
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { Block, BlockKind, Presentation, ResolvedActions, Action } from './types';
 import type { PresentationResources } from './resources';
 import { ActionLink, Arrow, AssetImage, BrandLogo, Heading, Intro } from './primitives';
@@ -20,6 +20,7 @@ export interface RenderContext {
   onArtifactSelect?: (blockId: string, artifactId: string) => void;
 }
 type Registry = { [K in BlockKind]: (block: Block<K>, context: RenderContext) => ReactNode };
+const waveformStyle = (height: number): CSSProperties => ({ height: Math.max(0, Math.min(1, height) * 64) });
 function Actions({ actions, context }: { actions: Action[]; context: RenderContext }) {
   return <div className="hero-actions">{actions.map((action, index) => <ActionLink key={index} action={action} resolvedActions={context.resolvedActions} reason={context.resources.shell.unavailable_reason} className={index === 0 ? 'button-primary' : 'button-text'} />)}</div>;
 }
@@ -88,7 +89,7 @@ export const rendererRegistry: Registry = {
   'voice-story': (block, { resources }) => {
     const content = block.content;
     return <section id={block.id} data-block={block.kind} className="voice-story wrap"><div className="voice-copy"><p className="eyebrow">{content.eyebrow}</p><Heading text={content.heading} breaks={resources.blocks[block.id]?.heading_breaks} /><p>{content.body}</p><dl>{content.features.map((feature, index) => <div key={index}><dt>{feature.title}</dt><dd>{feature.description}</dd></div>)}</dl><p className="voice-note">{content.note}</p>{content.provider_qualification !== content.note && <p className="voice-qualification">{content.provider_qualification}</p>}</div>
-      <figure className="voice-scene"><div className="voice-input"><p>{content.input_label}</p><div className="voice-wave" aria-hidden="true">{content.waveform.map((height, index) => <i key={index} style={{ height: Math.max(0, Math.min(1, height) * 64) }} />)}</div><blockquote>{content.transcript}</blockquote></div><div className="summary-card"><p className="exhibit-kicker">{content.summary_label}</p><h3>{content.summary_title}</h3><ul>{content.summary_items.map((line, index) => <li key={index}>{line}</li>)}</ul><div className="summary-audio"><span aria-hidden="true">◖))</span>{content.output_label}</div></div><figcaption>{content.demo_note}</figcaption></figure>
+      <figure className="voice-scene"><div className="voice-input"><p>{content.input_label}</p><div className="voice-wave" aria-hidden="true">{content.waveform.map((height, index) => <i key={index} style={waveformStyle(height)} />)}</div><blockquote>{content.transcript}</blockquote></div><div className="summary-card"><p className="exhibit-kicker">{content.summary_label}</p><h3>{content.summary_title}</h3><ul>{content.summary_items.map((line, index) => <li key={index}>{line}</li>)}</ul><div className="summary-audio"><span aria-hidden="true">◖))</span>{content.output_label}</div></div><figcaption>{content.demo_note}</figcaption></figure>
     </section>;
   },
   'device-story': (block, { resources }) => {
@@ -108,7 +109,7 @@ export const rendererRegistry: Registry = {
     return <article key={key} id={`app-${key}`} className={`product-card ${style.tone}`} data-app-key={key}><a className="product-card-visual" href={app.detail_route} aria-label={style.detail_label}><Visual visualRef={style.fixture_ref ?? style.visual_ref ?? ''} resources={resources} interactive={false} /><span className="visual-arrow" aria-hidden="true">↗</span></a><div className="product-card-copy"><div className="product-name"><BrandLogo kind={style.mark} logo={style.logo} alt={style.logo_alt} /><h3>{app.name}</h3><span className="product-number">{String(index + 1).padStart(2, '0')}</span></div><h4>{app.tagline}</h4><p>{app.description}</p><a className="detail-link" href={app.detail_route}>{style.detail_label}<Arrow /></a></div></article>;
   })}</div></section>,
   'closing-action': (block, context) => <section id={block.id} data-block={block.kind} data-capture-landmark="closing" className="closing wrap">{block.content.visual_ref && <div className="closing-art" aria-hidden="true"><AssetImage assetRef={block.content.visual_ref} resources={context.resources} alt="" /></div>}<div className="closing-content"><p className="eyebrow">{context.resources.blocks[block.id]?.eyebrow}</p><Heading text={block.content.heading} breaks={context.resources.blocks[block.id]?.heading_breaks} /><p>{block.content.description}</p><Actions actions={block.content.actions} context={context} /></div></section>,
-  'pricing': (block, context) => <section id={block.id} data-block={block.kind} className="pricing wrap"><Intro heading={block.content.heading} body={block.content.description} /><PricingCards block={block} prices={context.resolvedPricing} actions={context.resolvedActions} reason={context.resources.shell.unavailable_reason} locale={context.presentation.page.locale} /><Actions actions={block.content.actions.filter(action => action.kind !== 'purchase' || !block.content.plan_refs.includes(action.plan_ref ?? ''))} context={context} /></section>,
+  'pricing': (block, context) => <section id={block.id} data-block={block.kind} className="pricing wrap"><Intro heading={block.content.heading} body={block.content.description} /><PricingCards block={block} prices={context.resolvedPricing} actions={context.resolvedActions} reason={context.resources.shell.unavailable_reason} locale={context.presentation.page.locale} preview={context.presentation.diagnostics.preview} /><Actions actions={block.content.actions.filter(action => action.kind !== 'purchase' || !block.content.plan_refs.includes(action.plan_ref ?? ''))} context={context} /></section>,
   'faq': (block) => <section id={block.id} data-block={block.kind} className="faq wrap"><Heading text={block.content.heading} />{block.content.items.map((item, index) => <details key={index}><summary aria-label={item.accessible_label}>{item.question}</summary><p>{item.answer}</p></details>)}</section>,
   'footer': (block) => <section id={block.id} data-block={block.kind} className="footer-block wrap" aria-label={block.content.label}>{block.content.links.map((link, index) => <a key={index} href={safeHref(link.target)} aria-label={link.accessible_label}>{link.label}</a>)}</section>,
 };

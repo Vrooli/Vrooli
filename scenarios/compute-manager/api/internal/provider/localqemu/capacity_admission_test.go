@@ -59,12 +59,14 @@ type fakeCapacityBroker struct {
 	verdict     capacity.Verdict
 	releaseRuns int
 	acquires    int
+	noReclaim   bool
 	reattaches  int
 }
 
-func (b *fakeCapacityBroker) AcquireNoReclaim(_ context.Context, owner string, ram, cpu int64) (capacity.Lease, capacity.Verdict, error) {
+func (b *fakeCapacityBroker) Admit(_ context.Context, work capacity.Work) (capacity.RenewableLease, capacity.Verdict, error) {
 	b.acquires++
-	b.owner, b.ram, b.cpu = owner, ram, cpu
+	b.owner, b.ram, b.cpu = work.OwnerID, work.Demand.RAMBytes, work.Demand.CPUMilli
+	b.noReclaim = work.NoReclaim
 	verdict := b.verdict
 	if verdict.Kind == "" {
 		verdict = capacity.Verdict{Kind: "grant"}
@@ -116,20 +118,21 @@ func (b *fakeCapacityBroker) ReleaseRun(context.Context, string, string) error {
 
 func TestBrokerAdmissionAcquiresProfileRAMCPUDiskAndRenews(t *testing.T) {
 	resource := &fakeResourceLease{}
-	disk := &fakeDiskLease{receipt: capacity.DiskJobReceipt{ID: "lease-qemu-1"}}
+	// The ledger, not Compute Manager, chooses the floor.
+	disk := &fakeDiskLease{receipt: capacity.DiskJobReceipt{ID: "lease-qemu-1", Filesystems: []capacity.DiskJobFilesystem{{FloorBytes: 50 << 30}}}}
 	broker := &fakeCapacityBroker{resource: resource, disk: disk}
 	gate := NewBrokerAdmission(broker)
 	lease, err := gate.Acquire(context.Background(), AdmissionRequest{InstanceID: "qemu-1", Workdir: filepath.Join(t.TempDir(), "guest"), Profile: ProfileHeadlessLinux, Memory: "2048", CPUs: 2, DiskPeak: 3 << 30})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if broker.owner != "compute-manager:qemu-1:local-qemu" || broker.ram != 2<<30 || broker.cpu != 2000 {
+	if broker.owner != "compute-manager:qemu-1:local-qemu" || broker.ram != 2<<30 || broker.cpu != 2000 || !broker.noReclaim {
 		t.Fatalf("resource request = owner %q RAM %d CPU %d", broker.owner, broker.ram, broker.cpu)
 	}
-	if broker.request.OwnerID != capacityOwnerID || broker.request.JobID != "qemu-1" || broker.request.FloorBytes != 120<<30 || len(broker.request.Paths) != 1 || broker.request.Paths[0].PeakBytes != 3<<30 {
+	if broker.request.OwnerID != capacityOwnerID || broker.request.JobID != "qemu-1" || broker.request.FloorBytes != 0 || len(broker.request.Paths) != 1 || broker.request.Paths[0].PeakBytes != 3<<30 {
 		t.Fatalf("disk request = %#v", broker.request)
 	}
-	if lease.Receipt.DiskLeaseID != "lease-qemu-1" || lease.Receipt.Profile != ProfileHeadlessLinux || lease.Receipt.DiskPath != broker.request.Paths[0].Path {
+	if lease.Receipt.DiskLeaseID != "lease-qemu-1" || lease.Receipt.DiskFloorBytes != 50<<30 || lease.Receipt.Profile != ProfileHeadlessLinux || lease.Receipt.DiskPath != broker.request.Paths[0].Path {
 		t.Fatalf("persistable receipt = %#v", lease.Receipt)
 	}
 	if err := lease.Heartbeat(context.Background()); err != nil {
@@ -165,7 +168,7 @@ func TestBrokerAdmissionRefusesRAMCPUAndDiskDenialsBeforeAnyQEMUCreate(t *testin
 		broker *fakeCapacityBroker
 	}{
 		{name: "RAM CPU unavailable", broker: &fakeCapacityBroker{resourceErr: errors.New("insufficient host capacity"), verdict: capacity.Verdict{Kind: "deny", Reason: "insufficient RAM/CPU"}}},
-		{name: "disk floor unavailable", broker: &fakeCapacityBroker{resource: &fakeResourceLease{}, diskErr: errors.New("120 GiB floor denied")}},
+		{name: "disk floor unavailable", broker: &fakeCapacityBroker{resource: &fakeResourceLease{}, diskErr: errors.New("host disk floor denied")}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			gate := NewBrokerAdmission(tc.broker)
@@ -179,7 +182,7 @@ func TestBrokerAdmissionRefusesRAMCPUAndDiskDenialsBeforeAnyQEMUCreate(t *testin
 			if tc.name == "RAM CPU unavailable" && (tc.broker.request.OwnerID != "" || tc.broker.resource != nil) {
 				t.Fatalf("RAM/CPU denial proceeded to disk reservation: %#v", tc.broker)
 			}
-			if tc.name == "disk floor unavailable" && (tc.broker.request.FloorBytes != 120<<30 || tc.broker.resource.releases != 1) {
+			if tc.name == "disk floor unavailable" && (tc.broker.request.FloorBytes != 0 || tc.broker.resource.releases != 1) {
 				t.Fatalf("disk refusal did not use/release the composite admission: %#v", tc.broker)
 			}
 		})

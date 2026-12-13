@@ -89,9 +89,14 @@ describe('canonical public landing integration', () => {
     expect(following).toHaveAttribute('aria-selected', 'true');
     expect(metrics.track).toHaveBeenCalledTimes(1);
   });
-  it.each([true, false])('only measures the code artifact on an eligible Aquila campaign visit (%s)', async tagged => {
+  it.each([
+    ['vrooli-blog', 'aquila-launch-2026-09-17', true],
+    ['vrooli-video', 'aquila-launch-2026-09-17', true],
+    ['vrooli-video', 'another-campaign', false],
+    ['other-source', 'aquila-launch-2026-09-17', false],
+  ] as const)('only measures the code artifact for %s / %s', async (source, campaign, tagged) => {
     const route = '/apps/aquila';
-    tagTutorialVisit(tagged ? {} : { utm_campaign: 'another-campaign' });
+    tagTutorialVisit({ utm_source: source, utm_campaign: campaign });
     vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(true);
     vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(100);
     const config = qualifiedArt();

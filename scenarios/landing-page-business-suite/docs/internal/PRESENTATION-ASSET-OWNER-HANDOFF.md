@@ -100,7 +100,7 @@ Backdrop's generated `ReleasedBackdrop` message now exposes the owner proof
 needed by this seam in fields 16–18:
 
 ```proto
-// backdrop-studio/v1/release/release.proto
+// graphics-studio/v1/release/release.proto
 message ReleasedBackdrop {
   // existing fields 1..15
   string job_id = 16;
@@ -141,12 +141,12 @@ ok   landing-page-business-suite-api/internal/presentationassets
 Backdrop owner validation also passes:
 
 ```text
-cd scenarios/backdrop-studio/api
+cd scenarios/graphics-studio/api
 go test ./internal/release ./handlers/release
-ok   backdrop-studio/internal/release
-ok   backdrop-studio/handlers/release
+ok   graphics-studio/internal/release
+ok   graphics-studio/handlers/release
 go test ./internal/render -run 'Test(Candidate|ProceduralLane|ModelBacked)'
-ok   backdrop-studio/internal/render (10.063s)
+ok   graphics-studio/internal/render (10.063s)
 ```
 
 The regression tests are isolated fixtures only. They do not release a real

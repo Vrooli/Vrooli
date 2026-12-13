@@ -3,23 +3,17 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { AlertTriangle, ArrowLeft, ArrowRight, Check, Lock, RefreshCw, SearchX, Sparkles, WifiOff } from 'lucide-react';
 import { SiteShell } from '../site/SiteShell';
+import { formatOwnerPrice } from '../presentation/commerce';
 import { createCheckoutSession, getPlans, isApiError, type PlanOption, type PricingOverview } from '../../../shared/api';
 import { getAttributionContext } from '../../../shared/lib/attribution';
 
 const SHELL_META = { title: 'Checkout', description: 'Secure checkout powered by Stripe.', noindex: true };
 
-function formatCurrency(amount: number, currency = 'usd') {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: currency.toUpperCase(),
-    maximumFractionDigits: 0,
-  }).format(amount / 100);
-}
-
 function describePlan(plan?: PlanOption) {
   if (!plan) return '';
   const interval = plan.billing_interval === 'one_time' ? 'one-time' : plan.billing_interval === 'year' ? 'year' : 'month';
-  const price = typeof plan.amount_cents === 'number' && plan.amount_cents > 0 ? formatCurrency(plan.amount_cents, plan.currency) : 'Custom';
+  const price = !plan.is_variable_amount && Number.isSafeInteger(plan.amount_cents) && plan.amount_cents > 0
+    ? formatOwnerPrice(plan, 'en-US') : 'Custom';
   return interval === 'one-time' ? price : `${price} / ${interval}`;
 }
 
@@ -30,9 +24,13 @@ function getPlanFeatures(plan: PlanOption): string[] {
     : [];
 }
 
-function checkoutOfferName(plan: PlanOption | undefined, bundleName: string | undefined): string {
+function checkoutAppKeys(plan: PlanOption | undefined): string[] {
   const scope = plan?.metadata?.app_entitlements;
-  if (scope && typeof scope === 'object' && !Array.isArray(scope) && Object.keys(scope).length > 0) {
+  return scope && typeof scope === 'object' && !Array.isArray(scope) ? Object.keys(scope).sort() : [];
+}
+
+function checkoutOfferName(plan: PlanOption | undefined, bundleName: string | undefined): string {
+  if (plan && checkoutAppKeys(plan).length) {
     return plan.plan_name.trim() || 'the selected plan';
   }
   return bundleName?.trim() || 'the selected plan';
@@ -158,15 +156,20 @@ export function CheckoutPage() {
     const creditTopupPlans = Array.isArray(pricing.credit_topups) ? pricing.credit_topups : [];
     const candidates = [...monthlyPlans, ...yearlyPlans, ...creditTopupPlans].filter((plan) => plan.display_enabled);
     if (priceParam) {
-      return candidates.find((plan) => plan.stripe_price_id === priceParam);
+      const exact = candidates.filter((plan) => plan.stripe_price_id === priceParam);
+      return exact.length === 1 ? exact[0] : undefined;
     }
     if (planParam) {
-      return candidates.find((plan) => (
-        plan.plan_tier.trim().toLowerCase() === planParam
-        || plan.plan_name.trim().toLowerCase() === planParam
-      ));
+      const names = candidates.filter((plan) => plan.plan_name.trim().toLowerCase() === planParam);
+      if (names.length) return names.length === 1 ? names[0] : undefined;
+      const tiers = candidates.filter((plan) => plan.plan_tier.trim().toLowerCase() === planParam);
+      if (tiers.length <= 1) return tiers[0];
+      const scopes = new Set(tiers.map((plan) => JSON.stringify(checkoutAppKeys(plan))));
+      const monthly = tiers.filter((plan) => plan.billing_interval === 'month');
+      // Existing tier links prefer monthly when the yearly offer covers the same apps.
+      return scopes.size === 1 && monthly.length === 1 ? monthly[0] : undefined;
     }
-    return candidates[0];
+    return undefined;
   }, [planParam, pricing, priceParam]);
   const selectedPlanFeatures = useMemo(
     () => (selectedPlan ? getPlanFeatures(selectedPlan) : []),
@@ -256,11 +259,13 @@ export function CheckoutPage() {
     });
   }
 
-  if (pricing && (priceParam || planParam) && !selectedPlan) {
+  const hasPublishedOffers = [pricing?.monthly, pricing?.yearly, pricing?.credit_topups]
+    .some((plans) => plans?.some((plan) => plan.display_enabled));
+  if (pricing && (priceParam || planParam || hasPublishedOffers) && !selectedPlan) {
     return status({
-      icon: <SearchX />, tone: 'danger', title: 'Plan unavailable',
-      body: 'The requested plan is not available. Choose a current plan from the landing page and try again.',
-      actions: back,
+      icon: <SearchX />, tone: 'danger', title: priceParam || planParam ? 'Plan unavailable' : 'Choose a plan',
+      body: 'Choose a specific subscription or credit pack from the pricing page to continue.',
+      actions: <Link className="button button-primary" to="/#plans">View plans</Link>,
     });
   }
 
@@ -297,7 +302,7 @@ export function CheckoutPage() {
                     <p>{describePlan(selectedPlan)}</p>
                     {selectedPlan.intro_enabled && selectedPlan.intro_amount_cents != null && (
                       <small>
-                        Intro {formatCurrency(selectedPlan.intro_amount_cents, selectedPlan.currency)} for{' '}
+                        Intro {formatOwnerPrice({ amount_cents: selectedPlan.intro_amount_cents, currency: selectedPlan.currency }, 'en-US')} for{' '}
                         {selectedPlan.intro_periods || 1} month{selectedPlan.intro_periods === 1 ? '' : 's'}
                       </small>
                     )}

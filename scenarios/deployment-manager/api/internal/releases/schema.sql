@@ -101,10 +101,21 @@ CREATE TABLE IF NOT EXISTS release_operation_cloud_steps (
     recovery_state TEXT,
     recovery_preview_ref TEXT,
     recovery_receipt_json TEXT,
+    recovery_release_digest TEXT,
     recovery_reason TEXT,
+    recovery_target_verification_receipt_json TEXT,
+    recovery_target_verification_key TEXT,
+    recovery_target_verification_request_digest TEXT,
+    recovery_target_verification_state TEXT,
+    recovery_target_verification_attempted_at TIMESTAMP,
     managed_dns_state TEXT,
     managed_dns_reason TEXT,
     managed_dns_evidence_sha256 TEXT,
+    target_verification_receipt_json TEXT,
+    target_verification_key TEXT,
+    target_verification_request_digest TEXT,
+    target_verification_state TEXT,
+    target_verification_attempted_at TIMESTAMP,
     reason TEXT,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
@@ -117,6 +128,21 @@ CREATE TABLE IF NOT EXISTS release_candidates (
     candidate_id TEXT PRIMARY KEY,
     canonical_json TEXT NOT NULL,
     artifact_manifest_digest TEXT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+-- Immutable pre-build identities for desktop qualification. These are not
+-- release_candidates: final candidates are registered only after S2D returns
+-- custody refs and DM can compute the complete artifact manifest digest.
+CREATE TABLE IF NOT EXISTS release_candidate_intents (
+    candidate_intent_id TEXT PRIMARY KEY,
+    canonical_json TEXT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_release_candidate_intents_source_release_digest
+    ON release_candidate_intents(json_extract(canonical_json, '$.source_release_digest'));
+CREATE TABLE IF NOT EXISTS release_candidate_intent_finalizations (
+    candidate_intent_id TEXT PRIMARY KEY REFERENCES release_candidate_intents(candidate_intent_id),
+    candidate_id TEXT NOT NULL UNIQUE REFERENCES release_candidates(candidate_id),
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE TABLE IF NOT EXISTS release_destination_revisions (
@@ -183,6 +209,7 @@ CREATE TABLE IF NOT EXISTS release_recovery_receipts (
     outcome TEXT NOT NULL,
     health TEXT NOT NULL,
     bundle_sha256 TEXT,
+    release_digest TEXT,
     external_receipt TEXT NOT NULL,
     observed_at TIMESTAMP NOT NULL,
     dry_run INTEGER NOT NULL DEFAULT 0,

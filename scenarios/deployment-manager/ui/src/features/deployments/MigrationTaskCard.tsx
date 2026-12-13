@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Workflow, ExternalLink, CheckCircle2 } from "lucide-react";
-import { Button } from "../../components/ui/button";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { Label } from "../../components/ui/label";
-import { Badge } from "../../components/ui/badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { reportMigrationTask, type MigrationTaskFeedback } from "../../lib/api";
 import { getErrorMessage } from "../../lib/utils";
 
@@ -14,7 +14,7 @@ interface MigrationTaskCardProps {
 }
 
 // statusVariant maps a backlog item status to a badge variant.
-function statusVariant(status: string): "default" | "success" | "warning" | "secondary" {
+function statusVariant(status: string): "neutral" | "success" | "warning" | "neutral" {
   switch (status.toLowerCase()) {
     case "done":
     case "completed":
@@ -24,9 +24,9 @@ function statusVariant(status: string): "default" | "success" | "warning" | "sec
       return "warning";
     case "queued":
     case "pending":
-      return "default";
+      return "neutral";
     default:
-      return "secondary";
+      return "neutral";
   }
 }
 
@@ -109,7 +109,7 @@ export function MigrationTaskCard({ defaultScenario }: MigrationTaskCardProps) {
         onClick={() => mutation.mutate()}
         disabled={!canSubmit || mutation.isPending}
         className="gap-2"
-      >
+       variant="primary" shape="pill">
         <Workflow className="h-4 w-4" />
         {mutation.isPending ? "Filing..." : "File migration task"}
       </Button>
@@ -127,10 +127,10 @@ export function MigrationTaskCard({ defaultScenario }: MigrationTaskCardProps) {
             {feedback.deduped ? "Linked to existing backlog item" : "Backlog item created"}
           </div>
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <Badge variant={statusVariant(feedback.status)}>{feedback.status || "unknown"}</Badge>
-            <Badge variant="outline">priority {feedback.priority}</Badge>
+            <Badge tone={statusVariant(feedback.status)}>{feedback.status || "unknown"}</Badge>
+            <Badge tone="neutral">priority {feedback.priority}</Badge>
             {typeof feedback.queue_position === "number" && (
-              <Badge variant="secondary">{feedback.queue_position} ahead in queue</Badge>
+              <Badge tone="neutral">{feedback.queue_position} ahead in queue</Badge>
             )}
           </div>
           <div className="text-xs text-slate-400 break-all">{feedback.item_id}</div>

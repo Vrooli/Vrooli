@@ -33,6 +33,10 @@ func TestRunPublishPipelineConnectRequestsDeployOnly(t *testing.T) {
 		if deploy == nil || deploy.GetCandidateId() != "candidate-1" || deploy.GetDestinationRevisionId() != "destination-1" || deploy.GetAuthorizationEpoch() != 7 || deploy.GetReadinessReviewKey() != "review-1" {
 			t.Fatalf("release identity = %+v", deploy)
 		}
+		qualification := deploy.GetCandidateQualification()
+		if qualification == nil || qualification.GetScenario() != "qualified-app" || qualification.GetProfileId() != "desktop-prod" || qualification.GetCandidateCommit() != "0123456789abcdef" || qualification.GetArtifactManifestDigest() != "sha256:manifest" || qualification.GetPolicyVersion() != 4 || qualification.GetCandidateId() != "candidate-1" || qualification.GetDestinationRevisionId() != "destination-1" || qualification.GetAuthorizationEpoch() != 7 || len(qualification.GetTargets()) != 1 || qualification.GetTargets()[0] != "linux-x64" {
+			t.Fatalf("candidate qualification identity = %+v", qualification)
+		}
 		proof := deploy.GetAppimageSignatures()["linux-x64"]
 		if len(deploy.GetAppimageSignatures()) != 1 || proof.GetDigest() != "sha512:approved" || proof.GetSignerRef() != "release-authority" {
 			t.Fatalf("approved Linux signature identity was not projected: %+v", deploy.GetAppimageSignatures())
@@ -54,12 +58,30 @@ func TestRunPublishPipelineConnectRequestsDeployOnly(t *testing.T) {
 		ExpectedArtifactDigests: map[string]string{"linux-x64": "sha256:artifact"},
 		ReleaseVersion:          "1.2.3",
 		CandidateID:             "candidate-1", DestinationRevisionID: "destination-1", AuthorizationEpoch: 7, ReadinessReviewKey: "review-1",
-		DeployConfig: &PublishDeployConfig{AppImageSignatures: signatures, AppKey: "qualified-app", ReleaseID: "release-1", Channel: "stable", CandidateID: "candidate-1", DestinationRevisionID: "destination-1", AuthorizationEpoch: 7, ReadinessReviewKey: "review-1"},
+		DeployConfig: &PublishDeployConfig{AppImageSignatures: signatures, AppKey: "qualified-app", ReleaseID: "release-1", Channel: "stable", CandidateID: "candidate-1", DestinationRevisionID: "destination-1", AuthorizationEpoch: 7, ReadinessReviewKey: "review-1", CandidateQualification: &PublishQualificationBinding{Scenario: "qualified-app", ProfileID: "desktop-prod", CandidateCommit: "0123456789abcdef", ArtifactManifestDigest: "sha256:manifest", Targets: []string{"linux-x64"}, Channel: "stable", PolicyVersion: 4, CandidateID: "candidate-1", DestinationRevisionID: "destination-1", AuthorizationEpoch: 7}},
 	})
 	if err != nil {
 		t.Fatalf("RunPublishPipelineConnect() error = %v", err)
 	}
 	if response.PipelineID != "pipe-1" {
 		t.Fatalf("pipeline id = %q, want pipe-1", response.PipelineID)
+	}
+}
+
+func TestValidatePublishQualificationRejectsIncompleteOrMismatchedIdentity(t *testing.T) {
+	req := &PublishPipelineRequest{ScenarioName: "demo", ArtifactDigest: "sha256:manifest", Platforms: []string{"linux-x64"}}
+	deploy := &PublishDeployConfig{ReleaseID: "release-1", Channel: "stable", CandidateID: "candidate-1", DestinationRevisionID: "destination-1", AuthorizationEpoch: 2,
+		CandidateQualification: &PublishQualificationBinding{Scenario: "demo", ProfileID: "profile-1", CandidateCommit: "commit-1", ArtifactManifestDigest: "sha256:manifest", Targets: []string{"linux-x64"}, Channel: "stable", PolicyVersion: 3, CandidateID: "candidate-1", DestinationRevisionID: "destination-1", AuthorizationEpoch: 2}}
+	if err := validatePublishQualification(req, deploy); err != nil {
+		t.Fatalf("valid qualification rejected: %v", err)
+	}
+	deploy.CandidateQualification.PolicyVersion = 0
+	if err := validatePublishQualification(req, deploy); err == nil {
+		t.Fatal("missing policy version accepted")
+	}
+	deploy.CandidateQualification.PolicyVersion = 3
+	deploy.CandidateQualification.Targets = []string{"windows-x64"}
+	if err := validatePublishQualification(req, deploy); err == nil {
+		t.Fatal("qualification for a different target accepted")
 	}
 }

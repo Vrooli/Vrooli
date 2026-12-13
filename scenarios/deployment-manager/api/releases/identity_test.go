@@ -1,11 +1,26 @@
 package releases
 
 import (
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/vrooli/api-core/targetmodel"
 )
+
+func TestCandidateIntentRequiresCanonicalBareS2CReleaseDigest(t *testing.T) {
+	base := CandidateIntent{Scenario: "lpbs", ProfileID: "desktop", CandidateCommit: "commit", ProfileRevision: "profile-v1", ExpectedLinuxSignerRef: "gpg:test", PolicyDigest: "policy", Targets: []TargetIdentity{{ID: "linux-x64", Platform: "desktop", OS: "linux", Architecture: "x64", Format: "appimage"}}, Channel: "stable", PolicyVersion: 1, DestinationRevisionID: "destination", AuthorizationEpoch: 1, SourceReleaseDigest: strings.Repeat("a", 64)}
+	if _, err := base.Canonical(); err != nil {
+		t.Fatalf("canonical S2C SHA256 rejected: %v", err)
+	}
+	for _, digest := range []string{"sha256:" + strings.Repeat("a", 64), strings.ToUpper(strings.Repeat("a", 64)), strings.Repeat("g", 64), strings.Repeat("a", 63)} {
+		intent := base
+		intent.SourceReleaseDigest = digest
+		if _, err := intent.Canonical(); err == nil {
+			t.Errorf("accepted noncanonical source release digest %q", digest)
+		}
+	}
+}
 
 func candidateFixture() Candidate {
 	return Candidate{

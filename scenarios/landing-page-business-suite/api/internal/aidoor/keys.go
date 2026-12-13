@@ -38,7 +38,78 @@ type Key struct {
 	ExpiresAt  int64  `json:"expires_at"`
 }
 
-type KeyStore struct{ DB *sql.DB }
+// keyDatabase is the request-scoped SQL surface KeyStore needs. Accepting the
+// routed substrate here lets owner methods follow the request's rehearsal
+// lease while keeping tests free to use a direct in-memory *sql.DB.
+type keyDatabase interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}
+
+type KeyStore struct{ DB keyDatabase }
+
+// AccountingReceipt returns the caller-safe accounting state for an operation.
+// The store owns the reservation join so transport code does not depend on its
+// persistence schema.
+func (s KeyStore) AccountingReceipt(ctx context.Context, operation string, key Key) (string, *int64, error) {
+	var actual, charged sql.NullInt64
+	var status sql.NullString
+	// Bind the operation twice so each engine infers the native reservation ID
+	// type without casting its indexed column (Postgres UUID, SQLite text).
+	err := s.DB.QueryRowContext(ctx, `SELECT c.actual_credits,r.status,r.charged_amount
+ FROM ai_key_charges c
+ LEFT JOIN business_account_credit_reservations r ON r.id=$3 AND r.business_account_id=$4 AND r.actor_identity=$5
+ WHERE c.operation_id=$1 AND c.key_id=$2`, operation, key.ID, operation, key.Account, key.Actor).Scan(&actual, &status, &charged)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "unknown", nil, nil
+	}
+	if err != nil {
+		return "", nil, err
+	}
+	if !status.Valid && !(actual.Valid && actual.Int64 == 0) {
+		// A cap claim alone cannot authorize recovery of a hold belonging to a
+		// different account/actor, even if persisted data is inconsistent.
+		return "unknown", nil, nil
+	}
+	if (status.String == "finalized" || status.String == "overrun") && charged.Valid {
+		return "settled", &charged.Int64, nil
+	}
+	if status.String == "released" || (!status.Valid && actual.Valid && actual.Int64 == 0) {
+		zero := int64(0)
+		return "released", &zero, nil
+	}
+	return "pending", nil, nil
+}
+
+func (s KeyStore) chargedReservationAmount(ctx context.Context, operation, account string) (int64, error) {
+	var charged int64
+	err := s.DB.QueryRowContext(ctx, `SELECT charged_amount FROM business_account_credit_reservations WHERE id=$1 AND business_account_id=$2`, operation, account).Scan(&charged)
+	return charged, err
+}
+
+func (s KeyStore) beginGatewayRun(ctx context.Context, operation string, key Key, featureID, role, digest string) error {
+	if _, err := s.DB.ExecContext(ctx, `INSERT INTO ai_gateway_run_operations(operation_id,key_id,feature_id,role,request_digest) VALUES($1,$2,$3,$4,$5) ON CONFLICT(operation_id) DO NOTHING`, operation, key.ID, featureID, role, digest); err != nil {
+		return err
+	}
+	var oldKey, oldFeature, oldRole, oldDigest string
+	if err := s.DB.QueryRowContext(ctx, `SELECT key_id,feature_id,role,request_digest FROM ai_gateway_run_operations WHERE operation_id=$1`, operation).Scan(&oldKey, &oldFeature, &oldRole, &oldDigest); err != nil {
+		return err
+	}
+	if oldKey != key.ID || oldFeature != featureID || oldRole != role || oldDigest != digest {
+		return errors.New("Gateway run operation conflicts with prior scope")
+	}
+	return nil
+}
+
+func (s KeyStore) IsGatewayRun(ctx context.Context, operation string, key Key) (bool, error) {
+	var found int
+	err := s.DB.QueryRowContext(ctx, `SELECT 1 FROM ai_gateway_run_operations WHERE operation_id=$1 AND key_id=$2`, operation, key.ID).Scan(&found)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	return err == nil, err
+}
 
 func randomID() string {
 	b := make([]byte, 32)

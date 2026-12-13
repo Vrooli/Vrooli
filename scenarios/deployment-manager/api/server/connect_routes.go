@@ -65,6 +65,15 @@ func (s *Server) setupRoutes() {
 		s.Router.HandleFunc("/api/v1/releases/{release_id}/dossier", s.ReleasesHandler.Dossier).Methods(http.MethodGet)
 		s.Router.HandleFunc("/api/v1/releases/{release_id}/health", s.ReleasesHandler.Health).Methods(http.MethodGet)
 	}
+	if s.CloudCandidatesHandler != nil {
+		s.Router.HandleFunc("/api/v1/cloud/candidates", s.CloudCandidatesHandler.List).Methods(http.MethodGet)
+	}
+	if s.CloudDeploymentsHandler != nil {
+		s.Router.HandleFunc("/api/v1/cloud/deployments", s.CloudDeploymentsHandler.List).Methods(http.MethodGet)
+	}
+	if s.CloudCandidateBuildHandler != nil {
+		s.Router.HandleFunc("/api/v1/cloud/candidates/build", s.CloudCandidateBuildHandler.Build).Methods(http.MethodPost)
+	}
 	// Offer Desk's release ladder reads the latest release-side readiness
 	// projection through this seam. Mount it when the release repository is
 	// wired so the consumer no longer receives a 404.

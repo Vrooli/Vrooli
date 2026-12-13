@@ -9,7 +9,7 @@ import (
 
 func capabilityDocument() Document {
 	a := testApp("web-console", "aquila", "aquila-page", VisibilityPublic, PublicationPublished, true)
-	b := testApp("backdrop-studio", "backdrop-studio", "backdrop-page", VisibilityPublic, PublicationPublished, true)
+	b := testApp("graphics-studio", "graphics-studio", "backdrop-page", VisibilityPublic, PublicationPublished, true)
 	private := testApp("private-app", "private-app", "private-page", VisibilityPrivate, PublicationDraft, false)
 	b.Capabilities = []Capability{{ID: "public-cap", Label: "Visible capability", Benefits: []string{"Configured public benefit"}, Status: CapabilityPreview, StatusLabel: "Preview", EvidenceRefs: []string{"fixture:public"}}}
 	private.Capabilities = []Capability{{ID: "secret-cap", Label: "Secret capability", Benefits: []string{"Secret benefit"}, Status: CapabilityPreview, StatusLabel: "Preview", EvidenceRefs: []string{"fixture:private"}}}

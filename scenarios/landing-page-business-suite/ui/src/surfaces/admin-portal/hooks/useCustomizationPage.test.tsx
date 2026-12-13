@@ -30,8 +30,8 @@ vi.mock('../controllers/variantEditorController', () => ({
 }));
 
 // Mock toast and inline alert
-vi.mock('../../../shared/ui/useToast', () => ({
-  useToast: () => ({
+vi.mock('../../../shared/ui/useNotifications', () => ({
+  useNotifications: () => ({
     success: toastSuccessMock,
     error: vi.fn(),
   }),

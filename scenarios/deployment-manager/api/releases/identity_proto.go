@@ -23,6 +23,40 @@ func targetIdentityFromProto(value *releasesv1.TargetIdentity) (TargetIdentity, 
 	return (TargetIdentity{ID: value.GetId(), Platform: value.GetPlatform(), OS: value.GetOs(), Architecture: value.GetArchitecture(), Format: value.GetFormat()}).canonical()
 }
 
+func (i CandidateIntent) Proto() (*releasesv1.CandidateIntent, error) {
+	canonical, err := i.Canonical()
+	if err != nil {
+		return nil, err
+	}
+	var declaration *releasesv1.CapabilityDeclaration
+	if canonical.CapabilityDeclaration != nil {
+		declaration = &releasesv1.CapabilityDeclaration{SupportOwner: canonical.CapabilityDeclaration.SupportOwner, IncidentOwner: canonical.CapabilityDeclaration.IncidentOwner, CustomerContact: canonical.CapabilityDeclaration.CustomerContact, ReleaseAuthority: canonical.CapabilityDeclaration.ReleaseAuthority, RollbackAuthority: canonical.CapabilityDeclaration.RollbackAuthority, DegradedModeAuthority: canonical.CapabilityDeclaration.DegradedModeAuthority}
+	}
+	targets := make([]*releasesv1.TargetIdentity, 0, len(canonical.Targets))
+	for _, target := range canonical.Targets {
+		targets = append(targets, target.Proto())
+	}
+	return &releasesv1.CandidateIntent{Scenario: canonical.Scenario, ProfileId: canonical.ProfileID, CandidateCommit: canonical.CandidateCommit, ProfileRevision: canonical.ProfileRevision, ExpectedLinuxSignerRef: canonical.ExpectedLinuxSignerRef, PolicyDigest: canonical.PolicyDigest, CapabilityDeclaration: declaration, Targets: targets, Channel: canonical.Channel, PolicyVersion: canonical.PolicyVersion, DestinationRevisionId: canonical.DestinationRevisionID, AuthorizationEpoch: canonical.AuthorizationEpoch, SourceReleaseDigest: canonical.SourceReleaseDigest}, nil
+}
+
+func CandidateIntentFromProto(value *releasesv1.CandidateIntent) (CandidateIntent, error) {
+	if value == nil {
+		return CandidateIntent{}, fmt.Errorf("candidate intent is required")
+	}
+	intent := CandidateIntent{Scenario: value.GetScenario(), ProfileID: value.GetProfileId(), CandidateCommit: value.GetCandidateCommit(), ProfileRevision: value.GetProfileRevision(), ExpectedLinuxSignerRef: value.GetExpectedLinuxSignerRef(), PolicyDigest: value.GetPolicyDigest(), Channel: value.GetChannel(), PolicyVersion: value.GetPolicyVersion(), DestinationRevisionID: value.GetDestinationRevisionId(), AuthorizationEpoch: value.GetAuthorizationEpoch(), SourceReleaseDigest: value.GetSourceReleaseDigest()}
+	for _, target := range value.GetTargets() {
+		canonicalTarget, err := targetIdentityFromProto(target)
+		if err != nil {
+			return CandidateIntent{}, err
+		}
+		intent.Targets = append(intent.Targets, canonicalTarget)
+	}
+	if declaration := value.GetCapabilityDeclaration(); declaration != nil {
+		intent.CapabilityDeclaration = &CapabilityDeclaration{SupportOwner: declaration.GetSupportOwner(), IncidentOwner: declaration.GetIncidentOwner(), CustomerContact: declaration.GetCustomerContact(), ReleaseAuthority: declaration.GetReleaseAuthority(), RollbackAuthority: declaration.GetRollbackAuthority(), DegradedModeAuthority: declaration.GetDegradedModeAuthority()}
+	}
+	return intent.Canonical()
+}
+
 // Proto converts the canonical candidate, including the computed candidate id.
 func (c Candidate) Proto() (*releasesv1.Candidate, error) {
 	canonical, err := c.Canonical()
@@ -206,7 +240,7 @@ func (r RecoveryReceipt) Proto() *releasesv1.RecoveryReceipt {
 	return &releasesv1.RecoveryReceipt{
 		ReleaseId: r.ReleaseID, CandidateId: r.CandidateID, DestinationRevisionId: r.DestinationRevisionID,
 		DeploymentId: r.DeploymentID, Action: r.Action, Outcome: r.Outcome, Health: r.Health,
-		BundleSha256: r.BundleSHA256, ExternalReceipt: r.ExternalReceipt, ObservedAt: protoTime(r.ObservedAt), DryRun: r.DryRun,
+		BundleSha256: r.BundleSHA256, ReleaseDigest: r.ReleaseDigest, ExternalReceipt: r.ExternalReceipt, ObservedAt: protoTime(r.ObservedAt), DryRun: r.DryRun,
 	}
 }
 
@@ -324,7 +358,7 @@ func (s *CloudStep) Proto() *releasesv1.ReleaseCloudStep {
 	if s == nil {
 		return nil
 	}
-	return &releasesv1.ReleaseCloudStep{OperationId: s.OperationID, Fence: s.Fence, RequestKey: s.RequestKey, RequestDigest: s.RequestDigest, State: s.State, DeploymentId: s.DeploymentID, OwnerOperationId: s.OwnerOperationID, ReceiptJson: string(s.Receipt), Reason: s.Reason, UpdatedAt: protoTime(s.UpdatedAt), VerificationReceiptJson: string(s.VerificationReceipt), RecoveryIdempotencyKey: s.RecoveryIdempotencyKey, RecoveryOwnerOperationId: s.RecoveryOwnerOperationID, RecoveryState: s.RecoveryState, RecoveryPreviewRef: s.RecoveryPreviewRef, RecoveryReceiptJson: string(s.RecoveryReceipt), RecoveryReason: s.RecoveryReason, VerificationKey: s.VerificationKey, VerificationRequestDigest: s.VerificationRequestDigest, VerificationState: s.VerificationState, VerificationAttemptedAt: protoTime(pointerTime(s.VerificationAttemptedAt)), ManagedDnsState: s.ManagedDNSState, ManagedDnsReason: s.ManagedDNSReason, ManagedDnsEvidenceSha256: s.ManagedDNSEvidenceSHA256}
+	return &releasesv1.ReleaseCloudStep{OperationId: s.OperationID, Fence: s.Fence, RequestKey: s.RequestKey, RequestDigest: s.RequestDigest, State: s.State, DeploymentId: s.DeploymentID, OwnerOperationId: s.OwnerOperationID, ReceiptJson: string(s.Receipt), Reason: s.Reason, UpdatedAt: protoTime(s.UpdatedAt), VerificationReceiptJson: string(s.VerificationReceipt), RecoveryIdempotencyKey: s.RecoveryIdempotencyKey, RecoveryOwnerOperationId: s.RecoveryOwnerOperationID, RecoveryState: s.RecoveryState, RecoveryPreviewRef: s.RecoveryPreviewRef, RecoveryReceiptJson: string(s.RecoveryReceipt), RecoveryReleaseDigest: s.RecoveryReleaseDigest, RecoveryReason: s.RecoveryReason, VerificationKey: s.VerificationKey, VerificationRequestDigest: s.VerificationRequestDigest, VerificationState: s.VerificationState, VerificationAttemptedAt: protoTime(pointerTime(s.VerificationAttemptedAt)), ManagedDnsState: s.ManagedDNSState, ManagedDnsReason: s.ManagedDNSReason, ManagedDnsEvidenceSha256: s.ManagedDNSEvidenceSHA256, TargetVerificationReceiptJson: string(s.TargetVerificationReceipt), TargetVerificationKey: s.TargetVerificationKey, TargetVerificationRequestDigest: s.TargetVerificationRequestDigest, TargetVerificationState: s.TargetVerificationState, TargetVerificationAttemptedAt: protoTime(pointerTime(s.TargetVerificationAttemptedAt)), RecoveryTargetVerificationReceiptJson: string(s.RecoveryTargetVerificationReceipt), RecoveryTargetVerificationKey: s.RecoveryTargetVerificationKey, RecoveryTargetVerificationRequestDigest: s.RecoveryTargetVerificationRequestDigest, RecoveryTargetVerificationState: s.RecoveryTargetVerificationState, RecoveryTargetVerificationAttemptedAt: protoTime(pointerTime(s.RecoveryTargetVerificationAttemptedAt))}
 }
 
 func operationFromProto(value *releasesv1.ReleaseOperation) Operation {
@@ -345,7 +379,17 @@ func operationFromProto(value *releasesv1.ReleaseOperation) Operation {
 		if !attemptedAt.IsZero() {
 			attemptedAtPtr = &attemptedAt
 		}
-		cloudStep = &CloudStep{OperationID: wire.GetOperationId(), Fence: wire.GetFence(), RequestKey: wire.GetRequestKey(), RequestDigest: wire.GetRequestDigest(), State: wire.GetState(), DeploymentID: wire.GetDeploymentId(), OwnerOperationID: wire.GetOwnerOperationId(), Receipt: json.RawMessage(wire.GetReceiptJson()), VerificationReceipt: json.RawMessage(wire.GetVerificationReceiptJson()), VerificationKey: wire.GetVerificationKey(), VerificationRequestDigest: wire.GetVerificationRequestDigest(), VerificationState: wire.GetVerificationState(), VerificationAttemptedAt: attemptedAtPtr, RecoveryIdempotencyKey: wire.GetRecoveryIdempotencyKey(), RecoveryOwnerOperationID: wire.GetRecoveryOwnerOperationId(), RecoveryState: wire.GetRecoveryState(), RecoveryPreviewRef: wire.GetRecoveryPreviewRef(), RecoveryReceipt: json.RawMessage(wire.GetRecoveryReceiptJson()), RecoveryReason: wire.GetRecoveryReason(), Reason: wire.GetReason(), ManagedDNSState: wire.GetManagedDnsState(), ManagedDNSReason: wire.GetManagedDnsReason(), ManagedDNSEvidenceSHA256: wire.GetManagedDnsEvidenceSha256(), UpdatedAt: fromProtoTime(wire.GetUpdatedAt())}
+		targetAttemptedAt := fromProtoTime(wire.GetTargetVerificationAttemptedAt())
+		var targetAttemptedAtPtr *time.Time
+		if !targetAttemptedAt.IsZero() {
+			targetAttemptedAtPtr = &targetAttemptedAt
+		}
+		recoveryTargetAttemptedAt := fromProtoTime(wire.GetRecoveryTargetVerificationAttemptedAt())
+		var recoveryTargetAttemptedAtPtr *time.Time
+		if !recoveryTargetAttemptedAt.IsZero() {
+			recoveryTargetAttemptedAtPtr = &recoveryTargetAttemptedAt
+		}
+		cloudStep = &CloudStep{OperationID: wire.GetOperationId(), Fence: wire.GetFence(), RequestKey: wire.GetRequestKey(), RequestDigest: wire.GetRequestDigest(), State: wire.GetState(), DeploymentID: wire.GetDeploymentId(), OwnerOperationID: wire.GetOwnerOperationId(), Receipt: json.RawMessage(wire.GetReceiptJson()), VerificationReceipt: json.RawMessage(wire.GetVerificationReceiptJson()), VerificationKey: wire.GetVerificationKey(), VerificationRequestDigest: wire.GetVerificationRequestDigest(), VerificationState: wire.GetVerificationState(), VerificationAttemptedAt: attemptedAtPtr, TargetVerificationReceipt: json.RawMessage(wire.GetTargetVerificationReceiptJson()), TargetVerificationKey: wire.GetTargetVerificationKey(), TargetVerificationRequestDigest: wire.GetTargetVerificationRequestDigest(), TargetVerificationState: wire.GetTargetVerificationState(), TargetVerificationAttemptedAt: targetAttemptedAtPtr, RecoveryIdempotencyKey: wire.GetRecoveryIdempotencyKey(), RecoveryOwnerOperationID: wire.GetRecoveryOwnerOperationId(), RecoveryState: wire.GetRecoveryState(), RecoveryPreviewRef: wire.GetRecoveryPreviewRef(), RecoveryReceipt: json.RawMessage(wire.GetRecoveryReceiptJson()), RecoveryReleaseDigest: wire.GetRecoveryReleaseDigest(), RecoveryTargetVerificationReceipt: json.RawMessage(wire.GetRecoveryTargetVerificationReceiptJson()), RecoveryTargetVerificationKey: wire.GetRecoveryTargetVerificationKey(), RecoveryTargetVerificationRequestDigest: wire.GetRecoveryTargetVerificationRequestDigest(), RecoveryTargetVerificationState: wire.GetRecoveryTargetVerificationState(), RecoveryTargetVerificationAttemptedAt: recoveryTargetAttemptedAtPtr, RecoveryReason: wire.GetRecoveryReason(), Reason: wire.GetReason(), ManagedDNSState: wire.GetManagedDnsState(), ManagedDNSReason: wire.GetManagedDnsReason(), ManagedDNSEvidenceSHA256: wire.GetManagedDnsEvidenceSha256(), UpdatedAt: fromProtoTime(wire.GetUpdatedAt())}
 	}
 	var acquireReceipt *CloudAcquireReceipt
 	if wire := value.GetCloudAcquireReceipt(); wire != nil && wire.GetSourceReceipt() != nil {

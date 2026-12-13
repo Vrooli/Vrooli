@@ -79,6 +79,9 @@ type Server struct {
 	BuildHandler               *build.Handler
 	ApprovalsHandler           *deployments.ApprovalsHandler
 	PublishedVersionsHandler   *deployments.PublishedVersionsHandler
+	CloudCandidatesHandler     *deployments.CloudCandidatesHandler
+	CloudDeploymentsHandler    *deployments.CloudDeploymentsHandler
+	CloudCandidateBuildHandler *deployments.CloudCandidateBuildHandler
 	LPBSConfigHandler          *profiles.LPBSConfigHandler
 	ReleasesHandler            *releases.Handler
 	MigrationTasksHandler      *migrationtasks.Handler
@@ -340,6 +343,22 @@ func New() (*Server, error) {
 	} else {
 		LogStructured("cloud health client unavailable", map[string]interface{}{"error": err.Error()})
 	}
+	var cloudUpdatePreview cloudUpdatePreviewClient
+	if previewClient, ok := cloudClient.(cloudUpdatePreviewClient); ok {
+		cloudUpdatePreview = previewClient
+	}
+	var cloudCandidates *deployments.CloudCandidatesHandler
+	if reader, ok := cloudClient.(deployments.CloudImmutableCandidateReader); ok {
+		cloudCandidates = deployments.NewCloudCandidatesHandler(reader, func(r *http.Request) error { return authz.RequireRead(r.Context()) })
+	}
+	var cloudDeployments *deployments.CloudDeploymentsHandler
+	if reader, ok := cloudClient.(deployments.CloudDeploymentReader); ok {
+		cloudDeployments = deployments.NewCloudDeploymentsHandler(reader, func(r *http.Request) error { return authz.RequireRead(r.Context()) })
+	}
+	var cloudCandidateBuild *deployments.CloudCandidateBuildHandler
+	if builder, ok := cloudClient.(deployments.CloudImmutableCandidateBuilder); ok {
+		cloudCandidateBuild = deployments.NewCloudCandidateBuildHandler(builder, func(r *http.Request) error { return authz.RequireWrite(r.Context()) })
+	}
 	// The LPBS destination may start after deployment-manager, so resolve the
 	// owner lazily. A failed discovery is retried on the next release request
 	// instead of disabling publication for the process lifetime.
@@ -363,20 +382,23 @@ func New() (*Server, error) {
 		BundlesHandler: bundles.NewHandlerWithSigning(secrets.NewClient(), profilesRepo, signingRepo, logFn).WithProductionReleaseExportAuthorization(func(ctx context.Context) error {
 			return authz.RequireProductionReleasePreparation(ctx)
 		}),
-		ProfilesHandler:          profiles.NewHandler(profilesRepo, logFn),
-		SigningHandler:           codesigning.NewHandler(signingRepo, logFn),
-		BuildHandler:             build.NewHandler(profilesRepo, logFn),
-		ApprovalsHandler:         approvalsHandler,
-		PublishedVersionsHandler: deployments.NewPublishedVersionsHandler(publishedVersionsRepo, logFn),
-		LPBSConfigHandler:        profiles.NewLPBSConfigHandler(profilesRepo, lpbsConfigRepo, logFn),
-		MigrationTasksHandler:    migrationtasks.NewHandler(logFn),
-		EvidencePath:             evidencePath,
-		EvidenceHandler:          evidenceHandler,
-		ProfilesConnectPath:      profilesConnectPath,
-		ProfilesConnectHandler:   profilesConnectHandler,
-		LPBSConfigRepo:           lpbsConfigRepo,
-		ReleasesRepo:             releasesRepo,
-		ReadinessRepo:            readinessRepo,
+		ProfilesHandler:            profiles.NewHandler(profilesRepo, logFn),
+		SigningHandler:             codesigning.NewHandler(signingRepo, logFn),
+		BuildHandler:               build.NewHandler(profilesRepo, logFn),
+		ApprovalsHandler:           approvalsHandler,
+		PublishedVersionsHandler:   deployments.NewPublishedVersionsHandler(publishedVersionsRepo, logFn),
+		CloudCandidatesHandler:     cloudCandidates,
+		CloudDeploymentsHandler:    cloudDeployments,
+		CloudCandidateBuildHandler: cloudCandidateBuild,
+		LPBSConfigHandler:          profiles.NewLPBSConfigHandler(profilesRepo, lpbsConfigRepo, logFn),
+		MigrationTasksHandler:      migrationtasks.NewHandler(logFn),
+		EvidencePath:               evidencePath,
+		EvidenceHandler:            evidenceHandler,
+		ProfilesConnectPath:        profilesConnectPath,
+		ProfilesConnectHandler:     profilesConnectHandler,
+		LPBSConfigRepo:             lpbsConfigRepo,
+		ReleasesRepo:               releasesRepo,
+		ReadinessRepo:              readinessRepo,
 		Orchestrator: deployments.NewOrchestratorFull(
 			profilesRepo, approvalsRepo, publishedVersionsRepo,
 			releasesRepo, lpbsConfigRepo, cloudClient, lpbsClient, logFn,
@@ -408,6 +430,7 @@ func New() (*Server, error) {
 			"deployment-manager.compatibility.compare":   readiness.UnavailableProducer{Binding: "deployment-manager.compatibility.compare", Reason: "predecessor compatibility comparison owner is not configured"},
 			"deployment-manager.observability.readiness": readiness.ObservabilityProducer{Resolver: cloudObservabilityResolver{repository: releasesRepo, client: cloudClient}},
 			"deployment-manager.operations.readiness":    readiness.OperationsOwnershipProducer{Resolver: candidateProvenanceResolver{repository: releasesRepo}},
+			existingCloudUpdatePreviewBinding:            existingCloudUpdatePreviewProducer{identities: releasesRepo, intents: releasesRepo, client: cloudUpdatePreview},
 		},
 		Goals: goalClient, Predecessor: readinessPredecessorResolver{releases: releasesRepo, reviews: readinessRepo},
 	}
@@ -459,7 +482,11 @@ func New() (*Server, error) {
 		if err != nil {
 			return nil, err
 		}
-		return &releases.ReadinessApproval{Key: review.Key, Scenario: review.Identity.Scenario, ProfileID: review.Identity.ProfileID, CandidateCommit: review.Identity.CandidateCommit, ArtifactDigest: review.Identity.ArtifactDigest, CandidateID: review.Identity.CandidateID, DestinationRevisionID: review.Identity.DestinationRevisionID, AuthorizationEpoch: review.Identity.AuthorizationEpoch, EvidenceSetDigest: evidenceDigest, PolicyDigest: policyDigest, Targets: review.Identity.Targets, Channel: review.Identity.Channel, PolicyVersion: review.Identity.PolicyVersion, Status: string(review.Status), ApprovedAt: review.ApprovedAt}, nil
+		cloudUpdatePreview, err := cloudUpdatePreviewFromEvidence(ctx, releasesRepo, review.Identity, evidence)
+		if err != nil {
+			return nil, err
+		}
+		return &releases.ReadinessApproval{Key: review.Key, Scenario: review.Identity.Scenario, ProfileID: review.Identity.ProfileID, CandidateCommit: review.Identity.CandidateCommit, ArtifactDigest: review.Identity.ArtifactDigest, CandidateID: review.Identity.CandidateID, DestinationRevisionID: review.Identity.DestinationRevisionID, AuthorizationEpoch: review.Identity.AuthorizationEpoch, EvidenceSetDigest: evidenceDigest, PolicyDigest: policyDigest, Targets: review.Identity.Targets, Channel: review.Identity.Channel, PolicyVersion: review.Identity.PolicyVersion, Status: string(review.Status), ApprovedAt: review.ApprovedAt, CloudUpdatePreview: cloudUpdatePreview}, nil
 	}).WithReadinessPromoter(readinessRepo.MarkPromoted)
 	srv.ReleasesHandler.WithIdentityRepository(releasesRepo)
 	srv.ReleasesHandler.WithOperationProfileVisibility(func(ctx context.Context, profileID string) (bool, error) {
@@ -469,6 +496,10 @@ func New() (*Server, error) {
 		}
 		return profile != nil && profile.ID == profileID, nil
 	})
+	candidateMaterializer, err := deployments.NewDesktopCandidateArtifactMaterializer()
+	if err != nil {
+		return nil, fmt.Errorf("configure scenario-to-desktop candidate materializer: %w", err)
+	}
 	connectTransport := transport.NewHandler(
 		srv.DependenciesHandler, srv.FitnessHandler, srv.DeploymentsHandler, srv.Orchestrator,
 		srv.SwapsHandler, srv.TelemetryHandler.List, srv.TelemetryHandler.Upload, srv.MigrationTasksHandler.Report, srv.MigrationTasksHandler.Status,
@@ -482,7 +513,14 @@ func New() (*Server, error) {
 		return authz.RequireProductionReleasePreparation(ctx)
 	}).WithReadAuthorization(func(ctx context.Context) error {
 		return authz.RequireRead(ctx)
-	}).WithReleaseIdentityRepository(releasesRepo)
+	}).WithReleaseIdentityRepository(releasesRepo).WithCandidateArtifactMaterializer(candidateMaterializer).WithCandidatePreparationContext(func(ctx context.Context, profileID string) (releases.CandidatePreparationContext, error) {
+		return currentCandidatePreparationContext(ctx, profileID, profilesRepo, signingRepo, readinessPolicy)
+	}).WithCandidateIntentAuthorization(func(ctx context.Context) error {
+		if err := authz.RequireProductionReleasePreparation(ctx); err == nil {
+			return nil
+		}
+		return authz.RequireWrite(ctx)
+	}).WithCandidateIntentValidator(currentCandidateIntentValidator(profilesRepo, signingRepo, readinessPolicy)).WithCandidateQualificationClient(deployments.NewTestGenieEvidenceClient())
 	srv.ConnectRoutes = transport.Routes(connectTransport)
 	readinessDomainHandler := readinesshandler.NewConnectHandler(srv.ReadinessPreparer, readinessRepo, goalClient).WithEvidenceBindingAuthorization(func(ctx context.Context, binding string) error {
 		return authz.RequireReadinessEvidenceForBinding(ctx, binding)

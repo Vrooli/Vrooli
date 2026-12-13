@@ -36,37 +36,37 @@ const severityConfig: Record<
 > = {
   error: {
     icon: XCircle,
-    bg: 'bg-red-500/10',
-    border: 'border-red-500/20',
-    text: 'text-red-400',
-    iconColor: 'text-red-400',
+    bg: 'bg-app-danger/10',
+    border: 'border-app-danger/20',
+    text: 'text-app-danger',
+    iconColor: 'text-app-danger',
   },
   warning: {
     icon: AlertTriangle,
-    bg: 'bg-amber-500/10',
-    border: 'border-amber-500/20',
-    text: 'text-amber-400',
-    iconColor: 'text-amber-400',
+    bg: 'bg-app-warning/10',
+    border: 'border-app-warning/20',
+    text: 'text-app-warning',
+    iconColor: 'text-app-warning',
   },
   success: {
     icon: CheckCircle,
-    bg: 'bg-emerald-500/10',
-    border: 'border-emerald-500/20',
-    text: 'text-emerald-400',
-    iconColor: 'text-emerald-400',
+    bg: 'bg-app-success/10',
+    border: 'border-app-success/20',
+    text: 'text-app-success',
+    iconColor: 'text-app-success',
   },
   info: {
     icon: AlertCircle,
-    bg: 'bg-blue-500/10',
-    border: 'border-blue-500/20',
-    text: 'text-blue-400',
-    iconColor: 'text-blue-400',
+    bg: 'bg-app-primary/10',
+    border: 'border-app-primary/20',
+    text: 'text-app-primary',
+    iconColor: 'text-app-primary',
   },
 };
 
 /**
  * InlineAlert - A dismissible inline alert component for displaying errors, warnings, and info.
- * Replaces `alert()` dialogs with proper UI feedback and optional retry capability.
+ * Displays inline feedback and optional retry capability instead of native alerts.
  *
  * [REQ:FAILURE-TOPOGRAPHY] Graceful degradation pattern
  */
@@ -136,7 +136,7 @@ export function InlineAlert({
             type="button"
             onClick={onDismiss}
             className={cn(
-              'p-1 rounded hover:bg-white/10 transition-colors',
+              'p-1 rounded hover:bg-app-foreground/10 transition-colors',
               config.text
             )}
             aria-label="Dismiss alert"

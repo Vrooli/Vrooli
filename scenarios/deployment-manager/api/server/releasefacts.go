@@ -14,6 +14,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/vrooli/api-core/discovery"
+	"github.com/vrooli/api-core/storage"
 	offersv1 "github.com/vrooli/vrooli/packages/proto/gen/go/offer-desk/v1/offers"
 	offersconnect "github.com/vrooli/vrooli/packages/proto/gen/go/offer-desk/v1/offers/offers_v1connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -88,11 +89,15 @@ func defaultDeploymentReportPath() string {
 	if configured := strings.TrimSpace(os.Getenv("DEPLOYMENT_MANAGER_REPORT_PATH")); configured != "" {
 		return configured
 	}
-	home, err := os.UserHomeDir()
+	resolver, err := storage.NewResolver(storage.ResolverConfig{AppID: "vrooli", Profile: storage.ProfileAuto})
 	if err != nil {
-		return filepath.Join(".vrooli", "data", "vrooli", "deployment-manager", "deployment", "deployment-report.json")
+		return ""
 	}
-	return filepath.Join(home, ".vrooli", "data", "vrooli", "deployment-manager", "deployment", "deployment-report.json")
+	path, err := resolver.Path(storage.Options{ScenarioID: "deployment-manager"}, storage.ClassData, filepath.Join("deployment", "deployment-report.json"))
+	if err != nil {
+		return ""
+	}
+	return path
 }
 
 func deploymentReportFactValue(path string, now time.Time, staleAfter time.Duration) (*offersv1.Fact, error) {

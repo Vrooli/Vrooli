@@ -25,6 +25,8 @@ import (
 	"github.com/vrooli/api-core/consumeridentity"
 	entitlementclient "github.com/vrooli/vrooli/packages/entitlementclient-go"
 	monetization "github.com/vrooli/vrooli/packages/monetization-go"
+	"golang.org/x/crypto/bcrypt"
+	adminhttp "landing-page-business-suite-api/handlers/administration"
 	businesshttp "landing-page-business-suite-api/handlers/businessaccount"
 	varianthttp "landing-page-business-suite-api/handlers/experimentation"
 	pricinghttp "landing-page-business-suite-api/handlers/pricing"
@@ -59,6 +61,74 @@ func TestJourneyBrowserServer(t *testing.T) {
 
 func TestScopedSubscriptionBrowserJourney(t *testing.T) {
 	runScopedSubscriptionBrowserJourney(t, "default-account")
+}
+
+func TestAdminSignInBrowserJourney(t *testing.T) {
+	if os.Getenv("VROOLI_ADMIN_BROWSER_UI_DIST") == "" {
+		t.Skip("set VROOLI_ADMIN_BROWSER_UI_DIST to a freshly built isolated LPBS UI")
+	}
+	runAdminSignInBrowserJourney(t, setupTestDB(t), os.Getenv("VROOLI_ADMIN_BROWSER_UI_DIST"))
+}
+
+func runAdminSignInBrowserJourney(t *testing.T, db *sql.DB, uiDist string) {
+	t.Helper()
+	const email, password = "admin-release-rehearsal@example.invalid", "Fixture-only-admin-password-42!"
+	passwordHash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`DELETE FROM admin_sessions WHERE admin_email=$1`, email); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`DELETE FROM admin_users WHERE email=$1`, email); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO admin_users (email,password_hash) VALUES ($1,$2)`, email, string(passwordHash)); err != nil {
+		t.Fatal(err)
+	}
+	router := mux.NewRouter()
+	s := &Server{router: router, db: db, sessionManager: NewCookieSessionManager("fixture-only-admin-session-secret"), authThrottle: administration.NewAuthThrottle(db)}
+	adminhttp.RegisterSessionConnectRoutes(router, s.adminSessionDependencies(), adminhttp.ResetDependencies{Now: time.Now}, s.requireAdmin)
+	dist, err := filepath.Abs(uiDist)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dist, "index.html")); err != nil {
+		t.Fatal("build LPBS UI before browser journey: ", err)
+	}
+	files := http.FileServer(http.Dir(dist))
+	router.PathPrefix("/").HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/api/") || strings.HasPrefix(r.URL.Path, "/landing_page_business_suite.") {
+			http.NotFound(w, r)
+			return
+		}
+		if _, err := os.Stat(filepath.Join(dist, filepath.Clean(r.URL.Path))); err == nil {
+			files.ServeHTTP(w, r)
+			return
+		}
+		data, err := os.ReadFile(filepath.Join(dist, "index.html"))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = io.WriteString(w, strings.Replace(string(data), "<head>", `<head><base href="/">`, 1))
+	})
+	server := httptest.NewServer(router)
+	defer server.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
+	defer cancel()
+	command := exec.CommandContext(ctx, "python3", "../test/admin_sign_in_journey.py", server.URL)
+	command.Env = append(os.Environ(), "VROOLI_ADMIN_BROWSER_EVIDENCE="+os.Getenv("VROOLI_ADMIN_BROWSER_EVIDENCE"))
+	output, err := command.CombinedOutput()
+	t.Log(string(output))
+	if err != nil {
+		t.Fatalf("admin sign-in through the browser: %v", err)
+	}
+	var sessions int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM admin_sessions WHERE admin_email=$1 AND expires_at > NOW()`, email).Scan(&sessions); err != nil || sessions != 1 {
+		t.Fatalf("persisted admin sessions=%d err=%v", sessions, err)
+	}
 }
 
 func TestScopedSubscriptionBundleUpgradeBrowserJourney(t *testing.T) {

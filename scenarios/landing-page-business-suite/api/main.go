@@ -7,8 +7,10 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/rsa"
+	"crypto/sha256"
 	"crypto/x509"
 	"database/sql"
+	"encoding/hex"
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -39,8 +41,6 @@ import (
 	aihandler "landing-page-business-suite-api/handlers/intelligence"
 	accountsecurity "landing-page-business-suite-api/internal/accountsecurity"
 	"landing-page-business-suite-api/internal/administration"
-	"landing-page-business-suite-api/internal/aidoor"
-	"landing-page-business-suite-api/internal/analytics"
 	"landing-page-business-suite-api/internal/bridgeadmin"
 	"landing-page-business-suite-api/internal/businessaccount"
 	"landing-page-business-suite-api/internal/commerce"
@@ -54,11 +54,11 @@ import (
 	"landing-page-business-suite-api/internal/landing"
 	"landing-page-business-suite-api/internal/logx"
 	domainmetrics "landing-page-business-suite-api/internal/metrics"
+	"landing-page-business-suite-api/internal/modules"
 	nativegrants "landing-page-business-suite-api/internal/nativegrants"
 	"landing-page-business-suite-api/internal/passkeys"
 	"landing-page-business-suite-api/internal/presentationmedia"
 	"landing-page-business-suite-api/internal/presentationseed"
-	runtimeschema "landing-page-business-suite-api/internal/schema"
 	"landing-page-business-suite-api/internal/securevalue"
 )
 
@@ -158,24 +158,29 @@ type StartupStore interface {
 	ExecContext(context.Context, string, ...any) (sql.Result, error)
 }
 
-// runtimeSchema composes system and product schemas at the composition root.
-// Keeping this import graph here prevents the shared schema substrate from
-// depending on product domains.
 func runtimeSchema() string {
-	return strings.Join([]string{
-		runtimeschema.System(),
-		administration.Schema(),
-		analytics.Schema(),
-		businessaccount.Schema(),
-		commerce.FinancialSchema(),
-		desktoplink.Schema(),
-		delivery.Schema(),
-		content.Schema(),
-		commerce.OperationsSchema(),
-		bridgeadmin.Schema(),
-		aidoor.Schema(),
-		aidoor.BatchSchema(),
-	}, "\n")
+	declarations := modules.AllSchemas()
+	schemas := make([]string, 0, len(declarations))
+	for _, declaration := range declarations {
+		schemas = append(schemas, declaration.SQL)
+	}
+	return strings.Join(schemas, "\n")
+}
+
+// runtimeSchemaDeclarationDigest identifies LPBS's exact candidate DDL bytes.
+// It is not evidence that an installed target matches or is compatible.
+func runtimeSchemaDeclarationDigest() string {
+	declarations := append(modules.AllSchemas(), modules.AllIndexes()...)
+	return schemaDeclarationDigest(declarations)
+}
+
+func schemaDeclarationDigest(declarations []modules.SchemaDeclaration) string {
+	h := sha256.New()
+	for _, declaration := range declarations {
+		_, _ = fmt.Fprintf(h, "%d:%s%d:", len(declaration.Name), declaration.Name, len(declaration.SQL))
+		_, _ = h.Write([]byte(declaration.SQL))
+	}
+	return "sha256:" + hex.EncodeToString(h.Sum(nil))
 }
 
 func newBridgeAdminDispatcher() *nodereach.Client {

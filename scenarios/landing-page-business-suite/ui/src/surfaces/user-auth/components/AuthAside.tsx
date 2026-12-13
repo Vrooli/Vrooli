@@ -1,4 +1,6 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
+
+const starStyle = (index: number): CSSProperties => ({ animationDelay: `${String(index * 0.45)}s` });
 
 export interface AuthAsidePoint {
   icon: ReactNode;
@@ -56,7 +58,7 @@ function SignInConstellation() {
       </defs>
       <path className="auth-constellation-path" d="M28 84 L124 38 L204 74 L292 28" fill="none" stroke="url(#auth-line)" strokeWidth="1.4" />
       {[[28, 84], [124, 38], [204, 74], [292, 28]].map(([x, y], index) => (
-        <g key={index} className="auth-constellation-star" style={{ animationDelay: `${String(index * 0.45)}s` }}>
+        <g key={index} className="auth-constellation-star" style={starStyle(index)}>
           <circle cx={x} cy={y} r="16" fill="url(#auth-star-glow)" />
           <circle cx={x} cy={y} r={index === 3 ? 4 : 3} fill="#e6fbff" />
         </g>

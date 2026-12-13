@@ -21,11 +21,11 @@ import (
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/filerouting"
 	"github.com/vrooli/api-core/storage"
-	backdroprelease "github.com/vrooli/vrooli/packages/proto/gen/go/backdrop-studio/v1/release"
-	releaseconnect "github.com/vrooli/vrooli/packages/proto/gen/go/backdrop-studio/v1/release/release_v1connect"
-	shared "github.com/vrooli/vrooli/packages/proto/gen/go/backdrop-studio/v1/shared"
-	surfacesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/backdrop-studio/v1/surfaces"
-	surfacesconnect "github.com/vrooli/vrooli/packages/proto/gen/go/backdrop-studio/v1/surfaces/surfaces_v1connect"
+	backdroprelease "github.com/vrooli/vrooli/packages/proto/gen/go/graphics-studio/v1/release"
+	releaseconnect "github.com/vrooli/vrooli/packages/proto/gen/go/graphics-studio/v1/release/release_v1connect"
+	shared "github.com/vrooli/vrooli/packages/proto/gen/go/graphics-studio/v1/shared"
+	surfacesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/graphics-studio/v1/surfaces"
+	surfacesconnect "github.com/vrooli/vrooli/packages/proto/gen/go/graphics-studio/v1/surfaces/surfaces_v1connect"
 	"landing-page-business-suite-api/internal/presentation"
 )
 
@@ -106,7 +106,7 @@ func compositionSurfaceCatalogServer(t *testing.T, surfaces []*surfacesv1.Surfac
 func compositionAsset(hash string, width, height int) presentation.Asset {
 	return presentation.Asset{
 		ID: "hero-art", ReleaseRef: "release-1", ContentHash: hash, Width: width, Height: height, MIME: "image/png", Surface: "web.hero", CropPolicy: "center",
-		FocalPoint: presentation.FocalPoint{X: 0.5, Y: 0.5}, Provenance: presentation.AssetProvenance{Provider: "backdrop-studio", JobRef: "job-1", CandidateRef: "candidate-1"},
+		FocalPoint: presentation.FocalPoint{X: 0.5, Y: 0.5}, Provenance: presentation.AssetProvenance{Provider: "graphics-studio", JobRef: "job-1", CandidateRef: "candidate-1"},
 		OverlayRegions: []presentation.OverlayRegion{{Name: "copy", X: 0, Y: 0, Width: 1, Height: 1, Measurement: presentation.LegibilityMeasurement{ContrastRatio: 7, MinimumContrastRatio: 4.5, Threshold: 4.5, Verdict: presentation.LegibilityPass, MeasurementRef: "backdrop-release:release-1"}}},
 	}
 }

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { Variant, VariantStats, AnalyticsSummary } from '../../../shared/api';
 import { useInlineAlert } from '../../../shared/ui/useInlineAlert';
-import { useToast } from '../../../shared/ui/useToast';
+import { useNotifications } from '../../../shared/ui/useNotifications';
 import { presentationEditorPath } from '../config/navigation.utils';
 import {
   type WeightStatus,
@@ -112,7 +112,7 @@ export interface UseCustomizationPageReturn {
 export function useCustomizationPage(): UseCustomizationPageReturn {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const toast = useToast();
+  const toast = useNotifications();
   const { alert: operationAlert, showError: showOperationError, clearAlert: clearOperationAlert } = useInlineAlert({ autoDismissMs: 8000 });
 
   // Core state

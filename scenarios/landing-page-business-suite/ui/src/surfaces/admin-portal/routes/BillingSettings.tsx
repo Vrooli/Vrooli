@@ -5,7 +5,7 @@ import { FormSection } from '../components/FormSection';
 import { FormField } from '../components/FormField';
 import { inputClassName } from '../components/formFieldClasses';
 import { SecretInput } from '../components/SecretInput';
-import { Callout } from '../components/Callout';
+import { AdminCallout } from '../components/AdminCallout';
 import { PlanDisplayManager } from '../components/plans';
 import { LAYOUT } from '../config/layout.constants';
 import { Button } from '../../../shared/ui/button';
@@ -62,8 +62,8 @@ export function BillingSettings() {
           title="Billing & Subscription"
           description="Configure Stripe integration, manage pricing plans, and control how your landing page displays subscription options."
           icon={CreditCard}
-          iconBgClass="bg-emerald-500/10"
-          iconColorClass="text-emerald-400"
+          iconBgClass="bg-app-success/10"
+          iconColorClass="text-app-success"
           testId="billing-header"
         />
 
@@ -71,7 +71,7 @@ export function BillingSettings() {
           title="Stripe Configuration"
           description="Store publishable/restricted keys and link directly to the Stripe dashboard."
           icon={CreditCard}
-          iconColorClass="text-blue-300"
+          iconColorClass="text-app-primary"
           actions={currentDashboardUrl ? (
             <Button
               variant="ghost"
@@ -84,7 +84,7 @@ export function BillingSettings() {
           ) : undefined}
         >
             {loadingStripe ? (
-              <p className="text-slate-400">Loading Stripe settings...</p>
+              <p className="text-app-muted-foreground">Loading Stripe settings...</p>
             ) : (
               <>
                 {/* Status Badges */}
@@ -95,7 +95,7 @@ export function BillingSettings() {
                         key={badge.label}
                         className={
                           'inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm ' +
-                          (badge.ok ? 'bg-emerald-500/10 text-emerald-200' : 'bg-rose-500/10 text-rose-200')
+                          (badge.ok ? 'bg-app-success/10 text-app-success' : 'bg-app-danger/10 text-app-danger')
                         }
                       >
                         {badge.ok ? <ShieldCheck className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
@@ -105,11 +105,11 @@ export function BillingSettings() {
                   </div>
                 )}
                 {stripeSettings?.source && (
-                  <p className="text-xs uppercase tracking-wide text-slate-500">
+                  <p className="text-xs uppercase tracking-wide text-app-muted-foreground">
                     Source: {stripeSettings.source === 'database' ? 'Admin override' : 'Environment variables'}
                   </p>
                 )}
-                {stripeError && <p className="text-sm text-rose-300">{stripeError}</p>}
+                {stripeError && <p className="text-sm text-app-danger">{stripeError}</p>}
                 <form onSubmit={(event) => { void handleStripeSave(event); }} className="grid gap-4 md:grid-cols-2">
                   <FormField
                     label="Publishable Key"
@@ -192,7 +192,7 @@ export function BillingSettings() {
 
         {/* Navigation callout to Plans admin page */}
         {!loadingBundles && totalPlanCount > 0 && (
-          <Callout
+          <AdminCallout
             type="info"
             title="Plans Detected"
             message={`${String(totalPlanCount)} plan${totalPlanCount !== 1 ? 's' : ''} found from Stripe. Edit plan display settings in the Plans admin page.`}

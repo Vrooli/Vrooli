@@ -24,6 +24,11 @@ function PlanCard({ entry, block, actions, reason, locale, savings }: {
     <header className="commerce-card-head">
       <h3>{title}</h3>
       {plan.display.subtitle && <p className="commerce-subtitle">{plan.display.subtitle}</p>}
+      {plan.appNames?.length ? <ul className="commerce-coverage" aria-label={ui.includedApps}>
+        {plan.appNames.map((name, index) => <li key={plan.appKeys?.[index] ?? name}>{name}</li>)}
+      </ul> : null}
+      {plan.appKeys?.length === 1 && <p className="commerce-scope-label">{ui.oneApp}{plan.appNames?.[0] ? ` · ${plan.appNames[0]}` : ''}</p>}
+      {!!plan.appKeys?.length && plan.appKeys.length > 1 && <p className="commerce-scope-label">{ui.appsIncluded(plan.appKeys.length)}</p>}
     </header>
     <p className="commerce-price"><span className="commerce-amount">{money}</span>{plan.billing_interval !== 'one_time' && <span className="commerce-interval">{ui.perInterval[plan.billing_interval]}</span>}</p>
     <p className="commerce-billing"><span>{ui.billing[plan.billing_interval]}</span>{savings > 0 && <span className="commerce-save">{ui.save} {savings}%</span>}</p>
@@ -34,8 +39,8 @@ function PlanCard({ entry, block, actions, reason, locale, savings }: {
 }
 
 /** No transport, auth, checkout effect or fabricated free plan. Safe in private preview. */
-export function PricingCards({ block, prices = {}, actions, reason, locale }: {
-  block: Block<'pricing'>; prices?: ResolvedPricing; actions?: ResolvedActions; reason: string; locale: string;
+export function PricingCards({ block, prices = {}, actions, reason, locale, preview = false }: {
+  block: Block<'pricing'>; prices?: ResolvedPricing; actions?: ResolvedActions; reason: string; locale: string; preview?: boolean;
 }) {
   const entries = block.content.plan_refs.map(ref => ({ ref, value: prices[ref] }));
   const ready: ReadyEntry[] = entries.flatMap(entry => entry.value?.status === 'ready' ? [{ ref: entry.ref, plan: entry.value.plan }] : []);
@@ -46,21 +51,40 @@ export function PricingCards({ block, prices = {}, actions, reason, locale }: {
   const hasToggle = monthly.length > 0 && yearly.length > 0;
   const [interval, setInterval] = useState<'month' | 'year'>('month');
   const active = hasToggle ? (interval === 'month' ? monthly : yearly) : [...monthly, ...yearly];
-  const monthlyByTier = new Map(monthly.map(entry => [entry.plan.plan_tier, entry.plan]));
   const savingsFor = (plan: OwnerPrice) => {
     if (plan.billing_interval !== 'year') return 0;
-    const month = monthlyByTier.get(plan.plan_tier);
-    return month ? yearlySavingsPercent(plan, month) : 0;
+    const comparable = (other: OwnerPrice) => other.plan_tier === plan.plan_tier &&
+      other.currency.toLowerCase() === plan.currency.toLowerCase() &&
+      JSON.stringify(other.appKeys ?? []) === JSON.stringify(plan.appKeys ?? []);
+    const matchingMonthly = monthly.filter(entry => comparable(entry.plan));
+    const matchingYearly = yearly.filter(entry => comparable(entry.plan));
+    return matchingMonthly.length === 1 && matchingYearly.length === 1 && matchingMonthly[0]
+      ? yearlySavingsPercent(plan, matchingMonthly[0].plan) : 0;
   };
   const bestSavings = Math.max(0, ...yearly.map(entry => savingsFor(entry.plan)));
-  return <div className="commerce">
+  const savingsLabel = yearly.length === 1 ? ui.save : ui.saveUpTo;
+  const standalone = active.filter(entry => entry.plan.appKeys?.length === 1);
+  const other = active.filter(entry => entry.plan.appKeys?.length !== 1);
+  const mixedScope = standalone.length > 0 && other.some(entry => (entry.plan.appKeys?.length ?? 0) > 1);
+  const cards = (selection: ReadyEntry[]) => selection.map(entry => (
+    <PlanCard key={entry.ref} entry={entry} block={block} actions={actions} reason={reason} locale={locale} savings={savingsFor(entry.plan)} />
+  ));
+  return <div className="commerce" data-approved-plan-count={ready.length}>
     {hasToggle && <div className="commerce-toggle" role="group" aria-label={ui.billingIntervalLabel}>
       <button type="button" aria-pressed={interval === 'month'} onClick={() => setInterval('month')}>{ui.monthly}</button>
-      <button type="button" aria-pressed={interval === 'year'} onClick={() => setInterval('year')}>{ui.yearly}{bestSavings > 0 && <span className="commerce-save">{ui.save} {bestSavings}%</span>}</button>
+      <button type="button" aria-pressed={interval === 'year'} onClick={() => setInterval('year')}>{ui.yearly}{bestSavings > 0 && <span className="commerce-save">{savingsLabel} {bestSavings}%</span>}</button>
     </div>}
     <div className="commerce-grid" data-plan-count={active.length}>
-      {active.map(entry => <PlanCard key={entry.ref} entry={entry} block={block} actions={actions} reason={reason} locale={locale} savings={savingsFor(entry.plan)} />)}
-      {unavailable.map(entry => <article className="commerce-card" key={entry.ref}><p role="status">{entry.value?.status === 'unavailable' ? entry.value.reason || reason : reason}</p></article>)}
+      {mixedScope ? <>
+        <section className="commerce-scope-group" aria-label={ui.singleAppPlans}>
+          <h3>{ui.singleAppPlans}</h3><div className="commerce-grid">{cards(standalone)}</div>
+        </section>
+        <section className="commerce-scope-group" aria-label={ui.otherPlans}>
+          <h3>{ui.otherPlans}</h3><div className="commerce-grid">{cards(other)}</div>
+        </section>
+      </> : cards(active)}
+      {preview && unavailable.map(entry => <article className="commerce-card" key={entry.ref}><p role="status">{entry.value?.status === 'unavailable' ? entry.value.reason || reason : reason}</p></article>)}
+      {!preview && ready.length === 0 && <p className="commerce-unavailable" role="status">{reason}</p>}
     </div>
     {oneTime.length > 0 && <div className="commerce-topups">
       <p className="commerce-topups-title">{ui.topupsTitle}</p>

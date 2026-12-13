@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	htmlstd "html"
 	"io"
 	"log"
 	"net/http"
@@ -104,17 +105,16 @@ func isPageLikePath(path string) bool {
 // socialImageAttr matches same-origin social preview image tags in the entry document.
 var socialImageAttr = regexp.MustCompile(`(<meta (?:property="og:image"|name="twitter:image") content=")\.?(/[^"]*)(")`)
 
-// absolutizeSocialImages rewrites root-relative social preview image URLs
-// against the configured canonical base. Link-preview crawlers do not run
-// scripts and many reject relative image URLs. The base is operator
-// configuration, never the request Host.
-func absolutizeSocialImages(html, base string) string {
+var publicDocument = regexp.MustCompile(`^/(?:apps/[a-z0-9][a-z0-9-]*|contact|privacy|terms)?$`)
+var placeholderHost = regexp.MustCompile(`(?i)(^|[.])example[.](com|net|org)[.]?$`)
+
+// Never construct crawler URLs from the request host or a template placeholder.
+func canonicalOrigin(base string) string {
 	parsed, err := url.Parse(strings.TrimSpace(base))
-	if err != nil || parsed.Host == "" || (parsed.Scheme != "https" && parsed.Scheme != "http") || parsed.User != nil {
-		return html
+	if err != nil || parsed.Hostname() == "" || (parsed.Scheme != "https" && parsed.Scheme != "http") || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" || placeholderHost.MatchString(parsed.Hostname()) {
+		return ""
 	}
-	origin := strings.TrimRight(parsed.Scheme+"://"+parsed.Host+parsed.Path, "/")
-	return socialImageAttr.ReplaceAllString(html, "${1}"+origin+"${2}${3}")
+	return strings.TrimRight(parsed.String(), "/")
 }
 
 func serveSPAIndex(w http.ResponseWriter, r *http.Request, root string, status int, canonicalBase string) {
@@ -128,8 +128,16 @@ func serveSPAIndex(w http.ResponseWriter, r *http.Request, root string, status i
 	if !strings.Contains(strings.ToLower(html), "<base ") {
 		html = strings.Replace(html, "<head>", "<head><base href=\"/\">", 1)
 	}
-	if canonicalBase != "" {
-		html = absolutizeSocialImages(html, canonicalBase)
+	if origin := canonicalOrigin(canonicalBase); origin != "" {
+		html = socialImageAttr.ReplaceAllString(html, "${1}"+strings.ReplaceAll(htmlstd.EscapeString(origin), "$", "$$")+"${2}${3}")
+		if status == http.StatusOK && publicDocument.MatchString(r.URL.Path) {
+			canonical := htmlstd.EscapeString(origin + r.URL.Path)
+			tags := `<meta name="presentation-canonical-base" content="` + htmlstd.EscapeString(origin) + `"><link rel="canonical" href="` + canonical + `"><meta property="og:url" content="` + canonical + `">`
+			html = strings.Replace(html, "</head>", tags+"</head>", 1)
+		}
+	}
+	if status != http.StatusOK || r.URL.Query().Get("variant") != "" || r.URL.Query().Get("variant_slug") != "" || (!publicDocument.MatchString(r.URL.Path) && r.URL.Path != "/services/company-market-scan") {
+		w.Header().Set("X-Robots-Tag", "noindex, nofollow")
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)

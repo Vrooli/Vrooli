@@ -4,6 +4,8 @@
 
 :root {
   color-scheme: dark;
+  --radix-select-trigger-height: 2.5rem;
+  --radix-select-trigger-width: 100%;
 }
 
 body {

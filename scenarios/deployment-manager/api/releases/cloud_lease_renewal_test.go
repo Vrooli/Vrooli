@@ -124,12 +124,12 @@ func TestCloudLeaseRenewalConsumerPersistsRefusalAndReplaysExactOwnerReceipt(t *
 func TestCloudLeaseRenewalStandingExpiredStillBlocked(t *testing.T) {
 	request := teardownTestRequest(t, "hetzner")
 	durable := durableFromDeployRequest(request)
-	dueNow := time.Date(2026, 11, 25, 11, 40, 0, 0, time.UTC)
+	dueNow := time.Date(2027, 11, 25, 11, 40, 0, 0, time.UTC)
 	due := cloudLeaseRenewalDueStanding(operationIDForRelease(request.ReleaseID), durable, dueNow)
 	if due == nil || due.State != "due" {
 		t.Fatalf("operation readback should show due standing inside the renewal window: %+v", due)
 	}
-	r, err := pendingCloudLeaseRenewal(operationIDForRelease(request.ReleaseID), durable, time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC))
+	r, err := pendingCloudLeaseRenewal(operationIDForRelease(request.ReleaseID), durable, time.Date(2027, 11, 26, 0, 0, 0, 0, time.UTC))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +137,7 @@ func TestCloudLeaseRenewalStandingExpiredStillBlocked(t *testing.T) {
 	if !strings.Contains(r.Reason, "expired") || validateCloudLeaseRenewalReceipt(operationIDForRelease(request.ReleaseID), durable) != nil {
 		t.Fatalf("expired standing = %+v", r)
 	}
-	r.NewExpiresAt = time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	r.NewExpiresAt = time.Date(2027, 12, 1, 0, 0, 0, 0, time.UTC)
 	durable.CloudLeaseRenewalReceipt = r
 	if err := validateCloudLeaseRenewalReceipt(operationIDForRelease(request.ReleaseID), durable); err == nil {
 		t.Fatal("new expiry without CM receipt was accepted")

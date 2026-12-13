@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useActionDialogs } from '../../../shared/ui/ActionDialogProvider';
 import { getApiErrorMessage, type StripeSettingsResponse, type BundleCatalogEntry } from '../../../shared/api';
 import {
   loadStripeSettings,
@@ -37,6 +38,7 @@ function withoutRecordKey<T>(record: Record<string, T>, key: string): Record<str
  * - Price verification
  */
 export function useBillingForm() {
+  const { requestConfirmation } = useActionDialogs();
   // Stripe settings state
   const [stripeSettings, setStripeSettings] = useState<StripeSettingsResponse | null>(null);
   const [stripeForm, setStripeForm] = useState<StripeFormState>(DEFAULT_STRIPE_FORM);
@@ -336,9 +338,7 @@ export function useBillingForm() {
     const formState = priceForms[key];
     const planLabel = formState?.values.planName || 'this plan';
 
-    const confirmed = window.confirm(
-      `Delete "${planLabel}"? This plan will be removed from the bundle catalog and cannot be restored.`
-    );
+    const confirmed = await requestConfirmation({ title: 'Delete plan?', message: `Delete "${planLabel}"? This plan will be removed from the bundle catalog and cannot be restored.`, danger: true });
     if (!confirmed) return;
 
     if (formState) {

@@ -1,6 +1,6 @@
 import { Download, Package } from 'lucide-react';
 import { Button } from '../../../shared/ui/button';
-import { Callout } from './Callout';
+import { AdminCallout } from './AdminCallout';
 
 interface DownloadSettingsControlsProps {
   activeTab: 'apps' | 'hosting';
@@ -38,12 +38,12 @@ export function DownloadSettingsControls({
         </Button>
       </div>
       {activeTab === 'apps' && dirtyCount > 0 && (
-        <Callout
+        <AdminCallout
           type="warning"
           message={`${String(dirtyCount)} app${dirtyCount === 1 ? '' : 's'} have unsaved changes. Save each card to update the runtime payload.`}
         />
       )}
-      {error && <Callout type="error" message={error} />}
+      {error && <AdminCallout type="error" message={error} />}
     </>
   );
 }

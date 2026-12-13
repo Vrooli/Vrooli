@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -431,12 +432,18 @@ func createTestBucket(t *testing.T, ctx context.Context, endpoint, accessKey, se
 		o.UsePathStyle = true
 	})
 
-	_, err = client.CreateBucket(ctx, &s3.CreateBucketInput{
-		Bucket: aws.String(bucket),
-	})
-	// Ignore "bucket already exists" errors
-	if err != nil && !isBucketAlreadyExistsError(err) {
-		t.Fatalf("failed to create bucket: %v", err)
+	deadline := time.Now().Add(20 * time.Second)
+	for {
+		_, err = client.CreateBucket(ctx, &s3.CreateBucketInput{Bucket: aws.String(bucket)})
+		// Ignore "bucket already exists" errors. MinIO's readiness endpoint can
+		// become healthy a moment before its S3 subsystem accepts requests.
+		if err == nil || isBucketAlreadyExistsError(err) {
+			return
+		}
+		if !strings.Contains(fmt.Sprint(err), "XMinioServerNotInitialized") || time.Now().After(deadline) {
+			t.Fatalf("failed to create bucket: %v", err)
+		}
+		time.Sleep(100 * time.Millisecond)
 	}
 }
 

@@ -1,8 +1,27 @@
+
 :root {
   --color-background: #020617;
   --color-foreground: #f8fafc;
   --color-primary: #38bdf8;
   --font-sans: ui-sans-serif, system-ui, sans-serif;
+/* RCL control tokens inherit the app's dark cyan expression. */
+#root {
+  --color-background: #020617;
+  --color-foreground: #f8fafc;
+  --color-primary: #38bdf8;
+  --color-primary-foreground: #082f49;
+  --color-primary-hover: #7dd3fc;
+  --color-surface: #0f172a;
+  --color-surface-muted: #1e293b;
+  --color-surface-raised: #1e293b;
+  --color-border: rgba(255, 255, 255, 0.2);
+  --color-muted-foreground: #94a3b8;
+  --color-danger: #dc2626;
+  --color-danger-foreground: #fff;
+  --color-focus: #38bdf8;
+  --radius-control: 9999px;
+}
+
 /* rcl:tokens:begin */
 
 /* rcl:tokens:end */}

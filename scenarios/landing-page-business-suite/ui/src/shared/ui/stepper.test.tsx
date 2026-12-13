@@ -34,7 +34,7 @@ describe('Stepper', () => {
       fireEvent.click(button);
       expect(onStepClick).toHaveBeenLastCalledWith(index);
     });
-    expect(screen.getByText('Provider').previousElementSibling?.className).toContain('bg-emerald-500');
-    expect(screen.getByText('Credentials').previousElementSibling?.className).toContain('bg-slate-900');
+    expect(screen.getByText('Provider').previousElementSibling?.className).toContain('bg-app-success');
+    expect(screen.getByText('Credentials').previousElementSibling?.className).toContain('bg-app-surface');
   });
 });

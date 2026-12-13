@@ -76,7 +76,8 @@ const renderWithProviders = (component: React.ReactElement) => {
           {component}
         </AdminAuthProvider>
       </LandingVariantProvider>
-    </BrowserRouter>
+    </BrowserRouter>,
+    { withoutRouter: true },
   );
 };
 

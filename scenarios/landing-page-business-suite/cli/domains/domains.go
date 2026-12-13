@@ -18,6 +18,7 @@ import (
 	"landing-page-business-suite/cli/domains/landing"
 	"landing-page-business-suite/cli/domains/measures"
 	"landing-page-business-suite/cli/domains/metrics"
+	"landing-page-business-suite/cli/domains/presentationpackage"
 	"landing-page-business-suite/cli/domains/remoteprofiles"
 	"landing-page-business-suite/cli/domains/stripeimport"
 	"landing-page-business-suite/cli/domains/users"
@@ -38,6 +39,7 @@ func CommandGroups(deps support.Dependencies) []cliapp.CommandGroup {
 		variants.Register(deps),
 		content.Register(deps),
 		metrics.Register(deps),
+		presentationpackage.Register(deps),
 		feedback.Register(deps),
 		devfixtures.Register(deps),
 		waitlist.Register(deps),

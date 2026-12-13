@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, type CSSProperties } from 'react';
 import { safeHref } from './links';
 import type { Action, ResolvedActions } from './types';
 import { actionKey } from './types';
@@ -53,10 +53,14 @@ export function AssetImage({ assetRef, resources, eager = false, className, alt 
 }) {
   const asset = resources.assets[assetRef];
   if (!asset || !safeHref(asset.src)) throw new Error(`Unresolved presentation asset: ${assetRef}`);
+  const imageStyle = {
+    objectFit: asset.crop_policy === 'contain' ? 'contain' : 'cover',
+    objectPosition: `${String(asset.focal_point.x * 100)}% ${String(asset.focal_point.y * 100)}%`,
+  } as CSSProperties;
   return <img className={className} src={asset.src} width={asset.width} height={asset.height}
     // Legacy center is a cover crop; the released focal point owns placement.
     // Inline placement overrides decorative CSS without changing its frame/layout.
-    style={{ objectFit: asset.crop_policy === 'contain' ? 'contain' : 'cover', objectPosition: `${String(asset.focal_point.x * 100)}% ${String(asset.focal_point.y * 100)}%` }}
+    style={imageStyle}
     alt={alt ?? asset.alt} loading={eager ? 'eager' : 'lazy'} decoding="async"
     srcSet={asset.src_set} sizes={asset.sizes} />;
 }

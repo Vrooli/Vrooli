@@ -66,7 +66,7 @@ export function LegalPage({ kind }: { kind: LegalDocumentKind }) {
         <ol>{sections.map(section => <li key={section}><a href={`#${slugify(section)}`}>{section}</a></li>)}</ol>
       </nav>}
       <article className="site-prose" aria-labelledby={`${id}-heading`} aria-busy={identity.loading}>
-        {identity.loading ? <div className="site-skeleton-stack" aria-hidden="true">{[88, 96, 72, 0, 40, 92, 84, 60].map((width, index) => width ? <span key={index} className="site-skeleton" style={{ width: `${String(width)}%` }} /> : <span key={index} className="site-skeleton-gap" />)}</div> : <Markdown source={source} />}
+        {identity.loading ? <div className="site-skeleton-stack" aria-hidden="true">{Array.from({ length: 8 }, (_, index) => index === 3 ? <span key={index} className="site-skeleton-gap" /> : <span key={index} className="site-skeleton" />)}</div> : <Markdown source={source} />}
         <aside className="site-prose-foot">
           <p>{siteCopy.legal.questions}</p>
           <Link className="button button-secondary" to="/contact">{siteCopy.legal.contact}<ArrowRight aria-hidden="true" /></Link>

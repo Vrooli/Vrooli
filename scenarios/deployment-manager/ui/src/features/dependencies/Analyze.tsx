@@ -2,12 +2,12 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams, Link } from "react-router-dom";
 import { Search, Loader2, AlertCircle, CheckCircle2, AlertTriangle, HelpCircle, Maximize2, Rocket, Package } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../components/ui/card";
-import { Button } from "../../components/ui/button";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { Label } from "../../components/ui/label";
-import { Badge } from "../../components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { Tabs } from "@vrooli/react-component-library/Tabs/1";
 import { Tip } from "../../components/ui/tip";
 import { InfoCard } from "../../components/ui/info-card";
 import { analyzeDependencies, listProfiles } from "../../lib/api";
@@ -100,6 +100,37 @@ export function Analyze() {
     return `${base}${separator}?${params.toString()}`;
   }, [analyzerTarget, queryScenario]);
 
+  const dependencyPanels = {
+    overview: (
+      <div className={`mt-4 rounded-lg border border-white/10 bg-black/30 p-2 ${fullscreen ? "fixed inset-4 z-50 bg-slate-950" : ""}`}>
+        <div className="flex items-center justify-between pb-2">
+          <p className="text-xs text-slate-400">
+            Visualization powered by scenario-dependency-analyzer. Use the search above to update the view.
+          </p>
+          <button
+            type="button"
+            onClick={() => setFullscreen((v) => !v)}
+            className="inline-flex items-center gap-2 rounded border border-white/10 px-2 py-1 text-xs text-slate-200 hover:border-cyan-400 hover:text-cyan-100"
+          >
+            <Maximize2 className="h-3.5 w-3.5" />
+            {fullscreen ? "Exit full screen" : "Full screen"}
+          </button>
+        </div>
+        <iframe
+          src={iframeUrl}
+          title="Scenario Dependency Analyzer"
+          className={`w-full rounded-md border border-white/10 bg-slate-950 ${fullscreen ? "h-[80vh]" : "h-[560px]"}`}
+          allowFullScreen
+        />
+      </div>
+    ),
+    raw: (
+      <pre className="mt-4 max-h-96 overflow-auto rounded-lg bg-black/40 p-4 text-xs">
+        {JSON.stringify(data?.dependencies, null, 2)}
+      </pre>
+    ),
+  };
+
   return (
     <div className="space-y-6">
       {/* Page Header */}
@@ -110,7 +141,7 @@ export function Analyze() {
             Pick a scenario to see dependencies, fitness, and blockers for each tier.
           </p>
         </div>
-        <Button variant="outline" size="sm" onClick={() => setShowHelp((v) => !v)} className="gap-2">
+        <Button variant="outline" size="sm" onClick={() => setShowHelp((v) => !v)} className="gap-2" shape="pill">
           <HelpCircle className="h-4 w-4" />
           {showHelp ? "Hide help" : "How this works"}
         </Button>
@@ -142,7 +173,7 @@ export function Analyze() {
                 onChange={(e) => setScenario(e.target.value)}
               />
             </div>
-            <Button type="submit" disabled={!scenario || isLoading}>
+            <Button type="submit" disabled={!scenario || isLoading} variant="primary" size="lg" shape="pill">
               {isLoading ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               ) : (
@@ -163,7 +194,7 @@ export function Analyze() {
                 <div className="flex items-center justify-between">
                   <p className="font-semibold">{name}</p>
                   {queryScenario === name && (
-                    <Badge variant="secondary">Selected</Badge>
+                    <Badge tone="neutral">Selected</Badge>
                   )}
                 </div>
                 <p className="text-xs text-slate-400 mt-1">
@@ -189,9 +220,9 @@ export function Analyze() {
       {data && (
         <div className="space-y-6">
           <div className="flex flex-wrap gap-2">
-            <Badge variant="secondary">Scenario: {data.scenario}</Badge>
-            <Badge variant="outline">Dependencies: {Object.keys(data.dependencies || {}).length}</Badge>
-            <Badge variant="outline">Tiers scored: {Object.keys(data.tiers || {}).length}</Badge>
+            <Badge tone="neutral">Scenario: {data.scenario}</Badge>
+            <Badge tone="neutral">Dependencies: {Object.keys(data.dependencies || {}).length}</Badge>
+            <Badge tone="neutral">Tiers scored: {Object.keys(data.tiers || {}).length}</Badge>
           </div>
 
           <Card>
@@ -213,15 +244,15 @@ export function Analyze() {
                 <div className="mt-2 flex flex-wrap gap-2">
                   {matchingProfile ? (
                     <Link to={`/profiles/${matchingProfile.id}`}>
-                      <Button size="sm" variant="secondary">Open profile</Button>
+                      <Button size="sm" variant="secondary" shape="pill">Open profile</Button>
                     </Link>
                   ) : (
                     <Link to="/profiles/new">
-                      <Button size="sm" variant="secondary">Create profile</Button>
+                      <Button size="sm" variant="secondary" shape="pill">Create profile</Button>
                     </Link>
                   )}
                   <Link to="/profiles">
-                    <Button size="sm" variant="outline">All profiles</Button>
+                    <Button size="sm" variant="outline" shape="pill">All profiles</Button>
                   </Link>
                 </div>
               </div>
@@ -236,9 +267,9 @@ export function Analyze() {
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <Link to="/deployments">
-                    <Button size="sm">Open deployments</Button>
+                    <Button size="sm" variant="primary" shape="pill">Open deployments</Button>
                   </Link>
-                  <Button size="sm" variant="ghost" disabled title="Packager hand-off is stubbed here; use scenario-to-* manually.">
+                  <Button size="sm" variant="ghost" disabled title="Packager hand-off is stubbed here; use scenario-to-* manually." shape="pill">
                     Send to packager
                   </Button>
                 </div>
@@ -254,9 +285,9 @@ export function Analyze() {
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   <Link to="/telemetry">
-                    <Button size="sm" variant="outline">Telemetry</Button>
+                    <Button size="sm" variant="outline" shape="pill">Telemetry</Button>
                   </Link>
-                  <Button size="sm" variant="ghost" onClick={() => setShowHelp((v) => !v)}>
+                  <Button size="sm" variant="ghost" onClick={() => setShowHelp((v) => !v)} shape="pill">
                     How scoring works
                   </Button>
                 </div>
@@ -306,7 +337,7 @@ export function Analyze() {
                         <h3 className="font-medium flex items-center gap-2">
                           {TIER_NAMES[tierKey] || tierKey}
                           {focusedTier === tierKey && (
-                            <Badge variant="secondary">From profile</Badge>
+                            <Badge tone="neutral">From profile</Badge>
                           )}
                         </h3>
                         <Icon className={`h-5 w-5 ${getFitnessColor(scores.overall)}`} />
@@ -375,40 +406,13 @@ export function Analyze() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Tabs defaultValue="overview">
-                <TabsList>
-                  <TabsTrigger value="overview">Overview</TabsTrigger>
-                  <TabsTrigger value="raw">Raw Data</TabsTrigger>
-                </TabsList>
-                <TabsContent value="overview" className="mt-4">
-                  <div className={`rounded-lg border border-white/10 bg-black/30 p-2 ${fullscreen ? "fixed inset-4 z-50 bg-slate-950" : ""}`}>
-                    <div className="flex items-center justify-between pb-2">
-                      <p className="text-xs text-slate-400">
-                        Visualization powered by scenario-dependency-analyzer. Use the search above to update the view.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => setFullscreen((v) => !v)}
-                        className="inline-flex items-center gap-2 rounded border border-white/10 px-2 py-1 text-xs text-slate-200 hover:border-cyan-400 hover:text-cyan-100"
-                      >
-                        <Maximize2 className="h-3.5 w-3.5" />
-                        {fullscreen ? "Exit full screen" : "Full screen"}
-                      </button>
-                    </div>
-                    <iframe
-                      src={iframeUrl}
-                      title="Scenario Dependency Analyzer"
-                      className={`w-full rounded-md border border-white/10 bg-slate-950 ${fullscreen ? "h-[80vh]" : "h-[560px]"}`}
-                      allowFullScreen
-                    />
-                  </div>
-                </TabsContent>
-                <TabsContent value="raw" className="mt-4">
-                  <pre className="rounded-lg bg-black/40 p-4 text-xs overflow-auto max-h-96">
-                    {JSON.stringify(data.dependencies, null, 2)}
-                  </pre>
-                </TabsContent>
-              </Tabs>
+              <Tabs
+                items={[{ id: "overview", label: "Overview" }, { id: "raw", label: "Raw Data" }]}
+                defaultActive="overview"
+                panels={dependencyPanels}
+                ariaLabel="Dependency details"
+                density="compact"
+              />
             </CardContent>
           </Card>
         </div>

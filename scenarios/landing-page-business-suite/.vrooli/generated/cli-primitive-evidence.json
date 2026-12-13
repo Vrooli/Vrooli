@@ -4,13 +4,12 @@
   "source_manifest": "cli/manifest.json",
   "scenario": "landing-page-business-suite",
   "generator": "v1.0.0",
-  "manifest_hash": "deea537e7350cd8490bb8d202ae312d263c34dcd754327489a6a100a4b600d21",
+  "manifest_hash": "39b7e492ad6c850bda579cf9f81a6c30518538ee07dac3fbc3b3d643f5ae5cad",
   "commands": [
     {
       "path": "legacy admin-bundle-price-update",
       "group": "legacy",
       "command": "admin-bundle-price-update",
-      "binding": "BundleAdminService.UpdateBundlePrice",
       "declared_primitive": "proto_mutation",
       "observed_primitive": "proto_mutation"
     },
@@ -18,7 +17,6 @@
       "path": "legacy admin-bundles",
       "group": "legacy",
       "command": "admin-bundles",
-      "binding": "BundleAdminService.ListBundleCatalog",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
@@ -26,7 +24,6 @@
       "path": "legacy admin-coupon-mappings",
       "group": "legacy",
       "command": "admin-coupon-mappings",
-      "binding": "CouponAdminService.GetCouponMappings",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
@@ -34,7 +31,6 @@
       "path": "legacy admin-coupons-create",
       "group": "legacy",
       "command": "admin-coupons-create",
-      "binding": "CouponAdminService.CreateCoupon",
       "declared_primitive": "proto_mutation",
       "observed_primitive": "proto_mutation"
     },
@@ -42,7 +38,6 @@
       "path": "legacy admin-coupons-delete",
       "group": "legacy",
       "command": "admin-coupons-delete",
-      "binding": "CouponAdminService.DeleteCoupon",
       "declared_primitive": "proto_mutation",
       "observed_primitive": "proto_mutation"
     },
@@ -50,7 +45,6 @@
       "path": "legacy admin-coupons-get",
       "group": "legacy",
       "command": "admin-coupons-get",
-      "binding": "CouponAdminService.GetCoupon",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
@@ -58,7 +52,6 @@
       "path": "legacy admin-coupons-list",
       "group": "legacy",
       "command": "admin-coupons-list",
-      "binding": "CouponAdminService.ListCoupons",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
@@ -66,7 +59,6 @@
       "path": "legacy admin-coupons-update",
       "group": "legacy",
       "command": "admin-coupons-update",
-      "binding": "CouponAdminService.UpdateCoupon",
       "declared_primitive": "proto_mutation",
       "observed_primitive": "proto_mutation"
     },
@@ -74,7 +66,6 @@
       "path": "legacy admin-coupons-usage",
       "group": "legacy",
       "command": "admin-coupons-usage",
-      "binding": "CouponAdminService.ListCouponUsage",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
@@ -82,7 +73,6 @@
       "path": "legacy admin-download-apps-delete",
       "group": "legacy",
       "command": "admin-download-apps-delete",
-      "binding": "DownloadService.DeleteDownloadApp",
       "declared_primitive": "proto_mutation",
       "observed_primitive": "proto_mutation"
     },
@@ -90,7 +80,6 @@
       "path": "legacy admin-feedback-bulk-delete",
       "group": "legacy",
       "command": "admin-feedback-bulk-delete",
-      "binding": "FeedbackService.DeleteFeedbackBulk",
       "declared_primitive": "action",
       "observed_primitive": "action"
     },
@@ -98,7 +87,6 @@
       "path": "legacy admin-feedback-delete",
       "group": "legacy",
       "command": "admin-feedback-delete",
-      "binding": "FeedbackService.DeleteFeedback",
       "declared_primitive": "action",
       "observed_primitive": "action"
     },
@@ -106,7 +94,6 @@
       "path": "legacy admin-feedback-get",
       "group": "legacy",
       "command": "admin-feedback-get",
-      "binding": "FeedbackService.GetFeedback",
       "declared_primitive": "action",
       "observed_primitive": "action"
     },
@@ -114,7 +101,6 @@
       "path": "legacy admin-feedback-list",
       "group": "legacy",
       "command": "admin-feedback-list",
-      "binding": "FeedbackService.ListFeedback",
       "declared_primitive": "action",
       "observed_primitive": "action"
     },
@@ -122,7 +108,6 @@
       "path": "legacy admin-feedback-status-update",
       "group": "legacy",
       "command": "admin-feedback-status-update",
-      "binding": "FeedbackService.UpdateFeedbackStatus",
       "declared_primitive": "action",
       "observed_primitive": "action"
     },
@@ -130,7 +115,6 @@
       "path": "legacy admin-plan-coupon-remove",
       "group": "legacy",
       "command": "admin-plan-coupon-remove",
-      "binding": "CouponAdminService.RemoveCouponFromPlan",
       "declared_primitive": "proto_mutation",
       "observed_primitive": "proto_mutation"
     },
@@ -138,7 +122,6 @@
       "path": "legacy admin-plan-coupon-set",
       "group": "legacy",
       "command": "admin-plan-coupon-set",
-      "binding": "CouponAdminService.SetCouponForPlan",
       "declared_primitive": "proto_mutation",
       "observed_primitive": "proto_mutation"
     },
@@ -146,7 +129,6 @@
       "path": "legacy admin-stripe-coupons-preview",
       "group": "legacy",
       "command": "admin-stripe-coupons-preview",
-      "binding": "CouponAdminService.GetCouponImportPreview",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
@@ -154,7 +136,6 @@
       "path": "legacy admin-stripe-secret",
       "group": "legacy",
       "command": "admin-stripe-secret",
-      "binding": "StripeSettingsService.RevealStripeSecret",
       "declared_primitive": "operational",
       "observed_primitive": "operational"
     },
@@ -162,7 +143,6 @@
       "path": "legacy admin-stripe-settings",
       "group": "legacy",
       "command": "admin-stripe-settings",
-      "binding": "StripeSettingsService.GetStripeSettings",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
@@ -170,7 +150,6 @@
       "path": "legacy admin-stripe-settings-update",
       "group": "legacy",
       "command": "admin-stripe-settings-update",
-      "binding": "StripeSettingsService.UpdateStripeSettings",
       "declared_primitive": "proto_mutation",
       "observed_primitive": "proto_mutation"
     },
@@ -178,7 +157,6 @@
       "path": "legacy admin-variant-seo-update",
       "group": "legacy",
       "command": "admin-variant-seo-update",
-      "binding": "SeoService.UpdateVariantSEO",
       "declared_primitive": "action",
       "observed_primitive": "action"
     },
@@ -186,7 +164,6 @@
       "path": "legacy admin-waitlist-delete",
       "group": "legacy",
       "command": "admin-waitlist-delete",
-      "binding": "WaitlistService.DeleteWaitlistEntry",
       "declared_primitive": "proto_mutation",
       "observed_primitive": "proto_mutation"
     },
@@ -194,7 +171,6 @@
       "path": "legacy admin-waitlist-export",
       "group": "legacy",
       "command": "admin-waitlist-export",
-      "binding": "WaitlistService.ExportWaitlistEntries",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
@@ -202,7 +178,6 @@
       "path": "legacy admin-waitlist-list",
       "group": "legacy",
       "command": "admin-waitlist-list",
-      "binding": "WaitlistService.ListWaitlistEntries",
       "declared_primitive": "proto_list",
       "observed_primitive": "proto_list"
     },
@@ -210,7 +185,6 @@
       "path": "legacy ai-chat",
       "group": "legacy",
       "command": "ai-chat",
-      "binding": "IntelligenceService.Chat",
       "declared_primitive": "action",
       "observed_primitive": "action"
     },
@@ -218,7 +192,6 @@
       "path": "legacy ai-health",
       "group": "legacy",
       "command": "ai-health",
-      "binding": "IntelligenceService.Health",
       "declared_primitive": "action",
       "observed_primitive": "action"
     },
@@ -226,7 +199,6 @@
       "path": "legacy ai-models",
       "group": "legacy",
       "command": "ai-models",
-      "binding": "IntelligenceService.ListModels",
       "declared_primitive": "action",
       "observed_primitive": "action"
     },
@@ -234,7 +206,6 @@
       "path": "legacy ai-usage",
       "group": "legacy",
       "command": "ai-usage",
-      "binding": "IntelligenceService.GetUsage",
       "declared_primitive": "action",
       "observed_primitive": "action"
     },
@@ -242,7 +213,6 @@
       "path": "legacy feedback-create",
       "group": "legacy",
       "command": "feedback-create",
-      "binding": "FeedbackService.CreateFeedback",
       "declared_primitive": "action",
       "observed_primitive": "action"
     },
@@ -250,7 +220,6 @@
       "path": "legacy landing-config",
       "group": "legacy",
       "command": "landing-config",
-      "binding": "LandingConfigService.GetLandingConfig",
       "declared_primitive": "action",
       "observed_primitive": "action"
     },
@@ -258,7 +227,6 @@
       "path": "legacy metrics-summary",
       "group": "legacy",
       "command": "metrics-summary",
-      "binding": "MetricsService.GetAnalyticsSummary",
       "declared_primitive": "action",
       "observed_primitive": "action"
     },
@@ -266,7 +234,6 @@
       "path": "legacy metrics-track",
       "group": "legacy",
       "command": "metrics-track",
-      "binding": "MetricsService.TrackEvent",
       "declared_primitive": "action",
       "observed_primitive": "action"
     },
@@ -274,7 +241,34 @@
       "path": "legacy metrics-variants",
       "group": "legacy",
       "command": "metrics-variants",
-      "binding": "MetricsService.GetVariantStats",
+      "declared_primitive": "action",
+      "observed_primitive": "action"
+    },
+    {
+      "path": "legacy plans",
+      "group": "legacy",
+      "command": "plans",
+      "declared_primitive": "action",
+      "observed_primitive": "action"
+    },
+    {
+      "path": "legacy presentation-package-export",
+      "group": "legacy",
+      "command": "presentation-package-export",
+      "declared_primitive": "action",
+      "observed_primitive": "action"
+    },
+    {
+      "path": "legacy presentation-package-import",
+      "group": "legacy",
+      "command": "presentation-package-import",
+      "declared_primitive": "action",
+      "observed_primitive": "action"
+    },
+    {
+      "path": "legacy presentation-package-verify",
+      "group": "legacy",
+      "command": "presentation-package-verify",
       "declared_primitive": "action",
       "observed_primitive": "action"
     },
@@ -282,7 +276,6 @@
       "path": "legacy seo",
       "group": "legacy",
       "command": "seo",
-      "binding": "SeoService.GetVariantSEO",
       "declared_primitive": "action",
       "observed_primitive": "action"
     },
@@ -290,7 +283,6 @@
       "path": "legacy variant-space",
       "group": "legacy",
       "command": "variant-space",
-      "binding": "VariantSpaceService.GetVariantSpace",
       "declared_primitive": "action",
       "observed_primitive": "action"
     },
@@ -298,7 +290,6 @@
       "path": "legacy waitlist-create",
       "group": "legacy",
       "command": "waitlist-create",
-      "binding": "WaitlistService.CreateWaitlistEntry",
       "declared_primitive": "proto_mutation",
       "observed_primitive": "proto_mutation"
     },

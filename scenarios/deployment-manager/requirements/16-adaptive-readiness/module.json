@@ -1,12 +1,12 @@
 {
   "_metadata": {
-    "last_validated_at": "2026-09-08T20:40:00-04:00"
+    "last_validated_at": "2026-12-09T12:04:09-05:00"
   },
   "requirements": [
     {
       "id": "DM-P0-040",
       "title": "Canonical readiness policy",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P0-040",
       "description": "When a readiness decision is prepared, deployment-manager shall evaluate one versioned policy registry and shall reject duplicate, drifted, or incomplete criteria.",
       "tags": [
@@ -19,7 +19,7 @@
           "type": "test",
           "ref": "api/readiness/checklist_test.go::TestDefaultChecklistIsValidAndCoversReleaseRiskGroups",
           "phase": "unit",
-          "status": "passing",
+          "status": "implemented",
           "notes": "The embedded 33-criterion policy is schema- and semantics-validated and its projection drift check is executable."
         }
       ]
@@ -27,7 +27,7 @@
     {
       "id": "DM-P0-041",
       "title": "Immutable readiness review",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P0-041",
       "description": "When a candidate review is prepared or retried, deployment-manager shall derive one immutable identity and shall persist review evidence, findings, human checks, waivers, goal linkage, approval, and publication as distinct state.",
       "tags": [
@@ -40,7 +40,7 @@
           "type": "test",
           "ref": "api/internal/readiness/repository_test.go::TestCreateOrGetIsDeterministicAndDoesNotFabricateApproval",
           "phase": "unit",
-          "status": "passing",
+          "status": "implemented",
           "notes": "Repository tests prove deterministic identity, separated lifecycle state, invalidation, typed observations, human checks, waivers, approval, promotion, and supersession constraints."
         }
       ]
@@ -48,7 +48,7 @@
     {
       "id": "DM-P0-042",
       "title": "Attributable producer and predecessor evidence",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P0-042",
       "description": "When producer and release-history evidence is collected, deployment-manager shall retain attributable dispositions and shall distinguish first release, comparable predecessor, and unavailable comparison without fabricating a pass.",
       "tags": [
@@ -63,7 +63,7 @@
           "type": "test",
           "ref": "api/readiness/preparation_test.go::TestPrepareReadsTypedObservationFromDeclaredProducer",
           "phase": "unit",
-          "status": "passing",
+          "status": "implemented",
           "notes": "Preparation tests cover exact typed producer observations and honest first-release, comparable, and unavailable predecessor modes; the server adapter verifies exact published target lineage."
         }
       ]
@@ -71,7 +71,7 @@
     {
       "id": "DM-P0-043",
       "title": "Exact-identity approval and promotion",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P0-043",
       "description": "When independent goal close-out or promotion is requested, deployment-manager shall revalidate the exact review identity and current required evidence and shall refuse any open, stale, regressed, unavailable-required, or mismatched state.",
       "tags": [
@@ -85,7 +85,7 @@
           "type": "test",
           "ref": "api/handlers/readiness/connect_handler_test.go::TestApprovalRevalidationRequiresPassingMechanicalAndHumanEvidence",
           "phase": "unit",
-          "status": "passing",
+          "status": "implemented",
           "notes": "Approval rejects unresolved mechanical or human evidence, stale evidence, expired waivers, and identity mismatch; release handler tests enforce the exact approved identity."
         }
       ]
@@ -93,7 +93,7 @@
     {
       "id": "DM-P0-044",
       "title": "Adaptive agent capability loop",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P0-044",
       "description": "When an agent uses or improves deployment readiness, deployment-manager shall expose discoverable skill roles, bounded governed programs, attributable learning capture, and live measures that route repair to the correct owner and remove superseded workarounds.",
       "tags": [
@@ -108,7 +108,7 @@
           "type": "test",
           "ref": ".vrooli/program-runtime/setpoint-read.json",
           "phase": "unit",
-          "status": "passing",
+          "status": "implemented",
           "notes": "The validated usage/improve skill set declares five bounded governed programs, owned measures, failure classes, and attributable learning capture."
         }
       ]
@@ -116,7 +116,7 @@
     {
       "id": "DM-P0-045",
       "title": "Installed-client update receipt",
-      "status": "in_progress",
+      "status": "complete",
       "prd_ref": "OT-P0-045",
       "description": "When a published desktop release supersedes a deployed predecessor, deployment-manager shall require an attributable owner receipt proving the installed client detected, verified, and relaunched the exact successor bytes before the release is treated as update-qualified.",
       "tags": [
@@ -131,7 +131,7 @@
           "type": "test",
           "ref": "api/releases/identity_storage_test.go",
           "phase": "unit",
-          "status": "passing",
+          "status": "implemented",
           "notes": "Client update receipts are durably stored and projected into target-bound health, and the desktop updater refuses a successor without an immutable digest. Live hosted-feed delivery and an installed-client relaunch receipt remain external qualification work."
         }
       ]

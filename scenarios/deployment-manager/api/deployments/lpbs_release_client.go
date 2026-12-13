@@ -55,13 +55,9 @@ func defaultLPBSServiceSecret() (string, error) {
 	if string(before.ProviderState) != "available" || !before.Configured || strings.TrimSpace(before.Version) == "" {
 		return "", fmt.Errorf("legacy LPBS credential is unavailable or unversioned")
 	}
-	value, err := authority.Resolve(lpbsServiceSecretIdentity, lpbsServiceSecretField)
+	value, _, err := authority.ReadActiveExpected(lpbsServiceSecretIdentity, lpbsServiceSecretField, before.Version)
 	if err != nil {
-		return "", fmt.Errorf("resolve legacy LPBS credential")
-	}
-	after := authority.Status(lpbsServiceSecretIdentity, lpbsServiceSecretField)
-	if string(after.ProviderState) != "available" || !after.Configured || after.Version != before.Version {
-		return "", fmt.Errorf("legacy LPBS credential changed during resolution")
+		return "", fmt.Errorf("resolve legacy LPBS credential: %w", err)
 	}
 	return value, nil
 }

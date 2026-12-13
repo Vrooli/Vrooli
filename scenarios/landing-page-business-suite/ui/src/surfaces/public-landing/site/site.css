@@ -221,6 +221,13 @@
   background: linear-gradient(90deg, rgb(148 184 222 / .08) 0%, rgb(148 184 222 / .18) 50%, rgb(148 184 222 / .08) 100%);
   background-size: 200% 100%; animation: site-shimmer 1.4s ease-in-out infinite;
 }
+.presentation-page .site-skeleton-stack > .site-skeleton:nth-child(1) { width: 88%; }
+.presentation-page .site-skeleton-stack > .site-skeleton:nth-child(2) { width: 96%; }
+.presentation-page .site-skeleton-stack > .site-skeleton:nth-child(3) { width: 72%; }
+.presentation-page .site-skeleton-stack > .site-skeleton:nth-child(5) { width: 40%; }
+.presentation-page .site-skeleton-stack > .site-skeleton:nth-child(6) { width: 92%; }
+.presentation-page .site-skeleton-stack > .site-skeleton:nth-child(7) { width: 84%; }
+.presentation-page .site-skeleton-stack > .site-skeleton:nth-child(8) { width: 60%; }
 .presentation-page .site-skeleton-brand { display: inline-block; width: 92px; height: 18px; vertical-align: middle; }
 @keyframes site-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 

@@ -1,3 +1,5 @@
+import { canonicalBase } from '../src/surfaces/public-landing/presentation/canonicalBase.js';
+export { canonicalBase };
 import { injectBaseTag } from '@vrooli/api-base/server';
 import { randomUUID } from 'node:crypto';
 import { getProductMarkPath, productMarkDrawing } from '../src/surfaces/public-landing/presentation/productMarks.js';
@@ -7,6 +9,7 @@ const BRANDING = '/landing_page_business_suite.v1.BrandingService/GetPublicBrand
 const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 const detailRoute = /^\/apps\/[a-z0-9][a-z0-9-]*$/;
 const downloadRoute = /^\/apps\/[a-z0-9][a-z0-9-]*\/download$/;
+const sitePages = new Map([['/contact', 'Contact'], ['/privacy', 'Privacy Policy'], ['/terms', 'Terms and Conditions']]);
 const serviceOfferRoute = '/services/company-market-scan';
 const privateRoute = /^\/(?:admin(?:\/|$)|login$|auth(?:\/|$)|account(?:\/|$)|checkout$|service-checkout$|feedback$)/;
 const field = (value, camel, snake) => value?.[camel] ?? value?.[snake];
@@ -31,15 +34,6 @@ export function presentationVisitor(req) {
 
 export function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-}
-
-export function canonicalBase(value) {
-  if (typeof value !== 'string' || !value || /[\s\\]/.test(value)) return '';
-  try {
-    const url = new URL(value);
-    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) return '';
-    return url.origin + url.pathname.replace(/\/+$/, '');
-  } catch { return ''; }
 }
 
 function scriptJSON(value) {
@@ -226,6 +220,13 @@ export function createPresentationDocuments({ apiBase, readIndex, fetchImplement
         status = error.status === 404 ? 404 : 503;
         head = { title: status === 404 ? 'Page not found' : 'Page temporarily unavailable', description: '', locale: 'en', noindex: true };
       }
+    } else if (sitePages.has(path)) {
+      let base = '';
+      try {
+        const result = await publicRPC(apiBase, BRANDING, {}, fetchImplementation, routing);
+        base = canonicalBase(field(result.branding, 'canonicalBaseUrl', 'canonical_base_url'));
+      } catch { /* Keep legal pages accessible when Branding is unavailable. */ }
+      head = { title: sitePages.get(path), description: '', locale: 'en', canonical: base ? base + path : '', canonicalBaseUrl: base, noindex: false };
     } else if (!privateRoute.test(path)) {
       status = 404; head.title = 'Page not found';
     }

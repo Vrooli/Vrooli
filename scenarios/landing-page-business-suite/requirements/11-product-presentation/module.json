@@ -60,7 +60,7 @@
     },
     {
       "id": "LP-PRES-003",
-      "title": "Canonical app and bundle manifest with duplicate identity handling for Aquila/web-console and a documented Backdrop Studio product-versus-provider decision",
+      "title": "Canonical app and bundle manifest with duplicate identity handling for Aquila/web-console and a documented Graphics Studio product-versus-provider decision",
       "status": "complete",
       "prd_ref": "OT-P0-035",
       "description": "The bundle must have one canonical catalog of independently marketable app profiles with explicit public status, stable key, slug, priority, detail route, launch/download targets, narrative, and visual assets.",
@@ -273,7 +273,7 @@
       "title": "Validated backdrop reference fields for hero, app spotlight, and app-detail assets, plus same-origin resolution and release metadata",
       "status": "complete",
       "prd_ref": "OT-P0-039",
-      "description": "Backdrop Studio must be used as a released, surface-specific visual asset provider with reserved regions and legibility evidence, while LPBS remains responsible for HTML, copy, and page composition.",
+      "description": "Graphics Studio must be used as a released, surface-specific visual asset provider with reserved regions and legibility evidence, while LPBS remains responsible for HTML, copy, and page composition.",
       "validation": [
         {
           "type": "test",
@@ -348,7 +348,7 @@
           "type": "manual",
           "ref": "docs/concepts/PRODUCT-PRESENTATION.md",
           "status": "implemented",
-          "notes": "Pending acceptance procedure; not implementation evidence. Given a fixture with public Aquila and Backdrop Studio and disabled BAS, when the public catalog renders, then it shows two distinct product presentations with clear detail actions; BAS remains available only through an authorized private preview."
+          "notes": "Pending acceptance procedure; not implementation evidence. Given a fixture with public Aquila and Graphics Studio and disabled BAS, when the public catalog renders, then it shows two distinct product presentations with clear detail actions; BAS remains available only through an authorized private preview."
         }
       ]
     },

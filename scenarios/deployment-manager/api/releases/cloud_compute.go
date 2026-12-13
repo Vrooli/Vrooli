@@ -216,6 +216,9 @@ func sameCloudOperationRequest(snapshot json.RawMessage, request StartRequest) b
 	if previous.CloudAcquireCompute != request.CloudAcquireCompute || previous.CloudAcquireRegion != request.CloudAcquireRegion {
 		return false
 	}
+	if previous.CloudReviewedPlanDigest != request.CloudReviewedPlanDigest || previous.CloudExistingDeploymentID != request.CloudExistingDeploymentID {
+		return false
+	}
 	if request.CloudAcquireCompute {
 		return strings.TrimSpace(request.CloudSpendQuoteIdempotencyKey) == "" && strings.TrimSpace(request.CloudComputeManagerInstanceID) == "" &&
 			bytes.Equal(bytes.TrimSpace(previous.CloudManifest), bytes.TrimSpace(request.CloudManifest))
@@ -223,6 +226,60 @@ func sameCloudOperationRequest(snapshot json.RawMessage, request StartRequest) b
 	return previous.CloudSpendQuoteIdempotencyKey == request.CloudSpendQuoteIdempotencyKey &&
 		previous.CloudComputeManagerInstanceID == request.CloudComputeManagerInstanceID &&
 		bytes.Equal(bytes.TrimSpace(previous.CloudManifest), bytes.TrimSpace(request.CloudManifest))
+}
+
+// validateCloudUpdateReview requires an exact owner-produced readiness preview
+// whenever a release request names a prior S2C deployment or carries any
+// candidate update binding. The owner still rechecks the digest at apply time.
+func validateCloudUpdateReview(request StartRequest, review *ReadinessApproval) error {
+	deploymentID := strings.TrimSpace(request.CloudExistingDeploymentID)
+	targetID := strings.TrimSpace(request.CloudTargetID)
+	planDigest := strings.TrimSpace(request.CloudReviewedPlanDigest)
+	dataCompatibility := strings.TrimSpace(request.CloudDataCompatibility)
+	preview := (*CloudUpdatePreview)(nil)
+	if review != nil {
+		preview = review.CloudUpdatePreview
+	}
+	if deploymentID == "" && targetID == "" && planDigest == "" && dataCompatibility == "" {
+		if strings.TrimSpace(request.CloudCandidateReleaseDigest) != "" {
+			return fmt.Errorf("candidate release digest requires an approved existing-cloud update preview")
+		}
+		if preview != nil {
+			return fmt.Errorf("approved review contains an existing-cloud update preview; release request must carry its exact deployment, target, and plan digest")
+		}
+		return nil
+	}
+	if deploymentID == "" || targetID == "" || planDigest == "" || dataCompatibility == "" {
+		return fmt.Errorf("existing-cloud update requires deployment id, target id, data-compatibility declaration, and reviewed plan digest")
+	}
+	if len(bytes.TrimSpace(request.CloudManifest)) == 0 {
+		return fmt.Errorf("existing-cloud update requires the reviewed manifest")
+	}
+	if preview == nil {
+		return fmt.Errorf("approved readiness review has no owner-produced existing-cloud update preview")
+	}
+	if preview.DeploymentID != deploymentID || preview.TargetID != targetID || preview.CandidateID != request.CandidateID || preview.PlanDigest != planDigest {
+		return fmt.Errorf("existing-cloud update request does not match the approved preview identity")
+	}
+	if strings.TrimSpace(preview.CandidateReleaseDigest) == "" || (request.CloudCandidateReleaseDigest != "" && request.CloudCandidateReleaseDigest != preview.CandidateReleaseDigest) {
+		return fmt.Errorf("candidate_release_digest does not match the approved S2C release reference")
+	}
+	if strings.TrimSpace(preview.CandidateSourceRevision) == "" || (request.CloudCandidateSourceRevision != "" && request.CloudCandidateSourceRevision != preview.CandidateSourceRevision) {
+		return fmt.Errorf("candidate_source_revision does not match the approved candidate identity")
+	}
+	if (request.CloudBundleSHA256 != "" && !sameCloudDigest(preview.CandidateBundleSHA256, request.CloudBundleSHA256)) || (request.CloudBundleSizeBytes > 0 && preview.CandidateBundleSizeBytes != request.CloudBundleSizeBytes) {
+		return fmt.Errorf("existing-cloud candidate bundle does not match the approved preview")
+	}
+	if preview.DataCompatibility != dataCompatibility {
+		return fmt.Errorf("data-compatibility declaration does not match the approved preview")
+	}
+	return nil
+}
+
+func sameCloudDigest(left, right string) bool {
+	left = strings.TrimPrefix(strings.ToLower(strings.TrimSpace(left)), "sha256:")
+	right = strings.TrimPrefix(strings.ToLower(strings.TrimSpace(right)), "sha256:")
+	return left != "" && left == right
 }
 
 func hydrateOperationCloudComputeRefs(operation *Operation) {

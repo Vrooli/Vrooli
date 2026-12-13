@@ -1,6 +1,6 @@
 import { AlertTriangle, RefreshCw } from "lucide-react";
-import { Badge } from "../../components/ui/badge";
-import { Button } from "../../components/ui/button";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import type { TelemetryEvent, TelemetrySummary } from "../../lib/api";
 
 interface TelemetryEntryProps {
@@ -62,12 +62,12 @@ export function TelemetryEntry({ entry, onRefresh }: TelemetryEntryProps) {
           <div className="flex items-center gap-2 text-sm font-semibold">
             {entry.scenario}
             {failureTotal > 0 ? (
-              <Badge variant="destructive" className="gap-1">
+              <Badge tone="danger" className="gap-1">
                 <AlertTriangle className="h-3 w-3" />
                 {failureTotal} failure{failureTotal === 1 ? "" : "s"}
               </Badge>
             ) : (
-              <Badge variant="secondary">Clean</Badge>
+              <Badge tone="neutral">Clean</Badge>
             )}
           </div>
           <p className="text-xs text-slate-400">
@@ -76,7 +76,7 @@ export function TelemetryEntry({ entry, onRefresh }: TelemetryEntryProps) {
           </p>
           <p className="text-[11px] text-slate-500 break-all">{entry.path}</p>
         </div>
-        <Button size="sm" variant="ghost" onClick={onRefresh} className="gap-1">
+        <Button size="sm" variant="ghost" onClick={onRefresh} className="gap-1" shape="pill">
           <RefreshCw className="h-4 w-4" /> Refresh
         </Button>
       </div>
@@ -102,7 +102,7 @@ export function TelemetryEntry({ entry, onRefresh }: TelemetryEntryProps) {
                 className="rounded border border-red-500/20 bg-black/20 p-2 flex items-center justify-between"
               >
                 <div className="flex items-center gap-2">
-                  <Badge variant="destructive" className="uppercase tracking-wide">
+                  <Badge tone="danger" className="uppercase tracking-wide">
                     {event}
                   </Badge>
                   <span className="text-sm font-semibold">{count}</span>

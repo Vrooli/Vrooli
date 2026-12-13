@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Rocket, Loader2, Focus, Package, AlertCircle, Shield, CheckCircle2, XCircle } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../components/ui/card";
-import { Button } from "../../components/ui/button";
-import { Badge } from "../../components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { getProfile, deployProfile, checkReleaseGate, getRequiredPlatforms, setRequiredPlatforms } from "../../lib/api";
 import type { ReleaseGateStatus } from "../../lib/api";
 import { getErrorMessage } from "../../lib/utils";
@@ -29,12 +29,12 @@ const TIER_KEYS: Record<number, string> = {
 
 const ALL_PLATFORMS = ["windows", "macos", "linux"];
 
-function statusVariant(status: string): "success" | "warning" | "destructive" | "secondary" {
+function statusVariant(status: string): "success" | "warning" | "danger" | "neutral" {
   switch (status) {
     case "approved": return "success";
     case "pending": return "warning";
-    case "rejected": return "destructive";
-    default: return "secondary";
+    case "rejected": return "danger";
+    default: return "neutral";
   }
 }
 
@@ -123,7 +123,7 @@ export function ProfileDetail() {
     return (
       <div className="space-y-6">
         <div className="flex items-center gap-4">
-          <Button variant="outline" size="icon" onClick={() => navigate(-1)}>
+          <Button variant="outline" size="icon" onClick={() => navigate(-1)} shape="pill">
             <ArrowLeft className="h-4 w-4" />
           </Button>
           <h1 className="text-3xl font-bold">Profile Unavailable</h1>
@@ -142,7 +142,7 @@ export function ProfileDetail() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
-          <Button variant="outline" size="icon" onClick={() => navigate(-1)}>
+          <Button variant="outline" size="icon" onClick={() => navigate(-1)} shape="pill">
             <ArrowLeft className="h-4 w-4" />
           </Button>
           <div>
@@ -154,13 +154,13 @@ export function ProfileDetail() {
         </div>
         <div className="flex items-center gap-3">
           <Link to={`/analyze?scenario=${profile.scenario}&tier=${TIER_KEYS[profile.tiers?.[0] ?? 2]}`}>
-            <Button variant="outline" className="gap-2">
+            <Button variant="outline" className="gap-2" size="lg" shape="pill">
               <Focus className="h-4 w-4" />
               Analyze (focus tier)
             </Button>
           </Link>
           <Link to="/deployments">
-            <Button variant="secondary" className="gap-2">
+            <Button variant="secondary" className="gap-2" size="lg" shape="pill">
               <Package className="h-4 w-4" />
               Open deployments
             </Button>
@@ -170,7 +170,7 @@ export function ProfileDetail() {
             disabled={deployMutation.isPending}
             className="gap-2"
             title="Deploy hand-off is stubbed here; use the packager CLI after exporting a bundle."
-          >
+           variant="primary" size="lg" shape="pill">
             {deployMutation.isPending ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
@@ -283,7 +283,7 @@ export function ProfileDetail() {
               size="sm"
               onClick={() => savePlatformsMutation.mutate()}
               disabled={savePlatformsMutation.isPending}
-            >
+             variant="primary" shape="pill">
               {savePlatformsMutation.isPending ? (
                 <Loader2 className="h-4 w-4 animate-spin mr-2" />
               ) : null}
@@ -314,7 +314,7 @@ export function ProfileDetail() {
             <div className="text-sm text-slate-400">Target Tiers</div>
             <div className="flex flex-wrap gap-2 mt-2">
               {profile.tiers.map((tier) => (
-                <Badge key={tier} variant="secondary">
+                <Badge key={tier} tone="neutral">
                   Tier {tier}: {TIER_NAMES[tier]}
                 </Badge>
               ))}
@@ -356,9 +356,9 @@ export function ProfileDetail() {
                   key={from}
                   className="flex items-center gap-3 rounded-lg border border-white/10 bg-white/5 p-3"
                 >
-                  <Badge variant="destructive">{from}</Badge>
+                  <Badge tone="danger">{from}</Badge>
                   <span className="text-slate-400">→</span>
-                  <Badge variant="success">{String(to)}</Badge>
+                  <Badge tone="success">{String(to)}</Badge>
                 </div>
               ))}
             </div>
@@ -419,7 +419,7 @@ function ProfileLoadRecovery({
       <p className="text-sm">
         {hasCachedProfile ? "Profile data is unavailable. The saved profile is shown." : "Failed to load profile."} {getErrorMessage(error)}
       </p>
-      <Button variant="outline" onClick={onRetry} disabled={isRetrying}>
+      <Button variant="outline" onClick={onRetry} disabled={isRetrying} size="lg" shape="pill">
         {isRetrying ? "Retrying profile load..." : "Retry profile loading"}
       </Button>
     </div>
@@ -433,12 +433,12 @@ function GateStatusDisplay({ gate }: { gate: ReleaseGateStatus }) {
         {gate.ready ? (
           <>
             <CheckCircle2 className="h-5 w-5 text-green-400" />
-            <Badge variant="success">Ready</Badge>
+            <Badge tone="success">Ready</Badge>
           </>
         ) : (
           <>
             <XCircle className="h-5 w-5 text-red-400" />
-            <Badge variant="destructive">Blocked</Badge>
+            <Badge tone="danger">Blocked</Badge>
           </>
         )}
         <span className="text-sm text-slate-400 ml-2">
@@ -458,7 +458,7 @@ function GateStatusDisplay({ gate }: { gate: ReleaseGateStatus }) {
                 {p.required && (
                   <span className="text-xs text-slate-500">required</span>
                 )}
-                <Badge variant={statusVariant(p.status)}>{p.status}</Badge>
+                <Badge tone={statusVariant(p.status)}>{p.status}</Badge>
               </div>
             </div>
           ))}

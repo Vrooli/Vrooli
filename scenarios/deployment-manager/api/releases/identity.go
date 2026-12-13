@@ -118,6 +118,112 @@ type Candidate struct {
 	CapabilityDeclaration *CapabilityDeclaration `json:"capability_declaration,omitempty"`
 }
 
+// CandidateIntent is the immutable, pre-build identity issued by Deployment
+// Manager for desktop qualification. It intentionally has no artifact digest:
+// S2D must materialize bytes from SourceReleaseDigest before DM can finalize a
+// Candidate and compute its artifact manifest digest.
+type CandidateIntent struct {
+	Scenario               string                 `json:"scenario"`
+	ProfileID              string                 `json:"profile_id"`
+	CandidateCommit        string                 `json:"candidate_commit"`
+	ProfileRevision        string                 `json:"profile_revision"`
+	ExpectedLinuxSignerRef string                 `json:"expected_linux_signer_ref"`
+	PolicyDigest           string                 `json:"policy_digest"`
+	CapabilityDeclaration  *CapabilityDeclaration `json:"capability_declaration,omitempty"`
+	Targets                []TargetIdentity       `json:"targets"`
+	Channel                string                 `json:"channel"`
+	PolicyVersion          int32                  `json:"policy_version"`
+	DestinationRevisionID  string                 `json:"destination_revision_id"`
+	AuthorizationEpoch     uint64                 `json:"authorization_epoch"`
+	SourceReleaseDigest    string                 `json:"source_release_digest"`
+}
+
+func (i CandidateIntent) Canonical() (CandidateIntent, error) {
+	i.Scenario = strings.TrimSpace(i.Scenario)
+	i.ProfileID = strings.TrimSpace(i.ProfileID)
+	i.CandidateCommit = strings.TrimSpace(i.CandidateCommit)
+	i.ProfileRevision = strings.TrimSpace(i.ProfileRevision)
+	i.ExpectedLinuxSignerRef = strings.TrimSpace(i.ExpectedLinuxSignerRef)
+	i.PolicyDigest = strings.TrimSpace(i.PolicyDigest)
+	i.Channel = strings.TrimSpace(i.Channel)
+	i.DestinationRevisionID = strings.TrimSpace(i.DestinationRevisionID)
+	i.SourceReleaseDigest = strings.TrimSpace(i.SourceReleaseDigest)
+	if i.Scenario == "" || i.ProfileID == "" || i.CandidateCommit == "" || i.ProfileRevision == "" || i.ExpectedLinuxSignerRef == "" || i.PolicyDigest == "" || i.Channel == "" || i.DestinationRevisionID == "" || i.PolicyVersion <= 0 || i.AuthorizationEpoch == 0 || i.SourceReleaseDigest == "" {
+		return CandidateIntent{}, fmt.Errorf("candidate intent requires scenario, profile, commit, profile revision, expected Linux signer, policy digest, targets, channel, policy version, destination, authorization epoch, and source release digest")
+	}
+	if len(i.SourceReleaseDigest) != 64 || i.SourceReleaseDigest != strings.ToLower(i.SourceReleaseDigest) {
+		return CandidateIntent{}, fmt.Errorf("source_release_digest must be a bare lowercase S2C release SHA256")
+	}
+	if _, err := hex.DecodeString(i.SourceReleaseDigest); err != nil {
+		return CandidateIntent{}, fmt.Errorf("source_release_digest must be a bare lowercase S2C release SHA256")
+	}
+	if i.CapabilityDeclaration != nil {
+		declaration, err := i.CapabilityDeclaration.Canonical()
+		if err != nil {
+			return CandidateIntent{}, err
+		}
+		i.CapabilityDeclaration = &declaration
+	}
+	if len(i.Targets) == 0 {
+		return CandidateIntent{}, fmt.Errorf("candidate intent requires at least one target")
+	}
+	targets := make([]TargetIdentity, len(i.Targets))
+	for index, target := range i.Targets {
+		canonical, err := target.canonical()
+		if err != nil {
+			return CandidateIntent{}, fmt.Errorf("candidate intent target %d: %w", index, err)
+		}
+		targets[index] = canonical
+	}
+	sort.Slice(targets, func(a, b int) bool { return targets[a].key() < targets[b].key() })
+	for index := range targets {
+		if index > 0 && targets[index].key() == targets[index-1].key() {
+			return CandidateIntent{}, fmt.Errorf("candidate intent contains duplicate target %q", targets[index].ID)
+		}
+	}
+	i.Targets = targets
+	return i, nil
+}
+
+func (i CandidateIntent) ID() (string, error) {
+	canonical, err := i.Canonical()
+	if err != nil {
+		return "", err
+	}
+	payload, err := json.Marshal(canonical)
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(payload)
+	return "candidate-intent-" + hex.EncodeToString(sum[:]), nil
+}
+
+type CandidateIntentRecord struct {
+	CandidateIntent `json:",inline"`
+	ID              string    `json:"candidate_intent_id"`
+	CreatedAt       time.Time `json:"created_at"`
+}
+
+// CurrentProfileRevision makes the DM-owned versioned profile snapshot
+// explicit in immutable candidate identity.
+func CurrentProfileRevision(profileID string, version int) string {
+	profileID = strings.TrimSpace(profileID)
+	if profileID == "" || version <= 0 {
+		return ""
+	}
+	return fmt.Sprintf("deployment-manager-profile:%s:v%d", profileID, version)
+}
+
+type CandidatePreparationContext struct {
+	ProfileID       string
+	Scenario        string
+	ProfileVersion  uint32
+	ProfileRevision string
+	PolicyVersion   int32
+	PolicyDigest    string
+	LinuxSignerRef  string
+}
+
 func (c Candidate) Canonical() (Candidate, error) {
 	c.SourceRevision = strings.TrimSpace(c.SourceRevision)
 	c.ProfileRevision = strings.TrimSpace(c.ProfileRevision)

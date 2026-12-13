@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react';
-import { X, RefreshCw, DollarSign, Percent } from 'lucide-react';
+import { RefreshCw, DollarSign, Percent } from 'lucide-react';
+import { ResponsiveDialog } from '@vrooli/react-component-library/ResponsiveDialog/1';
 import { Button } from '../../../../shared/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../shared/ui/select';
 import { inputClassName } from '../formFieldClasses';
@@ -106,36 +107,26 @@ export function CreateCouponModal({ isOpen, onClose, onCreate, creating, error }
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center">
-      {/* Backdrop */}
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={handleClose} />
-
-      {/* Modal */}
-      <div className="relative bg-slate-900 border border-white/10 rounded-xl shadow-xl w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto">
-        {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-white/10">
-          <h2 className="text-lg font-semibold text-white">Create Coupon</h2>
-          <button
-            onClick={handleClose}
-            className="text-slate-400 hover:text-white transition-colors"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-
-        {/* Form */}
-        <form onSubmit={(event) => { void handleSubmit(event); }} className="p-4 space-y-4">
+    <ResponsiveDialog
+      open={isOpen}
+      onClose={handleClose}
+      title="Create Coupon"
+      closeLabel="Close coupon form"
+      size="lg"
+      contentClassName="px-4 py-4"
+    >
+        <form onSubmit={(event) => { void handleSubmit(event); }} className="space-y-4">
           {/* Error display */}
           {error && (
-            <div className="rounded-lg border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-300">
+            <div className="rounded-lg border border-app-danger/20 bg-app-danger/10 p-3 text-sm text-app-danger">
               {error}
             </div>
           )}
 
           {/* ID (optional) */}
           <div>
-            <label className="block text-sm text-slate-400 mb-1">
-              Coupon ID <span className="text-slate-500">(optional, auto-generated if blank)</span>
+            <label className="block text-sm text-app-muted-foreground mb-1">
+              Coupon ID <span className="text-app-muted-foreground">(optional, auto-generated if blank)</span>
             </label>
             <input
               type="text"
@@ -148,8 +139,8 @@ export function CreateCouponModal({ isOpen, onClose, onCreate, creating, error }
 
           {/* Name (optional) */}
           <div>
-            <label className="block text-sm text-slate-400 mb-1">
-              Display Name <span className="text-slate-500">(optional)</span>
+            <label className="block text-sm text-app-muted-foreground mb-1">
+              Display Name <span className="text-app-muted-foreground">(optional)</span>
             </label>
             <input
               type="text"
@@ -162,15 +153,15 @@ export function CreateCouponModal({ isOpen, onClose, onCreate, creating, error }
 
           {/* Discount type toggle */}
           <div>
-            <label className="block text-sm text-slate-400 mb-2">Discount Type</label>
+            <label className="block text-sm text-app-muted-foreground mb-2">Discount Type</label>
             <div className="flex gap-2">
               <button
                 type="button"
                 onClick={() => { setDiscountType('percent'); }}
                 className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-lg border transition-colors ${
                   discountType === 'percent'
-                    ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300'
-                    : 'bg-white/5 border-white/10 text-slate-400 hover:bg-white/10'
+                    ? 'bg-app-success/20 border-app-success/50 text-app-success'
+                    : 'bg-app-foreground/5 border-app-foreground/10 text-app-muted-foreground hover:bg-app-foreground/10'
                 }`}
               >
                 <Percent className="h-4 w-4" />
@@ -181,8 +172,8 @@ export function CreateCouponModal({ isOpen, onClose, onCreate, creating, error }
                 onClick={() => { setDiscountType('amount'); }}
                 className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-lg border transition-colors ${
                   discountType === 'amount'
-                    ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300'
-                    : 'bg-white/5 border-white/10 text-slate-400 hover:bg-white/10'
+                    ? 'bg-app-success/20 border-app-success/50 text-app-success'
+                    : 'bg-app-foreground/5 border-app-foreground/10 text-app-muted-foreground hover:bg-app-foreground/10'
                 }`}
               >
                 <DollarSign className="h-4 w-4" />
@@ -194,7 +185,7 @@ export function CreateCouponModal({ isOpen, onClose, onCreate, creating, error }
           {/* Discount value */}
           {discountType === 'percent' ? (
             <div>
-              <label className="block text-sm text-slate-400 mb-1">Percent Off (0-100)</label>
+              <label className="block text-sm text-app-muted-foreground mb-1">Percent Off (0-100)</label>
               <input
                 type="number"
                 value={percentOff}
@@ -210,7 +201,7 @@ export function CreateCouponModal({ isOpen, onClose, onCreate, creating, error }
           ) : (
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-sm text-slate-400 mb-1">Amount Off</label>
+                <label className="block text-sm text-app-muted-foreground mb-1">Amount Off</label>
                 <input
                   type="number"
                   value={amountOff}
@@ -223,9 +214,9 @@ export function CreateCouponModal({ isOpen, onClose, onCreate, creating, error }
                 />
               </div>
               <div>
-                <label className="block text-sm text-slate-400 mb-1">Currency</label>
+                <label className="block text-sm text-app-muted-foreground mb-1">Currency</label>
                 <Select value={currency} onValueChange={setCurrency}>
-                  <SelectTrigger className="w-full bg-white/5 border-white/10">
+                  <SelectTrigger className="w-full bg-app-foreground/5 border-app-foreground/10">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -242,9 +233,9 @@ export function CreateCouponModal({ isOpen, onClose, onCreate, creating, error }
 
           {/* Duration */}
           <div>
-            <label className="block text-sm text-slate-400 mb-1">Duration</label>
+            <label className="block text-sm text-app-muted-foreground mb-1">Duration</label>
             <Select value={duration} onValueChange={(v) => { setDuration(v as Duration); }}>
-              <SelectTrigger className="w-full bg-white/5 border-white/10">
+              <SelectTrigger className="w-full bg-app-foreground/5 border-app-foreground/10">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -258,7 +249,7 @@ export function CreateCouponModal({ isOpen, onClose, onCreate, creating, error }
           {/* Duration in months (conditional) */}
           {duration === 'repeating' && (
             <div>
-              <label className="block text-sm text-slate-400 mb-1">Duration in Months</label>
+              <label className="block text-sm text-app-muted-foreground mb-1">Duration in Months</label>
               <input
                 type="number"
                 value={durationInMonths}
@@ -273,8 +264,8 @@ export function CreateCouponModal({ isOpen, onClose, onCreate, creating, error }
 
           {/* Max redemptions (optional) */}
           <div>
-            <label className="block text-sm text-slate-400 mb-1">
-              Max Redemptions <span className="text-slate-500">(optional)</span>
+            <label className="block text-sm text-app-muted-foreground mb-1">
+              Max Redemptions <span className="text-app-muted-foreground">(optional)</span>
             </label>
             <input
               type="number"
@@ -288,8 +279,8 @@ export function CreateCouponModal({ isOpen, onClose, onCreate, creating, error }
 
           {/* Expiration date (optional) */}
           <div>
-            <label className="block text-sm text-slate-400 mb-1">
-              Expiration Date <span className="text-slate-500">(optional)</span>
+            <label className="block text-sm text-app-muted-foreground mb-1">
+              Expiration Date <span className="text-app-muted-foreground">(optional)</span>
             </label>
             <input
               type="date"
@@ -301,7 +292,7 @@ export function CreateCouponModal({ isOpen, onClose, onCreate, creating, error }
           </div>
 
           {/* Actions */}
-          <div className="flex items-center justify-end gap-3 pt-4 border-t border-white/10">
+          <div className="flex items-center justify-end gap-3 pt-4 border-t border-app-foreground/10">
             <Button type="button" variant="ghost" onClick={handleClose} disabled={creating}>
               Cancel
             </Button>
@@ -311,7 +302,6 @@ export function CreateCouponModal({ isOpen, onClose, onCreate, creating, error }
             </Button>
           </div>
         </form>
-      </div>
-    </div>
+    </ResponsiveDialog>
   );
 }

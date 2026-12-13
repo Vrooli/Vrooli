@@ -1,3 +1,4 @@
+import { canonicalBase } from './canonicalBase.js';
 import type { ResolvedProductPresentation } from '@vrooli/proto-types/landing-page-business-suite/v1/shared/product_presentation_pb';
 import { decodeProductPresentation } from './decode';
 import { actionKey, type Action, type Block, type Presentation, type ResolvedActions } from './types';
@@ -6,12 +7,8 @@ import type { DownloadApp } from '../../../shared/api/types';
 
 /** Canonical authority is configured, never inferred from the browser Host. */
 export function canonicalPresentationHref(authority: string | undefined, route: string): string | undefined {
-  if (!authority) return undefined;
-  try {
-    const url = new URL(authority);
-    if (['https:', 'http:'].includes(url.protocol) && !url.username && !url.password && !url.search && !url.hash) return url.origin + url.pathname.replace(/\/$/, '') + route;
-  } catch { /* malformed authority cannot supply metadata */ }
-  return undefined;
+  const base = canonicalBase(authority);
+  return base ? base + route : undefined;
 }
 
 export function publicHref(value: string, basename: string): string {

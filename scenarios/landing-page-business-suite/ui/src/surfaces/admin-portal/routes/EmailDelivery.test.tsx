@@ -7,7 +7,7 @@ import * as emailAPI from '../../../shared/api/emailReadiness';
 
 vi.mock('../../../shared/api/emailReadiness', async () => {
   const actual = await vi.importActual<typeof import('../../../shared/api/emailReadiness')>('../../../shared/api/emailReadiness');
-  return { ...actual, getEmailReadiness: vi.fn(), getSignInDeliveryAdminReport: vi.fn(), sendDeliveryProbe: vi.fn() };
+  return { ...actual, getEmailReadiness: vi.fn(), getSignInDeliveryAdminReport: vi.fn(), getProviderCredentialVersions: vi.fn(), sendDeliveryProbe: vi.fn() };
 });
 
 describe('EmailDelivery admin surface', () => {
@@ -29,6 +29,7 @@ describe('EmailDelivery admin surface', () => {
       queue_health: { by_priority: [{ priority: 80, depth: 2, oldest_age_seconds: 12 }], oldest_wait_seconds: 12, median_acceptance_seconds_24h: 4 },
       history: [{ id: 'message-1', purpose: 'signin', recipient: 'person@example.net', requested_at: new Date().toISOString(), provider_id: 'mailgun', status: 'failed', last_error: 'credential rejected', attempts: [{ attempt: 1, provider_id: 'mailgun', outcome: 'permanent', diagnostic: '535', started_at: new Date().toISOString() }] }],
     });
+    vi.mocked(emailAPI.getProviderCredentialVersions).mockResolvedValue({ credential_versions: [] });
   });
 
   it('renders provider remedy, routing, quota, queue, and searchable history without credentials', async () => {

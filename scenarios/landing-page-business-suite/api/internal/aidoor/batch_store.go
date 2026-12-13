@@ -6,9 +6,10 @@ import (
 	_ "embed"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"strings"
 	"time"
 
-	"github.com/lib/pq"
 	"landing-page-business-suite-api/internal/commerce"
 )
 
@@ -320,16 +321,32 @@ func (s BatchStore) releaseRecoveryPage(ctx context.Context, page batchRecoveryP
 	for i, item := range page.items {
 		ids[i] = item.ID
 	}
+	if len(ids) == 0 {
+		return nil
+	}
+	placeholders, args := batchTextPlaceholders(ids, 1)
+	args = append(args, page.claimUntil)
 	// A delivery can become busy after selection. Clear the other claims and
 	// let the busy claim expire. The original timestamp fences older workers.
-	_, err := s.DB.ExecContext(ctx, `WITH unlocked AS (
+	query := fmt.Sprintf(`WITH unlocked AS (
 		SELECT operation_id FROM ai_batch_deliveries
-		WHERE operation_id=ANY($1::text[]) AND recovery_claim_until=$2
+		WHERE operation_id IN (%s) AND recovery_claim_until=$%d
 		FOR NO KEY UPDATE SKIP LOCKED
 	)
 	UPDATE ai_batch_deliveries d SET recovery_claim_until=NULL
-	FROM unlocked u WHERE d.operation_id=u.operation_id`, pq.Array(ids), page.claimUntil)
+	FROM unlocked u WHERE d.operation_id=u.operation_id`, placeholders, len(args))
+	_, err := s.DB.ExecContext(ctx, query, args...)
 	return err
+}
+
+func batchTextPlaceholders(values []string, first int) (string, []any) {
+	placeholders := make([]string, len(values))
+	args := make([]any, len(values))
+	for i, value := range values {
+		placeholders[i] = fmt.Sprintf("$%d", first+i)
+		args[i] = value
+	}
+	return strings.Join(placeholders, ","), args
 }
 
 func (s BatchStore) clearResult(ctx context.Context, d batchDelivery) error {

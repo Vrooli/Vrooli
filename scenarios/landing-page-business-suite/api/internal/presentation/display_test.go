@@ -42,7 +42,7 @@ func TestLP_PRES_004_007_DisplayIsImmutableConfiguredContent(t *testing.T) {
 
 func TestLP_PRES_005_006_HeroCapacityIsIndependentOfSpotlightCap(t *testing.T) {
 	appA := testApp("web-console", "aquila", "aquila-page", VisibilityPublic, PublicationPublished, true)
-	appB := testApp("backdrop-studio", "backdrop-studio", "backdrop-page", VisibilityPublic, PublicationPublished, true)
+	appB := testApp("graphics-studio", "graphics-studio", "backdrop-page", VisibilityPublic, PublicationPublished, true)
 	document := testDocument(appA, appB)
 	hero := Block{ID: "bundle-hero", Kind: BlockBundleHero, Version: 1, Variant: "editorial", Content: BundleHeroContent{Title: "A configured suite", Description: "Two useful products", AccessibilityLabel: "Explore the suite", HeroItems: []HeroItem{
 		{AppKey: appB.Key, VisualRef: "hero-art", ExhibitKind: "artwork", DetailLabel: "Design"},
@@ -145,7 +145,7 @@ func TestLP_PRES_004_014_DisplayValidationRejectsUnrenderableConfiguration(t *te
 
 func TestLP_PRES_014_ConfiguredBrandLogosProjectUnchanged(t *testing.T) {
 	app := testApp("web-console", "aquila", "aquila-page", VisibilityPublic, PublicationPublished, true)
-	other := testApp("backdrop-studio", "backdrop-studio", "backdrop-page", VisibilityPublic, PublicationPublished, true)
+	other := testApp("graphics-studio", "graphics-studio", "backdrop-page", VisibilityPublic, PublicationPublished, true)
 	document := testDocument(app, other)
 	bundleShell := &document.Pages[0].Display.Shell
 	bundleShell.BrandLogo = "/public/logo.webp"

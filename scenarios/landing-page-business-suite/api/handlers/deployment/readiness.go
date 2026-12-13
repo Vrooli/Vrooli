@@ -27,9 +27,10 @@ type Gate struct {
 }
 
 type Response struct {
-	Ready bool   `json:"ready"`
-	Gates []Gate `json:"gates"`
-	Error string `json:"error,omitempty"`
+	Ready                            bool   `json:"ready"`
+	Gates                            []Gate `json:"gates"`
+	Error                            string `json:"error,omitempty"`
+	SchemaDeclarationDigest string `json:"schema_declaration_digest"`
 }
 
 type StorageService interface {
@@ -62,9 +63,10 @@ type Dependencies struct {
 	// StripeReadiness is intentionally injected at the composition root. The
 	// deployment package must report commerce readiness without owning Stripe
 	// credentials or provider clients.
-	StripeReadiness func(context.Context) Gate
-	BundleKey       func() string
-	WriteError      func(http.ResponseWriter, int, string, string)
+	StripeReadiness                  func(context.Context) Gate
+	BundleKey                        func() string
+	SchemaDeclarationDigest func() string
+	WriteError                       func(http.ResponseWriter, int, string, string)
 }
 
 func Readiness(deps Dependencies) http.HandlerFunc {
@@ -125,6 +127,9 @@ func CheckReadiness(ctx context.Context, deps Dependencies, request Request) Res
 		}
 	}
 	response := Response{Ready: true, Gates: gates}
+	if deps.SchemaDeclarationDigest != nil {
+		response.SchemaDeclarationDigest = deps.SchemaDeclarationDigest()
+	}
 	for _, gate := range gates {
 		if !gate.Ready {
 			response.Ready = false

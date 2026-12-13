@@ -73,9 +73,10 @@ func evidenceGroups() ([]cliapp.SubcommandGroup, error) {
 	for _, group := range domains.CommandGroups(support.Dependencies{}) {
 		for _, command := range group.Commands {
 			switch command.Name {
-			case "admin-stripe-settings", "admin-stripe-settings-update", "admin-stripe-secret", "variant-space", "seo", "admin-variant-seo-update", "landing-config",
+			case "admin-stripe-settings", "admin-stripe-settings-update", "admin-stripe-secret", "variant-space", "seo", "admin-variant-seo-update", "landing-config", "plans",
 				"admin-bundles", "admin-bundle-price-update", "admin-coupon-mappings", "admin-coupons-create", "admin-coupons-delete", "admin-coupons-get", "admin-coupons-list", "admin-coupons-update", "admin-coupons-usage", "admin-plan-coupon-remove", "admin-plan-coupon-set", "admin-stripe-coupons-preview",
 				"admin-download-apps-delete", "ai-chat", "ai-health", "ai-models", "ai-usage", "metrics-track", "metrics-summary", "metrics-variants",
+				"presentation-package-export", "presentation-package-verify", "presentation-package-import",
 				"feedback-create", "admin-feedback-list", "admin-feedback-get", "admin-feedback-status-update", "admin-feedback-delete", "admin-feedback-bulk-delete",
 				"waitlist-create", "admin-waitlist-list", "admin-waitlist-delete", "admin-waitlist-export":
 				legacyCommands = append(legacyCommands, command)

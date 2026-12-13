@@ -303,7 +303,9 @@ with sync_playwright() as pw, video_options(video_output, viewport) as video:
     payment.goto(checkout_url)
     offer = payment.get_by_role("region", name="Plan details")
     expect(offer.get_by_role("heading", name="Business Suite" if bundle_first else standalone_name, exact=True)).to_be_visible()
-    expect(offer.get_by_text("$29 / month" if bundle_first else f"${standalone_minor // 100} / month", exact=True)).to_be_visible()
+    expected_minor = 2900 if bundle_first else standalone_minor
+    dollars, cents = divmod(expected_minor, 100)
+    expect(offer.get_by_text(f"${dollars}.{cents:02d} / month", exact=True)).to_be_visible()
     if not bundle_first:
         expect(payment.get_by_text(re.compile(f"this subscription is for {standalone_name}"))).to_be_visible()
     times["offer_details_ms"] = elapsed(start)

@@ -58,7 +58,7 @@ export function Stepper({
                   <div
                     className={cn(
                       "h-full transition-colors duration-300",
-                      isCompleted ? "bg-emerald-500" : isSkipped ? "bg-slate-500/70" : "bg-slate-700"
+                      isCompleted ? "bg-app-success" : isSkipped ? "bg-app-surface/70" : "bg-app-surface"
                     )}
                   />
                 </div>
@@ -78,21 +78,21 @@ export function Stepper({
                 <span
                   className={cn(
                     "relative z-10 flex h-8 w-8 items-center justify-center rounded-full border-2 transition-all duration-300",
-                    isCompleted && "bg-emerald-500 border-emerald-500",
-                    isCurrent && "bg-slate-900 border-blue-500 ring-4 ring-blue-500/20",
-                    isSkipped && "bg-slate-800 border-slate-500",
-                    !isCompleted && !isCurrent && !isSkipped && "bg-slate-900 border-slate-600",
-                    isDisplayed && !isCurrent && "ring-2 ring-slate-500/40 border-slate-400",
-                    isClickable && !isCurrent && "group-hover:border-slate-400"
+                    isCompleted && "bg-app-success border-app-success",
+                    isCurrent && "bg-app-surface border-app-primary ring-4 ring-app-focus/20",
+                    isSkipped && "bg-app-surface border-app-border",
+                    !isCompleted && !isCurrent && !isSkipped && "bg-app-surface border-app-border",
+                    isDisplayed && !isCurrent && "ring-2 ring-app-focus/40 border-app-border",
+                    isClickable && !isCurrent && "group-hover:border-app-border"
                   )}
                 >
                   {isCompleted ? (
-                    <Check className="h-4 w-4 text-white" />
+                    <Check className="h-4 w-4 text-app-foreground" />
                   ) : (
                     <span
                       className={cn(
                         "text-sm font-medium",
-                        isCurrent ? "text-blue-400" : isDisplayed ? "text-slate-200" : isSkipped ? "text-slate-300" : "text-slate-400"
+                        isCurrent ? "text-app-primary" : isDisplayed ? "text-app-muted-foreground" : isSkipped ? "text-app-muted-foreground" : "text-app-muted-foreground"
                       )}
                     >
                       {index + 1}
@@ -104,11 +104,11 @@ export function Stepper({
                 <span
                   className={cn(
                     "mt-2 text-xs font-medium text-center transition-colors hidden sm:block",
-                    isCompleted && "text-emerald-400",
-                    isCurrent && "text-blue-400",
-                    isDisplayed && !isCurrent && "text-slate-200",
-                    isSkipped && "text-slate-400",
-                    !isCompleted && !isCurrent && !isSkipped && "text-slate-500"
+                    isCompleted && "text-app-success",
+                    isCurrent && "text-app-primary",
+                    isDisplayed && !isCurrent && "text-app-muted-foreground",
+                    isSkipped && "text-app-muted-foreground",
+                    !isCompleted && !isCurrent && !isSkipped && "text-app-muted-foreground"
                   )}
                 >
                   {step.label}

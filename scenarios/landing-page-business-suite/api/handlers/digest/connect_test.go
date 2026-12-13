@@ -3,6 +3,7 @@ package digesthttp
 import (
 	"context"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	lpbsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/landing-page-business-suite/v1"
@@ -10,6 +11,10 @@ import (
 
 type fakeReader struct {
 	days int32
+}
+
+func (f *fakeReader) GetAquilaAcquisition(context.Context, time.Time, int32) (*lpbsv1.AquilaAcquisition, error) {
+	panic("unexpected anchored acquisition request")
 }
 
 func (f *fakeReader) GetBusinessDigest(_ context.Context, days int32) (*lpbsv1.BusinessDigest, error) {

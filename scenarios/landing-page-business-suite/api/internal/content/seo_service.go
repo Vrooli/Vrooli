@@ -117,12 +117,15 @@ func (s *SEOService) VariantSEO(slug string) (*SEOResponse, error) {
 		ThemePrimaryColor: ptrString(branding.ThemePrimaryColor),
 		NoIndex:           variantSEO.NoIndex,
 	}
-	if branding.CanonicalBaseURL != nil && *branding.CanonicalBaseURL != "" {
+	if base, err := trustedCanonicalBaseURL(branding); err == nil {
 		canonicalPath := variantSEO.CanonicalPath
 		if canonicalPath == "" {
 			canonicalPath = "/"
 		}
-		response.CanonicalURL = strings.TrimSuffix(*branding.CanonicalBaseURL, "/") + canonicalPath
+		if path, ok := safePublicPath(canonicalPath); ok {
+			target := url.URL{Path: path}
+			response.CanonicalURL = joinCanonicalPath(base, target.EscapedPath())
+		}
 	}
 	if variantSEO.StructuredData != nil {
 		raw, _ := json.Marshal(variantSEO.StructuredData)
@@ -182,13 +185,27 @@ func (s *SEOService) RobotsTXTContext(_ context.Context, fallbackBase string) (s
 		robotsTxt = normalizeRobotsText(*branding.RobotsTxt)
 	}
 	baseURL, err := trustedCanonicalBaseURL(branding)
-	if err != nil && branding.CanonicalBaseURL != nil && strings.TrimSpace(*branding.CanonicalBaseURL) != "" {
+	if err != nil && err != ErrCanonicalBaseURL {
 		return "", err
 	}
-	if err == nil && !strings.Contains(strings.ToLower(robotsTxt), "sitemap:") {
-		robotsTxt = strings.TrimRight(robotsTxt, "\r\n") + "\n\nSitemap: " + joinCanonicalPath(baseURL, "/sitemap.xml") + "\n"
+	if err == nil {
+		sitemap := joinCanonicalPath(baseURL, "/sitemap.xml")
+		if !hasSitemapDirective(robotsTxt, sitemap) {
+			robotsTxt = strings.TrimRight(robotsTxt, "\r\n") + "\n\nSitemap: " + sitemap + "\n"
+		}
 	}
 	return robotsTxt, nil
+}
+
+func hasSitemapDirective(robots, sitemap string) bool {
+	for _, line := range strings.Split(robots, "\n") {
+		directive, _, _ := strings.Cut(line, "#")
+		key, value, found := strings.Cut(directive, ":")
+		if found && strings.EqualFold(strings.TrimSpace(key), "sitemap") && strings.TrimSpace(value) == sitemap {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *SEOService) sitemapPaths(ctx context.Context) ([]string, error) {
@@ -241,9 +258,20 @@ func trustedCanonicalBaseURL(branding SEOBranding) (string, error) {
 		return "", ErrCanonicalBaseURL
 	}
 	raw := strings.TrimSpace(*branding.CanonicalBaseURL)
+	if raw == "" {
+		return "", ErrCanonicalBaseURL
+	}
 	parsed, err := url.Parse(raw)
 	if err != nil || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
 		return "", fmt.Errorf("%w: invalid URL", ErrCanonicalBaseURL)
+	}
+	// Treat documentation placeholders like an unset base. Keep serving
+	// robots rules without directing crawlers to a reserved domain.
+	host := strings.ToLower(strings.TrimSuffix(parsed.Hostname(), "."))
+	for _, reserved := range []string{"example.com", "example.net", "example.org"} {
+		if host == reserved || strings.HasSuffix(host, "."+reserved) {
+			return "", ErrCanonicalBaseURL
+		}
 	}
 	return strings.TrimRight(raw, "/"), nil
 }

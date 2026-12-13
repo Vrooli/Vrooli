@@ -213,3 +213,12 @@ describe('markdown and templates', () => {
     }
   });
 });
+
+it.each(['/terms', '/privacy'])('keeps reserved template domains out of %s and its canonical', async path => {
+  vi.mocked(loadSiteBranding).mockResolvedValue({ ...branding, canonical_base_url: 'https://example.com' });
+  renderAt(path);
+  await settle();
+  expect(screen.getByRole('article').textContent).toContain('this website');
+  expect(screen.getByRole('article').textContent).not.toContain('example.com');
+  expect(document.querySelector('link[rel="canonical"]')).toBeNull();
+});

@@ -1626,6 +1626,7 @@
           "name": "landing-config",
           "description": "Fetch landing configuration through the generated Connect contract.",
           "flags": [
+            {"name": "route", "description": "Product route, e.g. /apps/aquila."},
             {
               "name": "variant",
               "description": "Variant slug to render."
@@ -1644,7 +1645,7 @@
             "primitive": "action"
           },
           "governance": {
-            "effect": "write",
+            "effect": "read",
             "run_eligible": false,
             "permissions": [
               "network:internal"
@@ -1732,12 +1733,28 @@
         },
         {
           "name": "plans",
-          "description": "Legacy local command: plans.",
+          "description": "List pricing plans through the generated Connect contract.",
+          "flags": [
+            {"name": "route", "description": "Product route, e.g. /apps/aquila."},
+            {
+              "name": "variant",
+              "description": "Variant slug to render."
+            },
+            {
+              "name": "query",
+              "description": "Legacy query compatibility; only variant=SLUG is accepted."
+            }
+          ],
           "binding": {
-            "kind": "local"
+            "kind": "connect-rpc",
+            "service": "LandingConfigService",
+            "method": "GetLandingConfig"
+          },
+          "architecture": {
+            "primitive": "action"
           },
           "governance": {
-            "effect": "write",
+            "effect": "read",
             "run_eligible": false,
             "permissions": [
               "network:internal"
@@ -2176,6 +2193,41 @@
               "network:internal"
             ]
           }
+        },
+        {
+          "name": "presentation-package-export",
+          "description": "Export an authenticated LPBS ProductPresentationDocument revision and verified owner assets to a new package directory.",
+          "flags": [
+            { "name": "variant", "required": true, "description": "LPBS variant slug to export" },
+            { "name": "out", "required": true, "description": "New destination directory for the package" },
+            { "name": "revision", "description": "Optional exact immutable revision; defaults to the current draft" }
+          ],
+          "needs_api": true,
+          "architecture": { "primitive": "action" },
+          "binding": { "kind": "local", "handler": "presentation-package-export" },
+          "governance": { "effect": "read", "run_eligible": false, "permissions": ["network:internal", "filesystem:write"] }
+        },
+        {
+          "name": "presentation-package-verify",
+          "description": "Verify an LPBS presentation package manifest, native document, and bundled asset hashes offline.",
+          "flags": [
+            { "name": "package", "required": true, "description": "LPBS package directory to verify" }
+          ],
+          "architecture": { "primitive": "action" },
+          "binding": { "kind": "local", "handler": "presentation-package-verify" },
+          "governance": { "effect": "read", "run_eligible": true, "permissions": ["filesystem:read"] }
+        },
+        {
+          "name": "presentation-package-import",
+          "description": "Import a verified LPBS presentation package into a variant draft through authenticated owner routes.",
+          "flags": [
+            { "name": "package", "required": true, "description": "LPBS package directory to import" },
+            { "name": "variant", "required": true, "description": "Target LPBS variant slug whose draft is replaced" }
+          ],
+          "needs_api": true,
+          "architecture": { "primitive": "action" },
+          "binding": { "kind": "local", "handler": "presentation-package-import" },
+          "governance": { "effect": "write", "run_eligible": false, "permissions": ["network:internal", "filesystem:read"] }
         },
         {
           "name": "webhook-stripe",

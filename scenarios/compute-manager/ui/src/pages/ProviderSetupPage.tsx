@@ -7,6 +7,8 @@ import { transport } from "../api/client";
 import { akashSetupView } from "../features/provider-setup/akashReadiness";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
+import { Button as RclButton } from "@vrooli/react-component-library/Button/2";
+import { Input as RclInput } from "@vrooli/react-component-library/Input/1";
 
 const setup = createClient(SetupService, transport);
 const minor = (value: bigint) => `${value / 100n}.${(value % 100n).toString().padStart(2, "0")}`;
@@ -120,7 +122,7 @@ export function ProviderSetupPage() {
               <a className="text-sm underline" href={step.url} target={isAkash ? undefined : "_blank"} rel={isAkash ? undefined : "noreferrer"}>{isAkash ? t(strings.providerSetup.akash.secureEntryAction) : "Open provider website"}</a>
               <p className="mt-1 text-sm">{state?.verified ? t(strings.providerSetup.verified) : active ? t(strings.providerSetup.waitingDecision) : t(strings.providerSetup.unverified)}</p>
               {step.id === "token" && onboardingURL && <p className="mt-1"><a className="text-sm underline" href={onboardingURL}>Enter the token in Vrooli Onboarding</a></p>}
-              {!state?.verified && <button disabled={working[`${provider.id}:${step.id}`]} className="mt-2 rounded-md border px-3 py-1.5 text-sm disabled:opacity-60" onClick={() => void beginStep(provider.id, step.id)}>{working[`${provider.id}:${step.id}`] ? "Sending…" : active ? "Resend phone decision" : "Ask me on my phone"}</button>}
+              {!state?.verified && <RclButton type="submit" disabled={working[`${provider.id}:${step.id}`]} className="mt-2 rounded-md border px-3 py-1.5 text-sm disabled:opacity-60" onClick={() => void beginStep(provider.id, step.id)}>{working[`${provider.id}:${step.id}`] ? "Sending…" : active ? "Resend phone decision" : "Ask me on my phone"}</RclButton>}
               <p className="mt-1 text-sm text-slate-600">{step.decision}</p>
             </li>;
           })}
@@ -141,9 +143,9 @@ export function ProviderSetupPage() {
           <p className="text-sm">Credential status: {result?.credentialStatus ?? "checking"} · <a className="underline" href={onboardingURL}>Open secure Vrooli Onboarding step</a></p>
         </>}
         <div className="mt-4 flex flex-wrap gap-2">
-          {provider.offers[0]?.regions.length ? provider.offers[0].regions.map((region) => <button key={region} disabled={working[`verify:${provider.id}`] || !canVerify} className="rounded-md bg-blue-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-60" onClick={() => void verify(provider.id, region, provider.offers[0]?.id ?? "")}>Verify {provider.offers[0]?.id} in {region}</button>) : isAkash ? <p className="text-sm text-slate-600">{t(strings.providerSetup.akash.noOffer)}</p> : <>
-            <label className="flex items-center gap-2 text-sm">Region <input className="rounded border px-2 py-1 text-slate-900" value={regions[provider.id] ?? ""} onChange={(event) => setRegions((old) => ({ ...old, [provider.id]: event.target.value.trim() }))} placeholder="Enter provider region" /></label>
-            <button disabled={working[`verify:${provider.id}`] || !regions[provider.id] || !canVerify} className="rounded-md bg-blue-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-60" onClick={() => void verify(provider.id, regions[provider.id] ?? "", provider.offers[0]?.id ?? "")}>Verify {provider.offers[0]?.id} in selected region</button>
+          {provider.offers[0]?.regions.length ? provider.offers[0].regions.map((region) => <RclButton type="submit" key={region} disabled={working[`verify:${provider.id}`] || !canVerify} className="rounded-md bg-blue-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-60" onClick={() => void verify(provider.id, region, provider.offers[0]?.id ?? "")}>Verify {provider.offers[0]?.id} in {region}</RclButton>) : isAkash ? <p className="text-sm text-slate-600">{t(strings.providerSetup.akash.noOffer)}</p> : <>
+            <label className="flex items-center gap-2 text-sm">Region <RclInput className="rounded border px-2 py-1 text-slate-900" value={regions[provider.id] ?? ""} onChange={(event) => setRegions((old) => ({ ...old, [provider.id]: event.target.value.trim() }))} placeholder="Enter provider region" /></label>
+            <RclButton type="submit" disabled={working[`verify:${provider.id}`] || !regions[provider.id] || !canVerify} className="rounded-md bg-blue-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-60" onClick={() => void verify(provider.id, regions[provider.id] ?? "", provider.offers[0]?.id ?? "")}>Verify {provider.offers[0]?.id} in selected region</RclButton>
           </>}
         </div>
         {errors[provider.id] && <p role="alert" className="mt-2 text-sm text-red-700">{errors[provider.id]}</p>}

@@ -31,7 +31,10 @@ func (h *ConnectHandler) CheckReadiness(ctx context.Context, request *connect.Re
 }
 
 func protoResponse(response Response) *lpbsv1.CheckDeploymentReadinessResponse {
-	result := &lpbsv1.CheckDeploymentReadinessResponse{Ready: response.Ready, Error: response.Error}
+	result := &lpbsv1.CheckDeploymentReadinessResponse{
+		Ready: response.Ready, Error: response.Error,
+		SchemaDeclarationDigest: response.SchemaDeclarationDigest,
+	}
 	for _, gate := range response.Gates {
 		result.Gates = append(result.Gates, &lpbsv1.DeploymentReadinessGate{
 			Name: gate.Name, Ready: gate.Ready, Message: gate.Message,

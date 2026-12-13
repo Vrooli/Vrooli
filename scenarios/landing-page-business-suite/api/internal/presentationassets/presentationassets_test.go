@@ -22,8 +22,8 @@ import (
 	"github.com/vrooli/api-core/database"
 	"github.com/vrooli/api-core/filerouting"
 	"github.com/vrooli/api-core/storage"
-	backdroprelease "github.com/vrooli/vrooli/packages/proto/gen/go/backdrop-studio/v1/release"
-	shared "github.com/vrooli/vrooli/packages/proto/gen/go/backdrop-studio/v1/shared"
+	backdroprelease "github.com/vrooli/vrooli/packages/proto/gen/go/graphics-studio/v1/release"
+	shared "github.com/vrooli/vrooli/packages/proto/gen/go/graphics-studio/v1/shared"
 	presentation "landing-page-business-suite-api/internal/presentation"
 	"landing-page-business-suite-api/internal/presentationseed"
 )
@@ -80,7 +80,7 @@ func testAsset(hash string) presentation.Asset {
 		Surface:     "web.hero",
 		CropPolicy:  "center",
 		FocalPoint:  presentation.FocalPoint{X: 0.5, Y: 0.5},
-		Provenance:  presentation.AssetProvenance{Provider: "backdrop-studio", JobRef: "job-1", CandidateRef: "candidate-1"},
+		Provenance:  presentation.AssetProvenance{Provider: "graphics-studio", JobRef: "job-1", CandidateRef: "candidate-1"},
 		OverlayRegions: []presentation.OverlayRegion{{
 			Name: "copy",
 			X:    0, Y: 0, Width: 1, Height: 1,
@@ -321,7 +321,7 @@ func TestResolveAssetSupportsIndependentDesktopAndMobileProofs(t *testing.T) {
 			if proof.Surface != test.surface || proof.Width != test.width || proof.Height != test.height || proof.CropPolicy != test.crop || proof.Placement != test.placement {
 				t.Fatalf("resolved surface proof = %#v", proof)
 			}
-			if proof.Provenance != (presentation.AssetProvenance{Provider: "backdrop-studio", JobRef: "job-1", CandidateRef: "candidate-1"}) {
+			if proof.Provenance != (presentation.AssetProvenance{Provider: "graphics-studio", JobRef: "job-1", CandidateRef: "candidate-1"}) {
 				t.Fatalf("resolved provenance = %#v", proof.Provenance)
 			}
 		})

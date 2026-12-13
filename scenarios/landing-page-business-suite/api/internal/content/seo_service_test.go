@@ -155,3 +155,63 @@ func TestSEOServiceRequiresConfiguredCanonicalBase(t *testing.T) {
 		t.Fatalf("custom robots was not preserved safely: %q, error=%v", customRobots, err)
 	}
 }
+
+func TestSEOServiceAdvertisesCurrentSitemapWithCustomRobots(t *testing.T) {
+	base := "https://vrooli.com"
+	const current = "https://vrooli.com/sitemap.xml"
+	custom := "User-agent: *\nDisallow: /private/\n# Sitemap: " + current + "\nSitemap: https://old.example/sitemap.xml\n"
+	store := fakeSEOStore{branding: SEOBranding{CanonicalBaseURL: &base, RobotsTxt: &custom}}
+	robots, err := NewSEOService(store, nil).RobotsTXT("")
+	if err != nil || !hasSitemapDirective(robots, current) || !strings.HasPrefix(robots, custom) {
+		t.Fatalf("robots = %q, error = %v", robots, err)
+	}
+	custom = "User-agent: *\nDisallow: /private/\nsitemap: " + current + " # current\n"
+	robots, err = NewSEOService(store, nil).RobotsTXT("")
+	if err != nil || robots != custom {
+		t.Fatalf("existing canonical directive should be preserved once, got %q, error = %v", robots, err)
+	}
+}
+
+func TestSEOServiceVariantCanonicalRequiresTrustedBaseAndPublicPath(t *testing.T) {
+	for _, test := range []struct{ base, path, want string }{
+		{" https://vrooli.com/ ", "/apps/aquila", "https://vrooli.com/apps/aquila"},
+		{"https://vrooli.com", "/guides/what%3F", "https://vrooli.com/guides/what%3F"},
+		{"javascript:alert(1)", "/", ""},
+		{"https://vrooli.com", "//other.example/page", ""},
+		{"https://vrooli.com", "/admin/branding", ""},
+	} {
+		config, err := json.Marshal(contracts.VariantSEOConfig{CanonicalPath: test.path})
+		if err != nil {
+			t.Fatal(err)
+		}
+		store := fakeSEOStore{
+			branding: SEOBranding{CanonicalBaseURL: &test.base},
+			variants: map[string]SEOVariant{"control": {Slug: "control", SEOConfig: config}},
+		}
+		result, err := NewSEOService(store, nil).VariantSEO("control")
+		if err != nil || result.CanonicalURL != test.want {
+			t.Fatalf("base %q path %q: result = %#v, error = %v", test.base, test.path, result, err)
+		}
+	}
+}
+
+func TestReservedCanonicalDoesNotAdvertisePlaceholder(t *testing.T) {
+	for _, base := range []string{"https://example.com", "https://WWW.Example.ORG.:443/app", "http://example.net/"} {
+		store := fakeSEOStore{
+			branding: SEOBranding{CanonicalBaseURL: &base},
+			variants: map[string]SEOVariant{"control": {Slug: "control"}},
+		}
+		service := NewSEOService(store, nil)
+		if _, err := service.SitemapXML("https://untrusted.test"); !errors.Is(err, ErrCanonicalBaseURL) {
+			t.Fatalf("sitemap for %q should require a configured canonical URL, got %v", base, err)
+		}
+		robots, err := service.RobotsTXT("https://untrusted.test")
+		if err != nil || !strings.Contains(robots, "Disallow: /admin/") || strings.Contains(robots, "Sitemap:") {
+			t.Fatalf("robots for %q = %q, error = %v", base, robots, err)
+		}
+		result, err := service.VariantSEO("control")
+		if err != nil || result.CanonicalURL != "" {
+			t.Fatalf("canonical for %q = %#v, error = %v", base, result, err)
+		}
+	}
+}

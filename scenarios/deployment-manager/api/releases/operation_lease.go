@@ -47,3 +47,38 @@ type FencedOperationRepository interface {
 	UpdateOperationFenced(context.Context, *OperationLease, string, string, string) error
 	AppendOperationEvent(context.Context, *OperationLease, string, string, string) error
 }
+
+// OperationLeaseRenewer keeps long running release workers fenced without
+// forcing lightweight test repositories to model the production heartbeat.
+type OperationLeaseRenewer interface {
+	RenewOperationLease(context.Context, *OperationLease, time.Duration) error
+}
+
+const (
+	operationLeaseDuration      = 2 * time.Minute
+	operationLeaseRenewInterval = 30 * time.Second
+)
+
+func maintainOperationLease(parent context.Context, repo OperationLeaseRenewer, lease *OperationLease) (context.Context, func()) {
+	ctx, cancel := context.WithCancel(parent)
+	done := make(chan struct{})
+	go func() {
+		ticker := time.NewTicker(operationLeaseRenewInterval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-done:
+				return
+			case <-ticker.C:
+				renewCtx, renewCancel := context.WithTimeout(context.WithoutCancel(parent), 10*time.Second)
+				err := repo.RenewOperationLease(renewCtx, lease, operationLeaseDuration)
+				renewCancel()
+				if err != nil {
+					cancel()
+					return
+				}
+			}
+		}
+	}()
+	return ctx, func() { close(done); cancel() }
+}

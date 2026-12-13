@@ -74,7 +74,7 @@ func testDocument(apps ...App) Document {
 
 func TestLP_PRES_003_005_006_007_008_012_014_015_ResolutionMatrix(t *testing.T) {
 	appA := testApp("web-console", "aquila", "aquila-page", VisibilityPublic, PublicationPublished, true)
-	appB := testApp("backdrop-studio", "backdrop-studio", "backdrop-page", VisibilityPublic, PublicationPublished, true)
+	appB := testApp("graphics-studio", "graphics-studio", "backdrop-page", VisibilityPublic, PublicationPublished, true)
 	private := testApp("browser-automation-studio", "browser-automation-studio", "bas-page", VisibilityPrivate, PublicationDraft, false)
 
 	tests := []struct {
@@ -89,11 +89,11 @@ func TestLP_PRES_003_005_006_007_008_012_014_015_ResolutionMatrix(t *testing.T) 
 	}{
 		{"zero public apps", testDocument(testApp("web-console", "aquila", "aquila-page", VisibilityPrivate, PublicationDraft, false)), ResolveRequest{Route: "/"}, ModeEmpty, ScopeBundle, "", []string{}, []string{}},
 		{"one public app", testDocument(appA), ResolveRequest{Route: "/"}, ModeSingleApp, ScopeApp, "web-console", []string{"web-console"}, []string{"web-console"}},
-		{"bundle preserves configured order and cap", testDocument(appB, appA, private), ResolveRequest{Route: "/"}, ModeBundle, ScopeBundle, "", []string{"backdrop-studio", "web-console"}, []string{"backdrop-studio", "web-console"}},
+		{"bundle preserves configured order and cap", testDocument(appB, appA, private), ResolveRequest{Route: "/"}, ModeBundle, ScopeBundle, "", []string{"graphics-studio", "web-console"}, []string{"graphics-studio", "web-console"}},
 		{"zero spotlight cap remains bundle", func() Document { d := testDocument(appB, appA); d.Bundle.MaxAppSlides = 0; return d }(), ResolveRequest{Route: "/"}, ModeBundle, ScopeBundle, "", []string{}, []string{}},
 		// Detail scope resolves every eligible suite profile (bundle order) so
 		// the page and its download surface can offer app switching.
-		{"detail is app scope", testDocument(appA, appB), ResolveRequest{Route: "/apps/aquila"}, ModeAppDetail, ScopeApp, "web-console", []string{"web-console"}, []string{"web-console", "backdrop-studio"}},
+		{"detail is app scope", testDocument(appA, appB), ResolveRequest{Route: "/apps/aquila"}, ModeAppDetail, ScopeApp, "web-console", []string{"web-console"}, []string{"web-console", "graphics-studio"}},
 	}
 
 	for _, tt := range tests {
@@ -229,16 +229,16 @@ func TestLP_PRES_008_014_ResolutionDoesNotAliasDocument(t *testing.T) {
 
 func TestLP_PRES_005_SpotlightBudgetIsPageWide(t *testing.T) {
 	page := testShellPage("bundle", "en", "Bundle",
-		Block{ID: "spotlights-one", Kind: BlockAppSpotlights, Version: SchemaVersion, Variant: "grid", Content: AppSpotlightsContent{Heading: "Apps", AppKeys: []string{"web-console", "backdrop-studio"}, DetailLinkLabel: "Open"}},
-		Block{ID: "spotlights-two", Kind: BlockAppSpotlights, Version: SchemaVersion, Variant: "stacked", Content: AppSpotlightsContent{Heading: "More apps", AppKeys: []string{"web-console", "backdrop-studio"}, DetailLinkLabel: "Open"}},
+		Block{ID: "spotlights-one", Kind: BlockAppSpotlights, Version: SchemaVersion, Variant: "grid", Content: AppSpotlightsContent{Heading: "Apps", AppKeys: []string{"web-console", "graphics-studio"}, DetailLinkLabel: "Open"}},
+		Block{ID: "spotlights-two", Kind: BlockAppSpotlights, Version: SchemaVersion, Variant: "stacked", Content: AppSpotlightsContent{Heading: "More apps", AppKeys: []string{"web-console", "graphics-studio"}, DetailLinkLabel: "Open"}},
 	)
-	resolved, err := projectPage(page, map[string]bool{"web-console": true, "backdrop-studio": true}, []string{"web-console", "backdrop-studio"}, ModeBundle, false, map[string]bool{"aquila": true, "backdrop-studio": true}, map[string]bool{})
+	resolved, err := projectPage(page, map[string]bool{"web-console": true, "graphics-studio": true}, []string{"web-console", "graphics-studio"}, ModeBundle, false, map[string]bool{"aquila": true, "graphics-studio": true}, map[string]bool{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	first := resolved.Blocks[0].Content.(AppSpotlightsContent)
 	second := resolved.Blocks[1].Content.(AppSpotlightsContent)
-	if !reflect.DeepEqual(first.AppKeys, []string{"web-console", "backdrop-studio"}) || len(second.AppKeys) != 0 {
+	if !reflect.DeepEqual(first.AppKeys, []string{"web-console", "graphics-studio"}) || len(second.AppKeys) != 0 {
 		t.Fatalf("spotlight budget was applied per block: first=%#v second=%#v", first.AppKeys, second.AppKeys)
 	}
 }

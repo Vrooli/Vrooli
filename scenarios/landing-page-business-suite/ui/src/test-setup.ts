@@ -1,6 +1,16 @@
 import '@testing-library/jest-dom/vitest';
 import { vi } from 'vitest';
 
+if (typeof window !== 'undefined') {
+  if (typeof window.matchMedia !== 'function') {
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: (media: string) => ({ matches: false, media, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }),
+    });
+  }
+  Object.defineProperty(window, 'scrollTo', { configurable: true, value: () => {} });
+}
+
 // Global mock for useLandingVariant hook - prevents "must be used within provider" errors
 // Individual tests can override this mock if they need different behavior
 vi.mock('./app/providers/useLandingVariant', () => ({
@@ -23,9 +33,9 @@ vi.mock('./surfaces/public-landing/site/siteBrandingSource', () => ({
   resetSiteBrandingCache: vi.fn(),
 }));
 
-// Global mock for useToast hook - prevents "must be used within ToastProvider" errors
-vi.mock('./shared/ui/useToast', () => ({
-  useToast: () => ({
+// Global notification mock keeps page tests independent from the app-level manager provider.
+vi.mock('./shared/ui/useNotifications', () => ({
+  useNotifications: () => ({
     success: vi.fn(),
     error: vi.fn(),
     info: vi.fn(),

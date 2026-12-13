@@ -13,7 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
-	"github.com/lib/pq"
+	"github.com/vrooli/api-core/database"
 	sharedpb "github.com/vrooli/vrooli/packages/proto/gen/go/money-ledger/v1/shared"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -297,9 +297,7 @@ func (s *ServiceOrderSandbox) Begin(ctx context.Context, request BeginServiceOrd
 	INSERT INTO service_order_acquisition(order_id,site_key,visit_id)
 	SELECT id,$14,NULLIF($15,'')::uuid FROM inserted_order WHERE NULLIF($14,'') IS NOT NULL`, id, jobID, request.IdempotencyKey, digest, request.Quote.OfferID, request.Quote.OfferVersion, string(jobInput), request.Quote.AmountMinor, request.Quote.Currency, request.Door, request.AgentManagerRunID, request.Quote.X402PriceID, s.now().UTC(), request.AcquisitionSite, request.AcquisitionVisit, buyerDigest)
 	if err != nil {
-		var constraint *pq.Error
-		if errors.As(err, &constraint) && constraint.Code == "23505" &&
-			constraint.Constraint == "service_order_private_results_buyer_token_sha256_key" {
+		if database.IsPostgresConstraintViolation(err, "23505", "service_order_private_results_buyer_token_sha256_key") {
 			return nil, ErrServiceOrderBuyerBindingConflict
 		}
 		return nil, fmt.Errorf("persist service order before authorization: %w", err)

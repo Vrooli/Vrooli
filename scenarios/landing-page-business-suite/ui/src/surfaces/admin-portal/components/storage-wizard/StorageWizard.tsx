@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { ArrowLeft, ArrowRight, RefreshCw } from 'lucide-react';
 import { Button } from '../../../../shared/ui/button';
 import { Stepper, type Step } from '../../../../shared/ui/stepper';
-import { Callout } from '../Callout';
+import { AdminCallout } from '../AdminCallout';
 import { useStorageWizard } from '../../hooks/useStorageWizard';
 import { StepProvider } from './StepProvider';
 import { StepConfiguration } from './StepConfiguration';
@@ -89,17 +89,17 @@ export function StorageWizard({ onComplete }: StorageWizardProps) {
 
   if (wizard.state.loading) {
     return (
-      <div className="rounded-2xl border border-white/10 bg-white/5 p-8">
+      <div className="rounded-2xl border border-app-foreground/10 bg-app-foreground/5 p-8">
         <div className="flex flex-col items-center justify-center gap-4">
-          <RefreshCw className="h-8 w-8 animate-spin text-blue-400" />
-          <p className="text-slate-400">Loading storage settings...</p>
+          <RefreshCw className="h-8 w-8 animate-spin text-app-primary" />
+          <p className="text-app-muted-foreground">Loading storage settings...</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/5 p-6 space-y-6">
+    <div className="rounded-2xl border border-app-foreground/10 bg-app-foreground/5 p-6 space-y-6">
       {/* Stepper */}
       <Stepper
         steps={WIZARD_STEPS}
@@ -114,7 +114,7 @@ export function StorageWizard({ onComplete }: StorageWizardProps) {
 
       {/* Load error */}
       {wizard.state.loadError && (
-        <Callout type="error" message={wizard.state.loadError} />
+        <AdminCallout type="error" message={wizard.state.loadError} />
       )}
 
       {/* Step Content */}
@@ -122,7 +122,7 @@ export function StorageWizard({ onComplete }: StorageWizardProps) {
 
       {/* Navigation */}
       {wizard.currentStepId !== 'verify' && (
-        <div className="flex items-center justify-between pt-4 border-t border-white/10">
+        <div className="flex items-center justify-between pt-4 border-t border-app-foreground/10">
           <Button
             variant="outline"
             onClick={wizard.goBack}
@@ -146,7 +146,7 @@ export function StorageWizard({ onComplete }: StorageWizardProps) {
 
       {/* Back button on verify step (save is in the step itself) */}
       {wizard.currentStepId === 'verify' && (
-        <div className="flex items-center pt-4 border-t border-white/10">
+        <div className="flex items-center pt-4 border-t border-app-foreground/10">
           <Button
             variant="outline"
             onClick={wizard.goBack}

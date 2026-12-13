@@ -64,8 +64,8 @@ func TestPaidFeaturesExampleMatchesSchema(t *testing.T) {
 		t.Fatalf("decode BAS monetization manifest: %v", err)
 	}
 	meters, ok := bas["meters"].([]any)
-	if !ok || len(meters) < 2 {
-		t.Fatal("BAS monetization manifest does not contain its AI and workflow meters")
+	if !ok || len(meters) < 1 {
+		t.Fatal("BAS monetization manifest does not contain a meter for the Class A negative schema fixture")
 	}
 	reservation := map[string]any{
 		"kind": "lpbs_atomic", "authority": "landing-page-business-suite",
@@ -89,7 +89,10 @@ func TestPaidFeaturesExampleMatchesSchema(t *testing.T) {
 		t.Fatalf("clone BAS manifest for conflicting mode schema fixture: %v", err)
 	}
 	bothMeters := both["meters"].([]any)
-	bothMeters[1].(map[string]any)["outbox"] = "api/services/credits"
+	conflictingMeter := bothMeters[0].(map[string]any)
+	conflictingMeter["class"] = "B"
+	conflictingMeter["reservation"] = reservation
+	conflictingMeter["outbox"] = "api/services/credits"
 	if err := schema.Validate(both); err == nil {
 		t.Fatal("schema accepted both outbox and remote reservation modes")
 	}

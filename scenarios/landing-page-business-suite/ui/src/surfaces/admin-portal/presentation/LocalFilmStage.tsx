@@ -49,18 +49,18 @@ export function LocalFilmStage({ variantSlug }: { variantSlug: string }) {
     finally { setBusy(false); }
   };
 
-  return <section className="space-y-4 rounded-xl border border-cyan-300/30 bg-slate-900/80 p-5" aria-label="Private local film stage" data-testid="local-film-stage">
-    <header><p className="text-xs uppercase tracking-widest text-cyan-200">Private staging · {variantSlug}</p><h2 className="mt-1 text-xl font-semibold">Local film preview</h2><p className="mt-1 text-sm text-slate-300">Preview an MP4 in this browser or upload a content-addressed private copy. Upload requires recent admin reauthentication and the shared disk-capacity gate. No public release occurs here.</p></header>
+  return <section className="space-y-4 rounded-xl border border-app-info/30 bg-app-surface/80 p-5" aria-label="Private local film stage" data-testid="local-film-stage">
+    <header><p className="text-xs uppercase tracking-widest text-app-info">Private staging · {variantSlug}</p><h2 className="mt-1 text-xl font-semibold">Local film preview</h2><p className="mt-1 text-sm text-app-muted-foreground">Preview an MP4 in this browser or upload a content-addressed private copy. Upload requires recent admin reauthentication and the shared disk-capacity gate. No public release occurs here.</p></header>
     <label className="block text-sm" htmlFor="local-film-file">Local MP4
-      <input id="local-film-file" className="mt-2 block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-cyan-200 file:px-3 file:py-2 file:font-medium file:text-slate-950" type="file" accept="video/mp4,.mp4" onChange={choose} />
+      <input id="local-film-file" className="mt-2 block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-app-info file:px-3 file:py-2 file:font-medium file:text-app-muted-foreground" type="file" accept="video/mp4,.mp4" onChange={choose} />
     </label>
     {file && source ? <>
-      <p className="break-all text-xs text-slate-300">Selected: <span className="font-mono">{file.name}</span> · {(file.size / 1024 / 1024).toFixed(1)} MiB</p>
-      <video className="block max-h-[72vh] w-full rounded-lg bg-black" src={source} controls playsInline preload="metadata" aria-label={`Aquila film: ${file.name}`} />
-      <div className="flex flex-wrap gap-3"><button type="button" className="rounded-md border border-cyan-200/40 px-3 py-2 text-sm hover:bg-white/10 disabled:opacity-50" disabled={busy || file.size > 256 * 1024 * 1024 || Boolean(hash)} onClick={() => void upload()}>{busy ? 'Working…' : 'Store private MP4 copy'}</button><button type="button" className="rounded-md border border-white/20 px-3 py-2 text-sm hover:bg-white/10" onClick={() => setFile(undefined)}>Clear browser selection</button></div>
-      {file.size > 256 * 1024 * 1024 && <p role="alert" className="text-sm text-amber-200">The private media owner accepts files up to 256 MiB.</p>}
-    </> : <p className="rounded-lg border border-dashed border-white/20 p-8 text-center text-sm text-slate-400">No local film selected. Choose an MP4 to start playback.</p>}
-    {hash && <><p className="break-all text-xs text-slate-200">Draft media hash: <code>{hash}</code></p><pre className="overflow-x-auto rounded bg-black/40 p-3 text-xs">{JSON.stringify({ media_ref: hash, playback: { provider: 'local', external_url: '', layout: 'stacked', play_label: 'Play film', caption: 'Product film', unavailable_label: 'Video unavailable' } }, null, 2)}</pre><button type="button" className="rounded-md border border-red-300/40 px-3 py-2 text-sm hover:bg-red-950/40 disabled:opacity-50" disabled={busy} onClick={() => void discard()}>Remove if unreferenced</button></>}
-    {message && <p role="status" className="break-words text-sm text-cyan-100">{message}</p>}
+      <p className="break-all text-xs text-app-muted-foreground">Selected: <span className="font-mono">{file.name}</span> · {(file.size / 1024 / 1024).toFixed(1)} MiB</p>
+      <video className="block max-h-[72vh] w-full rounded-lg bg-app-background" src={source} controls playsInline preload="metadata" aria-label={`Aquila film: ${file.name}`} />
+      <div className="flex flex-wrap gap-3"><button type="button" className="rounded-md border border-app-info/40 px-3 py-2 text-sm hover:bg-app-foreground/10 disabled:opacity-50" disabled={busy || file.size > 256 * 1024 * 1024 || Boolean(hash)} onClick={() => void upload()}>{busy ? 'Working…' : 'Store private MP4 copy'}</button><button type="button" className="rounded-md border border-app-foreground/20 px-3 py-2 text-sm hover:bg-app-foreground/10" onClick={() => setFile(undefined)}>Clear browser selection</button></div>
+      {file.size > 256 * 1024 * 1024 && <p role="alert" className="text-sm text-app-warning">The private media owner accepts files up to 256 MiB.</p>}
+    </> : <p className="rounded-lg border border-dashed border-app-foreground/20 p-8 text-center text-sm text-app-muted-foreground">No local film selected. Choose an MP4 to start playback.</p>}
+    {hash && <><p className="break-all text-xs text-app-muted-foreground">Draft media hash: <code>{hash}</code></p><pre className="overflow-x-auto rounded bg-app-background/40 p-3 text-xs">{JSON.stringify({ media_ref: hash, playback: { provider: 'local', external_url: '', layout: 'stacked', play_label: 'Play film', caption: 'Product film', unavailable_label: 'Video unavailable' } }, null, 2)}</pre><button type="button" className="rounded-md border border-app-danger/40 px-3 py-2 text-sm hover:bg-app-danger/40 disabled:opacity-50" disabled={busy} onClick={() => void discard()}>Remove if unreferenced</button></>}
+    {message && <p role="status" className="break-words text-sm text-app-info">{message}</p>}
   </section>;
 }

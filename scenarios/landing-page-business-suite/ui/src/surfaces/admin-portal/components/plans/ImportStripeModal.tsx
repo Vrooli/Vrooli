@@ -1,18 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, Check, Download, Loader2 } from 'lucide-react';
 import { Button } from '../../../../shared/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '../../../../shared/ui/dialog';
+import { Dialog } from '@vrooli/react-component-library/Dialog/1';
 import { Input } from '../../../../shared/ui/input';
 import type { StripeProductWithPrices } from '../../../../shared/api/billing';
 import { cn } from '../../../../shared/lib/utils';
-import { Callout } from '../Callout';
+import { AdminCallout } from '../AdminCallout';
 import type { UseStripeImportReturn } from '../../hooks/useStripeImport';
 import { OverlayActionBar } from '@vrooli/react-component-library/OverlayActionBar/1';
 
@@ -182,42 +175,52 @@ export function ImportStripeModal({ stripeImport }: ImportStripeModalProps) {
 
   const requiresConfirm = selectionStats.selected > 0 && (bundlePlanCount > 0 || isSwitchingProduct);
   const canImport = selectionStats.selected > 0 && (!requiresConfirm || confirmReplace);
+  const footer = (
+    <div className="flex flex-col gap-2 text-sm text-app-muted-foreground">
+      <div className="flex items-center gap-2">
+        <Check className="h-4 w-4 text-app-success" />
+        <span>{selectionStats.selected} selected</span>
+        {selectionStats.selectedExisting > 0 && <><span className="text-app-muted-foreground">|</span><AlertCircle className="h-4 w-4 text-app-warning" /><span>{selectionStats.selectedExisting} existing</span></>}
+        {selectionStats.selectedInactive > 0 && <><span className="text-app-muted-foreground">|</span><AlertCircle className="h-4 w-4 text-app-danger" /><span>{selectionStats.selectedInactive} inactive</span></>}
+      </div>
+      {requiresConfirm && (
+        <label className="flex items-start gap-2 text-xs text-app-warning">
+          <input type="checkbox" className="mt-0.5 h-4 w-4 rounded border-app-warning/60 bg-app-surface text-app-warning focus:ring-2 focus:ring-app-warning/60" checked={confirmReplace} onChange={(event) => { setConfirmReplace(event.target.checked); }} />
+          <span>{isSwitchingProduct ? 'I understand this will relink the bundle to the selected Stripe product and replace existing plans.' : 'I understand this will replace existing plans in this bundle.'}</span>
+        </label>
+      )}
+      <OverlayActionBar className="sm:w-auto sm:min-w-64" actions={[
+        { id: 'import-selected', label: importing ? 'Importing...' : 'Import Selected', onSelect: () => { void handleImport(); }, disabled: importing || loading || !canImport, primary: true },
+        { id: 'cancel', label: 'Cancel', onSelect: closeModal, disabled: importing },
+      ]} />
+    </div>
+  );
 
   return (
     <Dialog
       open={isModalOpen}
-      onOpenChange={(open: boolean) => {
-        if (!open) {
-          closeModal();
-        }
-      }}
+      onClose={closeModal}
+      title="Import Plans from Stripe"
+      description="Choose a Stripe product, then select the prices you want to keep. Import replaces existing plans for this bundle."
+      closeLabel="Close Stripe plan import"
+      panelClassName="max-h-[80vh] max-w-3xl"
+      footer={footer}
     >
-      <DialogContent className="max-w-3xl max-h-[80vh] flex flex-col">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Download className="h-5 w-5" />
-            Import Plans from Stripe
-          </DialogTitle>
-          <DialogDescription>
-            Choose a Stripe product, then select the prices you want to keep. Import replaces existing plans for this
-            bundle.
-          </DialogDescription>
-        </DialogHeader>
 
         <div className="flex-1 overflow-y-auto space-y-4 py-4">
           {loading && (
             <div className="flex items-center justify-center py-8">
               <Loader2 className="h-8 w-8 animate-spin text-primary" />
-              <span className="ml-2 text-slate-400">Loading Stripe products...</span>
+              <span className="ml-2 text-app-muted-foreground">Loading Stripe products...</span>
             </div>
           )}
 
           {error && (
-            <Callout type="error" message={error} />
+            <AdminCallout type="error" message={error} />
           )}
 
           {importResult && (
-            <Callout
+            <AdminCallout
               type={importResult.errors?.length ? 'warning' : 'success'}
               message={`Imported: ${String(importResult.imported)} | Overwritten: ${String(importResult.overwritten)} | Skipped: ${String(importResult.skipped)}${
                 importResult.errors?.length ? ` | Errors: ${String(importResult.errors.length)}` : ''
@@ -228,13 +231,13 @@ export function ImportStripeModal({ stripeImport }: ImportStripeModalProps) {
           {preview && !loading && (
             <>
               {preview.products.length === 0 ? (
-                <div className="text-center py-8 text-slate-400">
+                <div className="text-center py-8 text-app-muted-foreground">
                   No products found in your Stripe account.
                 </div>
               ) : (
                 <div className="space-y-6">
                   {!bundleProductFound && currentBundleProductId && (
-                    <Callout
+                    <AdminCallout
                       type="warning"
                       message={`Current bundle product ${currentBundleProductId} was not found in this Stripe account. Select a product below to link and import.`}
                     />
@@ -243,8 +246,8 @@ export function ImportStripeModal({ stripeImport }: ImportStripeModalProps) {
                   <div className="space-y-3">
                     <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
                       <div>
-                        <p className="text-sm font-semibold text-white">Step 1 · Choose a Stripe product</p>
-                        <p className="text-xs text-slate-400">
+                        <p className="text-sm font-semibold text-app-foreground">Step 1 · Choose a Stripe product</p>
+                        <p className="text-xs text-app-muted-foreground">
                           This links the bundle to a single Stripe product.
                         </p>
                       </div>
@@ -267,7 +270,7 @@ export function ImportStripeModal({ stripeImport }: ImportStripeModalProps) {
                       ))}
                     </div>
                     {filteredProducts.length === 0 && (
-                      <div className="text-center py-6 text-slate-400">
+                      <div className="text-center py-6 text-app-muted-foreground">
                         No products match your search.
                       </div>
                     )}
@@ -275,35 +278,35 @@ export function ImportStripeModal({ stripeImport }: ImportStripeModalProps) {
 
                   <div className="space-y-3">
                     <div>
-                      <p className="text-sm font-semibold text-white">Step 2 · Select prices to keep</p>
-                      <p className="text-xs text-slate-400">
+                      <p className="text-sm font-semibold text-app-foreground">Step 2 · Select prices to keep</p>
+                      <p className="text-xs text-app-muted-foreground">
                         Import replaces existing plans for this bundle.
                       </p>
                     </div>
 
                     {!selectedProduct ? (
-                      <div className="text-center py-8 text-slate-400">
+                      <div className="text-center py-8 text-app-muted-foreground">
                         Select a product to view prices.
                       </div>
                     ) : (
                       <>
-                        <div className="rounded-lg border border-slate-700/60 bg-slate-900/50 p-4">
+                        <div className="rounded-lg border border-app-border/60 bg-app-surface/50 p-4">
                           <div className="grid grid-cols-2 gap-3 text-center md:grid-cols-4">
-                            <div className="rounded-lg bg-slate-800/50 p-3">
-                              <div className="text-2xl font-bold text-white">{selectionStats.total}</div>
-                              <div className="text-xs text-slate-400">Total Prices</div>
+                            <div className="rounded-lg bg-app-surface/50 p-3">
+                              <div className="text-2xl font-bold text-app-foreground">{selectionStats.total}</div>
+                              <div className="text-xs text-app-muted-foreground">Total Prices</div>
                             </div>
-                            <div className="rounded-lg bg-emerald-500/10 p-3">
-                              <div className="text-2xl font-bold text-emerald-400">{selectionStats.active}</div>
-                              <div className="text-xs text-slate-400">Active</div>
+                            <div className="rounded-lg bg-app-success/10 p-3">
+                              <div className="text-2xl font-bold text-app-success">{selectionStats.active}</div>
+                              <div className="text-xs text-app-muted-foreground">Active</div>
                             </div>
-                            <div className="rounded-lg bg-amber-500/10 p-3">
-                              <div className="text-2xl font-bold text-amber-400">{selectionStats.existing}</div>
-                              <div className="text-xs text-slate-400">Existing</div>
+                            <div className="rounded-lg bg-app-warning/10 p-3">
+                              <div className="text-2xl font-bold text-app-warning">{selectionStats.existing}</div>
+                              <div className="text-xs text-app-muted-foreground">Existing</div>
                             </div>
-                            <div className="rounded-lg bg-slate-800/50 p-3">
-                              <div className="text-2xl font-bold text-white">{selectionStats.inactive}</div>
-                              <div className="text-xs text-slate-400">Inactive</div>
+                            <div className="rounded-lg bg-app-surface/50 p-3">
+                              <div className="text-2xl font-bold text-app-foreground">{selectionStats.inactive}</div>
+                              <div className="text-xs text-app-muted-foreground">Inactive</div>
                             </div>
                           </div>
                           <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -331,19 +334,19 @@ export function ImportStripeModal({ stripeImport }: ImportStripeModalProps) {
                             >
                               Clear Selection
                             </Button>
-                            <span className="text-xs text-slate-500">Inactive prices are not auto-selected.</span>
+                            <span className="text-xs text-app-muted-foreground">Inactive prices are not auto-selected.</span>
                           </div>
                         </div>
 
                         {isSwitchingProduct && (
-                          <Callout
+                          <AdminCallout
                             type="warning"
                             message="Switching products will relink this bundle and replace all current plans with the selected prices."
                           />
                         )}
 
                         {bundlePlanCount > 0 && (
-                          <Callout
+                          <AdminCallout
                             type="warning"
                             message={`Import will replace ${String(bundlePlanCount)} existing plan${bundlePlanCount === 1 ? '' : 's'} in the catalog.`}
                           />
@@ -362,8 +365,8 @@ export function ImportStripeModal({ stripeImport }: ImportStripeModalProps) {
                                   className={cn(
                                     'text-xs',
                                     isActive
-                                      ? 'border-slate-500 bg-slate-800 text-white'
-                                      : 'border-slate-700 text-slate-400'
+                                      ? 'border-app-border bg-app-surface text-app-foreground'
+                                      : 'border-app-border text-app-muted-foreground'
                                   )}
                                 >
                                   {option.label}
@@ -381,7 +384,7 @@ export function ImportStripeModal({ stripeImport }: ImportStripeModalProps) {
                         </div>
 
                         <div className="space-y-4">
-                          <div className="border border-slate-700 rounded-lg overflow-hidden">
+                          <div className="border border-app-border rounded-lg overflow-hidden">
                             <ProductHeader
                               product={selectedProduct}
                               prices={selectedProduct.prices}
@@ -393,7 +396,7 @@ export function ImportStripeModal({ stripeImport }: ImportStripeModalProps) {
                                 setSelectionsForPrices(priceIds, selected);
                               }}
                             />
-                            <div className="divide-y divide-slate-700/50">
+                            <div className="divide-y divide-app-border/50">
                               {filteredPrices.map((price) => (
                                 <div
                                   key={price.price_id}
@@ -401,39 +404,39 @@ export function ImportStripeModal({ stripeImport }: ImportStripeModalProps) {
                                 >
                                   <input
                                     type="checkbox"
-                                    className="mt-1 h-4 w-4 rounded border-slate-600 bg-slate-900 text-emerald-400 focus:ring-2 focus:ring-emerald-400/60"
+                                    className="mt-1 h-4 w-4 rounded border-app-border bg-app-surface text-app-success focus:ring-2 focus:ring-app-success/60"
                                     checked={Boolean(selections[price.price_id])}
                                     onChange={(event) => { setPriceSelected(price.price_id, event.target.checked); }}
                                   />
                                   <div className="flex-1 min-w-0 space-y-1">
                                     <div className="flex flex-wrap items-center gap-2">
-                                      <span className="font-mono text-sm text-white">
+                                      <span className="font-mono text-sm text-app-foreground">
                                         {formatPrice(price.amount_cents, price.currency)}
-                                        <span className="text-slate-400">{formatInterval(price.interval)}</span>
+                                        <span className="text-app-muted-foreground">{formatInterval(price.interval)}</span>
                                       </span>
                                       {price.exists_locally && (
-                                        <span className="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium bg-amber-500/20 text-amber-300">
+                                        <span className="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium bg-app-warning/20 text-app-warning">
                                           Existing
                                         </span>
                                       )}
                                       {!price.active && (
-                                        <span className="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium bg-red-500/20 text-red-300">
+                                        <span className="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium bg-app-danger/20 text-app-danger">
                                           Inactive
                                         </span>
                                       )}
                                     </div>
-                                    <p className="text-xs text-slate-500 font-mono truncate">{price.price_id}</p>
+                                    <p className="text-xs text-app-muted-foreground font-mono truncate">{price.price_id}</p>
                                     {price.lookup_key && (
-                                      <p className="text-xs text-slate-400">lookup_key: {price.lookup_key}</p>
+                                      <p className="text-xs text-app-muted-foreground">lookup_key: {price.lookup_key}</p>
                                     )}
                                     {price.exists_locally && (
-                                      <div className="flex items-center gap-1 text-xs text-amber-300">
+                                      <div className="flex items-center gap-1 text-xs text-app-warning">
                                         <AlertCircle className="h-3.5 w-3.5" />
                                         Already in the current plan catalog
                                       </div>
                                     )}
                                     {!price.active && (
-                                      <p className="text-xs text-slate-500">Inactive in Stripe - not auto-selected.</p>
+                                      <p className="text-xs text-app-muted-foreground">Inactive in Stripe - not auto-selected.</p>
                                     )}
                                   </div>
                                 </div>
@@ -442,7 +445,7 @@ export function ImportStripeModal({ stripeImport }: ImportStripeModalProps) {
                           </div>
 
                           {filteredPrices.length === 0 && (
-                            <div className="text-center py-8 text-slate-400">
+                            <div className="text-center py-8 text-app-muted-foreground">
                               No prices match your filters.
                             </div>
                           )}
@@ -456,48 +459,6 @@ export function ImportStripeModal({ stripeImport }: ImportStripeModalProps) {
           )}
         </div>
 
-        <DialogFooter className="border-t border-slate-700 pt-4 gap-3">
-          <div className="flex flex-col gap-2 text-sm text-slate-400">
-            <div className="flex items-center gap-2">
-              <Check className="h-4 w-4 text-emerald-400" />
-              <span>{selectionStats.selected} selected</span>
-              {selectionStats.selectedExisting > 0 && (
-                <>
-                  <span className="text-slate-600">|</span>
-                  <AlertCircle className="h-4 w-4 text-amber-400" />
-                  <span>{selectionStats.selectedExisting} existing</span>
-                </>
-              )}
-              {selectionStats.selectedInactive > 0 && (
-                <>
-                  <span className="text-slate-600">|</span>
-                  <AlertCircle className="h-4 w-4 text-red-400" />
-                  <span>{selectionStats.selectedInactive} inactive</span>
-                </>
-              )}
-            </div>
-            {requiresConfirm && (
-              <label className="flex items-start gap-2 text-xs text-amber-200">
-                <input
-                  type="checkbox"
-                  className="mt-0.5 h-4 w-4 rounded border-amber-400/60 bg-slate-900 text-amber-400 focus:ring-2 focus:ring-amber-400/60"
-                  checked={confirmReplace}
-                  onChange={(event) => { setConfirmReplace(event.target.checked); }}
-                />
-                <span>
-                  {isSwitchingProduct
-                    ? 'I understand this will relink the bundle to the selected Stripe product and replace existing plans.'
-                    : 'I understand this will replace existing plans in this bundle.'}
-                </span>
-              </label>
-            )}
-          </div>
-          <OverlayActionBar className="sm:w-auto sm:min-w-64" actions={[
-            { id: 'import-selected', label: importing ? 'Importing...' : 'Import Selected', onSelect: () => { void handleImport(); }, disabled: importing || loading || !canImport, primary: true },
-            { id: 'cancel', label: 'Cancel', onSelect: closeModal, disabled: importing },
-          ]} />
-        </DialogFooter>
-      </DialogContent>
     </Dialog>
   );
 }
@@ -545,25 +506,25 @@ function ProductHeader({ product, prices, selections, onSelectionChange }: Produ
   }, [isIndeterminate]);
 
   return (
-    <div className="bg-slate-800/50 px-4 py-3 border-b border-slate-700 flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+    <div className="bg-app-surface/50 px-4 py-3 border-b border-app-border flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
       <div className="flex items-start gap-3">
         <input
           ref={inputRef}
           type="checkbox"
-          className="mt-1 h-4 w-4 rounded border-slate-600 bg-slate-900 text-emerald-400 focus:ring-2 focus:ring-emerald-400/60"
+          className="mt-1 h-4 w-4 rounded border-app-border bg-app-surface text-app-success focus:ring-2 focus:ring-app-success/60"
           checked={allSelected}
           onChange={(event) => { onSelectionChange(event.target.checked); }}
         />
         <div>
-          <h3 className="font-medium text-white">{product.product_name}</h3>
-          <p className="text-xs text-slate-400">{product.product_id}</p>
+          <h3 className="font-medium text-app-foreground">{product.product_name}</h3>
+          <p className="text-xs text-app-muted-foreground">{product.product_id}</p>
         </div>
       </div>
-      <div className="flex flex-wrap gap-2 text-xs text-slate-400">
+      <div className="flex flex-wrap gap-2 text-xs text-app-muted-foreground">
         <span>{prices.length} prices</span>
-        <span className="text-emerald-300">{stats.activeCount} active</span>
-        <span className="text-amber-300">{stats.existingCount} existing</span>
-        {stats.inactiveCount > 0 && <span className="text-red-300">{stats.inactiveCount} inactive</span>}
+        <span className="text-app-success">{stats.activeCount} active</span>
+        <span className="text-app-warning">{stats.existingCount} existing</span>
+        {stats.inactiveCount > 0 && <span className="text-app-danger">{stats.inactiveCount} inactive</span>}
       </div>
     </div>
   );
@@ -602,32 +563,32 @@ function ProductSelectCard({ product, selected, onSelect }: ProductSelectCardPro
       className={cn(
         'rounded-lg border px-4 py-3 text-left transition',
         selected
-          ? 'border-emerald-400/60 bg-emerald-500/10'
-          : 'border-slate-700 bg-slate-900/40 hover:border-slate-500'
+          ? 'border-app-success/60 bg-app-success/10'
+          : 'border-app-border bg-app-surface/40 hover:border-app-border'
       )}
     >
       <div className="flex items-start justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="font-medium text-white">{product.product_name}</h3>
+            <h3 className="font-medium text-app-foreground">{product.product_name}</h3>
             {product.is_current_bundle && (
-              <span className="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium bg-slate-700/60 text-slate-200">
+              <span className="inline-flex items-center rounded px-2 py-0.5 text-xs font-medium bg-app-surface/60 text-app-muted-foreground">
                 Current bundle
               </span>
             )}
           </div>
-          <p className="text-xs text-slate-400 font-mono">{product.product_id}</p>
+          <p className="text-xs text-app-muted-foreground font-mono">{product.product_id}</p>
         </div>
-        {selected && <Check className="h-4 w-4 text-emerald-400" />}
+        {selected && <Check className="h-4 w-4 text-app-success" />}
       </div>
-      <div className="mt-2 flex flex-wrap gap-2 text-xs text-slate-400">
+      <div className="mt-2 flex flex-wrap gap-2 text-xs text-app-muted-foreground">
         <span>{product.prices.length} prices</span>
-        <span className="text-emerald-300">{stats.activeCount} active</span>
-        {stats.existingCount > 0 && <span className="text-amber-300">{stats.existingCount} existing</span>}
-        {stats.inactiveCount > 0 && <span className="text-red-300">{stats.inactiveCount} inactive</span>}
+        <span className="text-app-success">{stats.activeCount} active</span>
+        {stats.existingCount > 0 && <span className="text-app-warning">{stats.existingCount} existing</span>}
+        {stats.inactiveCount > 0 && <span className="text-app-danger">{stats.inactiveCount} inactive</span>}
       </div>
       {selected && (
-        <div className="mt-2 text-xs text-emerald-300">Selected</div>
+        <div className="mt-2 text-xs text-app-success">Selected</div>
       )}
     </button>
   );

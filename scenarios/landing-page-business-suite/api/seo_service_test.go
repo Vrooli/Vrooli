@@ -49,7 +49,7 @@ func TestSEOServiceSitemapUsesPublishedPublicPresentationRoutes(t *testing.T) {
 	if !locations["https://trusted.example/"] || !locations["https://trusted.example/apps/aquila"] {
 		t.Fatalf("published public routes missing: %#v", locations)
 	}
-	for _, privatePath := range []string{"/apps/browser-automation-studio", "/apps/backdrop-studio"} {
+	for _, privatePath := range []string{"/apps/browser-automation-studio", "/apps/graphics-studio"} {
 		if locations["https://trusted.example"+privatePath] {
 			t.Fatalf("private seed route leaked: %#v", locations)
 		}

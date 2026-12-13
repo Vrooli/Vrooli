@@ -52,7 +52,7 @@ func (s *Server) startBatchRecovery(interval time.Duration) func() {
 }
 
 func registerAIDoor(s *Server) {
-	db := s.primaryDB()
+	db := s.routedDB
 	if db == nil {
 		return
 	}

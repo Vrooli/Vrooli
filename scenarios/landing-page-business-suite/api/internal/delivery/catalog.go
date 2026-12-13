@@ -52,6 +52,13 @@ func NewCatalogService(db CatalogStore) *CatalogService {
 	return &CatalogService{db: db}
 }
 
+// RecordDownloadEvent persists delivery telemetry through the routed catalog
+// store so request-scoped test and runtime pools share the same operation.
+func (s *CatalogService) RecordDownloadEvent(ctx context.Context, bundleKey, app, platform, event string) error {
+	_, err := s.db.ExecContext(ctx, `INSERT INTO delivery_events (event_type,bundle_key,app_key,platform) VALUES ($1,$2,$3,$4)`, event, bundleKey, app, platform)
+	return err
+}
+
 // ValidateDirectArtifactURL accepts only relative paths or absolute HTTP(S)
 // addresses for direct delivery artifacts.
 func ValidateDirectArtifactURL(raw string) error {

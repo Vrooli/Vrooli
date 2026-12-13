@@ -109,7 +109,7 @@ func (s *Server) setupRoutes() {
 	registerContentRoutes(s)
 	registerMetricsRoutes(s)
 	registerBusinessDigestRoutes(s)
-	monetization.RegisterRoutes(s.router, s.primaryDB(), s.planService.BundleKey, s.stripeOutcomeReplay, monetization.RunCL3HealthContracts, monetization.RunCredentialLeakProof)
+	monetization.RegisterRoutes(s.router, monetizationCatalogAdapter{downloads: s.downloadService, limits: s.limitsService}, s.planService.BundleKey, s.stripeOutcomeReplay, monetization.RunCL3HealthContracts, monetization.RunCredentialLeakProof)
 	registerFeedbackRoutes(s)
 	registerWaitlistRoutes(s)
 	registerCreditsRoutes(s)
@@ -273,7 +273,7 @@ func registerPresentationAssetRoutes(s *Server) {
 	}
 }
 
-// registerBackdropRoutes keeps the dynamic Backdrop Studio address on the
+// registerBackdropRoutes keeps the dynamic Graphics Studio address on the
 // server side. The UI calls this same-origin endpoint; api-core discovery
 // resolves the current lifecycle-managed port for every request.
 func registerBackdropRoutes(s *Server) {
@@ -286,7 +286,7 @@ func registerBackdropRoutes(s *Server) {
 		resolve := s.backdropResolver
 		if resolve == nil {
 			resolve = func(ctx context.Context) (string, error) {
-				return discovery.ResolveScenarioURLDefault(ctx, "backdrop-studio")
+				return discovery.ResolveScenarioURLDefault(ctx, "graphics-studio")
 			}
 		}
 		baseURL, err := resolve(r.Context())
@@ -299,7 +299,7 @@ func registerBackdropRoutes(s *Server) {
 			http.Error(w, "failed to encode backdrop request", http.StatusInternalServerError)
 			return
 		}
-		request, err := http.NewRequestWithContext(r.Context(), http.MethodPost, strings.TrimRight(baseURL, "/")+"/vrooli.backdrop_studio.v1.release.ReleaseService/GetReference", bytes.NewReader(body))
+		request, err := http.NewRequestWithContext(r.Context(), http.MethodPost, strings.TrimRight(baseURL, "/")+"/vrooli.graphics_studio.v1.release.ReleaseService/GetReference", bytes.NewReader(body))
 		if err != nil {
 			http.Error(w, "failed to create backdrop request", http.StatusInternalServerError)
 			return
@@ -384,8 +384,9 @@ func securityHeadersMiddleware(next http.Handler) http.Handler {
 func registerDeployReadinessRoute(s *Server) {
 	deps := deploymenthttp.Dependencies{
 		Storage: s.downloadHosting, TestStorage: s.downloadHosting, Catalog: s.downloadService, RemoteProfiles: s.remoteProfileService,
-		StripeReadiness: s.stripeReadiness,
-		BundleKey:       s.planService.BundleKey,
+		StripeReadiness:                  s.stripeReadiness,
+		BundleKey:                        s.planService.BundleKey,
+		SchemaDeclarationDigest: runtimeSchemaDeclarationDigest,
 		WriteError: func(w http.ResponseWriter, status int, message, kind string) {
 			writeJSONError(w, status, message, kind)
 		},
@@ -552,8 +553,8 @@ func registerAccountRoutes(s *Server) {
 	// Downloads are open to anonymous visitors; the delivery authorizer fails
 	// closed and demands an identity plus an active subscription only when the
 	// selected asset is entitlement-gated.
-	downloadhttp.RegisterConnectAuthorizationRoute(s.router, s.planService.BundleKey, s.downloadService, downloadConnectAuthorizationDependencies(s.downloadAuthorizer, s.downloadHosting, s.planService, s.db), s.optionalUserAuth)
-	s.router.HandleFunc("/api/v1/downloads", s.optionalUserAuth(downloadhttp.Authorize(downloadAuthorizationDependencies(s.downloadAuthorizer, s.downloadHosting, s.planService, s.db)))).Methods("GET")
+	downloadhttp.RegisterConnectAuthorizationRoute(s.router, s.planService.BundleKey, s.downloadService, downloadConnectAuthorizationDependencies(s.downloadAuthorizer, s.downloadHosting, s.planService, s.downloadService), s.optionalUserAuth)
+	s.router.HandleFunc("/api/v1/downloads", s.optionalUserAuth(downloadhttp.Authorize(downloadAuthorizationDependencies(s.downloadAuthorizer, s.downloadHosting, s.planService, s.downloadService)))).Methods("GET")
 }
 
 func registerEntitlementRoute(s *Server) {

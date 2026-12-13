@@ -6,8 +6,8 @@ import { DownloadSettingsControls } from '../components/DownloadSettingsControls
 import { inputBaseClassName } from '../components/formFieldClasses';
 import { PageHeader } from '../components/PageHeader';
 import { FormSection } from '../components/FormSection';
-import { StatusBadgeGrid } from '../components/StatusBadge';
-import { Callout } from '../components/Callout';
+import { AdminStatusGrid } from '../components/AdminStatusGrid';
+import { AdminCallout } from '../components/AdminCallout';
 import { StorageWizard } from '../components/storage-wizard';
 import { ArtifactUploader } from '../components/ArtifactUploader';
 import { Button } from '../../../shared/ui/button';
@@ -94,8 +94,8 @@ export function DownloadSettings() {
           title="Configure apps and installers for your landing page"
           description="Set up bundled apps with desktop installers and mobile store links. These appear in your landing page's download section for verified distribution."
           icon={Download}
-          iconBgClass="bg-green-500/10"
-          iconColorClass="text-green-400"
+          iconBgClass="bg-app-success/10"
+          iconColorClass="text-app-success"
           testId="downloads-header"
           actions={
             <>
@@ -113,7 +113,7 @@ export function DownloadSettings() {
                   variant="outline"
                   onClick={() => { void handleSaveAll(); }}
                   disabled={savingAll}
-                  className="gap-2 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/10"
+                  className="gap-2 border-app-success/30 text-app-success hover:bg-app-success/10"
                   data-testid="downloads-save-all"
                 >
                   {savingAll ? (
@@ -136,10 +136,10 @@ export function DownloadSettings() {
 
         {/* Setup Overview Stats */}
         {!loading && activeTab === 'apps' && (
-          <StatusBadgeGrid
+          <AdminStatusGrid
             testId="downloads-health"
             columns={4}
-            badges={[
+            items={[
               {
                 label: `${String(downloadHealth.appCount)} app${downloadHealth.appCount !== 1 ? 's' : ''}`,
                 status: 'info',
@@ -174,7 +174,7 @@ export function DownloadSettings() {
         {activeTab === 'apps' ? (loading ? (
           <div className="space-y-4">
             {[0, 1].map((entry) => (
-              <div key={entry} className="h-48 animate-pulse rounded-3xl border border-white/10 bg-white/5" />
+              <div key={entry} className="h-48 animate-pulse rounded-3xl border border-app-foreground/10 bg-app-foreground/5" />
             ))}
           </div>
         ) : forms.length === 0 ? (
@@ -182,7 +182,7 @@ export function DownloadSettings() {
         ) : (
           <div className="space-y-6">
             {forms.length > 1 && (
-              <Callout
+              <AdminCallout
                 type="tip"
                 icon={GripVertical}
                 message='Drag apps to reorder. Use "Save All" to persist the new order.'
@@ -218,7 +218,7 @@ export function DownloadSettings() {
               title="Connect download storage (S3-compatible)"
               description="Configure where installer artifacts are stored. Choose your provider and follow the guided setup."
               icon={Package}
-              iconColorClass="text-blue-300"
+              iconColorClass="text-app-primary"
               testId="downloads-storage-section"
             >
               <StorageWizard
@@ -235,7 +235,7 @@ export function DownloadSettings() {
               title="Upload new artifact"
               description="Drag and drop your installer file. Platform and version are auto-detected from the filename."
               icon={Upload}
-              iconColorClass="text-emerald-300"
+              iconColorClass="text-app-success"
               testId="downloads-upload-section"
             >
               <ArtifactUploader
@@ -249,7 +249,7 @@ export function DownloadSettings() {
               title="Artifact history"
               description="Browse all uploaded artifacts. Set any version as the current download for an app."
               icon={Download}
-              iconColorClass="text-green-300"
+              iconColorClass="text-app-success"
               testId="downloads-artifacts-section"
             >
               <div className="space-y-4">
@@ -296,17 +296,17 @@ export function DownloadSettings() {
                 </div>
 
                 {artifactsError && (
-                  <Callout type="error" message={artifactsError} />
+                  <AdminCallout type="error" message={artifactsError} />
                 )}
 
                 {storageSuccess && (
-                  <Callout type="success" message={storageSuccess} />
+                  <AdminCallout type="success" message={storageSuccess} />
                 )}
 
                 {/* Artifact Table */}
-                <div className="overflow-x-auto rounded-xl border border-white/10">
+                <div className="overflow-x-auto rounded-xl border border-app-foreground/10">
                   <table className="min-w-full text-sm">
-                    <thead className="bg-white/5 text-slate-300">
+                    <thead className="bg-app-foreground/5 text-app-muted-foreground">
                       <tr>
                         <th className="px-4 py-3 text-left">File</th>
                         <th className="px-4 py-3 text-left">Platform</th>
@@ -318,34 +318,34 @@ export function DownloadSettings() {
                     </thead>
                     <tbody>
                       {artifacts.map((artifact) => (
-                        <tr key={artifact.id} className="border-t border-white/10 hover:bg-white/5">
-                          <td className="px-4 py-3 text-slate-100">
+                        <tr key={artifact.id} className="border-t border-app-foreground/10 hover:bg-app-foreground/5">
+                          <td className="px-4 py-3 text-app-muted-foreground">
                             <div className="font-medium">{artifact.original_filename || artifact.object_key}</div>
-                            <div className="text-xs text-slate-500">
+                            <div className="text-xs text-app-muted-foreground">
                               {artifact.app_key && <span className="mr-2">App: {artifact.app_key}</span>}
                               <span>{new Date(artifact.created_at).toLocaleDateString()}</span>
                             </div>
                           </td>
-                          <td className="px-4 py-3 text-slate-200">
+                          <td className="px-4 py-3 text-app-muted-foreground">
                             {artifact.platform ? (
-                              <span className="rounded-full bg-blue-500/20 px-2 py-0.5 text-xs text-blue-300">
+                              <span className="rounded-full bg-app-primary/20 px-2 py-0.5 text-xs text-app-primary">
                                 {artifact.platform.toUpperCase()}
                               </span>
                             ) : '—'}
                           </td>
-                          <td className="px-4 py-3 text-slate-200">
+                          <td className="px-4 py-3 text-app-muted-foreground">
                             {artifact.release_version ? (
-                              <span className="rounded-full bg-purple-500/20 px-2 py-0.5 text-xs text-purple-300">
+                              <span className="rounded-full bg-app-accent/20 px-2 py-0.5 text-xs text-app-accent">
                                 v{artifact.release_version}
                               </span>
                             ) : '—'}
                           </td>
-                          <td className="px-4 py-3 text-slate-400 text-xs">
+                          <td className="px-4 py-3 text-app-muted-foreground text-xs">
                             {artifact.size_bytes ? `${(artifact.size_bytes / (1024 * 1024)).toFixed(1)} MB` : '—'}
                           </td>
                           <td className="px-4 py-3 text-center">
                             {artifact.is_current ? (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-0.5 text-xs font-medium text-emerald-300">
+                              <span className="inline-flex items-center gap-1 rounded-full bg-app-success/20 px-2 py-0.5 text-xs font-medium text-app-success">
                                 <Star className="h-3 w-3" />
                                 LATEST
                               </span>
@@ -357,7 +357,7 @@ export function DownloadSettings() {
                                 <Button
                                   size="sm"
                                   variant="outline"
-                                  className="gap-1 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10"
+                                  className="gap-1 text-app-success border-app-success/30 hover:bg-app-success/10"
                                   onClick={() => {
                                     if (artifact.app_key && artifact.platform) {
                                       void handleSetArtifactAsCurrent(
@@ -405,7 +405,7 @@ export function DownloadSettings() {
                       ))}
                       {artifacts.length === 0 && (
                         <tr>
-                          <td colSpan={6} className="px-4 py-8 text-center text-slate-400">
+                          <td colSpan={6} className="px-4 py-8 text-center text-app-muted-foreground">
                             {artifactsLoading ? 'Loading artifacts…' : 'No artifacts yet. Upload your first installer above.'}
                           </td>
                         </tr>
@@ -416,11 +416,11 @@ export function DownloadSettings() {
 
                 {/* Apply Artifact Dialog */}
                 {selectedArtifact && (
-                  <div className="rounded-2xl border border-white/10 bg-white/5 p-4 space-y-3">
+                  <div className="rounded-2xl border border-app-foreground/10 bg-app-foreground/5 p-4 space-y-3">
                     <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
                       <div>
-                        <p className="text-sm font-semibold text-white">Apply artifact to app</p>
-                        <p className="text-xs text-slate-400">{selectedArtifact.original_filename || selectedArtifact.object_key}</p>
+                        <p className="text-sm font-semibold text-app-foreground">Apply artifact to app</p>
+                        <p className="text-xs text-app-muted-foreground">{selectedArtifact.original_filename || selectedArtifact.object_key}</p>
                       </div>
                       <Button variant="outline" size="sm" onClick={() => { setSelectedArtifact(null); }}>
                         Cancel
@@ -428,7 +428,7 @@ export function DownloadSettings() {
                     </div>
                     <div className="grid gap-4 md:grid-cols-3">
                       <div className="space-y-2 md:col-span-2">
-                        <label className="text-xs text-slate-500">Target app</label>
+                        <label className="text-xs text-app-muted-foreground">Target app</label>
                         <select
                           value={applyTarget.appKey}
                           onChange={(e) => { setApplyTarget((prev) => ({ ...prev, appKey: e.target.value })); }}
@@ -442,7 +442,7 @@ export function DownloadSettings() {
                         </select>
                       </div>
                       <div className="space-y-2">
-                        <label className="text-xs text-slate-500">Platform</label>
+                        <label className="text-xs text-app-muted-foreground">Platform</label>
                         <select
                           value={applyTarget.platform}
                           onChange={(e) => { setApplyTarget((prev) => ({ ...prev, platform: e.target.value as PlatformKey })); }}
@@ -454,7 +454,7 @@ export function DownloadSettings() {
                         </select>
                       </div>
                       <div className="space-y-2">
-                        <label className="text-xs text-slate-500">Release version</label>
+                        <label className="text-xs text-app-muted-foreground">Release version</label>
                         <input
                           value={applyTarget.releaseVersion}
                           onChange={(e) => { setApplyTarget((prev) => ({ ...prev, releaseVersion: e.target.value })); }}
@@ -462,7 +462,7 @@ export function DownloadSettings() {
                         />
                       </div>
                       <div className="space-y-2 md:col-span-2">
-                        <label className="text-xs text-slate-500">Release notes (optional)</label>
+                        <label className="text-xs text-app-muted-foreground">Release notes (optional)</label>
                         <input
                           value={applyTarget.releaseNotes}
                           onChange={(e) => { setApplyTarget((prev) => ({ ...prev, releaseNotes: e.target.value })); }}
@@ -470,12 +470,12 @@ export function DownloadSettings() {
                         />
                       </div>
                       <div className="space-y-2">
-                        <label className="flex items-center gap-2 text-xs text-slate-500">
+                        <label className="flex items-center gap-2 text-xs text-app-muted-foreground">
                           <input
                             type="checkbox"
                             checked={applyTarget.requiresEntitlement}
                             onChange={(e) => { setApplyTarget((prev) => ({ ...prev, requiresEntitlement: e.target.checked })); }}
-                            className="rounded border-white/20 bg-transparent text-emerald-400 focus:ring-emerald-400"
+                            className="rounded border-app-foreground/20 bg-transparent text-app-success focus:ring-app-success"
                           />
                           Requires entitlement
                         </label>

@@ -2,11 +2,11 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../components/ui/card";
-import { Button } from "../../components/ui/button";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { Label } from "../../components/ui/label";
-import { Badge } from "../../components/ui/badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { createProfile, listProfiles } from "../../lib/api";
 
 const TIER_INFO = [
@@ -90,7 +90,7 @@ export function NewProfile() {
           variant="outline"
           size="icon"
           onClick={() => navigate(-1)}
-        >
+         shape="pill">
           <ArrowLeft className="h-4 w-4" />
         </Button>
         <div>
@@ -200,7 +200,7 @@ export function NewProfile() {
                     <div className="flex items-center gap-2">
                       <h3 className="font-medium">Tier {tier.id}: {tier.name}</h3>
                       {formData.tiers.includes(tier.id) && (
-                        <Badge variant="success">Selected</Badge>
+                        <Badge tone="success">Selected</Badge>
                       )}
                     </div>
                     <p className="text-sm text-slate-400 mt-1">
@@ -240,7 +240,7 @@ export function NewProfile() {
                 {formData.tiers.map((tierId) => {
                   const tier = TIER_INFO.find((t) => t.id === tierId);
                   return (
-                    <Badge key={tierId} variant="secondary">
+                    <Badge key={tierId} tone="neutral">
                       Tier {tierId}: {tier?.name}
                     </Badge>
                   );
@@ -265,7 +265,7 @@ export function NewProfile() {
           variant="outline"
           onClick={() => setStep((s) => Math.max(1, s - 1))}
           disabled={step === 1}
-        >
+         size="lg" shape="pill">
           <ArrowLeft className="mr-2 h-4 w-4" />
           Previous
         </Button>
@@ -274,7 +274,7 @@ export function NewProfile() {
           <Button
             onClick={() => setStep((s) => s + 1)}
             disabled={!canProceed()}
-          >
+           variant="primary" size="lg" shape="pill">
             Next
             <ArrowRight className="ml-2 h-4 w-4" />
           </Button>
@@ -282,7 +282,7 @@ export function NewProfile() {
           <Button
             onClick={handleSubmit}
             disabled={createMutation.isPending || !canProceed()}
-          >
+           variant="primary" size="lg" shape="pill">
             {createMutation.isPending && (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             )}

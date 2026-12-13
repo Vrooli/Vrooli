@@ -90,8 +90,8 @@ with sync_playwright() as pw:
             expect(page.get_by_role("heading", name="Your credits", exact=True)).to_be_visible(timeout=30000)
             assert "checkout=complete" in page.url
             page.screenshot(path=str(pathlib.Path(evidence) / (check + "-desktop.png")), full_page=True)
-            device = context.request.post(base + '/api/v1/ai/keys/device', data={"business_account_id": account, "max_credits": 5000})
-            assert device.ok, f'Device issuance status {device.status}'
+            device = context.request.post(base + '/api/v1/ai/keys/device', data={"business_account_id": account, "app_bundle_key": "audio-tools", "max_credits": 5000})
+            assert device.ok, f'Device issuance status {device.status}: {device.text()}'
             key = device.json()['key']
             pathlib.Path(result).write_text(json.dumps({"account": account, "device": key}))
             context.storage_state(path=result + ".state")

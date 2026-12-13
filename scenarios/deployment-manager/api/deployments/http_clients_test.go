@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -11,6 +12,9 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	s2cdeploymentsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-cloud/v1/deployments"
+	"google.golang.org/protobuf/proto"
 )
 
 func TestNewHTTPCloudHealthClientUsesConfiguredURL(t *testing.T) {
@@ -63,6 +67,147 @@ func TestHTTPCloudHealthClientResolvesCurrentPeerPerOperation(t *testing.T) {
 	}
 	if resolutions.Load() != 2 || requestsA.Load() != 1 || requestsB.Load() != 1 {
 		t.Fatalf("resolutions=%d requests A/B=%d/%d, want 2 and 1/1", resolutions.Load(), requestsA.Load(), requestsB.Load())
+	}
+}
+
+func TestPreviewCloudDeploymentUpdateReturnsExactOwnerPreview(t *testing.T) {
+	const previewJSON = `{"steps":[{"id":"upload","effect":"replace_bundle"}]}`
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/vrooli.scenario_to_cloud.v1.deployments.DeploymentsService/PreviewDeploymentUpdate" {
+			t.Fatalf("path = %q", r.URL.Path)
+		}
+		requestBytes, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Fatalf("read request: %v", err)
+		}
+		var body s2cdeploymentsv1.PreviewDeploymentUpdateRequest
+		if err := proto.Unmarshal(requestBytes, &body); err != nil {
+			t.Fatalf("unmarshal request: %v", err)
+		}
+		if body.GetDeploymentId() != "dep-1" || body.GetTargetId() != "compute-manager:instance-7" || body.GetCandidateId() != "candidate-3" || body.GetCandidateReleaseDigest() != "sha256:s2c-release" || body.GetCandidateSourceRevision() != "s2c-source" || body.GetManifestJson() != "" || body.GetCandidateBundleSha256() != "" || body.GetCandidateBundleSizeBytes() != 0 || body.GetCandidateBundlePath() != "" || body.GetDataCompatibility() != "compatible" {
+			t.Fatalf("request identity = %+v", &body)
+		}
+		response, err := proto.Marshal(&s2cdeploymentsv1.DeploymentUpdatePreview{
+			SchemaVersion: "1", DeploymentId: "dep-1", TargetId: "compute-manager:instance-7", TargetFingerprint: "sha256:target",
+			DeploymentFence: 9, CurrentBundleSha256: "sha256:current", CurrentReleaseDigest: "sha256:release-current",
+			CandidateId: "candidate-3", CandidateReleaseDigest: "sha256:s2c-release", CandidateSourceRevision: "s2c-source", CandidateSourceDirty: false, CandidateReleaseTrustMode: "production", CandidateReleaseSignerKeyId: "key-1", CandidateManifestDigest: "sha256:manifest", CandidateBundleSha256: "sha256:candidate",
+			CandidateBundleSizeBytes: 412, PlanDigest: "sha256:plan", PreviewJson: previewJSON,
+			ChangeSummary: "Replace LPBS release", DataEffects: []string{"preserve database"}, DowntimeSummary: "brief restart",
+			RecoverySummary: "restore previous release", DataCompatibility: "compatible", DataCompatibilityEvidence: "caller declaration only",
+			CurrentDeploymentObservedAt: "2026-12-08T12:00:00Z",
+		})
+		if err != nil {
+			t.Fatalf("marshal response: %v", err)
+		}
+		w.Header().Set("Content-Type", "application/proto")
+		_, _ = w.Write(response)
+	}))
+	defer server.Close()
+	client := &HTTPCloudHealthClient{httpClient: server.Client(), baseURL: server.URL}
+	got, err := client.PreviewCloudDeploymentUpdate(context.Background(), CloudDeploymentUpdatePreviewRequest{
+		DeploymentID: "dep-1", TargetID: "compute-manager:instance-7", CandidateID: "candidate-3", CandidateReleaseDigest: "sha256:s2c-release", CandidateSourceRevision: "s2c-source",
+		DataCompatibility: "compatible",
+	})
+	if err != nil {
+		t.Fatalf("PreviewCloudDeploymentUpdate() error = %v", err)
+	}
+	if got.SchemaVersion != "1" || got.DeploymentID != "dep-1" || got.TargetID != "compute-manager:instance-7" || got.TargetFingerprint != "sha256:target" || got.DeploymentFence != 9 || got.CurrentBundleSHA256 != "sha256:current" || got.CurrentReleaseDigest != "sha256:release-current" || got.CandidateID != "candidate-3" || got.CandidateReleaseDigest != "sha256:s2c-release" || got.CandidateSourceRevision != "s2c-source" || got.CandidateSourceDirty || got.CandidateReleaseTrustMode != "production" || got.CandidateReleaseSignerKeyID != "key-1" || got.CandidateManifestDigest != "sha256:manifest" || got.CandidateBundleSHA256 != "sha256:candidate" || got.CandidateBundleSizeBytes != 412 || got.PlanDigest != "sha256:plan" || got.PreviewJSON != previewJSON || got.ChangeSummary != "Replace LPBS release" || strings.Join(got.DataEffects, ",") != "preserve database" || got.DowntimeSummary != "brief restart" || got.RecoverySummary != "restore previous release" || got.DataCompatibility != "compatible" || got.DataCompatibilityEvidence != "caller declaration only" || !got.CurrentDeploymentObservedAt.Equal(time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)) {
+		t.Fatalf("preview = %+v", got)
+	}
+}
+
+func TestPreviewCloudDeploymentUpdateRejectsMismatchedOwnerIdentity(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		response, err := proto.Marshal(&s2cdeploymentsv1.DeploymentUpdatePreview{
+			SchemaVersion: "1", DeploymentId: "other-deployment", TargetId: "host:target", TargetFingerprint: "sha256:target",
+			CandidateId: "candidate-1", CandidateReleaseDigest: "sha256:s2c-release", CandidateSourceRevision: "s2c-source", CandidateManifestDigest: "sha256:manifest", CandidateBundleSha256: "sha256:candidate",
+			CandidateBundleSizeBytes: 100, PlanDigest: "sha256:plan", PreviewJson: "{}", DataCompatibility: "compatible",
+			CurrentDeploymentObservedAt: "2026-12-08T12:00:00Z",
+		})
+		if err != nil {
+			t.Fatalf("marshal response: %v", err)
+		}
+		w.Header().Set("Content-Type", "application/proto")
+		_, _ = w.Write(response)
+	}))
+	defer server.Close()
+	client := &HTTPCloudHealthClient{httpClient: server.Client(), baseURL: server.URL}
+	_, err := client.PreviewCloudDeploymentUpdate(context.Background(), CloudDeploymentUpdatePreviewRequest{
+		DeploymentID: "dep-1", TargetID: "host:target", CandidateID: "candidate-1", CandidateReleaseDigest: "sha256:s2c-release", CandidateSourceRevision: "s2c-source", ManifestJSON: `{}`,
+		CandidateBundleSHA256: "sha256:candidate", CandidateBundleSizeBytes: 100, DataCompatibility: "compatible",
+	})
+	if err == nil || !strings.Contains(err.Error(), "does not match") {
+		t.Fatalf("error = %v, want mismatched owner identity refusal", err)
+	}
+}
+
+func TestPreviewCloudDeploymentUpdateRequiresServingBaselineTimestamp(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		response, err := proto.Marshal(&s2cdeploymentsv1.DeploymentUpdatePreview{
+			SchemaVersion: "1", DeploymentId: "dep-1", TargetId: "host:target", TargetFingerprint: "sha256:target",
+			CandidateId: "candidate-1", CandidateReleaseDigest: "sha256:s2c-release", CandidateSourceRevision: "s2c-source", CandidateManifestDigest: "sha256:manifest", CandidateBundleSha256: "sha256:candidate",
+			CandidateBundleSizeBytes: 100, PlanDigest: "sha256:plan", PreviewJson: "{}", DataCompatibility: "compatible",
+		})
+		if err != nil {
+			t.Fatalf("marshal response: %v", err)
+		}
+		w.Header().Set("Content-Type", "application/proto")
+		_, _ = w.Write(response)
+	}))
+	defer server.Close()
+	client := &HTTPCloudHealthClient{httpClient: server.Client(), baseURL: server.URL}
+	_, err := client.PreviewCloudDeploymentUpdate(context.Background(), CloudDeploymentUpdatePreviewRequest{
+		DeploymentID: "dep-1", TargetID: "host:target", CandidateID: "candidate-1", CandidateReleaseDigest: "sha256:s2c-release", CandidateSourceRevision: "s2c-source", ManifestJSON: `{}`,
+		CandidateBundleSHA256: "sha256:candidate", CandidateBundleSizeBytes: 100, DataCompatibility: "compatible",
+	})
+	if err == nil || !strings.Contains(err.Error(), "observation timestamp") {
+		t.Fatalf("error = %v, want missing baseline timestamp refusal", err)
+	}
+}
+
+func TestApplyCloudDeploymentUpdateUsesReviewedBaselineAndReturnsExactAdmission(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/vrooli.scenario_to_cloud.v1.deployments.DeploymentsService/ApplyDeploymentUpdate" {
+			t.Fatalf("path = %q", r.URL.Path)
+		}
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Fatalf("read request: %v", err)
+		}
+		var request s2cdeploymentsv1.ApplyDeploymentUpdateRequest
+		if err := proto.Unmarshal(body, &request); err != nil {
+			t.Fatalf("unmarshal request: %v", err)
+		}
+		candidate := request.GetCandidate()
+		if candidate == nil || candidate.GetDeploymentId() != "dep-1" || candidate.GetTargetId() != "host:demo.example" || candidate.GetCandidateId() != "candidate-1" || candidate.GetCandidateReleaseDigest() != "sha256:s2c-candidate" || candidate.GetCandidateSourceRevision() != "s2c-source" || candidate.GetManifestJson() != `{"scenario":{"id":"demo"}}` || candidate.GetCandidateBundleSha256() != strings.Repeat("a", 64) || candidate.GetCandidateBundleSizeBytes() != 456 || candidate.GetCandidateBundlePath() != "/artifacts/demo.tar.gz" || candidate.GetDataCompatibility() != "compatible" || request.GetReviewedPlanDigest() != "sha256:reviewed-plan" || request.GetRequestKey() != "dm-cloud:release-op-1" || request.GetExpectedTargetFingerprint() != "sha256:target" || request.GetExpectedDeploymentFence() != 9 || request.GetExpectedCurrentBundleSha256() != strings.Repeat("b", 64) || request.GetExpectedCurrentReleaseDigest() != strings.Repeat("c", 64) || !request.GetRunPreflight() {
+			t.Fatalf("apply request = %+v", &request)
+		}
+		response, err := proto.Marshal(&s2cdeploymentsv1.DeploymentUpdateAdmission{
+			SchemaVersion: "1", DeploymentId: "dep-1", OperationId: "s2c-op-1", CandidateId: "candidate-1",
+			TargetId: "host:demo.example", TargetFingerprint: "sha256:target", DeploymentFence: 9,
+			PlanDigest: "sha256:reviewed-plan", RequestKey: "dm-cloud:release-op-1", State: "admitted", CandidateReleaseDigest: "sha256:s2c-candidate",
+		})
+		if err != nil {
+			t.Fatalf("marshal response: %v", err)
+		}
+		w.Header().Set("Content-Type", "application/proto")
+		_, _ = w.Write(response)
+	}))
+	defer server.Close()
+	client := &HTTPCloudHealthClient{httpClient: server.Client(), baseURL: server.URL}
+	got, err := client.ApplyCloudDeploymentUpdate(context.Background(), &CloudDeploymentRequest{
+		RequestKey: "dm-cloud:release-op-1", ExistingDeploymentID: "dep-1", Manifest: json.RawMessage(`{"scenario":{"id":"demo"}}`),
+		BundlePath: "/artifacts/demo.tar.gz", BundleSHA256: strings.Repeat("a", 64), BundleSizeBytes: 456,
+		RunPreflight: true, ReviewedPlanDigest: "sha256:reviewed-plan", CandidateReleaseDigest: "sha256:s2c-candidate", CandidateSourceRevision: "s2c-source", TargetID: "host:demo.example", DataCompatibility: "compatible",
+		ExpectedTargetFingerprint: "sha256:target", ExpectedDeploymentFence: 9,
+		ExpectedCurrentBundleSHA256: strings.Repeat("b", 64), ExpectedCurrentReleaseDigest: strings.Repeat("c", 64),
+		Review: &CloudReviewIdentity{CandidateID: "candidate-1"},
+	})
+	if err != nil {
+		t.Fatalf("ApplyCloudDeploymentUpdate() error = %v", err)
+	}
+	if got.DeploymentID != "dep-1" || got.OperationID != "s2c-op-1" || got.CandidateID != "candidate-1" || got.TargetID != "host:demo.example" || got.TargetFingerprint != "sha256:target" || got.DeploymentFence != 9 || got.PlanDigest != "sha256:reviewed-plan" || got.RequestKey != "dm-cloud:release-op-1" || got.State != "admitted" {
+		t.Fatalf("admission = %+v", got)
 	}
 }
 
@@ -138,30 +283,32 @@ func TestOutboundScenarioURLAdaptersShareValidationPolicy(t *testing.T) {
 	}
 }
 
-func TestHTTPCloudDeploymentClientRequiresDurableReceipt(t *testing.T) {
+func TestHTTPCloudDeploymentClientAppliesTheReviewedPlanAndRequiresDurableReceipt(t *testing.T) {
 	var statusCalls, observationCalls atomic.Int32
-	var executeCalls, listCalls atomic.Int32
+	var applyCalls, listCalls, createCalls atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/api/v1/deployments":
+			createCalls.Add(1)
+			t.Fatal("reviewed update must not mutate the deployment manifest through create/upsert")
+		case "/vrooli.scenario_to_cloud.v1.deployments.DeploymentsService/ApplyDeploymentUpdate":
 			if r.Method != http.MethodPost {
-				t.Fatalf("create method = %s", r.Method)
+				t.Fatalf("apply update method = %s", r.Method)
 			}
-			var body map[string]json.RawMessage
-			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-				t.Fatalf("decode create request: %v", err)
+			body, err := io.ReadAll(r.Body)
+			if err != nil {
+				t.Fatalf("read apply update request: %v", err)
 			}
-			if string(body["manifest"]) != `{"scenario":{"id":"demo"}}` {
-				t.Fatalf("manifest = %s", body["manifest"])
+			var apply s2cdeploymentsv1.ApplyDeploymentUpdateRequest
+			if err := proto.Unmarshal(body, &apply); err != nil {
+				t.Fatalf("unmarshal apply update request: %v", err)
 			}
-			w.WriteHeader(http.StatusCreated)
-			_, _ = w.Write([]byte(`{"deployment":{"id":"dep-1"}}`))
-		case "/api/v1/deployments/dep-1/execute":
-			if r.Method != http.MethodPost {
-				t.Fatalf("execute method = %s", r.Method)
+			candidate := apply.GetCandidate()
+			if candidate == nil || candidate.GetDeploymentId() != "dep-1" || candidate.GetTargetId() != "host:vps.example" || candidate.GetCandidateId() != "candidate-3" || candidate.GetManifestJson() != `{"scenario":{"id":"demo"}}` || candidate.GetCandidateBundleSha256() != strings.Repeat("a", 64) || candidate.GetCandidateBundleSizeBytes() != 42 || candidate.GetDataCompatibility() != "compatible" || apply.GetReviewedPlanDigest() != "sha256:reviewed-plan" || apply.GetRequestKey() != "dm-cloud:release-op-1" || apply.GetExpectedTargetFingerprint() != "sha256:target" || apply.GetExpectedDeploymentFence() != 9 || apply.GetExpectedCurrentBundleSha256() != strings.Repeat("b", 64) || apply.GetExpectedCurrentReleaseDigest() != strings.Repeat("c", 64) {
+				t.Fatalf("apply update request = %+v", &apply)
 			}
-			executeCalls.Add(1)
-			// The owner commits admission but the caller sees a failed response.
+			applyCalls.Add(1)
+			// The owner commits admission but the caller sees a lost response.
 			w.WriteHeader(http.StatusBadGateway)
 		case "/vrooli.scenario_to_cloud.v1.operations.OperationsService/ListDeploymentOperations":
 			if listCalls.Add(1) == 1 {
@@ -194,7 +341,14 @@ func TestHTTPCloudDeploymentClientRequiresDurableReceipt(t *testing.T) {
 	}))
 	defer srv.Close()
 	client := &HTTPCloudHealthClient{httpClient: srv.Client(), baseURL: srv.URL, pollInterval: time.Millisecond}
-	receipt, err := client.DeployCloud(context.Background(), &CloudDeploymentRequest{RequestKey: "dm-cloud:release-op-1", Manifest: json.RawMessage(`{"scenario":{"id":"demo"}}`), RunPreflight: true})
+	receipt, err := client.DeployCloud(context.Background(), &CloudDeploymentRequest{
+		RequestKey: "dm-cloud:release-op-1", ExistingDeploymentID: "dep-1", Manifest: json.RawMessage(`{"scenario":{"id":"demo"}}`),
+		BundlePath: "/artifacts/demo.tar.gz", BundleSHA256: strings.Repeat("a", 64), BundleSizeBytes: 42,
+		RunPreflight: true, ReviewedPlanDigest: "sha256:reviewed-plan", CandidateReleaseDigest: "sha256:s2c-candidate", CandidateSourceRevision: "s2c-source", TargetID: "host:vps.example", DataCompatibility: "compatible",
+		ExpectedTargetFingerprint: "sha256:target", ExpectedDeploymentFence: 9,
+		ExpectedCurrentBundleSHA256: strings.Repeat("b", 64), ExpectedCurrentReleaseDigest: strings.Repeat("c", 64),
+		Review: &CloudReviewIdentity{CandidateID: "candidate-3"},
+	})
 	if err != nil {
 		t.Fatalf("DeployCloud() error = %v", err)
 	}
@@ -210,8 +364,8 @@ func TestHTTPCloudDeploymentClientRequiresDurableReceipt(t *testing.T) {
 	if observationCalls.Load() != 1 {
 		t.Fatalf("observation calls = %d, the receipt must be backed by the typed observation", observationCalls.Load())
 	}
-	if executeCalls.Load() != 1 || listCalls.Load() != 2 {
-		t.Fatalf("execute/list calls = %d/%d, lost response must reconcile without duplicate admission", executeCalls.Load(), listCalls.Load())
+	if applyCalls.Load() != 1 || listCalls.Load() != 2 || createCalls.Load() != 0 {
+		t.Fatalf("apply/list/create calls = %d/%d/%d, lost response must reconcile without duplicate admission or pre-admission mutation", applyCalls.Load(), listCalls.Load(), createCalls.Load())
 	}
 }
 
@@ -283,7 +437,7 @@ func TestHTTPCloudDeploymentClientRetriesPreAdmissionFailureWithSameIdentity(t *
 	defer srv.Close()
 	client := &HTTPCloudHealthClient{httpClient: srv.Client(), baseURL: srv.URL, pollInterval: time.Millisecond}
 	var deploymentID, ownerOperationID string
-	request := &CloudDeploymentRequest{RequestKey: "dm-cloud:release-op-retry", Manifest: json.RawMessage(`{"scenario":{"id":"demo"}}`), OnProgress: func(update CloudStepProgress) error {
+	request := &CloudDeploymentRequest{RequestKey: "dm-cloud:release-op-retry", Manifest: json.RawMessage(`{"scenario":{"id":"demo"}}`), DeploymentCreatedForThisRelease: true, OnProgress: func(update CloudStepProgress) error {
 		if update.DeploymentID != "" {
 			deploymentID = update.DeploymentID
 		}
@@ -304,6 +458,35 @@ func TestHTTPCloudDeploymentClientRetriesPreAdmissionFailureWithSameIdentity(t *
 	}
 	if createCalls.Load() != 1 || executeCalls.Load() != 2 || acceptedCalls.Load() != 1 || ownerOperationID != "s2c-op-retry" {
 		t.Fatalf("create/execute/accepted/owner-op = %d/%d/%d/%q", createCalls.Load(), executeCalls.Load(), acceptedCalls.Load(), ownerOperationID)
+	}
+}
+
+func TestHTTPCloudDeploymentRefusesLegacyExecuteForExistingTarget(t *testing.T) {
+	var listCalls, executeCalls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/vrooli.scenario_to_cloud.v1.operations.OperationsService/ListDeploymentOperations":
+			listCalls.Add(1)
+			_, _ = w.Write([]byte(`{"operations":[]}`))
+		case "/api/v1/deployments/dep-existing/execute":
+			executeCalls.Add(1)
+			w.WriteHeader(http.StatusAccepted)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	client := &HTTPCloudHealthClient{httpClient: srv.Client(), baseURL: srv.URL}
+	_, err := client.DeployCloud(context.Background(), &CloudDeploymentRequest{
+		RequestKey: "dm-cloud:existing-unreviewed", ExistingDeploymentID: "dep-existing",
+		Manifest: json.RawMessage(`{"scenario":{"id":"demo"}}`),
+	})
+	if err == nil || !strings.Contains(err.Error(), "reviewed update plan") {
+		t.Fatalf("DeployCloud error = %v, want reviewed-plan refusal", err)
+	}
+	if listCalls.Load() != 1 || executeCalls.Load() != 0 {
+		t.Fatalf("read-before-refusal / mutation calls = %d/%d", listCalls.Load(), executeCalls.Load())
 	}
 }
 
@@ -366,13 +549,19 @@ func TestHTTPCloudDeploymentClientReattachesToSavedPendingOperation(t *testing.T
 	}))
 	defer srv.Close()
 	client := &HTTPCloudHealthClient{httpClient: srv.Client(), baseURL: srv.URL, pollInterval: time.Millisecond}
-	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Millisecond)
+	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	var saved CloudStepProgress
 	_, err := client.DeployCloud(ctx, &CloudDeploymentRequest{
 		RequestKey: "dm-cloud:release-op-pending", ExistingDeploymentID: "dep-pending", ExistingOperationID: "s2c-op-pending",
-		Manifest:   json.RawMessage(`{"scenario":{"id":"demo"},"edge":{"managed_dns_profile":"staging"}}`),
-		OnProgress: func(update CloudStepProgress) error { saved = update; return nil },
+		Manifest: json.RawMessage(`{"scenario":{"id":"demo"},"edge":{"managed_dns_profile":"staging"}}`),
+		OnProgress: func(update CloudStepProgress) error {
+			saved = update
+			if update.ManagedDNSState == "succeeded" {
+				cancel()
+			}
+			return nil
+		},
 	})
 	if err == nil || operationReads.Load() < 2 {
 		t.Fatalf("DeployCloud error=%v, operation reads=%d", err, operationReads.Load())

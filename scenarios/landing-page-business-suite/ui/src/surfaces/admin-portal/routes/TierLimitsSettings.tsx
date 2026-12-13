@@ -2,19 +2,19 @@ import { useEffect } from 'react';
 import { AdminLayout } from '../components/AdminLayout';
 import { PageHeader } from '../components/PageHeader';
 import { FormSection } from '../components/FormSection';
-import { Callout } from '../components/Callout';
+import { AdminCallout } from '../components/AdminCallout';
 import { LAYOUT } from '../config/layout.constants';
 import { Card, CardContent } from '../../../shared/ui/card';
 import { Button } from '../../../shared/ui/button';
 import { Input } from '../../../shared/ui/input';
 import { Label } from '../../../shared/ui/label';
-import { useToast } from '../../../shared/ui/useToast';
+import { useNotifications } from '../../../shared/ui/useNotifications';
 import { Gauge, Save, Infinity as InfinityIcon, DollarSign, Zap } from 'lucide-react';
 import { formatDollars } from '../../../shared/api';
 import { useTierLimitsForm } from '../hooks/useTierLimitsForm';
 
 export function TierLimitsSettings() {
-  const { addToast } = useToast();
+  const { addToast } = useNotifications();
 
   const {
     limits,
@@ -52,24 +52,24 @@ export function TierLimitsSettings() {
           title="Tier Limits"
           description="Configure AI credit limits for each subscription tier"
           icon={Gauge}
-          iconBgClass="bg-purple-500/10"
-          iconColorClass="text-purple-400"
+          iconBgClass="bg-app-accent/10"
+          iconColorClass="text-app-accent"
           testId="tierlimits-header"
         />
 
-        <Callout
+        <AdminCallout
           type="info"
           title="Understanding Credit Limits"
           message='Credits are shared across all Vrooli apps. Enter the monthly dollar value of AI usage each tier should receive. The system converts this to internal units for precise tracking. Set to "unlimited" for business tier or during promotions.'
         />
 
         {loading ? (
-          <div className="text-center py-8 text-slate-400">Loading tier limits...</div>
+          <div className="text-center py-8 text-app-muted-foreground">Loading tier limits...</div>
         ) : Object.keys(limits).length === 0 ? (
           <Card className={`${LAYOUT.card.base} border-dashed`}>
             <CardContent className="pt-6 text-center">
-              <Gauge className="h-12 w-12 text-slate-500 mx-auto mb-4" />
-              <p className="text-slate-400">No tier limits configured</p>
+              <Gauge className="h-12 w-12 text-app-muted-foreground mx-auto mb-4" />
+              <p className="text-app-muted-foreground">No tier limits configured</p>
             </CardContent>
           </Card>
         ) : (
@@ -78,7 +78,7 @@ export function TierLimitsSettings() {
               title="AI Credits (Cost-Based)"
               description="Monthly AI usage limit per tier, measured in dollar value"
               icon={DollarSign}
-              iconColorClass="text-purple-300"
+              iconColorClass="text-app-accent"
             >
               <div className="grid gap-4">
                 {TIER_OPTIONS.map((tierOption) => {
@@ -95,15 +95,15 @@ export function TierLimitsSettings() {
                   return (
                     <div
                       key={tierID}
-                      className="flex items-center justify-between p-4 bg-slate-800/50 rounded-lg border border-slate-700"
+                      className="flex items-center justify-between p-4 bg-app-surface/50 rounded-lg border border-app-border"
                     >
                       <div className="flex items-center gap-4">
                         <div className={`font-medium ${getTierColor(tierID)}`}>
                           {getTierLabel(tierID)}
                         </div>
-                        <div className="text-sm text-slate-400">
+                        <div className="text-sm text-app-muted-foreground">
                           Current:{' '}
-                          <span className="text-white">
+                          <span className="text-app-foreground">
                             {isUnlimited ? (
                               <span className="flex items-center gap-1">
                                 <InfinityIcon className="h-4 w-4" /> Unlimited
@@ -121,7 +121,7 @@ export function TierLimitsSettings() {
                             Limit
                           </Label>
                           <div className="relative">
-                            <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                            <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-app-muted-foreground" />
                             <Input
                               id={editKey}
                               type="text"
@@ -157,7 +157,7 @@ export function TierLimitsSettings() {
               title="Quick Actions"
               description="Bulk operations for tier limits"
               icon={Zap}
-              iconColorClass="text-amber-300"
+              iconColorClass="text-app-warning"
             >
               <div className="flex flex-wrap gap-2">
                 <Button

@@ -49,7 +49,7 @@
                   "detail_label": "Your agent workspace"
                 },
                 {
-                  "app_key": "backdrop-studio",
+                  "app_key": "graphics-studio",
                   "visual_ref": "",
                   "exhibit_kind": "artwork",
                   "detail_label": "Your visual studio"
@@ -82,7 +82,7 @@
               "heading": "Good on their own. Better in your day.",
               "app_keys": [
                 "web-console",
-                "backdrop-studio"
+                "graphics-studio"
               ],
               "detail_link_label": "Explore"
             }
@@ -166,7 +166,7 @@
           "copyright": "Vrooli © 2026",
           "footer_note": "Design concept. Product UI and release availability require validation.",
           "unavailable_reason": "Release availability is not connected in this preview.",
-          "preview_label": "Design fixture · illustrative bundle membership; Backdrop Studio is not published.",
+          "preview_label": "Design fixture · illustrative bundle membership; Graphics Studio is not published.",
           "header_action": {
             "kind": "anchor",
             "label": "Explore the apps",
@@ -215,7 +215,7 @@
             ],
             "hero_fixture_refs": {
               "web-console": "workspace",
-              "backdrop-studio": "hero-art-studies"
+              "graphics-studio": "hero-art-studies"
             }
           },
           "details": {
@@ -242,10 +242,10 @@
             "detail_label": "Explore Aquila",
             "fixture_ref": "workspace"
           },
-          "backdrop-studio": {
+          "graphics-studio": {
             "mark": "landscape",
             "tone": "sage",
-            "detail_label": "Explore Backdrop Studio",
+            "detail_label": "Explore Graphics Studio",
             "fixture_ref": "art-studies"
           }
         }
@@ -253,7 +253,7 @@
     },
     "selected_app_keys": [
       "web-console",
-      "backdrop-studio"
+      "graphics-studio"
     ],
     "spotlights": [
       {
@@ -265,12 +265,12 @@
         "detail_route": "/apps/aquila"
       },
       {
-        "app_key": "backdrop-studio",
-        "slug": "backdrop-studio",
-        "name": "Backdrop Studio",
+        "app_key": "graphics-studio",
+        "slug": "graphics-studio",
+        "name": "Graphics Studio",
         "tagline": "Give good ideas a visual world.",
         "description": "Explore distinctive backdrops. Shape a palette, compose for your canvas, and make every surface feel intentional.",
-        "detail_route": "/apps/backdrop-studio"
+        "detail_route": "/apps/graphics-studio"
       }
     ],
     "capabilities": [
@@ -309,7 +309,7 @@
       "resolved_revision": "design-review-v2-feature-depth",
       "eligible_app_keys": [
         "web-console",
-        "backdrop-studio"
+        "graphics-studio"
       ]
     },
     "assets": [
@@ -446,7 +446,7 @@
         "id": "art-studies",
         "kind": "backdrop",
         "backdrop": {
-          "title": "Backdrop Studio",
+          "title": "Graphics Studio",
           "label": "YOUR COLLECTION",
           "selected": "Survey Relief",
           "styles": [
@@ -476,7 +476,7 @@
         "id": "hero-art-studies",
         "kind": "backdrop",
         "backdrop": {
-          "title": "Backdrop Studio",
+          "title": "Graphics Studio",
           "label": "YOUR COLLECTION",
           "selected": "Survey Relief",
           "styles": [

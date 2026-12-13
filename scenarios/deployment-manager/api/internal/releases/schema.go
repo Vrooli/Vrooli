@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"deployment-manager/shared"
 )
@@ -49,7 +50,9 @@ func MigrateLegacyReleaseConstraints(ctx context.Context, db shared.RoutedDBTX) 
 	foreignKeysRestored := false
 	defer func() {
 		if !foreignKeysRestored {
-			_, _ = conn.ExecContext(context.Background(), `PRAGMA foreign_keys = ON`)
+			cleanupCtx, cleanupCancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+			defer cleanupCancel()
+			_, _ = conn.ExecContext(cleanupCtx, `PRAGMA foreign_keys = ON`)
 		}
 	}()
 

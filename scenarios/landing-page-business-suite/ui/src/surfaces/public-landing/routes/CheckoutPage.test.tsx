@@ -1,6 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { renderWithProviders } from "@vrooli/api-base/testing";
 import { CheckoutPage } from './CheckoutPage';
@@ -69,7 +68,7 @@ const pricing: PricingOverview = {
 };
 
 function renderCheckout(path = '/checkout?price_id=price_solo') {
-  return renderWithProviders(<MemoryRouter initialEntries={[path]}><CheckoutPage /></MemoryRouter>);
+  return renderWithProviders(<CheckoutPage />, { route: path });
 }
 
 describe('CheckoutPage', () => {
@@ -102,12 +101,12 @@ describe('CheckoutPage', () => {
 
   it('shows the scoped offer name and amount before signing the checkout terms', async () => {
     getPlans.mockResolvedValue({ ...pricing, monthly: [{
-      ...pricing.monthly[0]!, plan_name: 'Audio Tools', amount_cents: 1000, stripe_price_id: 'price_audio',
+      ...pricing.monthly[0]!, plan_name: 'Audio Tools', amount_cents: 1055, stripe_price_id: 'price_audio',
       metadata: { app_entitlements: { 'audio-tools': { features: ['transcribe'] } } },
     }] });
     renderCheckout('/checkout?price_id=price_audio&business_account_id=personal-test');
     expect(await screen.findByRole('heading', { name: 'Audio Tools', level: 2 })).toBeVisible();
-    expect(screen.getByText('$10 / month')).toBeVisible();
+    expect(screen.getByText('$10.55 / month')).toBeVisible();
     expect(screen.getByText(/this subscription is for Audio Tools/)).toBeVisible();
     expect(createCheckoutSession).toHaveBeenCalledWith(expect.objectContaining({ price_id: 'price_audio', business_account_id: 'personal-test' }));
   });
@@ -236,6 +235,36 @@ describe('CheckoutPage', () => {
     });
   });
 
+  it.each(['/checkout', '/checkout?variant=control', '/checkout?plan=&price_id='])('never starts the first available offer without a selection at %s', async (route) => {
+    renderCheckout(route);
+    expect(await screen.findByRole('link', { name: 'View plans' })).toHaveAttribute('href', '/#plans');
+    expect(createCheckoutSession).not.toHaveBeenCalled();
+  });
+
+  it.each(['/checkout?plan=pro', '/checkout'])('requires a specific offer for mixed-scope checkout at %s', async (route) => {
+    const pro = pricing.monthly[1]!;
+    getPlans.mockResolvedValue({
+      ...pricing,
+      monthly: [pro, {
+        ...pro, plan_name: 'Aquila Pro', stripe_price_id: 'price_aquila',
+        metadata: { app_entitlements: { 'web-console': {} } },
+      }],
+    });
+    renderCheckout(route);
+    expect(await screen.findByRole('heading', { name: route === '/checkout' ? 'Choose a plan' : 'Plan unavailable' })).toBeInTheDocument();
+    expect(createCheckoutSession).not.toHaveBeenCalled();
+  });
+
+  it('preserves legacy monthly checkout when only the billing interval differs', async () => {
+    const pro = pricing.monthly[1]!;
+    getPlans.mockResolvedValue({
+      ...pricing, yearly: [{ ...pro, plan_name: 'Pro Yearly', stripe_price_id: 'price_pro_year', billing_interval: 'year' }],
+    });
+    renderCheckout('/checkout?plan=pro');
+    expect(await screen.findByRole('heading', { name: 'Pro Monthly' })).toBeInTheDocument();
+    await waitFor(() => expect(createCheckoutSession).toHaveBeenCalledWith(expect.objectContaining({ price_id: 'price_pro' })));
+  });
+
   it('keeps the free plan outside Stripe checkout', async () => {
     renderCheckout('/checkout?plan=free');
 
@@ -255,7 +284,7 @@ describe('CheckoutPage', () => {
     });
     renderCheckout();
 
-    expect(await screen.findByText('Intro $5 for 1 month')).toBeInTheDocument();
+    expect(await screen.findByText('Intro $5.00 for 1 month')).toBeInTheDocument();
     expect(await screen.findByText('Connection issue')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Retry checkout' }));
     await waitFor(() => { expect(createCheckoutSession).toHaveBeenCalledTimes(2); });

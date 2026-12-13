@@ -1,14 +1,7 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Check, Loader2, Plus, Search } from 'lucide-react';
 import { Button } from '../../../../shared/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '../../../../shared/ui/dialog';
+import { Dialog } from '@vrooli/react-component-library/Dialog/1';
 import { Input } from '../../../../shared/ui/input';
 import { Label } from '../../../../shared/ui/label';
 import { Textarea } from '../../../../shared/ui/textarea';
@@ -20,7 +13,7 @@ import {
   SelectValue,
 } from '../../../../shared/ui/select';
 import { Switch } from '../../../../shared/ui/switch';
-import { Callout } from '../Callout';
+import { AdminCallout } from '../AdminCallout';
 import { createBundlePrice, verifyStripePrice, type CreateBundlePricePayload } from '../../../../shared/api/billing';
 import { OverlayActionBar } from '@vrooli/react-component-library/OverlayActionBar/1';
 
@@ -126,6 +119,7 @@ export function AddPlanModal({ bundleKey, isOpen, onClose, onSuccess }: AddPlanM
   const [stripeDetails, setStripeDetails] = useState<VerifiedStripePrice | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const stripePriceInputRef = useRef<HTMLInputElement>(null);
 
   const handleChange = useCallback(
     <K extends keyof FormState>(field: K, value: FormState[K]) => {
@@ -315,20 +309,22 @@ export function AddPlanModal({ bundleKey, isOpen, onClose, onSuccess }: AddPlanM
   }, [onClose]);
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open: boolean) => { if (!open) handleClose(); }}>
-      <DialogContent className="max-w-lg max-h-[85vh] flex flex-col">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Plus className="h-5 w-5" />
-            Add New Plan
-          </DialogTitle>
-          <DialogDescription>
-            Create a new pricing plan. Enter a Stripe Price ID (starts with price_) and verify it to auto-fill details.
-          </DialogDescription>
-        </DialogHeader>
+    <Dialog
+      open={isOpen}
+      onClose={handleClose}
+      title="Add New Plan"
+      description="Create a new pricing plan. Enter a Stripe Price ID (starts with price_) and verify it to auto-fill details."
+      closeLabel="Close plan form"
+      initialFocusRef={stripePriceInputRef}
+      panelClassName="max-h-[85vh] max-w-lg"
+      footer={<OverlayActionBar actions={[
+        { id: 'create-plan', label: saving ? 'Creating...' : 'Create Plan', onSelect: () => { void handleSave(); }, disabled: saving, primary: true },
+        { id: 'cancel', label: 'Cancel', onSelect: handleClose, disabled: saving },
+      ]} />}
+    >
 
         <div className="flex-1 overflow-y-auto space-y-4 py-4">
-          {error && <Callout type="error" message={error} />}
+          {error && <AdminCallout type="error" message={error} />}
 
           {/* Stripe Price ID with Verify */}
           <div className="space-y-2">
@@ -336,6 +332,7 @@ export function AddPlanModal({ bundleKey, isOpen, onClose, onSuccess }: AddPlanM
             <div className="flex gap-2">
               <Input
                 id="stripe-price-id"
+                ref={stripePriceInputRef}
                 placeholder="price_..."
                 value={form.stripePriceId}
                 onChange={(e) => { handleChange('stripePriceId', e.target.value); }}
@@ -351,17 +348,17 @@ export function AddPlanModal({ bundleKey, isOpen, onClose, onSuccess }: AddPlanM
                 {verifying ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : verified ? (
-                  <Check className="h-4 w-4 text-emerald-400" />
+                  <Check className="h-4 w-4 text-app-success" />
                 ) : (
                   <Search className="h-4 w-4" />
                 )}
               </Button>
             </div>
             {verifyError && (
-              <p className="text-xs text-red-400">{verifyError}</p>
+              <p className="text-xs text-app-danger">{verifyError}</p>
             )}
             {verified && (
-              <p className="text-xs text-emerald-400">Price verified and fields auto-filled</p>
+              <p className="text-xs text-app-success">Price verified and fields auto-filled</p>
             )}
           </div>
 
@@ -463,7 +460,7 @@ export function AddPlanModal({ bundleKey, isOpen, onClose, onSuccess }: AddPlanM
           <div className="flex items-center justify-between">
             <div className="space-y-0.5">
               <Label>Display Enabled</Label>
-              <p className="text-xs text-slate-400">Show this plan on the pricing page</p>
+              <p className="text-xs text-app-muted-foreground">Show this plan on the pricing page</p>
             </div>
             <Switch
               checked={form.displayEnabled}
@@ -474,7 +471,7 @@ export function AddPlanModal({ bundleKey, isOpen, onClose, onSuccess }: AddPlanM
           <div className="flex items-center justify-between">
             <div className="space-y-0.5">
               <Label>Highlight</Label>
-              <p className="text-xs text-slate-400">Feature this plan as recommended</p>
+              <p className="text-xs text-app-muted-foreground">Feature this plan as recommended</p>
             </div>
             <Switch
               checked={form.highlight}
@@ -526,17 +523,17 @@ export function AddPlanModal({ bundleKey, isOpen, onClose, onSuccess }: AddPlanM
             />
           </div>
 
-          <section className="space-y-3 border-t border-slate-700 pt-4" aria-label="App entitlements">
+          <section className="space-y-3 border-t border-app-border pt-4" aria-label="App entitlements">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <h3 className="text-sm font-medium">App entitlements</h3>
-                <p className="text-xs text-slate-400">Declare app-specific features and limits included with this plan.</p>
+                <p className="text-xs text-app-muted-foreground">Declare app-specific features and limits included with this plan.</p>
               </div>
               <Button type="button" variant="outline" onClick={() => handleChange('appEntitlements', [...form.appEntitlements, { appKey: '', featuresText: '', limitsText: '' }])}>Add app</Button>
             </div>
             {form.appEntitlements.map((entry, index) => (
-              <fieldset key={index} className="space-y-2 rounded border border-slate-700 p-3">
-                <legend className="px-1 text-xs text-slate-400">App {index + 1}</legend>
+              <fieldset key={index} className="space-y-2 rounded border border-app-border p-3">
+                <legend className="px-1 text-xs text-app-muted-foreground">App {index + 1}</legend>
                 <div className="flex gap-2">
                   <Input aria-label={`App ${index + 1} key`} placeholder="audio-tools" value={entry.appKey} onChange={(event) => handleChange('appEntitlements', form.appEntitlements.map((item, itemIndex) => itemIndex === index ? { ...item, appKey: event.target.value } : item))} />
                   <Button type="button" variant="outline" aria-label={`Remove app ${index + 1}`} onClick={() => handleChange('appEntitlements', form.appEntitlements.filter((_, itemIndex) => itemIndex !== index))}>Remove</Button>
@@ -548,13 +545,6 @@ export function AddPlanModal({ bundleKey, isOpen, onClose, onSuccess }: AddPlanM
           </section>
         </div>
 
-        <DialogFooter className="border-t border-slate-700 pt-4">
-          <OverlayActionBar actions={[
-            { id: 'create-plan', label: saving ? 'Creating...' : 'Create Plan', onSelect: () => { void handleSave(); }, disabled: saving, primary: true },
-            { id: 'cancel', label: 'Cancel', onSelect: handleClose, disabled: saving },
-          ]} />
-        </DialogFooter>
-      </DialogContent>
     </Dialog>
   );
 }

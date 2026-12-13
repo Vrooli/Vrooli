@@ -509,6 +509,68 @@ export interface ReleaseCandidate {
   capability_declaration?: ReleaseCapabilityDeclaration;
 }
 
+export interface CandidatePreparationContext {
+  profile_id: string;
+  scenario: string;
+  profile_version: number;
+  profile_revision: string;
+  policy_version: number;
+  policy_digest: string;
+  linux_signer_ref: string;
+}
+
+export interface CandidateIntentInput {
+  scenario: string;
+  profileId: string;
+  candidateCommit: string;
+  profileRevision: string;
+  expectedLinuxSignerRef: string;
+  policyDigest: string;
+  capabilityDeclaration?: ReleaseCapabilityDeclaration;
+  targets: ReleaseTargetIdentity[];
+  channel: string;
+  policyVersion: number;
+  destinationRevisionId: string;
+  authorizationEpoch: bigint;
+  sourceReleaseDigest: string;
+}
+
+export interface CandidateIntentCreateResponse {
+  candidate_intent?: { candidate_intent_id: string; intent?: CandidateIntentIdentity; created_at: string };
+  candidate?: { candidate_id: string; artifact_manifest_digest: string; candidate: ReleaseCandidate; created_at: string };
+}
+
+export interface CandidateIntentIdentity {
+  scenario: string; profile_id: string; candidate_commit: string; profile_revision: string; expected_linux_signer_ref: string;
+  policy_digest: string; targets: ReleaseTargetIdentity[]; channel: string; policy_version: number;
+  destination_revision_id: string; authorization_epoch: number | string; source_release_digest: string;
+  capability_declaration?: ReleaseCapabilityDeclaration;
+}
+
+export interface CandidateIntentRecordResponse {
+  candidate_intent?: { candidate_intent_id: string; intent?: CandidateIntentIdentity; created_at: string };
+}
+
+export interface CandidateQualificationReceipt {
+  receipt_id: string;
+  state: string;
+  revision: number;
+  reason_code?: string;
+  detail?: string;
+  terminal_at?: string;
+  release_qualification?: {
+    scenario: string; profile_id: string; candidate_commit: string; artifact_digest: string; targets: string[];
+    channel: string; policy_version: number; candidate_id: string; destination_revision_id: string; authorization_epoch: number | string;
+  };
+  s2d_candidate_artifact?: {
+    object_id: string; target_artifact_digest: string; target: string; platform: string; source_release_digest: string;
+    qualification?: {
+      scenario: string; profile_id: string; candidate_commit: string; artifact_manifest_digest: string; target: string;
+      channel: string; policy_version: number; candidate_id: string; destination_revision_id: string; authorization_epoch: number | string;
+    };
+  };
+}
+
 export interface ReleaseDestinationRevision {
   destination_revision_id?: string;
   kind: string;
@@ -639,12 +701,80 @@ export interface ReleaseOperation {
   completed_at?: string;
   cloud_spend_quote_idempotency_key?: string;
   cloud_compute_manager_instance_id?: string;
+  cloud_step?: {
+    state?: string;
+    deployment_id?: string;
+    owner_operation_id?: string;
+    reason?: string;
+    verification_state?: string;
+    verification_attempted_at?: string;
+    target_verification_state?: string;
+    target_verification_key?: string;
+    target_verification_request_digest?: string;
+    target_verification_attempted_at?: string;
+    target_verification_receipt?: {
+      binding?: {
+        deployment_id?: string;
+        target_key?: string;
+        https_origin?: string;
+        expected_s2c_release_digest?: string;
+        expected_deployed_bundle_sha256?: string;
+      };
+      receipt?: {
+        receipt_id?: string;
+        state?: string;
+        produced_evidence_set?: {
+          run_id?: string;
+          catalog_digest?: string;
+          artifacts?: Array<{
+            artifact_id?: string;
+            kind?: string;
+            checksum?: string;
+            size_bytes?: number;
+          }>;
+        };
+      };
+    };
+    recovery_state?: string;
+    recovery_release_digest?: string;
+    recovery_reason?: string;
+    recovery_target_verification_state?: string;
+    recovery_target_verification_key?: string;
+    recovery_target_verification_request_digest?: string;
+    recovery_target_verification_attempted_at?: string;
+    recovery_target_verification_receipt?: {
+      binding?: {
+        deployment_id?: string;
+        target_key?: string;
+        https_origin?: string;
+        expected_s2c_release_digest?: string;
+        expected_deployed_bundle_sha256?: string;
+      };
+      receipt?: {
+        receipt_id?: string;
+        state?: string;
+        produced_evidence_set?: {
+          run_id?: string;
+          catalog_digest?: string;
+          artifacts?: Array<{
+            artifact_id?: string;
+            kind?: string;
+            checksum?: string;
+            size_bytes?: number;
+          }>;
+        };
+      };
+    };
+  };
   cloud_recovery_handoff?: {
     operation_id: string;
     release_id: string;
     deployment_id: string;
     recovery_idempotency_key: string;
     state: string;
+    failure_kind?: string;
+    candidate_id?: string;
+    evidence_run_id?: string;
     current_release_digest?: string;
     last_good_release_digest?: string;
     verification_state: string;
@@ -690,13 +820,35 @@ export interface StartReleaseRequest {
   idempotency_key?: string;
   readiness_review_key?: string;
   cloud_manifest?: unknown;
+  cloud_existing_deployment_id?: string;
+  cloud_target_id?: string;
+  cloud_data_compatibility?: string;
+  cloud_candidate_release_digest?: string;
+  cloud_candidate_source_revision?: string;
   cloud_deployment_name?: string;
   cloud_bundle_path?: string;
   cloud_bundle_sha256?: string;
   cloud_bundle_size_bytes?: number;
+  cloud_reviewed_plan_digest?: string;
   cloud_run_preflight?: boolean;
   cloud_spend_quote_idempotency_key?: string;
   cloud_compute_manager_instance_id?: string;
+}
+
+export interface CloudCandidateRelease {
+  release_digest: string;
+  source_commit: string;
+  complete: boolean;
+  built_at: string;
+  bundle_sha256: string;
+  goos?: string;
+  goarch?: string;
+}
+
+export interface CloudCandidateListResponse {
+  source_commit: string;
+  source_dirty: boolean;
+  candidates: CloudCandidateRelease[];
 }
 
 export interface StartReleaseResponse {
@@ -723,12 +875,83 @@ export function getRelease(releaseId: string): Promise<Release> {
   return operatorApi.release(releaseId) as Promise<Release>;
 }
 
+export function listCloudCandidateReleases(sourceCommit: string): Promise<CloudCandidateListResponse> {
+  const query = new URLSearchParams({ source_commit: sourceCommit });
+  return apiFetch<CloudCandidateListResponse>(`/api/v1/cloud/candidates?${query.toString()}`);
+}
+
+export async function buildCloudCandidateRelease(sourceCommit: string, scenarioId: string, goos: string, goarch: string): Promise<CloudCandidateRelease> {
+  const response = await apiFetch<{ candidate?: CloudCandidateRelease }>("/api/v1/cloud/candidates/build", {
+    method: "POST",
+    body: { source_commit: sourceCommit, scenario_id: scenarioId, goos, goarch },
+  });
+  if (!response.candidate) throw new Error("Deployment Manager did not return the S2C candidate release");
+  return response.candidate;
+}
+
+export function getCandidatePreparationContext(profileId: string): Promise<CandidatePreparationContext> {
+  return operatorApi.candidatePreparationContext(profileId).then((value) => ({
+    profile_id: String(value.profile_id ?? ""),
+    scenario: String(value.scenario ?? ""),
+    profile_version: Number(value.profile_version ?? 0),
+    profile_revision: String(value.profile_revision ?? ""),
+    policy_version: Number(value.policy_version ?? 0),
+    policy_digest: String(value.policy_digest ?? ""),
+    linux_signer_ref: String(value.linux_signer_ref ?? ""),
+  }));
+}
+
+export function createCandidateIntent(intent: CandidateIntentInput): Promise<CandidateIntentCreateResponse> {
+  return operatorApi.createCandidateIntent(intent as unknown as Record<string, unknown>) as Promise<CandidateIntentCreateResponse>;
+}
+
+export function getCandidateIntent(candidateIntentId: string): Promise<CandidateIntentRecordResponse> {
+  return operatorApi.getCandidateIntent(candidateIntentId) as Promise<CandidateIntentRecordResponse>;
+}
+
+export function startCandidateQualification(candidateId: string, candidateIntentId: string): Promise<{ candidate_id: string; candidate_intent_id: string; receipt?: CandidateQualificationReceipt }> {
+  return operatorApi.startCandidateQualification(candidateId, candidateIntentId) as Promise<{ candidate_id: string; candidate_intent_id: string; receipt?: CandidateQualificationReceipt }>;
+}
+
+export function getCandidateQualification(receiptId: string): Promise<{ receipt?: CandidateQualificationReceipt }> {
+  return operatorApi.getCandidateQualification(receiptId) as Promise<{ receipt?: CandidateQualificationReceipt }>;
+}
+
+export type CloudDeploymentOption = {
+  deployment_id: string;
+  scenario_id: string;
+  environment: string;
+  target_id: string;
+  name?: string;
+  status: string;
+  domain?: string;
+  last_deployed_at?: string;
+};
+
+export type CloudDeploymentListResponse = {
+  scenario_id: string;
+  deployments: CloudDeploymentOption[];
+};
+
+export function listCloudDeployments(scenarioID: string): Promise<CloudDeploymentListResponse> {
+  const query = new URLSearchParams({ scenario_id: scenarioID });
+  return apiFetch<CloudDeploymentListResponse>(`/api/v1/cloud/deployments?${query.toString()}`);
+}
+
 export function getReleaseDossier(releaseId: string): Promise<ReleaseDossier> {
   return operatorApi.releaseDossier(releaseId) as Promise<ReleaseDossier>;
 }
 
 export function getReleaseOperation(operationId: string): Promise<ReleaseOperation> {
   return operatorApi.releaseOperation(operationId) as Promise<ReleaseOperation>;
+}
+
+export function resumeCloudVerification(operationId: string): Promise<ReleaseOperation> {
+  return apiFetch<ReleaseOperation>(`/api/v1/release-operations/${encodeURIComponent(operationId)}/resume-cloud-verification`, { method: "POST" });
+}
+
+export function reconcileCloudRecovery(operationId: string): Promise<ReleaseOperation> {
+  return apiFetch<ReleaseOperation>(`/api/v1/release-operations/${encodeURIComponent(operationId)}/reconcile-cloud-recovery`, { method: "POST" });
 }
 
 export function prepareLeaseRenewalReview(operationId: string): Promise<ReleaseOperation> {

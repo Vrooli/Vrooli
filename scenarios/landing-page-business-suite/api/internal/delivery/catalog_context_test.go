@@ -30,11 +30,63 @@ func (s *contextCatalogStore) QueryRow(string, ...any) *sql.Row { return nil }
 func (s *contextCatalogStore) Exec(string, ...any) (sql.Result, error) {
 	return nil, errors.New("unexpected exec")
 }
-func (s *contextCatalogStore) ExecContext(context.Context, string, ...any) (sql.Result, error) {
-	return nil, errors.New("unexpected exec")
+func (s *contextCatalogStore) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
+	s.ctx = ctx
+	return s.db.ExecContext(ctx, query, args...)
 }
 func (s *contextCatalogStore) BeginTx(context.Context, *sql.TxOptions) (*sql.Tx, error) {
 	return nil, errors.New("unexpected transaction")
+}
+
+func TestRecordDownloadEventUsesRequestContextAndDomainStore(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	store := &contextCatalogStore{db: db}
+	service := NewCatalogService(store)
+	ctx := context.WithValue(context.Background(), struct{}{}, "leased-test")
+	mock.ExpectExec("INSERT INTO delivery_events").
+		WithArgs("download_authorized", "bundle", "desktop", "linux").
+		WillReturnResult(sqlmock.NewResult(1, 1))
+
+	if err := service.RecordDownloadEvent(ctx, "bundle", "desktop", "linux", "download_authorized"); err != nil {
+		t.Fatalf("record delivery event: %v", err)
+	}
+	if store.ctx != ctx {
+		t.Fatalf("event write context = %v, want request context", store.ctx)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestListAppKeysContextUsesRequestContextAndBundleScope(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	store := &contextCatalogStore{db: db}
+	service := NewCatalogService(store)
+	ctx := context.WithValue(context.Background(), struct{}{}, "leased-test")
+	mock.ExpectQuery("SELECT app_key FROM download_apps WHERE bundle_key = \\$1").
+		WithArgs("bundle").WillReturnRows(sqlmock.NewRows([]string{"app_key"}).AddRow("desktop").AddRow("mobile"))
+
+	keys, err := service.ListAppKeysContext(ctx, "bundle")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if store.ctx != ctx {
+		t.Fatalf("catalog key context = %v, want request context", store.ctx)
+	}
+	if len(keys) != 2 || keys[0] != "desktop" || keys[1] != "mobile" {
+		t.Fatalf("app keys = %#v", keys)
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestGetAssetByIDContextUsesExactCatalogIdentityAndRequestPool(t *testing.T) {

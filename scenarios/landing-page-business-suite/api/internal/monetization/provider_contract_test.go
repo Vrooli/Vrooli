@@ -18,10 +18,7 @@ func TestFindingCodesMatchDescriptor(t *testing.T) {
 		t.Fatalf("resolve monetization test workspace: %v", err)
 	}
 	repoRoot := filepath.Clean(filepath.Join(workingDir, "../../../../../"))
-	source, err := os.ReadFile(filepath.Join(workingDir, "conformance.go"))
-	if err != nil {
-		t.Fatalf("read conformance provider: %v", err)
-	}
+	source := providerFindingSource(t, workingDir)
 	codes := providerFindingCodes(source)
 	data, err := os.ReadFile(filepath.Join(repoRoot, "scenarios", "landing-page-business-suite", ".vrooli", "test-genie.json"))
 	if err != nil {
@@ -39,10 +36,7 @@ func TestFindingDescriptorMutationIsDetected(t *testing.T) {
 	if err != nil {
 		t.Fatalf("resolve monetization test workspace: %v", err)
 	}
-	source, err := os.ReadFile(filepath.Join(workingDir, "conformance.go"))
-	if err != nil {
-		t.Fatalf("read conformance provider: %v", err)
-	}
+	source := providerFindingSource(t, workingDir)
 	repoRoot := filepath.Clean(filepath.Join(workingDir, "../../../../../"))
 	data, err := os.ReadFile(filepath.Join(repoRoot, "scenarios", "landing-page-business-suite", ".vrooli", "test-genie.json"))
 	if err != nil {
@@ -69,6 +63,20 @@ func TestFindingDescriptorMutationIsDetected(t *testing.T) {
 	if len(missing) != 1 || missing[0] != "money.live_catalog_unavailable" {
 		t.Fatalf("descriptor mutation was not detected: missing=%v", missing)
 	}
+}
+
+func providerFindingSource(t *testing.T, workingDir string) []byte {
+	t.Helper()
+	var source []byte
+	for _, name := range []string{"conformance.go", "conformance_source_scan.go"} {
+		data, err := os.ReadFile(filepath.Join(workingDir, name))
+		if err != nil {
+			t.Fatalf("read monetization provider source %s: %v", name, err)
+		}
+		source = append(source, data...)
+		source = append(source, '\n')
+	}
+	return source
 }
 
 func providerFindingCodes(source []byte) map[string]struct{} {

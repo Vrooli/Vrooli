@@ -19,11 +19,16 @@ import (
 	"deployment-manager/releases"
 	"deployment-manager/shared"
 	"github.com/vrooli/api-core/discovery"
+	"github.com/vrooli/api-core/provenance"
 	"github.com/vrooli/api-core/receiptsigning"
+	"github.com/vrooli/api-core/servicetoken"
+	"github.com/vrooli/cli-core/cliutil"
 	credentialauthority "github.com/vrooli/vrooli/packages/credential-authority-go"
 	credentialauthoritysigning "github.com/vrooli/vrooli/packages/credential-authority-go/receiptsigning"
 	s2cdeploymentsv1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-cloud/v1/deployments"
 	s2cdeploymentsconnect "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-cloud/v1/deployments/deploymentsv1connect"
+	s2creleasesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-cloud/v1/releases"
+	s2creleasesconnect "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-cloud/v1/releases/releasesv1connect"
 )
 
 // CloudHealthClient checks the health of one exact cloud deployment for the
@@ -42,13 +47,29 @@ type CloudDeploymentRequest struct {
 	RequestKey           string
 	ExistingDeploymentID string
 	ExistingOperationID  string
-	OnProgress           func(CloudStepProgress) error
-	Name                 string
-	Manifest             json.RawMessage
-	BundlePath           string
-	BundleSHA256         string
-	BundleSizeBytes      int64
-	RunPreflight         bool
+	// DeploymentCreatedForThisRelease is reconstructed from the durable DM
+	// start request. It allows a greenfield operation to resume its original
+	// create/execute path after the deployment identity has been persisted.
+	DeploymentCreatedForThisRelease bool
+	OnProgress                      func(CloudStepProgress) error
+	Name                            string
+	Manifest                        json.RawMessage
+	BundlePath                      string
+	BundleSHA256                    string
+	BundleSizeBytes                 int64
+	RunPreflight                    bool
+	// ReviewedPlanDigest is the exact digest shown in the approved readiness
+	// review. Existing-target updates must apply this digest through S2C's
+	// plan/apply endpoint, which recompiles and refuses stale state.
+	ReviewedPlanDigest           string
+	CandidateReleaseDigest       string
+	CandidateSourceRevision      string
+	TargetID                     string
+	DataCompatibility            string
+	ExpectedTargetFingerprint    string
+	ExpectedDeploymentFence      uint64
+	ExpectedCurrentBundleSHA256  string
+	ExpectedCurrentReleaseDigest string
 	// ExpectedReleaseDigest binds the receipt to one immutable release when
 	// the caller knows it; empty accepts whichever release the bundle maps to.
 	ExpectedReleaseDigest string
@@ -56,6 +77,111 @@ type CloudDeploymentRequest struct {
 	// scenario-to-cloud evaluates its capability profile against it and
 	// reports coverage back; DM remains the only approver.
 	Review *CloudReviewIdentity
+}
+
+// CloudDeploymentUpdatePreviewRequest identifies one proposed update against
+// an existing S2C deployment. ManifestJSON and bundle facts are sent to S2C's
+// read-only preview compiler; this does not authorize or start an operation.
+type CloudDeploymentUpdatePreviewRequest struct {
+	DeploymentID             string
+	TargetID                 string
+	CandidateID              string
+	CandidateReleaseDigest   string
+	CandidateSourceRevision  string
+	ManifestJSON             string
+	CandidateBundleSHA256    string
+	CandidateBundleSizeBytes int64
+	CandidateBundlePath      string
+	DataCompatibility        string
+}
+
+// CloudDeploymentUpdatePreview is the exact typed preview returned by S2C.
+// PreviewJSON is owner-produced plan detail; DM does not reinterpret it.
+type CloudDeploymentUpdatePreview struct {
+	SchemaVersion               string    `json:"schema_version"`
+	DeploymentID                string    `json:"deployment_id"`
+	TargetID                    string    `json:"target_id"`
+	TargetFingerprint           string    `json:"target_fingerprint"`
+	DeploymentFence             uint64    `json:"deployment_fence"`
+	CurrentBundleSHA256         string    `json:"current_bundle_sha256"`
+	CurrentReleaseDigest        string    `json:"current_release_digest"`
+	CandidateID                 string    `json:"candidate_id"`
+	CandidateReleaseDigest      string    `json:"candidate_release_digest,omitempty"`
+	CandidateSourceRevision     string    `json:"candidate_source_revision,omitempty"`
+	CandidateSourceDirty        bool      `json:"candidate_source_dirty"`
+	CandidateReleaseTrustMode   string    `json:"candidate_release_trust_mode,omitempty"`
+	CandidateReleaseSignerKeyID string    `json:"candidate_release_signer_key_id,omitempty"`
+	CandidateManifestDigest     string    `json:"candidate_manifest_digest"`
+	CandidateBundleSHA256       string    `json:"candidate_bundle_sha256"`
+	CandidateBundleSizeBytes    int64     `json:"candidate_bundle_size_bytes"`
+	PlanDigest                  string    `json:"plan_digest"`
+	PreviewJSON                 string    `json:"preview_json"`
+	ChangeSummary               string    `json:"change_summary"`
+	DataEffects                 []string  `json:"data_effects"`
+	DowntimeSummary             string    `json:"downtime_summary"`
+	RecoverySummary             string    `json:"recovery_summary"`
+	DataCompatibility           string    `json:"data_compatibility"`
+	DataCompatibilityEvidence   string    `json:"data_compatibility_evidence"`
+	CurrentDeploymentObservedAt time.Time `json:"current_deployment_observed_at"`
+}
+
+type CloudDeploymentUpdateAdmission struct {
+	DeploymentID           string
+	OperationID            string
+	CandidateID            string
+	CandidateReleaseDigest string
+	TargetID               string
+	TargetFingerprint      string
+	DeploymentFence        uint64
+	PlanDigest             string
+	RequestKey             string
+	State                  string
+	Replayed               bool
+}
+
+// CloudImmutableCandidate is the safe identity projection for a clean S2C
+// release whose source matches the DM candidate revision.
+type CloudImmutableCandidate struct {
+	ReleaseDigest string `json:"release_digest"`
+	SourceCommit  string `json:"source_commit"`
+	Complete      bool   `json:"complete"`
+	BuiltAt       string `json:"built_at,omitempty"`
+	BundleSHA256  string `json:"bundle_sha256,omitempty"`
+	GOOS          string `json:"goos,omitempty"`
+	GOARCH        string `json:"goarch,omitempty"`
+}
+
+type CloudImmutableCandidateReader interface {
+	ListCleanCandidates(context.Context, string) ([]CloudImmutableCandidate, error)
+}
+
+// CloudDeploymentOption is a minimal exact-target projection from S2C. It
+// intentionally omits mutable SSH locator details other than the owner-issued
+// target key required to bind an update preview.
+type CloudDeploymentOption struct {
+	DeploymentID string     `json:"deployment_id"`
+	ScenarioID   string     `json:"scenario_id"`
+	Environment  string     `json:"environment"`
+	TargetID     string     `json:"target_id"`
+	Name         string     `json:"name,omitempty"`
+	Status       string     `json:"status"`
+	Domain       string     `json:"domain,omitempty"`
+	LastDeployed *time.Time `json:"last_deployed_at,omitempty"`
+}
+
+type CloudDeploymentReader interface {
+	ListScenarioDeployments(context.Context, string) ([]CloudDeploymentOption, error)
+}
+
+type CloudImmutableCandidateBuildRequest struct {
+	SourceCommit string
+	ScenarioID   string
+	GOOS         string
+	GOARCH       string
+}
+
+type CloudImmutableCandidateBuilder interface {
+	BuildCandidateRelease(context.Context, CloudImmutableCandidateBuildRequest) (CloudImmutableCandidate, error)
 }
 
 // CloudStepProgress describes a durable transition in DM's S2C hand-off.
@@ -276,6 +402,7 @@ type CloudRecoveryClient interface {
 // HTTPCloudHealthClient calls scenario-to-cloud's health endpoint.
 type HTTPCloudHealthClient struct {
 	httpClient     *http.Client
+	serviceTokens  *servicetoken.Tokens
 	baseURL        string
 	resolveBaseURL func(context.Context) (string, error)
 	log            func(string, map[string]interface{})
@@ -305,12 +432,14 @@ func NewHTTPCloudHealthClient(log func(string, map[string]interface{})) (*HTTPCl
 	}
 	if configured := strings.TrimSpace(os.Getenv("SCENARIO_TO_CLOUD_URL")); configured != "" {
 		client := NewHTTPCloudHealthClientAt(configured, log)
+		client.serviceTokens = deploymentManagerScenarioToCloudTokens()
 		client.receiptVerifier = verifier
 		client.receiptVerificationStrict = true
 		return client, nil
 	}
 	return &HTTPCloudHealthClient{
-		httpClient: &http.Client{Timeout: 30 * time.Second},
+		httpClient:    &http.Client{Timeout: 30 * time.Second},
+		serviceTokens: deploymentManagerScenarioToCloudTokens(),
 		resolveBaseURL: func(ctx context.Context) (string, error) {
 			return discovery.ResolveScenarioURLDefault(ctx, "scenario-to-cloud")
 		},
@@ -355,6 +484,9 @@ func (c *HTTPCloudHealthClient) DeployCloud(ctx context.Context, request *CloudD
 		return nil, fmt.Errorf("cloud deployment manifest is required")
 	}
 	dnsConfigured := managedDNSConfigured(request.Manifest)
+	if strings.TrimSpace(request.ReviewedPlanDigest) != "" && strings.TrimSpace(request.ExistingDeploymentID) == "" {
+		return nil, errors.New("reviewed existing-cloud update requires the deployment id bound by readiness")
+	}
 	createPayload := map[string]interface{}{
 		"name":              request.Name,
 		"manifest":          json.RawMessage(request.Manifest),
@@ -366,7 +498,7 @@ func (c *HTTPCloudHealthClient) DeployCloud(ctx context.Context, request *CloudD
 		createPayload["review"] = request.Review
 	}
 	deploymentID := strings.TrimSpace(request.ExistingDeploymentID)
-	if deploymentID == "" {
+	if deploymentID == "" && strings.TrimSpace(request.ReviewedPlanDigest) == "" {
 		var created struct {
 			Deployment struct {
 				ID string `json:"id"`
@@ -393,7 +525,28 @@ func (c *HTTPCloudHealthClient) DeployCloud(ctx context.Context, request *CloudD
 		}
 		ownerOperationID = foundID
 	}
+	if ownerOperationID == "" && strings.TrimSpace(request.ReviewedPlanDigest) != "" {
+		admission, err := c.ApplyCloudDeploymentUpdate(ctx, request)
+		if err != nil {
+			// A committed owner admission whose response was lost must attach by
+			// the same stable key before any retry can submit work again.
+			foundID, lookupErr := c.findCloudOperation(ctx, deploymentID, request.RequestKey)
+			if lookupErr != nil {
+				_ = c.progress(request, CloudStepProgress{State: "reconciliation_required", DeploymentID: deploymentID, Reason: lookupErr.Error()})
+				return nil, fmt.Errorf("%w: update response failed (%v), owner read-back failed: %v", ErrCloudOperationAmbiguous, err, lookupErr)
+			}
+			ownerOperationID = foundID
+			if ownerOperationID == "" {
+				return nil, fmt.Errorf("apply reviewed cloud update: %w", err)
+			}
+		} else {
+			ownerOperationID = admission.OperationID
+		}
+	}
 	if ownerOperationID == "" {
+		if strings.TrimSpace(request.ExistingDeploymentID) != "" && !request.DeploymentCreatedForThisRelease {
+			return nil, errors.New("existing cloud deployment requires a reviewed update plan; refusing legacy execute path")
+		}
 		var started map[string]interface{}
 		err := c.cloudJSON(ctx, http.MethodPost, "/api/v1/deployments/"+url.PathEscape(deploymentID)+"/execute", map[string]interface{}{
 			"run_preflight": request.RunPreflight, "request_key": request.RequestKey,
@@ -479,6 +632,15 @@ func (c *HTTPCloudHealthClient) DeployCloud(ctx context.Context, request *CloudD
 	defer ticker.Stop()
 	for {
 		if treatAsReattach {
+			// The exact saved operation was already read and checked above. Do
+			// not immediately repeat that read: resume through the same bounded
+			// poll cadence used for subsequent observations, and let cancellation
+			// return the durable progress captured by the initial read.
+			select {
+			case <-ctx.Done():
+				return nil, fmt.Errorf("wait for cloud operation %s: %w", ownerOperationID, ctx.Err())
+			case <-ticker.C:
+			}
 			standing, err := c.cloudOperationStanding(ctx, ownerOperationID)
 			if err != nil {
 				_ = c.progress(request, CloudStepProgress{State: "reconciliation_required", DeploymentID: deploymentID, OwnerOperationID: ownerOperationID, Reason: err.Error()})
@@ -497,12 +659,7 @@ func (c *HTTPCloudHealthClient) DeployCloud(ctx context.Context, request *CloudD
 				// Continue to the deployment's signed receipt and fresh health
 				// read-back before DM treats the effect as complete.
 			case "admitted", "waiting_input", "running", "verifying", "reconciling", "recovering", "cancel_requested":
-				select {
-				case <-ctx.Done():
-					return nil, fmt.Errorf("wait for cloud operation %s: %w", ownerOperationID, ctx.Err())
-				case <-ticker.C:
-					continue
-				}
+				continue
 			default:
 				return nil, fmt.Errorf("%w: cloud operation %s has unknown state %q", ErrCloudOperationAmbiguous, ownerOperationID, standing.State)
 			}
@@ -900,6 +1057,93 @@ func (c *HTTPCloudHealthClient) waitForCloudRecovery(ctx context.Context, reques
 
 // GetCloudRecoveryOperation reads one exact human-started S2C recovery. This
 // path is read-only: DM never invokes the owner's Start RPC.
+// PreviewCloudDeploymentUpdate asks S2C to compile a proposed update against
+// an existing deployment. The call is read-only and returns owner-produced
+// target, candidate and plan identity for a later review flow.
+func (c *HTTPCloudHealthClient) PreviewCloudDeploymentUpdate(ctx context.Context, request CloudDeploymentUpdatePreviewRequest) (*CloudDeploymentUpdatePreview, error) {
+	if strings.TrimSpace(request.DeploymentID) == "" || strings.TrimSpace(request.TargetID) == "" || strings.TrimSpace(request.CandidateID) == "" || strings.TrimSpace(request.CandidateReleaseDigest) == "" || strings.TrimSpace(request.CandidateSourceRevision) == "" || strings.TrimSpace(request.DataCompatibility) == "" {
+		return nil, errors.New("cloud update preview requires deployment, target, candidate, manifest, bundle facts and data compatibility")
+	}
+	client, err := c.generatedDeploymentClient(ctx)
+	if err != nil {
+		return nil, err
+	}
+	response, err := client.PreviewDeploymentUpdate(ctx, connect.NewRequest(&s2cdeploymentsv1.PreviewDeploymentUpdateRequest{
+		DeploymentId: request.DeploymentID, TargetId: request.TargetID, CandidateId: request.CandidateID,
+		CandidateReleaseDigest:  request.CandidateReleaseDigest,
+		CandidateSourceRevision: request.CandidateSourceRevision,
+		ManifestJson:            request.ManifestJSON, CandidateBundleSha256: request.CandidateBundleSHA256,
+		CandidateBundleSizeBytes: request.CandidateBundleSizeBytes, CandidateBundlePath: request.CandidateBundlePath,
+		DataCompatibility: request.DataCompatibility,
+	}))
+	if err != nil {
+		return nil, fmt.Errorf("preview S2C deployment update: %w", err)
+	}
+	value := response.Msg
+	if value == nil || value.GetSchemaVersion() != "1" || value.GetDeploymentId() != request.DeploymentID || value.GetTargetId() != request.TargetID || value.GetCandidateId() != request.CandidateID || value.GetCandidateReleaseDigest() != request.CandidateReleaseDigest || value.GetCandidateSourceRevision() != request.CandidateSourceRevision || (request.CandidateBundleSHA256 != "" && value.GetCandidateBundleSha256() != request.CandidateBundleSHA256) || (request.CandidateBundleSizeBytes > 0 && value.GetCandidateBundleSizeBytes() != request.CandidateBundleSizeBytes) || strings.TrimSpace(value.GetCandidateBundleSha256()) == "" || value.GetCandidateBundleSizeBytes() <= 0 || value.GetDataCompatibility() != request.DataCompatibility || strings.TrimSpace(value.GetTargetFingerprint()) == "" || strings.TrimSpace(value.GetCandidateManifestDigest()) == "" || strings.TrimSpace(value.GetPlanDigest()) == "" || strings.TrimSpace(value.GetPreviewJson()) == "" {
+		return nil, errors.New("S2C deployment update preview is incomplete or does not match the requested identity")
+	}
+	observedAt, err := time.Parse(time.RFC3339Nano, strings.TrimSpace(value.GetCurrentDeploymentObservedAt()))
+	if err != nil {
+		return nil, errors.New("S2C deployment update preview has no valid current deployment observation timestamp")
+	}
+	return &CloudDeploymentUpdatePreview{
+		SchemaVersion: value.GetSchemaVersion(), DeploymentID: value.GetDeploymentId(), TargetID: value.GetTargetId(),
+		TargetFingerprint: value.GetTargetFingerprint(), DeploymentFence: value.GetDeploymentFence(),
+		CurrentBundleSHA256: value.GetCurrentBundleSha256(), CurrentReleaseDigest: value.GetCurrentReleaseDigest(),
+		CandidateID: value.GetCandidateId(), CandidateManifestDigest: value.GetCandidateManifestDigest(),
+		CandidateReleaseDigest:  value.GetCandidateReleaseDigest(),
+		CandidateSourceRevision: value.GetCandidateSourceRevision(),
+		CandidateSourceDirty:    value.GetCandidateSourceDirty(), CandidateReleaseTrustMode: value.GetCandidateReleaseTrustMode(),
+		CandidateReleaseSignerKeyID: value.GetCandidateReleaseSignerKeyId(),
+		CandidateBundleSHA256:       value.GetCandidateBundleSha256(), CandidateBundleSizeBytes: value.GetCandidateBundleSizeBytes(),
+		PlanDigest: value.GetPlanDigest(), PreviewJSON: value.GetPreviewJson(), ChangeSummary: value.GetChangeSummary(),
+		DataEffects: append([]string(nil), value.GetDataEffects()...), DowntimeSummary: value.GetDowntimeSummary(),
+		RecoverySummary: value.GetRecoverySummary(), DataCompatibility: value.GetDataCompatibility(),
+		DataCompatibilityEvidence:   value.GetDataCompatibilityEvidence(),
+		CurrentDeploymentObservedAt: observedAt.UTC(),
+	}, nil
+}
+
+// ApplyCloudDeploymentUpdate asks S2C to atomically stage the exact reviewed
+// candidate and admit its durable operation. S2C recomputes the plan and checks
+// the complete current baseline before persisting either the candidate or an
+// operation row.
+func (c *HTTPCloudHealthClient) ApplyCloudDeploymentUpdate(ctx context.Context, request *CloudDeploymentRequest) (*CloudDeploymentUpdateAdmission, error) {
+	if request == nil || strings.TrimSpace(request.ExistingDeploymentID) == "" || strings.TrimSpace(request.TargetID) == "" || strings.TrimSpace(request.ReviewedPlanDigest) == "" || strings.TrimSpace(request.CandidateReleaseDigest) == "" || strings.TrimSpace(request.CandidateSourceRevision) == "" || strings.TrimSpace(request.RequestKey) == "" || strings.TrimSpace(request.DataCompatibility) == "" || strings.TrimSpace(request.ExpectedTargetFingerprint) == "" || request.ExpectedDeploymentFence == 0 || strings.TrimSpace(request.ExpectedCurrentBundleSHA256) == "" || strings.TrimSpace(request.ExpectedCurrentReleaseDigest) == "" || request.Review == nil || strings.TrimSpace(request.Review.CandidateID) == "" {
+		return nil, errors.New("reviewed cloud update apply requires exact candidate, target, baseline, bundle, and request identities")
+	}
+	client, err := c.generatedDeploymentClient(ctx)
+	if err != nil {
+		return nil, err
+	}
+	response, err := client.ApplyDeploymentUpdate(ctx, connect.NewRequest(&s2cdeploymentsv1.ApplyDeploymentUpdateRequest{
+		Candidate: &s2cdeploymentsv1.PreviewDeploymentUpdateRequest{
+			DeploymentId: request.ExistingDeploymentID, TargetId: request.TargetID, CandidateId: request.Review.CandidateID,
+			CandidateReleaseDigest:  request.CandidateReleaseDigest,
+			CandidateSourceRevision: request.CandidateSourceRevision,
+			ManifestJson:            string(request.Manifest), CandidateBundleSha256: request.BundleSHA256,
+			CandidateBundleSizeBytes: request.BundleSizeBytes, CandidateBundlePath: request.BundlePath,
+			DataCompatibility: request.DataCompatibility,
+		},
+		ReviewedPlanDigest: request.ReviewedPlanDigest, RequestKey: request.RequestKey, RunPreflight: request.RunPreflight,
+		ExpectedTargetFingerprint: request.ExpectedTargetFingerprint, ExpectedDeploymentFence: request.ExpectedDeploymentFence,
+		ExpectedCurrentBundleSha256: request.ExpectedCurrentBundleSHA256, ExpectedCurrentReleaseDigest: request.ExpectedCurrentReleaseDigest,
+	}))
+	if err != nil {
+		return nil, fmt.Errorf("apply reviewed S2C deployment update: %w", err)
+	}
+	value := response.Msg
+	if value == nil || value.GetSchemaVersion() != "1" || value.GetDeploymentId() != request.ExistingDeploymentID || value.GetCandidateId() != request.Review.CandidateID || value.GetCandidateReleaseDigest() != request.CandidateReleaseDigest || value.GetTargetId() != request.TargetID || value.GetTargetFingerprint() != request.ExpectedTargetFingerprint || value.GetDeploymentFence() != request.ExpectedDeploymentFence || value.GetPlanDigest() != request.ReviewedPlanDigest || value.GetRequestKey() != request.RequestKey || strings.TrimSpace(value.GetOperationId()) == "" || strings.TrimSpace(value.GetState()) == "" {
+		return nil, errors.New("S2C update admission is incomplete or does not match the reviewed candidate and baseline")
+	}
+	return &CloudDeploymentUpdateAdmission{
+		DeploymentID: value.GetDeploymentId(), OperationID: value.GetOperationId(), CandidateID: value.GetCandidateId(), CandidateReleaseDigest: value.GetCandidateReleaseDigest(),
+		TargetID: value.GetTargetId(), TargetFingerprint: value.GetTargetFingerprint(), DeploymentFence: value.GetDeploymentFence(),
+		PlanDigest: value.GetPlanDigest(), RequestKey: value.GetRequestKey(), State: value.GetState(), Replayed: value.GetReplayed(),
+	}, nil
+}
+
 func (c *HTTPCloudHealthClient) GetCloudRecoveryOperation(ctx context.Context, deploymentID, operationID string) (*releases.CloudRecoveryOperation, error) {
 	client, err := c.generatedDeploymentClient(ctx)
 	if err != nil {
@@ -941,7 +1185,192 @@ func (c *HTTPCloudHealthClient) generatedDeploymentClient(ctx context.Context) (
 	if httpClient == nil {
 		httpClient = http.DefaultClient
 	}
-	return s2cdeploymentsconnect.NewDeploymentsServiceClient(httpClient, strings.TrimRight(baseURL, "/")), nil
+	options, err := c.scenarioToCloudClientOptions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return s2cdeploymentsconnect.NewDeploymentsServiceClient(httpClient, strings.TrimRight(baseURL, "/"), options...), nil
+}
+
+// ListCleanCandidates asks S2C to filter its release-owner catalog by exact
+// source provenance. The result is deliberately only a safe review projection;
+// no filesystem paths or secrets cross this boundary.
+func (c *HTTPCloudHealthClient) ListCleanCandidates(ctx context.Context, sourceCommit string) ([]CloudImmutableCandidate, error) {
+	sourceCommit = strings.TrimSpace(sourceCommit)
+	if sourceCommit == "" {
+		return nil, errors.New("source commit is required")
+	}
+	baseURL, err := c.baseURLFor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	httpClient := c.httpClient
+	if httpClient == nil {
+		httpClient = http.DefaultClient
+	}
+	options, err := c.scenarioToCloudClientOptions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	client := s2creleasesconnect.NewReleasesServiceClient(httpClient, strings.TrimRight(baseURL, "/"), options...)
+	pageToken := ""
+	result := make([]CloudImmutableCandidate, 0)
+	seenDigests := make(map[string]struct{})
+	seenPageTokens := make(map[string]struct{})
+	for {
+		response, err := client.ListReleases(ctx, connect.NewRequest(&s2creleasesv1.ListReleasesRequest{PageSize: 100, PageToken: pageToken, SourceCommit: sourceCommit, RequireCleanSource: true}))
+		if err != nil {
+			return nil, fmt.Errorf("list S2C immutable releases: %w", err)
+		}
+		if response.Msg == nil || response.Msg.GetSchemaVersion() != "1" {
+			return nil, errors.New("S2C immutable release list is incomplete")
+		}
+		for _, candidate := range response.Msg.GetReleases() {
+			if candidate == nil || !candidate.GetComplete() || candidate.GetSourceCommit() != sourceCommit || candidate.GetSourceDirty() || strings.TrimSpace(candidate.GetReleaseDigest()) == "" {
+				continue // Fail closed if an S2C implementation returns a filter mismatch.
+			}
+			if _, duplicate := seenDigests[candidate.GetReleaseDigest()]; duplicate {
+				continue
+			}
+			seenDigests[candidate.GetReleaseDigest()] = struct{}{}
+			result = append(result, CloudImmutableCandidate{
+				ReleaseDigest: candidate.GetReleaseDigest(), SourceCommit: candidate.GetSourceCommit(),
+				Complete: candidate.GetComplete(), BuiltAt: candidate.GetBuiltAt(),
+				BundleSHA256: candidate.GetBundleSha256(), GOOS: candidate.GetGoos(), GOARCH: candidate.GetGoarch(),
+			})
+		}
+		pageToken = response.Msg.GetNextPageToken()
+		if pageToken == "" {
+			break
+		}
+		if _, repeated := seenPageTokens[pageToken]; repeated {
+			return nil, errors.New("S2C immutable release listing repeated a page token")
+		}
+		seenPageTokens[pageToken] = struct{}{}
+	}
+	return result, nil
+}
+
+// BuildCandidateRelease asks S2C to materialize an immutable release from one
+// exact clean source commit. S2C owns source cloning, manifest resolution,
+// closure derivation, bundle creation, and provenance.
+func (c *HTTPCloudHealthClient) BuildCandidateRelease(ctx context.Context, request CloudImmutableCandidateBuildRequest) (CloudImmutableCandidate, error) {
+	request.SourceCommit = strings.TrimSpace(request.SourceCommit)
+	request.ScenarioID = strings.TrimSpace(request.ScenarioID)
+	request.GOOS = strings.TrimSpace(request.GOOS)
+	request.GOARCH = strings.TrimSpace(request.GOARCH)
+	if request.SourceCommit == "" || request.ScenarioID == "" || request.GOOS == "" || request.GOARCH == "" {
+		return CloudImmutableCandidate{}, errors.New("source commit, scenario, and native CLI platform are required")
+	}
+	baseURL, err := c.baseURLFor(ctx)
+	if err != nil {
+		return CloudImmutableCandidate{}, err
+	}
+	httpClient := c.httpClient
+	if httpClient == nil {
+		httpClient = http.DefaultClient
+	}
+	if provenance.ForwardedIdentityToken(ctx) != "" {
+		httpClient = candidateBuildHTTPClient(ctx, baseURL, httpClient)
+		client := s2creleasesconnect.NewReleasesServiceClient(httpClient, strings.TrimRight(baseURL, "/"))
+		return c.buildAndVerifyCandidate(ctx, client, request)
+	}
+	options, err := c.scenarioToCloudClientOptions(ctx)
+	if err != nil {
+		return CloudImmutableCandidate{}, err
+	}
+	client := s2creleasesconnect.NewReleasesServiceClient(httpClient, strings.TrimRight(baseURL, "/"), options...)
+	return c.buildAndVerifyCandidate(ctx, client, request)
+}
+
+func (c *HTTPCloudHealthClient) buildAndVerifyCandidate(ctx context.Context, client s2creleasesconnect.ReleasesServiceClient, request CloudImmutableCandidateBuildRequest) (CloudImmutableCandidate, error) {
+	built, err := client.BuildRelease(ctx, connect.NewRequest(&s2creleasesv1.BuildReleaseRequest{
+		SourceCommit: request.SourceCommit, ScenarioId: request.ScenarioID, Goos: request.GOOS, Goarch: request.GOARCH,
+	}))
+	if err != nil {
+		return CloudImmutableCandidate{}, fmt.Errorf("build S2C release from pinned candidate source: %w", err)
+	}
+	if built.Msg == nil || built.Msg.GetSchemaVersion() != "1" || built.Msg.GetRelease() == nil {
+		return CloudImmutableCandidate{}, errors.New("S2C pinned release build returned an incomplete response")
+	}
+	release := built.Msg.GetRelease()
+	inputs := release.GetInputs()
+	source := inputs.GetSource()
+	manifest := release.GetManifest()
+	if !release.GetComplete() || strings.TrimSpace(release.GetReleaseDigest()) == "" || inputs == nil || source == nil || source.GetCommit() != request.SourceCommit || source.GetDirty() || source.GetSnapshot() != "pinned-git-commit" || manifest == nil || manifest.GetNativeCli() == nil || manifest.GetNativeCli().GetGoos() != request.GOOS || manifest.GetNativeCli().GetGoarch() != request.GOARCH {
+		return CloudImmutableCandidate{}, errors.New("S2C pinned release does not match the requested clean source and native CLI platform")
+	}
+	verified, err := client.VerifyRelease(ctx, connect.NewRequest(&s2creleasesv1.VerifyReleaseRequest{
+		ReleaseDigest: release.GetReleaseDigest(), Goos: request.GOOS, Goarch: request.GOARCH,
+	}))
+	if err != nil || verified.Msg == nil || verified.Msg.GetSchemaVersion() != "1" || !verified.Msg.GetVerified() || verified.Msg.GetReleaseDigest() != release.GetReleaseDigest() {
+		if err != nil {
+			return CloudImmutableCandidate{}, fmt.Errorf("verify S2C pinned release: %w", err)
+		}
+		return CloudImmutableCandidate{}, errors.New("S2C pinned release did not pass owner verification")
+	}
+	return CloudImmutableCandidate{
+		ReleaseDigest: release.GetReleaseDigest(), SourceCommit: source.GetCommit(), Complete: true,
+		BuiltAt: inputs.GetBuiltAt(), BundleSHA256: manifest.GetBundleSha256(), GOOS: request.GOOS, GOARCH: request.GOARCH,
+	}, nil
+}
+
+// candidateBuildHTTPClient forwards a verified agent proof only to the exact
+// S2C origin selected for this call. This is a deliberate scenario-to-scenario
+// hop; generic api-core forwarding is loopback-only and would strip a
+// discovered service-DNS destination.
+func candidateBuildHTTPClient(ctx context.Context, destination string, source *http.Client) *http.Client {
+	clone := *source
+	base := source.Transport
+	if base == nil {
+		base = http.DefaultTransport
+	}
+	if forwarding, ok := base.(provenance.ForwardingTransport); ok {
+		base = forwarding.Base
+	}
+	if forwarding, ok := base.(*provenance.ForwardingTransport); ok {
+		base = forwarding.Base
+	}
+	clone.Transport = &candidateBuildIdentityTransport{
+		base: base, destination: normalizedOrigin(destination),
+		identityToken: provenance.ForwardedIdentityToken(ctx), operationToken: provenance.ForwardedOperationToken(ctx),
+	}
+	return &clone
+}
+
+func normalizedOrigin(raw string) string {
+	parsed, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
+		return ""
+	}
+	return strings.ToLower(parsed.Scheme + "://" + parsed.Host)
+}
+
+type candidateBuildIdentityTransport struct {
+	base           http.RoundTripper
+	destination    string
+	identityToken  string
+	operationToken string
+}
+
+func (t *candidateBuildIdentityTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+	base := t.base
+	if base == nil {
+		base = http.DefaultTransport
+	}
+	clone := request.Clone(request.Context())
+	clone.Header = request.Header.Clone()
+	clone.Header.Del(cliutil.HeaderAgentIdentityToken)
+	clone.Header.Del(cliutil.HeaderAgentOperationToken)
+	if normalizedOrigin(request.URL.Scheme+"://"+request.URL.Host) == t.destination && t.destination != "" {
+		if t.identityToken != "" {
+			clone.Header.Set(cliutil.HeaderAgentIdentityToken, t.identityToken)
+		}
+		if t.operationToken != "" {
+			clone.Header.Set(cliutil.HeaderAgentOperationToken, t.operationToken)
+		}
+	}
+	return base.RoundTrip(clone)
 }
 
 func s2cRecoveryOperationFromProto(value *s2cdeploymentsv1.DeploymentRecoveryOperation) *releases.CloudRecoveryOperation {
@@ -951,7 +1380,7 @@ func s2cRecoveryOperationFromProto(value *s2cdeploymentsv1.DeploymentRecoveryOpe
 	return &releases.CloudRecoveryOperation{
 		DeploymentID: value.GetDeploymentId(), OperationID: value.GetOperationId(), IdempotencyKey: value.GetIdempotencyKey(),
 		Action: value.GetAction(), Status: value.GetStatus(), ExpectedCurrentBundleSHA256: value.GetExpectedCurrentBundleSha256(),
-		LastGoodReleaseDigest: value.GetLastGoodReleaseDigest(), ReviewRef: value.GetReviewRef(), PreviewRef: value.GetPreviewRef(),
+		LastGoodReleaseDigest: value.GetLastGoodReleaseDigest(), ReleaseDigest: value.GetReleaseDigest(), ReviewRef: value.GetReviewRef(), PreviewRef: value.GetPreviewRef(),
 		DataCompatibility: value.GetDataCompatibility(), ReceiptJSON: json.RawMessage(value.GetReceiptJson()), Error: value.GetError(),
 	}
 }
@@ -1028,6 +1457,75 @@ func (c *HTTPCloudHealthClient) cloudJSON(ctx context.Context, method, path stri
 		}
 	}
 	return nil
+}
+
+// ListScenarioDeployments returns bounded exact target identities from S2C for
+// a scenario. It is a read-only owner projection; no SSH locator credentials
+// or deployment manifests are returned.
+func (c *HTTPCloudHealthClient) ListScenarioDeployments(ctx context.Context, scenarioID string) ([]CloudDeploymentOption, error) {
+	scenarioID = strings.TrimSpace(scenarioID)
+	if scenarioID == "" || len(scenarioID) > 200 {
+		return nil, errors.New("scenario_id is required and must be at most 200 characters")
+	}
+	client, err := c.generatedDeploymentClient(ctx)
+	if err != nil {
+		return nil, err
+	}
+	const pageSize = 100
+	const maxItems = 2000
+	var result []CloudDeploymentOption
+	pageToken := ""
+	for {
+		response, err := client.ListDeployments(ctx, connect.NewRequest(&s2cdeploymentsv1.ListDeploymentsRequest{
+			ScenarioId: scenarioID, PageSize: pageSize, PageToken: pageToken,
+		}))
+		if err != nil {
+			return nil, fmt.Errorf("list scenario-to-cloud deployments for %q: %w", scenarioID, err)
+		}
+		if response.Msg == nil || response.Msg.GetSchemaVersion() != "1" {
+			return nil, errors.New("scenario-to-cloud deployment list response is incomplete")
+		}
+		for _, deployment := range response.Msg.GetDeployments() {
+			if deployment == nil || deployment.GetRef() == nil || deployment.GetRef().GetTarget() == nil {
+				return nil, errors.New("scenario-to-cloud deployment list contains an incomplete target identity")
+			}
+			ref, target := deployment.GetRef(), deployment.GetRef().GetTarget()
+			targetID := s2cTargetKey(target.GetMachineId(), target.GetComputeManagerInstanceId(), target.GetLocator().GetHost())
+			if ref.GetId() == "" || ref.GetScenarioId() != scenarioID || targetID == "" {
+				return nil, errors.New("scenario-to-cloud deployment list contains an unbound deployment or target")
+			}
+			item := CloudDeploymentOption{
+				DeploymentID: ref.GetId(), ScenarioID: ref.GetScenarioId(), Environment: ref.GetEnvironment(),
+				TargetID: targetID, Name: deployment.GetName(), Status: deployment.GetStatus(), Domain: deployment.GetDomain(),
+			}
+			if timestamp := deployment.GetLastDeployedAt(); timestamp != nil {
+				value := timestamp.AsTime().UTC()
+				item.LastDeployed = &value
+			}
+			result = append(result, item)
+			if len(result) > maxItems {
+				return nil, fmt.Errorf("scenario-to-cloud deployment list exceeds the %d item review bound", maxItems)
+			}
+		}
+		pageToken = response.Msg.GetNextPageToken()
+		if pageToken == "" {
+			break
+		}
+	}
+	return result, nil
+}
+
+func s2cTargetKey(machineID, computeManagerID, host string) string {
+	if value := strings.TrimSpace(machineID); value != "" {
+		return "machine:" + value
+	}
+	if value := strings.TrimSpace(computeManagerID); value != "" {
+		return "compute-manager:" + value
+	}
+	if value := strings.TrimSpace(host); value != "" {
+		return "host:" + value
+	}
+	return ""
 }
 
 func (c *HTTPCloudHealthClient) baseURLFor(ctx context.Context) (string, error) {

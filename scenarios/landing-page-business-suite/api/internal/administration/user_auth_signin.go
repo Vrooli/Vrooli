@@ -484,6 +484,34 @@ type SignInDeliveryHealth struct {
 	LastSuccess *time.Time `json:"last_success,omitempty"`
 }
 
+// SignInDeliveryReportMetrics contains the additional windowed diagnostics
+// exposed to administrators alongside the delivery health summary.
+type SignInDeliveryReportMetrics struct {
+	Sent             int
+	Failed           int
+	Delivered        int
+	Bounced          int
+	Deferred         int
+	Dropped          int
+	LastError        string
+	LastWebhookEvent time.Time
+}
+
+// DeliveryReportMetrics reads the 24-hour operator report from the same
+// context-aware store used by the authentication service.
+func (s *UserAuthService) DeliveryReportMetrics(ctx context.Context) (*SignInDeliveryReportMetrics, error) {
+	metrics := &SignInDeliveryReportMetrics{}
+	var lastError sql.NullString
+	var lastWebhookEvent sql.NullTime
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FILTER (WHERE delivery_status='sent'), COUNT(*) FILTER (WHERE delivery_status='failed'), COUNT(*) FILTER (WHERE provider_status='delivered'), COUNT(*) FILTER (WHERE provider_status='bounce'), COUNT(*) FILTER (WHERE provider_status='deferred'), COUNT(*) FILTER (WHERE provider_status='dropped'), (SELECT delivery_error FROM auth_tokens WHERE token_type='magic_link' AND delivery_status='failed' ORDER BY created_at DESC LIMIT 1), (SELECT MAX(received_at) FROM auth_email_events) FROM auth_tokens WHERE token_type='magic_link' AND created_at > NOW() - INTERVAL '24 hours'`).Scan(&metrics.Sent, &metrics.Failed, &metrics.Delivered, &metrics.Bounced, &metrics.Deferred, &metrics.Dropped, &lastError, &lastWebhookEvent)
+	if err != nil {
+		return nil, err
+	}
+	metrics.LastError = lastError.String
+	metrics.LastWebhookEvent = lastWebhookEvent.Time
+	return metrics, nil
+}
+
 // DeliveryHealth reports sign-in email outcomes over the window.
 func (s *UserAuthService) DeliveryHealth(ctx context.Context, window time.Duration) (*SignInDeliveryHealth, error) {
 	health := &SignInDeliveryHealth{}

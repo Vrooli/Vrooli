@@ -35,16 +35,26 @@ type desktopJourneyBundle struct{}
 
 func (desktopJourneyBundle) BundleKey() string { return "desktop-journey" }
 
+func desktopJourneyNextVersion() string {
+	if version := os.Getenv("J10_NEXT_VERSION"); version != "" {
+		return version
+	}
+	return "0.0.2"
+}
+
 // This fixture runs the production LPBS delivery handlers, PostgreSQL store and
 // S3 provider against isolated PostgreSQL and digest-verified native MinIO. No live channel
 // or operator storage is used. The desktop journey owns its process lifetime.
 func TestDesktopUpdateJourneyServer(t *testing.T) {
 	artifactPath := os.Getenv("J10_NEXT_APPIMAGE")
 	if artifactPath == "" {
+		if os.Getenv("VROOLI_LPBS_QUALIFICATION") == "1" {
+			t.Fatal("LPBS qualification requires its J10_NEXT_APPIMAGE input")
+		}
 		t.Skip("J10_NEXT_APPIMAGE selects an actual generated artifact")
 	}
 	db := setupTestDB(t)
-	endpoint, access, secret, minioHTTP := setupDesktopJourneyMinIO(t)
+	endpoint, access, secret, minioHTTP, serverPin := setupDesktopJourneyMinIO(t)
 	ctx := t.Context()
 	const bundle = "desktop-journey"
 	const bucket = "desktop-journey-downloads"
@@ -79,7 +89,8 @@ func TestDesktopUpdateJourneyServer(t *testing.T) {
 	if _, err := f.Seek(0, 0); err != nil {
 		t.Fatal(err)
 	}
-	upload, err := service.PresignUpload(ctx, bundle, delivery.PresignUploadRequest{Filename: filepath.Base(artifactPath), ContentType: "application/octet-stream", AppKey: appKey, Platform: "linux-x64", ReleaseVersion: "0.0.2"})
+	nextVersion := desktopJourneyNextVersion()
+	upload, err := service.PresignUpload(ctx, bundle, delivery.PresignUploadRequest{Filename: filepath.Base(artifactPath), ContentType: "application/octet-stream", AppKey: appKey, Platform: "linux-x64", ReleaseVersion: nextVersion})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +110,7 @@ func TestDesktopUpdateJourneyServer(t *testing.T) {
 	if response.StatusCode != 200 {
 		t.Fatalf("real MinIO upload HTTP %d", response.StatusCode)
 	}
-	artifact, err := service.CommitArtifact(ctx, bundle, delivery.CommitArtifactRequest{Bucket: upload.Bucket, ObjectKey: upload.ObjectKey, OriginalFilename: filepath.Base(artifactPath), ContentType: "application/octet-stream", AppKey: appKey, Platform: "linux-x64", ReleaseVersion: "0.0.2", SHA256: hex.EncodeToString(h256.Sum(nil)), SHA512: base64.StdEncoding.EncodeToString(h512.Sum(nil))})
+	artifact, err := service.CommitArtifact(ctx, bundle, delivery.CommitArtifactRequest{Bucket: upload.Bucket, ObjectKey: upload.ObjectKey, OriginalFilename: filepath.Base(artifactPath), ContentType: "application/octet-stream", AppKey: appKey, Platform: "linux-x64", ReleaseVersion: nextVersion, SHA256: hex.EncodeToString(h256.Sum(nil)), SHA512: base64.StdEncoding.EncodeToString(h512.Sum(nil))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +154,7 @@ func TestDesktopUpdateJourneyServer(t *testing.T) {
 		_ = server.Shutdown(shutdown)
 	})
 	if ready := os.Getenv("J10_SERVER_READY"); ready != "" {
-		if err := os.WriteFile(ready, []byte("ready\n"), 0o600); err != nil {
+		if err := os.WriteFile(ready, []byte(serverPin+"\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -157,7 +168,7 @@ func TestDesktopUpdateJourneyServer(t *testing.T) {
 // Use the same staged native artifact and ephemeral lifecycle as the resource
 // owner's managed-service integration tests. Verify the resource-owned digest
 // before launch; never install or reconfigure an operator's MinIO instance.
-func setupDesktopJourneyMinIO(t *testing.T) (string, string, string, *http.Client) {
+func setupDesktopJourneyMinIO(t *testing.T) (string, string, string, *http.Client, string) {
 	t.Helper()
 	var spec struct {
 		ManagedService struct {
@@ -230,6 +241,12 @@ func setupDesktopJourneyMinIO(t *testing.T) (string, string, string, *http.Clien
 				t.Cleanup(proxy.Close)
 				roots := x509.NewCertPool()
 				roots.AddCert(proxy.Certificate())
+				spkiDER, err := x509.MarshalPKIXPublicKey(proxy.Certificate().PublicKey)
+				if err != nil {
+					t.Fatal(err)
+				}
+				spkiDigest := sha256.Sum256(spkiDER)
+				spkiPin := base64.StdEncoding.EncodeToString(spkiDigest[:])
 				bundle := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: proxy.Certificate().Raw})
 				caPath := filepath.Join(private, "minio-proxy-ca.pem")
 				if err := os.WriteFile(caPath, bundle, 0o600); err != nil {
@@ -237,12 +254,12 @@ func setupDesktopJourneyMinIO(t *testing.T) (string, string, string, *http.Clien
 				}
 				t.Setenv("AWS_CA_BUNDLE", caPath)
 				client := &http.Client{Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: roots}}}
-				return proxy.URL, "minioadmin", "minioadmin", client
+				return proxy.URL, "minioadmin", "minioadmin", client, spkiPin
 			}
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
 	output, _ := os.ReadFile(log.Name())
 	t.Fatal(fmt.Sprintf("isolated MinIO did not become ready: %s", output))
-	return "", "", "", nil
+	return "", "", "", nil, ""
 }

@@ -29,10 +29,38 @@ type PrepareRequest struct {
 	// ProvidedEvidence is retained for compatibility with unbound mechanical
 	// callers. Producer-bound and human-review criteria always resolve through
 	// their owner or review repository and ignore request-supplied evidence.
-	ProvidedEvidence []EvidenceItem    `json:"evidence,omitempty"`
-	Facts            map[string]string `json:"facts,omitempty"`
-	Deliverable      string            `json:"deliverable,omitempty"`
-	Trigger          string            `json:"trigger,omitempty"`
+	ProvidedEvidence           []EvidenceItem                   `json:"evidence,omitempty"`
+	Facts                      map[string]string                `json:"facts,omitempty"`
+	Deliverable                string                           `json:"deliverable,omitempty"`
+	Trigger                    string                           `json:"trigger,omitempty"`
+	ExistingCloudUpdatePreview *ExistingCloudUpdatePreviewInput `json:"existing_cloud_update_preview,omitempty"`
+	// ResolvedPredecessor is populated only by Preparer from its owner resolver
+	// and the durable review. It is not an API input and gives owner-backed
+	// migration producers the exact baseline selected for this comparison.
+	ResolvedPredecessor *Predecessor `json:"-"`
+}
+
+// ExistingCloudUpdatePreviewInput contains inputs needed for the owner-backed
+// S2C preview compiler. It never carries a preview result or evidence verdict.
+type ExistingCloudUpdatePreviewInput struct {
+	DeploymentID string `json:"deployment_id"`
+	TargetID     string `json:"target_id"`
+	// CandidateReleaseDigest is an exact immutable S2C release reference. DM
+	// does not derive this from its artifact manifest digest.
+	CandidateReleaseDigest   string `json:"candidate_release_digest,omitempty"`
+	CandidateSourceRevision  string `json:"candidate_source_revision,omitempty"`
+	ManifestJSON             string `json:"manifest_json"`
+	CandidateBundleSHA256    string `json:"candidate_bundle_sha256"`
+	CandidateBundleSizeBytes int64  `json:"candidate_bundle_size_bytes"`
+	CandidateBundlePath      string `json:"candidate_bundle_path,omitempty"`
+	DataCompatibility        string `json:"data_compatibility"`
+}
+
+// PrepareInputEvidenceProducer is an owner-backed producer that requires
+// typed review-time inputs. The input is passed only to the registered owner
+// adapter; callers cannot provide the resulting EvidenceItem directly.
+type PrepareInputEvidenceProducer interface {
+	CollectForPrepare(context.Context, ReviewIdentity, Item, *PrepareRequest) (EvidenceItem, error)
 }
 
 type PrepareDecision struct {
@@ -97,6 +125,14 @@ func (p *Preparer) Prepare(ctx context.Context, request PrepareRequest) (Prepare
 	if !CanPrepareReview(review.Status) {
 		return PrepareDecision{}, ErrInvalidReviewTransition{From: review.Status, To: ReviewAgentReview}
 	}
+	if review.ComparisonMode == ComparisonComparable {
+		request.ResolvedPredecessor = &Predecessor{
+			ReleaseID: review.PredecessorReleaseID, Commit: review.PredecessorCommit,
+			ArtifactDigest: review.PredecessorArtifactDigest,
+		}
+	} else {
+		request.ResolvedPredecessor = nil
+	}
 	expectedStatus := review.Status
 	provided := make(map[string]EvidenceItem, len(request.ProvidedEvidence))
 	for _, evidence := range request.ProvidedEvidence {
@@ -114,10 +150,20 @@ func (p *Preparer) Prepare(ctx context.Context, request PrepareRequest) (Prepare
 		waivers[waiver.CriterionID] = waiver
 	}
 	target := strings.Join(identity.Targets, ",")
+	// The owner-backed preview input is itself the applicability signal for an
+	// existing cloud update. Callers cannot submit this through the general
+	// facts map; the registered producer validates it against the durable
+	// destination before it can produce evidence.
+	if request.ExistingCloudUpdatePreview != nil {
+		if request.Facts == nil {
+			request.Facts = make(map[string]string)
+		}
+		request.Facts["existing_cloud_update"] = "true"
+	}
 	evidence := make([]EvidenceItem, 0, len(policy.Items))
 	signals := make([]Signal, 0, len(policy.Items))
 	for _, criterion := range policy.Items {
-		applicability, reason := resolveApplicability(criterion.Applicability, request.Facts, review.ComparisonMode)
+		applicability, reason := resolveApplicability(criterion.Applicability, request.Facts, review.ComparisonMode, identity.Scenario)
 		if applicability == "not_applicable" {
 			item := notApplicableEvidence(review.Key, identity, criterion, target, now, reason)
 			evidence = append(evidence, item)
@@ -125,6 +171,8 @@ func (p *Preparer) Prepare(ctx context.Context, request PrepareRequest) (Prepare
 			continue
 		}
 		item, ok := provided[criterion.ID]
+		predecessorContextRequired := criterion.Applicability == "deployed_predecessor_with_schema_change" && review.ComparisonMode == ComparisonComparable
+		migrationInputProducerRan := false
 		// Request-supplied evidence is a compatibility seam for unbound
 		// mechanical criteria only. A declared producer or human review must
 		// execute through its owner/repository path; otherwise a caller could
@@ -135,23 +183,34 @@ func (p *Preparer) Prepare(ctx context.Context, request PrepareRequest) (Prepare
 		if !ok {
 			binding := criterion.ProducerBinding()
 			if producer := p.Producers[binding]; producer != nil {
-				item, err = producer.Collect(ctx, identity, criterion)
+				if inputProducer, ok := producer.(PrepareInputEvidenceProducer); ok {
+					migrationInputProducerRan = predecessorContextRequired
+					item, err = inputProducer.CollectForPrepare(ctx, identity, criterion, &request)
+				} else if predecessorContextRequired {
+					item = unavailableEvidence(review.Key, identity, criterion, target, now, "predecessor-dependent evidence requires an owner producer that consumes the exact resolved predecessor")
+				} else {
+					item, err = producer.Collect(ctx, identity, criterion)
+				}
 				if err != nil {
 					item = unavailableEvidence(review.Key, identity, criterion, target, now, err.Error())
 				}
 			} else if binding != "" {
-				// Owner-reported observations are persisted by the readiness
-				// repository, but the repository is not itself a producer. Read
-				// the exact owner result here so a registry entry cannot imply
-				// that the owner ran or delivered evidence.
-				var observed *EvidenceItem
-				observed, err = p.Repository.FindObservation(ctx, identity, criterion.ID, binding)
-				if err != nil {
-					item = unavailableEvidence(review.Key, identity, criterion, target, now, fmt.Sprintf("read %s observation: %v", binding, err))
-				} else if observed == nil {
-					item = unavailableEvidence(review.Key, identity, criterion, target, now, fmt.Sprintf("read %s observation: owner returned no observation", binding))
+				if predecessorContextRequired {
+					item = unavailableEvidence(review.Key, identity, criterion, target, now, "predecessor-dependent evidence requires current owner execution with the exact resolved predecessor")
 				} else {
-					item = *observed
+					// Owner-reported observations are persisted by the readiness
+					// repository, but the repository is not itself a producer. Read
+					// the exact owner result here so a registry entry cannot imply
+					// that the owner ran or delivered evidence.
+					var observed *EvidenceItem
+					observed, err = p.Repository.FindObservation(ctx, identity, criterion.ID, binding)
+					if err != nil {
+						item = unavailableEvidence(review.Key, identity, criterion, target, now, fmt.Sprintf("read %s observation: %v", binding, err))
+					} else if observed == nil {
+						item = unavailableEvidence(review.Key, identity, criterion, target, now, fmt.Sprintf("read %s observation: owner returned no observation", binding))
+					} else {
+						item = *observed
+					}
 				}
 			} else if criterion.HumanReview != nil {
 				item = pendingHumanEvidence(review.Key, identity, criterion, target, now)
@@ -182,7 +241,15 @@ func (p *Preparer) Prepare(ctx context.Context, request PrepareRequest) (Prepare
 		if item.Reference == "" {
 			return PrepareDecision{}, fmt.Errorf("evidence for %q has no external reference", criterion.ID)
 		}
-		if applicability == "unknown" {
+		// The destination owner can resolve cloud-preview applicability, and the
+		// migration owner can resolve whether a comparable predecessor actually
+		// needs a schema migration. These are owner observations, not facts the
+		// review caller can assert in the request map.
+		ownerResolvedApplicability := (criterion.ID == "existing-cloud-update-preview" && item.Applicability == "not_applicable" && item.Status == SignalNotApplicable) ||
+			(migrationInputProducerRan && item.Producer == criterion.Owner &&
+				((item.Applicability == "not_applicable" && item.Status == SignalNotApplicable) ||
+					(item.Applicability == "applicable" && item.Status != SignalNotApplicable)))
+		if applicability == "unknown" && !ownerResolvedApplicability {
 			item.Status = SignalUnknown
 			item.Applicability = "unknown"
 			item.Detail = reason
@@ -279,7 +346,7 @@ func criterionRepairAction(criterion Item) string {
 	return fmt.Sprintf("owner %q must report a current observation", criterion.Owner)
 }
 
-func resolveApplicability(rule string, facts map[string]string, comparison ComparisonMode) (string, string) {
+func resolveApplicability(rule string, facts map[string]string, comparison ComparisonMode, scenario string) (string, string) {
 	switch rule {
 	case "all", "declared_targets":
 		return "applicable", ""
@@ -298,14 +365,16 @@ func resolveApplicability(rule string, facts map[string]string, comparison Compa
 		if comparison == ComparisonUnavailable {
 			return "unknown", "deployed predecessor evidence is unavailable"
 		}
-		if value, ok := facts["schema_changed"]; ok && value == "false" {
-			return "not_applicable", "candidate and predecessor schema fingerprints are equal"
-		}
-		if facts["schema_changed"] == "true" {
-			return "applicable", ""
-		}
-		return "unknown", "schema_changed fact was not provided"
+		return "unknown", "candidate and predecessor schema compatibility must be resolved by the migration owner"
 	default:
+		// Scenario-scoped criteria use scenario:<scenario-name> instead of
+		// pretending the scenario name is a caller-supplied release fact.
+		if requiredScenario, ok := strings.CutPrefix(rule, "scenario:"); ok {
+			if requiredScenario == scenario {
+				return "applicable", ""
+			}
+			return "not_applicable", fmt.Sprintf("criterion applies only to scenario %s", requiredScenario)
+		}
 		if value, ok := facts[rule]; ok && value == "false" {
 			return "not_applicable", fmt.Sprintf("release fact %s=false", rule)
 		}

@@ -126,7 +126,7 @@ export function VerifyMagicLink({ redirectTo = redirectBrowser }: { redirectTo?:
     }
   }, [navigate, nextPath, refreshSession]);
 
-  const confirm = useCallback(async (preview: SignInPreview, websiteOnly: boolean) => {
+  const requestConfirmation = useCallback(async (preview: SignInPreview, websiteOnly: boolean) => {
     setState({ status: 'working', preview });
     const binding = getBrowserBinding();
     const context = websiteOnly ? undefined : preview.context;
@@ -248,7 +248,7 @@ export function VerifyMagicLink({ redirectTo = redirectBrowser }: { redirectTo?:
             type="button"
             className="button button-primary auth-submit"
             disabled={working}
-            onClick={() => { void confirm(preview, otherBrowserApp); }}
+            onClick={() => { void requestConfirmation(preview, otherBrowserApp); }}
             data-testid="confirm-sign-in"
           >
             {working ? <><span className="site-spinner" aria-hidden="true" />Signing in…</> : <>{otherBrowserApp ? 'Sign in to the website' : 'Confirm and sign in'}<ArrowRight aria-hidden="true" /></>}

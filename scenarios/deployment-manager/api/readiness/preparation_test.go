@@ -154,6 +154,31 @@ func (f fixedEvidenceProducer) Collect(_ context.Context, _ ReviewIdentity, crit
 	return f.value, nil
 }
 
+type fixedPrepareEvidenceProducer struct{ value EvidenceItem }
+
+func (f fixedPrepareEvidenceProducer) Collect(context.Context, ReviewIdentity, Item) (EvidenceItem, error) {
+	return f.value, nil
+}
+func (f fixedPrepareEvidenceProducer) CollectForPrepare(context.Context, ReviewIdentity, Item, *PrepareRequest) (EvidenceItem, error) {
+	return f.value, nil
+}
+
+type predecessorObservingProducer struct {
+	value       EvidenceItem
+	predecessor *Predecessor
+}
+
+func (p *predecessorObservingProducer) Collect(context.Context, ReviewIdentity, Item) (EvidenceItem, error) {
+	return p.value, nil
+}
+func (p *predecessorObservingProducer) CollectForPrepare(_ context.Context, _ ReviewIdentity, _ Item, request *PrepareRequest) (EvidenceItem, error) {
+	if request.ResolvedPredecessor != nil {
+		copy := *request.ResolvedPredecessor
+		p.predecessor = &copy
+	}
+	return p.value, nil
+}
+
 func prepareIdentity() ReviewIdentity {
 	return ReviewIdentity{Scenario: "demo", ProfileID: "p1", CandidateCommit: "abc", ArtifactDigest: "sha256:candidate", Targets: []string{"linux"}, Channel: "stable", PolicyVersion: ChecklistVersion}
 }
@@ -232,6 +257,92 @@ func TestPrepareDoesNotUseStoredObservationWhenDeclaredOwnerIsUnavailable(t *tes
 	}
 	if !strings.Contains(repo.evidence[0].Detail, "comparison owner is not configured") {
 		t.Fatalf("unavailability reason was lost: %+v", repo.evidence[0])
+	}
+}
+
+func TestPrepareUsesTypedCloudPreviewForApplicabilityAndPreservesOwnerNotApplicable(t *testing.T) {
+	criterion := Item{ID: "existing-cloud-update-preview", Title: "Cloud preview", Category: "platform_delivery", Owner: "deployment-manager", Applicability: "existing_cloud_update", CleanRequirement: Required, GlobalImpact: SafetyBlocker, Freshness: FreshnessPolicy{Basis: "candidate_identity"}, Producer: &ProducerRoute{Binding: "deployment-manager.cloud.update-preview"}, Acceptance: GherkinAcceptance{Given: "a cloud update", When: "the owner compiles it", Then: "the plan is reviewable"}, Remediation: Remediation{Skill: "deployment-manager", Topic: "cloud update"}}
+	policy := Checklist{Version: ChecklistVersion, Items: []Item{criterion}}
+	passed := passedEvidence(criterion.ID)
+	repo := &memoryReviewRepository{}
+	input := &ExistingCloudUpdatePreviewInput{DeploymentID: "dep-1", TargetID: "target-1", ManifestJSON: "{}", CandidateBundleSHA256: "sha256:bundle", CandidateBundleSizeBytes: 10, DataCompatibility: "compatible"}
+	decision, err := (&Preparer{Policy: policy, Repository: repo, Producers: map[string]EvidenceProducer{criterion.ProducerBinding(): fixedPrepareEvidenceProducer{value: passed}}}).Prepare(context.Background(), PrepareRequest{Identity: prepareIdentity(), ExistingCloudUpdatePreview: input})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(repo.evidence) != 1 || repo.evidence[0].Status != SignalPassed || repo.evidence[0].Applicability != "applicable" {
+		t.Fatalf("typed preview did not establish applicability: %+v / %+v", decision, repo.evidence)
+	}
+
+	repo = &memoryReviewRepository{}
+	notApplicable := passedEvidence(criterion.ID)
+	notApplicable.Status, notApplicable.Applicability, notApplicable.ApplicabilityReason = SignalNotApplicable, "not_applicable", "destination is not cloud"
+	decision, err = (&Preparer{Policy: policy, Repository: repo, Producers: map[string]EvidenceProducer{criterion.ProducerBinding(): fixedPrepareEvidenceProducer{value: notApplicable}}}).Prepare(context.Background(), PrepareRequest{Identity: prepareIdentity()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(repo.evidence) != 1 || repo.evidence[0].Status != SignalNotApplicable || repo.evidence[0].Applicability != "not_applicable" {
+		t.Fatalf("owner-proved non-cloud destination was forced unknown: %+v / %+v", decision, repo.evidence)
+	}
+}
+
+func TestSchemaMigrationApplicabilityCannotBeAssertedByReviewFacts(t *testing.T) {
+	for _, callerFact := range []string{"false", "true"} {
+		got, reason := resolveApplicability("deployed_predecessor_with_schema_change", map[string]string{"schema_changed": callerFact}, ComparisonComparable, "demo")
+		if got != "unknown" || !strings.Contains(reason, "migration owner") {
+			t.Fatalf("caller fact %q resolved migration applicability: got %q, reason %q", callerFact, got, reason)
+		}
+	}
+}
+
+func TestSchemaMigrationApplicabilityRequiresMigrationOwnerObservation(t *testing.T) {
+	criterion := Item{ID: "migration-upgrade-proven", Title: "Migration", Category: "migration_lineage", Owner: "storage-manager", Applicability: "deployed_predecessor_with_schema_change", CleanRequirement: Required, GlobalImpact: SafetyBlocker, Freshness: FreshnessPolicy{Basis: "candidate_identity"}, Producer: &ProducerRoute{Binding: "storage-manager.migrations.verify-upgrade"}, Acceptance: GherkinAcceptance{Given: "a comparable predecessor", When: "the migration owner inspects both schema contracts", Then: "migration applicability and proof are candidate-bound"}, Remediation: Remediation{Skill: "storage-steer", Topic: "deployment migration readiness"}}
+	policy := Checklist{Version: ChecklistVersion, Items: []Item{criterion}}
+
+	repo := &memoryReviewRepository{}
+	predecessor := fixedPredecessor{value: &Predecessor{ReleaseID: "previous", Commit: "parent", ArtifactDigest: "sha256:previous", PolicyVersion: ChecklistVersion}}
+	withoutOwner, err := (&Preparer{Policy: policy, Repository: repo, Predecessor: predecessor, Goals: &memoryGoals{}}).Prepare(context.Background(), PrepareRequest{Identity: prepareIdentity(), Facts: map[string]string{"schema_changed": "false"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(repo.evidence) != 1 || repo.evidence[0].Status != SignalUnknown || repo.evidence[0].Applicability != "unknown" {
+		t.Fatalf("caller-supplied no-change fact bypassed missing migration owner: decision=%+v evidence=%+v", withoutOwner, repo.evidence)
+	}
+
+	repo = &memoryReviewRepository{}
+	staleOwnerNoChange := passedEvidence(criterion.ID)
+	staleOwnerNoChange.Producer = criterion.Owner
+	staleOwnerNoChange.Status = SignalNotApplicable
+	staleOwnerNoChange.Applicability = "not_applicable"
+	repo.observations = map[string]EvidenceItem{criterion.ID + "|" + criterion.ProducerBinding(): staleOwnerNoChange}
+	withoutCurrentOwner, err := (&Preparer{Policy: policy, Repository: repo, Predecessor: predecessor, Goals: &memoryGoals{}}).Prepare(context.Background(), PrepareRequest{Identity: prepareIdentity()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(repo.evidence) != 1 || repo.evidence[0].Status != SignalUnknown || repo.evidence[0].Applicability != "unknown" {
+		t.Fatalf("stored owner observation without exact predecessor context resolved migration applicability: decision=%+v evidence=%+v", withoutCurrentOwner, repo.evidence)
+	}
+
+	repo = &memoryReviewRepository{}
+	ownerNoChange := passedEvidence(criterion.ID)
+	ownerNoChange.Producer = criterion.Owner
+	ownerNoChange.Status = SignalNotApplicable
+	ownerNoChange.Applicability = "not_applicable"
+	ownerNoChange.ApplicabilityReason = "candidate and predecessor schema fingerprints are equal"
+	ownerNoChange.Reference = "storage-migration-check:sha256:equal-schema"
+	migrationProducer := &predecessorObservingProducer{value: ownerNoChange}
+	resolved, err := (&Preparer{Policy: policy, Repository: repo, Goals: &memoryGoals{}, Predecessor: predecessor, Producers: map[string]EvidenceProducer{criterion.ProducerBinding(): migrationProducer}}).Prepare(context.Background(), PrepareRequest{
+		Identity: prepareIdentity(), Facts: map[string]string{"schema_changed": "true"},
+		ResolvedPredecessor: &Predecessor{ReleaseID: "caller-forged", Commit: "caller-forged", ArtifactDigest: "sha256:caller-forged", PolicyVersion: ChecklistVersion},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(repo.evidence) != 1 || repo.evidence[0].Status != SignalNotApplicable || repo.evidence[0].Applicability != "not_applicable" {
+		t.Fatalf("owner-proved equal schema was not preserved: decision=%+v evidence=%+v", resolved, repo.evidence)
+	}
+	if migrationProducer.predecessor == nil || migrationProducer.predecessor.ReleaseID != "previous" || migrationProducer.predecessor.Commit != "parent" || migrationProducer.predecessor.ArtifactDigest != "sha256:previous" {
+		t.Fatalf("migration owner did not receive the resolver-selected predecessor: %+v", migrationProducer.predecessor)
 	}
 }
 
@@ -558,5 +669,16 @@ func TestPrepareClassifiesPredecessorEvidenceHonestly(t *testing.T) {
 				t.Fatalf("mode=%s want=%s", decision.Review.ComparisonMode, tc.want)
 			}
 		})
+	}
+}
+
+func TestScenarioApplicabilityIsScopedToNamedScenario(t *testing.T) {
+	status, reason := resolveApplicability("scenario:landing-page-business-suite", nil, ComparisonFirstRelease, "landing-page-business-suite")
+	if status != "applicable" || reason != "" {
+		t.Fatalf("LPBS applicability = %q, %q; want applicable", status, reason)
+	}
+	status, reason = resolveApplicability("scenario:landing-page-business-suite", nil, ComparisonFirstRelease, "another-scenario")
+	if status != "not_applicable" || reason == "" {
+		t.Fatalf("non-LPBS applicability = %q, %q; want not_applicable with reason", status, reason)
 	}
 }

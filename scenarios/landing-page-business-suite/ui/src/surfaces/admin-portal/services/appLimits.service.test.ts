@@ -87,15 +87,15 @@ describe('appLimits.service', () => {
 
   describe('getTierColor', () => {
     it('returns correct color class for each tier', () => {
-      expect(getTierColor('free')).toBe('text-slate-400');
-      expect(getTierColor('solo')).toBe('text-blue-400');
-      expect(getTierColor('pro')).toBe('text-purple-400');
-      expect(getTierColor('studio')).toBe('text-amber-400');
-      expect(getTierColor('business')).toBe('text-emerald-400');
+      expect(getTierColor('free')).toBe('text-app-muted-foreground');
+      expect(getTierColor('solo')).toBe('text-app-primary');
+      expect(getTierColor('pro')).toBe('text-app-accent');
+      expect(getTierColor('studio')).toBe('text-app-warning');
+      expect(getTierColor('business')).toBe('text-app-success');
     });
 
     it('returns default color for unknown tiers', () => {
-      expect(getTierColor('unknown')).toBe('text-slate-400');
+      expect(getTierColor('unknown')).toBe('text-app-muted-foreground');
     });
   });
 

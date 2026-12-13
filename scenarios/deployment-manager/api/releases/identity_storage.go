@@ -3,6 +3,7 @@ package releases
 import (
 	"context"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -48,6 +49,30 @@ type IdentityRepository interface {
 	GetDestinationRevision(context.Context, string) (*DestinationRevisionRecord, error)
 	RegisterReview(context.Context, string, ReviewBinding, string, *time.Time) (*ReviewRecord, error)
 	GetReview(context.Context, string) (*ReviewRecord, error)
+}
+
+// CandidateIntentRepository persists the DM-issued identity used before S2D
+// materializes desktop bytes. It is separate from Candidate registration so
+// this pre-build record cannot be mistaken for a finalized release candidate.
+type CandidateIntentRepository interface {
+	RegisterCandidateIntent(context.Context, CandidateIntent) (*CandidateIntentRecord, error)
+	GetCandidateIntent(context.Context, string) (*CandidateIntentRecord, error)
+	BindCandidateIntent(context.Context, string, string) error
+	CandidateIntentCandidate(context.Context, string) (string, error)
+	CandidateIntentForCandidate(context.Context, string) (string, error)
+}
+
+// CandidateIntentSourceDigestRepository exposes indexed discovery for recovery
+// reconciliation without widening the interface used by ordinary intent flows.
+type CandidateIntentSourceDigestRepository interface {
+	CandidateIntentsBySourceReleaseDigest(context.Context, string) ([]FinalizedCandidateIntent, error)
+}
+
+// FinalizedCandidateIntent is an intent matched by its S2C source release
+// digest together with the candidate explicitly finalized from that intent.
+type FinalizedCandidateIntent struct {
+	Intent    *CandidateIntentRecord `json:"intent"`
+	Candidate *CandidateRecord       `json:"candidate"`
 }
 
 // PublicationReceiptRepository stores producer-attributed external effects
@@ -312,6 +337,170 @@ func (r *SQLRepository) GetCandidate(ctx context.Context, id string) (*Candidate
 	}
 	record.Candidate = canonical
 	return &record, nil
+}
+
+func (r *SQLRepository) RegisterCandidateIntent(ctx context.Context, intent CandidateIntent) (*CandidateIntentRecord, error) {
+	canonical, err := intent.Canonical()
+	if err != nil {
+		return nil, err
+	}
+	destination, err := r.GetDestinationRevision(ctx, canonical.DestinationRevisionID)
+	if err != nil || destination == nil {
+		return nil, fmt.Errorf("candidate intent destination revision %q is not registered", canonical.DestinationRevisionID)
+	}
+	kind := canonicalDestinationKind(destination.Revision.Kind)
+	if kind != "lpbs" && kind != "cloud" {
+		return nil, fmt.Errorf("candidate intent destination revision %q is not a supported LPBS or cloud destination", canonical.DestinationRevisionID)
+	}
+	if destination.Revision.Channel != canonical.Channel {
+		return nil, fmt.Errorf("candidate intent channel does not match destination revision %q", canonical.DestinationRevisionID)
+	}
+	id, err := canonical.ID()
+	if err != nil {
+		return nil, err
+	}
+	payload, err := json.Marshal(canonical)
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now().UTC()
+	if _, err := r.db.ExecContext(ctx, `
+		INSERT INTO release_candidate_intents (candidate_intent_id, canonical_json, created_at)
+		VALUES ($1, $2, $3) ON CONFLICT (candidate_intent_id) DO NOTHING
+	`, id, string(payload), now); err != nil {
+		return nil, fmt.Errorf("register candidate intent: %w", err)
+	}
+	return r.GetCandidateIntent(ctx, id)
+}
+
+func (r *SQLRepository) GetCandidateIntent(ctx context.Context, id string) (*CandidateIntentRecord, error) {
+	var raw string
+	var record CandidateIntentRecord
+	err := r.db.QueryRowContext(ctx, `
+		SELECT candidate_intent_id, canonical_json, created_at
+		FROM release_candidate_intents WHERE candidate_intent_id = $1
+	`, strings.TrimSpace(id)).Scan(&record.ID, &raw, &record.CreatedAt)
+	if err != nil {
+		return nil, err
+	}
+	if err := json.Unmarshal([]byte(raw), &record.CandidateIntent); err != nil {
+		return nil, fmt.Errorf("decode candidate intent %q: %w", id, err)
+	}
+	canonical, err := record.CandidateIntent.Canonical()
+	if err != nil {
+		return nil, fmt.Errorf("stored candidate intent %q is invalid: %w", id, err)
+	}
+	computedID, err := canonical.ID()
+	if err != nil || computedID != record.ID {
+		return nil, fmt.Errorf("stored candidate intent %q failed identity verification", id)
+	}
+	record.CandidateIntent = canonical
+	return &record, nil
+}
+
+// BindCandidateIntent durably records which finalized candidate came from an
+// S2D materialization of this exact pre-build intent. The binding is immutable.
+func (r *SQLRepository) BindCandidateIntent(ctx context.Context, intentID, candidateID string) error {
+	intentID, candidateID = strings.TrimSpace(intentID), strings.TrimSpace(candidateID)
+	if intentID == "" || candidateID == "" {
+		return fmt.Errorf("candidate intent and candidate IDs are required")
+	}
+	if _, err := r.GetCandidateIntent(ctx, intentID); err != nil {
+		return fmt.Errorf("load candidate intent: %w", err)
+	}
+	if _, err := r.GetCandidate(ctx, candidateID); err != nil {
+		return fmt.Errorf("load finalized candidate: %w", err)
+	}
+	_, err := r.db.ExecContext(ctx, `INSERT INTO release_candidate_intent_finalizations (candidate_intent_id, candidate_id) VALUES ($1, $2) ON CONFLICT (candidate_intent_id) DO NOTHING`, intentID, candidateID)
+	if err != nil {
+		return fmt.Errorf("bind finalized candidate to intent: %w", err)
+	}
+	stored, err := r.CandidateIntentCandidate(ctx, intentID)
+	if err != nil {
+		return err
+	}
+	if stored != candidateID {
+		return fmt.Errorf("candidate intent %q is already finalized as candidate %q", intentID, stored)
+	}
+	return nil
+}
+
+func (r *SQLRepository) CandidateIntentCandidate(ctx context.Context, intentID string) (string, error) {
+	var candidateID string
+	err := r.db.QueryRowContext(ctx, `SELECT candidate_id FROM release_candidate_intent_finalizations WHERE candidate_intent_id = $1`, strings.TrimSpace(intentID)).Scan(&candidateID)
+	if err != nil {
+		return "", err
+	}
+	return candidateID, nil
+}
+
+// CandidateIntentForCandidate returns the single immutable intent finalized
+// into candidateID. The finalization table is the authoritative join; callers
+// must not infer this relationship from matching commits or digests.
+func (r *SQLRepository) CandidateIntentForCandidate(ctx context.Context, candidateID string) (string, error) {
+	var intentID string
+	err := r.db.QueryRowContext(ctx, `SELECT candidate_intent_id FROM release_candidate_intent_finalizations WHERE candidate_id = $1`, strings.TrimSpace(candidateID)).Scan(&intentID)
+	if err != nil {
+		return "", err
+	}
+	return intentID, nil
+}
+
+// CandidateIntentsBySourceReleaseDigest returns every finalized intent whose
+// canonical source digest matches. Digest lookup is only a discovery key: the
+// finalization table and verified candidate record establish provenance.
+func (r *SQLRepository) CandidateIntentsBySourceReleaseDigest(ctx context.Context, digest string) ([]FinalizedCandidateIntent, error) {
+	digest = strings.ToLower(strings.TrimSpace(digest))
+	if len(digest) != 64 {
+		return nil, fmt.Errorf("source release digest must be a bare SHA256")
+	}
+	if _, err := hex.DecodeString(digest); err != nil {
+		return nil, fmt.Errorf("source release digest must be a bare SHA256")
+	}
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT candidate_intent_id FROM release_candidate_intents
+		WHERE json_extract(canonical_json, '$.source_release_digest') = $1
+		ORDER BY candidate_intent_id
+	`, digest)
+	if err != nil {
+		return nil, fmt.Errorf("find candidate intents by source release digest: %w", err)
+	}
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	results := make([]FinalizedCandidateIntent, 0, len(ids))
+	for _, id := range ids {
+		intent, err := r.GetCandidateIntent(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		candidateID, err := r.CandidateIntentCandidate(ctx, id)
+		if err != nil {
+			if err == sql.ErrNoRows {
+				continue
+			}
+			return nil, fmt.Errorf("load finalization for candidate intent %q: %w", id, err)
+		}
+		boundIntentID, err := r.CandidateIntentForCandidate(ctx, candidateID)
+		if err != nil || boundIntentID != id {
+			return nil, fmt.Errorf("candidate intent %q finalization is not reciprocal", id)
+		}
+		candidate, err := r.GetCandidate(ctx, candidateID)
+		if err != nil {
+			return nil, fmt.Errorf("load finalized candidate %q: %w", candidateID, err)
+		}
+		results = append(results, FinalizedCandidateIntent{Intent: intent, Candidate: candidate})
+	}
+	return results, nil
 }
 
 func (r *SQLRepository) RegisterDestinationRevision(ctx context.Context, revision DestinationRevision) (*DestinationRevisionRecord, error) {

@@ -8,7 +8,7 @@ vi.mock('../hooks/useTierLimitsForm');
 vi.mock('../components/AdminLayout', () => ({ AdminLayout: ({ children }: { children: React.ReactNode }) => <main>{children}</main> }));
 vi.mock('../components/PageHeader', () => ({ PageHeader: ({ title }: { title: string }) => <h1>{title}</h1> }));
 const addToast = vi.fn();
-vi.mock('../../../shared/ui/useToast', () => ({ useToast: () => ({ addToast }) }));
+vi.mock('../../../shared/ui/useNotifications', () => ({ useNotifications: () => ({ addToast }) }));
 
 function formState(overrides: Record<string, unknown> = {}) {
   return {

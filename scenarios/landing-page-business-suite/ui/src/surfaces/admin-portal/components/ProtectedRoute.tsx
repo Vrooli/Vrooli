@@ -7,9 +7,9 @@ export function ProtectedRoute({ children }: { children?: React.ReactNode }) {
 
   if (isSessionLoading) {
     return (
-      <div className="min-h-full flex items-center justify-center bg-slate-950 text-slate-200">
+      <div className="min-h-full flex items-center justify-center bg-app-surface text-app-muted-foreground">
         <div className="text-center">
-          <p className="text-sm uppercase tracking-wide text-slate-500">Verifying admin session</p>
+          <p className="text-sm uppercase tracking-wide text-app-muted-foreground">Verifying admin session</p>
           <p className="text-lg font-semibold mt-2">Please hold on...</p>
         </div>
       </div>

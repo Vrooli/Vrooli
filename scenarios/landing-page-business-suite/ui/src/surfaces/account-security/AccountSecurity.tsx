@@ -3,8 +3,11 @@ import { Link, Navigate } from 'react-router-dom';
 import { beginPasskeyRegistration, completeAccountReauthentication, finishPasskeyRegistration, listAccountSessions, listPasskeys, renamePasskey, revokeAccountSession, revokeOtherAccountSessions, startAccountReauthentication, type AccountSession } from '../../shared/api';
 import { credentialToJSON, isPasskeySupported, toCreationOptions, toRequestOptions } from '../user-auth/lib/webauthn';
 import { useUserAuth } from '../../app/providers/useUserAuth';
+import { ResponsiveDialog } from '@vrooli/react-component-library/ResponsiveDialog/1';
+import { useActionDialogs } from '../../shared/ui/ActionDialogProvider';
 
 export function AccountSecurity() {
+  const { requestText } = useActionDialogs();
   const { isAuthenticated, isSessionLoading, user } = useUserAuth();
   const accountId = user?.id ?? null;
   const [sessions, setSessions] = useState<AccountSession[]>([]);
@@ -120,7 +123,7 @@ export function AccountSecurity() {
           <h2 id="passkeys-title">Passkeys</h2>
           <p className="auth-subtitle">Use a device passkey for faster sign-in.</p>
           {isPasskeySupported() && <button type="button" className="button button-secondary" onClick={() => void addPasskey()} disabled={busy}>Add a passkey</button>}
-          <ul aria-label="Saved passkeys" className="account-session-list">{passkeys.map((passkey) => <li key={passkey.id} className="account-session-row"><strong>{passkey.nickname}</strong><button type="button" className="button button-quiet" disabled={busy} onClick={() => { const next = window.prompt('Passkey name', passkey.nickname); if (next) void renamePasskey(passkey.id, next).then(() => setPasskeys((current) => current.map((item) => item.id === passkey.id ? { ...item, nickname: next } : item))); }}>Rename</button><button type="button" className="button button-quiet" disabled={busy} onClick={() => void import('../../shared/api').then(({ revokePasskey }) => revokePasskey(passkey.id)).then(() => setPasskeys((current) => current.filter((item) => item.id !== passkey.id)))}>Remove</button></li>)}</ul>
+          <ul aria-label="Saved passkeys" className="account-session-list">{passkeys.map((passkey) => <li key={passkey.id} className="account-session-row"><strong>{passkey.nickname}</strong><button type="button" className="button button-quiet" disabled={busy} onClick={() => { void (async () => { const next = await requestText('Rename passkey', 'Passkey name', passkey.nickname); if (next) await renamePasskey(passkey.id, next).then(() => setPasskeys((current) => current.map((item) => item.id === passkey.id ? { ...item, nickname: next } : item))); })(); }}>Rename</button><button type="button" className="button button-quiet" disabled={busy} onClick={() => void import('../../shared/api').then(({ revokePasskey }) => revokePasskey(passkey.id)).then(() => setPasskeys((current) => current.filter((item) => item.id !== passkey.id)))}>Remove</button></li>)}</ul>
         </section>
         <ul className="account-session-list" aria-label="Active sessions">
           {sessions.map((session) => (
@@ -134,8 +137,14 @@ export function AccountSecurity() {
           ))}
         </ul>
         {sessions.length === 0 && <p>No active sessions were found.</p>}
-        {reauthOpen && <div role="dialog" aria-modal="true" aria-labelledby="reauth-title" className="auth-dialog">
-          <h2 id="reauth-title">Verify your identity</h2>
+        {reauthOpen && <ResponsiveDialog
+          open
+          onClose={() => { if (!busy) { setReauthOpen(false); setCode(''); } }}
+          title="Verify your identity"
+          closeLabel="Close identity verification"
+          size="sm"
+          contentClassName="space-y-3"
+        >
           <p>We sent a one-time code to your sign-in email.</p>
           <label htmlFor="reauth-code">Verification code</label>
           <input id="reauth-code" value={code} onChange={(event) => setCode(event.target.value)} inputMode="numeric" autoComplete="one-time-code" />
@@ -144,7 +153,7 @@ export function AccountSecurity() {
             {reauthPasskey && isPasskeySupported() && <button type="button" className="button button-secondary" onClick={() => void reauthenticateWithPasskey()} disabled={busy}>Use a passkey</button>}
             <button type="button" className="button button-quiet" onClick={() => setReauthOpen(false)} disabled={busy}>Cancel</button>
           </div>
-        </div>}
+        </ResponsiveDialog>}
       </section>
     </main>
   );

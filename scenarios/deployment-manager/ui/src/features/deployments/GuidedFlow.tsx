@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -14,10 +14,10 @@ import {
 import { analyzeDependencies, listProfiles } from "../../lib/api";
 import { TIER_OPTIONS, TierKey, getTierByKey, getFitnessColor, buildScenarioOptions, getFirstMatchingTierKey } from "../../lib/tiers";
 import { cn } from "../../lib/utils";
-import { Badge } from "../../components/ui/badge";
-import { Button } from "../../components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../components/ui/card";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { Label } from "../../components/ui/label";
 import { SelectableCard } from "../../components/ui/selectable-card";
 
@@ -29,6 +29,7 @@ type GuidedFlowProps = {
 type FlowMode = "manual" | "profile";
 
 export function GuidedFlow({ open, onClose }: GuidedFlowProps) {
+  const navigate = useNavigate();
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [mode, setMode] = useState<FlowMode>("manual");
   const [scenario, setScenario] = useState("");
@@ -102,7 +103,7 @@ export function GuidedFlow({ open, onClose }: GuidedFlowProps) {
               <h2 className="text-xl font-semibold">Make this scenario deployable</h2>
             </div>
           </div>
-          <Button variant="ghost" onClick={() => { onClose(); reset(); }}>
+          <Button variant="ghost" onClick={() => { onClose(); reset(); }} size="lg" shape="pill">
             Close
           </Button>
         </div>
@@ -178,7 +179,7 @@ export function GuidedFlow({ open, onClose }: GuidedFlowProps) {
                       variant={mode === "profile" ? "secondary" : "outline"}
                       onClick={() => { setMode("profile"); setStep(1); }}
                       className="gap-2"
-                    >
+                     shape="pill">
                       <UserCircle2 className="h-4 w-4" />
                       Select profile
                     </Button>
@@ -187,7 +188,7 @@ export function GuidedFlow({ open, onClose }: GuidedFlowProps) {
                       variant={mode === "manual" ? "secondary" : "outline"}
                       onClick={() => { setMode("manual"); setSelectedProfileId(null); }}
                       className="gap-2"
-                    >
+                     shape="pill">
                       Manual scenario/tier
                     </Button>
                   </div>
@@ -215,7 +216,7 @@ export function GuidedFlow({ open, onClose }: GuidedFlowProps) {
                             <p className="text-xs text-slate-400">Scenario: {p.scenario}</p>
                             <div className="flex flex-wrap gap-1 mt-2">
                               {p.tiers.map((t) => (
-                                <Badge key={t} variant="outline" className="text-[10px]">
+                                <Badge key={t} tone="neutral" className="text-[10px]">
                                   Tier {t}
                                 </Badge>
                               ))}
@@ -280,7 +281,7 @@ export function GuidedFlow({ open, onClose }: GuidedFlowProps) {
                     <Button
                       onClick={startAnalysis}
                       disabled={!scenario || (mode === "profile" && !selectedProfileId) || isFetching}
-                    >
+                     variant="primary" size="lg" shape="pill">
                       {isFetching && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                       Run analysis
                     </Button>
@@ -311,9 +312,9 @@ export function GuidedFlow({ open, onClose }: GuidedFlowProps) {
                   {data && !isFetching && (
                     <div className="space-y-4">
                       <div className="flex flex-wrap items-center gap-2">
-                        <Badge variant="secondary">Scenario: {data.scenario}</Badge>
-                        <Badge variant="secondary">Tier: {selectedTier?.label}</Badge>
-                        <Badge variant="outline">Dependencies: {Object.keys(data.dependencies || {}).length}</Badge>
+                        <Badge tone="neutral">Scenario: {data.scenario}</Badge>
+                        <Badge tone="neutral">Tier: {selectedTier?.label}</Badge>
+                        <Badge tone="neutral">Dependencies: {Object.keys(data.dependencies || {}).length}</Badge>
                       </div>
                       <div className="rounded-lg border border-white/10 bg-white/5 p-4">
                         <div className="flex items-center justify-between">
@@ -356,14 +357,14 @@ export function GuidedFlow({ open, onClose }: GuidedFlowProps) {
                               Open the analyzer with this scenario prefilled.
                             </p>
                             <Link to={`/analyze?scenario=${encodeURIComponent(data.scenario)}`}>
-                              <Button variant="secondary" className="w-full">
+                              <Button variant="secondary" className="w-full" size="lg" shape="pill">
                                 Open analyzer
                               </Button>
                             </Link>
                           </CardContent>
                         </Card>
                         <Card className="border-white/10 bg-white/5 relative overflow-hidden">
-                          <Badge className="absolute right-3 top-3" variant="secondary">Recommended</Badge>
+                          <Badge className="absolute right-3 top-3" tone="neutral">Recommended</Badge>
                           <CardHeader>
                             <CardTitle className="text-base">Plan swaps + secrets</CardTitle>
                             <CardDescription>Create a profile to manage decisions</CardDescription>
@@ -375,7 +376,7 @@ export function GuidedFlow({ open, onClose }: GuidedFlowProps) {
                             <Link
                               to={`/profiles/new?scenario=${encodeURIComponent(data.scenario)}&tier=${selectedTier?.id ?? 2}`}
                             >
-                              <Button className="w-full">
+                              <Button className="w-full" variant="primary" size="lg" shape="pill">
                                 Create profile
                               </Button>
                             </Link>
@@ -391,12 +392,10 @@ export function GuidedFlow({ open, onClose }: GuidedFlowProps) {
                               Final step once swaps/secrets are settled.
                             </p>
                             <div className="flex flex-col gap-2">
-                              <Button variant="outline" className="w-full" asChild>
-                                <Link to="/deployments">
-                                  Go to deployments
-                                </Link>
+                              <Button variant="outline" className="w-full" onClick={() => navigate("/deployments")} size="lg" shape="pill">
+                                Go to deployments
                               </Button>
-                              <Button variant="ghost" className="w-full" onClick={() => setStep(3)}>
+                              <Button variant="ghost" className="w-full" onClick={() => setStep(3)} size="lg" shape="pill">
                                 Continue guided flow
                               </Button>
                             </div>
@@ -406,13 +405,13 @@ export function GuidedFlow({ open, onClose }: GuidedFlowProps) {
                     </div>
                   )}
                   <div className="flex items-center justify-between pt-2">
-                    <Button variant="outline" onClick={() => { setStep(1); }}>
+                    <Button variant="outline" onClick={() => { setStep(1); }} size="lg" shape="pill">
                       <ArrowLeft className="mr-2 h-4 w-4" />
                       Back
                     </Button>
                     <div className="flex gap-2">
-                      <Button variant="ghost" onClick={reset}>Start over</Button>
-                      <Button onClick={() => setStep(3)} disabled={!data || isFetching}>
+                      <Button variant="ghost" onClick={reset} size="lg" shape="pill">Start over</Button>
+                      <Button onClick={() => setStep(3)} disabled={!data || isFetching} variant="primary" size="lg" shape="pill">
                         Next
                         <ArrowRight className="ml-2 h-4 w-4" />
                       </Button>
@@ -436,15 +435,15 @@ export function GuidedFlow({ open, onClose }: GuidedFlowProps) {
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <Link to="/deployments">
-                      <Button className="w-full">Open deployments hub</Button>
+                      <Button className="w-full" variant="primary" size="lg" shape="pill">Open deployments hub</Button>
                     </Link>
                     <Link to="/profiles">
-                      <Button variant="secondary" className="w-full">Review profiles</Button>
+                      <Button variant="secondary" className="w-full" size="lg" shape="pill">Review profiles</Button>
                     </Link>
                     <Link to={`/analyze${scenario ? `?scenario=${encodeURIComponent(scenario)}` : ""}`}>
-                      <Button variant="outline" className="w-full">Re-run analysis</Button>
+                      <Button variant="outline" className="w-full" size="lg" shape="pill">Re-run analysis</Button>
                     </Link>
-                    <Button variant="ghost" className="w-full" onClick={() => { onClose(); reset(); }}>
+                    <Button variant="ghost" className="w-full" onClick={() => { onClose(); reset(); }} size="lg" shape="pill">
                       Finish guided flow
                     </Button>
                   </div>
@@ -452,15 +451,15 @@ export function GuidedFlow({ open, onClose }: GuidedFlowProps) {
                     This flow mirrors the scenario-to-desktop 3-part onboarding so new users can follow the same mental model: choose a target, fix blockers, export/deploy.
                   </div>
                   <div className="flex items-center justify-between pt-2">
-                    <Button variant="outline" onClick={() => setStep(2)}>
+                    <Button variant="outline" onClick={() => setStep(2)} size="lg" shape="pill">
                       <ArrowLeft className="mr-2 h-4 w-4" />
                       Back
                     </Button>
                     <div className="flex gap-2">
-                      <Button variant="ghost" onClick={() => { onClose(); reset(); }}>
+                      <Button variant="ghost" onClick={() => { onClose(); reset(); }} size="lg" shape="pill">
                         Finish here
                       </Button>
-                      <Button onClick={() => setStep(4)}>
+                      <Button onClick={() => setStep(4)} variant="primary" size="lg" shape="pill">
                         Continue to issue resolution
                         <ArrowRight className="ml-2 h-4 w-4" />
                       </Button>
@@ -491,10 +490,10 @@ export function GuidedFlow({ open, onClose }: GuidedFlowProps) {
                     </p>
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
-                    <Button variant="secondary" className="w-full" asChild>
-                      <Link to="/deployments">Go to deployments</Link>
+                    <Button variant="secondary" className="w-full" onClick={() => navigate("/deployments")} size="lg" shape="pill">
+                      Go to deployments
                     </Button>
-                    <Button variant="outline" className="w-full" onClick={() => { onClose(); reset(); }}>
+                    <Button variant="outline" className="w-full" onClick={() => { onClose(); reset(); }} size="lg" shape="pill">
                       Finish flow
                     </Button>
                   </div>

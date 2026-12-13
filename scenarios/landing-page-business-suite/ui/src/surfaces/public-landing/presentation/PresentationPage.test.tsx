@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { PresentationPage, type PresentationPageProps } from './PresentationPage';
+import { ConstellationFigure, StarField } from './ConstellationSky';
+import { AQUILA } from './constellations';
 import { actionKey } from './types';
 import { safeHref } from './links';
 import { assertRendererContract } from './contract';
@@ -18,6 +20,49 @@ const fixture = (studio = false): PresentationPageProps =>
 afterEach(cleanup);
 
 describe('Signal and Studio presentation', () => {
+  it('keeps chart glow stops on the page accent token without inline styles', () => {
+    const { container } = render(<ConstellationFigure chart={AQUILA} />);
+    const stops = [...container.querySelectorAll('stop')];
+    expect(stops.map(stop => [stop.getAttribute('class'), stop.getAttribute('offset'), stop.getAttribute('stop-opacity')])).toEqual([
+      ['chart-glow-stop', '0', '.62'],
+      ['chart-glow-stop', '.42', '.20'],
+      ['chart-glow-stop', '1', '0'],
+    ]);
+    expect(stops.every(stop => !stop.hasAttribute('style'))).toBe(true);
+  });
+
+  it('keeps constellation geometry and stagger timing deterministic', () => {
+    const { container } = render(<ConstellationFigure chart={AQUILA} />);
+    const edge = container.querySelector('.chart-edge');
+    const firstPair = AQUILA.edges[0];
+    if (!edge || !firstPair) throw new Error('Constellation fixture needs an edge');
+    const [from, to] = firstPair;
+    const a = AQUILA.stars.find(star => star.id === from);
+    const b = AQUILA.stars.find(star => star.id === to);
+    if (!a || !b) throw new Error('Constellation fixture edge must resolve');
+    expect(edge.getAttribute('d')).toBe(`M${String(a.x)} ${String(a.y)} L${String(b.x)} ${String(b.y)}`);
+    expect(edge.getAttribute('style')).toContain('--chart-d: 0.95s');
+    expect(edge.getAttribute('style')).toContain(`--chart-len: ${Math.hypot(b.x - a.x, b.y - a.y).toFixed(1)}`);
+    expect(container.querySelector('.chart-halo')?.getAttribute('style')).toContain('--chart-d: 0.30s');
+  });
+
+  it('keeps the star field deterministic and idle when reduced motion is requested', () => {
+    const requestFrame = vi.fn(() => 1);
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })));
+    vi.stubGlobal('requestAnimationFrame', requestFrame);
+    try {
+      const first = render(<StarField />);
+      const firstPosition = first.container.querySelector('.star-layer i')?.getAttribute('style');
+      first.unmount();
+      const second = render(<StarField />);
+      expect(second.container.querySelector('.star-layer i')?.getAttribute('style')).toBe(firstPosition);
+      expect(second.container.querySelector('.sky-ground')).toBeInTheDocument();
+      expect(requestFrame).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it.each(['ArrowUp', 'ArrowLeft', 'ArrowDown'])('wraps artifact selection with %s while keeping one keyboard tab stop and linked visible panel', key => {
     render(<PresentationPage {...fixture()} />);
     const tabs = screen.getAllByRole('tab');
@@ -208,8 +253,8 @@ describe('Signal and Studio presentation', () => {
     catalog.content.app_keys.reverse();
     const { container } = render(<PresentationPage {...props} />);
     expect(container.querySelectorAll('[data-hero-app-key]')).toHaveLength(2);
-    expect(container.querySelector('[data-hero-app-key="backdrop-studio"]')?.querySelectorAll('.art-print')).toHaveLength(2);
-    expect([...container.querySelectorAll('[data-app-key]')].map(node => node.getAttribute('data-app-key'))).toEqual(['backdrop-studio', 'web-console']);
+    expect(container.querySelector('[data-hero-app-key="graphics-studio"]')?.querySelectorAll('.art-print')).toHaveLength(2);
+    expect([...container.querySelectorAll('[data-app-key]')].map(node => node.getAttribute('data-app-key'))).toEqual(['graphics-studio', 'web-console']);
     expect(container.querySelectorAll('.product-card-visual button')).toHaveLength(0);
     expect(screen.queryByText('Browser Automation Studio')).toBeNull();
   });

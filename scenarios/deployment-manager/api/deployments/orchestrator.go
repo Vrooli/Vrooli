@@ -81,17 +81,28 @@ type DeployDesktopRequest struct {
 	AuthorizationCheck func(context.Context) error `json:"-"`
 	// ReadinessReviewKey is the approved review the release started under;
 	// the cloud owner re-checks it before any publication effect.
-	ReadinessReviewKey string `json:"readiness_review_key,omitempty"`
+	ReadinessReviewKey     string `json:"readiness_review_key,omitempty"`
+	ReadinessPolicyVersion int    `json:"readiness_policy_version,omitempty"`
 	// CloudManifest opts this governed release into scenario-to-cloud's VPS
 	// lifecycle. The cloud service remains the owner of secrets and remote
 	// effects; DM records the receipt it returns.
-	CloudManifest                 json.RawMessage `json:"cloud_manifest,omitempty"`
-	CloudDeploymentName           string          `json:"cloud_deployment_name,omitempty"`
-	CloudBundlePath               string          `json:"cloud_bundle_path,omitempty"`
-	CloudBundleSHA256             string          `json:"cloud_bundle_sha256,omitempty"`
-	CloudBundleSizeBytes          int64           `json:"cloud_bundle_size_bytes,omitempty"`
-	CloudComputeManagerInstanceID string          `json:"cloud_compute_manager_instance_id,omitempty"`
-	CloudRunPreflight             bool            `json:"cloud_run_preflight,omitempty"`
+	CloudManifest                     json.RawMessage `json:"cloud_manifest,omitempty"`
+	CloudExistingDeploymentID         string          `json:"cloud_existing_deployment_id,omitempty"`
+	CloudTargetID                     string          `json:"cloud_target_id,omitempty"`
+	CloudDataCompatibility            string          `json:"cloud_data_compatibility,omitempty"`
+	CloudExpectedTargetFingerprint    string          `json:"cloud_expected_target_fingerprint,omitempty"`
+	CloudExpectedDeploymentFence      uint64          `json:"cloud_expected_deployment_fence,omitempty"`
+	CloudExpectedCurrentBundleSHA256  string          `json:"cloud_expected_current_bundle_sha256,omitempty"`
+	CloudExpectedCurrentReleaseDigest string          `json:"cloud_expected_current_release_digest,omitempty"`
+	CloudDeploymentName               string          `json:"cloud_deployment_name,omitempty"`
+	CloudBundlePath                   string          `json:"cloud_bundle_path,omitempty"`
+	CloudBundleSHA256                 string          `json:"cloud_bundle_sha256,omitempty"`
+	CloudBundleSizeBytes              int64           `json:"cloud_bundle_size_bytes,omitempty"`
+	CloudReviewedPlanDigest           string          `json:"cloud_reviewed_plan_digest,omitempty"`
+	CloudCandidateReleaseDigest       string          `json:"cloud_candidate_release_digest,omitempty"`
+	CloudCandidateSourceRevision      string          `json:"cloud_candidate_source_revision,omitempty"`
+	CloudComputeManagerInstanceID     string          `json:"cloud_compute_manager_instance_id,omitempty"`
+	CloudRunPreflight                 bool            `json:"cloud_run_preflight,omitempty"`
 }
 
 // Recover routes an exact release recovery request to the owning cloud
@@ -300,18 +311,19 @@ type OrchestrationStep struct {
 
 // Orchestrator handles the full desktop deployment workflow.
 type Orchestrator struct {
-	profileRepo           profiles.Repository
-	approvalsRepo         ApprovalsRepository
-	publishedVersionsRepo PublishedVersionsRepository
-	releasesRepo          releases.Repository
-	releaseIdentity       releases.IdentityRepository
-	lpbsConfigRepo        profiles.LPBSReleaseConfigRepository
-	publishPipelineRunner publishPipelineRunner
-	cloudClient           CloudHealthClient
-	lpbsClient            LPBSReleaseClient
-	commandRunner         commandRunner
-	vrooli                string
-	log                   func(string, map[string]interface{})
+	profileRepo              profiles.Repository
+	approvalsRepo            ApprovalsRepository
+	publishedVersionsRepo    PublishedVersionsRepository
+	releasesRepo             releases.Repository
+	releaseIdentity          releases.IdentityRepository
+	lpbsConfigRepo           profiles.LPBSReleaseConfigRepository
+	publishPipelineRunner    publishPipelineRunner
+	cloudClient              CloudHealthClient
+	targetVerificationClient CloudTargetVerificationClient
+	lpbsClient               LPBSReleaseClient
+	commandRunner            commandRunner
+	vrooli                   string
+	log                      func(string, map[string]interface{})
 }
 
 // GetCloudRecoveryOperation performs an exact, read-only lookup through the
@@ -357,17 +369,18 @@ func NewOrchestratorFull(
 ) *Orchestrator {
 	vrooli := resolveRepoRoot()
 	return &Orchestrator{
-		profileRepo:           profileRepo,
-		approvalsRepo:         approvalsRepo,
-		publishedVersionsRepo: publishedVersionsRepo,
-		releasesRepo:          releasesRepo,
-		releaseIdentity:       identityRepository(releasesRepo),
-		lpbsConfigRepo:        lpbsConfigRepo,
-		cloudClient:           cloudClient,
-		lpbsClient:            lpbsClient,
-		commandRunner:         processCommandRunner{},
-		vrooli:                vrooli,
-		log:                   log,
+		profileRepo:              profileRepo,
+		approvalsRepo:            approvalsRepo,
+		publishedVersionsRepo:    publishedVersionsRepo,
+		releasesRepo:             releasesRepo,
+		releaseIdentity:          identityRepository(releasesRepo),
+		lpbsConfigRepo:           lpbsConfigRepo,
+		cloudClient:              cloudClient,
+		targetVerificationClient: NewTestGenieEvidenceClient(),
+		lpbsClient:               lpbsClient,
+		commandRunner:            processCommandRunner{},
+		vrooli:                   vrooli,
+		log:                      log,
 	}
 }
 

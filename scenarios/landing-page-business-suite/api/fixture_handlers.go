@@ -1,9 +1,7 @@
 package main
 
 import (
-	"crypto/sha256"
 	"database/sql"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"net"
@@ -13,6 +11,7 @@ import (
 	"time"
 
 	"github.com/vrooli/api-core/database"
+	"landing-page-business-suite-api/internal/fixtureseed"
 )
 
 // Fixture commands are deliberately HTTP-visible only on a local development
@@ -125,63 +124,36 @@ func (s *Server) fixtureSeed(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusServiceUnavailable, err.Error(), ApiErrorTypeServerError)
 		return
 	}
-	tx, err := db.BeginTx(ctx, nil)
-	if err != nil {
-		writeJSONError(w, http.StatusServiceUnavailable, "fixture database unavailable", ApiErrorTypeServerError)
-		return
-	}
-	defer func() { _ = tx.Rollback() }()
-	var userID string
-	if err := tx.QueryRowContext(ctx, `
-		INSERT INTO users (email, email_verified, updated_at, last_login_at)
-		VALUES ($1, TRUE, NOW(), NOW())
-		ON CONFLICT (email) DO UPDATE SET email_verified = TRUE, updated_at = NOW()
-		RETURNING id`, request.Email).Scan(&userID); err != nil {
-		writeJSONError(w, http.StatusInternalServerError, "seed fixture user failed", ApiErrorTypeServerError)
-		return
-	}
-	fixtureID := fixtureSubscriptionID(request.Email)
-	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO subscriptions (subscription_id, customer_id, customer_email, status, plan_tier, price_id, bundle_key, created_at, updated_at)
-		VALUES ($1, $2, $3, 'active', $4, $5, $6, NOW(), NOW())
-		ON CONFLICT (subscription_id) DO UPDATE SET customer_email = EXCLUDED.customer_email, status = 'active', plan_tier = EXCLUDED.plan_tier, bundle_key = EXCLUDED.bundle_key, updated_at = NOW()`,
-		fixtureID, userID, request.Email, request.Tier, "fixture_"+request.Tier, request.BundleKey); err != nil {
-		writeJSONError(w, http.StatusInternalServerError, "seed fixture subscription failed", ApiErrorTypeServerError)
-		return
-	}
-	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO credit_wallets (customer_email, balance_credits, updated_at)
-		VALUES ($1, $2, NOW())
-		ON CONFLICT (customer_email) DO UPDATE SET balance_credits = EXCLUDED.balance_credits, updated_at = NOW()`, request.Email, request.CreditBalance); err != nil {
-		writeJSONError(w, http.StatusInternalServerError, "seed fixture wallet failed", ApiErrorTypeServerError)
-		return
-	}
-	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO subscription_tier_limits (tier_id, limit_type, limit_key, limit_value, app_bundle_key, reset_period)
-		VALUES ($1, 'cost_based', 'ai_credits', $2, $3, 'monthly')
-		ON CONFLICT (tier_id, limit_type, limit_key, app_bundle_key) DO UPDATE SET limit_value = EXCLUDED.limit_value, updated_at = NOW()`,
-		request.Tier, request.CreditBalance, request.BundleKey); err != nil {
-		writeJSONError(w, http.StatusInternalServerError, "seed fixture tier limit failed", ApiErrorTypeServerError)
-		return
-	}
 	leaseBundleKey := strings.TrimSpace(resolveConfig("BUNDLE_KEY"))
 	if leaseBundleKey == "" {
 		leaseBundleKey = "business_suite"
 	}
-	workflowLimit := int64(0)
-	if request.Tier != "free" {
-		workflowLimit = 100
-	}
-	if _, err := tx.ExecContext(ctx, `
-		INSERT INTO subscription_tier_limits (tier_id, limit_type, limit_key, limit_value, app_bundle_key, reset_period)
-		VALUES ($1, 'count_based', 'workflow_executions', $2, $3, 'monthly')
-		ON CONFLICT (tier_id, limit_type, limit_key, app_bundle_key) DO UPDATE SET limit_value = EXCLUDED.limit_value, updated_at = NOW()`,
-		request.Tier, workflowLimit, leaseBundleKey); err != nil {
-		writeJSONError(w, http.StatusInternalServerError, "seed fixture workflow limit failed", ApiErrorTypeServerError)
-		return
-	}
-	if err := tx.Commit(); err != nil {
-		writeJSONError(w, http.StatusInternalServerError, "commit fixture seed failed", ApiErrorTypeServerError)
+	fixtureID, err := fixtureseed.New(db).Seed(ctx, fixtureseed.SeedRequest{
+		Email: request.Email, Tier: request.Tier, CreditBalance: request.CreditBalance,
+		BundleKey: request.BundleKey, LeaseBundleKey: leaseBundleKey,
+	})
+	if err != nil {
+		message := "seed fixture failed"
+		if errors.Is(err, fixtureseed.ErrDatabaseUnavailable) {
+			message = fixtureseed.ErrDatabaseUnavailable.Error()
+		} else if errors.Is(err, fixtureseed.ErrUser) {
+			message = fixtureseed.ErrUser.Error()
+		} else if errors.Is(err, fixtureseed.ErrSubscription) {
+			message = fixtureseed.ErrSubscription.Error()
+		} else if errors.Is(err, fixtureseed.ErrWallet) {
+			message = fixtureseed.ErrWallet.Error()
+		} else if errors.Is(err, fixtureseed.ErrTierLimit) {
+			message = fixtureseed.ErrTierLimit.Error()
+		} else if errors.Is(err, fixtureseed.ErrWorkflowLimit) {
+			message = fixtureseed.ErrWorkflowLimit.Error()
+		} else if errors.Is(err, fixtureseed.ErrCommit) {
+			message = fixtureseed.ErrCommit.Error()
+		}
+		status := http.StatusInternalServerError
+		if errors.Is(err, fixtureseed.ErrDatabaseUnavailable) {
+			status = http.StatusServiceUnavailable
+		}
+		writeJSONError(w, status, message, ApiErrorTypeServerError)
 		return
 	}
 	writeJSON(w, map[string]any{"email": request.Email, "tier": request.Tier, "credit_balance": request.CreditBalance, "bundle_key": request.BundleKey, "subscription_id": fixtureID, "idempotent": true})
@@ -227,8 +199,8 @@ func (s *Server) fixtureBalance(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusServiceUnavailable, err.Error(), ApiErrorTypeServerError)
 		return
 	}
-	var balance int64
-	if err := db.QueryRowContext(r.Context(), `SELECT COALESCE(balance_credits, 0) FROM credit_wallets WHERE customer_email = $1`, email).Scan(&balance); err != nil && !errors.Is(err, sql.ErrNoRows) {
+	balance, err := fixtureseed.New(db).Balance(r.Context(), email)
+	if err != nil {
 		writeJSONError(w, http.StatusInternalServerError, "read fixture balance failed", ApiErrorTypeServerError)
 		return
 	}
@@ -251,7 +223,7 @@ func (s *Server) fixtureZero(w http.ResponseWriter, r *http.Request) {
 		writeJSONError(w, http.StatusServiceUnavailable, err.Error(), ApiErrorTypeServerError)
 		return
 	}
-	if _, err := db.ExecContext(r.Context(), `UPDATE credit_wallets SET balance_credits = 0, updated_at = NOW() WHERE customer_email = $1`, email); err != nil {
+	if err := fixtureseed.New(db).ZeroBalance(r.Context(), email); err != nil {
 		writeJSONError(w, http.StatusInternalServerError, "zero fixture balance failed", ApiErrorTypeServerError)
 		return
 	}
@@ -286,9 +258,4 @@ func fixtureTier(tier string) bool {
 	default:
 		return false
 	}
-}
-
-func fixtureSubscriptionID(email string) string {
-	digest := sha256.Sum256([]byte(NormalizeEmail(email)))
-	return "fixture_" + hex.EncodeToString(digest[:16])
 }

@@ -201,16 +201,65 @@ func TestCloudManifestBindingAcceptsExactSavedTargetDuringEnrollmentResume(t *te
 }
 
 func TestCloudAcquireIdempotentReplayReusesTheSavedAcquireIntent(t *testing.T) {
-	snapshot, err := json.Marshal(durableDeployRequest{CloudAcquireCompute: true, CloudAcquireRegion: "nbg1", CloudAcquireIdempotencyKey: "dm-acquire:release-op-rel-1", CloudSpendQuoteIdempotencyKey: "dm-acquire:release-op-rel-1", CloudManifest: json.RawMessage(`{"environment":"staging","target":{"type":"vps","vps":{}},"scenario":{"id":"web-console"},"edge":{"domain":"staging.vrooli.com"}}`)})
+	snapshot, err := json.Marshal(durableDeployRequest{CloudAcquireCompute: true, CloudAcquireRegion: "nbg1", CloudAcquireIdempotencyKey: "dm-acquire:release-op-rel-1", CloudSpendQuoteIdempotencyKey: "dm-acquire:release-op-rel-1", CloudReviewedPlanDigest: "sha256:reviewed-plan", CloudManifest: json.RawMessage(`{"environment":"staging","target":{"type":"vps","vps":{}},"scenario":{"id":"web-console"},"edge":{"domain":"staging.vrooli.com"}}`)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	replay := StartRequest{CloudAcquireCompute: true, CloudAcquireRegion: "nbg1", CloudManifest: json.RawMessage(`{"environment":"staging","target":{"type":"vps","vps":{}},"scenario":{"id":"web-console"},"edge":{"domain":"staging.vrooli.com"}}`)}
+	replay := StartRequest{CloudAcquireCompute: true, CloudAcquireRegion: "nbg1", CloudReviewedPlanDigest: "sha256:reviewed-plan", CloudManifest: json.RawMessage(`{"environment":"staging","target":{"type":"vps","vps":{}},"scenario":{"id":"web-console"},"edge":{"domain":"staging.vrooli.com"}}`)}
 	if !sameCloudOperationRequest(snapshot, replay) {
 		t.Fatal("same acquire request did not bind to its persisted intent")
 	}
 	replay.CloudAcquireRegion = "fsn1"
 	if sameCloudOperationRequest(snapshot, replay) {
 		t.Fatal("changed acquisition region replayed the original operation")
+	}
+	replay.CloudAcquireRegion = "nbg1"
+	replay.CloudReviewedPlanDigest = "sha256:other-plan"
+	if sameCloudOperationRequest(snapshot, replay) {
+		t.Fatal("changed reviewed plan digest replayed the original operation")
+	}
+}
+
+func TestValidateCloudUpdateReviewRequiresExactOwnerPreview(t *testing.T) {
+	preview := &CloudUpdatePreview{
+		DeploymentID: "dep-1", TargetID: "host:vps.example", CandidateID: "candidate-1",
+		CandidateReleaseDigest:  "sha256:s2c-candidate",
+		CandidateSourceRevision: "s2c-source",
+		PlanDigest:              "sha256:plan-1", CandidateBundleSHA256: "sha256:" + strings.Repeat("a", 64),
+		CandidateBundleSizeBytes: 456, DataCompatibility: "compatible",
+	}
+	base := StartRequest{
+		CandidateID: "candidate-1", CloudExistingDeploymentID: "dep-1", CloudTargetID: "host:vps.example",
+		CloudReviewedPlanDigest: "sha256:plan-1", CloudDataCompatibility: "compatible",
+		CloudCandidateReleaseDigest:  "sha256:s2c-candidate",
+		CloudCandidateSourceRevision: "s2c-source",
+		CloudManifest:                json.RawMessage(`{"scenario":{"id":"demo"}}`),
+		CloudBundleSHA256:            "sha256:" + strings.Repeat("a", 64), CloudBundleSizeBytes: 456,
+	}
+	if err := validateCloudUpdateReview(base, &ReadinessApproval{CloudUpdatePreview: preview}); err != nil {
+		t.Fatalf("exact approved preview rejected: %v", err)
+	}
+	for name, mutate := range map[string]func(*StartRequest){
+		"wrong deployment":  func(r *StartRequest) { r.CloudExistingDeploymentID = "dep-other" },
+		"wrong target":      func(r *StartRequest) { r.CloudTargetID = "host:other.example" },
+		"wrong plan":        func(r *StartRequest) { r.CloudReviewedPlanDigest = "sha256:plan-other" },
+		"wrong candidate":   func(r *StartRequest) { r.CandidateID = "candidate-other" },
+		"wrong bundle":      func(r *StartRequest) { r.CloudBundleSHA256 = "sha256:" + strings.Repeat("b", 64) },
+		"wrong size":        func(r *StartRequest) { r.CloudBundleSizeBytes++ },
+		"wrong declaration": func(r *StartRequest) { r.CloudDataCompatibility = "unknown" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			request := base
+			mutate(&request)
+			if err := validateCloudUpdateReview(request, &ReadinessApproval{CloudUpdatePreview: preview}); err == nil {
+				t.Fatal("mismatched request was accepted")
+			}
+		})
+	}
+	if err := validateCloudUpdateReview(base, &ReadinessApproval{}); err == nil {
+		t.Fatal("existing update without persisted preview was accepted")
+	}
+	if err := validateCloudUpdateReview(StartRequest{}, nil); err != nil {
+		t.Fatalf("request without an existing-cloud update should remain valid: %v", err)
 	}
 }

@@ -1,5 +1,6 @@
 {
   "$schema": "../../../../.vrooli/schemas/service.schema.json",
+  "maturity": "production",
   "hostTools": [
     {
       "name": "stripe",

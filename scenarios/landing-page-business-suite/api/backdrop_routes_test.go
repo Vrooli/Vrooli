@@ -12,7 +12,7 @@ import (
 
 func TestBackdropRouteResolvesProducerAtRequestTimeAndNormalizesAssetURL(t *testing.T) {
 	producer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost || r.URL.Path != "/vrooli.backdrop_studio.v1.release.ReleaseService/GetReference" {
+		if r.Method != http.MethodPost || r.URL.Path != "/vrooli.graphics_studio.v1.release.ReleaseService/GetReference" {
 			t.Fatalf("producer request = %s %s", r.Method, r.URL.Path)
 		}
 		var request map[string]string

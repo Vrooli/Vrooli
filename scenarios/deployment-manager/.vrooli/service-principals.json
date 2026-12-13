@@ -29,6 +29,18 @@
       "resource": "scenario-to-android",
       "audience": "scenario-authenticator:scenario-to-android",
       "scopes": ["scenario-to-android:read", "scenario-to-android:write"]
+    },
+    {
+      "name": "deployment-manager-scenario-to-cloud-reader",
+      "resource": "scenario-to-cloud",
+      "audience": "scenario-authenticator:default",
+      "scopes": ["scenario-to-cloud:read"]
+    },
+    {
+      "name": "deployment-manager-scenario-to-desktop-candidate-builder",
+      "resource": "scenario-to-desktop",
+      "audience": "scenario-authenticator:default",
+      "scopes": ["scenario-to-desktop:candidate-artifacts:write"]
     }
   ]
 }

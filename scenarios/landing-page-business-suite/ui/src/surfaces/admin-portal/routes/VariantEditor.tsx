@@ -8,7 +8,7 @@ import { LAYOUT } from '../config/layout.constants';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../shared/ui/card';
 import { Button } from '../../../shared/ui/button';
 import { Textarea } from '../../../shared/ui/textarea';
-import { useToast } from '../../../shared/ui/useToast';
+import { useNotifications } from '../../../shared/ui/useNotifications';
 import { HeaderConfigurator } from '../components/HeaderConfigurator';
 import { useVariantForm } from '../hooks/useVariantForm';
 import { sanitizeSlugInput } from '../controllers/variantEditorController';
@@ -50,7 +50,7 @@ export function VariantEditor() {
   const routeSlug = slug ?? '';
   const encodedRouteSlug = encodeURIComponent(routeSlug);
   const isNew = slug === 'new';
-  const toast = useToast();
+  const toast = useNotifications();
 
   const {
     // Data state
@@ -120,7 +120,7 @@ export function VariantEditor() {
     return (
       <AdminLayout>
         <div className="flex items-center justify-center min-h-[400px]">
-          <p className="text-slate-400">Loading variant...</p>
+          <p className="text-app-muted-foreground">Loading variant...</p>
         </div>
       </AdminLayout>
     );
@@ -135,8 +135,8 @@ export function VariantEditor() {
           title={isNew ? 'New Variant' : 'Edit Variant'}
           description={isNew ? 'Create a new A/B test variant' : `Editing ${variantName}`}
           icon={Edit}
-          iconBgClass="bg-indigo-500/10"
-          iconColorClass="text-indigo-400"
+          iconBgClass="bg-app-primary/10"
+          iconColorClass="text-app-primary"
           testId="variant-editor-header"
           actions={
             <>
@@ -181,7 +181,7 @@ export function VariantEditor() {
             JSON Editor
           </Button>
           {isNew && (
-            <span className="text-xs text-slate-500">
+            <span className="text-xs text-app-muted-foreground">
               Save the variant once before switching to JSON
             </span>
           )}
@@ -189,14 +189,14 @@ export function VariantEditor() {
 
         {/* Error Display */}
         {error && (
-          <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-4 mb-6">
-            <p className="text-red-400">{error}</p>
+          <div className="rounded-xl border border-app-danger/20 bg-app-danger/10 p-4 mb-6">
+            <p className="text-app-danger">{error}</p>
           </div>
         )}
 
         {validationError && (
-          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 mb-6" data-testid="variant-validation-error">
-            <p className="text-amber-300 text-sm">{validationError}</p>
+          <div className="rounded-xl border border-app-warning/30 bg-app-warning/10 p-4 mb-6" data-testid="variant-validation-error">
+            <p className="text-app-warning text-sm">{validationError}</p>
           </div>
         )}
 
@@ -204,16 +204,16 @@ export function VariantEditor() {
           <Card className="${LAYOUT.card.base}">
             <CardHeader>
               <CardTitle>Variant JSON</CardTitle>
-              <CardDescription className="text-slate-400">
+              <CardDescription className="text-app-muted-foreground">
                 Edit the entire variant (metadata + sections) as a single JSON payload. Applies in one transaction.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               {snapshotLoading ? (
-                <p className="text-slate-400">Loading variant JSON...</p>
+                <p className="text-app-muted-foreground">Loading variant JSON...</p>
               ) : (
                 <>
-                  <div className="border border-white/10 rounded-lg overflow-hidden" data-testid="variant-json-editor">
+                  <div className="border border-app-foreground/10 rounded-lg overflow-hidden" data-testid="variant-json-editor">
                     <Editor
                       language="json"
                       theme="vs-dark"
@@ -232,10 +232,10 @@ export function VariantEditor() {
                       }}
                     />
                   </div>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-app-muted-foreground">
                     Must include <code>variant</code> and <code>sections</code>. The <code>variant.slug</code> must match this page.
                   </p>
-                  <div className="flex items-center gap-3 text-xs text-slate-400 flex-wrap">
+                  <div className="flex items-center gap-3 text-xs text-app-muted-foreground flex-wrap">
                     <Button
                       variant="outline"
                       size="sm"
@@ -248,14 +248,14 @@ export function VariantEditor() {
                     {copyStatus && <span>{copyStatus}</span>}
                   </div>
                   {schemaIssues.length > 0 && (
-                    <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-100 space-y-2" data-testid="variant-json-schema-issues">
+                    <div className="rounded-lg border border-app-warning/30 bg-app-warning/10 p-3 text-sm text-app-warning space-y-2" data-testid="variant-json-schema-issues">
                       <div className="flex items-center justify-between">
-                        <div className="font-semibold text-amber-200">Schema validation issues</div>
+                        <div className="font-semibold text-app-warning">Schema validation issues</div>
                         <div className="flex items-center gap-2">
                           <Button size="sm" variant="outline" onClick={() => { void handleCopyIssues(); }}>
                             Copy issues
                           </Button>
-                          {copyStatus && <span className="text-[11px] text-slate-200">{copyStatus}</span>}
+                          {copyStatus && <span className="text-[11px] text-app-muted-foreground">{copyStatus}</span>}
                         </div>
                       </div>
                       <ul className="list-disc list-inside space-y-1">
@@ -266,7 +266,7 @@ export function VariantEditor() {
                     </div>
                   )}
                   {snapshotError && (
-                    <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">
+                    <div className="rounded-lg border border-app-danger/30 bg-app-danger/10 p-3 text-sm text-app-danger">
                       {snapshotError}
                     </div>
                   )}
@@ -280,13 +280,13 @@ export function VariantEditor() {
             <Card className="${LAYOUT.card.base} mb-6">
               <CardHeader>
                 <CardTitle>Variant Settings</CardTitle>
-                <CardDescription className="text-slate-400">
+                <CardDescription className="text-app-muted-foreground">
                   Basic information and A/B testing weight
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div>
-                  <label htmlFor="name" className="block text-sm font-medium text-slate-300 mb-2">
+                  <label htmlFor="name" className="block text-sm font-medium text-app-muted-foreground mb-2">
                     Name
                   </label>
                   <input
@@ -294,15 +294,15 @@ export function VariantEditor() {
                     type="text"
                     value={form.name}
                     onChange={(e) => { updateFormField('name', e.target.value); }}
-                    className="w-full px-4 py-2 bg-slate-900 border border-white/10 rounded-lg focus:border-blue-500 focus:outline-none focus:ring-0"
+                    className="w-full px-4 py-2 bg-app-surface border border-app-foreground/10 rounded-lg focus:border-app-primary focus:outline-none focus:ring-0"
                     placeholder="e.g., Variant A"
                     data-testid="variant-name-input"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="slug" className="block text-sm font-medium text-slate-300 mb-2">
-                    Slug {!isNew && <span className="text-slate-500">(cannot be changed)</span>}
+                  <label htmlFor="slug" className="block text-sm font-medium text-app-muted-foreground mb-2">
+                    Slug {!isNew && <span className="text-app-muted-foreground">(cannot be changed)</span>}
                   </label>
                   <input
                     id="slug"
@@ -310,24 +310,24 @@ export function VariantEditor() {
                     value={form.slug}
                     onChange={(e) => { updateFormField('slug', sanitizeSlugInput(e.target.value)); }}
                     disabled={!isNew}
-                    className="w-full px-4 py-2 bg-slate-900 border border-white/10 rounded-lg focus:border-blue-500 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="w-full px-4 py-2 bg-app-surface border border-app-foreground/10 rounded-lg focus:border-app-primary focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed"
                     placeholder="e.g., variant-a"
                     data-testid="variant-slug-input"
                   />
-                  <p className="text-xs text-slate-500 mt-1">
+                  <p className="text-xs text-app-muted-foreground mt-1">
                     Used in URLs: /?variant={form.slug || 'slug'}
                   </p>
                 </div>
 
                 <div>
-                  <label htmlFor="description" className="block text-sm font-medium text-slate-300 mb-2">
+                  <label htmlFor="description" className="block text-sm font-medium text-app-muted-foreground mb-2">
                     Description (optional)
                   </label>
                   <Textarea
                     id="description"
                     value={form.description}
                     onChange={(e) => { updateFormField('description', e.target.value); }}
-                    className="w-full px-4 py-2 bg-slate-900 border border-white/10 rounded-lg focus:border-blue-500 focus:outline-none"
+                    className="w-full px-4 py-2 bg-app-surface border border-app-foreground/10 rounded-lg focus:border-app-primary focus:outline-none"
                     rows={3}
                     placeholder="Brief description of this variant's purpose"
                     data-testid="variant-description-input"
@@ -337,20 +337,20 @@ export function VariantEditor() {
                 {variantSpace && (
                   <div>
                     <div className="flex items-center justify-between mb-2">
-                      <label className="text-sm font-medium text-slate-300">Variant Axes</label>
-                      <span className="text-xs text-slate-500">Persona · Jobs-to-be-done · Conversion style</span>
+                      <label className="text-sm font-medium text-app-muted-foreground">Variant Axes</label>
+                      <span className="text-xs text-app-muted-foreground">Persona · Jobs-to-be-done · Conversion style</span>
                     </div>
                     <div className="grid gap-4 md:grid-cols-2">
                       {Object.entries(variantSpace.axes).map(([axisId, axisDef]) => {
                         const selectedValue = axesSelection[axisId] || '';
                         const selectedVariant = axisDef.variants.find((v) => v.id === selectedValue);
                         return (
-                          <div key={axisId} className="bg-slate-900/60 border border-white/10 rounded-lg p-4">
-                            <label className="block text-sm font-medium text-slate-200 mb-2 capitalize">
+                          <div key={axisId} className="bg-app-surface/60 border border-app-foreground/10 rounded-lg p-4">
+                            <label className="block text-sm font-medium text-app-muted-foreground mb-2 capitalize">
                               {axisId}
                             </label>
                             <select
-                              className="w-full px-3 py-2 bg-slate-900 border border-white/10 rounded-lg focus:border-blue-500 focus:outline-none"
+                              className="w-full px-3 py-2 bg-app-surface border border-app-foreground/10 rounded-lg focus:border-app-primary focus:outline-none"
                               value={selectedValue}
                               onChange={(e) => { updateAxesSelection(axisId, e.target.value); }}
                             >
@@ -361,7 +361,7 @@ export function VariantEditor() {
                               ))}
                             </select>
                             {(selectedVariant?.description || axisDef._note) && (
-                              <p className="text-xs text-slate-400 mt-2">
+                              <p className="text-xs text-app-muted-foreground mt-2">
                                 {selectedVariant?.description || axisDef._note}
                               </p>
                             )}
@@ -373,7 +373,7 @@ export function VariantEditor() {
                 )}
 
                 <div>
-                  <label htmlFor="weight" className="block text-sm font-medium text-slate-300 mb-2">
+                  <label htmlFor="weight" className="block text-sm font-medium text-app-muted-foreground mb-2">
                     A/B Testing Weight: {form.weight}%
                   </label>
                   <input
@@ -386,7 +386,7 @@ export function VariantEditor() {
                     className="w-full"
                     data-testid="variant-weight-input"
                   />
-                  <p className="text-xs text-slate-500 mt-1">
+                  <p className="text-xs text-app-muted-foreground mt-1">
                     Higher weight = more traffic. Weights are proportional; 0% disables a variant. If all active variants are 0, traffic splits evenly.
                   </p>
                 </div>
@@ -407,7 +407,7 @@ export function VariantEditor() {
                   <div className="flex items-center justify-between">
                     <div>
                       <CardTitle>Content Sections</CardTitle>
-                      <CardDescription className="text-slate-400">
+                      <CardDescription className="text-app-muted-foreground">
                         Legacy section records are retained. Edit current page content and preview saved revisions in the presentation editor.
                       </CardDescription>
                     </div>
@@ -425,7 +425,7 @@ export function VariantEditor() {
                 </CardHeader>
                 <CardContent>
                   {sections.length === 0 ? (
-                    <div className="text-center py-12 text-slate-400">
+                    <div className="text-center py-12 text-app-muted-foreground">
                       <p className="mb-4">No sections yet</p>
                       <Button
                         onClick={() => { navigate(`/admin/presentation/${encodedRouteSlug}`); }}
@@ -441,21 +441,21 @@ export function VariantEditor() {
                         .map((section) => (
                           <div
                             key={section.id}
-                            className="flex items-center justify-between p-4 bg-slate-900/50 rounded-lg border border-white/10 hover:border-white/20 transition-colors"
+                            className="flex items-center justify-between p-4 bg-app-surface/50 rounded-lg border border-app-foreground/10 hover:border-app-foreground/20 transition-colors"
                             data-testid={`section-${String(section.id)}`}
                           >
                             <div className="flex items-center gap-4">
                               <div className="flex items-center gap-2">
-                                <span className="text-xs text-slate-500">#{section.order}</span>
+                                <span className="text-xs text-app-muted-foreground">#{section.order}</span>
                                 <span className={`px-2 py-1 rounded text-xs ${
-                                  section.enabled ? 'bg-green-500/20 text-green-400' : 'bg-slate-500/20 text-slate-400'
+                                  section.enabled ? 'bg-app-success/20 text-app-success' : 'bg-app-surface/20 text-app-muted-foreground'
                                 }`}>
                                   {section.enabled ? 'Enabled' : 'Disabled'}
                                 </span>
                               </div>
                               <div>
                                 <div className="font-medium capitalize">{section.section_type}</div>
-                                <div className="text-xs text-slate-500">
+                                <div className="text-xs text-app-muted-foreground">
                                   Last updated {new Date(section.updated_at).toLocaleDateString()}
                                 </div>
                               </div>

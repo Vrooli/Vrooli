@@ -1,15 +1,17 @@
 import { AdminLayout } from '../components/AdminLayout';
+import { useActionDialogs } from '../../../shared/ui/ActionDialogProvider';
 import { PageHeader } from '../components/PageHeader';
 import { FormSection } from '../components/FormSection';
 import { FormField } from '../components/FormField';
 import { inputClassName } from '../components/formFieldClasses';
-import { Callout } from '../components/Callout';
+import { AdminCallout } from '../components/AdminCallout';
 import { LAYOUT } from '../config/layout.constants';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../shared/ui/card';
 import { Button } from '../../../shared/ui/button';
 import { Input } from '../../../shared/ui/input';
 import { Label } from '../../../shared/ui/label';
-import { useToast } from '../../../shared/ui/useToast';
+import { useNotifications } from '../../../shared/ui/useNotifications';
+import { ResponsiveDialog } from '@vrooli/react-component-library/ResponsiveDialog/1';
 import { AppWindow, Save, Infinity as InfinityIcon, DollarSign, Plus, Trash2 } from 'lucide-react';
 import { formatDollars, TIER_OPTIONS } from '../../../shared/api';
 import {
@@ -26,7 +28,8 @@ import {
 } from '../services/appLimits.service';
 
 export function AppLimitsSettings() {
-  const { addToast } = useToast();
+  const { requestConfirmation } = useActionDialogs();
+  const { addToast } = useNotifications();
   const {
     selectedApp,
     limits,
@@ -58,7 +61,7 @@ export function AppLimitsSettings() {
   };
 
   const onDeleteLimit = async (tierID: string, limitKey: string) => {
-    if (!confirm(`Delete limit "${limitKey}" for tier "${tierID}"?`)) return;
+    if (!await requestConfirmation({ title: 'Delete limit?', message: `Delete limit "${limitKey}" for tier "${tierID}"?`, danger: true })) return;
     const result = await handleDeleteLimit(tierID, limitKey);
     addToast({ type: result.success ? 'success' : 'error', message: result.message });
   };
@@ -70,8 +73,8 @@ export function AppLimitsSettings() {
           title="App Limits"
           description="Configure per-app limits for each subscription tier"
           icon={AppWindow}
-          iconBgClass="bg-red-500/10"
-          iconColorClass="text-red-400"
+          iconBgClass="bg-app-danger/10"
+          iconColorClass="text-app-danger"
           testId="applimits-header"
         />
 
@@ -79,7 +82,7 @@ export function AppLimitsSettings() {
           title="Select Application"
           description="Choose an application to configure its limits"
           icon={AppWindow}
-          iconColorClass="text-red-300"
+          iconColorClass="text-app-danger"
         >
           <div className="flex gap-2 flex-wrap">
             {APP_OPTIONS.map((app) => (
@@ -96,19 +99,19 @@ export function AppLimitsSettings() {
           </div>
         </FormSection>
 
-        <Callout
+        <AdminCallout
           type="info"
           title="Understanding App Limits"
           message="App limits allow you to set specific restrictions for individual applications beyond the global AI credit limits. Cost limits use dollars and count quotas use whole units. Limits with an unspecified meter kind must be classified before they can be edited."
         />
 
         {loading ? (
-          <div className="text-center py-8 text-slate-400">Loading app limits...</div>
+          <div className="text-center py-8 text-app-muted-foreground">Loading app limits...</div>
         ) : limitKeys.size === 0 ? (
           <Card className={`${LAYOUT.card.base} border-dashed`}>
             <CardContent className="pt-6 text-center">
-              <AppWindow className="h-12 w-12 text-slate-500 mx-auto mb-4" />
-              <p className="text-slate-400 mb-4">
+              <AppWindow className="h-12 w-12 text-app-muted-foreground mx-auto mb-4" />
+              <p className="text-app-muted-foreground mb-4">
                 No app-specific limits configured for {getSelectedAppLabel(selectedApp)}
               </p>
               <Button onClick={() => { setShowAddLimit(true); }} className="gap-2">
@@ -126,7 +129,7 @@ export function AppLimitsSettings() {
                 title={limitKey.replace(/_/g, ' ')}
                 description={`Per-tier limits for ${limitKey}`}
                 icon={DollarSign}
-                iconColorClass="text-purple-300"
+                iconColorClass="text-app-accent"
                 className="capitalize"
               >
                   <div className="grid gap-4">
@@ -145,15 +148,15 @@ export function AppLimitsSettings() {
                       return (
                         <div
                           key={tierID}
-                          className="flex items-center justify-between p-4 bg-slate-800/50 rounded-lg border border-slate-700"
+                          className="flex items-center justify-between p-4 bg-app-surface/50 rounded-lg border border-app-border"
                         >
                           <div className="flex items-center gap-4">
                             <div className={`font-medium ${getTierColor(tierID)}`}>
                               {getTierLabel(tierID)}
                             </div>
-                            <div className="text-sm text-slate-400">
+                            <div className="text-sm text-app-muted-foreground">
                               Current:{' '}
-                              <span className="text-white">
+                              <span className="text-app-foreground">
                                 {isUnlimited ? (
                                   <span className="flex items-center gap-1">
                                     <InfinityIcon className="h-4 w-4" /> Unlimited
@@ -171,7 +174,7 @@ export function AppLimitsSettings() {
                                 Limit
                               </Label>
                               <div className="relative">
-                                {meterKind === 'cost_based' && <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />}
+                                {meterKind === 'cost_based' && <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-app-muted-foreground" />}
                                 <Input
                                   id={editKey}
                                   type="text"
@@ -219,15 +222,15 @@ export function AppLimitsSettings() {
 
         {/* Add Limit Modal */}
         {showAddLimit && (
-          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-            <Card className={`${LAYOUT.card.base} w-full max-w-md mx-4`}>
-              <CardHeader>
-                <CardTitle>Add New Limit</CardTitle>
-                <CardDescription>
-                  Create a new app-specific limit for {getSelectedAppLabel(selectedApp)}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className={LAYOUT.contentSpacing}>
+          <ResponsiveDialog
+            open
+            onClose={() => { setShowAddLimit(false); resetNewLimitForm(); }}
+            title="Add New Limit"
+            subheader={`Create a new app-specific limit for ${getSelectedAppLabel(selectedApp)}`}
+            closeLabel="Close limit form"
+            size="md"
+            contentClassName={LAYOUT.contentSpacing}
+          >
                 <FormField label="Tier" htmlFor="new-tier">
                   <select
                     id="new-tier"
@@ -261,7 +264,7 @@ export function AppLimitsSettings() {
                   helpText='Enter "unlimited" or -1 for no limit'
                 >
                   <div className="relative">
-                    <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                    <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-app-muted-foreground" />
                     <input
                       id="new-display-dollars"
                       type="text"
@@ -286,9 +289,7 @@ export function AppLimitsSettings() {
                     {saving === 'new' ? 'Creating...' : 'Create Limit'}
                   </Button>
                 </div>
-              </CardContent>
-            </Card>
-          </div>
+          </ResponsiveDialog>
         )}
       </div>
     </AdminLayout>

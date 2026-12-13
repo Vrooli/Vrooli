@@ -141,22 +141,22 @@ function DefaultErrorFallback({ error, level, onRetry }: DefaultErrorFallbackPro
 
   if (level === 'app') {
     return (
-      <div className="min-h-full bg-slate-950 flex items-center justify-center px-6">
-        <div className="max-w-lg w-full rounded-2xl border border-red-500/20 bg-red-500/10 p-8 text-center space-y-6">
-          <div className="w-20 h-20 rounded-full bg-red-500/20 flex items-center justify-center mx-auto">
-            <AlertTriangle className="w-10 h-10 text-red-400" />
+      <div className="min-h-full bg-app-surface flex items-center justify-center px-6">
+        <div className="max-w-lg w-full rounded-2xl border border-app-danger/20 bg-app-danger/10 p-8 text-center space-y-6">
+          <div className="w-20 h-20 rounded-full bg-app-danger/20 flex items-center justify-center mx-auto">
+            <AlertTriangle className="w-10 h-10 text-app-danger" />
           </div>
           <div className="space-y-2">
-            <h1 className="text-2xl font-bold text-red-300">Application Error</h1>
-            <p className="text-red-200/80">
+            <h1 className="text-2xl font-bold text-app-danger">Application Error</h1>
+            <p className="text-app-danger/80">
               Something went wrong and we couldn't recover automatically.
             </p>
-            <p className="text-sm text-red-300/60">{userFriendlyMessage}</p>
+            <p className="text-sm text-app-danger/60">{userFriendlyMessage}</p>
           </div>
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             <Button
               onClick={handleRefresh}
-              className="gap-2 bg-red-500/20 hover:bg-red-500/30 text-red-200"
+              className="gap-2 bg-app-danger/20 hover:bg-app-danger/30 text-app-danger"
             >
               <RefreshCw className="h-4 w-4" />
               Refresh Page
@@ -164,7 +164,7 @@ function DefaultErrorFallback({ error, level, onRetry }: DefaultErrorFallbackPro
             <Button
               onClick={handleGoHome}
               variant="outline"
-              className="gap-2 border-red-500/30 text-red-200 hover:bg-red-500/10"
+              className="gap-2 border-app-danger/30 text-app-danger hover:bg-app-danger/10"
             >
               <Home className="h-4 w-4" />
               Go Home
@@ -178,22 +178,22 @@ function DefaultErrorFallback({ error, level, onRetry }: DefaultErrorFallbackPro
   if (level === 'route') {
     return (
       <div className="min-h-[400px] flex items-center justify-center px-6 py-12">
-        <div className="max-w-md w-full rounded-2xl border border-red-500/20 bg-red-500/10 p-6 text-center space-y-4">
-          <div className="w-16 h-16 rounded-full bg-red-500/20 flex items-center justify-center mx-auto">
-            <AlertTriangle className="w-8 h-8 text-red-400" />
+        <div className="max-w-md w-full rounded-2xl border border-app-danger/20 bg-app-danger/10 p-6 text-center space-y-4">
+          <div className="w-16 h-16 rounded-full bg-app-danger/20 flex items-center justify-center mx-auto">
+            <AlertTriangle className="w-8 h-8 text-app-danger" />
           </div>
           <div className="space-y-2">
-            <h2 className="text-xl font-semibold text-red-300">Page Error</h2>
-            <p className="text-red-200/80 text-sm">
+            <h2 className="text-xl font-semibold text-app-danger">Page Error</h2>
+            <p className="text-app-danger/80 text-sm">
               This page encountered an error. You can try again or navigate elsewhere.
             </p>
-            <p className="text-xs text-red-300/50">{userFriendlyMessage}</p>
+            <p className="text-xs text-app-danger/50">{userFriendlyMessage}</p>
           </div>
           <div className="flex flex-col sm:flex-row gap-2 justify-center">
             <Button
               onClick={onRetry}
               size="sm"
-              className="gap-2 bg-red-500/20 hover:bg-red-500/30 text-red-200"
+              className="gap-2 bg-app-danger/20 hover:bg-app-danger/30 text-app-danger"
             >
               <RefreshCw className="h-4 w-4" />
               Try Again
@@ -202,7 +202,7 @@ function DefaultErrorFallback({ error, level, onRetry }: DefaultErrorFallbackPro
               onClick={handleGoBack}
               variant="outline"
               size="sm"
-              className="gap-2 border-red-500/30 text-red-200 hover:bg-red-500/10"
+              className="gap-2 border-app-danger/30 text-app-danger hover:bg-app-danger/10"
             >
               <ArrowLeft className="h-4 w-4" />
               Go Back
@@ -215,19 +215,19 @@ function DefaultErrorFallback({ error, level, onRetry }: DefaultErrorFallbackPro
 
   if (level === 'section') {
     return (
-      <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-4 space-y-3">
+      <div className="rounded-xl border border-app-danger/20 bg-app-danger/10 p-4 space-y-3">
         <div className="flex items-start gap-3">
-          <AlertTriangle className="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5" />
+          <AlertTriangle className="w-5 h-5 text-app-danger flex-shrink-0 mt-0.5" />
           <div className="space-y-1">
-            <p className="font-medium text-red-300">This section couldn't load</p>
-            <p className="text-sm text-red-200/70">{userFriendlyMessage}</p>
+            <p className="font-medium text-app-danger">This section couldn't load</p>
+            <p className="text-sm text-app-danger/70">{userFriendlyMessage}</p>
           </div>
         </div>
         <Button
           onClick={onRetry}
           size="sm"
           variant="outline"
-          className="gap-2 border-red-500/30 text-red-200 hover:bg-red-500/10"
+          className="gap-2 border-app-danger/30 text-app-danger hover:bg-app-danger/10"
         >
           <RefreshCw className="h-3 w-3" />
           Retry
@@ -238,12 +238,12 @@ function DefaultErrorFallback({ error, level, onRetry }: DefaultErrorFallbackPro
 
   // Component level - minimal inline error
   return (
-    <div className="inline-flex items-center gap-2 rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-sm">
-      <AlertTriangle className="w-4 h-4 text-red-400 flex-shrink-0" />
-      <span className="text-red-200/80">Error loading component</span>
+    <div className="inline-flex items-center gap-2 rounded-lg border border-app-danger/20 bg-app-danger/10 px-3 py-2 text-sm">
+      <AlertTriangle className="w-4 h-4 text-app-danger flex-shrink-0" />
+      <span className="text-app-danger/80">Error loading component</span>
       <button
         onClick={onRetry}
-        className="text-red-300 hover:text-red-200 underline underline-offset-2"
+        className="text-app-danger hover:text-app-danger underline underline-offset-2"
         type="button"
       >
         Retry

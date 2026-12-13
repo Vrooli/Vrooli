@@ -41,6 +41,22 @@ func TestReportEvidenceEnforcesPolicyBindingAndExactIdentity(t *testing.T) {
 	}
 }
 
+func TestExistingCloudUpdatePreviewInputIsMappedWithoutPreviewEvidence(t *testing.T) {
+	wire := &readinessv1.ExistingCloudUpdatePreviewInput{
+		DeploymentId: "dep-1", TargetId: "compute-manager:instance-7", ManifestJson: `{"scenario":{"id":"lpbs"}}`,
+		CandidateReleaseDigest: "sha256:s2c-release",
+		CandidateBundleSha256:  "sha256:candidate", CandidateBundleSizeBytes: 42,
+		CandidateBundlePath: "/immutable/candidate.tar.gz", DataCompatibility: "compatible",
+	}
+	got := existingCloudUpdatePreviewFromProto(wire)
+	if got == nil || got.DeploymentID != wire.GetDeploymentId() || got.TargetID != wire.GetTargetId() || got.CandidateReleaseDigest != wire.GetCandidateReleaseDigest() || got.ManifestJSON != wire.GetManifestJson() || got.CandidateBundleSHA256 != wire.GetCandidateBundleSha256() || got.CandidateBundleSizeBytes != wire.GetCandidateBundleSizeBytes() || got.CandidateBundlePath != wire.GetCandidateBundlePath() || got.DataCompatibility != wire.GetDataCompatibility() {
+		t.Fatalf("mapped typed preview input = %+v", got)
+	}
+	if existingCloudUpdatePreviewFromProto(nil) != nil {
+		t.Fatal("absent optional cloud preview input should remain absent")
+	}
+}
+
 func TestReportEvidenceRequiresOwnerAuthorizationWhenConfigured(t *testing.T) {
 	handler := NewConnectHandler(nil, nil, nil).WithEvidenceAuthorization(func(context.Context) error {
 		return errors.New("missing owner service")

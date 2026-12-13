@@ -120,7 +120,7 @@ func TestDesktopComponentJourneyServer(t *testing.T) {
 	}
 	entry := signed.Entry
 	db := setupTestDB(t)
-	endpoint, access, secret, minioHTTP := setupDesktopJourneyMinIO(t)
+	endpoint, access, secret, minioHTTP, _ := setupDesktopJourneyMinIO(t)
 	ctx := t.Context()
 	const bundleKey = "component-journey"
 	const bucket = "component-journey-downloads"
@@ -434,7 +434,7 @@ func registerDesktopAppImage(ctx context.Context, t *testing.T, service *deliver
 		return err
 	}
 	filename := filepath.Base(path)
-	if _, err = catalog.UpsertApp(ctx, delivery.App{BundleKey: bundleKey, AppKey: appKey, Name: "Agent Manager", Metadata: map[string]any{"kind": "desktop"}}); err != nil {
+	if _, err = catalog.UpsertApp(delivery.App{BundleKey: bundleKey, AppKey: appKey, Name: "Agent Manager", Metadata: map[string]any{"kind": "desktop"}}); err != nil {
 		return err
 	}
 	upload, err := service.PresignUpload(ctx, bundleKey, delivery.PresignUploadRequest{Filename: filename, ContentType: "application/octet-stream", AppKey: appKey, Platform: "linux-x64", ReleaseVersion: version})

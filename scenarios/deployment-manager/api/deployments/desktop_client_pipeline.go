@@ -38,6 +38,21 @@ type PublishPipelineRequest struct {
 	ReadinessReviewKey      string            `json:"readiness_review_key,omitempty"`
 }
 
+// PublishQualificationBinding carries the exact readiness identity that was
+// approved by Deployment Manager, scoped to the targets in that approval.
+type PublishQualificationBinding struct {
+	Scenario               string   `json:"scenario"`
+	ProfileID              string   `json:"profile_id"`
+	CandidateCommit        string   `json:"candidate_commit"`
+	ArtifactManifestDigest string   `json:"artifact_manifest_digest"`
+	Targets                []string `json:"targets"`
+	Channel                string   `json:"channel"`
+	PolicyVersion          int32    `json:"policy_version"`
+	CandidateID            string   `json:"candidate_id"`
+	DestinationRevisionID  string   `json:"destination_revision_id"`
+	AuthorizationEpoch     uint64   `json:"authorization_epoch"`
+}
+
 // PublishDeployConfig mirrors scenario-to-desktop's DeployConfig for LPBS deployment.
 type PublishDeployConfig struct {
 	AppImageSignatures map[string]*pipelinev1.AppImageSignatureIdentity `json:"-"`
@@ -48,14 +63,15 @@ type PublishDeployConfig struct {
 	UpdateURL          string                                           `json:"update_url,omitempty"`
 	// ReleaseID + Channel ride on the deploy config so S2D's pipeline Config
 	// decoder forwards them to lpbs_client.go.
-	ReleaseID               string            `json:"release_id,omitempty"`
-	Channel                 string            `json:"channel,omitempty"`
-	ArtifactDigest          string            `json:"artifact_digest,omitempty"`
-	ExpectedArtifactDigests map[string]string `json:"expected_artifact_digests,omitempty"`
-	CandidateID             string            `json:"candidate_id,omitempty"`
-	DestinationRevisionID   string            `json:"destination_revision_id,omitempty"`
-	AuthorizationEpoch      uint64            `json:"authorization_epoch,omitempty"`
-	ReadinessReviewKey      string            `json:"readiness_review_key,omitempty"`
+	ReleaseID               string                       `json:"release_id,omitempty"`
+	Channel                 string                       `json:"channel,omitempty"`
+	ArtifactDigest          string                       `json:"artifact_digest,omitempty"`
+	ExpectedArtifactDigests map[string]string            `json:"expected_artifact_digests,omitempty"`
+	CandidateID             string                       `json:"candidate_id,omitempty"`
+	DestinationRevisionID   string                       `json:"destination_revision_id,omitempty"`
+	AuthorizationEpoch      uint64                       `json:"authorization_epoch,omitempty"`
+	ReadinessReviewKey      string                       `json:"readiness_review_key,omitempty"`
+	CandidateQualification  *PublishQualificationBinding `json:"candidate_qualification,omitempty"`
 }
 
 // PublishPipelineResponse is the response from triggering a pipeline run.
@@ -75,6 +91,11 @@ func (c *DesktopPackagerClient) RunPublishPipelineConnect(ctx context.Context, r
 		return nil, fmt.Errorf("publish pipeline requires deploy config")
 	}
 	deploy := req.DeployConfig
+	if strings.TrimSpace(deploy.ReleaseID) != "" {
+		if err := validatePublishQualification(req, deploy); err != nil {
+			return nil, err
+		}
+	}
 	config := &pipelinev1.PipelineConfig{
 		ScenarioName:            req.ScenarioName,
 		Platforms:               platformEnums(req.Platforms),
@@ -94,6 +115,7 @@ func (c *DesktopPackagerClient) RunPublishPipelineConnect(ctx context.Context, r
 			Channel:     deploy.Channel,
 			CandidateId: deploy.CandidateID, DestinationRevisionId: deploy.DestinationRevisionID,
 			AuthorizationEpoch: deploy.AuthorizationEpoch, ReadinessReviewKey: deploy.ReadinessReviewKey,
+			CandidateQualification: qualificationBindingToProto(deploy.CandidateQualification),
 		},
 	}
 	baseURL, err := c.endpoint(ctx, "")
@@ -109,6 +131,41 @@ func (c *DesktopPackagerClient) RunPublishPipelineConnect(ctx context.Context, r
 		return nil, fmt.Errorf("typed publish pipeline returned no operation id")
 	}
 	return &PublishPipelineResponse{PipelineID: response.Msg.GetPipelineId(), Message: response.Msg.GetMessage()}, nil
+}
+
+func validatePublishQualification(req *PublishPipelineRequest, deploy *PublishDeployConfig) error {
+	q := deploy.CandidateQualification
+	if q == nil || strings.TrimSpace(q.ProfileID) == "" || strings.TrimSpace(q.CandidateCommit) == "" || q.PolicyVersion <= 0 || strings.TrimSpace(q.Scenario) == "" {
+		return fmt.Errorf("release-bound publish requires a complete candidate qualification binding")
+	}
+	if q.Scenario != req.ScenarioName || q.ArtifactManifestDigest != req.ArtifactDigest || q.Channel != deploy.Channel || q.CandidateID != deploy.CandidateID || q.DestinationRevisionID != deploy.DestinationRevisionID || q.AuthorizationEpoch != deploy.AuthorizationEpoch || !sameOrderedStrings(q.Targets, req.Platforms) {
+		return fmt.Errorf("candidate qualification binding does not match the release pipeline identity")
+	}
+	return nil
+}
+
+func sameOrderedStrings(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func qualificationBindingToProto(value *PublishQualificationBinding) *pipelinev1.CandidateQualificationBinding {
+	if value == nil {
+		return nil
+	}
+	return &pipelinev1.CandidateQualificationBinding{
+		Scenario: value.Scenario, ProfileId: value.ProfileID, CandidateCommit: value.CandidateCommit,
+		ArtifactManifestDigest: value.ArtifactManifestDigest, Targets: append([]string(nil), value.Targets...),
+		Channel: value.Channel, PolicyVersion: value.PolicyVersion, CandidateId: value.CandidateID,
+		DestinationRevisionId: value.DestinationRevisionID, AuthorizationEpoch: value.AuthorizationEpoch,
+	}
 }
 
 func (c *DesktopPackagerClient) WaitForPipelineConnect(ctx context.Context, pipelineID string) (*PipelineStatus, error) {

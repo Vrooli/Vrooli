@@ -11,11 +11,11 @@ import {
   Search,
   Upload,
 } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../components/ui/card";
-import { Button } from "../../components/ui/button";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { Label } from "../../components/ui/label";
-import { Badge } from "../../components/ui/badge";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { Tip } from "../../components/ui/tip";
 import { TelemetryEntry } from "./TelemetryEntry";
 import { listTelemetry, uploadTelemetry, type TelemetrySummary } from "../../lib/api";
@@ -131,7 +131,7 @@ function FailureBreakdownGrid({ failuresByType }: { failuresByType: Record<strin
             <AlertTriangle className="h-4 w-4 text-red-400" />
             <span className="text-sm font-medium text-red-100">{eventType.replace(/_/g, " ")}</span>
           </div>
-          <Badge variant="destructive">{count}</Badge>
+          <Badge tone="danger">{count}</Badge>
         </div>
       ))}
     </div>
@@ -221,11 +221,11 @@ export function BundleTelemetry() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => setShowHelp((v) => !v)} className="gap-2">
+          <Button variant="outline" size="sm" onClick={() => setShowHelp((v) => !v)} className="gap-2" shape="pill">
             <HelpCircle className="h-4 w-4" />
             {showHelp ? "Hide help" : "How this works"}
           </Button>
-          <Button size="sm" onClick={() => refetch()} disabled={isFetching} className="gap-2">
+          <Button size="sm" onClick={() => refetch()} disabled={isFetching} className="gap-2" variant="primary" shape="pill">
             <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} />
             Refresh
           </Button>
@@ -349,7 +349,7 @@ export function BundleTelemetry() {
               onClick={() => uploadMutation.mutate()}
               disabled={uploadMutation.isPending || !selectedFile}
               className="gap-2"
-            >
+             variant="primary" shape="pill">
               {uploadMutation.isPending ? (
                 <>
                   <RefreshCw className="h-4 w-4 animate-spin" />
@@ -404,7 +404,7 @@ export function BundleTelemetry() {
                 size="sm"
                 onClick={() => setShowFailuresOnly((v) => !v)}
                 className="gap-2"
-              >
+               shape="pill">
                 <Filter className="h-4 w-4" />
                 {showFailuresOnly ? "All" : "Failures only"}
               </Button>

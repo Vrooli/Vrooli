@@ -11,11 +11,13 @@ import { AdminAuthProvider } from './app/providers/AdminAuthProvider';
 import { UserAuthProvider } from './app/providers/UserAuthProvider';
 import { LandingVariantProvider } from './app/providers/LandingVariantProvider';
 import { ErrorBoundary } from './shared/ui/ErrorBoundary';
-import { ToastProvider } from './shared/ui/Toast';
+import { Toast } from '@vrooli/react-component-library/Toast/1';
+import { ToastManagerProvider } from '@vrooli/react-component-library/ToastManager/1';
 import { publicRoutes } from './app/routes/publicRoutes';
 import { adminRoutes } from './app/routes/adminRoutes';
 import { userAuthRoutes } from './app/routes/userAuthRoutes';
 import { PublicPresentationState } from './surfaces/public-landing/presentation/PublicPresentationState';
+import { ActionDialogProvider } from './shared/ui/ActionDialogProvider';
 
 export default function App() {
   // INTEROP-CRITICAL: BrowserRouter must retain the proxy path when this UI is
@@ -26,7 +28,8 @@ export default function App() {
   return (
     <ErrorBoundary level="app" name="App">
       <BrowserRouter basename={basename}>
-        <ToastProvider>
+        <ToastManagerProvider defaultDurationMs={4000} maxVisible={5}>
+          <ActionDialogProvider>
           <AdminAuthProvider>
             <UserAuthProvider>
               <LandingVariantProvider>
@@ -40,7 +43,9 @@ export default function App() {
               </LandingVariantProvider>
             </UserAuthProvider>
           </AdminAuthProvider>
-        </ToastProvider>
+          </ActionDialogProvider>
+          <Toast />
+        </ToastManagerProvider>
       </BrowserRouter>
     </ErrorBoundary>
   );
@@ -49,6 +54,6 @@ export default function App() {
 function RouteLoadingFallback() {
   // Admin screens keep their own surface; public pages load over the night canvas.
   return window.location.pathname.includes('/admin')
-    ? <div className="min-h-full bg-bg-base flex items-center justify-center"><div className="animate-pulse text-slate-400">Loading...</div></div>
+    ? <div className="min-h-full bg-bg-base flex items-center justify-center"><div className="animate-pulse text-app-muted-foreground">Loading...</div></div>
     : <PublicPresentationState state="loading" />;
 }

@@ -30,8 +30,9 @@ func TestReadinessRejectsMalformedJSONBeforeDependencyAccess(t *testing.T) {
 
 func TestConnectReadinessUsesSharedWorkflow(t *testing.T) {
 	handler := NewConnectHandler(Dependencies{
-		BundleKey: func() string { return "bundle" },
-		Storage:   readinessStorage{},
+		BundleKey:                        func() string { return "bundle" },
+		Storage:                          readinessStorage{},
+		SchemaDeclarationDigest: func() string { return "sha256:serving" },
 	})
 
 	response, err := handler.CheckReadiness(context.Background(), connect.NewRequest(&lpbsv1.CheckDeploymentReadinessRequest{}))
@@ -43,6 +44,9 @@ func TestConnectReadinessUsesSharedWorkflow(t *testing.T) {
 	}
 	if got := response.Msg.GetGates()[0].GetName(); got != "download_storage" {
 		t.Fatalf("gate name=%q, want download_storage", got)
+	}
+	if got := response.Msg.GetSchemaDeclarationDigest(); got != "sha256:serving" {
+		t.Fatalf("schema identity=%q", got)
 	}
 }
 

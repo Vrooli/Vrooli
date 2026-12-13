@@ -12,9 +12,21 @@ import (
 	"landing-page-business-suite-api/internal/commerce"
 )
 
-func TestPresentationPricingCarriesCommerceFactsWithoutPrivateMetadata(t *testing.T) { // [REQ:LP-PRES-009]
+func TestPresentationPricingProjectsCuratedCopyAndAppScopeWithoutGrantDetails(t *testing.T) { // [REQ:LP-PRES-009]
 	intro := int64(499)
-	private := map[string]*common.JsonValue{"features": {Kind: &common.JsonValue_StringValue{StringValue: "BAS private workflow narrative /private/key"}}}
+	appGrant := publicTestObject(map[string]*common.JsonValue{
+		"features": publicTestList(publicTestString("PRIVATE-GRANT")),
+		"limits":   publicTestObject(map[string]*common.JsonValue{"ai_credits": {Kind: &common.JsonValue_IntValue{IntValue: 500}}}),
+	})
+	private := map[string]*common.JsonValue{
+		"subtitle":         publicTestString("  Buyer-facing subtitle  "),
+		"badge":            publicTestString("Popular"),
+		"cta_label":        publicTestString("Choose Solo"),
+		"highlight":        {Kind: &common.JsonValue_BoolValue{BoolValue: true}},
+		"features":         publicTestList(publicTestString("Curated feature")),
+		"app_entitlements": publicTestObject(map[string]*common.JsonValue{"web-console": appGrant}),
+		"internal_note":    publicTestString("BAS private workflow narrative /private/key"),
+	}
 	plan := &commerce.PlanOption{
 		PlanName: "Solo", PlanTier: "solo", BillingInterval: shared.BillingInterval_BILLING_INTERVAL_MONTH,
 		AmountCents: 1299, Currency: "eur", IntroEnabled: true, IntroType: shared.IntroPricingType_INTRO_PRICING_TYPE_FLAT_AMOUNT,
@@ -33,9 +45,17 @@ func TestPresentationPricingCarriesCommerceFactsWithoutPrivateMetadata(t *testin
 	want := proto.Clone(source).(*commerce.PricingOverview)
 	want.Bundle.Metadata = nil
 	want.Monthly = want.Monthly[2:]
+	publicMetadata := map[string]*common.JsonValue{
+		"subtitle":         publicTestString("Buyer-facing subtitle"),
+		"badge":            publicTestString("Popular"),
+		"cta_label":        publicTestString("Choose Solo"),
+		"highlight":        {Kind: &common.JsonValue_BoolValue{BoolValue: true}},
+		"features":         publicTestList(publicTestString("Curated feature")),
+		"app_entitlements": publicTestObject(map[string]*common.JsonValue{"web-console": publicTestObject(map[string]*common.JsonValue{})}),
+	}
 	for _, collection := range [][]*commerce.PlanOption{want.Monthly, want.Yearly, want.CreditTopups} {
 		for _, value := range collection {
-			value.Metadata = nil
+			value.Metadata = proto.Clone(&common.JsonObject{Fields: publicMetadata}).(*common.JsonObject).Fields
 		}
 	}
 	if !proto.Equal(result, want) {
@@ -45,7 +65,7 @@ func TestPresentationPricingCarriesCommerceFactsWithoutPrivateMetadata(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, forbidden := range []string{"BAS", "/private", "price-private", "Hidden contract", "metadata"} {
+	for _, forbidden := range []string{"BAS", "/private", "price-private", "Hidden contract", "PRIVATE-GRANT", "ai_credits"} {
 		if strings.Contains(string(encoded), forbidden) {
 			t.Fatalf("public pricing leaks %q", forbidden)
 		}
@@ -54,12 +74,24 @@ func TestPresentationPricingCarriesCommerceFactsWithoutPrivateMetadata(t *testin
 	result.Monthly[0].PlanName = "changed"
 	*result.Monthly[0].IntroAmountCents = 1
 	result.UpdatedAt.Seconds = 1
-	if source.Bundle.Name != "Configured Suite" || plan.PlanName != "Solo" || intro != 499 || source.UpdatedAt.Seconds != 100 || len(plan.Metadata) != 1 {
+	if source.Bundle.Name != "Configured Suite" || plan.PlanName != "Solo" || intro != 499 || source.UpdatedAt.Seconds != 100 || len(plan.Metadata) != len(private) {
 		t.Fatal("public pricing aliases or mutates commerce owner data")
 	}
 	if result.Yearly[0].PlanName != "Solo" || *result.CreditTopups[0].IntroAmountCents != 499 {
 		t.Fatal("public plan lists share mutable values")
 	}
+}
+
+func publicTestString(value string) *common.JsonValue {
+	return &common.JsonValue{Kind: &common.JsonValue_StringValue{StringValue: value}}
+}
+
+func publicTestList(values ...*common.JsonValue) *common.JsonValue {
+	return &common.JsonValue{Kind: &common.JsonValue_ListValue{ListValue: &common.JsonList{Values: values}}}
+}
+
+func publicTestObject(fields map[string]*common.JsonValue) *common.JsonValue {
+	return &common.JsonValue{Kind: &common.JsonValue_ObjectValue{ObjectValue: &common.JsonObject{Fields: fields}}}
 }
 
 func TestPresentationPricingPreservesUnavailableOwner(t *testing.T) {

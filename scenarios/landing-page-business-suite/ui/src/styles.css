@@ -5,78 +5,41 @@
 @config "../tailwind.config.ts";
 
 :root {
+  --radix-select-trigger-height: 2.5rem;
+  --radix-select-trigger-width: 0px;
   color-scheme: dark;
 
   /* Clause-style palette */
   --color-accent: 249 115 22;
-  --color-accent-secondary: 56 189 248;
-  --color-accent-tertiary: 124 58 237;
-  --color-accent-cool: 14 165 233;
-  --color-primary-default: 59 130 246;
   --color-success: 16 185 129;
   --color-warning: 251 191 36;
 
   /* Flow theme palette for imported workflow showcase */
-  --flow-bg: 7 9 15;
-  --flow-bg-secondary: 15 17 26;
-  --flow-node: 26 29 41;
-  --flow-node-hover: 37 40 55;
   --flow-edge: 74 85 104;
-  --flow-accent: 59 130 246;
-  --flow-accent-hover: 37 99 235;
-  --flow-text: 243 244 246;
-  --flow-text-secondary: 156 163 175;
-  --flow-text-muted: 107 114 128;
-  --flow-border: 55 65 81;
-  --flow-border-light: 75 85 99;
-  --flow-surface: 31 41 55;
-  --flow-surface-hover: 55 65 81;
 
-  --color-bg-base: 7 9 15;
-  --color-surface-primary: 15 23 42;
   --color-surface-muted: 30 36 51;
-  --color-surface-deep: 11 16 32;
-  --color-surface-darker: 5 7 14;
-  --color-surface-alt: 246 245 242;
 
-  --color-text-primary: 243 244 246;
-  --color-text-secondary: 148 163 184;
-  --color-text-muted: 100 116 139;
-
-  /* Spacing Scale */
-  --spacing-unit: 0.25rem;
-  --spacing-xs: calc(var(--spacing-unit) * 2);   /* 0.5rem / 8px */
-  --spacing-sm: calc(var(--spacing-unit) * 3);   /* 0.75rem / 12px */
-  --spacing-md: calc(var(--spacing-unit) * 4);   /* 1rem / 16px */
-  --spacing-lg: calc(var(--spacing-unit) * 6);   /* 1.5rem / 24px */
-  --spacing-xl: calc(var(--spacing-unit) * 8);   /* 2rem / 32px */
-  --spacing-2xl: calc(var(--spacing-unit) * 12); /* 3rem / 48px */
 
   /* Border Radius */
-  --radius-sm: 0.375rem;  /* 6px */
-  --radius-md: 0.5rem;    /* 8px */
-  --radius-lg: 0.75rem;   /* 12px */
-  --radius-xl: 1rem;      /* 16px */
 
   /* Shadows */
-  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1);
-  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1);
-  --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1);
+  --elev-subtle: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --elev-overlay: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+  --elev-modal: 0 10px 15px -3px rgb(0 0 0 / 0.1);
 }
 
 body {
   font-family: "Space Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   margin: 0;
-  background-color: rgb(var(--color-bg-base));
-  color: rgb(var(--color-text-primary));
+  background-color: var(--color-background);
+  color: var(--color-foreground);
 }
 
 /* A shared visible focus treatment keeps native controls and custom action
  * elements usable with keyboard and spatial navigation. Component-specific
  * focus rings may refine this, but must not remove this baseline. */
 :focus-visible {
-  outline: 2px solid rgb(var(--color-accent-secondary));
+  outline: 2px solid var(--color-info);
   outline-offset: 2px;
 }
 
@@ -84,7 +47,7 @@ body {
   .bg-case-study {
     background: radial-gradient(circle at 10% 20%, rgba(249, 115, 22, 0.08), transparent 45%),
       radial-gradient(circle at 80% 0%, rgba(56, 189, 248, 0.08), transparent 40%),
-      rgb(var(--color-bg-base));
+      var(--color-background);
   }
 
   .panel-glow {
@@ -217,11 +180,11 @@ body {
 }
 
 *::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, rgba(var(--color-accent), 0.9), rgba(var(--color-accent-secondary), 0.9));
+  background: linear-gradient(180deg, rgba(var(--color-accent), 0.9), color-mix(in srgb, var(--color-info) 90%, transparent));
   border-radius: 999px;
   border: 2px solid rgba(0, 0, 0, 0.25);
 }
 
 *::-webkit-scrollbar-thumb:hover {
-  background: linear-gradient(180deg, rgba(var(--color-accent), 1), rgba(var(--color-accent-secondary), 1));
+  background: linear-gradient(180deg, rgba(var(--color-accent), 1), var(--color-info));
 }

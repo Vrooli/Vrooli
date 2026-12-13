@@ -95,7 +95,7 @@ func TestSEOConnectRoutesServeGeneratedClient(t *testing.T) {
 func TestHandleSitemapXML_Success(t *testing.T) {
 	cs := newPublishedSEOConfigStore(t)
 	branding := cs.GetBranding()
-	canonicalURL := "https://example.com"
+	canonicalURL := "https://site.test"
 	branding.CanonicalBaseURL = &canonicalURL
 	_ = cs.SaveBranding(branding)
 	seoService := NewSEOService(cs)
@@ -276,7 +276,7 @@ func TestSEOService_SitemapXML_UsesConfiguredCanonicalOnly(t *testing.T) {
 	cs := newPublishedSEOConfigStore(t)
 
 	branding := cs.GetBranding()
-	canonicalURL := "https://example.com"
+	canonicalURL := "https://site.test"
 	branding.CanonicalBaseURL = &canonicalURL
 	_ = cs.SaveBranding(branding)
 
@@ -287,7 +287,7 @@ func TestSEOService_SitemapXML_UsesConfiguredCanonicalOnly(t *testing.T) {
 		t.Fatalf("SitemapXML failed: %v", err)
 	}
 
-	if !strings.Contains(sitemap, "https://example.com/") {
+	if !strings.Contains(sitemap, "https://site.test/") {
 		t.Error("expected configured canonical root URL in sitemap")
 	}
 	if strings.Contains(sitemap, "attacker.example") {
@@ -298,13 +298,13 @@ func TestSEOService_SitemapXML_UsesConfiguredCanonicalOnly(t *testing.T) {
 func TestSEOService_RobotsTXT_IncludesSitemap(t *testing.T) {
 	cs := setupTestConfigStore(t)
 	branding := cs.GetBranding()
-	canonicalURL := "https://example.com"
+	canonicalURL := "https://site.test"
 	branding.CanonicalBaseURL = &canonicalURL
 	branding.RobotsTxt = nil
 	_ = cs.SaveBranding(branding)
 	seoService := NewSEOService(cs)
 
-	robots, err := seoService.RobotsTXT("https://example.com")
+	robots, err := seoService.RobotsTXT("https://site.test")
 	if err != nil {
 		t.Fatalf("RobotsTXT failed: %v", err)
 	}

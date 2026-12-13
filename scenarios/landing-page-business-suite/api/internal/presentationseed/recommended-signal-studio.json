@@ -7,7 +7,7 @@
       "web-console",
       "system-monitor",
       "browser-automation-studio",
-      "backdrop-studio"
+      "graphics-studio"
     ],
     "max_app_slides": 3,
     "page_id": "studio-bundle",
@@ -213,13 +213,13 @@
       "preservation_ref": "bas-disabled-profile-migration-v1"
     },
     {
-      "key": "backdrop-studio",
-      "slug": "backdrop-studio",
-      "name": "Backdrop Studio",
+      "key": "graphics-studio",
+      "slug": "graphics-studio",
+      "name": "Graphics Studio",
       "enabled": false,
       "visibility": "private",
       "publication": "draft",
-      "page_id": "backdrop-studio",
+      "page_id": "graphics-studio",
       "tagline": "A visual studio for the work around your work.",
       "description": "A private staged visual studio for shaping the surfaces around your work."
     }
@@ -1041,7 +1041,7 @@
           "copyright": "Vrooli © 2026",
           "footer_note": "Tools for people with things to make.",
           "unavailable_reason": "Release availability is not connected in this preview.",
-          "preview_label": "Design fixture · illustrative bundle membership; Backdrop Studio is not published.",
+          "preview_label": "Design fixture · illustrative bundle membership; Graphics Studio is not published.",
           "header_action": {
             "kind": "anchor",
             "label": "Explore the apps",
@@ -1492,9 +1492,9 @@
     {
       "display": {
         "shell": {
-          "brand_name": "Backdrop Studio",
+          "brand_name": "Graphics Studio",
           "brand_mark": "landscape",
-          "brand_target": "/apps/backdrop-studio",
+          "brand_target": "/apps/graphics-studio",
           "brand_subtitle": "PRIVATE STAGED PREVIEW",
           "skip_label": "Skip to content",
           "menu_label": "Toggle navigation",
@@ -1533,7 +1533,7 @@
           }
         },
         "apps": {
-          "backdrop-studio": {
+          "graphics-studio": {
             "fixture_ref": "backdrop-studies",
             "mark": "landscape",
             "tone": "amber",
@@ -1541,9 +1541,9 @@
           }
         }
       },
-      "id": "backdrop-studio",
+      "id": "graphics-studio",
       "locale": "en",
-      "title": "Backdrop Studio",
+      "title": "Graphics Studio",
       "description": "A private staged visual studio for shaping the surfaces around your work.",
       "theme": {
         "variant": "studio",
@@ -1573,13 +1573,13 @@
           "version": 1,
           "variant": "centered",
           "content": {
-            "app_key": "backdrop-studio",
+            "app_key": "graphics-studio",
             "eyebrow": "PRIVATE VISUAL STUDIO",
             "title": "Your visual studio",
             "description": "Shape the visual world around the work you want to make.",
             "visual_ref": "",
             "fixture_ref": "backdrop-studies",
-            "accessibility_label": "Illustrative Backdrop Studio workspace",
+            "accessibility_label": "Illustrative Graphics Studio workspace",
             "actions": [
               {
                 "kind": "anchor",
@@ -1875,7 +1875,7 @@
       "id": "backdrop-studies",
       "kind": "backdrop",
       "backdrop": {
-        "title": "Backdrop Studio",
+        "title": "Graphics Studio",
         "label": "YOUR COLLECTION",
         "selected": "Survey Relief",
         "styles": [

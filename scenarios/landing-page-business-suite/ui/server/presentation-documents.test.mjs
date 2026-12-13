@@ -284,3 +284,16 @@ test('LP-PRES-003: each page uses its configured mark, never the static first-ap
   assert.equal(privateDoc.querySelector('link[rel="icon"]'), null);
   assert.equal(privateDoc.querySelector('link[rel="manifest"]'), null);
 });
+
+test('utility documents use public Branding without a landing assignment', async () => {
+  const run = harness();
+  for (const route of ['/contact', '/privacy', '/terms']) {
+    const result = await run.request(route);
+    assert.equal(result.statusCode, 200);
+    const doc = new JSDOM(result.body).window.document;
+    assert.deepEqual([...doc.querySelectorAll('link[rel=canonical]')].map(el => el.href), ['https://suite.example/base' + route]);
+    assert.equal(result.headers['X-Robots-Tag'], undefined);
+  }
+  assert.ok(run.calls.every(call => call.url.endsWith('/GetPublicBranding')));
+  for (const base of ['https://example.com', 'https://EXAMPLE.NET.', 'https://www.example.org:443/a']) assert.equal(canonicalBase(base), '');
+});

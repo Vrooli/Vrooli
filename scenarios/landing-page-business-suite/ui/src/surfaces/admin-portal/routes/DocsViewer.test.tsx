@@ -50,7 +50,7 @@ const mockDoc: DocContent = {
 };
 
 const renderWithRouter = (component: ReactElement, route = '/admin/docs') => {
-  return render(<MemoryRouter initialEntries={[route]}>{component}</MemoryRouter>);
+  return render(<MemoryRouter initialEntries={[route]}>{component}</MemoryRouter>, { withoutRouter: true });
 };
 
 describe('DocsViewer', () => {

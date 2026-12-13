@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Package, HelpCircle, Rocket, Plus, Upload, RefreshCw, FileText, AlertCircle } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../components/ui/card";
-import { Button } from "../../components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
 import { GuidedFlow } from "./GuidedFlow";
 import { Tip } from "../../components/ui/tip";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { Label } from "../../components/ui/label";
 import { InfoCard } from "../../components/ui/info-card";
 import { TelemetryEntry } from "../telemetry/TelemetryEntry";
@@ -15,6 +15,7 @@ import { getDeploymentStatus, listTelemetry, uploadTelemetry } from "../../lib/a
 import { getErrorMessage } from "../../lib/utils";
 
 export function Deployments() {
+  const navigate = useNavigate();
   const [showHelp, setShowHelp] = useState(false);
   const [guidedOpen, setGuidedOpen] = useState(false);
   const { id } = useParams<{ id?: string }>();
@@ -77,11 +78,11 @@ export function Deployments() {
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <h1 className="text-3xl font-bold">Deployments</h1>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => setShowHelp((v) => !v)} className="gap-2">
+          <Button variant="outline" size="sm" onClick={() => setShowHelp((v) => !v)} className="gap-2" shape="pill">
             <HelpCircle className="h-4 w-4" />
             {showHelp ? "Hide help" : "How this works"}
           </Button>
-          <Button size="sm" className="gap-2" onClick={() => setGuidedOpen(true)}>
+          <Button size="sm" className="gap-2" onClick={() => setGuidedOpen(true)} variant="primary" shape="pill">
             <Rocket className="h-4 w-4" />
             Start guided flow
           </Button>
@@ -124,22 +125,20 @@ export function Deployments() {
             </p>
             <div className="flex flex-wrap gap-2">
               <Link to="/profiles">
-                <Button size="sm" variant="secondary" className="gap-2">
+                <Button size="sm" variant="secondary" className="gap-2" shape="pill">
                   <Package className="h-4 w-4" />
                   Go to profiles
                 </Button>
               </Link>
               <Link to="/telemetry">
-                <Button size="sm" variant="outline" className="gap-2">
+                <Button size="sm" variant="outline" className="gap-2" shape="pill">
                   <Upload className="h-4 w-4" />
                   Upload telemetry
                 </Button>
               </Link>
-              <Button asChild size="sm" variant="ghost" className="gap-2">
-                <a href="https://github.com/vrooli/vrooli/blob/main/docs/deployment/scenarios/scenario-to-desktop.md" target="_blank" rel="noreferrer">
-                  <FileText className="h-4 w-4" />
-                  Open scenario-to-desktop guide
-                </a>
+              <Button size="sm" variant="ghost" className="gap-2" onClick={() => window.open("https://github.com/vrooli/vrooli/blob/main/docs/deployment/scenarios/scenario-to-desktop.md", "_blank", "noopener,noreferrer")} shape="pill">
+                <FileText className="h-4 w-4" />
+                Open scenario-to-desktop guide
               </Button>
             </div>
           </CardContent>
@@ -157,7 +156,7 @@ export function Deployments() {
               </div>
               <div className="flex items-center gap-2">
                 {statusPill}
-                <Button size="sm" variant="outline" onClick={() => refetch()} className="gap-1" disabled={isFetching}>
+                <Button size="sm" variant="outline" onClick={() => refetch()} className="gap-1" disabled={isFetching} shape="pill">
                   <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} />
                   Refresh
                 </Button>
@@ -238,7 +237,7 @@ export function Deployments() {
                     className="gap-2"
                     onClick={() => uploadMutation.mutate()}
                     disabled={uploadMutation.isPending || !selectedFile}
-                  >
+                   variant="primary" shape="pill">
                     {uploadMutation.isPending ? (
                       <>
                         <RefreshCw className="h-4 w-4 animate-spin" />
@@ -293,9 +292,9 @@ export function Deployments() {
               <MigrationTaskCard defaultScenario={deployment?.profile_id} />
               <div className="flex flex-wrap gap-2">
                 <Link to="/profiles">
-                  <Button variant="outline" size="sm">Back to profiles</Button>
+                  <Button variant="outline" size="sm" shape="pill">Back to profiles</Button>
                 </Link>
-                <Button size="sm" onClick={() => setGuidedOpen(true)} className="gap-2">
+                <Button size="sm" onClick={() => setGuidedOpen(true)} className="gap-2" variant="primary" shape="pill">
                   <Rocket className="h-4 w-4" />
                   Start new guided flow
                 </Button>
@@ -319,18 +318,18 @@ export function Deployments() {
                 Create a deployment profile and deploy it to see active deployments here
               </p>
               <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                <Button size="sm" onClick={() => setGuidedOpen(true)} className="gap-2">
+                <Button size="sm" onClick={() => setGuidedOpen(true)} className="gap-2" variant="primary" shape="pill">
                   <Rocket className="h-4 w-4" />
                   Start guided flow
                 </Button>
                 <Link to="/profiles/new">
-                  <Button size="sm" variant="outline" className="gap-2">
+                  <Button size="sm" variant="outline" className="gap-2" shape="pill">
                     <Plus className="h-4 w-4" />
                     Create profile
                   </Button>
                 </Link>
                 <Link to="/profiles">
-                  <Button size="sm" variant="ghost" className="gap-2">
+                  <Button size="sm" variant="ghost" className="gap-2" shape="pill">
                     View profiles
                   </Button>
                 </Link>

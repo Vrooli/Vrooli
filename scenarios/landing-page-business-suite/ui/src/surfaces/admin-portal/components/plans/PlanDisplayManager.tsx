@@ -1,7 +1,7 @@
 import { Package, RefreshCw, Plus } from 'lucide-react';
 import { Button } from '../../../../shared/ui/button';
 import { Card, CardContent } from '../../../../shared/ui/card';
-import { Callout } from '../Callout';
+import { AdminCallout } from '../AdminCallout';
 import { LAYOUT } from '../../config/layout.constants';
 import { IntervalTabs, type IntervalTab } from './IntervalTabs';
 import { BundleCard } from './BundleCard';
@@ -74,7 +74,7 @@ export function PlanDisplayManager({
   return (
     <div>
       <div className="mb-4 flex items-center justify-between">
-        <h2 className="text-xl font-semibold text-white">
+        <h2 className="text-xl font-semibold text-app-foreground">
           {mode === 'preview' ? 'Preview' : 'Plan Display Manager'}
         </h2>
         <div className="flex items-center gap-2">
@@ -93,16 +93,16 @@ export function PlanDisplayManager({
         </div>
       </div>
       <div className="space-y-6">
-        {loading && <p className="text-slate-400">Loading bundle catalog...</p>}
-        {error && <Callout type="error" message={error} />}
+        {loading && <p className="text-app-muted-foreground">Loading bundle catalog...</p>}
+        {error && <AdminCallout type="error" message={error} />}
         {!loading && !error && bundles.length === 0 && (
           <Card className={LAYOUT.card.base}>
             <CardContent className="py-12 text-center">
-              <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-slate-800">
-                <Package className="h-8 w-8 text-slate-400" />
+              <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-app-surface">
+                <Package className="h-8 w-8 text-app-muted-foreground" />
               </div>
-              <h3 className="mb-2 text-lg font-semibold text-white">No pricing plans configured</h3>
-              <p className="mb-6 max-w-md mx-auto text-sm text-slate-400">
+              <h3 className="mb-2 text-lg font-semibold text-app-foreground">No pricing plans configured</h3>
+              <p className="mb-6 max-w-md mx-auto text-sm text-app-muted-foreground">
                 You don't have any pricing bundles set up yet. Enable "Show demo placeholders" to preview
                 the layout with sample plans, or connect your Stripe account to create real pricing tiers.
               </p>

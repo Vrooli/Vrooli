@@ -19,7 +19,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	backdroprelease "github.com/vrooli/vrooli/packages/proto/gen/go/backdrop-studio/v1/release"
+	backdroprelease "github.com/vrooli/vrooli/packages/proto/gen/go/graphics-studio/v1/release"
 	presentation "landing-page-business-suite-api/internal/presentation"
 )
 
@@ -54,7 +54,7 @@ func NewVerifier(cfg Config) (*Verifier, error) {
 	}
 	providerName := strings.TrimSpace(cfg.ProviderName)
 	if providerName == "" {
-		providerName = "backdrop-studio"
+		providerName = "graphics-studio"
 	}
 	requestTimeout := cfg.RequestTimeout
 	if requestTimeout == 0 {

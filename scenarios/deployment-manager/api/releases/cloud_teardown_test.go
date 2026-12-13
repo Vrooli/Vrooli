@@ -309,16 +309,16 @@ func teardownTestRequest(t *testing.T, provider string) DeployRequest {
 	}
 	response.Instance.Provider = provider
 	response.Instance.ProviderInstanceId = "hetzner-server-fixture-1"
-	response.Instance.ExpiresAt = timestamppb.New(time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC))
+	response.Instance.ExpiresAt = timestamppb.New(time.Date(2027, 11, 25, 12, 0, 0, 0, time.UTC))
 	response.SpendReceipt.Currency, response.SpendReceipt.CapCurrency, response.SpendReceipt.TaxBasis, response.SpendReceipt.CapTaxBasis = "USD", "USD", "pre-tax", "pre-tax"
 	response.SpendReceipt.TotalMinorPerMonth, response.SpendReceipt.CapMonthlyMinor = 709, 709
 	response.SpendReceipt.Provider = provider
-	response.SpendReceipt.ObservedAt = timestamppb.New(time.Date(2026, 11, 24, 11, 0, 0, 0, time.UTC))
-	response.SpendReceipt.ExpiresAt = timestamppb.New(time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC))
+	response.SpendReceipt.ObservedAt = timestamppb.New(time.Date(2027, 11, 24, 11, 0, 0, 0, time.UTC))
+	response.SpendReceipt.ExpiresAt = timestamppb.New(time.Date(2027, 11, 26, 12, 0, 0, 0, time.UTC))
 	response.SpendReceipt.PriceProvenanceFingerprint = "sha256:fixture-price"
 	source, _ = protojson.Marshal(response)
 	var err error
-	request.CloudAcquireReceipt, err = newCloudAcquireReceipt(operationIDForRelease(request.ReleaseID), request, source, time.Date(2026, 11, 24, 12, 0, 0, 0, time.UTC))
+	request.CloudAcquireReceipt, err = newCloudAcquireReceipt(operationIDForRelease(request.ReleaseID), request, source, time.Date(2027, 11, 24, 12, 0, 0, 0, time.UTC))
 	if err != nil {
 		t.Fatal(err)
 	}

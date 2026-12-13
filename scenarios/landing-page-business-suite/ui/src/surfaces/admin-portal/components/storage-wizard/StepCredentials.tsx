@@ -3,7 +3,7 @@ import { AlertCircle, CheckCircle2, Key } from 'lucide-react';
 import { inputBaseClassName } from '../formFieldClasses';
 import type { CredentialsFormValues, StorageProviderId } from '../../services/downloads.service';
 import type { DownloadStorageSettingsSnapshot } from '../../../../shared/api';
-import { Callout } from '../Callout';
+import { AdminCallout } from '../AdminCallout';
 import { HelpModal } from './HelpModal';
 import { AwsCredentialsHelp, CloudflareR2SetupHelp, MinioSetupHelp } from './help-content';
 import { SetupTask, type SetupTaskStatus } from '@vrooli/react-component-library/SetupTask/0';
@@ -69,12 +69,12 @@ export function StepCredentials({
   const taskStatus: SetupTaskStatus = credentialsAvailable ? 'unknown' : 'needs_attention';
 
   const stateFor = (state: string | undefined, fallback: boolean | undefined) => {
-    if (state === 'unavailable') return { label: 'authority unavailable', tone: 'text-amber-400' };
-    if (state === 'authority_error') return { label: 'authority error', tone: 'text-red-400' };
+    if (state === 'unavailable') return { label: 'authority unavailable', tone: 'text-app-warning' };
+    if (state === 'authority_error') return { label: 'authority error', tone: 'text-app-danger' };
     if (state === 'configured' || (state === undefined && fallback)) {
-      return { label: 'configured', tone: 'text-emerald-400' };
+      return { label: 'configured', tone: 'text-app-success' };
     }
-    return { label: 'missing', tone: 'text-slate-400' };
+    return { label: 'missing', tone: 'text-app-muted-foreground' };
   };
   const accessKeyState = stateFor(existingSettings?.access_key_id_state, existingSettings?.access_key_id_set);
   const secretKeyState = stateFor(existingSettings?.secret_access_key_state, existingSettings?.secret_access_key_set);
@@ -152,7 +152,7 @@ export function StepCredentials({
       <div className="space-y-6">
 
       {credentialsCalloutMessage && (
-        <Callout
+        <AdminCallout
           type="info"
           message={credentialsCalloutMessage}
           actions={[{ label: 'Credentials guide', onClick: () => { setShowCredentialsHelp(true); } }]}
@@ -160,11 +160,11 @@ export function StepCredentials({
       )}
 
       {hasStoredCredentials && (
-        <div className="flex items-start gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4">
-          <CheckCircle2 className="h-5 w-5 text-emerald-400 flex-shrink-0 mt-0.5" />
+        <div className="flex items-start gap-3 rounded-xl border border-app-success/30 bg-app-success/10 p-4">
+          <CheckCircle2 className="h-5 w-5 text-app-success flex-shrink-0 mt-0.5" />
           <div>
-            <p className="text-sm font-medium text-emerald-300">Credentials stored</p>
-            <p className="mt-1 text-xs text-emerald-400/80">
+            <p className="text-sm font-medium text-app-success">Credentials stored</p>
+            <p className="mt-1 text-xs text-app-success/80">
               The access key and secret are held in this host&apos;s credential authority and are never
               returned to the browser. Enter new values to rotate them, or clear them below.
             </p>
@@ -175,7 +175,7 @@ export function StepCredentials({
       <div className="space-y-4">
         {/* Access Key ID */}
         <div className="space-y-2">
-          <label className="text-sm font-medium text-slate-300 flex items-center gap-2">
+          <label className="text-sm font-medium text-app-muted-foreground flex items-center gap-2">
             <Key className="h-4 w-4" />
             Access Key ID
             {existingSettings && (
@@ -194,9 +194,9 @@ export function StepCredentials({
             placeholder={existingSettings?.access_key_id_set ? '••••••••••••' : 'AKIA...'}
             autoComplete="off"
           />
-          <p className="text-xs text-slate-500">{help.accessKeyHelp}</p>
+          <p className="text-xs text-app-muted-foreground">{help.accessKeyHelp}</p>
           {existingSettings?.access_key_id_set && (
-            <label className="flex items-center gap-2 text-xs text-slate-400 mt-1">
+            <label className="flex items-center gap-2 text-xs text-app-muted-foreground mt-1">
               <input
                 type="checkbox"
                 checked={credentials.clearAccessKeyId}
@@ -206,7 +206,7 @@ export function StepCredentials({
                     accessKeyId: e.target.checked ? '' : credentials.accessKeyId,
                   }); }
                 }
-                className="rounded border-white/20 bg-transparent text-amber-400 focus:ring-amber-400"
+                className="rounded border-app-foreground/20 bg-transparent text-app-warning focus:ring-app-warning"
               />
               Clear saved access key ID
             </label>
@@ -215,7 +215,7 @@ export function StepCredentials({
 
         {/* Secret Access Key */}
         <div className="space-y-2">
-          <label className="text-sm font-medium text-slate-300 flex items-center gap-2">
+          <label className="text-sm font-medium text-app-muted-foreground flex items-center gap-2">
             <Key className="h-4 w-4" />
             Secret Access Key
             {existingSettings && (
@@ -235,9 +235,9 @@ export function StepCredentials({
             placeholder={existingSettings?.secret_access_key_set ? '••••••••••••' : 'Enter secret key'}
             autoComplete="off"
           />
-          <p className="text-xs text-slate-500">{help.secretKeyHelp}</p>
+          <p className="text-xs text-app-muted-foreground">{help.secretKeyHelp}</p>
           {existingSettings?.secret_access_key_set && (
-            <label className="flex items-center gap-2 text-xs text-slate-400 mt-1">
+            <label className="flex items-center gap-2 text-xs text-app-muted-foreground mt-1">
               <input
                 type="checkbox"
                 checked={credentials.clearSecretAccessKey}
@@ -247,7 +247,7 @@ export function StepCredentials({
                     secretAccessKey: e.target.checked ? '' : credentials.secretAccessKey,
                   }); }
                 }
-                className="rounded border-white/20 bg-transparent text-amber-400 focus:ring-amber-400"
+                className="rounded border-app-foreground/20 bg-transparent text-app-warning focus:ring-app-warning"
               />
               Clear saved secret access key
             </label>
@@ -256,7 +256,7 @@ export function StepCredentials({
 
         {/* Session Token (collapsible) */}
         <details className="group">
-          <summary className="cursor-pointer text-sm font-medium text-slate-400 hover:text-slate-300 flex items-center gap-2">
+          <summary className="cursor-pointer text-sm font-medium text-app-muted-foreground hover:text-app-muted-foreground flex items-center gap-2">
             <span className="group-open:rotate-90 transition-transform">
               <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
@@ -281,9 +281,9 @@ export function StepCredentials({
               placeholder="Optional session token"
               autoComplete="off"
             />
-            <p className="text-xs text-slate-500">{help.sessionTokenHelp}</p>
+            <p className="text-xs text-app-muted-foreground">{help.sessionTokenHelp}</p>
             {existingSettings?.session_token_set && (
-              <label className="flex items-center gap-2 text-xs text-slate-400 mt-1">
+              <label className="flex items-center gap-2 text-xs text-app-muted-foreground mt-1">
                 <input
                   type="checkbox"
                   checked={credentials.clearSessionToken}
@@ -293,7 +293,7 @@ export function StepCredentials({
                       sessionToken: e.target.checked ? '' : credentials.sessionToken,
                     }); }
                   }
-                  className="rounded border-white/20 bg-transparent text-amber-400 focus:ring-amber-400"
+                  className="rounded border-app-foreground/20 bg-transparent text-app-warning focus:ring-app-warning"
                 />
                 Clear saved session token
               </label>
@@ -303,33 +303,33 @@ export function StepCredentials({
       </div>
 
       {/* Provisioning reference */}
-      <div className="rounded-xl border border-white/10 bg-slate-900/40 p-4 space-y-3">
-        <p className="text-sm font-medium text-white">Provision with the credential authority</p>
-        <p className="text-xs text-slate-400">
+      <div className="rounded-xl border border-app-foreground/10 bg-app-surface/40 p-4 space-y-3">
+        <p className="text-sm font-medium text-app-foreground">Provision with the credential authority</p>
+        <p className="text-xs text-app-muted-foreground">
           Use a separate credential pair for this host and for production
-          (<code className="text-blue-300">vrooli-lpbs-local</code> /{' '}
-          <code className="text-blue-300">vrooli-lpbs-prod</code>). They should not be identical. Input uses a
+          (<code className="text-app-primary">vrooli-lpbs-local</code> /{' '}
+          <code className="text-app-primary">vrooli-lpbs-prod</code>). They should not be identical. Input uses a
           secure prompt or stdin; never pass a value as a command-line argument.
         </p>
-        <pre className="overflow-x-auto rounded-lg bg-slate-800 p-3 text-xs text-slate-300">
+        <pre className="overflow-x-auto rounded-lg bg-app-surface p-3 text-xs text-app-muted-foreground">
           {provisionCommands.join('\n')}
         </pre>
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-app-muted-foreground">
           The bucket stays private. Free and paid downloads both use short-lived presigned URLs, so a free
           download never needs a public S3 object or AWS credentials on the client.
         </p>
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-app-muted-foreground">
           The secret access key is shown by AWS only once. If it is lost, create a replacement key and
           deactivate the old one. AWS allows at most two access keys per IAM user.
         </p>
       </div>
 
       {/* Security notice */}
-      <div className="flex items-start gap-3 rounded-xl border border-blue-500/30 bg-blue-500/10 p-4">
-        <AlertCircle className="h-5 w-5 text-blue-400 flex-shrink-0 mt-0.5" />
+      <div className="flex items-start gap-3 rounded-xl border border-app-primary/30 bg-app-primary/10 p-4">
+        <AlertCircle className="h-5 w-5 text-app-primary flex-shrink-0 mt-0.5" />
         <div>
-          <p className="text-sm font-medium text-blue-300">Security note</p>
-          <p className="mt-1 text-xs text-blue-400/80">
+          <p className="text-sm font-medium text-app-primary">Security note</p>
+          <p className="mt-1 text-xs text-app-primary/80">
             Credentials are stored in this host&apos;s credential authority, encrypted at rest, and never
             logged or returned to the browser. Leave the fields empty to keep any existing values, or
             use an IAM role on the host instead of storing long-lived keys.
@@ -339,7 +339,7 @@ export function StepCredentials({
               href={help.docsUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-2 inline-flex items-center gap-1 text-xs text-blue-400 hover:text-blue-300"
+              className="mt-2 inline-flex items-center gap-1 text-xs text-app-primary hover:text-app-primary"
             >
               View documentation
               <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">

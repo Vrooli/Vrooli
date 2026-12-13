@@ -18,7 +18,7 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v5"
 )
 
-const ChecklistVersion = 2
+const ChecklistVersion = 4
 
 //go:embed readiness-policy.json
 var builtInPolicyJSON []byte

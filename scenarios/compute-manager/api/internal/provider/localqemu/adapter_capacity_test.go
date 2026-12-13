@@ -106,7 +106,7 @@ func TestAdapterBrokerRAMAndDiskRefusalsReachNoQEMUEffect(t *testing.T) {
 		broker *fakeCapacityBroker
 	}{
 		{name: "insufficient RAM and CPU", broker: &fakeCapacityBroker{resourceErr: errors.New("fixture insufficient RAM/CPU"), verdict: capacity.Verdict{Kind: "deny", Reason: "insufficient RAM/CPU"}}},
-		{name: "120 GiB disk floor", broker: &fakeCapacityBroker{resource: &fakeResourceLease{}, diskErr: errors.New("fixture 120 GiB reserve denied")}},
+		{name: "host disk floor", broker: &fakeCapacityBroker{resource: &fakeResourceLease{}, diskErr: errors.New("fixture host disk floor denied")}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := filepath.Join(t.TempDir(), "manager-data")
@@ -134,7 +134,7 @@ func TestAdapterBrokerRAMAndDiskRefusalsReachNoQEMUEffect(t *testing.T) {
 			if tc.name == "insufficient RAM and CPU" && tc.broker.request.OwnerID != "" {
 				t.Fatalf("RAM/CPU refusal continued to disk reservation: %#v", tc.broker.request)
 			}
-			if tc.name == "120 GiB disk floor" && (tc.broker.request.FloorBytes != qemuDiskFloor || tc.broker.resource.releases != 1) {
+			if tc.name == "host disk floor" && (tc.broker.request.FloorBytes != 0 || tc.broker.resource.releases != 1) {
 				t.Fatalf("disk denial did not preserve/refund correct reservation: %#v", tc.broker)
 			}
 		})

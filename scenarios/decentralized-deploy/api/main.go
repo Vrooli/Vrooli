@@ -25,6 +25,7 @@ import (
 	"github.com/vrooli/api-core/preflight"
 	apiserver "github.com/vrooli/api-core/server"
 	"github.com/vrooli/api-core/storage"
+	repocontract "github.com/vrooli/repo-contract-go"
 	_ "modernc.org/sqlite"
 
 	capsH "decentralized-deploy/handlers/capabilities"
@@ -105,7 +106,11 @@ func managedKuboBinary() (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("resolve host-tool owner home: %w", err)
 	}
-	ownerCLI := filepath.Join(home, ".vrooli", "bin", "vrooli")
+	binDir, err := repocontract.RuntimeHomeEntryPath(home, repocontract.HomeKeyBin)
+	if err != nil {
+		return "", fmt.Errorf("resolve host-tool owner bin directory: %w", err)
+	}
+	ownerCLI := filepath.Join(binDir, "vrooli")
 	if info, statErr := os.Stat(ownerCLI); statErr != nil || info.IsDir() || info.Mode()&0o111 == 0 {
 		ownerCLI, err = exec.LookPath("vrooli")
 		if err != nil {

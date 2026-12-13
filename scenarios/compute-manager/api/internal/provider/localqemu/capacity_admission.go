@@ -14,7 +14,6 @@ import (
 
 const (
 	capacityOwnerID  = "compute-manager:local-qemu"
-	qemuDiskFloor    = int64(120) << 30
 	qemuDiskMax      = int64(25) << 30
 	qemuDiskOverhead = int64(64) << 20
 )
@@ -52,7 +51,7 @@ type CapacityAdmission interface {
 }
 
 type resourceCapacityBroker interface {
-	AcquireNoReclaim(context.Context, string, int64, int64) (capacity.Lease, capacity.Verdict, error)
+	Admit(context.Context, capacity.Work) (capacity.RenewableLease, capacity.Verdict, error)
 	ReattachResources(context.Context, string, int64, int64) (capacity.RenewableLease, bool, error)
 	ReserveDiskJob(context.Context, capacity.DiskJobRequest) (capacity.DiskJobLease, error)
 	ReattachDiskJob(context.Context, string, string, string) (capacity.DiskJobLease, error)
@@ -170,18 +169,12 @@ func (a *BrokerAdmission) Acquire(ctx context.Context, request AdmissionRequest)
 	}
 	if !found {
 		var verdict capacity.Verdict
-		resourceLeaseRaw, verdict, err := a.Broker.AcquireNoReclaim(ctx, resourceOwner, ram, cpu)
+		resourceLease, verdict, err = a.Broker.Admit(ctx, capacity.Work{OwnerID: resourceOwner, Demand: capacity.Demand{RAMBytes: ram, CPUMilli: cpu}, NoReclaim: true})
 		if err != nil {
 			return nil, fmt.Errorf("admit QEMU RAM/CPU (%s): %w", verdict.Reason, err)
 		}
-		if verdict.Kind != "grant" {
+		if resourceLease == nil {
 			return nil, fmt.Errorf("admit QEMU RAM/CPU denied: %s", verdict.Reason)
-		}
-		var ok bool
-		resourceLease, ok = resourceLeaseRaw.(capacity.RenewableLease)
-		if !ok {
-			_ = resourceLeaseRaw.Release(context.Background())
-			return nil, errors.New("capacity broker returned a non-renewable QEMU resource lease")
 		}
 	}
 	activity, ok := resourceLease.(capacity.ActivityReporter)
@@ -205,18 +198,26 @@ func (a *BrokerAdmission) Acquire(ctx context.Context, request AdmissionRequest)
 		}
 	}
 	diskLease, err := a.Broker.ReserveDiskJob(ctx, capacity.DiskJobRequest{
-		OwnerID: capacityOwnerID, JobID: request.InstanceID, FloorBytes: qemuDiskFloor,
+		OwnerID: capacityOwnerID, JobID: request.InstanceID,
 		Paths: []capacity.DiskJobPath{{Path: request.Workdir, Role: "local-qemu-guest-workdir", PeakBytes: request.DiskPeak}},
 	})
 	if err != nil {
 		_ = resourceLease.Release(context.Background())
 		return nil, fmt.Errorf("admit QEMU disk writes: %w", err)
 	}
+	// The ledger applies the host disk floor; the receipt records the floor it
+	// actually held this job to, and reattach checks the job still carries it.
+	admitted := diskLease.Reservation()
+	if len(admitted.Filesystems) != 1 || admitted.Filesystems[0].FloorBytes <= 0 {
+		releaseErr := diskLease.Release(context.Background())
+		resourceErr := resourceLease.Release(context.Background())
+		return nil, errors.Join(errors.New("QEMU disk admission receipt names no single filesystem floor"), releaseErr, resourceErr)
+	}
 	receipt := CapacityReceipt{
 		ResourceOwnerID: resourceOwner, RAMBytes: ram, CPUMilli: cpu,
 		DiskOwnerID: capacityOwnerID, DiskJobID: request.InstanceID,
-		DiskLeaseID: diskLease.Reservation().ID, DiskPath: filepath.Clean(request.Workdir), DiskPeakBytes: request.DiskPeak,
-		DiskFloorBytes: qemuDiskFloor, Profile: request.Profile,
+		DiskLeaseID: admitted.ID, DiskPath: filepath.Clean(request.Workdir), DiskPeakBytes: request.DiskPeak,
+		DiskFloorBytes: admitted.Filesystems[0].FloorBytes, Profile: request.Profile,
 	}
 	receiptBytes, err := json.Marshal(receipt)
 	if err != nil {
@@ -246,20 +247,20 @@ func (a *BrokerAdmission) FindOrphan(ctx context.Context, instanceID, workdir st
 		if job.JobID != instanceID {
 			continue
 		}
-		if job.Status != "active" || len(job.Paths) != 1 || filepath.Clean(job.Paths[0].Path) != filepath.Clean(workdir) || job.Paths[0].PeakBytes <= 0 || job.Paths[0].PeakBytes > qemuDiskMax || len(job.Filesystems) != 1 || job.Filesystems[0].FloorBytes < qemuDiskFloor {
+		if job.Status != "active" || len(job.Paths) != 1 || filepath.Clean(job.Paths[0].Path) != filepath.Clean(workdir) || job.Paths[0].PeakBytes <= 0 || job.Paths[0].PeakBytes > qemuDiskMax || len(job.Filesystems) != 1 || job.Filesystems[0].FloorBytes <= 0 {
 			return CapacityReceipt{}, true, errors.New("orphan local-QEMU disk lease does not match its manager-owned directory")
 		}
 		return CapacityReceipt{
 			ResourceOwnerID: capacity.OwnerIDFor("compute-manager", instanceID, "local-qemu"),
 			DiskOwnerID:     capacityOwnerID, DiskJobID: job.JobID, DiskLeaseID: job.ID,
-			DiskPath: filepath.Clean(workdir), DiskPeakBytes: job.Paths[0].PeakBytes, DiskFloorBytes: qemuDiskFloor,
+			DiskPath: filepath.Clean(workdir), DiskPeakBytes: job.Paths[0].PeakBytes, DiskFloorBytes: job.Filesystems[0].FloorBytes,
 		}, true, nil
 	}
 	return CapacityReceipt{}, false, nil
 }
 
 func (a *BrokerAdmission) Reattach(ctx context.Context, receipt CapacityReceipt) (*QEMULease, error) {
-	if a == nil || a.Broker == nil || receipt.ResourceOwnerID == "" || receipt.RAMBytes <= 0 || receipt.CPUMilli <= 0 || receipt.DiskOwnerID != capacityOwnerID || receipt.DiskJobID == "" || receipt.DiskLeaseID == "" || !filepath.IsAbs(receipt.DiskPath) || receipt.DiskPeakBytes <= 0 || receipt.DiskPeakBytes > qemuDiskMax || receipt.DiskFloorBytes != qemuDiskFloor {
+	if a == nil || a.Broker == nil || receipt.ResourceOwnerID == "" || receipt.RAMBytes <= 0 || receipt.CPUMilli <= 0 || receipt.DiskOwnerID != capacityOwnerID || receipt.DiskJobID == "" || receipt.DiskLeaseID == "" || !filepath.IsAbs(receipt.DiskPath) || receipt.DiskPeakBytes <= 0 || receipt.DiskPeakBytes > qemuDiskMax || receipt.DiskFloorBytes <= 0 {
 		return nil, errors.New("persisted local-QEMU capacity receipt is incomplete or not owned")
 	}
 	wantRAM, wantCPU, err := receiptProfileBudget(receipt.Profile)
@@ -270,7 +271,7 @@ func (a *BrokerAdmission) Reattach(ctx context.Context, receipt CapacityReceipt)
 	if err != nil {
 		return nil, fmt.Errorf("read persisted QEMU disk job: %w", err)
 	}
-	if job.JobID != receipt.DiskJobID || job.Status != "active" || len(job.Paths) != 1 || filepath.Clean(job.Paths[0].Path) != filepath.Clean(receipt.DiskPath) || job.Paths[0].PeakBytes != receipt.DiskPeakBytes || len(job.Filesystems) != 1 || job.Filesystems[0].FloorBytes < qemuDiskFloor {
+	if job.JobID != receipt.DiskJobID || job.Status != "active" || len(job.Paths) != 1 || filepath.Clean(job.Paths[0].Path) != filepath.Clean(receipt.DiskPath) || job.Paths[0].PeakBytes != receipt.DiskPeakBytes || len(job.Filesystems) != 1 || job.Filesystems[0].FloorBytes != receipt.DiskFloorBytes {
 		return nil, errors.New("persisted QEMU disk job does not match its manager-owned receipt")
 	}
 	resources, found, err := a.Broker.ReattachResources(ctx, receipt.ResourceOwnerID, receipt.RAMBytes, receipt.CPUMilli)
@@ -279,14 +280,9 @@ func (a *BrokerAdmission) Reattach(ctx context.Context, receipt CapacityReceipt)
 	}
 	if !found {
 		var verdict capacity.Verdict
-		resourcesRaw, verdict, err := a.Broker.AcquireNoReclaim(ctx, receipt.ResourceOwnerID, receipt.RAMBytes, receipt.CPUMilli)
-		if err != nil || verdict.Kind != "grant" {
+		resources, verdict, err = a.Broker.Admit(ctx, capacity.Work{OwnerID: receipt.ResourceOwnerID, Demand: capacity.Demand{RAMBytes: receipt.RAMBytes, CPUMilli: receipt.CPUMilli}, NoReclaim: true})
+		if err != nil || resources == nil {
 			return nil, errors.Join(fmt.Errorf("re-admit running QEMU RAM/CPU: %s", verdict.Reason), err)
-		}
-		resources, found = resourcesRaw.(capacity.RenewableLease)
-		if !found {
-			_ = resourcesRaw.Release(context.Background())
-			return nil, errors.New("capacity broker returned a non-renewable QEMU resource lease")
 		}
 	}
 	disk, err := a.Broker.ReattachDiskJob(ctx, receipt.DiskOwnerID, receipt.DiskJobID, receipt.DiskLeaseID)

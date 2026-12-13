@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/vrooli/api-core/storage"
 	"github.com/vrooli/cli-core/cliapp"
 	evidencev1 "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/evidence"
 	evidenceconnect "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/evidence/evidencev1connect"
@@ -105,11 +106,20 @@ func defaultReportPath(getenv func(string) string, userHomeDir func() (string, e
 	if configured := strings.TrimSpace(getenv("DEPLOYMENT_MANAGER_REPORT_PATH")); configured != "" {
 		return configured
 	}
-	home, err := userHomeDir()
+	resolver, err := storage.NewResolver(storage.ResolverConfig{
+		AppID:       "vrooli",
+		Profile:     storage.ProfileAuto,
+		UserHomeDir: userHomeDir,
+		EnvGet:      getenv,
+	})
 	if err != nil {
-		return filepath.Join(".vrooli", "data", "vrooli", "deployment-manager", "deployment", "deployment-report.json")
+		return ""
 	}
-	return filepath.Join(home, ".vrooli", "data", "vrooli", "deployment-manager", "deployment", "deployment-report.json")
+	path, err := resolver.Path(storage.Options{ScenarioID: "deployment-manager"}, storage.ClassData, filepath.Join("deployment", "deployment-report.json"))
+	if err != nil {
+		return ""
+	}
+	return path
 }
 
 func readReportFact(path string, now time.Time, staleAfter time.Duration) (*offersv1.Fact, error) {

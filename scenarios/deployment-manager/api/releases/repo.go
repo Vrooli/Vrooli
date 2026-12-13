@@ -332,8 +332,8 @@ func (r *SQLRepository) RecordCloudStep(ctx context.Context, step CloudStep) err
 	}
 	result, err := r.db.ExecContext(ctx, `
 		INSERT INTO release_operation_cloud_steps
-			(operation_id, fence, request_key, request_digest, state, deployment_id, owner_operation_id, receipt_json, verification_receipt_json, verification_key, verification_request_digest, verification_state, verification_attempted_at, recovery_idempotency_key, recovery_owner_operation_id, recovery_state, recovery_preview_ref, recovery_receipt_json, recovery_reason, managed_dns_state, managed_dns_reason, managed_dns_evidence_sha256, reason, updated_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24)
+			(operation_id, fence, request_key, request_digest, state, deployment_id, owner_operation_id, receipt_json, verification_receipt_json, verification_key, verification_request_digest, verification_state, verification_attempted_at, recovery_idempotency_key, recovery_owner_operation_id, recovery_state, recovery_preview_ref, recovery_receipt_json, recovery_reason, managed_dns_state, managed_dns_reason, managed_dns_evidence_sha256, target_verification_receipt_json, target_verification_key, target_verification_request_digest, target_verification_state, target_verification_attempted_at, recovery_release_digest, recovery_target_verification_receipt_json, recovery_target_verification_key, recovery_target_verification_request_digest, recovery_target_verification_state, recovery_target_verification_attempted_at, reason, updated_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35)
 		ON CONFLICT (operation_id) DO UPDATE SET
 			fence = EXCLUDED.fence,
 			state = EXCLUDED.state,
@@ -354,6 +354,17 @@ func (r *SQLRepository) RecordCloudStep(ctx context.Context, step CloudStep) err
 			managed_dns_state = COALESCE(EXCLUDED.managed_dns_state, release_operation_cloud_steps.managed_dns_state),
 			managed_dns_reason = COALESCE(EXCLUDED.managed_dns_reason, release_operation_cloud_steps.managed_dns_reason),
 			managed_dns_evidence_sha256 = COALESCE(EXCLUDED.managed_dns_evidence_sha256, release_operation_cloud_steps.managed_dns_evidence_sha256),
+			target_verification_receipt_json = COALESCE(EXCLUDED.target_verification_receipt_json, release_operation_cloud_steps.target_verification_receipt_json),
+			target_verification_key = COALESCE(EXCLUDED.target_verification_key, release_operation_cloud_steps.target_verification_key),
+			target_verification_request_digest = COALESCE(EXCLUDED.target_verification_request_digest, release_operation_cloud_steps.target_verification_request_digest),
+			target_verification_state = COALESCE(EXCLUDED.target_verification_state, release_operation_cloud_steps.target_verification_state),
+			target_verification_attempted_at = COALESCE(EXCLUDED.target_verification_attempted_at, release_operation_cloud_steps.target_verification_attempted_at),
+			recovery_release_digest = COALESCE(EXCLUDED.recovery_release_digest, release_operation_cloud_steps.recovery_release_digest),
+			recovery_target_verification_receipt_json = COALESCE(EXCLUDED.recovery_target_verification_receipt_json, release_operation_cloud_steps.recovery_target_verification_receipt_json),
+			recovery_target_verification_key = COALESCE(EXCLUDED.recovery_target_verification_key, release_operation_cloud_steps.recovery_target_verification_key),
+			recovery_target_verification_request_digest = COALESCE(EXCLUDED.recovery_target_verification_request_digest, release_operation_cloud_steps.recovery_target_verification_request_digest),
+			recovery_target_verification_state = COALESCE(EXCLUDED.recovery_target_verification_state, release_operation_cloud_steps.recovery_target_verification_state),
+			recovery_target_verification_attempted_at = COALESCE(EXCLUDED.recovery_target_verification_attempted_at, release_operation_cloud_steps.recovery_target_verification_attempted_at),
 			reason = EXCLUDED.reason,
 			updated_at = EXCLUDED.updated_at
 		WHERE release_operation_cloud_steps.request_key = EXCLUDED.request_key
@@ -362,13 +373,18 @@ func (r *SQLRepository) RecordCloudStep(ctx context.Context, step CloudStep) err
 		  AND (release_operation_cloud_steps.recovery_owner_operation_id IS NULL OR release_operation_cloud_steps.recovery_owner_operation_id = EXCLUDED.recovery_owner_operation_id)
 		  AND (release_operation_cloud_steps.recovery_preview_ref IS NULL OR release_operation_cloud_steps.recovery_preview_ref = EXCLUDED.recovery_preview_ref)
 		  AND (release_operation_cloud_steps.recovery_receipt_json IS NULL OR release_operation_cloud_steps.recovery_receipt_json = EXCLUDED.recovery_receipt_json)
+		  AND (release_operation_cloud_steps.recovery_release_digest IS NULL OR release_operation_cloud_steps.recovery_release_digest = EXCLUDED.recovery_release_digest)
+		  AND (release_operation_cloud_steps.recovery_target_verification_key IS NULL OR release_operation_cloud_steps.recovery_target_verification_key = EXCLUDED.recovery_target_verification_key)
+		  AND (release_operation_cloud_steps.recovery_target_verification_request_digest IS NULL OR release_operation_cloud_steps.recovery_target_verification_request_digest = EXCLUDED.recovery_target_verification_request_digest)
 		  AND (release_operation_cloud_steps.verification_key IS NULL OR release_operation_cloud_steps.verification_key = EXCLUDED.verification_key)
 		  AND (release_operation_cloud_steps.verification_request_digest IS NULL OR release_operation_cloud_steps.verification_request_digest = EXCLUDED.verification_request_digest)
+		  AND (release_operation_cloud_steps.target_verification_key IS NULL OR release_operation_cloud_steps.target_verification_key = EXCLUDED.target_verification_key)
+		  AND (release_operation_cloud_steps.target_verification_request_digest IS NULL OR release_operation_cloud_steps.target_verification_request_digest = EXCLUDED.target_verification_request_digest)
 		  AND release_operation_cloud_steps.fence <= EXCLUDED.fence
 	`, step.OperationID, step.Fence, step.RequestKey, step.RequestDigest, step.State,
 		nullString(step.DeploymentID), nullString(step.OwnerOperationID), nullString(string(step.Receipt)), nullString(string(step.VerificationReceipt)),
 		nullString(step.VerificationKey), nullString(step.VerificationRequestDigest), nullString(step.VerificationState), nullTime(step.VerificationAttemptedAt),
-		nullString(step.RecoveryIdempotencyKey), nullString(step.RecoveryOwnerOperationID), nullString(step.RecoveryState), nullString(step.RecoveryPreviewRef), nullString(string(step.RecoveryReceipt)), nullString(step.RecoveryReason), nullString(step.ManagedDNSState), nullString(step.ManagedDNSReason), nullString(step.ManagedDNSEvidenceSHA256), nullString(step.Reason), step.UpdatedAt)
+		nullString(step.RecoveryIdempotencyKey), nullString(step.RecoveryOwnerOperationID), nullString(step.RecoveryState), nullString(step.RecoveryPreviewRef), nullString(string(step.RecoveryReceipt)), nullString(step.RecoveryReason), nullString(step.ManagedDNSState), nullString(step.ManagedDNSReason), nullString(step.ManagedDNSEvidenceSHA256), nullString(string(step.TargetVerificationReceipt)), nullString(step.TargetVerificationKey), nullString(step.TargetVerificationRequestDigest), nullString(step.TargetVerificationState), nullTime(step.TargetVerificationAttemptedAt), nullString(step.RecoveryReleaseDigest), nullString(string(step.RecoveryTargetVerificationReceipt)), nullString(step.RecoveryTargetVerificationKey), nullString(step.RecoveryTargetVerificationRequestDigest), nullString(step.RecoveryTargetVerificationState), nullTime(step.RecoveryTargetVerificationAttemptedAt), nullString(step.Reason), step.UpdatedAt)
 	if err != nil {
 		return fmt.Errorf("record cloud step: %w", err)
 	}
@@ -384,12 +400,12 @@ func (r *SQLRepository) RecordCloudStep(ctx context.Context, step CloudStep) err
 
 func (r *SQLRepository) GetCloudStep(ctx context.Context, operationID string) (*CloudStep, error) {
 	step := &CloudStep{}
-	var deploymentID, ownerOperationID, receipt, verificationReceipt, verificationKey, verificationDigest, verificationState, recoveryKey, recoveryOperationID, recoveryState, recoveryPreview, recoveryReceipt, recoveryReason, managedDNSState, managedDNSReason, managedDNSEvidenceSHA256, reason sql.NullString
-	var verificationAttemptedAt sql.NullTime
+	var deploymentID, ownerOperationID, receipt, verificationReceipt, verificationKey, verificationDigest, verificationState, recoveryKey, recoveryOperationID, recoveryState, recoveryPreview, recoveryReceipt, recoveryReleaseDigest, recoveryReason, managedDNSState, managedDNSReason, managedDNSEvidenceSHA256, targetVerificationReceipt, targetVerificationKey, targetVerificationDigest, targetVerificationState, recoveryTargetVerificationReceipt, recoveryTargetVerificationKey, recoveryTargetVerificationDigest, recoveryTargetVerificationState, reason sql.NullString
+	var verificationAttemptedAt, targetVerificationAttemptedAt, recoveryTargetVerificationAttemptedAt sql.NullTime
 	err := r.db.QueryRowContext(ctx, `
-		SELECT operation_id, fence, request_key, request_digest, state, deployment_id, owner_operation_id, receipt_json, verification_receipt_json, verification_key, verification_request_digest, verification_state, verification_attempted_at, recovery_idempotency_key, recovery_owner_operation_id, recovery_state, recovery_preview_ref, recovery_receipt_json, recovery_reason, managed_dns_state, managed_dns_reason, managed_dns_evidence_sha256, reason, updated_at
+		SELECT operation_id, fence, request_key, request_digest, state, deployment_id, owner_operation_id, receipt_json, verification_receipt_json, verification_key, verification_request_digest, verification_state, verification_attempted_at, recovery_idempotency_key, recovery_owner_operation_id, recovery_state, recovery_preview_ref, recovery_receipt_json, recovery_reason, managed_dns_state, managed_dns_reason, managed_dns_evidence_sha256, target_verification_receipt_json, target_verification_key, target_verification_request_digest, target_verification_state, target_verification_attempted_at, recovery_release_digest, recovery_target_verification_receipt_json, recovery_target_verification_key, recovery_target_verification_request_digest, recovery_target_verification_state, recovery_target_verification_attempted_at, reason, updated_at
 		FROM release_operation_cloud_steps WHERE operation_id = $1
-	`, operationID).Scan(&step.OperationID, &step.Fence, &step.RequestKey, &step.RequestDigest, &step.State, &deploymentID, &ownerOperationID, &receipt, &verificationReceipt, &verificationKey, &verificationDigest, &verificationState, &verificationAttemptedAt, &recoveryKey, &recoveryOperationID, &recoveryState, &recoveryPreview, &recoveryReceipt, &recoveryReason, &managedDNSState, &managedDNSReason, &managedDNSEvidenceSHA256, &reason, &step.UpdatedAt)
+	`, operationID).Scan(&step.OperationID, &step.Fence, &step.RequestKey, &step.RequestDigest, &step.State, &deploymentID, &ownerOperationID, &receipt, &verificationReceipt, &verificationKey, &verificationDigest, &verificationState, &verificationAttemptedAt, &recoveryKey, &recoveryOperationID, &recoveryState, &recoveryPreview, &recoveryReceipt, &recoveryReason, &managedDNSState, &managedDNSReason, &managedDNSEvidenceSHA256, &targetVerificationReceipt, &targetVerificationKey, &targetVerificationDigest, &targetVerificationState, &targetVerificationAttemptedAt, &recoveryReleaseDigest, &recoveryTargetVerificationReceipt, &recoveryTargetVerificationKey, &recoveryTargetVerificationDigest, &recoveryTargetVerificationState, &recoveryTargetVerificationAttemptedAt, &reason, &step.UpdatedAt)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -401,9 +417,19 @@ func (r *SQLRepository) GetCloudStep(ctx context.Context, operationID string) (*
 	step.RecoveryIdempotencyKey, step.RecoveryOwnerOperationID = recoveryKey.String, recoveryOperationID.String
 	step.RecoveryState, step.RecoveryPreviewRef, step.RecoveryReason = recoveryState.String, recoveryPreview.String, recoveryReason.String
 	step.VerificationKey, step.VerificationRequestDigest, step.VerificationState = verificationKey.String, verificationDigest.String, verificationState.String
+	step.TargetVerificationKey, step.TargetVerificationRequestDigest, step.TargetVerificationState = targetVerificationKey.String, targetVerificationDigest.String, targetVerificationState.String
+	step.RecoveryTargetVerificationKey, step.RecoveryTargetVerificationRequestDigest, step.RecoveryTargetVerificationState = recoveryTargetVerificationKey.String, recoveryTargetVerificationDigest.String, recoveryTargetVerificationState.String
 	if verificationAttemptedAt.Valid {
 		value := verificationAttemptedAt.Time
 		step.VerificationAttemptedAt = &value
+	}
+	if targetVerificationAttemptedAt.Valid {
+		value := targetVerificationAttemptedAt.Time
+		step.TargetVerificationAttemptedAt = &value
+	}
+	if recoveryTargetVerificationAttemptedAt.Valid {
+		value := recoveryTargetVerificationAttemptedAt.Time
+		step.RecoveryTargetVerificationAttemptedAt = &value
 	}
 	if receipt.Valid {
 		step.Receipt = json.RawMessage(receipt.String)
@@ -411,9 +437,16 @@ func (r *SQLRepository) GetCloudStep(ctx context.Context, operationID string) (*
 	if verificationReceipt.Valid {
 		step.VerificationReceipt = json.RawMessage(verificationReceipt.String)
 	}
+	if targetVerificationReceipt.Valid {
+		step.TargetVerificationReceipt = json.RawMessage(targetVerificationReceipt.String)
+	}
+	if recoveryTargetVerificationReceipt.Valid {
+		step.RecoveryTargetVerificationReceipt = json.RawMessage(recoveryTargetVerificationReceipt.String)
+	}
 	if recoveryReceipt.Valid {
 		step.RecoveryReceipt = json.RawMessage(recoveryReceipt.String)
 	}
+	step.RecoveryReleaseDigest = recoveryReleaseDigest.String
 	return step, nil
 }
 
@@ -500,6 +533,31 @@ func (r *SQLRepository) AcquireOperationLease(ctx context.Context, operationID, 
 		return nil, false, err
 	}
 	return &OperationLease{OperationID: operationID, Owner: owner, Fence: fence, ExpiresAt: storedExpiry}, true, nil
+}
+
+func (r *SQLRepository) RenewOperationLease(ctx context.Context, lease *OperationLease, duration time.Duration) error {
+	if lease == nil || lease.OperationID == "" || lease.Owner == "" || lease.Fence == 0 {
+		return fmt.Errorf("operation lease identity is incomplete")
+	}
+	if duration <= 0 {
+		duration = 2 * time.Minute
+	}
+	result, err := r.db.ExecContext(ctx, `
+		UPDATE release_operation_leases
+		SET lease_until = $4, updated_at = CURRENT_TIMESTAMP
+		WHERE operation_id = $1 AND owner = $2 AND fence = $3 AND lease_until > CURRENT_TIMESTAMP
+	`, lease.OperationID, lease.Owner, lease.Fence, time.Now().UTC().Add(duration))
+	if err != nil {
+		return err
+	}
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if rows != 1 {
+		return fmt.Errorf("operation lease expired or was replaced")
+	}
+	return nil
 }
 
 func (r *SQLRepository) ReleaseOperationLease(ctx context.Context, lease *OperationLease) error {
@@ -625,28 +683,29 @@ func (r *SQLRepository) RecordRecoveryReceipt(ctx context.Context, receipt Recov
 	}
 	_, err := r.db.ExecContext(ctx, `
 		INSERT INTO release_recovery_receipts
-			(receipt_id, release_id, candidate_id, destination_revision_id, deployment_id, action, outcome, health, bundle_sha256, external_receipt, observed_at, dry_run)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+			(receipt_id, release_id, candidate_id, destination_revision_id, deployment_id, action, outcome, health, bundle_sha256, release_digest, external_receipt, observed_at, dry_run)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 		ON CONFLICT (release_id, external_receipt) DO NOTHING
-	`, receipt.ReceiptID, receipt.ReleaseID, receipt.CandidateID, receipt.DestinationRevisionID, receipt.DeploymentID, receipt.Action, receipt.Outcome, receipt.Health, nullString(receipt.BundleSHA256), receipt.ExternalReceipt, receipt.ObservedAt, receipt.DryRun)
+	`, receipt.ReceiptID, receipt.ReleaseID, receipt.CandidateID, receipt.DestinationRevisionID, receipt.DeploymentID, receipt.Action, receipt.Outcome, receipt.Health, nullString(receipt.BundleSHA256), nullString(receipt.ReleaseDigest), receipt.ExternalReceipt, receipt.ObservedAt, receipt.DryRun)
 	if err != nil {
 		return err
 	}
 	var stored RecoveryReceipt
-	var bundleSHA sql.NullString
+	var bundleSHA, releaseDigest sql.NullString
 	err = r.db.QueryRowContext(ctx, `
 		SELECT receipt_id, release_id, candidate_id, destination_revision_id, deployment_id,
-		       action, outcome, health, bundle_sha256, external_receipt, observed_at, dry_run
+		       action, outcome, health, bundle_sha256, release_digest, external_receipt, observed_at, dry_run
 		FROM release_recovery_receipts
 		WHERE release_id = $1 AND external_receipt = $2
 	`, receipt.ReleaseID, receipt.ExternalReceipt).Scan(
 		&stored.ReceiptID, &stored.ReleaseID, &stored.CandidateID, &stored.DestinationRevisionID,
-		&stored.DeploymentID, &stored.Action, &stored.Outcome, &stored.Health, &bundleSHA,
+		&stored.DeploymentID, &stored.Action, &stored.Outcome, &stored.Health, &bundleSHA, &releaseDigest,
 		&stored.ExternalReceipt, &stored.ObservedAt, &stored.DryRun)
 	if err != nil {
 		return fmt.Errorf("load stored recovery receipt: %w", err)
 	}
 	stored.BundleSHA256 = bundleSHA.String
+	stored.ReleaseDigest = releaseDigest.String
 	if sameRecoveryReceipt(stored, receipt) {
 		return nil
 	}
@@ -658,13 +717,13 @@ func sameRecoveryReceipt(left, right RecoveryReceipt) bool {
 		left.CandidateID == right.CandidateID && left.DestinationRevisionID == right.DestinationRevisionID &&
 		left.DeploymentID == right.DeploymentID && left.Action == right.Action &&
 		left.Outcome == right.Outcome && left.Health == right.Health &&
-		left.BundleSHA256 == right.BundleSHA256 && left.ExternalReceipt == right.ExternalReceipt &&
+		left.BundleSHA256 == right.BundleSHA256 && left.ReleaseDigest == right.ReleaseDigest && left.ExternalReceipt == right.ExternalReceipt &&
 		left.ObservedAt.Equal(right.ObservedAt) && left.DryRun == right.DryRun
 }
 
 func (r *SQLRepository) ListRecoveryReceipts(ctx context.Context, releaseID string) ([]RecoveryReceipt, error) {
 	rows, err := r.db.QueryContext(ctx, `
-		SELECT receipt_id, release_id, candidate_id, destination_revision_id, deployment_id, action, outcome, health, bundle_sha256, external_receipt, observed_at, dry_run
+		SELECT receipt_id, release_id, candidate_id, destination_revision_id, deployment_id, action, outcome, health, bundle_sha256, release_digest, external_receipt, observed_at, dry_run
 		FROM release_recovery_receipts WHERE release_id = $1 ORDER BY observed_at
 	`, releaseID)
 	if err != nil {
@@ -674,11 +733,12 @@ func (r *SQLRepository) ListRecoveryReceipts(ctx context.Context, releaseID stri
 	var out []RecoveryReceipt
 	for rows.Next() {
 		var receipt RecoveryReceipt
-		var bundleSHA sql.NullString
-		if err := rows.Scan(&receipt.ReceiptID, &receipt.ReleaseID, &receipt.CandidateID, &receipt.DestinationRevisionID, &receipt.DeploymentID, &receipt.Action, &receipt.Outcome, &receipt.Health, &bundleSHA, &receipt.ExternalReceipt, &receipt.ObservedAt, &receipt.DryRun); err != nil {
+		var bundleSHA, releaseDigest sql.NullString
+		if err := rows.Scan(&receipt.ReceiptID, &receipt.ReleaseID, &receipt.CandidateID, &receipt.DestinationRevisionID, &receipt.DeploymentID, &receipt.Action, &receipt.Outcome, &receipt.Health, &bundleSHA, &releaseDigest, &receipt.ExternalReceipt, &receipt.ObservedAt, &receipt.DryRun); err != nil {
 			return nil, err
 		}
 		receipt.BundleSHA256 = bundleSHA.String
+		receipt.ReleaseDigest = releaseDigest.String
 		out = append(out, receipt)
 	}
 	return out, rows.Err()

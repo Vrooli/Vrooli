@@ -31,7 +31,8 @@ describe("AttachmentUpload", () => {
     const file = new File(["hello"], "hello.txt", { type: "text/plain" });
 
     renderWithProviders(<AttachmentUpload noteId="note-1" />);
-    await user.upload(screen.getByTestId(selectors.notes.attachmentFile), file);
+    await user.upload(screen.getByTestId(selectors.notes.attachmentFile).querySelector<HTMLInputElement>('input[type="file"]')!, file);
+    expect(screen.getByText("hello.txt")).toBeInTheDocument();
     await user.click(screen.getByTestId(selectors.notes.attachmentButton));
 
     await waitFor(() => {
@@ -54,9 +55,9 @@ describe("AttachmentUpload", () => {
     const fileB = new File(["b"], "b.txt", { type: "text/plain" });
 
     renderWithProviders(<AttachmentUpload noteId="note-1" />);
-    await user.upload(screen.getByTestId(selectors.notes.attachmentFile), fileA);
+    await user.upload(screen.getByTestId(selectors.notes.attachmentFile).querySelector<HTMLInputElement>('input[type="file"]')!, fileA);
     await user.click(screen.getByTestId(selectors.notes.attachmentButton));
-    await user.upload(screen.getByTestId(selectors.notes.attachmentFile), fileB);
+    await user.upload(screen.getByTestId(selectors.notes.attachmentFile).querySelector<HTMLInputElement>('input[type="file"]')!, fileB);
     await act(async () => {
       firstUpload.resolve(makeAttachment());
       await firstUpload.promise;
@@ -66,24 +67,24 @@ describe("AttachmentUpload", () => {
     expect(screen.getByTestId(selectors.notes.attachmentButton)).toBeEnabled();
   });
 
-  it("ignores a stale failure after the selection is reset", async () => {
+  it("ignores a stale failure after a new selection", async () => {
     const user = userEvent.setup();
     const failedUpload = deferred<Awaited<ReturnType<typeof uploadAttachment>>>();
     vi.mocked(uploadAttachment).mockImplementationOnce(() => failedUpload.promise);
     const file = new File(["a"], "a.txt", { type: "text/plain" });
 
     renderWithProviders(<AttachmentUpload noteId="note-1" />);
-    const input = screen.getByTestId(selectors.notes.attachmentFile);
+    const input = screen.getByTestId(selectors.notes.attachmentFile).querySelector<HTMLInputElement>('input[type="file"]')!;
     await user.upload(input, file);
     await user.click(screen.getByTestId(selectors.notes.attachmentButton));
-    fireEvent.change(input, { target: { files: [] } });
+    await user.upload(input, new File(["b"], "next.txt", { type: "text/plain" }));
     await act(async () => {
       failedUpload.reject(new Error("network failed"));
       await failedUpload.promise.catch(() => undefined);
     });
 
     expect(screen.queryByTestId(selectors.notes.attachmentStatus)).toBeNull();
-    expect(screen.getByTestId(selectors.notes.attachmentButton)).toBeDisabled();
+    expect(screen.getByTestId(selectors.notes.attachmentButton)).toBeEnabled();
   });
 
   it("shows current failures and can retry with a new attempt", async () => {
@@ -94,7 +95,7 @@ describe("AttachmentUpload", () => {
     const file = new File(["a"], "retry.txt", { type: "text/plain" });
 
     renderWithProviders(<AttachmentUpload noteId="note-1" />);
-    await user.upload(screen.getByTestId(selectors.notes.attachmentFile), file);
+    await user.upload(screen.getByTestId(selectors.notes.attachmentFile).querySelector<HTMLInputElement>('input[type="file"]')!, file);
     await user.click(screen.getByTestId(selectors.notes.attachmentButton));
     await waitFor(() => {
       expect(screen.getByTestId(selectors.notes.attachmentStatus).textContent).toContain("network failed");

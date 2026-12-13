@@ -12,7 +12,7 @@ import { TelemetryService } from "@vrooli/proto-types/deployment-manager/v1/tele
 import { MigrationService } from "@vrooli/proto-types/deployment-manager/v1/migration/migration_pb";
 import { ApprovalsService } from "@vrooli/proto-types/deployment-manager/v1/approvals/approvals_pb";
 import { LPBSService } from "@vrooli/proto-types/deployment-manager/v1/lpbs/lpbs_pb";
-import { ReleasesService } from "@vrooli/proto-types/deployment-manager/v1/releases/releases_pb";
+import { CreateCandidateIntentRequestSchema, CreateCandidateIntentResponseSchema, GetCandidateIntentRequestSchema, GetCandidateIntentResponseSchema, GetCandidatePreparationContextRequestSchema, GetCandidateQualificationRequestSchema, GetCandidateQualificationResponseSchema, ReleasesService, StartCandidateQualificationRequestSchema, StartCandidateQualificationResponseSchema } from "@vrooli/proto-types/deployment-manager/v1/releases/releases_pb";
 import {
   GetReleaseRequestSchema,
   GetReleaseResponseSchema,
@@ -26,6 +26,8 @@ import {
   ReverifyReleaseResponseSchema,
   StartReleaseRequestSchema,
   StartReleaseResponseSchema,
+  CandidateIntentSchema,
+  CandidatePreparationContextSchema,
 } from "@vrooli/proto-types/deployment-manager/v1/releases/contracts_pb";
 import {
   EvidenceService,
@@ -97,13 +99,22 @@ export const operatorApi = {
       releaseNotes: String(request.release_notes ?? ""),
       platforms: Array.isArray(request.platforms) ? request.platforms.map(String) : [],
       cloudManifestJson: typeof request.cloud_manifest === "string" ? request.cloud_manifest : request.cloud_manifest ? JSON.stringify(request.cloud_manifest) : "",
+      cloudExistingDeploymentId: String(request.cloud_existing_deployment_id ?? ""),
+      cloudTargetId: String(request.cloud_target_id ?? ""),
+      cloudDataCompatibility: String(request.cloud_data_compatibility ?? ""),
       cloudDeploymentName: String(request.cloud_deployment_name ?? ""),
       cloudBundlePath: String(request.cloud_bundle_path ?? ""),
       cloudBundleSha256: String(request.cloud_bundle_sha256 ?? ""),
       cloudBundleSizeBytes: BigInt(Number(request.cloud_bundle_size_bytes ?? 0)),
+      cloudReviewedPlanDigest: String(request.cloud_reviewed_plan_digest ?? ""),
       cloudRunPreflight: Boolean(request.cloud_run_preflight),
       cloudSpendQuoteIdempotencyKey: String(request.cloud_spend_quote_idempotency_key ?? ""),
       cloudComputeManagerInstanceId: String(request.cloud_compute_manager_instance_id ?? ""),
     })).then((r) => typedPlain(StartReleaseResponseSchema, r));
   },
+  createCandidateIntent: (intent: Record<string, unknown>) => releasesClient.createCandidateIntent(create(CreateCandidateIntentRequestSchema, { intent: create(CandidateIntentSchema, intent) })).then((r) => typedPlain(CreateCandidateIntentResponseSchema, r)),
+  getCandidateIntent: (candidateIntentId: string) => releasesClient.getCandidateIntent(create(GetCandidateIntentRequestSchema, { candidateIntentId })).then((r) => typedPlain(GetCandidateIntentResponseSchema, r)),
+  candidatePreparationContext: (profileId: string) => releasesClient.getCandidatePreparationContext(create(GetCandidatePreparationContextRequestSchema, { profileId })).then((r) => objectValue(typedPlain(CandidatePreparationContextSchema, r.context!))),
+  startCandidateQualification: (candidateId: string, candidateIntentId: string) => releasesClient.startCandidateQualification(create(StartCandidateQualificationRequestSchema, { candidateId, candidateIntentId })).then((r) => typedPlain(StartCandidateQualificationResponseSchema, r)),
+  getCandidateQualification: (receiptId: string) => releasesClient.getCandidateQualification(create(GetCandidateQualificationRequestSchema, { receiptId })).then((r) => typedPlain(GetCandidateQualificationResponseSchema, r)),
 };

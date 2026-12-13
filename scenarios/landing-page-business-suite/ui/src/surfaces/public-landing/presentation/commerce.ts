@@ -11,7 +11,7 @@ export interface OwnerPlanDisplay {
   features: string[];
 }
 
-export type OwnerPrice = Pick<PlanOption, 'stripe_price_id' | 'amount_cents' | 'currency' | 'billing_interval' | 'intro_enabled' | 'plan_tier' | 'kind'> & { display: OwnerPlanDisplay };
+export type OwnerPrice = Pick<PlanOption, 'stripe_price_id' | 'amount_cents' | 'currency' | 'billing_interval' | 'intro_enabled' | 'plan_tier' | 'kind'> & { display: OwnerPlanDisplay; appKeys?: string[]; appNames?: string[] };
 export type ResolvedPricing = Readonly<Record<string, { status: 'ready'; plan: OwnerPrice } | { status: 'unavailable'; reason: string }>>;
 
 const displayString = (value: unknown, limit: number): string => typeof value === 'string' ? value.trim().slice(0, limit) : '';
@@ -32,6 +32,16 @@ function planDisplay(plan: PlanOption): OwnerPlanDisplay {
   };
 }
 
+function appCoverage(plan: PlanOption, presentation: Presentation): Pick<OwnerPrice, 'appKeys' | 'appNames'> {
+  const scope = plan.metadata?.app_entitlements;
+  if (!scope || typeof scope !== 'object' || Array.isArray(scope)) return {};
+  const appKeys = Object.keys(scope).sort();
+  if (!appKeys.length) return {};
+  const namesByKey = new Map(presentation.spotlights?.map(app => [app.app_key, app.name]));
+  const names = appKeys.map(key => namesByKey.get(key));
+  return { appKeys, appNames: names.every((name): name is string => Boolean(name)) ? names : undefined };
+}
+
 /** Owner catalog only. Configured refs determine order; duplicate or hidden prices fail closed. */
 export function resolvePricing(presentation: Presentation, pricing?: PricingOverview): ResolvedPricing {
   const plans = [...(pricing?.monthly ?? []), ...(pricing?.yearly ?? []), ...(pricing?.credit_topups ?? [])];
@@ -41,7 +51,7 @@ export function resolvePricing(presentation: Presentation, pricing?: PricingOver
     const valid = plan && plan.display_enabled && !plan.is_variable_amount &&
       Number.isSafeInteger(plan.amount_cents) && plan.amount_cents >= 0 && /^[a-z]{3}$/i.test(plan.currency) &&
       ['month', 'year', 'one_time'].includes(plan.billing_interval) && plan.bundle_key === pricing?.bundle.bundle_key;
-    return [ref, valid ? { status: 'ready', plan: { stripe_price_id: plan.stripe_price_id, amount_cents: plan.amount_cents, currency: plan.currency, billing_interval: plan.billing_interval, intro_enabled: plan.intro_enabled, plan_tier: plan.plan_tier, kind: plan.kind, display: planDisplay(plan) } } : { status: 'unavailable', reason: presentation.page.display.shell.unavailable_reason }];
+    return [ref, valid ? { status: 'ready', plan: { stripe_price_id: plan.stripe_price_id, amount_cents: plan.amount_cents, currency: plan.currency, billing_interval: plan.billing_interval, intro_enabled: plan.intro_enabled, plan_tier: plan.plan_tier, kind: plan.kind, display: planDisplay(plan), ...appCoverage(plan, presentation) } } : { status: 'unavailable', reason: presentation.page.display.shell.unavailable_reason }];
   }));
 }
 

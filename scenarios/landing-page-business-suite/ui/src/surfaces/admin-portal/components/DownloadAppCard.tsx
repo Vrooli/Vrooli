@@ -17,7 +17,7 @@ import {
 const inputLargeClassName = `${inputBaseClassName} rounded-xl px-4 py-3`;
 const inputLargeDisabledClassName = `${inputLargeClassName} disabled:opacity-60`;
 const textareaLargeClassName = 'rounded-xl px-4 py-3';
-const surfacePanelClassName = 'rounded-2xl border border-white/10 bg-surface-darker p-4';
+const surfacePanelClassName = 'rounded-2xl border border-app-foreground/10 bg-surface-darker p-4';
 
 const isArtifactSource = (value: string): value is PlatformFormValues['artifactSource'] =>
   value === 'direct' || value === 'managed';
@@ -40,29 +40,29 @@ interface SigningNoticeEditorProps {
  * signing-pending notice. The public page resolves platform > app > hidden.
  */
 function SigningNoticeEditor({ idPrefix, title, body, linkLabel, linkUrl, severity, disabled, onChange }: SigningNoticeEditorProps) {
-  const fieldClassName = 'w-full rounded-lg border border-white/10 bg-transparent px-3 py-2 text-sm text-white disabled:opacity-50';
+  const fieldClassName = 'w-full rounded-lg border border-app-foreground/10 bg-transparent px-3 py-2 text-sm text-app-foreground disabled:opacity-50';
   return (
-    <div className="grid gap-3 rounded-xl border border-white/10 bg-black/10 p-3">
+    <div className="grid gap-3 rounded-xl border border-app-foreground/10 bg-app-background/10 p-3">
       <div className="space-y-2">
-        <label className="text-xs text-slate-500" htmlFor={`${idPrefix}-title`}>Notice title</label>
+        <label className="text-xs text-app-muted-foreground" htmlFor={`${idPrefix}-title`}>Notice title</label>
         <input id={`${idPrefix}-title`} type="text" value={title} disabled={disabled} onChange={(event) => { onChange('signingNoticeTitle', event.target.value); }} className={fieldClassName} placeholder="Preview release: signing in progress" />
       </div>
       <div className="space-y-2">
-        <label className="text-xs text-slate-500" htmlFor={`${idPrefix}-body`}>Notice body</label>
+        <label className="text-xs text-app-muted-foreground" htmlFor={`${idPrefix}-body`}>Notice body</label>
         <textarea id={`${idPrefix}-body`} value={body} disabled={disabled} onChange={(event) => { onChange('signingNoticeBody', event.target.value); }} rows={3} className={`${fieldClassName} resize-none`} placeholder="Explain that the build is unsigned while signing is completed, and how to verify it." />
       </div>
       <div className="grid gap-3 md:grid-cols-2">
         <div className="space-y-2">
-          <label className="text-xs text-slate-500" htmlFor={`${idPrefix}-link-label`}>Link label</label>
+          <label className="text-xs text-app-muted-foreground" htmlFor={`${idPrefix}-link-label`}>Link label</label>
           <input id={`${idPrefix}-link-label`} type="text" value={linkLabel} disabled={disabled} onChange={(event) => { onChange('signingNoticeLinkLabel', event.target.value); }} className={fieldClassName} placeholder="Review the source" />
         </div>
         <div className="space-y-2">
-          <label className="text-xs text-slate-500" htmlFor={`${idPrefix}-link-url`}>Link URL</label>
+          <label className="text-xs text-app-muted-foreground" htmlFor={`${idPrefix}-link-url`}>Link URL</label>
           <input id={`${idPrefix}-link-url`} type="url" value={linkUrl} disabled={disabled} onChange={(event) => { onChange('signingNoticeLinkUrl', event.target.value); }} className={fieldClassName} placeholder="https://github.com/Vrooli/Vrooli/tree/master/scenarios/web-console" />
         </div>
       </div>
       <div className="space-y-2">
-        <label className="text-xs text-slate-500" htmlFor={`${idPrefix}-severity`}>Severity</label>
+        <label className="text-xs text-app-muted-foreground" htmlFor={`${idPrefix}-severity`}>Severity</label>
         <select id={`${idPrefix}-severity`} value={severity} disabled={disabled} onChange={(event) => { onChange('signingNoticeSeverity', event.target.value); }} className={fieldClassName}>
           <option value="info">Info</option>
           <option value="warning">Warning</option>
@@ -114,9 +114,9 @@ export function DownloadAppCard({
 
   return (
     <Card
-      className={`border-white/10 bg-white/5 transition-all duration-200 ${
+      className={`border-app-foreground/10 bg-app-foreground/5 transition-all duration-200 ${
         isDragging ? 'opacity-50 scale-[0.98]' : ''
-      } ${isDragOver ? 'ring-2 ring-blue-500/50 ring-offset-2 ring-offset-slate-950' : ''}`}
+      } ${isDragOver ? 'ring-2 ring-app-focus/50 ring-offset-2 ring-offset-slate-950' : ''}`}
       data-testid={`download-card-${form.key}`}
       draggable
       onDragStart={onDragStart(form.key)}
@@ -130,18 +130,18 @@ export function DownloadAppCard({
           <div className="flex items-start gap-3">
             {/* Drag Handle */}
             <div
-              className="cursor-grab active:cursor-grabbing p-1 -ml-1 rounded hover:bg-white/5 text-slate-500 hover:text-slate-300 transition-colors"
+              className="cursor-grab active:cursor-grabbing p-1 -ml-1 rounded hover:bg-app-foreground/5 text-app-muted-foreground hover:text-app-muted-foreground transition-colors"
               title="Drag to reorder"
             >
               <GripVertical className="h-5 w-5" />
             </div>
             <div className="space-y-1">
-              <CardTitle className="text-2xl text-white flex items-center gap-2">
-                <Download className="h-5 w-5 text-blue-300" />
+              <CardTitle className="text-2xl text-app-foreground flex items-center gap-2">
+                <Download className="h-5 w-5 text-app-primary" />
                 {form.values.name || 'Unnamed App'}
-                <span className="text-sm font-normal text-slate-500">#{index + 1}</span>
+                <span className="text-sm font-normal text-app-muted-foreground">#{index + 1}</span>
               </CardTitle>
-              <CardDescription className="text-slate-400">
+              <CardDescription className="text-app-muted-foreground">
                 App key: {form.values.appKey || 'unset'}
               </CardDescription>
             </div>
@@ -151,7 +151,7 @@ export function DownloadAppCard({
             size="sm"
             onClick={() => { void onDelete(form.key); }}
             disabled={form.saving}
-            className="text-rose-400 hover:text-rose-300 hover:bg-rose-500/10"
+            className="text-app-danger hover:text-app-danger hover:bg-app-danger/10"
             data-testid={`download-delete-${form.key}`}
           >
             <Trash2 className="h-4 w-4" />
@@ -160,7 +160,7 @@ export function DownloadAppCard({
       </CardHeader>
       <CardContent className="space-y-6">
         <div className="space-y-3">
-          <label className="text-xs uppercase tracking-[0.3em] text-slate-500">App key</label>
+          <label className="text-xs uppercase tracking-[0.3em] text-app-muted-foreground">App key</label>
           <input
             type="text"
             value={form.values.appKey}
@@ -169,27 +169,27 @@ export function DownloadAppCard({
             className={inputLargeDisabledClassName}
             placeholder="automation_suite"
           />
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-app-muted-foreground">
             {form.isNew ? 'Slug used in download APIs. Cannot be changed later.' : 'Slug locked for existing apps.'}
           </p>
         </div>
 
         <div className="grid gap-4">
-          <label className="flex items-start gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4 text-sm text-slate-200">
+          <label className="flex items-start gap-3 rounded-xl border border-app-success/20 bg-app-success/5 p-4 text-sm text-app-muted-foreground">
             <input
               type="checkbox"
               checked={form.values.enabled !== false}
               onChange={(event) => { onFieldChange(form.key, 'enabled', event.target.checked); }}
-              className="mt-0.5 rounded border-white/20 bg-transparent text-emerald-400 focus:ring-emerald-400"
+              className="mt-0.5 rounded border-app-foreground/20 bg-transparent text-app-success focus:ring-app-success"
               data-testid={`download-enabled-${form.key}`}
             />
             <span>
-              <span className="block font-medium text-emerald-200">Advertise this app publicly</span>
-              <span className="mt-1 block text-xs text-slate-400">Keep the catalog record and all release/store metadata when disabled. Enable it only when the app is ready for the landing page.</span>
+              <span className="block font-medium text-app-success">Advertise this app publicly</span>
+              <span className="mt-1 block text-xs text-app-muted-foreground">Keep the catalog record and all release/store metadata when disabled. Enable it only when the app is ready for the landing page.</span>
             </span>
           </label>
           <div className="space-y-2">
-            <label className="text-xs uppercase tracking-[0.3em] text-slate-500">Name</label>
+            <label className="text-xs uppercase tracking-[0.3em] text-app-muted-foreground">Name</label>
             <input
               type="text"
               value={form.values.name}
@@ -198,7 +198,7 @@ export function DownloadAppCard({
             />
           </div>
           <div className="space-y-2">
-            <label className="text-xs uppercase tracking-[0.3em] text-slate-500">Tagline</label>
+            <label className="text-xs uppercase tracking-[0.3em] text-app-muted-foreground">Tagline</label>
             <input
               type="text"
               value={form.values.tagline}
@@ -207,7 +207,7 @@ export function DownloadAppCard({
             />
           </div>
           <div className="space-y-2">
-            <label className="text-xs uppercase tracking-[0.3em] text-slate-500">Description</label>
+            <label className="text-xs uppercase tracking-[0.3em] text-app-muted-foreground">Description</label>
             <Textarea
               value={form.values.description}
               onChange={(event) => { onFieldChange(form.key, 'description', event.target.value); }}
@@ -218,12 +218,12 @@ export function DownloadAppCard({
 
           <div className={`${surfacePanelClassName} space-y-4`}>
             <div>
-              <p className="text-sm font-semibold text-white">Catalog metadata</p>
-              <p className="mt-1 text-xs text-slate-500">Control how this app is positioned and launched from the Business Suite catalog. These fields stay editable while the app is disabled.</p>
+              <p className="text-sm font-semibold text-app-foreground">Catalog metadata</p>
+              <p className="mt-1 text-xs text-app-muted-foreground">Control how this app is positioned and launched from the Business Suite catalog. These fields stay editable while the app is disabled.</p>
             </div>
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <label className="text-xs uppercase tracking-[0.3em] text-slate-500">Web app URL</label>
+                <label className="text-xs uppercase tracking-[0.3em] text-app-muted-foreground">Web app URL</label>
                 <input
                   type="url"
                   value={form.values.webUrl}
@@ -234,7 +234,7 @@ export function DownloadAppCard({
                 />
               </div>
               <div className="space-y-2">
-                <label className="text-xs uppercase tracking-[0.3em] text-slate-500">Catalog status</label>
+                <label className="text-xs uppercase tracking-[0.3em] text-app-muted-foreground">Catalog status</label>
                 <input
                   type="text"
                   value={form.values.catalogStatus}
@@ -246,7 +246,7 @@ export function DownloadAppCard({
               </div>
             </div>
             <div className="space-y-2">
-              <label className="text-xs uppercase tracking-[0.3em] text-slate-500">Feature gates</label>
+              <label className="text-xs uppercase tracking-[0.3em] text-app-muted-foreground">Feature gates</label>
               <input
                 type="text"
                 value={form.values.featureGates}
@@ -255,33 +255,33 @@ export function DownloadAppCard({
                 placeholder="subscription, ai_credits"
                 data-testid={`download-feature-gates-${form.key}`}
               />
-              <p className="text-xs text-slate-500">Comma-separated keys used by the app’s entitlement and credit UX. Enforcement remains owned by the app and LPBS.</p>
+              <p className="text-xs text-app-muted-foreground">Comma-separated keys used by the app’s entitlement and credit UX. Enforcement remains owned by the app and LPBS.</p>
             </div>
-            <label className="flex items-start gap-3 text-sm text-slate-300">
+            <label className="flex items-start gap-3 text-sm text-app-muted-foreground">
               <input
                 type="checkbox"
                 checked={form.values.agentPlugin}
                 onChange={(event) => { onFieldChange(form.key, 'agentPlugin', event.target.checked); }}
-                className="mt-0.5 rounded border-white/20 bg-transparent text-emerald-400 focus:ring-emerald-400"
+                className="mt-0.5 rounded border-app-foreground/20 bg-transparent text-app-success focus:ring-app-success"
                 data-testid={`download-agent-plugin-${form.key}`}
               />
               <span>
-                <span className="block font-medium text-white">Agent-facing plugin capability</span>
-                <span className="mt-1 block text-xs text-slate-500">Marks this entry as suitable for Scenario to Plugin publication and agent discovery.</span>
+                <span className="block font-medium text-app-foreground">Agent-facing plugin capability</span>
+                <span className="mt-1 block text-xs text-app-muted-foreground">Marks this entry as suitable for Scenario to Plugin publication and agent discovery.</span>
               </span>
             </label>
           </div>
 
           {/* App Images Section */}
           <div className={`space-y-4 ${surfacePanelClassName}`}>
-            <div className="flex items-center gap-2 text-sm font-semibold text-white">
-              <ImageIcon className="h-4 w-4 text-blue-300" />
+            <div className="flex items-center gap-2 text-sm font-semibold text-app-foreground">
+              <ImageIcon className="h-4 w-4 text-app-primary" />
               App Images
             </div>
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <label className="text-xs uppercase tracking-[0.3em] text-slate-500">Icon</label>
-                <p className="text-xs text-slate-500 mb-2">Small icon shown in the download section (recommended: 128x128px)</p>
+                <label className="text-xs uppercase tracking-[0.3em] text-app-muted-foreground">Icon</label>
+                <p className="text-xs text-app-muted-foreground mb-2">Small icon shown in the download section (recommended: 128x128px)</p>
                 <ImageUploader
                   value={form.values.iconUrl}
                   onChange={(url) => { onFieldChange(form.key, 'iconUrl', url ?? ''); }}
@@ -294,8 +294,8 @@ export function DownloadAppCard({
                 />
               </div>
               <div className="space-y-2">
-                <label className="text-xs uppercase tracking-[0.3em] text-slate-500">Screenshot</label>
-                <p className="text-xs text-slate-500 mb-2">Preview image shown in expanded view (recommended: 1280x720px)</p>
+                <label className="text-xs uppercase tracking-[0.3em] text-app-muted-foreground">Screenshot</label>
+                <p className="text-xs text-app-muted-foreground mb-2">Preview image shown in expanded view (recommended: 1280x720px)</p>
                 <ImageUploader
                   value={form.values.screenshotUrl}
                   onChange={(url) => { onFieldChange(form.key, 'screenshotUrl', url ?? ''); }}
@@ -311,7 +311,7 @@ export function DownloadAppCard({
           </div>
 
           <div className="space-y-2">
-            <label className="text-xs uppercase tracking-[0.3em] text-slate-500">Install overview</label>
+            <label className="text-xs uppercase tracking-[0.3em] text-app-muted-foreground">Install overview</label>
             <Textarea
               value={form.values.installOverview}
               onChange={(event) => { onFieldChange(form.key, 'installOverview', event.target.value); }}
@@ -320,7 +320,7 @@ export function DownloadAppCard({
             />
           </div>
           <div className="space-y-2">
-            <label className="text-xs uppercase tracking-[0.3em] text-slate-500">Install steps (one per line)</label>
+            <label className="text-xs uppercase tracking-[0.3em] text-app-muted-foreground">Install steps (one per line)</label>
             <Textarea
               value={form.values.installSteps}
               onChange={(event) => { onFieldChange(form.key, 'installSteps', event.target.value); }}
@@ -332,20 +332,20 @@ export function DownloadAppCard({
 
         <div className={`${surfacePanelClassName} space-y-4`}>
           <div>
-            <p className="text-sm font-semibold text-white">Signing notice</p>
-            <p className="mt-1 text-xs text-slate-500">Shown where a download actually happens, never on the marketing page. Use it for preview builds that are not code-signed yet. Each installer card below can override or hide this default.</p>
+            <p className="text-sm font-semibold text-app-foreground">Signing notice</p>
+            <p className="mt-1 text-xs text-app-muted-foreground">Shown where a download actually happens, never on the marketing page. Use it for preview builds that are not code-signed yet. Each installer card below can override or hide this default.</p>
           </div>
-          <label className="flex items-start gap-3 text-sm text-slate-300">
+          <label className="flex items-start gap-3 text-sm text-app-muted-foreground">
             <input
               type="checkbox"
               checked={form.values.signingNoticeEnabled}
               onChange={(event) => { onFieldChange(form.key, 'signingNoticeEnabled', event.target.checked); }}
-              className="mt-0.5 rounded border-white/20 bg-transparent text-emerald-400 focus:ring-emerald-400"
+              className="mt-0.5 rounded border-app-foreground/20 bg-transparent text-app-success focus:ring-app-success"
               data-testid={`download-signing-notice-enabled-${form.key}`}
             />
             <span>
-              <span className="block font-medium text-white">Show as the default for every platform</span>
-              <span className="mt-1 block text-xs text-slate-500">Needs a title and body to appear. A per-platform override can replace or hide it.</span>
+              <span className="block font-medium text-app-foreground">Show as the default for every platform</span>
+              <span className="mt-1 block text-xs text-app-muted-foreground">Needs a title and body to appear. A per-platform override can replace or hide it.</span>
             </span>
           </label>
           {form.values.signingNoticeEnabled && (
@@ -362,7 +362,7 @@ export function DownloadAppCard({
         </div>
 
         <div className="space-y-3">
-          <p className="text-xs uppercase tracking-[0.3em] text-slate-500">Mobile store links</p>
+          <p className="text-xs uppercase tracking-[0.3em] text-app-muted-foreground">Mobile store links</p>
           <div className="grid gap-4 md:grid-cols-2">
             <DownloadStorefrontFields
               title="Apple App Store"
@@ -391,13 +391,13 @@ export function DownloadAppCard({
 
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <p className="text-xs uppercase tracking-[0.3em] text-slate-500">Desktop installers</p>
+            <p className="text-xs uppercase tracking-[0.3em] text-app-muted-foreground">Desktop installers</p>
             {!form.isNew && (
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => { onManageDownloads(form.values.appKey); }}
-                className="gap-2 text-blue-400 border-blue-500/30 hover:bg-blue-500/10"
+                className="gap-2 text-app-primary border-app-primary/30 hover:bg-app-primary/10"
               >
                 <Upload className="h-3.5 w-3.5" />
                 Manage Downloads
@@ -422,27 +422,27 @@ export function DownloadAppCard({
                   key={`${form.key}-${platformKey}`}
                   className={`space-y-3 rounded-2xl border p-4 transition-opacity ${
                     platform.enabled
-                      ? 'border-white/10 bg-surface-darker'
-                      : 'border-white/5 bg-surface-darker/50 opacity-60'
+                      ? 'border-app-foreground/10 bg-surface-darker'
+                      : 'border-app-foreground/5 bg-surface-darker/50 opacity-60'
                   }`}
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <p className="text-sm font-semibold text-white">{platformKey.toUpperCase()}</p>
+                      <p className="text-sm font-semibold text-app-foreground">{platformKey.toUpperCase()}</p>
                       {platform.releaseVersion && platform.enabled && (
-                        <span className="rounded-full bg-purple-500/20 px-2 py-0.5 text-xs text-purple-300">
+                        <span className="rounded-full bg-app-accent/20 px-2 py-0.5 text-xs text-app-accent">
                           v{platform.releaseVersion}
                         </span>
                       )}
                     </div>
-                    <label className="flex items-center gap-2 text-xs text-slate-400">
+                    <label className="flex items-center gap-2 text-xs text-app-muted-foreground">
                       <input
                         type="checkbox"
                         checked={platform.enabled}
                         onChange={(event) =>
                           { onPlatformChange(form.key, platformKey, 'enabled', event.target.checked); }
                         }
-                        className="rounded border-white/20 bg-transparent text-emerald-400 focus:ring-emerald-400"
+                        className="rounded border-app-foreground/20 bg-transparent text-app-success focus:ring-app-success"
                       />
                       Enabled
                     </label>
@@ -450,20 +450,20 @@ export function DownloadAppCard({
 
                   {/* Artifact summary for managed source */}
                   {platform.artifactSource === 'managed' && hasArtifact && platform.artifactFilename && (
-                    <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/20 p-2.5 space-y-1">
+                    <div className="rounded-lg bg-app-success/10 border border-app-success/20 p-2.5 space-y-1">
                       <div className="flex items-center gap-2">
-                        <Star className="h-3.5 w-3.5 text-emerald-400" />
-                        <span className="text-xs font-medium text-emerald-300">Current artifact</span>
+                        <Star className="h-3.5 w-3.5 text-app-success" />
+                        <span className="text-xs font-medium text-app-success">Current artifact</span>
                       </div>
-                      <p className="text-xs text-slate-300 truncate" title={platform.artifactFilename}>
+                      <p className="text-xs text-app-muted-foreground truncate" title={platform.artifactFilename}>
                         {platform.artifactFilename}
                       </p>
-                      <div className="flex flex-wrap gap-2 text-xs text-slate-400">
+                      <div className="flex flex-wrap gap-2 text-xs text-app-muted-foreground">
                         {platform.artifactSizeBytes && (
                           <span>{formatBytes(platform.artifactSizeBytes)}</span>
                         )}
                         {platform.artifactCount && platform.artifactCount > 1 && (
-                          <span className="text-blue-400">
+                          <span className="text-app-primary">
                             {platform.artifactCount} version{platform.artifactCount !== 1 ? 's' : ''} available
                           </span>
                         )}
@@ -472,7 +472,7 @@ export function DownloadAppCard({
                   )}
 
                   <div className="space-y-2">
-                    <label className="text-xs text-slate-500">Source</label>
+                    <label className="text-xs text-app-muted-foreground">Source</label>
                     <select
                       value={platform.artifactSource}
                       disabled={isDisabled}
@@ -482,7 +482,7 @@ export function DownloadAppCard({
                           onPlatformChange(form.key, platformKey, 'artifactSource', nextValue);
                         }
                       }}
-                      className="w-full rounded-lg border border-white/10 bg-transparent px-3 py-2 text-sm text-white disabled:opacity-50"
+                      className="w-full rounded-lg border border-app-foreground/10 bg-transparent px-3 py-2 text-sm text-app-foreground disabled:opacity-50"
                     >
                       <option value="managed">Managed artifact (recommended)</option>
                       <option value="direct">External URL (advanced)</option>
@@ -490,7 +490,7 @@ export function DownloadAppCard({
                   </div>
                   {platform.artifactSource === 'direct' ? (
                     <div className="space-y-2">
-                      <label className="text-xs text-slate-500">Artifact URL</label>
+                      <label className="text-xs text-app-muted-foreground">Artifact URL</label>
                       <input
                         type="text"
                         value={platform.artifactUrl}
@@ -498,21 +498,21 @@ export function DownloadAppCard({
                         onChange={(event) =>
                           { onPlatformChange(form.key, platformKey, 'artifactUrl', event.target.value); }
                         }
-                        className="w-full rounded-lg border border-white/10 bg-transparent px-3 py-2 text-sm text-white disabled:opacity-50"
+                        className="w-full rounded-lg border border-app-foreground/10 bg-transparent px-3 py-2 text-sm text-app-foreground disabled:opacity-50"
                         placeholder="https://example.com/app.exe"
                       />
                     </div>
                   ) : (
                     <div className="space-y-2">
                       {!hasArtifact && (
-                        <p className="text-xs text-amber-400">
+                        <p className="text-xs text-app-warning">
                           No artifact set. Use "Manage Downloads" to upload and apply one.
                         </p>
                       )}
                     </div>
                   )}
                   <div className="space-y-2">
-                    <label className="text-xs text-slate-500">Release version</label>
+                    <label className="text-xs text-app-muted-foreground">Release version</label>
                     <input
                       type="text"
                       value={platform.releaseVersion}
@@ -520,12 +520,12 @@ export function DownloadAppCard({
                       onChange={(event) =>
                         { onPlatformChange(form.key, platformKey, 'releaseVersion', event.target.value); }
                       }
-                      className="w-full rounded-lg border border-white/10 bg-transparent px-3 py-2 text-sm text-white disabled:opacity-50"
+                      className="w-full rounded-lg border border-app-foreground/10 bg-transparent px-3 py-2 text-sm text-app-foreground disabled:opacity-50"
                       placeholder="e.g. 2.1.0"
                     />
                   </div>
                   <div className="space-y-2">
-                    <label className="text-xs text-slate-500">Release notes</label>
+                    <label className="text-xs text-app-muted-foreground">Release notes</label>
                     <Textarea
                       value={platform.releaseNotes}
                       disabled={isDisabled}
@@ -538,7 +538,7 @@ export function DownloadAppCard({
                     />
                   </div>
                   <div className="space-y-2">
-                    <label className="flex items-center gap-2 text-xs text-slate-500">
+                    <label className="flex items-center gap-2 text-xs text-app-muted-foreground">
                       <input
                         type="checkbox"
                         checked={platform.requiresEntitlement}
@@ -546,19 +546,19 @@ export function DownloadAppCard({
                         onChange={(event) =>
                           { onPlatformChange(form.key, platformKey, 'requiresEntitlement', event.target.checked); }
                         }
-                        className="rounded border-white/20 bg-transparent text-emerald-400 focus:ring-emerald-400 disabled:opacity-50"
+                        className="rounded border-app-foreground/20 bg-transparent text-app-success focus:ring-app-success disabled:opacity-50"
                       />
                       Requires entitlement
                     </label>
                   </div>
-                  <div className="space-y-2 border-t border-white/5 pt-3">
-                    <label className="text-xs text-slate-500" htmlFor={`${form.key}-${platformKey}-notice-mode`}>Signing notice</label>
+                  <div className="space-y-2 border-t border-app-foreground/5 pt-3">
+                    <label className="text-xs text-app-muted-foreground" htmlFor={`${form.key}-${platformKey}-notice-mode`}>Signing notice</label>
                     <select
                       id={`${form.key}-${platformKey}-notice-mode`}
                       value={platform.signingNoticeMode}
                       disabled={isDisabled}
                       onChange={(event) => { onPlatformChange(form.key, platformKey, 'signingNoticeMode', event.target.value); }}
-                      className="w-full rounded-lg border border-white/10 bg-transparent px-3 py-2 text-sm text-white disabled:opacity-50"
+                      className="w-full rounded-lg border border-app-foreground/10 bg-transparent px-3 py-2 text-sm text-app-foreground disabled:opacity-50"
                     >
                       <option value="inherit">Inherit app default</option>
                       <option value="override">Custom for this platform</option>
@@ -611,13 +611,13 @@ export function DownloadAppCard({
             Reset
           </Button>
           {form.lastSavedAt && (
-            <div className="flex items-center gap-1 text-xs text-emerald-300">
+            <div className="flex items-center gap-1 text-xs text-app-success">
               <CheckCircle2 className="h-4 w-4" />
               Saved {new Date(form.lastSavedAt).toLocaleTimeString()}
             </div>
           )}
           {form.error && (
-            <div className="flex items-center gap-1 text-xs text-rose-300">
+            <div className="flex items-center gap-1 text-xs text-app-danger">
               <AlertCircle className="h-4 w-4" />
               {form.error}
             </div>

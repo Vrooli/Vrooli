@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLink, Loader2, ShieldCheck } from "lucide-react";
-import { Badge } from "../../components/ui/badge";
-import { Button } from "../../components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../components/ui/card";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
 import { listProfiles, getEvidenceReview } from "../../lib/api";
 import type { TargetVerdict, DeploymentProfile } from "../../lib/api";
 import { getErrorMessage } from "../../lib/utils";
@@ -58,12 +58,12 @@ function dispositionLabel(value: string): string {
   return value.replace(/^DISPOSITION_/, "").toLowerCase();
 }
 
-function verdictVariant(value: string): "success" | "warning" | "destructive" | "secondary" {
+function verdictVariant(value: string): "success" | "warning" | "danger" | "neutral" {
   const normalized = dispositionLabel(value);
   if (normalized === "passed") return "success";
   if (normalized === "pending") return "warning";
-  if (normalized === "failed") return "destructive";
-  return "secondary";
+  if (normalized === "failed") return "danger";
+  return "neutral";
 }
 
 function recordingURL(detail: JourneyDetail | null): string | undefined {
@@ -87,7 +87,7 @@ function VerdictCard({ verdict }: { verdict: TargetVerdict }) {
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="text-lg">{target?.ramp || "unknown ramp"} / {target?.platform || "unknown platform"}</CardTitle>
-          <Badge variant={verdictVariant(verdict.disposition)}>{dispositionLabel(verdict.disposition)}</Badge>
+          <Badge tone={verdictVariant(verdict.disposition)}>{dispositionLabel(verdict.disposition)}</Badge>
         </div>
         <CardDescription>
           Device: {target?.device_kind || "unspecified"} · Run: <span className="font-mono">{verdict.run_id}</span>
@@ -112,7 +112,7 @@ function VerdictCard({ verdict }: { verdict: TargetVerdict }) {
                 <span className="w-6 text-slate-500">{index + 1}.</span>
                 <span className="font-medium">{step.name}</span>
                 <span className="text-slate-400">{step.action}</span>
-                <Badge variant={step.disposition === "passed" ? "success" : "destructive"}>{step.disposition}</Badge>
+                <Badge tone={step.disposition === "passed" ? "success" : "danger"}>{step.disposition}</Badge>
                 {step.degraded_reason && <span className="text-amber-200">{step.degraded_reason}</span>}
                 {step.error && <span className="text-red-200">{step.error}</span>}
               </li>
@@ -160,7 +160,7 @@ export function EvidenceReview() {
           <label className="min-w-64 flex-1 text-sm text-slate-300">Exact commit
             <input data-testid="evidence-commit-input" className="mt-1 w-full rounded-md border border-white/10 bg-white/5 px-3 py-2 font-mono" value={commit} onChange={(event) => setCommit(event.target.value)} placeholder="40-character commit hash" />
           </label>
-          <Button variant="outline" disabled={!profileID || !commit.trim()} onClick={() => void reviewQuery.refetch()}>Review</Button>
+          <Button variant="outline" disabled={!profileID || !commit.trim()} onClick={() => void reviewQuery.refetch()} size="lg" shape="pill">Review</Button>
         </CardContent>
       </Card>
       {reviewQuery.isLoading && <Loader2 className="h-8 w-8 animate-spin text-cyan-400" />}

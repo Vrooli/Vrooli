@@ -36,13 +36,13 @@ import (
 )
 
 func main() {
-	eventpublishing.Register()
 	// Preflight checks - must be first, before any initialization
 	if preflight.Run(preflight.Config{
 		ScenarioName: "deployment-manager",
 	}) {
 		return // Process was re-exec'd after rebuild
 	}
+	eventpublishing.Register()
 
 	srv, err := server.New()
 	if err != nil {

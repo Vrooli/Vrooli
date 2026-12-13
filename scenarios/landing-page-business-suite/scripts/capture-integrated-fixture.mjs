@@ -87,7 +87,7 @@ async function preflightDocuments(baseUrl, options, outputDir) {
   const expectations = {};
   for (const [variant, revision] of [[options.singleVariant, options.singleRevision], [options.bundleVariant, options.bundleRevision]]) {
     expectations[variant] = {};
-    const routes = variant === options.bundleVariant ? ['/', '/apps/aquila', '/apps/backdrop-studio'] : ['/', '/apps/aquila'];
+    const routes = variant === options.bundleVariant ? ['/', '/apps/aquila', '/apps/graphics-studio'] : ['/', '/apps/aquila'];
     for (const route of routes) {
       const pageKey = route === '/' ? 'root' : route === '/apps/aquila' ? 'detail' : 'backdrop';
       const url = new URL(route, baseUrl); url.searchParams.set('variant', variant);
@@ -234,7 +234,7 @@ export async function captureIntegratedFixture(options) {
       outputDir: join(rootOutput, 'backdrop-detail'),
       variant: options.bundleVariant,
       revision: options.bundleRevision,
-      route: '/apps/backdrop-studio',
+      route: '/apps/graphics-studio',
       detailRoute: '/apps/aquila',
       expectedPresentations: {
         root: expectations[options.bundleVariant].backdrop,

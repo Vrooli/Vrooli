@@ -4,6 +4,7 @@ import ReactDOM from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { initIframeBridgeChild } from "@vrooli/iframe-bridge";
 import { initSpatialNav } from "@vrooli/iframe-bridge/spatial";
+import { BaseStyles } from "@vrooli/react-component-library/BaseStyles/1";
 import App from "./App";
 import "./design-tokens.css";
 import "./styles.css";
@@ -67,6 +68,7 @@ ReactDOM.createRoot(rootElement).render(
     <SpatialNavProvider controller={spatialNav}>
       <React.Profiler id="deployment-manager" onRender={onProfilerRender}>
         <QueryClientProvider client={queryClient}>
+          <BaseStyles />
           <App />
         </QueryClientProvider>
       </React.Profiler>

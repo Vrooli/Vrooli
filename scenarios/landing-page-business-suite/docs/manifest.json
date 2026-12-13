@@ -276,6 +276,16 @@
       "icon": "book",
       "documents": [
         {
+          "path": "contracts/product-presentation-package-v1.md",
+          "title": "Product Presentation Package v1",
+          "description": "LPBS-native portable document package, authenticated import/export, and asset limits",
+          "audience": ["developers", "agents"],
+          "docType": "contract",
+          "maturity": "active",
+          "requiredBy": ["validated"],
+          "completion": "optional"
+        },
+        {
           "path": "reference/api/OVERVIEW.md",
           "title": "API Overview",
           "description": "REST API introduction and common patterns",

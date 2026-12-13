@@ -13,9 +13,9 @@ import (
 	"github.com/vrooli/api-core/apihttp"
 	"github.com/vrooli/api-core/discovery"
 	"github.com/vrooli/api-core/filerouting"
-	releaseconnect "github.com/vrooli/vrooli/packages/proto/gen/go/backdrop-studio/v1/release/release_v1connect"
-	surfacesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/backdrop-studio/v1/surfaces"
-	surfacesconnect "github.com/vrooli/vrooli/packages/proto/gen/go/backdrop-studio/v1/surfaces/surfaces_v1connect"
+	releaseconnect "github.com/vrooli/vrooli/packages/proto/gen/go/graphics-studio/v1/release/release_v1connect"
+	surfacesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/graphics-studio/v1/surfaces"
+	surfacesconnect "github.com/vrooli/vrooli/packages/proto/gen/go/graphics-studio/v1/surfaces/surfaces_v1connect"
 	"landing-page-business-suite-api/internal/presentation"
 	"landing-page-business-suite-api/internal/presentationassets"
 )
@@ -35,7 +35,7 @@ func composePresentationAssetVerification(
 	}
 	if resolveOwnerEndpoint == nil {
 		resolveOwnerEndpoint = func(ctx context.Context) (string, error) {
-			return discovery.ResolveScenarioURLDefault(ctx, "backdrop-studio")
+			return discovery.ResolveScenarioURLDefault(ctx, "graphics-studio")
 		}
 	}
 	if httpClient == nil {

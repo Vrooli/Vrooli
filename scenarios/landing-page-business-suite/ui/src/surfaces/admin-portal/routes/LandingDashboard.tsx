@@ -1,5 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { AdminLayout } from '../components/AdminLayout';
+import { Progress } from '@vrooli/react-component-library/Progress/1';
+import '../presentation/admin-progress.css';
 import { PageHeader } from '../components/PageHeader';
 import { Button } from '../../../shared/ui/button';
 import {
@@ -19,7 +21,7 @@ import { useLandingVariant } from '../../../app/providers/useLandingVariant';
 import { useAdminHome } from '../hooks/useAdminHome';
 import { RESOLUTION_LABELS } from '../config/variant.constants';
 import { describeWeightStatus } from '../services/adminHome.service';
-import { StatusBadgeGrid } from '../components/StatusBadge';
+import { AdminStatusGrid } from '../components/AdminStatusGrid';
 
 /**
  * Landing Dashboard - Entry point for landing page management
@@ -88,14 +90,14 @@ export function LandingDashboard() {
         <PageHeader
           title="Landing Dashboard"
           icon={Palette}
-          iconBgClass="bg-purple-500/10"
-          iconColorClass="text-purple-400"
+          iconBgClass="bg-app-accent/10"
+          iconColorClass="text-app-accent"
           testId="landing-dashboard-header"
         />
 
         {/* Quick Flows */}
         <div className="mb-8" data-testid="landing-quick-flows">
-          <p className="text-xs uppercase tracking-[0.3em] text-slate-500 mb-4">
+          <p className="text-xs uppercase tracking-[0.3em] text-app-muted-foreground mb-4">
             Quick flows
           </p>
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -103,8 +105,8 @@ export function LandingDashboard() {
               title="Edit variants"
               description="Manage A/B test variants, sections, and weights"
               icon={Palette}
-              iconBg="bg-purple-500/20"
-              iconColor="text-purple-300"
+              iconBg="bg-app-accent/20"
+              iconColor="text-app-accent"
               onClick={() => { navigate('/admin/customization'); }}
               testId="flow-customization"
             />
@@ -112,8 +114,8 @@ export function LandingDashboard() {
               title="Check analytics"
               description="View conversion rates and performance metrics"
               icon={BarChart3}
-              iconBg="bg-blue-500/20"
-              iconColor="text-blue-300"
+              iconBg="bg-app-primary/20"
+              iconColor="text-app-primary"
               onClick={() => { navigate('/admin/analytics'); }}
               testId="flow-analytics"
             />
@@ -121,8 +123,8 @@ export function LandingDashboard() {
               title="Update branding"
               description="Configure logo, colors, SEO, and site identity"
               icon={Settings2}
-              iconBg="bg-emerald-500/20"
-              iconColor="text-emerald-300"
+              iconBg="bg-app-success/20"
+              iconColor="text-app-success"
               onClick={() => { navigate('/admin/branding'); }}
               testId="flow-branding"
             />
@@ -130,8 +132,8 @@ export function LandingDashboard() {
               title="Trigger agent"
               description="Use AI to improve landing page content"
               icon={Bot}
-              iconBg="bg-amber-500/20"
-              iconColor="text-amber-300"
+              iconBg="bg-app-warning/20"
+              iconColor="text-app-warning"
               onClick={() => { navigate('/admin/customization/agent'); }}
               testId="flow-agent"
             />
@@ -140,15 +142,15 @@ export function LandingDashboard() {
 
         {/* Experience Health */}
         <div
-          className="mb-8 rounded-2xl border border-white/10 bg-white/5 p-6"
+          className="mb-8 rounded-2xl border border-app-foreground/10 bg-app-foreground/5 p-6"
           data-testid="landing-health"
         >
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between mb-6">
             <div>
-              <p className="text-xs uppercase tracking-[0.3em] text-slate-500">
+              <p className="text-xs uppercase tracking-[0.3em] text-app-muted-foreground">
                 Experience health
               </p>
-              <h2 className="text-xl font-semibold text-white mt-1">
+              <h2 className="text-xl font-semibold text-app-foreground mt-1">
                 Variant status and traffic allocation
               </h2>
             </div>
@@ -180,12 +182,12 @@ export function LandingDashboard() {
               {[0, 1, 2, 3].map((i) => (
                 <div
                   key={i}
-                  className="h-20 rounded-xl bg-white/5 animate-pulse"
+                  className="h-20 rounded-xl bg-app-foreground/5 animate-pulse"
                 />
               ))}
             </div>
           ) : healthError ? (
-            <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-100 flex items-center gap-3">
+            <div className="rounded-xl border border-app-danger/30 bg-app-danger/10 px-4 py-3 text-sm text-app-danger flex items-center gap-3">
               <AlertTriangle className="h-4 w-4" />
               <span>{healthError}</span>
               <Button size="sm" variant="ghost" onClick={() => { void refreshHealthSnapshot(); }}>
@@ -195,7 +197,7 @@ export function LandingDashboard() {
           ) : healthSnapshot ? (
             <>
               {healthMetricsDegraded && (
-                <div className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-100 flex items-center gap-2">
+                <div className="mb-4 rounded-xl border border-app-warning/30 bg-app-warning/10 px-4 py-3 text-sm text-app-warning flex items-center gap-2">
                   <AlertTriangle className="h-4 w-4" />
                   Analytics data partially unavailable. Variant status is still
                   accurate.
@@ -205,70 +207,63 @@ export function LandingDashboard() {
                 className="grid gap-4 text-center md:grid-cols-4 mb-6"
                 data-testid="landing-health-stats"
               >
-                <div className="rounded-xl border border-white/10 bg-slate-900/40 p-4">
-                  <p className="text-xs uppercase tracking-[0.3em] text-slate-500">
+                <div className="rounded-xl border border-app-foreground/10 bg-app-surface/40 p-4">
+                  <p className="text-xs uppercase tracking-[0.3em] text-app-muted-foreground">
                     Active variants
                   </p>
-                  <p className="text-3xl font-semibold text-white mt-2">
+                  <p className="text-3xl font-semibold text-app-foreground mt-2">
                     {healthSnapshot.activeCount}
                   </p>
                 </div>
-                <div className="rounded-xl border border-white/10 bg-slate-900/40 p-4">
-                  <p className="text-xs uppercase tracking-[0.3em] text-slate-500">
+                <div className="rounded-xl border border-app-foreground/10 bg-app-surface/40 p-4">
+                  <p className="text-xs uppercase tracking-[0.3em] text-app-muted-foreground">
                     Needs attention
                   </p>
                   <p
                     className={`text-3xl font-semibold mt-2 ${
                       healthSnapshot.attentionCount > 0
-                        ? 'text-amber-300'
-                        : 'text-slate-300'
+                        ? 'text-app-warning'
+                        : 'text-app-muted-foreground'
                     }`}
                   >
                     {healthSnapshot.attentionCount}
                   </p>
                 </div>
-                <div className="rounded-xl border border-white/10 bg-slate-900/40 p-4">
-                  <p className="text-xs uppercase tracking-[0.3em] text-slate-500">
+                <div className="rounded-xl border border-app-foreground/10 bg-app-surface/40 p-4">
+                  <p className="text-xs uppercase tracking-[0.3em] text-app-muted-foreground">
                     Traffic assigned
                   </p>
-                  <p className="text-3xl font-semibold text-white mt-2">
+                  <p className="text-3xl font-semibold text-app-foreground mt-2">
                     {Math.max(0, Math.round(healthSnapshot.totalWeight))}%
                   </p>
                 </div>
-                <div className="rounded-xl border border-white/10 bg-slate-900/40 p-4">
-                  <p className="text-xs uppercase tracking-[0.3em] text-slate-500">
+                <div className="rounded-xl border border-app-foreground/10 bg-app-surface/40 p-4">
+                  <p className="text-xs uppercase tracking-[0.3em] text-app-muted-foreground">
                     Live variant
                   </p>
-                  <p className="text-lg font-semibold text-white mt-2 truncate">
+                  <p className="text-lg font-semibold text-app-foreground mt-2 truncate">
                     {runtimeLabel}
                   </p>
-                  <p className="text-xs text-slate-400">{resolutionLabel}</p>
+                  <p className="text-xs text-app-muted-foreground">{resolutionLabel}</p>
                 </div>
               </div>
 
               {/* Traffic allocation bar */}
-              <div className="rounded-xl border border-white/10 bg-slate-900/40 p-4">
+              <div className="rounded-xl border border-app-foreground/10 bg-app-surface/40 p-4">
                 <div className="flex items-center gap-3 mb-3">
-                  <Gauge className="h-5 w-5 text-blue-300" />
-                  <span className="font-semibold text-white">
+                  <Gauge className="h-5 w-5 text-app-primary" />
+                  <span className="font-semibold text-app-foreground">
                     Traffic allocation
                   </span>
                 </div>
-                <div className="h-2 rounded-full bg-white/10 overflow-hidden mb-2">
-                  <div
-                    className={`h-2 ${
-                      healthSnapshot.weightStatus === 'balanced'
-                        ? 'bg-emerald-400'
-                        : healthSnapshot.weightStatus === 'empty'
-                          ? 'bg-slate-500'
-                          : 'bg-amber-400'
-                    }`}
-                    style={{
-                      width: `${String(Math.max(0, Math.min(100, healthSnapshot.totalWeight)))}%`,
-                    }}
-                  />
-                </div>
-                <p className="text-sm text-slate-400">
+                <Progress
+                  className={`admin-progress mb-2 ${healthSnapshot.weightStatus === 'balanced' ? 'admin-progress--success' : 'admin-progress--warning'}`}
+                  label="Traffic allocation"
+                  value={Math.max(0, Math.min(100, healthSnapshot.totalWeight))}
+                  showValue={false}
+                  size="md"
+                />
+                <p className="text-sm text-app-muted-foreground">
                   {describeWeightStatus(
                     healthSnapshot.weightStatus,
                     healthSnapshot.totalWeight,
@@ -282,15 +277,15 @@ export function LandingDashboard() {
 
         {/* Branding Health */}
         <div
-          className="mb-8 rounded-2xl border border-white/10 bg-white/5 p-6"
+          className="mb-8 rounded-2xl border border-app-foreground/10 bg-app-foreground/5 p-6"
           data-testid="landing-branding-health"
         >
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between mb-4">
             <div>
-              <p className="text-xs uppercase tracking-[0.3em] text-slate-500">
+              <p className="text-xs uppercase tracking-[0.3em] text-app-muted-foreground">
                 Branding status
               </p>
-              <h2 className="text-xl font-semibold text-white mt-1">
+              <h2 className="text-xl font-semibold text-app-foreground mt-1">
                 Site identity and SEO configuration
               </h2>
             </div>
@@ -300,11 +295,11 @@ export function LandingDashboard() {
           </div>
 
           {brandingLoading ? (
-            <div className="h-16 rounded-xl bg-white/5 animate-pulse" />
+            <div className="h-16 rounded-xl bg-app-foreground/5 animate-pulse" />
           ) : brandingHealth ? (
-            <StatusBadgeGrid
+            <AdminStatusGrid
               columns={4}
-              badges={[
+              items={[
                 {
                   label: 'Identity',
                   status: brandingHealth.hasIdentity ? 'success' : 'warning',
@@ -334,7 +329,7 @@ export function LandingDashboard() {
               ]}
             />
           ) : (
-            <p className="text-sm text-slate-400">
+            <p className="text-sm text-app-muted-foreground">
               Unable to load branding status
             </p>
           )}
@@ -343,25 +338,25 @@ export function LandingDashboard() {
         {/* Resume Panel */}
         {(resumeVariant || resumeAnalytics) && (
           <div className="space-y-4" data-testid="landing-resume-panel">
-            <p className="text-xs uppercase tracking-[0.3em] text-slate-500">
+            <p className="text-xs uppercase tracking-[0.3em] text-app-muted-foreground">
               Continue where you left off
             </p>
             <div className="grid gap-4 md:grid-cols-2">
               {resumeVariant && (
-                <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
+                <div className="rounded-2xl border border-app-foreground/10 bg-app-foreground/5 p-5">
                   <div className="flex items-center gap-3 mb-3">
-                    <div className="p-2 rounded-xl bg-purple-500/15">
-                      <History className="h-5 w-5 text-purple-300" />
+                    <div className="p-2 rounded-xl bg-app-accent/15">
+                      <History className="h-5 w-5 text-app-accent" />
                     </div>
                     <div>
-                      <p className="text-sm text-slate-400">
+                      <p className="text-sm text-app-muted-foreground">
                         Last customization
                       </p>
                       <p className="text-lg font-semibold">
                         {resumeVariant.name ?? resumeVariant.slug}
                         {resumeVariant.surface === 'section' &&
                           resumeVariant.sectionType && (
-                            <span className="text-sm font-normal text-slate-400">
+                            <span className="text-sm font-normal text-app-muted-foreground">
                               {' '}
                               · {resumeVariant.sectionType}
                             </span>
@@ -381,13 +376,13 @@ export function LandingDashboard() {
               )}
 
               {resumeAnalytics && (
-                <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
+                <div className="rounded-2xl border border-app-foreground/10 bg-app-foreground/5 p-5">
                   <div className="flex items-center gap-3 mb-3">
-                    <div className="p-2 rounded-xl bg-blue-500/15">
-                      <Activity className="h-5 w-5 text-blue-300" />
+                    <div className="p-2 rounded-xl bg-app-primary/15">
+                      <Activity className="h-5 w-5 text-app-primary" />
                     </div>
                     <div>
-                      <p className="text-sm text-slate-400">
+                      <p className="text-sm text-app-muted-foreground">
                         Last analytics view
                       </p>
                       <p className="text-lg font-semibold">
@@ -397,7 +392,7 @@ export function LandingDashboard() {
                       </p>
                     </div>
                   </div>
-                  <p className="text-sm text-slate-400 mb-4">
+                  <p className="text-sm text-app-muted-foreground mb-4">
                     Showing last {resumeAnalytics.timeRangeDays} day
                     {resumeAnalytics.timeRangeDays === 1 ? '' : 's'} window.
                   </p>
@@ -442,17 +437,17 @@ function QuickFlowCard({
     <button
       type="button"
       onClick={onClick}
-      className="group rounded-xl border border-white/10 bg-white/5 p-4 text-left hover:bg-white/10 transition-all"
+      className="group rounded-xl border border-app-foreground/10 bg-app-foreground/5 p-4 text-left hover:bg-app-foreground/10 transition-all"
       data-testid={testId}
     >
       <div className="flex items-center gap-3 mb-2">
         <div className={`p-2 rounded-lg ${iconBg}`}>
           <Icon className={`h-4 w-4 ${iconColor}`} />
         </div>
-        <p className="font-semibold text-white">{title}</p>
+        <p className="font-semibold text-app-foreground">{title}</p>
       </div>
-      <p className="text-sm text-slate-400">{description}</p>
-      <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-slate-300 group-hover:translate-x-1 transition-transform">
+      <p className="text-sm text-app-muted-foreground">{description}</p>
+      <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-app-muted-foreground group-hover:translate-x-1 transition-transform">
         Go →
       </span>
     </button>

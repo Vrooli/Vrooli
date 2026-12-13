@@ -42,6 +42,7 @@ func TestHTTPLPBSReleaseClientReadinessAndVerify(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	client.tokens = nil // Explicitly exercise the legacy bearer branch.
 	readiness, err := client.CheckDeployReadiness(context.Background(), &LPBSReadinessRequest{AppKey: "demo", Channel: "stable"})
 	if err != nil || readiness.Ready || len(readiness.Gates) != 1 {
 		t.Fatalf("readiness = %#v, %v", readiness, err)
@@ -105,6 +106,7 @@ func TestHTTPLPBSReleaseClientRequiresExactHaltReceipt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	client.tokens = nil // Explicitly exercise the legacy bearer branch.
 	receipt, err := client.HaltChannel(context.Background(), &LPBSRecoveryRequest{AppKey: "demo", VariantKey: "default", ExpectedRevision: 4, Halted: true, DryRun: true})
 	if err != nil || receipt == nil || receipt.Outcome != "preview" || !receipt.DryRun {
 		t.Fatalf("halt receipt = %#v err=%v", receipt, err)

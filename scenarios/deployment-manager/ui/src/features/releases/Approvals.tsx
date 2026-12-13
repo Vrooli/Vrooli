@@ -2,21 +2,21 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2, RefreshCw, CheckCircle2, Shield } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../components/ui/card";
-import { Button } from "../../components/ui/button";
-import { Badge } from "../../components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { listProfiles, listApprovals } from "../../lib/api";
 import type { DeploymentApproval, DeploymentProfile } from "../../lib/api";
 import { getErrorMessage } from "../../lib/utils";
 
 type StatusFilter = "all" | "pending" | "approved" | "rejected" | "stale";
 
-function statusVariant(status: string): "success" | "warning" | "destructive" | "secondary" {
+function statusVariant(status: string): "success" | "warning" | "danger" | "neutral" {
   switch (status) {
     case "approved": return "success";
     case "pending": return "warning";
-    case "rejected": return "destructive";
-    default: return "secondary";
+    case "rejected": return "danger";
+    default: return "neutral";
   }
 }
 
@@ -51,7 +51,7 @@ export function Approvals() {
           <Link className="mt-2 inline-block text-sm text-cyan-300 hover:text-cyan-200" to="/evidence">Open canonical evidence review →</Link>
         </div>
         {selectedProfile && (
-          <Button variant="outline" className="gap-2" onClick={() => refetch()}>
+          <Button variant="outline" className="gap-2" onClick={() => refetch()} size="lg" shape="pill">
             <RefreshCw className="h-4 w-4" />
             Refresh
           </Button>
@@ -88,7 +88,7 @@ export function Approvals() {
                     size="sm"
                     onClick={() => setStatusFilter(s)}
                     className="capitalize"
-                  >
+                   shape="pill">
                     {s}
                   </Button>
                 ))}
@@ -152,7 +152,7 @@ export function Approvals() {
                         {a.git_commit_hash.substring(0, 12)}
                       </span>
                     </div>
-                    <Badge variant={statusVariant(a.status)}>{a.status}</Badge>
+                    <Badge tone={statusVariant(a.status)}>{a.status}</Badge>
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="text-xs text-slate-500">
@@ -172,7 +172,7 @@ export function Approvals() {
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
               <span>Approval Detail</span>
-              <Button variant="outline" size="sm" onClick={() => setDetailApproval(null)}>
+              <Button variant="outline" size="sm" onClick={() => setDetailApproval(null)} shape="pill">
                 Close
               </Button>
             </CardTitle>
@@ -193,7 +193,7 @@ export function Approvals() {
               </div>
               <div>
                 <span className="text-slate-400">Status</span>
-                <p><Badge variant={statusVariant(detailApproval.status)}>{detailApproval.status}</Badge></p>
+                <p><Badge tone={statusVariant(detailApproval.status)}>{detailApproval.status}</Badge></p>
               </div>
               {detailApproval.approved_by && (
                 <div>

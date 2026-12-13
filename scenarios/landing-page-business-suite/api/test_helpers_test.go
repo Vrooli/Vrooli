@@ -360,7 +360,7 @@ func startTestContainerDB(t *testing.T) string {
 	return testContainerURL
 }
 
-// setupTestConfigStore creates a ConfigStore for testing using the project's JSON files
+// setupTestConfigStore seeds an isolated ConfigStore from the project's JSON files.
 func setupTestConfigStore(t *testing.T) *experimentation.ConfigStore {
 	t.Helper()
 
@@ -399,7 +399,21 @@ func setupTestConfigStore(t *testing.T) *experimentation.ConfigStore {
 		t.Fatal("branding.json not found; ConfigStore tests require the tracked scenario config")
 	}
 
-	cs := experimentation.NewConfigStore(variantsDir, brandingPath, nil)
+	configDir := t.TempDir()
+	testVariants := filepath.Join(configDir, "variants")
+	if err := os.CopyFS(testVariants, os.DirFS(variantsDir)); err != nil {
+		t.Fatalf("copy variant configuration: %v", err)
+	}
+	branding, err := os.ReadFile(brandingPath)
+	if err != nil {
+		t.Fatalf("read branding configuration: %v", err)
+	}
+	testBranding := filepath.Join(configDir, "branding.json")
+	if err := os.WriteFile(testBranding, branding, 0600); err != nil {
+		t.Fatalf("copy branding configuration: %v", err)
+	}
+
+	cs := experimentation.NewConfigStore(testVariants, testBranding, nil)
 	if err := cs.LoadAll(); err != nil {
 		t.Fatalf("Failed to load ConfigStore: %v", err)
 	}

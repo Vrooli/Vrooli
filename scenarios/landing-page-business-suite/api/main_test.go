@@ -14,9 +14,30 @@ import (
 	"github.com/gorilla/mux"
 	maildns "github.com/vrooli/vrooli/packages/maildns-go"
 	"landing-page-business-suite-api/internal/logx"
+	"landing-page-business-suite-api/internal/modules"
 
 	"github.com/vrooli/api-core/health"
 )
+
+func TestRuntimeSchemaDeclarationDigestIsStableAndCoversIndexes(t *testing.T) {
+	declarations := append(modules.AllSchemas(), modules.AllIndexes()...)
+	first := schemaDeclarationDigest(declarations)
+	if first == "" || first[:7] != "sha256:" {
+		t.Fatalf("schema declaration digest = %q, want sha256-prefixed identity", first)
+	}
+	if got := schemaDeclarationDigest(declarations); got != first {
+		t.Fatalf("same declarations produced different identities: %q != %q", got, first)
+	}
+	withoutIndexes := schemaDeclarationDigest(modules.AllSchemas())
+	if withoutIndexes == first {
+		t.Fatal("candidate schema identity omitted separately-applied index declarations")
+	}
+	changed := append([]modules.SchemaDeclaration(nil), declarations...)
+	changed[len(changed)-1].SQL += "\n-- changed"
+	if got := schemaDeclarationDigest(changed); got == first {
+		t.Fatal("changed declaration produced the same identity")
+	}
+}
 
 func newHealthTestServer(t *testing.T) (*Server, func()) {
 	t.Helper()

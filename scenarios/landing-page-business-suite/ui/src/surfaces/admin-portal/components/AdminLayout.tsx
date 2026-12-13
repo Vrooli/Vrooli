@@ -12,7 +12,7 @@ import { AdminPortalSearch } from './AdminPortalSearch';
 export type MaxWidthPreset = 'narrow' | 'default' | 'wide' | 'extraWide' | 'full';
 
 interface AdminLayoutProps {
-  beforeLogout?: () => boolean;
+  beforeLogout?: () => boolean | Promise<boolean>;
   children: ReactNode;
   /** Content max-width preset. When set, constrains main content width. */
   maxWidth?: MaxWidthPreset;
@@ -46,7 +46,7 @@ function NavDropdown({ group, currentPath, alignRight }: {
       <Button
         variant="ghost"
         size="sm"
-        className={`gap-2 ${isActive ? 'bg-slate-800' : ''}`}
+        className={`gap-2 ${isActive ? 'bg-app-surface' : ''}`}
         onClick={() => { setOpen(!open); }}
         data-testid={`nav-group-${group.id}`}
       >
@@ -55,7 +55,7 @@ function NavDropdown({ group, currentPath, alignRight }: {
         <ChevronDown className={`h-3 w-3 transition-transform ${open ? 'rotate-180' : ''}`} />
       </Button>
       {open && (
-        <div className={`absolute top-full ${alignRight ? 'right-0' : 'left-0'} mt-1 bg-slate-800 border border-slate-700 rounded-md shadow-lg py-1 z-50 min-w-[180px]`}>
+        <div className={`absolute top-full ${alignRight ? 'right-0' : 'left-0'} mt-1 bg-app-surface border border-app-border rounded-md shadow-lg py-1 z-50 min-w-[180px]`}>
           {group.items.map((item) => {
             const ItemIcon = item.icon;
             return (
@@ -64,14 +64,14 @@ function NavDropdown({ group, currentPath, alignRight }: {
                 to={item.path}
                 onClick={() => { setOpen(false); }}
                 data-testid={item.testId}
-                className={`flex items-center gap-2 px-3 py-2 text-sm hover:bg-slate-700 transition-colors ${
-                  currentPath.startsWith(item.path) ? 'text-blue-400' : 'text-slate-200'
+                className={`flex items-center gap-2 px-3 py-2 text-sm hover:bg-app-surface transition-colors ${
+                  currentPath.startsWith(item.path) ? 'text-app-primary' : 'text-app-muted-foreground'
                 }`}
               >
                 <ItemIcon className="h-4 w-4" />
                 <span className="flex-1">{item.name}</span>
                 {item.isStub && (
-                  <span className="text-[10px] text-slate-500 uppercase">Soon</span>
+                  <span className="text-[10px] text-app-muted-foreground uppercase">Soon</span>
                 )}
               </Link>
             );
@@ -87,7 +87,7 @@ export function AdminLayout({ children, maxWidth, beforeLogout }: AdminLayoutPro
   const navigate = useNavigate();
 
   const handleLogout = async () => {
-    if (beforeLogout && !beforeLogout()) return;
+    if (beforeLogout && !await beforeLogout()) return;
     try {
       await adminLogout();
       navigate('/admin/login');
@@ -108,13 +108,13 @@ export function AdminLayout({ children, maxWidth, beforeLogout }: AdminLayoutPro
   const rightGroups = NAVIGATION_CONFIG.groups.filter(g => g.rightAligned);
 
   return (
-    <div className="min-h-full bg-slate-950 text-slate-50">
+    <div className="min-h-full bg-app-surface text-app-muted-foreground">
       {/* Top Navigation Bar */}
-      <header className="border-b border-white/10 bg-slate-900/50 backdrop-blur">
+      <header className="border-b border-app-foreground/10 bg-app-surface/50 backdrop-blur">
         <div className="container mx-auto px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-6">
-              <Link to="/admin" className="text-xl font-semibold hover:text-blue-400 transition-colors">
+              <Link to="/admin" className="text-xl font-semibold hover:text-app-primary transition-colors">
                 Landing Page Business Suite
               </Link>
               <nav className="hidden md:flex gap-1">
@@ -167,22 +167,22 @@ export function AdminLayout({ children, maxWidth, beforeLogout }: AdminLayoutPro
       </header>
 
       {/* Breadcrumb Navigation */}
-      <div className="border-b border-white/5 bg-slate-900/30">
+      <div className="border-b border-app-foreground/5 bg-app-surface/30">
         <div className="container mx-auto px-6 py-3">
           <nav className="flex items-center gap-2 text-sm" data-testid="admin-breadcrumb">
             {breadcrumbs.map((segment, index) => (
               <div key={index} className="flex items-center gap-2">
-                {index > 0 && <ChevronRight className="h-4 w-4 text-slate-500" />}
+                {index > 0 && <ChevronRight className="h-4 w-4 text-app-muted-foreground" />}
                 {segment.path ? (
                   <Link
                     to={segment.path}
-                    className="text-slate-400 hover:text-slate-200 transition-colors"
+                    className="text-app-muted-foreground hover:text-app-muted-foreground transition-colors"
                     data-testid={`breadcrumb-${String(index)}`}
                   >
                     {segment.label}
                   </Link>
                 ) : (
-                  <span className="text-slate-200" data-testid={`breadcrumb-${String(index)}`}>
+                  <span className="text-app-muted-foreground" data-testid={`breadcrumb-${String(index)}`}>
                     {segment.label}
                   </span>
                 )}

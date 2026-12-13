@@ -589,8 +589,8 @@ describe('useTierLimitsForm', () => {
     it('exposes getTierColor function', async () => {
       const { result } = renderHook(() => useTierLimitsForm());
 
-      expect(result.current.getTierColor('solo')).toBe('text-blue-400');
-      expect(result.current.getTierColor('pro')).toBe('text-purple-400');
+      expect(result.current.getTierColor('solo')).toBe('text-app-primary');
+      expect(result.current.getTierColor('pro')).toBe('text-app-accent');
 
       await waitFor(() => {
         expect(result.current.loading).toBe(false);

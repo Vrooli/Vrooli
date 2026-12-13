@@ -38,6 +38,7 @@ describe('UsageDashboard', () => {
     render(<UsageDashboard />);
     expect(screen.getByText('Active Users')).toBeInTheDocument();
     expect(screen.getByText('Automation')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Automation credit usage' })).toHaveAttribute('aria-valuenow', '66.666');
     expect(screen.getAllByText('customer@example.com')).toHaveLength(2);
     expect(screen.getByText('api_calls')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));

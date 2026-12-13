@@ -5,7 +5,7 @@
   "additionalProperties": false,
   "required": ["version", "items"],
   "properties": {
-    "version": {"const": 2},
+    "version": {"const": 4},
     "items": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/item"}}
   },
   "$defs": {

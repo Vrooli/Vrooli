@@ -42,12 +42,12 @@ func TestLiveFindingsReconcileFixtureDatabase(t *testing.T) {
 		t.Fatalf("insert app: %v", err)
 	}
 	for _, tier := range []string{"free", "pro"} {
-		if _, err := db.Exec(`INSERT INTO subscription_tier_limits(tier_id, limit_key, app_bundle_key) VALUES (?, 'workflow_executions', 'business_suite')`, tier); err != nil {
+		if _, err := db.Exec(`INSERT INTO subscription_tier_limits(tier_id, limit_type, limit_key, limit_value, app_bundle_key) VALUES (?, 'count_based', 'workflow_executions', 10, 'business_suite')`, tier); err != nil {
 			t.Fatalf("insert tier %s: %v", tier, err)
 		}
 	}
 
-	h := Handler{catalog: db, bundleKey: func() string { return "business_suite" }}
+	h := Handler{catalog: fixtureCatalogReader{db: db}, bundleKey: func() string { return "business_suite" }}
 	findings, err := h.liveFindings(context.Background(), root)
 	if err != nil {
 		t.Fatalf("live reconciliation: %v", err)
@@ -78,10 +78,46 @@ func TestLiveFindingsReturnCatalogUnavailable(t *testing.T) {
 		t.Fatalf("open empty catalog: %v", err)
 	}
 	defer db.Close()
-	h := Handler{catalog: db, bundleKey: func() string { return "business_suite" }}
+	h := Handler{catalog: fixtureCatalogReader{db: db}, bundleKey: func() string { return "business_suite" }}
 	if _, err := h.liveFindings(context.Background(), root); err == nil {
 		t.Fatal("expected an unavailable catalog error")
 	}
+}
+
+type fixtureCatalogReader struct{ db *sql.DB }
+
+func (r fixtureCatalogReader) ListAppKeysContext(ctx context.Context, bundleKey string) ([]string, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT app_key FROM download_apps WHERE bundle_key = ?`, bundleKey)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var keys []string
+	for rows.Next() {
+		var key string
+		if err := rows.Scan(&key); err != nil {
+			return nil, err
+		}
+		keys = append(keys, key)
+	}
+	return keys, rows.Err()
+}
+
+func (r fixtureCatalogReader) ListTierLimitKeys(ctx context.Context, bundleKey string) (map[string][]string, error) {
+	rows, err := r.db.QueryContext(ctx, `SELECT tier_id, limit_key FROM subscription_tier_limits WHERE app_bundle_key = ?`, bundleKey)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := map[string][]string{}
+	for rows.Next() {
+		var tier, key string
+		if err := rows.Scan(&tier, &key); err != nil {
+			return nil, err
+		}
+		result[tier] = append(result[tier], key)
+	}
+	return result, rows.Err()
 }
 
 func openCatalogFixture(t *testing.T) *sql.DB {
@@ -92,7 +128,7 @@ func openCatalogFixture(t *testing.T) *sql.DB {
 	}
 	for _, statement := range []string{
 		`CREATE TABLE download_apps (app_key TEXT NOT NULL, bundle_key TEXT NOT NULL)`,
-		`CREATE TABLE subscription_tier_limits (tier_id TEXT NOT NULL, limit_key TEXT NOT NULL, app_bundle_key TEXT NOT NULL)`,
+		`CREATE TABLE subscription_tier_limits (id TEXT PRIMARY KEY DEFAULT(lower(hex(randomblob(16)))), tier_id TEXT NOT NULL, limit_type TEXT NOT NULL, limit_key TEXT NOT NULL, limit_value BIGINT NOT NULL, cost_multiplier BIGINT DEFAULT 1000000, app_bundle_key TEXT NOT NULL, reset_period TEXT DEFAULT 'monthly', created_at DATETIME DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)`,
 	} {
 		if _, err := db.Exec(statement); err != nil {
 			db.Close()

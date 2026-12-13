@@ -14,6 +14,7 @@ type StripeRepository struct {
 	db StripeStore
 }
 
+// seam: interface
 // StripeStore is the commerce-owned transaction-capable persistence boundary
 // for Stripe data. RequestRoutedStripeStore adapts api-core routing while the
 // repository and its schema remain domain-owned.

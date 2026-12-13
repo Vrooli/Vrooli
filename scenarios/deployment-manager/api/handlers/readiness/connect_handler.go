@@ -123,7 +123,9 @@ func (h *ConnectHandler) PrepareReview(ctx context.Context, req *connect.Request
 		return nil, invalid(errors.New("request is required"))
 	}
 	decision, err := h.preparer.Prepare(ctx, readiness.PrepareRequest{
-		Identity: readiness.ReviewIdentity{Scenario: req.Msg.Scenario, ProfileID: req.Msg.ProfileId, CandidateCommit: req.Msg.CandidateCommit, ArtifactDigest: req.Msg.ArtifactDigest, Targets: req.Msg.Targets, Channel: req.Msg.Channel, PolicyVersion: int(req.Msg.PolicyVersion), CandidateID: req.Msg.CandidateId, DestinationRevisionID: req.Msg.DestinationRevisionId, AuthorizationEpoch: req.Msg.AuthorizationEpoch}, Facts: req.Msg.Facts, Deliverable: req.Msg.Deliverable, Trigger: req.Msg.Trigger,
+		Identity: readiness.ReviewIdentity{Scenario: req.Msg.Scenario, ProfileID: req.Msg.ProfileId, CandidateCommit: req.Msg.CandidateCommit, ArtifactDigest: req.Msg.ArtifactDigest, Targets: req.Msg.Targets, Channel: req.Msg.Channel, PolicyVersion: int(req.Msg.PolicyVersion), CandidateID: req.Msg.CandidateId, DestinationRevisionID: req.Msg.DestinationRevisionId, AuthorizationEpoch: req.Msg.AuthorizationEpoch},
+		Facts:    req.Msg.Facts, Deliverable: req.Msg.Deliverable, Trigger: req.Msg.Trigger,
+		ExistingCloudUpdatePreview: existingCloudUpdatePreviewFromProto(req.Msg.ExistingCloudUpdatePreview),
 	})
 	if err != nil {
 		return nil, failed(err)
@@ -133,6 +135,18 @@ func (h *ConnectHandler) PrepareReview(ctx context.Context, req *connect.Request
 		return nil, internal(err)
 	}
 	return connect.NewResponse(toResponse(&decision.Review, evidence, findings, decision.Next, decision.Deduped)), nil
+}
+
+func existingCloudUpdatePreviewFromProto(value *readinessv1.ExistingCloudUpdatePreviewInput) *readiness.ExistingCloudUpdatePreviewInput {
+	if value == nil {
+		return nil
+	}
+	return &readiness.ExistingCloudUpdatePreviewInput{
+		DeploymentID: value.GetDeploymentId(), TargetID: value.GetTargetId(), ManifestJSON: value.GetManifestJson(),
+		CandidateReleaseDigest: value.GetCandidateReleaseDigest(),
+		CandidateBundleSHA256:  value.GetCandidateBundleSha256(), CandidateBundleSizeBytes: value.GetCandidateBundleSizeBytes(),
+		CandidateBundlePath: value.GetCandidateBundlePath(), DataCompatibility: value.GetDataCompatibility(),
+	}
 }
 
 func (h *ConnectHandler) GetReview(ctx context.Context, req *connect.Request[readinessv1.GetReviewRequest]) (*connect.Response[readinessv1.ReviewResponse], error) {

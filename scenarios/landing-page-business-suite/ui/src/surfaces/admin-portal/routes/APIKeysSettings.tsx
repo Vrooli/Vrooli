@@ -1,22 +1,25 @@
 import { AdminLayout } from '../components/AdminLayout';
 import { PageHeader } from '../components/PageHeader';
 import { FormField } from '../components/FormField';
-import { Callout } from '../components/Callout';
+import { AdminCallout } from '../components/AdminCallout';
 import { LAYOUT } from '../config/layout.constants';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../shared/ui/card';
 import { Button } from '../../../shared/ui/button';
 import { EmptyState } from '@vrooli/react-component-library/EmptyState/1';
 import { StatusBadge } from '@vrooli/react-component-library/StatusBadge/1';
+import { ResponsiveDialog } from '@vrooli/react-component-library/ResponsiveDialog/1';
 import { Input } from '../../../shared/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../shared/ui/select';
-import { useToast } from '../../../shared/ui/useToast';
+import { useNotifications } from '../../../shared/ui/useNotifications';
 import { Key, Trash2, RefreshCw, Power, PowerOff, Plus, Check, X } from 'lucide-react';
 import { formatDateOnly } from '../../../shared/lib/dateFormatters';
 import { useAPIKeysForm } from '../hooks/useAPIKeysForm';
 import { getProviderLabel, getProviderDescription } from '../services/apiKeys.service';
+import { useActionDialogs } from '../../../shared/ui/ActionDialogProvider';
 
 export function APIKeysSettings() {
-  const { addToast } = useToast();
+  const { requestConfirmation } = useActionDialogs();
+  const { addToast } = useNotifications();
   const {
     keys,
     testResults,
@@ -46,7 +49,7 @@ export function APIKeysSettings() {
   };
 
   const onDeleteKey = async (provider: string) => {
-    if (!confirm(`Are you sure you want to delete the ${provider} API key?`)) {
+    if (!await requestConfirmation({ title: 'Delete API key?', message: `Are you sure you want to delete the ${provider} API key?`, danger: true })) {
       return;
     }
     const result = await handleDeleteKey(provider);
@@ -79,8 +82,8 @@ export function APIKeysSettings() {
           title="API Keys"
           description="Manage AI provider API keys for Vrooli-hosted AI services"
           icon={Key}
-          iconBgClass="bg-yellow-500/10"
-          iconColorClass="text-yellow-400"
+          iconBgClass="bg-app-warning/10"
+          iconColorClass="text-app-warning"
           testId="apikeys-header"
           actions={
             <Button
@@ -94,7 +97,7 @@ export function APIKeysSettings() {
           }
         />
 
-        <Callout
+        <AdminCallout
           type="info"
           title="How API Keys Work"
           message="These provider keys are used for supported BYOK fallbacks and are encrypted at rest. OpenRouter is managed separately by the shared resource credential authority so hosted metering and other scenarios use one provider credential path."
@@ -102,7 +105,7 @@ export function APIKeysSettings() {
 
         {/* Keys List */}
         {loading ? (
-          <div className="text-center py-8 text-slate-400">Loading API keys...</div>
+          <div className="text-center py-8 text-app-muted-foreground">Loading API keys...</div>
         ) : keys.length === 0 ? (
           <EmptyState
             title="No API keys configured yet"
@@ -124,10 +127,10 @@ export function APIKeysSettings() {
                     <div className="flex items-center gap-3">
                       <div
                         className={`p-2 rounded-lg ${
-                          key.is_active ? 'bg-green-500/20' : 'bg-slate-500/20'
+                          key.is_active ? 'bg-app-success/20' : 'bg-app-surface/20'
                         }`}
                       >
-                        <Key className={`h-5 w-5 ${key.is_active ? 'text-green-400' : 'text-slate-400'}`} />
+                        <Key className={`h-5 w-5 ${key.is_active ? 'text-app-success' : 'text-app-muted-foreground'}`} />
                       </div>
                       <div>
                         <CardTitle className="text-lg">{getProviderLabel(key.provider)}</CardTitle>
@@ -157,14 +160,14 @@ export function APIKeysSettings() {
                 </CardHeader>
                 <CardContent>
                   <div className="flex items-center justify-between">
-                    <div className="space-y-1 text-sm text-slate-400">
+                    <div className="space-y-1 text-sm text-app-muted-foreground">
                       <p>
-                        <span className="text-slate-500">Key:</span>{' '}
-                        <code className="bg-slate-800 px-2 py-0.5 rounded">{key.key_hint}</code>
+                        <span className="text-app-muted-foreground">Key:</span>{' '}
+                        <code className="bg-app-surface px-2 py-0.5 rounded">{key.key_hint}</code>
                       </p>
                       {key.last_verified_at && (
                         <p>
-                          <span className="text-slate-500">Last verified:</span>{' '}
+                          <span className="text-app-muted-foreground">Last verified:</span>{' '}
                           {formatDateOnly(key.last_verified_at)}
                         </p>
                       )}
@@ -204,7 +207,7 @@ export function APIKeysSettings() {
                         variant="outline"
                         size="sm"
                         onClick={() => { void onDeleteKey(key.provider); }}
-                        className="gap-1 text-red-400 hover:text-red-300 hover:border-red-500/50"
+                        className="gap-1 text-app-danger hover:text-app-danger hover:border-app-danger/50"
                       >
                         <Trash2 className="h-4 w-4" />
                         Delete
@@ -219,15 +222,15 @@ export function APIKeysSettings() {
 
         {/* Add Key Modal */}
         {showAddModal && (
-          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-            <Card className={`${LAYOUT.card.base} w-full max-w-md mx-4`}>
-              <CardHeader>
-                <CardTitle>Add API Key</CardTitle>
-                <CardDescription>
-                  Configure an AI provider API key for Vrooli-hosted services
-                </CardDescription>
-              </CardHeader>
-              <CardContent className={LAYOUT.contentSpacing}>
+          <ResponsiveDialog
+            open
+            onClose={clearAddForm}
+            title="Add API Key"
+            subheader="Configure an AI provider API key for Vrooli-hosted services"
+            closeLabel="Close API key form"
+            size="md"
+            contentClassName={LAYOUT.contentSpacing}
+          >
                 <FormField label="Provider" htmlFor="provider">
                   <Select
                     value={newKeyProvider}
@@ -263,9 +266,7 @@ export function APIKeysSettings() {
                     {addingKey ? 'Adding...' : 'Add Key'}
                   </Button>
                 </div>
-              </CardContent>
-            </Card>
-          </div>
+          </ResponsiveDialog>
         )}
       </div>
     </AdminLayout>

@@ -1,3 +1,4 @@
+import { canonicalBase } from '../presentation/canonicalBase.js';
 import { useContext, useEffect, useMemo, useState } from 'react';
 import { useHref } from 'react-router-dom';
 import type { PublicBranding } from '../../../shared/api/types';
@@ -73,7 +74,11 @@ export function useSiteIdentity(): SiteIdentity {
     if (!config?.presentation || request?.route !== '/') return undefined;
     try {
       const resolved = resolvePublicPresentation(config.presentation, request, base, config.downloads);
-      return { ...resolved, shell: resolveResources(resolved.presentation).shell };
+      // This header comes from home. Its section links must leave the utility page.
+      const resolvedActions = Object.fromEntries(Object.entries(resolved.resolvedActions).map(([key, owner]) =>
+        [key, owner.status === 'ready' && owner.href?.startsWith('#') ? { ...owner, href: base + owner.href } : owner],
+      ));
+      return { resolvedActions, shell: resolveResources(resolved.presentation).shell };
     } catch { return undefined; }
   }, [config, request, base]);
 
@@ -96,7 +101,7 @@ export function useSiteIdentity(): SiteIdentity {
       businessName,
       contactEmail: trimmed(branding?.support_email),
       addressLines: (branding?.contact_address ?? '').split('\n').map(line => line.trim()).filter(Boolean),
-      website: trimmed(branding?.canonical_base_url),
+      website: canonicalBase(trimmed(branding?.canonical_base_url)) || undefined,
       privacyMarkdown: trimmed(branding?.privacy_policy_markdown),
       termsMarkdown: trimmed(branding?.terms_markdown),
       privacyEffectiveDate: trimmed(branding?.privacy_effective_date),

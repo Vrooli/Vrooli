@@ -89,6 +89,7 @@ describe('LandingDashboard', () => {
     render(<LandingDashboard />);
 
     expect(screen.getByTestId('landing-health-stats')).toHaveTextContent('Traffic assigned125%');
+    expect(screen.getByRole('progressbar', { name: 'Traffic allocation' })).toHaveAttribute('aria-valuenow', '100');
     expect(screen.getByText('Traffic is fully allocated across variants.')).toBeInTheDocument();
     expect(screen.getByText('Unable to load branding status')).toBeInTheDocument();
     expect(screen.getByText('All variants')).toBeInTheDocument();

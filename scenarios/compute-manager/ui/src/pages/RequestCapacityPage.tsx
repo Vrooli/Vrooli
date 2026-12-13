@@ -8,6 +8,7 @@ import { fetchProviderCatalogue } from "../api/provider-catalogue";
 import { selectors } from "../consts/selectors";
 import { strings } from "../consts/strings";
 import { useTranslation } from "../i18n";
+import { Select as RclSelect } from "@vrooli/react-component-library/Select/2";
 
 const REQUEST_KEY_STORAGE = "compute-manager.pending-spend-request";
 const A2_CAP_MINOR = 709n;
@@ -157,10 +158,7 @@ export function RequestCapacityPage() {
     <section data-testid={selectors.pages.request} aria-labelledby="request-heading" className="flex flex-col gap-space-md">
       <PageHeader headingId="request-heading" title={t(strings.pages.request.title)} description={t(strings.pages.request.description)} />
       <label className="grid max-w-2xl gap-space-xs" htmlFor="request-provider">Compute source
-        <select id="request-provider" className="rounded border bg-surface px-3 py-2" value={providerId} onChange={(event) => selectProvider(event.target.value)} disabled={!!requestKey || state === "submitting" || !catalogue}>
-          {(catalogue?.providers ?? []).map((provider) => <option key={provider.id} value={provider.id}>{provider.name}</option>)}
-          <option value="adopted-vps">Adopt an existing VPS</option>
-        </select>
+        <RclSelect options={([...((catalogue?.providers ?? []).map((provider) => ({ value: String(provider.id), label: String(provider.name) }))), { value: "adopted-vps", label: "Adopt an existing VPS" }] as { value: string; label: string }[])} id="request-provider" className="rounded border bg-surface px-3 py-2" value={providerId} onValueChange={(selectedValue) => selectProvider(selectedValue)} disabled={!!requestKey || state === "submitting" || !catalogue}></RclSelect>
       </label>
       {catalogueError && <p role="alert">{catalogueError}</p>}
       {providerId === "adopted-vps" ? <section className="grid max-w-2xl gap-2 rounded-card border border-border bg-surface p-space-md" data-testid="adopted-source">
@@ -169,8 +167,8 @@ export function RequestCapacityPage() {
         <a className="underline" href="/adopt">Continue to adopted VPS and stored admission receipt</a>
       </section> : <>
       <form data-testid={selectors.pages.requestForm} onSubmit={(event) => void submit(event)} className="grid max-w-2xl gap-space-md rounded-card border border-border bg-surface p-space-md">
-        <label className="grid gap-space-xs" htmlFor="request-region">{t(strings.pages.request.region)}<select id="request-region" className="rounded border bg-surface px-3 py-2" value={region} onChange={(event) => setRegion(event.target.value)} disabled={!!requestKey || state === "submitting" || regions.length === 0}>{regions.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
-        <label className="grid gap-space-xs" htmlFor="request-size">{t(strings.pages.request.size)}<select id="request-size" className="rounded border bg-surface px-3 py-2" value={size} onChange={(event) => setSize(event.target.value)} disabled={!!requestKey || state === "submitting" || sizes.length === 0}>{sizes.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
+        <label className="grid gap-space-xs" htmlFor="request-region">{t(strings.pages.request.region)}<RclSelect options={[...regions.map((value) => ({ value: String(value), label: String(value) }))]} id="request-region" className="rounded border bg-surface px-3 py-2" value={region} onValueChange={(selectedValue) => setRegion(selectedValue)} disabled={!!requestKey || state === "submitting" || regions.length === 0}></RclSelect></label>
+        <label className="grid gap-space-xs" htmlFor="request-size">{t(strings.pages.request.size)}<RclSelect options={[...sizes.map((value) => ({ value: String(value), label: String(value) }))]} id="request-size" className="rounded border bg-surface px-3 py-2" value={size} onValueChange={(selectedValue) => setSize(selectedValue)} disabled={!!requestKey || state === "submitting" || sizes.length === 0}></RclSelect></label>
         <label className="grid gap-space-xs" htmlFor="request-lifetime">{t(strings.pages.request.lifetime)}<Input id="request-lifetime" type="number" min="1" value={lifetime} onChange={(event) => setLifetime(event.target.value)} disabled={!!requestKey || state === "submitting"} /></label>
         {readiness && <section className="grid gap-2 rounded border p-3 text-sm" data-testid="catalogue-admission">
           <p>Readiness: <strong>{readiness.current.replace(/_/g, " ")}</strong> · credential {readiness.credentialStatus}</p>

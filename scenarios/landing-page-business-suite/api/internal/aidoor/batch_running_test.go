@@ -5,7 +5,6 @@ import (
 	"database/sql/driver"
 	"errors"
 	"fmt"
-	"strings"
 	"testing"
 	"time"
 
@@ -32,7 +31,11 @@ func TestBatchRunningMonitorCoalescesOnePoolAndPreservesScope(t *testing.T) {
 	}
 	// One query checks all active watches, including a cancellation and a row
 	// whose wallet belongs to a different funding mode.
-	mock.ExpectQuery("SELECT d.operation_id,d.account_id").WithArgs(batchOperationArray(ids)).WillReturnRows(results)
+	args := make([]driver.Value, len(ids))
+	for i, id := range ids {
+		args[i] = id
+	}
+	mock.ExpectQuery("SELECT d.operation_id,d.account_id").WithArgs(args...).WillReturnRows(results)
 	contexts := make([]context.Context, 0, active)
 	release := make([]func(), 0, active)
 	for _, id := range ids {
@@ -50,13 +53,13 @@ func TestBatchRunningMonitorCoalescesOnePoolAndPreservesScope(t *testing.T) {
 			t.Fatal("unsafe dispatch remained in flight")
 		}
 	}
+	require.NoError(t, mock.ExpectationsWereMet())
 	for _, unsubscribe := range release {
 		unsubscribe()
 	}
 	for _, ctx := range contexts[2:] {
 		require.NoError(t, ctx.Err())
 	}
-	require.NoError(t, mock.ExpectationsWereMet())
 	batchRunningMonitors.Lock()
 	_, stillRunning := batchRunningMonitors.byPool[db]
 	batchRunningMonitors.Unlock()
@@ -76,19 +79,4 @@ func TestBatchRunningPageStopsWorkOnDatabaseError(t *testing.T) {
 	})
 	require.ErrorIs(t, ctx.Err(), context.Canceled)
 	require.NoError(t, mock.ExpectationsWereMet())
-}
-
-type batchOperationArray []string
-
-func (expected batchOperationArray) Match(value driver.Value) bool {
-	array, ok := value.(string)
-	if !ok || strings.Count(array, ",") != len(expected)-1 {
-		return false
-	}
-	for _, id := range expected {
-		if !strings.Contains(array, `"`+id+`"`) {
-			return false
-		}
-	}
-	return true
 }

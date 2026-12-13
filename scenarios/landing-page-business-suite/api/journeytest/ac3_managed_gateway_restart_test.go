@@ -1,4 +1,4 @@
-//go:build journey
+//go:build lpbs_qualification && (journey)
 
 package journeytest
 

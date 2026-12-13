@@ -11,7 +11,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-/** Resolve only metadata. Raster bytes stay behind the URI owned by Backdrop Studio. */
+/** Resolve only metadata. Raster bytes stay behind the URI owned by Graphics Studio. */
 export async function resolveBackdropReference(
   reference: Pick<BackdropReference, "id">,
   fetcher: typeof fetch = fetch,

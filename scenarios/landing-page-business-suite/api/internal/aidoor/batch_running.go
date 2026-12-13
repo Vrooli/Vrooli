@@ -4,10 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"slices"
+	"sort"
 	"sync"
 	"time"
-
-	"github.com/lib/pq"
 )
 
 const batchRunningCheckPageSize = 128
@@ -74,6 +73,7 @@ func (s BatchStore) monitorRunning(ctx context.Context, monitor *batchRunningMon
 				}
 			}
 			batchRunningMonitors.Unlock()
+			sort.Slice(watches, func(i, j int) bool { return watches[i].binding.ID < watches[j].binding.ID })
 			for page := range slices.Chunk(watches, batchRunningCheckPageSize) {
 				s.checkRunningPage(ctx, page)
 			}
@@ -98,10 +98,14 @@ func (s BatchStore) checkRunningPage(ctx context.Context, watches []*batchRunnin
 }
 
 func (s BatchStore) runningScopes(ctx context.Context, ids []string) (map[string]BatchScope, error) {
+	if len(ids) == 0 {
+		return map[string]BatchScope{}, nil
+	}
+	placeholders, args := batchTextPlaceholders(ids, 1)
 	rows, err := s.DB.QueryContext(ctx, `SELECT d.operation_id,d.account_id,d.actor_id,d.app_key,d.feature_id,r.livemode
 		FROM ai_batch_deliveries d`+batchReservationJoin+`
-		WHERE d.operation_id=ANY($1::text[]) AND d.phase='running' AND d.expires_at>statement_timestamp()
-		AND r.livemode IS NOT NULL AND r.status='pending' AND r.expires_at>statement_timestamp()`, pq.Array(ids))
+		WHERE d.operation_id IN (`+placeholders+`) AND d.phase='running' AND d.expires_at>statement_timestamp()
+		AND r.livemode IS NOT NULL AND r.status='pending' AND r.expires_at>statement_timestamp()`, args...)
 	if err != nil {
 		return nil, err
 	}

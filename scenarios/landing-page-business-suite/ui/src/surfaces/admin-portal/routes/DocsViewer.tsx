@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { AdminLayout } from '../components/AdminLayout';
 import { PageHeader } from '../components/PageHeader';
@@ -21,7 +21,8 @@ interface TreeNodeProps {
 function TreeNode({ entry, level, selectedPath, expandedPaths, onSelect, onToggle }: TreeNodeProps) {
   const isExpanded = expandedPaths.has(entry.path);
   const isSelected = selectedPath === entry.path;
-  const paddingLeft = level * 16 + 8;
+  const directoryStyle = { paddingLeft: level * 16 + 8 } as CSSProperties;
+  const fileStyle = { paddingLeft: level * 16 + 28 } as CSSProperties;
 
   if (entry.isDir) {
     return (
@@ -29,20 +30,20 @@ function TreeNode({ entry, level, selectedPath, expandedPaths, onSelect, onToggl
         <button
           type="button"
           onClick={() => { onToggle(entry.path); }}
-          className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-white/5 transition-colors"
-          style={{ paddingLeft }}
+          className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-app-foreground/5 transition-colors"
+          style={directoryStyle}
         >
           {isExpanded ? (
-            <ChevronDown className="h-4 w-4 text-slate-400 flex-shrink-0" />
+            <ChevronDown className="h-4 w-4 text-app-muted-foreground flex-shrink-0" />
           ) : (
-            <ChevronRight className="h-4 w-4 text-slate-400 flex-shrink-0" />
+            <ChevronRight className="h-4 w-4 text-app-muted-foreground flex-shrink-0" />
           )}
           {isExpanded ? (
-            <FolderOpen className="h-4 w-4 text-amber-400 flex-shrink-0" />
+            <FolderOpen className="h-4 w-4 text-app-warning flex-shrink-0" />
           ) : (
-            <Folder className="h-4 w-4 text-amber-400 flex-shrink-0" />
+            <Folder className="h-4 w-4 text-app-warning flex-shrink-0" />
           )}
-          <span className="text-slate-200 truncate">{entry.name}</span>
+          <span className="text-app-muted-foreground truncate">{entry.name}</span>
         </button>
         {isExpanded && entry.children && (
           <div>
@@ -68,11 +69,11 @@ function TreeNode({ entry, level, selectedPath, expandedPaths, onSelect, onToggl
       type="button"
       onClick={() => { onSelect(entry.path); }}
       className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition-colors ${
-        isSelected ? 'bg-blue-500/20 text-blue-300' : 'hover:bg-white/5 text-slate-300'
+        isSelected ? 'bg-app-primary/20 text-app-primary' : 'hover:bg-app-foreground/5 text-app-muted-foreground'
       }`}
-      style={{ paddingLeft: paddingLeft + 20 }}
+      style={fileStyle}
     >
-      <FileText className={`h-4 w-4 flex-shrink-0 ${isSelected ? 'text-blue-400' : 'text-slate-500'}`} />
+      <FileText className={`h-4 w-4 flex-shrink-0 ${isSelected ? 'text-app-primary' : 'text-app-muted-foreground'}`} />
       <span className="truncate">{entry.name.replace(/\.md$/i, '')}</span>
     </button>
   );
@@ -125,8 +126,8 @@ function MarkdownRenderer({ content }: { content: string }) {
         codeBlockContent = [];
       } else {
         elements.push(
-          <pre key={i} className="my-4 rounded-lg bg-slate-800/80 border border-white/10 p-4 overflow-x-auto">
-            <code className="text-sm text-slate-200 font-mono">{codeBlockContent.join('\n')}</code>
+          <pre key={i} className="my-4 rounded-lg bg-app-surface/80 border border-app-foreground/10 p-4 overflow-x-auto">
+            <code className="text-sm text-app-muted-foreground font-mono">{codeBlockContent.join('\n')}</code>
           </pre>
         );
         inCodeBlock = false;
@@ -150,7 +151,7 @@ function MarkdownRenderer({ content }: { content: string }) {
         <h1
           key={i}
           id={headingId}
-          className="text-3xl font-bold text-white mt-8 mb-4 first:mt-0 scroll-mt-24"
+          className="text-3xl font-bold text-app-foreground mt-8 mb-4 first:mt-0 scroll-mt-24"
         >
           {formatInlineMarkdown(headingText)}
         </h1>
@@ -162,7 +163,7 @@ function MarkdownRenderer({ content }: { content: string }) {
         <h2
           key={i}
           id={headingId}
-          className="text-2xl font-semibold text-white mt-6 mb-3 border-b border-white/10 pb-2 scroll-mt-24"
+          className="text-2xl font-semibold text-app-foreground mt-6 mb-3 border-b border-app-foreground/10 pb-2 scroll-mt-24"
         >
           {formatInlineMarkdown(headingText)}
         </h2>
@@ -171,7 +172,7 @@ function MarkdownRenderer({ content }: { content: string }) {
       const headingText = line.slice(4);
       const headingId = buildHeadingId(headingText, headingCounts);
       elements.push(
-        <h3 key={i} id={headingId} className="text-xl font-semibold text-white mt-5 mb-2 scroll-mt-24">
+        <h3 key={i} id={headingId} className="text-xl font-semibold text-app-foreground mt-5 mb-2 scroll-mt-24">
           {formatInlineMarkdown(headingText)}
         </h3>
       );
@@ -179,19 +180,19 @@ function MarkdownRenderer({ content }: { content: string }) {
       const headingText = line.slice(5);
       const headingId = buildHeadingId(headingText, headingCounts);
       elements.push(
-        <h4 key={i} id={headingId} className="text-lg font-medium text-white mt-4 mb-2 scroll-mt-24">
+        <h4 key={i} id={headingId} className="text-lg font-medium text-app-foreground mt-4 mb-2 scroll-mt-24">
           {formatInlineMarkdown(headingText)}
         </h4>
       );
     }
     // Horizontal rule
     else if (line.match(/^---+$/)) {
-      elements.push(<hr key={i} className="my-6 border-white/10" />);
+      elements.push(<hr key={i} className="my-6 border-app-foreground/10" />);
     }
     // Blockquotes
     else if (line.startsWith('> ')) {
       elements.push(
-        <blockquote key={i} className="my-4 border-l-4 border-blue-500/50 pl-4 italic text-slate-300">
+        <blockquote key={i} className="my-4 border-l-4 border-app-primary/50 pl-4 italic text-app-muted-foreground">
           {formatInlineMarkdown(line.slice(2))}
         </blockquote>
       );
@@ -209,7 +210,7 @@ function MarkdownRenderer({ content }: { content: string }) {
       elements.push(
         <ul key={i} className="my-4 ml-6 list-disc space-y-1">
           {listItems.map((item, idx) => (
-            <li key={idx} className="text-slate-300">{formatInlineMarkdown(item)}</li>
+            <li key={idx} className="text-app-muted-foreground">{formatInlineMarkdown(item)}</li>
           ))}
         </ul>
       );
@@ -227,7 +228,7 @@ function MarkdownRenderer({ content }: { content: string }) {
       elements.push(
         <ol key={i} className="my-4 ml-6 list-decimal space-y-1">
           {listItems.map((item, idx) => (
-            <li key={idx} className="text-slate-300">{formatInlineMarkdown(item)}</li>
+            <li key={idx} className="text-app-muted-foreground">{formatInlineMarkdown(item)}</li>
           ))}
         </ol>
       );
@@ -247,7 +248,7 @@ function MarkdownRenderer({ content }: { content: string }) {
     // Paragraphs
     else if (line.trim()) {
       elements.push(
-        <p key={i} className="my-3 text-slate-300 leading-relaxed">{formatInlineMarkdown(line)}</p>
+        <p key={i} className="my-3 text-app-muted-foreground leading-relaxed">{formatInlineMarkdown(line)}</p>
       );
     }
 
@@ -270,11 +271,11 @@ function renderTable(lines: string[], key: number): ReactNode {
 
   return (
     <div key={key} className="my-4 overflow-x-auto">
-      <table className="w-full border-collapse border border-white/10">
+      <table className="w-full border-collapse border border-app-foreground/10">
         <thead>
-          <tr className="bg-slate-800/50">
+          <tr className="bg-app-surface/50">
             {headers.map((header, idx) => (
-              <th key={idx} className="border border-white/10 px-4 py-2 text-left text-sm font-semibold text-white">
+              <th key={idx} className="border border-app-foreground/10 px-4 py-2 text-left text-sm font-semibold text-app-foreground">
                 {formatInlineMarkdown(header)}
               </th>
             ))}
@@ -282,9 +283,9 @@ function renderTable(lines: string[], key: number): ReactNode {
         </thead>
         <tbody>
           {bodyRows.map((row, rowIdx) => (
-            <tr key={rowIdx} className="hover:bg-white/5">
+            <tr key={rowIdx} className="hover:bg-app-foreground/5">
               {row.map((cell, cellIdx) => (
-                <td key={cellIdx} className="border border-white/10 px-4 py-2 text-sm text-slate-300">
+                <td key={cellIdx} className="border border-app-foreground/10 px-4 py-2 text-sm text-app-muted-foreground">
                   {formatInlineMarkdown(cell)}
                 </td>
               ))}
@@ -308,7 +309,7 @@ function formatInlineMarkdown(text: string): ReactNode[] {
       if (match.index > 0) {
         parts.push(...formatInlineMarkdown(remaining.slice(0, match.index)));
       }
-      parts.push(<strong key={keyIdx++} className="font-semibold text-white">{match[1]}</strong>);
+      parts.push(<strong key={keyIdx++} className="font-semibold text-app-foreground">{match[1]}</strong>);
       remaining = remaining.slice(match.index + match[0].length);
       continue;
     }
@@ -320,7 +321,7 @@ function formatInlineMarkdown(text: string): ReactNode[] {
         parts.push(remaining.slice(0, match.index));
       }
       parts.push(
-        <code key={keyIdx++} className="rounded bg-slate-700/50 px-1.5 py-0.5 font-mono text-sm text-cyan-300">
+        <code key={keyIdx++} className="rounded bg-app-surface/50 px-1.5 py-0.5 font-mono text-sm text-app-info">
           {match[1]}
         </code>
       );
@@ -340,7 +341,7 @@ function formatInlineMarkdown(text: string): ReactNode[] {
         <a
           key={keyIdx++}
           href={linkUrl}
-          className="text-blue-400 hover:text-blue-300 underline"
+          className="text-app-primary hover:text-app-primary underline"
           target={linkUrl.startsWith('http') ? '_blank' : undefined}
           rel={linkUrl.startsWith('http') ? 'noopener noreferrer' : undefined}
         >
@@ -395,6 +396,7 @@ export function DocsViewer() {
   // Sidebar state
   const [sidebarWidth, setSidebarWidth] = useState(DEFAULT_SIDEBAR_WIDTH);
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const sidebarStyle = { width: isCollapsed ? 0 : sidebarWidth } as CSSProperties;
   const [isDragging, setIsDragging] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -455,8 +457,8 @@ export function DocsViewer() {
           title="Template Documentation"
           description="Browse the documentation files for this landing page template. Learn about configuration, customization, and deployment."
           icon={Book}
-          iconBgClass="bg-amber-500/10"
-          iconColorClass="text-amber-400"
+          iconBgClass="bg-app-warning/10"
+          iconColorClass="text-app-warning"
           testId="docs-header"
           actions={
             <Button variant="ghost" size="sm" onClick={() => { void loadTree(); }} className="gap-2" data-testid="docs-refresh">
@@ -467,25 +469,25 @@ export function DocsViewer() {
         />
 
         {loading ? (
-          <div className="text-slate-400" data-testid="docs-loading">Loading documentation...</div>
+          <div className="text-app-muted-foreground" data-testid="docs-loading">Loading documentation...</div>
         ) : error ? (
-          <div className="text-rose-400" data-testid="docs-error">{error}</div>
+          <div className="text-app-danger" data-testid="docs-error">{error}</div>
         ) : tree.length === 0 ? (
           <Card className={LAYOUT.card.base} data-testid="docs-empty">
             <CardContent className="py-12 text-center">
-              <Book className="h-12 w-12 text-slate-500 mx-auto mb-4" />
-              <h3 className="text-lg font-semibold text-white mb-2">No Documentation Found</h3>
-              <p className="text-slate-400">
+              <Book className="h-12 w-12 text-app-muted-foreground mx-auto mb-4" />
+              <h3 className="text-lg font-semibold text-app-foreground mb-2">No Documentation Found</h3>
+              <p className="text-app-muted-foreground">
                 No markdown files were found in the docs/ directory.
               </p>
             </CardContent>
           </Card>
         ) : (
           <Card className={LAYOUT.card.base} data-testid="docs-content">
-            <CardHeader className="border-b border-white/10 py-3">
+            <CardHeader className="border-b border-app-foreground/10 py-3">
               <div className="flex items-center justify-between">
                 <CardTitle className="flex items-center gap-2">
-                  <Book className="h-5 w-5 text-amber-400" />
+                  <Book className="h-5 w-5 text-app-warning" />
                   Documentation Browser
                 </CardTitle>
                 <div className="flex items-center gap-2">
@@ -508,20 +510,19 @@ export function DocsViewer() {
             </CardHeader>
             <div
               ref={containerRef}
-              className="flex relative"
-              style={{ height: 'calc(100% - 280px)', minHeight: '400px' }}
+              className="flex relative h-[calc(100%_-_280px)] min-h-[400px]"
             >
               {/* Sidebar - File Tree */}
               <div
-                className={`flex-shrink-0 border-r border-white/10 overflow-hidden transition-all duration-200 ${
+                className={`flex-shrink-0 border-r border-app-foreground/10 overflow-hidden transition-all duration-200 ${
                   isCollapsed ? 'w-0' : ''
                 }`}
-                style={{ width: isCollapsed ? 0 : sidebarWidth }}
+                style={sidebarStyle}
               >
                 <div className="h-full flex flex-col">
-                  <div className="px-4 py-3 border-b border-white/5">
-                    <div className="flex items-center gap-2 text-sm font-medium text-slate-200">
-                      <Folder className="h-4 w-4 text-amber-400" />
+                  <div className="px-4 py-3 border-b border-app-foreground/5">
+                    <div className="flex items-center gap-2 text-sm font-medium text-app-muted-foreground">
+                      <Folder className="h-4 w-4 text-app-warning" />
                       Files
                     </div>
                   </div>
@@ -547,14 +548,14 @@ export function DocsViewer() {
               {!isCollapsed && (
                 <div
                   className={`w-1 flex-shrink-0 cursor-col-resize group relative ${
-                    isDragging ? 'bg-blue-500/50' : 'hover:bg-blue-500/30'
+                    isDragging ? 'bg-app-primary/50' : 'hover:bg-app-primary/30'
                   } transition-colors`}
                   onMouseDown={handleMouseDown}
                   data-testid="docs-resize-handle"
                 >
                   <div className="absolute inset-y-0 -left-1 -right-1" />
                   <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <GripVertical className="h-6 w-4 text-slate-500" />
+                    <GripVertical className="h-6 w-4 text-app-muted-foreground" />
                   </div>
                 </div>
               )}
@@ -562,14 +563,14 @@ export function DocsViewer() {
               {/* Main Content */}
               <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
                 {/* Document Header */}
-                <div className="px-6 py-3 border-b border-white/5 flex-shrink-0">
+                <div className="px-6 py-3 border-b border-app-foreground/5 flex-shrink-0">
                   <div className="flex items-center gap-2">
-                    <FileText className={`h-4 w-4 flex-shrink-0 ${selectedDoc ? 'text-blue-400' : 'text-slate-500'}`} />
-                    <span className="text-sm font-medium text-slate-200 truncate">
+                    <FileText className={`h-4 w-4 flex-shrink-0 ${selectedDoc ? 'text-app-primary' : 'text-app-muted-foreground'}`} />
+                    <span className="text-sm font-medium text-app-muted-foreground truncate">
                       {selectedDoc?.title || 'Select a document'}
                     </span>
                     {selectedPath && (
-                      <span className="text-xs text-slate-500 font-mono ml-2 truncate">
+                      <span className="text-xs text-app-muted-foreground font-mono ml-2 truncate">
                         docs/{selectedPath}
                       </span>
                     )}
@@ -583,15 +584,15 @@ export function DocsViewer() {
                   data-testid="docs-content-area"
                 >
                   {loadingDoc ? (
-                    <div className="text-slate-400" data-testid="docs-loading-doc">Loading document...</div>
+                    <div className="text-app-muted-foreground" data-testid="docs-loading-doc">Loading document...</div>
                   ) : selectedDoc ? (
                     <div className="max-w-4xl">
                       <MarkdownRenderer content={selectedDoc.content} />
                     </div>
                   ) : (
                     <div className="text-center py-12" data-testid="docs-no-selection">
-                      <Book className="h-12 w-12 text-slate-500 mx-auto mb-4" />
-                      <p className="text-slate-400">Select a document from the sidebar to view its contents.</p>
+                      <Book className="h-12 w-12 text-app-muted-foreground mx-auto mb-4" />
+                      <p className="text-app-muted-foreground">Select a document from the sidebar to view its contents.</p>
                     </div>
                   )}
                 </div>

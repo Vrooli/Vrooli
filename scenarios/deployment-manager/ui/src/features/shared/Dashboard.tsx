@@ -2,9 +2,9 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Plus, Package, Rocket, AlertCircle } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../components/ui/card";
-import { Button } from "../../components/ui/button";
-import { Badge } from "../../components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { listProfiles } from "../../lib/api";
 import { GuidedFlow } from "../deployments/GuidedFlow";
 
@@ -29,18 +29,18 @@ export function Dashboard() {
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
-            <Button className="gap-2" onClick={() => setGuidedOpen(true)} data-testid="start-guided-flow">
+            <Button className="gap-2" onClick={() => setGuidedOpen(true)} data-testid="start-guided-flow" variant="primary" size="lg" shape="pill">
               <Rocket className="h-4 w-4" />
               Start guided flow
             </Button>
             <Link to="/analyze">
-              <Button variant="outline" className="gap-2">
+              <Button variant="outline" className="gap-2" size="lg" shape="pill">
                 <Package className="h-4 w-4" />
                 Open analyzer
               </Button>
             </Link>
             <Link to="/profiles/new">
-              <Button variant="ghost" className="gap-2">
+              <Button variant="ghost" className="gap-2" size="lg" shape="pill">
                 <Plus className="h-4 w-4" />
                 New profile
               </Button>
@@ -94,10 +94,10 @@ export function Dashboard() {
                 </div>
                 {item.link ? (
                   <Link to={item.link}>
-                    <Button size="sm" variant="outline">{item.cta}</Button>
+                    <Button size="sm" variant="outline" shape="pill">{item.cta}</Button>
                   </Link>
                 ) : (
-                  <Button size="sm" onClick={item.action}>{item.cta}</Button>
+                  <Button size="sm" onClick={item.action} variant="primary" shape="pill">{item.cta}</Button>
                 )}
               </div>
             ))}
@@ -114,13 +114,13 @@ export function Dashboard() {
             </p>
             <div className="flex flex-wrap gap-2">
               <Link to="/profiles">
-                <Button size="sm" variant="secondary" className="gap-2">
+                <Button size="sm" variant="secondary" className="gap-2" shape="pill">
                   <Package className="h-4 w-4" />
                   Profiles
                 </Button>
               </Link>
               <Link to="/deployments">
-                <Button size="sm" variant="outline" className="gap-2">
+                <Button size="sm" variant="outline" className="gap-2" shape="pill">
                   <Rocket className="h-4 w-4" />
                   Deployments
                 </Button>
@@ -197,7 +197,7 @@ export function Dashboard() {
               <Package className="h-12 w-12 text-slate-600 mb-4" />
               <p className="text-slate-400 mb-4">No deployment profiles yet</p>
               <Link to="/profiles/new">
-                <Button variant="outline" className="gap-2">
+                <Button variant="outline" className="gap-2" size="lg" shape="pill">
                   <Plus className="h-4 w-4" />
                   Create Your First Profile
                 </Button>
@@ -222,11 +222,11 @@ export function Dashboard() {
                     </div>
                     <div className="flex items-center gap-2">
                       {profile.tiers?.map((tier) => (
-                        <Badge key={tier} variant="secondary">
+                        <Badge key={tier} tone="neutral">
                           Tier {tier}
                         </Badge>
                       ))}
-                      <Badge variant="outline">v{profile.version}</Badge>
+                      <Badge tone="neutral">v{profile.version}</Badge>
                     </div>
                   </div>
                 </Link>

@@ -22,27 +22,38 @@ import (
 // summary result shaped for the releases.Orchestrator seam.
 func (o *Orchestrator) RunDeploy(ctx context.Context, req releases.DeployRequest) (*releases.DeployResult, error) {
 	internal := DeployDesktopRequest{
-		OperationID:                   req.OperationID,
-		ProfileID:                     req.ProfileID,
-		Platforms:                     req.Platforms,
-		GitCommitHash:                 req.GitCommitHash,
-		ArtifactDigest:                req.ArtifactDigest,
-		ReleaseID:                     req.ReleaseID,
-		Channel:                       req.Channel,
-		ReleaseVersion:                req.ReleaseVersion,
-		CandidateID:                   req.CandidateID,
-		DestinationRevisionID:         req.DestinationRevisionID,
-		AuthorizationEpoch:            req.AuthorizationEpoch,
-		IdempotencyKey:                req.IdempotencyKey,
-		AuthorizationCheck:            req.AuthorizationCheck,
-		ReadinessReviewKey:            req.ReadinessReviewKey,
-		CloudManifest:                 req.CloudManifest,
-		CloudDeploymentName:           req.CloudDeploymentName,
-		CloudBundlePath:               req.CloudBundlePath,
-		CloudBundleSHA256:             req.CloudBundleSHA256,
-		CloudBundleSizeBytes:          req.CloudBundleSizeBytes,
-		CloudComputeManagerInstanceID: req.CloudComputeManagerInstanceID,
-		CloudRunPreflight:             req.CloudRunPreflight,
+		OperationID:                       req.OperationID,
+		ProfileID:                         req.ProfileID,
+		Platforms:                         req.Platforms,
+		GitCommitHash:                     req.GitCommitHash,
+		ArtifactDigest:                    req.ArtifactDigest,
+		ReleaseID:                         req.ReleaseID,
+		Channel:                           req.Channel,
+		ReleaseVersion:                    req.ReleaseVersion,
+		CandidateID:                       req.CandidateID,
+		DestinationRevisionID:             req.DestinationRevisionID,
+		AuthorizationEpoch:                req.AuthorizationEpoch,
+		IdempotencyKey:                    req.IdempotencyKey,
+		AuthorizationCheck:                req.AuthorizationCheck,
+		ReadinessReviewKey:                req.ReadinessReviewKey,
+		ReadinessPolicyVersion:            req.ReadinessPolicyVersion,
+		CloudManifest:                     req.CloudManifest,
+		CloudExistingDeploymentID:         req.CloudExistingDeploymentID,
+		CloudTargetID:                     req.CloudTargetID,
+		CloudDataCompatibility:            req.CloudDataCompatibility,
+		CloudExpectedTargetFingerprint:    req.CloudExpectedTargetFingerprint,
+		CloudExpectedDeploymentFence:      req.CloudExpectedDeploymentFence,
+		CloudExpectedCurrentBundleSHA256:  req.CloudExpectedCurrentBundleSHA256,
+		CloudExpectedCurrentReleaseDigest: req.CloudExpectedCurrentReleaseDigest,
+		CloudDeploymentName:               req.CloudDeploymentName,
+		CloudBundlePath:                   req.CloudBundlePath,
+		CloudBundleSHA256:                 req.CloudBundleSHA256,
+		CloudBundleSizeBytes:              req.CloudBundleSizeBytes,
+		CloudReviewedPlanDigest:           req.CloudReviewedPlanDigest,
+		CloudCandidateReleaseDigest:       req.CloudCandidateReleaseDigest,
+		CloudCandidateSourceRevision:      req.CloudCandidateSourceRevision,
+		CloudComputeManagerInstanceID:     req.CloudComputeManagerInstanceID,
+		CloudRunPreflight:                 req.CloudRunPreflight,
 	}
 	if req.ReleaseID != "" {
 		if o.releaseIdentity == nil {
@@ -79,11 +90,14 @@ func (o *Orchestrator) RunDeploy(ctx context.Context, req releases.DeployRequest
 	if code := o.deployCloud(ds); code != 0 {
 		return summarizeResult(ds), nil
 	}
-	if code := o.markCloudDownstreamStarted(ds); code != 0 {
-		return summarizeResult(ds), nil
-	}
 	o.deployCheckCloudHealth(ds)
 	if releaseStageFailed(ds) {
+		return summarizeResult(ds), nil
+	}
+	if code := o.deployVerifyCloudTarget(ds); code != 0 {
+		return summarizeResult(ds), nil
+	}
+	if code := o.markCloudDownstreamStarted(ds); code != 0 {
 		return summarizeResult(ds), nil
 	}
 	o.deployCheckLPBSReadiness(ds)
@@ -140,10 +154,13 @@ func (o *Orchestrator) ResumeCloudVerification(ctx context.Context, req releases
 	if step.VerificationRequestDigest != "" && step.VerificationRequestDigest != verificationDigest {
 		return nil, fmt.Errorf("stored verification request does not match immutable release and target")
 	}
-	if step.VerificationState == "passed" || step.VerificationState == "failed" {
+	if step.VerificationState == "failed" || step.State == "recovery_decision_required" {
 		return step, nil
 	}
-	if step.State == "recovery_decision_required" && step.VerificationState == "failed" {
+	if step.VerificationState == "passed" {
+		if requiresCloudTargetJourneyEvidence(req.CandidateID, req.CloudManifest) {
+			return o.resumeCloudTargetVerification(ctx, req, step, receipt)
+		}
 		return step, nil
 	}
 	now := time.Now().UTC()
@@ -188,7 +205,80 @@ func (o *Orchestrator) ResumeCloudVerification(ctx context.Context, req releases
 	if err := repository.RecordCloudStep(ctx, *step); err != nil {
 		return nil, fmt.Errorf("persist verification result: %w", err)
 	}
+	if step.VerificationState == "passed" && requiresCloudTargetJourneyEvidence(req.CandidateID, req.CloudManifest) {
+		return o.resumeCloudTargetVerification(ctx, req, step, receipt)
+	}
 	return step, nil
+}
+
+func (o *Orchestrator) resumeCloudTargetVerification(ctx context.Context, req releases.DeployRequest, step *releases.CloudStep, receipt CloudDeploymentReceipt) (*releases.CloudStep, error) {
+	if step == nil || step.VerificationState != "passed" {
+		return step, fmt.Errorf("exact S2C health verification must pass before target verification can resume")
+	}
+	verified, err := o.verifyCloudTarget(ctx, req, receipt)
+	if err != nil {
+		return verified, err
+	}
+	return verified, nil
+}
+
+func (o *Orchestrator) deployVerifyCloudTarget(ds *deployState) int {
+	if ds == nil || !requiresCloudTargetJourneyEvidence(ds.req.CandidateID, ds.req.CloudManifest) {
+		return 0
+	}
+	step := o.startStep("Verify deployed cloud target evidence")
+	if ds.response.CloudReceipt == nil {
+		o.failStep(&step, "S2C deployment receipt is unavailable for target verification")
+		ds.response.Steps = append(ds.response.Steps, step)
+		ds.response.Status = "failed"
+		o.markReleaseFailed(ds, releases.StatusFailed)
+		return http.StatusFailedDependency
+	}
+	targetRequest := releases.DeployRequest{
+		OperationID: ds.req.OperationID, ReleaseID: ds.req.ReleaseID, ProfileID: ds.req.ProfileID,
+		Channel: ds.req.Channel, GitCommitHash: ds.req.GitCommitHash, ArtifactDigest: ds.req.ArtifactDigest,
+		CandidateID: ds.req.CandidateID, DestinationRevisionID: ds.req.DestinationRevisionID,
+		AuthorizationEpoch: ds.req.AuthorizationEpoch, CloudManifest: ds.req.CloudManifest,
+		CloudExistingDeploymentID: ds.req.CloudExistingDeploymentID, CloudBundleSHA256: ds.req.CloudBundleSHA256,
+		CloudCandidateReleaseDigest: ds.req.CloudCandidateReleaseDigest,
+	}
+	verified, err := o.verifyCloudTarget(ds.ctx, targetRequest, *ds.response.CloudReceipt)
+	if err != nil {
+		o.failStep(&step, err.Error())
+		ds.response.Steps = append(ds.response.Steps, step)
+		status := releases.StatusFailed
+		if verified != nil && (verified.TargetVerificationState == "pending" || verified.TargetVerificationState == "ambiguous") {
+			status = releases.StatusAmbiguous
+			ds.response.Status = "ambiguous"
+		} else {
+			ds.response.Status = "failed"
+		}
+		if verified != nil && verified.TargetVerificationState == "failed" {
+			if repository, ok := o.releasesRepo.(releases.CloudStepRepository); ok {
+				verified.State = "recovery_decision_required"
+				verified.RecoveryIdempotencyKey = releases.CloudRecoveryIdempotencyKey(ds.req.OperationID)
+				verified.RecoveryState = "awaiting_human_recovery"
+				verified.RecoveryReason = "Test Genie failed the exact target journey after cloud health passed; a human may review and start recovery in Scenario-to-Cloud"
+				verified.Reason = err.Error()
+				if persistErr := repository.RecordCloudStep(ds.ctx, *verified); persistErr != nil {
+					status = releases.StatusAmbiguous
+					ds.response.Status = "ambiguous"
+				}
+			}
+		}
+		o.markReleaseFailed(ds, status)
+		return http.StatusFailedDependency
+	}
+	o.successStep(&step, "Test Genie returned SUCCEEDED with the exact deployment binding and retained evidence set")
+	ds.response.Steps = append(ds.response.Steps, step)
+	return 0
+}
+
+// Candidate-bound cloud releases require independent target journeys regardless
+// of scenario. Older cloud operations without a finalized candidate retain
+// their existing health-only behavior and cannot claim candidate verification.
+func requiresCloudTargetJourneyEvidence(candidateID string, cloudManifest json.RawMessage) bool {
+	return len(cloudManifest) > 0 && strings.TrimSpace(candidateID) != "" && strings.TrimSpace(cloudManifestScenario(cloudManifest)) != ""
 }
 
 func cloudVerificationRequestDigest(req releases.DeployRequest, step *releases.CloudStep, receipt CloudDeploymentReceipt) (string, error) {
@@ -645,14 +735,24 @@ func (o *Orchestrator) deployCloud(ds *deployState) int {
 	}
 	requestKey := "dm-cloud:" + ds.req.OperationID
 	digestPayload, _ := json.Marshal(struct {
-		Name         string               `json:"name"`
-		Manifest     json.RawMessage      `json:"manifest"`
-		BundlePath   string               `json:"bundle_path"`
-		BundleSHA256 string               `json:"bundle_sha256"`
-		BundleSize   int64                `json:"bundle_size_bytes"`
-		RunPreflight bool                 `json:"run_preflight"`
-		Review       *CloudReviewIdentity `json:"review"`
-	}{ds.req.CloudDeploymentName, ds.req.CloudManifest, ds.req.CloudBundlePath, ds.req.CloudBundleSHA256, ds.req.CloudBundleSizeBytes, ds.req.CloudRunPreflight, cloudReviewIdentity(ds.req)})
+		Name                    string               `json:"name"`
+		Manifest                json.RawMessage      `json:"manifest"`
+		BundlePath              string               `json:"bundle_path"`
+		BundleSHA256            string               `json:"bundle_sha256"`
+		BundleSize              int64                `json:"bundle_size_bytes"`
+		RunPreflight            bool                 `json:"run_preflight"`
+		DeploymentID            string               `json:"existing_deployment_id,omitempty"`
+		PlanDigest              string               `json:"reviewed_plan_digest,omitempty"`
+		CandidateReleaseDigest  string               `json:"candidate_release_digest,omitempty"`
+		CandidateSourceRevision string               `json:"candidate_source_revision,omitempty"`
+		TargetID                string               `json:"target_id,omitempty"`
+		DataCompatibility       string               `json:"data_compatibility,omitempty"`
+		TargetFingerprint       string               `json:"expected_target_fingerprint,omitempty"`
+		DeploymentFence         uint64               `json:"expected_deployment_fence,omitempty"`
+		CurrentBundleSHA        string               `json:"expected_current_bundle_sha256,omitempty"`
+		CurrentReleaseDigest    string               `json:"expected_current_release_digest,omitempty"`
+		Review                  *CloudReviewIdentity `json:"review"`
+	}{ds.req.CloudDeploymentName, ds.req.CloudManifest, ds.req.CloudBundlePath, ds.req.CloudBundleSHA256, ds.req.CloudBundleSizeBytes, ds.req.CloudRunPreflight, ds.req.CloudExistingDeploymentID, ds.req.CloudReviewedPlanDigest, ds.req.CloudCandidateReleaseDigest, ds.req.CloudCandidateSourceRevision, ds.req.CloudTargetID, ds.req.CloudDataCompatibility, ds.req.CloudExpectedTargetFingerprint, ds.req.CloudExpectedDeploymentFence, ds.req.CloudExpectedCurrentBundleSHA256, ds.req.CloudExpectedCurrentReleaseDigest, cloudReviewIdentity(ds.req)})
 	digestBytes := sha256.Sum256(digestPayload)
 	requestDigest := hex.EncodeToString(digestBytes[:])
 	cloudStep, err := cloudSteps.GetCloudStep(ds.ctx, ds.req.OperationID)
@@ -696,13 +796,26 @@ func (o *Orchestrator) deployCloud(ds *deployState) int {
 		}
 		return cloudSteps.RecordCloudStep(ds.ctx, *cloudStep)
 	}
+	existingDeploymentID := strings.TrimSpace(cloudStep.DeploymentID)
+	if existingDeploymentID == "" {
+		existingDeploymentID = strings.TrimSpace(ds.req.CloudExistingDeploymentID)
+	}
 	receipt, err := client.DeployCloud(ds.ctx, &CloudDeploymentRequest{
-		RequestKey: requestKey, ExistingDeploymentID: cloudStep.DeploymentID,
-		ExistingOperationID: cloudStep.OwnerOperationID, OnProgress: progress,
+		RequestKey: requestKey, ExistingDeploymentID: existingDeploymentID,
+		DeploymentCreatedForThisRelease: strings.TrimSpace(ds.req.CloudExistingDeploymentID) == "",
+		ExistingOperationID:             cloudStep.OwnerOperationID, OnProgress: progress,
 		Name: ds.req.CloudDeploymentName, Manifest: ds.req.CloudManifest,
 		BundlePath: ds.req.CloudBundlePath, BundleSHA256: ds.req.CloudBundleSHA256,
 		BundleSizeBytes: ds.req.CloudBundleSizeBytes, RunPreflight: ds.req.CloudRunPreflight,
-		Review: cloudReviewIdentity(ds.req),
+		ReviewedPlanDigest:      ds.req.CloudReviewedPlanDigest,
+		CandidateReleaseDigest:  ds.req.CloudCandidateReleaseDigest,
+		CandidateSourceRevision: ds.req.CloudCandidateSourceRevision,
+		TargetID:                ds.req.CloudTargetID, DataCompatibility: ds.req.CloudDataCompatibility,
+		ExpectedTargetFingerprint:    ds.req.CloudExpectedTargetFingerprint,
+		ExpectedDeploymentFence:      ds.req.CloudExpectedDeploymentFence,
+		ExpectedCurrentBundleSHA256:  ds.req.CloudExpectedCurrentBundleSHA256,
+		ExpectedCurrentReleaseDigest: ds.req.CloudExpectedCurrentReleaseDigest,
+		Review:                       cloudReviewIdentity(ds.req),
 	})
 	if err != nil {
 		o.failStep(&step, err.Error())

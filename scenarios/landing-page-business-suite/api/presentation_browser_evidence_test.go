@@ -83,9 +83,9 @@ func TestPresentationBrowserEvidenceIntegration(t *testing.T) {
 	assertReadyPresentation(t, bundleRoot, "fixture-bundle", revisions["fixture-bundle"], presentation.ModeBundle, "/", presentation.ScopeBundle, "", "studio-bundle")
 	assertReadyPresentation(t, bundleDetail, "fixture-bundle", revisions["fixture-bundle"], presentation.ModeAppDetail, "/apps/aquila", presentation.ScopeApp, "web-console", "aquila-signal")
 	assertContentParity(t, singleDetail, bundleDetail)
-	backdropDetail := browserEvidenceRequest(t, ctx, client, "fixture-bundle", "/apps/backdrop-studio")
-	assertReadyPresentation(t, backdropDetail, "fixture-bundle", revisions["fixture-bundle"], presentation.ModeAppDetail, "/apps/backdrop-studio", presentation.ScopeApp, "backdrop-studio", "backdrop-studio")
-	if got := bundleRoot.GetDiagnostics().GetEligibleAppKeys(); len(got) != 2 || got[0] != "web-console" || got[1] != "backdrop-studio" {
+	backdropDetail := browserEvidenceRequest(t, ctx, client, "fixture-bundle", "/apps/graphics-studio")
+	assertReadyPresentation(t, backdropDetail, "fixture-bundle", revisions["fixture-bundle"], presentation.ModeAppDetail, "/apps/graphics-studio", presentation.ScopeApp, "graphics-studio", "graphics-studio")
+	if got := bundleRoot.GetDiagnostics().GetEligibleAppKeys(); len(got) != 2 || got[0] != "web-console" || got[1] != "graphics-studio" {
 		t.Fatalf("isolated bundle membership = %v, want Aquila then fixture-only Backdrop", got)
 	}
 
@@ -277,7 +277,7 @@ func browserEvidenceDocument(t *testing.T, bundle bool, cache *presentationasset
 	document.Apps[0].Publication = presentation.PublicationPublished
 	if bundle {
 		for index := range document.Apps {
-			if document.Apps[index].Key == "backdrop-studio" {
+			if document.Apps[index].Key == "graphics-studio" {
 				document.Apps[index].Enabled = true
 				document.Apps[index].Visibility = presentation.VisibilityPublic
 				document.Apps[index].Publication = presentation.PublicationPublished
@@ -288,18 +288,18 @@ func browserEvidenceDocument(t *testing.T, bundle bool, cache *presentationasset
 				continue
 			}
 			page := &document.Pages[pageIndex]
-			page.Display.Apps["backdrop-studio"] = presentation.AppDisplay{FixtureRef: "backdrop-studies", Mark: "landscape", Tone: "amber", DetailLabel: "Explore Backdrop Studio"}
+			page.Display.Apps["graphics-studio"] = presentation.AppDisplay{FixtureRef: "backdrop-studies", Mark: "landscape", Tone: "amber", DetailLabel: "Explore Graphics Studio"}
 			page.Display.FixtureDisplay["backdrop-studies"] = presentation.FixtureDisplay{Mark: "landscape"}
-			page.Display.Blocks["hero"] = presentation.BlockDisplay{Eyebrow: page.Display.Blocks["hero"].Eyebrow, HeroFixtureRefs: map[string]string{"web-console": "workspace", "backdrop-studio": "backdrop-studies"}}
+			page.Display.Blocks["hero"] = presentation.BlockDisplay{Eyebrow: page.Display.Blocks["hero"].Eyebrow, HeroFixtureRefs: map[string]string{"web-console": "workspace", "graphics-studio": "backdrop-studies"}}
 			for blockIndex := range page.Blocks {
 				switch page.Blocks[blockIndex].Kind {
 				case presentation.BlockBundleHero:
 					hero := page.Blocks[blockIndex].Content.(presentation.BundleHeroContent)
-					hero.HeroItems = append(hero.HeroItems, presentation.HeroItem{AppKey: "backdrop-studio", ExhibitKind: "artwork", DetailLabel: "Your visual studio"})
+					hero.HeroItems = append(hero.HeroItems, presentation.HeroItem{AppKey: "graphics-studio", ExhibitKind: "artwork", DetailLabel: "Your visual studio"})
 					page.Blocks[blockIndex].Content = hero
 				case presentation.BlockAppSpotlights:
 					spotlights := page.Blocks[blockIndex].Content.(presentation.AppSpotlightsContent)
-					spotlights.AppKeys = append(spotlights.AppKeys, "backdrop-studio")
+					spotlights.AppKeys = append(spotlights.AppKeys, "graphics-studio")
 					page.Blocks[blockIndex].Content = spotlights
 				}
 			}
@@ -426,7 +426,7 @@ func assertReadyPresentation(t *testing.T, value *sharedv1.ResolvedProductPresen
 	// The configured Backdrop page has no capability claims. It must not inherit
 	// Aquila's six claims merely because both apps belong to the fixture bundle.
 	wantCapabilities := 6
-	if appKey == "backdrop-studio" {
+	if appKey == "graphics-studio" {
 		wantCapabilities = 0
 	}
 	if len(value.GetCapabilities()) != wantCapabilities {

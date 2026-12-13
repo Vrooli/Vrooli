@@ -7,7 +7,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -199,27 +198,4 @@ func gatewayRunDigest(message *inferencev1.RunRequest) (string, error) {
 	}
 	digest := sha256.Sum256(encoded)
 	return hex.EncodeToString(digest[:]), nil
-}
-
-func (s KeyStore) beginGatewayRun(ctx context.Context, operation string, key Key, featureID, role, digest string) error {
-	if _, err := s.DB.ExecContext(ctx, `INSERT INTO ai_gateway_run_operations(operation_id,key_id,feature_id,role,request_digest) VALUES($1,$2,$3,$4,$5) ON CONFLICT(operation_id) DO NOTHING`, operation, key.ID, featureID, role, digest); err != nil {
-		return err
-	}
-	var oldKey, oldFeature, oldRole, oldDigest string
-	if err := s.DB.QueryRowContext(ctx, `SELECT key_id,feature_id,role,request_digest FROM ai_gateway_run_operations WHERE operation_id=$1`, operation).Scan(&oldKey, &oldFeature, &oldRole, &oldDigest); err != nil {
-		return err
-	}
-	if oldKey != key.ID || oldFeature != featureID || oldRole != role || oldDigest != digest {
-		return fmt.Errorf("Gateway run operation conflicts with prior scope")
-	}
-	return nil
-}
-
-func (s KeyStore) IsGatewayRun(ctx context.Context, operation string, key Key) (bool, error) {
-	var found int
-	err := s.DB.QueryRowContext(ctx, `SELECT 1 FROM ai_gateway_run_operations WHERE operation_id=$1 AND key_id=$2`, operation, key.ID).Scan(&found)
-	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
-	}
-	return err == nil, err
 }

@@ -18,10 +18,9 @@ import (
 
 func Register(deps support.Dependencies) cliapp.CommandGroup {
 	commands := deps.EndpointCommands([]support.EndpointDef{
-		{Name: "plans", Method: "GET", Path: "/plans", Description: "List pricing plans"},
 		{Name: "customize", Method: "POST", Path: "/customize", Description: "Customize landing content"},
 	})
-	commands = append(commands, landingConfigCommand(deps), variantSpaceCommand(deps))
+	commands = append(commands, landingConfigCommand(deps, "plans"), landingConfigCommand(deps, "landing-config"), variantSpaceCommand(deps))
 	return cliapp.CommandGroup{
 		Title:    "Landing",
 		Commands: commands,
@@ -37,7 +36,11 @@ func landingConfigClient(deps support.Dependencies) (lpbsconnect.LandingConfigSe
 	return lpbsconnect.NewLandingConfigServiceClient(httpClient, baseURL), nil
 }
 
-func landingConfigCommand(deps support.Dependencies) cliapp.Command {
+func landingConfigCommand(deps support.Dependencies, name string) cliapp.Command {
+	description := "Fetch landing configuration"
+	if name == "plans" {
+		description = "List pricing plans"
+	}
 	operation := cliapp.Action(
 		func(op cliapp.OperationContext) (json.RawMessage, error) {
 			variantSlug, err := landingConfigVariantSlug(op)
@@ -48,11 +51,18 @@ func landingConfigCommand(deps support.Dependencies) cliapp.Command {
 			if err != nil {
 				return nil, err
 			}
-			response, err := client.GetLandingConfig(context.Background(), connect.NewRequest(&lpbsv1.GetLandingConfigRequest{VariantSlug: variantSlug}))
+			response, err := client.GetLandingConfig(context.Background(), connect.NewRequest(&lpbsv1.GetLandingConfigRequest{VariantSlug: variantSlug, Route: strings.TrimSpace(op.Flag("route"))}))
 			if err != nil {
 				return nil, cliapp.WrapAPIError("get landing configuration", err, nil)
 			}
-			payload, err := protojson.MarshalOptions{UseProtoNames: true}.Marshal(response.Msg)
+			options := protojson.MarshalOptions{UseProtoNames: true}
+			if name == "plans" {
+				if response.Msg.GetPricing() == nil {
+					return nil, fmt.Errorf("landing configuration has no pricing")
+				}
+				return options.Marshal(response.Msg.GetPricing())
+			}
+			payload, err := options.Marshal(response.Msg)
 			if err != nil {
 				return nil, fmt.Errorf("encode landing configuration: %w", err)
 			}
@@ -63,10 +73,11 @@ func landingConfigCommand(deps support.Dependencies) cliapp.Command {
 		},
 	)
 	return (cliapp.Command{
-		Name:        "landing-config",
+		Name:        name,
 		NeedsAPI:    true,
-		Description: "Fetch landing configuration through the generated Connect contract [--variant SLUG] [--json]",
+		Description: description + " [--route PATH] [--variant SLUG] [--json]",
 		Args: cliapp.ArgSchema{Flags: []cliapp.Flag{
+			{Name: "route", Description: "Product route, e.g. /apps/aquila"},
 			{Name: "variant", Description: "Variant slug to render"},
 			{Name: "query", Description: "Legacy query compatibility; only variant=SLUG is accepted"},
 		}},

@@ -84,14 +84,7 @@ describe('Approvals', () => {
     await selectProfile();
     await screen.findByText('Approval List');
 
-    // Click the "approved" filter button (not the badge)
-    const filterButtons = screen.getAllByRole('button');
-    const approvedFilter = filterButtons.find(
-      (btn) => btn.textContent === 'approved'
-    );
-    if (approvedFilter) {
-      fireEvent.click(approvedFilter);
-    }
+    fireEvent.click(screen.getByRole('button', { name: 'approved' }));
 
     await waitFor(() => {
       expect(screen.getByText('1 approval (approved)')).toBeInTheDocument();

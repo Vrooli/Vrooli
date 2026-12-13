@@ -63,17 +63,16 @@ func resolveManagedDownloadArtifact(hosting *delivery.Service, bundleKey string)
 	}
 }
 
-func recordDeliveryEvent(db StartupStore, bundleKey string) func(context.Context, string, string, string) error {
+func recordDeliveryEvent(catalog *delivery.CatalogService, bundleKey string) func(context.Context, string, string, string) error {
 	return func(ctx context.Context, app, platform, event string) error {
-		if db == nil {
+		if catalog == nil {
 			return nil
 		}
-		_, err := db.ExecContext(ctx, `INSERT INTO delivery_events (event_type,bundle_key,app_key,platform) VALUES ($1,$2,$3,$4)`, event, bundleKey, app, platform)
-		return err
+		return catalog.RecordDownloadEvent(ctx, bundleKey, app, platform, event)
 	}
 }
 
-func downloadAuthorizationDependencies(authorizer *delivery.DownloadAuthorizer, hosting *delivery.Service, plans *commerce.PlanService, db StartupStore) downloadhttp.Dependencies {
+func downloadAuthorizationDependencies(authorizer *delivery.DownloadAuthorizer, hosting *delivery.Service, plans *commerce.PlanService, catalog *delivery.CatalogService) downloadhttp.Dependencies {
 	return downloadhttp.Dependencies{
 		UserEmail: getUserEmail,
 		Authorize: func(ctx context.Context, appKey, platform, user string) (downloadhttp.Authorization, error) {
@@ -99,14 +98,14 @@ func downloadAuthorizationDependencies(authorizer *delivery.DownloadAuthorizer, 
 		WriteJSON:   writeJSON,
 		WriteError:  writeJSONError,
 		Log:         logx.Error,
-		RecordEvent: recordDeliveryEvent(db, plans.BundleKey()),
+		RecordEvent: recordDeliveryEvent(catalog, plans.BundleKey()),
 	}
 }
 
 // downloadConnectAuthorizationDependencies composes the generated delivery
 // procedure around the same entitlement and managed-artifact services as the
 // established REST endpoint.
-func downloadConnectAuthorizationDependencies(authorizer *delivery.DownloadAuthorizer, hosting *delivery.Service, plans *commerce.PlanService, db StartupStore) downloadhttp.ConnectAuthorizationDependencies {
+func downloadConnectAuthorizationDependencies(authorizer *delivery.DownloadAuthorizer, hosting *delivery.Service, plans *commerce.PlanService, catalog *delivery.CatalogService) downloadhttp.ConnectAuthorizationDependencies {
 	return downloadhttp.ConnectAuthorizationDependencies{
 		UserEmail:         getUserEmail,
 		Authorize:         authorizer.Authorize,
@@ -114,7 +113,7 @@ func downloadConnectAuthorizationDependencies(authorizer *delivery.DownloadAutho
 		ClassifyError:     classifyDownloadAuthorizationError,
 		ResolveManaged:    resolveManagedDownloadArtifact(hosting, plans.BundleKey()),
 		Log:               logx.Error,
-		RecordEvent:       recordDeliveryEvent(db, plans.BundleKey()),
+		RecordEvent:       recordDeliveryEvent(catalog, plans.BundleKey()),
 	}
 }
 

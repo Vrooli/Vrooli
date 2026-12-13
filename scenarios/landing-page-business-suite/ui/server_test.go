@@ -192,3 +192,30 @@ func TestUIHandlerMakesSocialImagesAbsoluteFromConfiguredBase(t *testing.T) {
 		}
 	}
 }
+
+func TestEntryCanonical(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "index.html"), []byte("<html><head></head></html>"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, base := range []string{"https://vrooli.com/", "https://example.com", "https://WWW.Example.org.:443", "https://site.test/?q=1", ""} {
+		h := newUIHandlerWithOptions(root, http.NotFoundHandler(), nil, func() string { return base })
+		for _, path := range []string{"/", "/apps/aquila", "/apps/vega", "/terms", "/contact", "/privacy", "/account", "/checkout", "/apps/vega/download", "/missing"} {
+			r := httptest.NewRequest("GET", "https://untrusted.test"+path, nil)
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, r)
+			body := w.Body.String()
+			public := path != "/account" && path != "/checkout" && path != "/apps/vega/download" && path != "/missing"
+			if public && base == "https://vrooli.com/" {
+				if !strings.Contains(body, `<link rel="canonical" href="https://vrooli.com`+path+`">`) || strings.Count(body, `rel="canonical"`) != 1 {
+					t.Fatal(path, body)
+				}
+			} else if strings.Contains(body, "canonical") {
+				t.Fatal(path, body)
+			}
+			if public == (w.Header().Get("X-Robots-Tag") != "") {
+				t.Fatal(path, w.Header())
+			}
+		}
+	}
+}

@@ -8,7 +8,7 @@ vi.mock('../hooks/useAPIKeysForm');
 vi.mock('../components/AdminLayout', () => ({ AdminLayout: ({ children }: { children: React.ReactNode }) => <main>{children}</main> }));
 vi.mock('../components/PageHeader', () => ({ PageHeader: ({ title, actions }: { title: string; actions?: React.ReactNode }) => <><h1>{title}</h1>{actions}</> }));
 const addToast = vi.fn();
-vi.mock('../../../shared/ui/useToast', () => ({ useToast: () => ({ addToast }) }));
+vi.mock('../../../shared/ui/useNotifications', () => ({ useNotifications: () => ({ addToast }) }));
 
 function formState(overrides: Record<string, unknown> = {}) {
   return {
@@ -78,12 +78,15 @@ describe('APIKeysSettings', () => {
       handleTestKey: vi.fn().mockResolvedValue({ success: false, message: 'Test rejected' }),
       handleToggleKey: vi.fn().mockResolvedValue({ success: false, message: 'Toggle rejected' }),
     });
+    state.clearAddForm = vi.fn(() => { state.showAddModal = false; });
     vi.mocked(keysHook.useAPIKeysForm).mockReturnValue(state);
     vi.stubGlobal('confirm', vi.fn(() => false));
-    render(<APIKeysSettings />);
+    const { rerender } = render(<APIKeysSettings />);
 
     expect(screen.getByText('Credential rejected')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Add Key' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    rerender(<APIKeysSettings />);
     fireEvent.click(screen.getByRole('button', { name: 'Test' }));
     fireEvent.click(screen.getByRole('button', { name: 'Enable' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));

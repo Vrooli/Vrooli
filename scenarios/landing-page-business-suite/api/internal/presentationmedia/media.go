@@ -27,9 +27,8 @@ import (
 )
 
 const (
-	dirName          = "presentation-media"
-	maxMP4Bytes      = int64(256 << 20)
-	minimumFreeBytes = int64(120 << 30)
+	dirName     = "presentation-media"
+	maxMP4Bytes = int64(256 << 20)
 )
 
 var hashPattern = regexp.MustCompile(`^[a-f0-9]{64}$`)
@@ -116,8 +115,7 @@ func (h *Handler) Upload(w http.ResponseWriter, r *http.Request) {
 	}
 	lease, err := broker.ReserveDiskJob(r.Context(), capacity.DiskJobRequest{
 		OwnerID: "landing-page-business-suite", JobID: jobID,
-		Paths:      []capacity.DiskJobPath{{Path: rootPath, Role: "presentation-local-mp4", PeakBytes: r.ContentLength}},
-		FloorBytes: minimumFreeBytes,
+		Paths: []capacity.DiskJobPath{{Path: rootPath, Role: "presentation-local-mp4", PeakBytes: r.ContentLength}},
 	})
 	if err != nil {
 		_ = broker.Close()
@@ -125,7 +123,7 @@ func (h *Handler) Upload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	receipt := lease.Reservation()
-	if receipt.ID == "" || receipt.Status != "active" || receipt.OwnerID != "landing-page-business-suite" || receipt.JobID != jobID || len(receipt.Paths) != 1 || len(receipt.Filesystems) != 1 || receipt.Paths[0].PeakBytes < r.ContentLength || receipt.Filesystems[0].FloorBytes < minimumFreeBytes {
+	if receipt.ID == "" || receipt.Status != "active" || receipt.OwnerID != "landing-page-business-suite" || receipt.JobID != jobID || len(receipt.Paths) != 1 || len(receipt.Filesystems) != 1 || receipt.Paths[0].PeakBytes < r.ContentLength {
 		_ = lease.Release(r.Context())
 		_ = broker.Close()
 		http.Error(w, "shared disk admission receipt is incomplete", http.StatusServiceUnavailable)

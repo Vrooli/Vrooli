@@ -28,6 +28,6 @@ const client: ProductPresentationClient = {
 };
 export function EditorReview() {
   return <AdminAuthContext.Provider value={{ isAuthenticated: true, isSessionLoading: false, user: { email: 'review@example.test' }, login: () => Promise.resolve(), logout: () => undefined, canResetDemoData: false }}>
-    <div className="min-h-screen bg-slate-950 p-4 text-slate-100"><PresentationEditorRoute variantSlug="control" client={client} /></div>
+    <div className="min-h-screen bg-app-surface p-4 text-app-muted-foreground"><PresentationEditorRoute variantSlug="control" client={client} /></div>
   </AdminAuthContext.Provider>;
 }

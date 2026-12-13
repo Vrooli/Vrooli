@@ -15,9 +15,9 @@ import { TrafficAttributionSection } from "../components/TrafficAttributionSecti
 import { buildDateRange } from "../controllers/analyticsController";
 
 const getTrendIcon = (trend?: 'up' | 'down' | 'stable') => {
-  if (trend === 'up') return <ArrowUpRight className="h-4 w-4 text-green-400" />;
-  if (trend === 'down') return <ArrowDownRight className="h-4 w-4 text-red-400" />;
-  return <Minus className="h-4 w-4 text-slate-400" />;
+  if (trend === 'up') return <ArrowUpRight className="h-4 w-4 text-app-success" />;
+  if (trend === 'down') return <ArrowDownRight className="h-4 w-4 text-app-danger" />;
+  return <Minus className="h-4 w-4 text-app-muted-foreground" />;
 };
 
 const EMPTY_ANALYTICS_SUMMARY: AnalyticsSummary = {
@@ -65,7 +65,7 @@ export function AdminAnalytics() {
     return (
       <AdminLayout>
         <div className="flex items-center justify-center min-h-[400px]">
-          <p className="text-slate-400">Loading analytics...</p>
+          <p className="text-app-muted-foreground">Loading analytics...</p>
         </div>
       </AdminLayout>
     );
@@ -74,8 +74,8 @@ export function AdminAnalytics() {
   if (error) {
     return (
       <AdminLayout>
-        <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-4">
-          <p className="text-red-400">Error: {error}</p>
+        <div className="rounded-xl border border-app-danger/20 bg-app-danger/10 p-4">
+          <p className="text-app-danger">Error: {error}</p>
           <Button onClick={() => { void fetchAnalytics(); }} variant="outline" className="mt-4">
             Retry
           </Button>
@@ -94,8 +94,8 @@ export function AdminAnalytics() {
         <PageHeader
           title="Analytics Dashboard"
           icon={TrendingUp}
-          iconBgClass="bg-blue-500/10"
-          iconColorClass="text-blue-400"
+          iconBgClass="bg-app-primary/10"
+          iconColorClass="text-app-primary"
           testId="analytics-header"
           actions={
             <div className="flex gap-3" data-testid="analytics-filters">
@@ -169,32 +169,32 @@ export function AdminAnalytics() {
         <div className="grid md:grid-cols-4 gap-6 mb-8">
           <Card className={LAYOUT.card.base} data-testid="analytics-total-visitors">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-slate-300">Total Visitors</CardTitle>
-              <Users className="h-4 w-4 text-slate-400" />
+              <CardTitle className="text-sm font-medium text-app-muted-foreground">Total Visitors</CardTitle>
+              <Users className="h-4 w-4 text-app-muted-foreground" />
             </CardHeader>
             <CardContent>
               <div className="text-3xl font-bold">{analyticsSummary.total_visitors.toLocaleString()}</div>
-              <p className="text-xs text-slate-400 mt-1">Unique visitors in selected period</p>
+              <p className="text-xs text-app-muted-foreground mt-1">Unique visitors in selected period</p>
             </CardContent>
           </Card>
 
           <Card className={LAYOUT.card.base} data-testid="analytics-total-downloads">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-slate-300">Downloads</CardTitle>
-              <DownloadCloud className="h-4 w-4 text-slate-400" />
+              <CardTitle className="text-sm font-medium text-app-muted-foreground">Downloads</CardTitle>
+              <DownloadCloud className="h-4 w-4 text-app-muted-foreground" />
             </CardHeader>
             <CardContent>
               <div className="text-3xl font-bold">
                 {(analyticsSummary.total_downloads ?? 0).toLocaleString()}
               </div>
-              <p className="text-xs text-slate-400 mt-1">Verified download events</p>
+              <p className="text-xs text-app-muted-foreground mt-1">Verified download events</p>
             </CardContent>
           </Card>
 
           <Card className={LAYOUT.card.base} data-testid="analytics-conversion-rate">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-slate-300">Avg Conversion Rate</CardTitle>
-              <TrendingUp className="h-4 w-4 text-slate-400" />
+              <CardTitle className="text-sm font-medium text-app-muted-foreground">Avg Conversion Rate</CardTitle>
+              <TrendingUp className="h-4 w-4 text-app-muted-foreground" />
             </CardHeader>
             <CardContent>
               <div className="text-3xl font-bold">
@@ -205,20 +205,20 @@ export function AdminAnalytics() {
                   return Number.isFinite(avgRate) ? avgRate.toFixed(2) : '0.00';
                 })()}%
               </div>
-              <p className="text-xs text-slate-400 mt-1">Across all variants</p>
+              <p className="text-xs text-app-muted-foreground mt-1">Across all variants</p>
             </CardContent>
           </Card>
 
           <Card className={LAYOUT.card.base} data-testid="analytics-top-cta">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-slate-300">Top CTA</CardTitle>
-              <MousePointerClick className="h-4 w-4 text-slate-400" />
+              <CardTitle className="text-sm font-medium text-app-muted-foreground">Top CTA</CardTitle>
+              <MousePointerClick className="h-4 w-4 text-app-muted-foreground" />
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold truncate">
                 {analyticsSummary.top_cta ?? 'N/A'}
               </div>
-              <p className="text-xs text-slate-400 mt-1">
+              <p className="text-xs text-app-muted-foreground mt-1">
                 {(analyticsSummary.top_cta_ctr ?? 0) > 0 ? `${(analyticsSummary.top_cta_ctr ?? 0).toFixed(1)}% CTR` : "No data yet"}
               </p>
             </CardContent>
@@ -230,13 +230,13 @@ export function AdminAnalytics() {
           <Card className={LAYOUT.card.base} data-testid="analytics-variant-performance">
             <CardHeader>
               <CardTitle>Variant Performance</CardTitle>
-              <CardDescription className="text-slate-400">
+              <CardDescription className="text-app-muted-foreground">
                 Compare conversion rates and metrics across all A/B test variants
               </CardDescription>
             </CardHeader>
             <CardContent>
               {analyticsSummary.variant_stats.length === 0 ? (
-                <div className="text-center py-12 text-slate-400">
+                <div className="text-center py-12 text-app-muted-foreground">
                   <BarChart3 className="h-12 w-12 mx-auto mb-4 opacity-50" />
                   <p>No variant data available yet</p>
                   <p className="text-sm mt-2">Create variants from the Customization section</p>
@@ -245,7 +245,7 @@ export function AdminAnalytics() {
                 <div className="overflow-x-auto">
                   <table className="w-full">
                     <thead>
-                      <tr className="border-b border-white/10 text-slate-400 text-sm">
+                      <tr className="border-b border-app-foreground/10 text-app-muted-foreground text-sm">
                         <th className="text-left py-3 px-4">Variant</th>
                         <th className="text-right py-3 px-4">Views</th>
                         <th className="text-right py-3 px-4">CTA Clicks</th>
@@ -261,12 +261,12 @@ export function AdminAnalytics() {
                       {analyticsSummary.variant_stats.map((variant) => (
                         <tr
                           key={variant.variant_id}
-                          className="border-b border-white/5 hover:bg-white/5 transition-colors"
+                          className="border-b border-app-foreground/5 hover:bg-app-foreground/5 transition-colors"
                           data-testid={`analytics-variant-row-${String(variant.variant_id)}`}
                         >
                           <td className="py-4 px-4">
                             <div className="font-medium">{variant.variant_name}</div>
-                            <div className="text-xs text-slate-500">{variant.variant_slug}</div>
+                            <div className="text-xs text-app-muted-foreground">{variant.variant_slug}</div>
                           </td>
                           <td className="text-right py-4 px-4">{variant.views.toLocaleString()}</td>
                           <td className="text-right py-4 px-4">{variant.cta_clicks.toLocaleString()}</td>
@@ -279,7 +279,7 @@ export function AdminAnalytics() {
                             {variant.downloads.toLocaleString()}
                           </td>
                           <td className="text-right py-4 px-4">
-                            <span className={variant.conversion_rate > 5 ? "text-green-400 font-semibold" : "text-slate-300"}>
+                            <span className={variant.conversion_rate > 5 ? "text-app-success font-semibold" : "text-app-muted-foreground"}>
                               {variant.conversion_rate.toFixed(2)}%
                             </span>
                           </td>
@@ -335,7 +335,7 @@ export function AdminAnalytics() {
                 <div className="flex items-center justify-between">
                   <div>
                     <CardTitle>Detailed Variant Stats</CardTitle>
-                    <CardDescription className="text-slate-400">
+                    <CardDescription className="text-app-muted-foreground">
                       In-depth metrics for {variantDetails[0]?.variant_name ?? selectedVariant}
                     </CardDescription>
                   </div>
@@ -350,42 +350,42 @@ export function AdminAnalytics() {
               </CardHeader>
               <CardContent>
                 <div className="grid md:grid-cols-5 gap-6">
-                  <div className="p-4 rounded-lg bg-blue-500/10 border border-blue-500/20">
-                    <div className="text-sm text-slate-400 mb-1">Views</div>
+                  <div className="p-4 rounded-lg bg-app-primary/10 border border-app-primary/20">
+                    <div className="text-sm text-app-muted-foreground mb-1">Views</div>
                     <div className="text-2xl font-bold">{(variantDetails[0]?.views ?? 0).toLocaleString()}</div>
                   </div>
-                  <div className="p-4 rounded-lg bg-purple-500/10 border border-purple-500/20">
-                    <div className="text-sm text-slate-400 mb-1">CTA Clicks</div>
+                  <div className="p-4 rounded-lg bg-app-accent/10 border border-app-accent/20">
+                    <div className="text-sm text-app-muted-foreground mb-1">CTA Clicks</div>
                     <div className="text-2xl font-bold">{(variantDetails[0]?.cta_clicks ?? 0).toLocaleString()}</div>
                   </div>
-                  <div className="p-4 rounded-lg bg-green-500/10 border border-green-500/20">
-                    <div className="text-sm text-slate-400 mb-1">Conversions</div>
+                  <div className="p-4 rounded-lg bg-app-success/10 border border-app-success/20">
+                    <div className="text-sm text-app-muted-foreground mb-1">Conversions</div>
                     <div className="text-2xl font-bold">{(variantDetails[0]?.conversions ?? 0).toLocaleString()}</div>
                   </div>
-                  <div className="p-4 rounded-lg bg-amber-500/10 border border-amber-500/20">
-                      <div className="text-sm text-slate-400 mb-1">Conversion Rate / exposure</div>
+                  <div className="p-4 rounded-lg bg-app-warning/10 border border-app-warning/20">
+                      <div className="text-sm text-app-muted-foreground mb-1">Conversion Rate / exposure</div>
                     <div className="text-2xl font-bold">{(variantDetails[0]?.conversion_rate ?? 0).toFixed(2)}%</div>
                   </div>
-                  <div className="p-4 rounded-lg bg-emerald-500/10 border border-emerald-500/20">
-                    <div className="text-sm text-slate-400 mb-1">Downloads</div>
+                  <div className="p-4 rounded-lg bg-app-success/10 border border-app-success/20">
+                    <div className="text-sm text-app-muted-foreground mb-1">Downloads</div>
                     <div className="text-2xl font-bold">{(variantDetails[0]?.downloads ?? 0).toLocaleString()}</div>
                   </div>
                 </div>
 
-                <div className="mt-6 pt-6 border-t border-white/10">
-                  <div className="text-sm text-slate-400 mb-3">Performance Trend</div>
+                <div className="mt-6 pt-6 border-t border-app-foreground/10">
+                  <div className="text-sm text-app-muted-foreground mb-3">Performance Trend</div>
                   <div className="flex items-center gap-3">
                     {getTrendIcon(variantDetails[0]?.trend)}
                     <div>
                       <span className="text-lg font-medium capitalize">{variantDetails[0]?.trend ?? "stable"}</span>
-                      <p className="text-xs text-slate-500 mt-1">
+                      <p className="text-xs text-app-muted-foreground mt-1">
                         Based on last {timeRange} {parseInt(timeRange, 10) === 1 ? 'day' : 'days'}
                       </p>
                     </div>
                   </div>
                   {variantDetails[0]?.avg_scroll_depth != null && (
-                    <div className="mt-4 pt-4 border-t border-white/10">
-                      <div className="text-sm text-slate-400 mb-2">Average Scroll Depth</div>
+                    <div className="mt-4 pt-4 border-t border-app-foreground/10">
+                      <div className="text-sm text-app-muted-foreground mb-2">Average Scroll Depth</div>
                       <div className="text-lg font-medium">{((variantDetails[0].avg_scroll_depth ?? 0) * 100).toFixed(1)}%</div>
                     </div>
                   )}
@@ -416,7 +416,7 @@ export function AdminAnalytics() {
                       Jump to hero section
                     </Button>
                   </div>
-                  <p className="text-xs text-slate-500 mt-2">
+                  <p className="text-xs text-app-muted-foreground mt-2">
                     Apply changes in Customization, then refresh this detail view to confirm the next experiment run.
                   </p>
                 </div>
@@ -491,10 +491,10 @@ function AnalyticsFocusBanner({
       <Card className={`mb-6 ${LAYOUT.card.base}`} data-testid="analytics-focus-banner">
       <CardContent className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
-          <p className="text-xs uppercase tracking-[0.3em] text-slate-500">Current view</p>
-          <h2 className="text-xl font-semibold text-white mt-2">{focusHeading}</h2>
-          <p className="text-sm text-slate-400">Time range: {timeRangeLabel}</p>
-          <p className="text-xs text-slate-500 mt-2">{runtimeMessage}</p>
+          <p className="text-xs uppercase tracking-[0.3em] text-app-muted-foreground">Current view</p>
+          <h2 className="text-xl font-semibold text-app-foreground mt-2">{focusHeading}</h2>
+          <p className="text-sm text-app-muted-foreground">Time range: {timeRangeLabel}</p>
+          <p className="text-xs text-app-muted-foreground mt-2">{runtimeMessage}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           {onResetFilters && filtersChanged && (
@@ -539,19 +539,19 @@ function AnalyticsShortcutsCard({
     <Card className={`mb-8 ${LAYOUT.card.base}`} data-testid="analytics-shortcuts">
       <CardHeader>
         <CardTitle>Experience Shortcuts</CardTitle>
-        <CardDescription className="text-slate-400">
+        <CardDescription className="text-app-muted-foreground">
           Jump from observed traffic to the right optimization workflow in a single click.
         </CardDescription>
       </CardHeader>
       <CardContent>
         <div className="grid gap-4 md:grid-cols-3">
-          <div className="rounded-xl border border-white/10 bg-slate-900/40 p-4 space-y-2">
-            <p className="text-xs uppercase tracking-[0.3em] text-slate-500">Live traffic</p>
+          <div className="rounded-xl border border-app-foreground/10 bg-app-surface/40 p-4 space-y-2">
+            <p className="text-xs uppercase tracking-[0.3em] text-app-muted-foreground">Live traffic</p>
             {liveVariant ? (
               <>
-                <p className="text-xl font-semibold text-white">{liveVariant.name ?? liveVariant.slug}</p>
-                <p className="text-xs text-slate-400">Source: {RESOLUTION_LABELS[liveResolution]}</p>
-                {liveStatusNote && <p className="text-xs text-slate-500">{liveStatusNote}</p>}
+                <p className="text-xl font-semibold text-app-foreground">{liveVariant.name ?? liveVariant.slug}</p>
+                <p className="text-xs text-app-muted-foreground">Source: {RESOLUTION_LABELS[liveResolution]}</p>
+                {liveStatusNote && <p className="text-xs text-app-muted-foreground">{liveStatusNote}</p>}
                 <Button
                   size="sm"
                   variant="outline"
@@ -562,17 +562,17 @@ function AnalyticsShortcutsCard({
                 </Button>
               </>
             ) : (
-              <p className="text-sm text-slate-400">Landing runtime hasn't selected a variant yet.</p>
+              <p className="text-sm text-app-muted-foreground">Landing runtime hasn't selected a variant yet.</p>
             )}
           </div>
 
-          <div className="rounded-xl border border-white/10 bg-slate-900/40 p-4 space-y-2">
-            <p className="text-xs uppercase tracking-[0.3em] text-slate-500">Top performer</p>
+          <div className="rounded-xl border border-app-foreground/10 bg-app-surface/40 p-4 space-y-2">
+            <p className="text-xs uppercase tracking-[0.3em] text-app-muted-foreground">Top performer</p>
             {bestVariant ? (
               <>
-                <p className="text-xl font-semibold text-white">{bestVariant.variant_name}</p>
-                <p className="text-3xl font-bold text-emerald-300">{bestVariant.conversion_rate.toFixed(2)}%</p>
-                <p className="text-xs text-slate-500">Last {timeRangeDays} day{timeRangeDays === 1 ? '' : 's'}</p>
+                <p className="text-xl font-semibold text-app-foreground">{bestVariant.variant_name}</p>
+                <p className="text-3xl font-bold text-app-success">{bestVariant.conversion_rate.toFixed(2)}%</p>
+                <p className="text-xs text-app-muted-foreground">Last {timeRangeDays} day{timeRangeDays === 1 ? '' : 's'}</p>
                 <div className="flex gap-2 mt-2">
                   <Button size="sm" onClick={() => { onFocusVariant(bestVariant.variant_slug); }}>
                     View breakdown
@@ -583,17 +583,17 @@ function AnalyticsShortcutsCard({
                 </div>
               </>
             ) : (
-              <p className="text-sm text-slate-400">Collect events to identify a leading variant.</p>
+              <p className="text-sm text-app-muted-foreground">Collect events to identify a leading variant.</p>
             )}
           </div>
 
-          <div className="rounded-xl border border-white/10 bg-slate-900/40 p-4 space-y-2">
-            <p className="text-xs uppercase tracking-[0.3em] text-slate-500">Needs attention</p>
+          <div className="rounded-xl border border-app-foreground/10 bg-app-surface/40 p-4 space-y-2">
+            <p className="text-xs uppercase tracking-[0.3em] text-app-muted-foreground">Needs attention</p>
             {showNeedsAttention ? (
               <>
-                <p className="text-xl font-semibold text-white">{weakestVariant.variant_name}</p>
-                <p className="text-3xl font-bold text-rose-300">{weakestVariant.conversion_rate.toFixed(2)}%</p>
-                <p className="text-xs text-slate-500">Slowest performer right now</p>
+                <p className="text-xl font-semibold text-app-foreground">{weakestVariant.variant_name}</p>
+                <p className="text-3xl font-bold text-app-danger">{weakestVariant.conversion_rate.toFixed(2)}%</p>
+                <p className="text-xs text-app-muted-foreground">Slowest performer right now</p>
                 <div className="flex gap-2 mt-2">
                   <Button size="sm" onClick={() => { onFocusVariant(weakestVariant.variant_slug); }}>
                     Inspect metrics
@@ -604,7 +604,7 @@ function AnalyticsShortcutsCard({
                 </div>
               </>
             ) : (
-              <p className="text-sm text-slate-400">No variant stands out as underperforming yet.</p>
+              <p className="text-sm text-app-muted-foreground">No variant stands out as underperforming yet.</p>
             )}
           </div>
         </div>

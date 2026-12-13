@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Route, Routes } from "react-router-dom";
 import { Analyze } from "./dependencies/Analyze";
@@ -257,11 +257,13 @@ describe("uncovered operator surfaces", () => {
     }));
     const layout = renderWithProviders(<Layout><div>content</div></Layout>);
     fireEvent.click(layout.getByTestId("deployment-manager-app-shell-menu"));
-    fireEvent.click(layout.getAllByText("Profiles")[0]!);
+    const menuPanel = layout.getByTestId("deployment-manager-app-shell-menu-panel");
+    fireEvent.click(within(menuPanel).getByText("Profiles"));
+    expect(layout.queryByTestId("deployment-manager-app-shell-menu-panel")).not.toBeInTheDocument();
     fireEvent.click(layout.getByTestId("deployment-manager-app-shell-menu"));
-    fireEvent.click(layout.getByTestId("deployment-manager-app-shell-sidebar-close"));
+    expect(layout.getByTestId("deployment-manager-app-shell-menu-panel")).toBeInTheDocument();
     fireEvent.click(layout.getByTestId("deployment-manager-app-shell-menu"));
-    fireEvent.click(layout.getByTestId("deployment-manager-app-shell-sidebar-backdrop"));
+    expect(layout.queryByTestId("deployment-manager-app-shell-menu-panel")).not.toBeInTheDocument();
     expect(layout.getByText("content")).toBeInTheDocument();
   });
 

@@ -2,9 +2,9 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Plus, Package, Loader2, HelpCircle } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../components/ui/card";
-import { Button } from "../../components/ui/button";
-import { Badge } from "../../components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { Tip } from "../../components/ui/tip";
 import { listProfiles } from "../../lib/api";
 
@@ -34,12 +34,12 @@ export function Profiles() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => setShowHelp((v) => !v)} className="gap-2">
+          <Button variant="outline" size="sm" onClick={() => setShowHelp((v) => !v)} className="gap-2" shape="pill">
             <HelpCircle className="h-4 w-4" />
             {showHelp ? "Hide help" : "How to use"}
           </Button>
           <Link to="/profiles/new">
-            <Button className="gap-2">
+            <Button className="gap-2" variant="primary" size="lg" shape="pill">
               <Plus className="h-4 w-4" />
               New Profile
             </Button>
@@ -76,7 +76,7 @@ export function Profiles() {
               <Package className="h-12 w-12 text-slate-600 mb-4" />
               <p className="text-slate-400 mb-4">No deployment profiles yet</p>
               <Link to="/profiles/new">
-                <Button variant="outline" className="gap-2">
+                <Button variant="outline" className="gap-2" size="lg" shape="pill">
                   <Plus className="h-4 w-4" />
                   Create Your First Profile
                 </Button>
@@ -95,7 +95,7 @@ export function Profiles() {
                 <CardHeader>
                   <div className="flex items-start justify-between">
                     <CardTitle className="text-lg">{profile.name}</CardTitle>
-                    <Badge variant="outline">v{profile.version}</Badge>
+                    <Badge tone="neutral">v{profile.version}</Badge>
                   </div>
                   <CardDescription>{profile.scenario}</CardDescription>
                 </CardHeader>
@@ -105,7 +105,7 @@ export function Profiles() {
                       <div className="text-xs text-slate-400 mb-1">Target Tiers</div>
                       <div className="flex flex-wrap gap-1">
                         {profile.tiers.map((tier) => (
-                          <Badge key={tier} variant="secondary" className="text-xs">
+                          <Badge key={tier} tone="neutral" className="text-xs">
                             {TIER_NAMES[tier]}
                           </Badge>
                         ))}

@@ -6,7 +6,7 @@
  * motion is CSS, gated on `prefers-reduced-motion`, so a reduced-motion viewer
  * and every screenshot capture get the finished composition with nothing running.
  */
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, type CSSProperties } from 'react';
 import type { Constellation } from './constellations';
 
 /** Star field depth. Nearer layers are fewer, larger, and move further. */
@@ -23,6 +23,17 @@ function lcg(seed: number) {
 }
 
 interface Speck { left: string; top: string; size: string; o: string; tw: string; delay: string }
+
+function speckStyle(speck: Speck): CSSProperties {
+  return {
+    left: speck.left, top: speck.top, width: speck.size, height: speck.size,
+    '--speck-o': speck.o, '--speck-tw': speck.tw, animationDelay: speck.delay,
+  } as CSSProperties;
+}
+
+function chartStyle(delay: string, length?: string): CSSProperties {
+  return { '--chart-d': delay, ...(length ? { '--chart-len': length } : {}) } as CSSProperties;
+}
 
 function layerSpecks(index: number): Speck[] {
   const layer = LAYERS[index];
@@ -81,10 +92,7 @@ export function StarField() {
   return <div className="sky" aria-hidden="true">
     <div className="sky-ground" />
     {layers.map((specks, index) => <div key={index} className="star-layer" ref={node => { refs.current[index] = node; }}>
-      {specks.map((speck, i) => <i key={i} style={{
-        left: speck.left, top: speck.top, width: speck.size, height: speck.size,
-        ['--speck-o' as string]: speck.o, ['--speck-tw' as string]: speck.tw, animationDelay: speck.delay,
-      }} />)}
+      {specks.map((speck, i) => <i key={i} style={speckStyle(speck)} />)}
     </div>)}
   </div>;
 }
@@ -103,9 +111,9 @@ export function ConstellationFigure({ chart }: { chart: Constellation }) {
         {/* The glow follows the page's own accent so each product's figure
             ignites in its brand color, not a borrowed one. */}
         <radialGradient id="presentation-star-glow">
-          <stop offset="0" style={{ stopColor: 'var(--accent, #22d3ee)' }} stopOpacity=".62" />
-          <stop offset=".42" style={{ stopColor: 'var(--accent, #22d3ee)' }} stopOpacity=".20" />
-          <stop offset="1" style={{ stopColor: 'var(--accent, #22d3ee)' }} stopOpacity="0" />
+          <stop className="chart-glow-stop" offset="0" stopOpacity=".62" />
+          <stop className="chart-glow-stop" offset=".42" stopOpacity=".20" />
+          <stop className="chart-glow-stop" offset="1" stopOpacity="0" />
         </radialGradient>
       </defs>
       {chart.edges.map(([from, to], index) => {
@@ -114,17 +122,17 @@ export function ConstellationFigure({ chart }: { chart: Constellation }) {
         if (!a || !b) throw new Error(`Unresolved constellation edge: ${from}-${to}`);
         const length = Math.hypot(b.x - a.x, b.y - a.y).toFixed(1);
         return <path key={`${from}-${to}`} className="chart-edge"
-          style={{ ['--chart-d' as string]: `${(EDGE_T0 + index * EDGE_STEP).toFixed(2)}s`, ['--chart-len' as string]: length }}
+          style={chartStyle(`${(EDGE_T0 + index * EDGE_STEP).toFixed(2)}s`, length)}
           d={`M${String(a.x)} ${String(a.y)} L${String(b.x)} ${String(b.y)}`} />;
       })}
       {chart.stars.map((star, index) => {
         const delay = `${(STAR_T0 + index * STAR_STEP).toFixed(2)}s`;
         return <g key={star.id}>
-          <circle className="chart-halo" style={{ ['--chart-d' as string]: delay }}
+          <circle className="chart-halo" style={chartStyle(delay)}
             cx={star.x} cy={star.y} r={(star.r * 3.4).toFixed(1)} fill="url(#presentation-star-glow)" />
-          <circle className="chart-core" style={{ ['--chart-d' as string]: delay }}
+          <circle className="chart-core" style={chartStyle(delay)}
             cx={star.x} cy={star.y} r={(star.r * 0.56).toFixed(2)} />
-          {star.mag < 3.5 && <text style={{ ['--chart-d' as string]: `${(STAR_T0 + index * STAR_STEP + 0.6).toFixed(2)}s` }}
+          {star.mag < 3.5 && <text style={chartStyle(`${(STAR_T0 + index * STAR_STEP + 0.6).toFixed(2)}s`)}
             x={(star.x + star.r * 1.5 + 6).toFixed(1)} y={(star.y + 3.5).toFixed(1)}>{star.bayer}</text>}
         </g>;
       })}

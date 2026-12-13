@@ -1,3 +1,5 @@
+//go:build lpbs_qualification
+
 package journeytest
 
 import (
@@ -43,6 +45,31 @@ func assertCharged(t *testing.T, s *spine, want int64) {
 		t.Fatalf("charged=%d, want %d", got, want)
 	}
 }
+
+func readStreamWithProgress(t *testing.T, body io.Reader) ([]byte, error) {
+	t.Helper()
+	type result struct {
+		body []byte
+		err  error
+	}
+	completed := make(chan result, 1)
+	go func() {
+		data, err := io.ReadAll(body)
+		completed <- result{body: data, err: err}
+	}()
+	ticker := time.NewTicker(30 * time.Second)
+	defer ticker.Stop()
+	started := time.Now()
+	for {
+		select {
+		case result := <-completed:
+			return result.body, result.err
+		case <-ticker.C:
+			t.Logf("long stream remains open after %s", time.Since(started).Round(time.Second))
+		}
+	}
+}
+
 func TestJ2_StreamOutlastsTwoMinutes(t *testing.T) {
 	s := newSpine(t)
 	start := time.Now()
@@ -61,7 +88,7 @@ func TestJ2_StreamOutlastsTenMinutes(t *testing.T) {
 	s := newSpine(t)
 	start := time.Now()
 	resp := s.request(t, s.key.Token, "ten-minute", "ten-minute")
-	body, err := io.ReadAll(resp.Body)
+	body, err := readStreamWithProgress(t, resp.Body)
 	if err != nil || resp.StatusCode != 200 || time.Since(start) <= 10*time.Minute || !strings.Contains(string(body), "[DONE]") {
 		t.Fatalf("long stream: status=%d elapsed=%s err=%v body=%s", resp.StatusCode, time.Since(start), err, body)
 	}

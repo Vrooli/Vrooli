@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useActionDialogs } from '../../../shared/ui/ActionDialogProvider';
 import {
   listDownloadAppsAdmin,
   createDownloadAppAdmin,
@@ -91,6 +92,7 @@ export interface UseDownloadsFormReturn {
  * @returns Object containing form state and handlers
  */
 export function useDownloadsForm(): UseDownloadsFormReturn {
+  const { requestConfirmation } = useActionDialogs();
   const [forms, setForms] = useState<AppFormState[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -231,9 +233,7 @@ export function useDownloadsForm(): UseDownloadsFormReturn {
       return;
     }
 
-    const confirmed = window.confirm(
-      `Are you sure you want to delete "${target.values.name || target.values.appKey}"? This action cannot be undone.`
-    );
+    const confirmed = await requestConfirmation({ title: 'Delete download app?', message: `Are you sure you want to delete "${target.values.name || target.values.appKey}"? This action cannot be undone.`, danger: true });
     if (!confirmed) return;
 
     setForms((prev) =>

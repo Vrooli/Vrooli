@@ -104,13 +104,9 @@ func ResolveLPBSServiceCredentialFromAuthority(authority *credentialauthority.Au
 	if string(before.ProviderState) != "available" || !before.Configured || strings.TrimSpace(before.Version) == "" {
 		return "", fmt.Errorf("LPBS service credential authority is unavailable or unconfigured")
 	}
-	value, err := authority.Resolve(identity, "service-secret")
+	value, _, err := authority.ReadActiveExpected(identity, "service-secret", before.Version)
 	if err != nil {
-		return "", fmt.Errorf("resolve LPBS service credential")
-	}
-	after := authority.Status(identity, "service-secret")
-	if string(after.ProviderState) != "available" || !after.Configured || after.Version != before.Version {
-		return "", fmt.Errorf("LPBS service credential changed during resolution")
+		return "", fmt.Errorf("resolve LPBS service credential: %w", err)
 	}
 	if strings.TrimSpace(value) == "" {
 		return "", fmt.Errorf("LPBS service credential is empty")

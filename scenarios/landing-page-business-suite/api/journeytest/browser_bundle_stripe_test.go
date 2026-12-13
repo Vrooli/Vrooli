@@ -1,3 +1,5 @@
+//go:build lpbs_qualification
+
 package journeytest
 
 import (

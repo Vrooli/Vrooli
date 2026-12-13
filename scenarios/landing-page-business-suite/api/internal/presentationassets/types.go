@@ -1,5 +1,5 @@
 // Package presentationassets owns the LPBS-side, read-only seam for released
-// Backdrop Studio assets. It never trusts a document URL or qualification
+// Graphics Studio assets. It never trusts a document URL or qualification
 // claim as delivery proof: the owner metadata and the bytes are verified
 // together before a content-addressed LPBS URL is returned.
 package presentationassets
@@ -11,8 +11,8 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	backdroprelease "github.com/vrooli/vrooli/packages/proto/gen/go/backdrop-studio/v1/release"
-	backdropconnect "github.com/vrooli/vrooli/packages/proto/gen/go/backdrop-studio/v1/release/release_v1connect"
+	backdroprelease "github.com/vrooli/vrooli/packages/proto/gen/go/graphics-studio/v1/release"
+	backdropconnect "github.com/vrooli/vrooli/packages/proto/gen/go/graphics-studio/v1/release/release_v1connect"
 	presentation "landing-page-business-suite-api/internal/presentation"
 )
 

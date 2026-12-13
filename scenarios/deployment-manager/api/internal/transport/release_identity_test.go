@@ -3,22 +3,30 @@ package transport
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
+	"deployment-manager/internal/authz"
 	"deployment-manager/releases"
 
 	"connectrpc.com/connect"
+	apiidentity "github.com/vrooli/api-core/identity"
 	releasesv1 "github.com/vrooli/vrooli/packages/proto/gen/go/deployment-manager/v1/releases"
+	pipelinev1 "github.com/vrooli/vrooli/packages/proto/gen/go/scenario-to-desktop/v1/pipeline"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 type releaseIdentityFake struct {
-	candidate   *releases.CandidateRecord
-	destination *releases.DestinationRevisionRecord
-	review      *releases.ReviewRecord
-	updates     []releases.ClientUpdateReceipt
+	candidate      *releases.CandidateRecord
+	destination    *releases.DestinationRevisionRecord
+	review         *releases.ReviewRecord
+	intent         *releases.CandidateIntentRecord
+	boundCandidate string
+	updates        []releases.ClientUpdateReceipt
 }
 
 func (f *releaseIdentityFake) RecordClientUpdateReceipt(_ context.Context, _ string, receipt releases.ClientUpdateReceipt) error {
@@ -30,14 +38,71 @@ func (f *releaseIdentityFake) ListClientUpdateReceipts(context.Context, string) 
 	return f.updates, nil
 }
 
-func (f *releaseIdentityFake) RegisterCandidate(context.Context, releases.Candidate) (*releases.CandidateRecord, error) {
+func (f *releaseIdentityFake) RegisterCandidate(_ context.Context, candidate releases.Candidate) (*releases.CandidateRecord, error) {
+	if f.candidate != nil {
+		return f.candidate, nil
+	}
+	id, err := candidate.Identity()
+	if err != nil {
+		return nil, err
+	}
+	f.candidate = &releases.CandidateRecord{ID: id, Candidate: candidate, ArtifactManifestDigest: "sha256:manifest", CreatedAt: time.Now().UTC()}
 	return f.candidate, nil
+}
+
+type candidateMaterializerFake struct {
+	response *pipelinev1.MaterializeCandidateArtifactResponse
+	intentID string
+	intent   *pipelinev1.CandidateIntent
+}
+
+func (f *candidateMaterializerFake) MaterializeCandidateArtifact(_ context.Context, id string, intent *pipelinev1.CandidateIntent) (*pipelinev1.MaterializeCandidateArtifactResponse, error) {
+	f.intentID, f.intent = id, intent
+	f.response.CandidateIntentId = id
+	return f.response, nil
 }
 func (f *releaseIdentityFake) GetCandidate(context.Context, string) (*releases.CandidateRecord, error) {
 	if f.candidate == nil {
 		return nil, errors.New("candidate not found")
 	}
 	return f.candidate, nil
+}
+func (f *releaseIdentityFake) RegisterCandidateIntent(_ context.Context, intent releases.CandidateIntent) (*releases.CandidateIntentRecord, error) {
+	id, err := intent.ID()
+	if err != nil {
+		return nil, err
+	}
+	f.intent = &releases.CandidateIntentRecord{ID: id, CandidateIntent: intent, CreatedAt: time.Now().UTC()}
+	return f.intent, nil
+}
+func (f *releaseIdentityFake) GetCandidateIntent(_ context.Context, id string) (*releases.CandidateIntentRecord, error) {
+	if f.intent == nil || f.intent.ID != id {
+		return nil, errors.New("candidate intent not found")
+	}
+	return f.intent, nil
+}
+func (f *releaseIdentityFake) BindCandidateIntent(_ context.Context, intentID, candidateID string) error {
+	if f.intent == nil || f.intent.ID != intentID {
+		return errors.New("candidate intent not found")
+	}
+	if f.boundCandidate != "" && f.boundCandidate != candidateID {
+		return errors.New("candidate intent already finalized")
+	}
+	f.boundCandidate = candidateID
+	return nil
+}
+func (f *releaseIdentityFake) CandidateIntentCandidate(_ context.Context, intentID string) (string, error) {
+	if f.intent == nil || f.intent.ID != intentID || f.boundCandidate == "" {
+		return "", errors.New("candidate intent finalization not found")
+	}
+	return f.boundCandidate, nil
+}
+
+func (f *releaseIdentityFake) CandidateIntentForCandidate(_ context.Context, candidateID string) (string, error) {
+	if f.intent == nil || f.boundCandidate != candidateID {
+		return "", fmt.Errorf("candidate intent binding not found")
+	}
+	return f.intent.ID, nil
 }
 func (f *releaseIdentityFake) RegisterDestinationRevision(context.Context, releases.DestinationRevision) (*releases.DestinationRevisionRecord, error) {
 	return f.destination, nil
@@ -63,7 +128,7 @@ func TestTypedReleaseViewIncludesDurableIdentityObjects(t *testing.T) {
 		SourceRevision: "commit-1", ProfileRevision: "profile-1", BuildInputs: map[string]string{"builder": "v1"},
 		DependencyLockDigest: "lock-1", PolicyDigest: "policy-1",
 		Artifacts: []releases.CandidateArtifact{{
-			Target:       releases.TargetIdentity{ID: "linux-x64", Platform: "desktop", OS: "linux", Architecture: "amd64", Format: "AppImage"},
+			Target:       releases.TargetIdentity{ID: "linux-x64", Platform: "linux", OS: "linux", Architecture: "amd64", Format: "AppImage"},
 			ImmutableRef: "object://candidate/linux", Digest: "sha256:artifact", SizeBytes: 1,
 			SignatureDigest: "sha256:signature", SignerRef: "authority://desktop",
 		}},
@@ -122,7 +187,7 @@ func TestTypedReleaseOwnerMutationsFailClosedWithoutAuthorizationBoundary(t *tes
 	candidate := releases.Candidate{
 		SourceRevision: "commit-1", ProfileRevision: "profile-1", DependencyLockDigest: "lock-1", PolicyDigest: "policy-1",
 		Artifacts: []releases.CandidateArtifact{{
-			Target:       releases.TargetIdentity{ID: "linux-x64", Platform: "desktop", OS: "linux", Architecture: "amd64", Format: "AppImage"},
+			Target:       releases.TargetIdentity{ID: "linux-x64", Platform: "linux", OS: "linux", Architecture: "amd64", Format: "AppImage"},
 			ImmutableRef: "object://candidate/linux", Digest: "sha256:artifact", SizeBytes: 1,
 			SignatureDigest: "sha256:signature", SignerRef: "authority://desktop",
 		}},
@@ -157,7 +222,7 @@ func TestTypedReleaseServiceRegistersCanonicalReleaseIdentities(t *testing.T) {
 		SourceRevision: "commit-1", ProfileRevision: "profile-1", BuildInputs: map[string]string{"builder": "v1"},
 		DependencyLockDigest: "lock-1", PolicyDigest: "policy-1",
 		Artifacts: []releases.CandidateArtifact{{
-			Target:       releases.TargetIdentity{ID: "linux-x64", Platform: "desktop", OS: "linux", Architecture: "amd64", Format: "AppImage"},
+			Target:       releases.TargetIdentity{ID: "linux-x64", Platform: "linux", OS: "linux", Architecture: "amd64", Format: "AppImage"},
 			ImmutableRef: "object://candidate/linux", Digest: "sha256:artifact", SizeBytes: 1,
 			SignatureDigest: "sha256:signature", SignerRef: "authority://desktop",
 		}},
@@ -204,5 +269,69 @@ func TestTypedReleaseServiceRegistersCanonicalReleaseIdentities(t *testing.T) {
 	}
 	if destinationResponse.Msg.GetDestination().GetDestinationRevisionId() != destinationID {
 		t.Fatalf("destination registration did not canonicalize and return the server identity: %v", destinationResponse.Msg)
+	}
+}
+
+func TestTypedReleaseServiceCreatesAndGetsPreBuildCandidateIntent(t *testing.T) {
+	intent := releases.CandidateIntent{Scenario: "landing-page-business-suite", ProfileID: "desktop-prod", CandidateCommit: "commit-1", ProfileRevision: "profile-rev-1", ExpectedLinuxSignerRef: "gpg:lpbs-key", PolicyDigest: "sha256:policy", Targets: []releases.TargetIdentity{{ID: "linux-x64", Platform: "linux", OS: "linux", Architecture: "x64", Format: "appimage"}}, Channel: "stable", PolicyVersion: 3, DestinationRevisionID: "destination-1", AuthorizationEpoch: 7, SourceReleaseDigest: strings.Repeat("a", 64)}
+	identity := &releaseIdentityFake{}
+	target := &pipelinev1.CandidateTargetIdentity{Id: "linux-x64", Platform: "linux", Os: "linux", Architecture: "x64", Format: "appimage"}
+	materializer := &candidateMaterializerFake{response: &pipelinev1.MaterializeCandidateArtifactResponse{
+		Intent:              &pipelinev1.CandidateIntent{Scenario: intent.Scenario, ProfileId: intent.ProfileID, CandidateCommit: intent.CandidateCommit, Targets: []*pipelinev1.CandidateTargetIdentity{target}, Channel: intent.Channel, PolicyVersion: intent.PolicyVersion, DestinationRevisionId: intent.DestinationRevisionID, AuthorizationEpoch: intent.AuthorizationEpoch, SourceReleaseDigest: intent.SourceReleaseDigest, ProfileRevision: intent.ProfileRevision, ExpectedLinuxSignerRef: intent.ExpectedLinuxSignerRef, PolicyDigest: intent.PolicyDigest},
+		Source:              &pipelinev1.CandidateSourceProvenance{ReleaseDigest: intent.SourceReleaseDigest, SourceCommit: intent.CandidateCommit, SourceSnapshot: "pinned-git-commit", SourceContentManifestSha256: strings.Repeat("b", 64), BundleSha256: strings.Repeat("c", 64)},
+		SourceBuildIdentity: &pipelinev1.CandidateBuildIdentity{DependencyLockDigest: "sha256:source-lock", BuildInputs: map[string]string{"builder": "source-verified"}},
+		Artifacts:           []*pipelinev1.CandidateArtifactRef{{TargetIdentity: target, ObjectId: "obj-1", Sha256: strings.Repeat("d", 64), Size: 1234, SignatureDigest: "sha512:" + strings.Repeat("e", 128), SignerRef: "gpg:lpbs-key"}},
+	}}
+	service := apiidentity.Principal{Kind: apiidentity.ActorService, Subject: "service:deployment-manager:preparation", Verified: true, Audience: "scenario-authenticator:deployment-manager", Scopes: []string{authz.ReleasePreparationCapability}}
+	ctx := apiidentity.WithPrincipal(context.Background(), service)
+	h := (&Handler{}).WithReleaseIdentityRepository(identity).WithCandidateArtifactMaterializer(materializer).WithCandidateIntentAuthorization(authz.RequireProductionReleasePreparation).WithCandidateIntentValidator(func(context.Context, releases.CandidateIntent) error { return nil }).WithReleasePreparationAuthorization(authz.RequireProductionReleasePreparation)
+	wire, err := intent.Proto()
+	if err != nil {
+		t.Fatal(err)
+	}
+	created, err := (releasesService{h}).CreateCandidateIntent(ctx, connect.NewRequest(&releasesv1.CreateCandidateIntentRequest{Intent: wire}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	record := created.Msg.GetCandidateIntent()
+	if record.GetCandidateIntentId() == "" || record.GetIntent().GetSourceReleaseDigest() != strings.Repeat("a", 64) || record.GetIntent().GetCandidateCommit() != "commit-1" {
+		t.Fatalf("candidate intent allocation = %v", record)
+	}
+	if created.Msg.GetCandidate().GetCandidate() == nil || created.Msg.GetCandidate().GetCandidate().GetArtifacts()[0].GetSignerRef() != "gpg:lpbs-key" || materializer.intentID != record.GetCandidateIntentId() {
+		t.Fatalf("candidate was not finalized from exact S2D response: candidate=%v intent_id=%q", created.Msg.GetCandidate(), materializer.intentID)
+	}
+	finalCandidate := created.Msg.GetCandidate().GetCandidate()
+	if finalCandidate.GetDependencyLockDigest() != "sha256:source-lock" || finalCandidate.GetBuildInputs()["builder"] != "source-verified" {
+		t.Fatalf("final candidate did not use source-derived S2D build identity: %v", finalCandidate)
+	}
+	if record.GetIntent().ProtoReflect().Descriptor().Fields().ByName("artifact_manifest_digest") != nil {
+		t.Fatal("pre-build candidate intent contains finalized artifact manifest identity")
+	}
+	if identity.intent == nil {
+		t.Fatal("candidate intent was not durably allocated before materialization")
+	}
+	badSource := proto.Clone(materializer.response).(*pipelinev1.MaterializeCandidateArtifactResponse)
+	badSource.Source.ReleaseDigest = strings.Repeat("f", 64)
+	if _, err := finalizeCandidateIntent(identity.intent, badSource); err == nil {
+		t.Fatal("accepted source provenance for a different S2C release")
+	}
+	badSigner := proto.Clone(materializer.response).(*pipelinev1.MaterializeCandidateArtifactResponse)
+	badSigner.Artifacts[0].SignerRef = "gpg:other-key"
+	if _, err := finalizeCandidateIntent(identity.intent, badSigner); err == nil {
+		t.Fatal("accepted signer identity that differs from the pre-build intent")
+	}
+	badBuildIdentity := proto.Clone(materializer.response).(*pipelinev1.MaterializeCandidateArtifactResponse)
+	badBuildIdentity.SourceBuildIdentity.DependencyLockDigest = ""
+	if _, err := finalizeCandidateIntent(identity.intent, badBuildIdentity); err == nil {
+		t.Fatal("accepted S2D materialization without source-derived lock identity")
+	}
+	got, err := (releasesService{h}).GetCandidateIntent(ctx, connect.NewRequest(&releasesv1.GetCandidateIntentRequest{CandidateIntentId: record.GetCandidateIntentId()}))
+	if err != nil || got.Msg.GetCandidateIntent().GetCandidateIntentId() != record.GetCandidateIntentId() {
+		t.Fatalf("candidate intent read = %v, %v", got, err)
+	}
+	unauthorized := (&Handler{}).WithReleaseIdentityRepository(identity)
+	_, err = (releasesService{unauthorized}).CreateCandidateIntent(context.Background(), connect.NewRequest(&releasesv1.CreateCandidateIntentRequest{Intent: wire}))
+	if connect.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Fatalf("unauthorized create code=%s err=%v", connect.CodeOf(err), err)
 	}
 }

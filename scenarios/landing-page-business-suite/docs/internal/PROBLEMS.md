@@ -2,6 +2,35 @@
 
 This file tracks known issues and technical debt that need attention.
 
+## Existing-production storage contract and in-place rehearsal seam — 2026-12-09
+
+LPBS is the existing-production target in the compute-and-deployment mission;
+schema evolution is therefore brownfield even though the source tree contains
+no versioned migrations. `STORAGE_AUDIT.md` previously called the scenario
+pre-launch, which could misroute future work. The approved brownfield migration
+substrate is absent, and the target's installed schema/migration identity is
+unknown. Do not add ad-hoc migration code or claim data compatibility from
+startup schema application, caller declarations, health, or local journeys.
+
+Storage debt is being reduced at its owner boundaries. The initial analyzer
+report had eight `DIRECT_SQL_IN_HANDLERS` findings; current validation has zero.
+`aidoor.KeyStore` now accepts only the SQL operations it uses and is composed
+with `RoutedDB`, so request-context test leases cover key issuance, lookup,
+revocation, recovery, and accounting receipt reads. Its routing isolation is
+covered by `api/internal/aidoor/key_store_routed_test.go`.
+
+The last Test Genie storage run (`20261209-125001-fea505fe`) reported 45
+findings: five error-level findings (three named driver imports, one
+`ALTER TABLE` classification, and the uncovered private credential path),
+plus seven captured SQL handles, 30 direct filesystem writers, two unproven
+file modes, and unreconciled storage accountability. After that run, storage
+metadata was corrected to `maturity: production`, and storage-manager now
+exempts `api/operator-migrations/` from embedded-schema checks because those
+SQL files are not embedded. The Storage Manager API restart is still pending
+at its provider-fence step, so a fresh report is not yet available. The current
+API-free isolation proof passes. No exact release candidate, target rehearsal,
+or production operation is evidenced here.
+
 ## Broadcast analytics plan — production gate — 2026-09-15
 
 | Finding | Evidence | Disposition |
@@ -372,3 +401,38 @@ matcher supports canonical nested source paths.
 - Evidence: the admin email-delivery surface exposed useful telemetry but made operators synthesize health, provider blockers, queue state, and test procedure from dense undifferentiated sections.
 - Resolution: added an explicit overall health verdict, delivery summary metrics, clearer authorization and routing explanations, queue/quota cards, guided external-delivery testing, and more readable message history while preserving existing diagnostics and actions.
 - Measured: 2026-09-18 with the focused EmailDelivery test, targeted ESLint, and a successful production UI build.
+
+## Product-presentation portability
+
+### 2026-12-08 — LPBS owner-native package implemented; cross-owner contract remains open
+
+The product-presentation owner has a typed `ProductPresentationDocument`,
+immutable revisions, authenticated `GetPresentation`/`SaveDraft` RPCs, and a
+strict JSON editor. It now also has the LPBS-native
+`lpbs.product-presentation-package/v1` CLI package. Export retains the native
+document, provenance, and hashes; offline verification checks the package and
+bundled asset bytes; import uses authenticated draft-save with generation
+compare-and-swap. PNG bytes are included when the exact content-addressed cache
+route verifies. Local MP4 bytes are included for the current draft or active
+revision and restored through the step-up-protected upload route.
+
+The package records rights as unverified and never asserts publication
+eligibility. Historical MP4s without a supported read route remain references;
+Backdrop release identity still needs owner revalidation on the receiving
+system. Import does not merge earlier receiver edits, and uploaded MP4 bytes can
+remain if a later draft write fails. `VariantSnapshot` export/import remains a
+separate legacy-section contract.
+
+Device Studio shots, RCL workspaces, and LPBS presentations have distinct
+native payloads and asset ownership rules. RCL uses a ZIP package while Device
+Studio and LPBS use owner-specific directories. Each keeps its own validation
+and import semantics; there is no shared package schema or cross-owner
+conversion yet.
+
+## Work ladder
+
+- Rung: W3
+- Evidence: `go test ./domains/presentationpackage ./domains` and `go vet ./domains/presentationpackage` pass; source review covered the native presentation schema, authenticated RPCs, `VariantSnapshot`, PNG cache, and local MP4 routes. No service or capture ran.
+- Resolution: added LPBS-native export, offline verification, and generation-checked draft import with per-file and canonical manifest hashes plus verified bytes where supported.
+- Remaining: historical MP4 byte access, rights requalification, receiver-edit merge, and a shared package contract remain open.
+- Measured: 2026-12-08.

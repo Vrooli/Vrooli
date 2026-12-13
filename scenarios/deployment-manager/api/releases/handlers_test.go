@@ -26,10 +26,12 @@ func TestDeployRequestSnapshotRoundTripPreservesCloudInputs(t *testing.T) {
 		Platforms: []string{"linux-x64", "cloud"}, GitCommitHash: "commit-1",
 		ArtifactDigest: "sha256:artifact", ReleaseVersion: "1.2.3", ReleaseNotes: "notes",
 		CandidateID: "candidate-1", DestinationRevisionID: "destination-1", AuthorizationEpoch: 7,
-		IdempotencyKey: "idem-1", ReadinessReviewKey: "review-1",
-		CloudManifest:       json.RawMessage(`{"service":"demo","version":"1.2.3"}`),
+		IdempotencyKey: "idem-1", ReadinessReviewKey: "review-1", ReadinessPolicyVersion: 4,
+		CloudManifest:             json.RawMessage(`{"service":"demo","version":"1.2.3"}`),
+		CloudExistingDeploymentID: "dep-existing-1",
+		CloudTargetID:             "host:demo.example", CloudDataCompatibility: "compatible",
 		CloudDeploymentName: "demo-prod", CloudBundlePath: "/tmp/demo.tar.gz",
-		CloudBundleSHA256: "bundle-sha", CloudBundleSizeBytes: 1234, CloudRunPreflight: true,
+		CloudBundleSHA256: "bundle-sha", CloudBundleSizeBytes: 1234, CloudReviewedPlanDigest: "sha256:reviewed-plan", CloudCandidateReleaseDigest: "sha256:s2c-immutable-release", CloudCandidateSourceRevision: "s2c-source", CloudRunPreflight: true,
 		CloudSpendQuoteIdempotencyKey: "cm-spend-key", CloudComputeManagerInstanceID: "cm-instance-1",
 	}
 

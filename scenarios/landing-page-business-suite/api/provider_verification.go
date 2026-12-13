@@ -12,6 +12,7 @@ import (
 	"github.com/vrooli/api-core/health"
 
 	"landing-page-business-suite-api/internal/administration"
+	"landing-page-business-suite-api/internal/commerce"
 	"landing-page-business-suite-api/internal/emaildelivery"
 	"landing-page-business-suite-api/internal/envx"
 	"landing-page-business-suite-api/internal/logx"
@@ -164,9 +165,10 @@ func (s *Server) runProviderVerification(ctx context.Context, transport *opsaler
 // webhook, reusing the auth alert log so a persistent failure alerts once per
 // window rather than once per probe.
 func (s *Server) dispatchProviderAlert(ctx context.Context, transport *opsalert.Transport, result providerprobe.Result) error {
-	if s.db == nil {
+	if s.routedDB == nil {
 		return nil
 	}
+	alerts := commerce.ProviderCredentialAlert{DB: s.routedDB}
 	alertType := "provider_credential_unusable:" + result.Provider
 	window := time.Now().UTC().Truncate(providerAlertWindow)
 	body, err := json.Marshal(map[string]any{
@@ -182,51 +184,36 @@ func (s *Server) dispatchProviderAlert(ctx context.Context, transport *opsalert.
 	if err != nil {
 		return err
 	}
-	inserted, err := s.db.ExecContext(ctx,
-		`INSERT INTO auth_alert_log (alert_type, window_start, details, dispatch_status, created_at)
-		 VALUES ($1,$3,$2,'pending',NOW()) ON CONFLICT (alert_type, window_start) DO NOTHING`,
-		alertType, body, window)
+	inserted, err := alerts.Record(ctx, alertType, window, body)
 	if err != nil {
 		return err
 	}
-	if rows, _ := inserted.RowsAffected(); rows == 0 {
+	if !inserted {
 		// Already alerted in this window.
 		return nil
 	}
 	url, enabled := s.operatorAlertWebhook(ctx)
 	if !enabled || url == "" {
-		_, _ = s.db.ExecContext(context.WithoutCancel(ctx),
-			`UPDATE auth_alert_log SET dispatch_status='skipped', dispatch_error='no operator webhook is configured' WHERE alert_type=$1 AND window_start=$2`,
-			alertType, window)
+		_ = alerts.SetDispatchStatus(context.WithoutCancel(ctx), alertType, window, "skipped", "no operator webhook is configured")
 		return nil
 	}
 	if transport == nil {
 		transport = opsalert.New()
 	}
 	if sendErr := transport.Send(ctx, url, body); sendErr != nil {
-		_, _ = s.db.ExecContext(context.WithoutCancel(ctx),
-			`UPDATE auth_alert_log SET dispatch_status='failed', dispatch_error=$1 WHERE alert_type=$2 AND window_start=$3`,
-			sendErr.Error(), alertType, window)
+		_ = alerts.SetDispatchStatus(context.WithoutCancel(ctx), alertType, window, "failed", sendErr.Error())
 		return sendErr
 	}
-	_, _ = s.db.ExecContext(context.WithoutCancel(ctx),
-		`UPDATE auth_alert_log SET dispatch_status='sent', dispatch_error=NULL WHERE alert_type=$1 AND window_start=$2`,
-		alertType, window)
+	_ = alerts.SetDispatchStatus(context.WithoutCancel(ctx), alertType, window, "sent", nil)
 	return nil
 }
 
 // operatorAlertWebhook reads the operator's alert destination.
 func (s *Server) operatorAlertWebhook(ctx context.Context) (string, bool) {
-	var url string
-	var enabled bool
-	if s.db == nil {
+	if s.routedDB == nil {
 		return "", false
 	}
-	if err := s.db.QueryRowContext(ctx,
-		`SELECT COALESCE(anomaly_webhook_url,''), COALESCE(anomaly_webhook_enabled,FALSE) FROM payment_settings WHERE id = 1`).
-		Scan(&url, &enabled); err != nil {
-		return "", false
-	}
+	url, enabled := (commerce.ProviderCredentialAlert{DB: s.routedDB}).Webhook(ctx)
 	return strings.TrimSpace(url), enabled
 }
 

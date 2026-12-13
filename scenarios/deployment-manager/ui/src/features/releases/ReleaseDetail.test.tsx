@@ -1,4 +1,4 @@
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { renderWithProviders } from "@vrooli/api-base/testing";
@@ -38,9 +38,31 @@ describe("ReleaseDetail", () => {
       operation_id: "operation-1", release_id: "release-1", profile_id: "p1", idempotency_key: "release-1-stable",
       status: "publishing", active_stage: "publish_lpbs", created_at: "2026-09-08T12:00:00Z", updated_at: "2026-09-08T12:01:00Z",
       cloud_compute_manager_instance_id: "cm-instance-1",
+      cloud_step: {
+        deployment_id: "cloud-deployment-1",
+        verification_state: "passed",
+        target_verification_state: "passed",
+        target_verification_attempted_at: "2026-09-08T12:02:30Z",
+        target_verification_receipt: {
+          binding: { deployment_id: "cloud-deployment-1", target_key: "linux-x64", https_origin: "https://shop.example", expected_s2c_release_digest: "release-digest", expected_deployed_bundle_sha256: "bundle-sha" },
+          receipt: { receipt_id: "tg-receipt-1", state: "RECEIPT_STATE_SUCCEEDED", produced_evidence_set: { run_id: "tg-run-1", catalog_digest: "tg-catalog-1", artifacts: [{ artifact_id: "target-journey.json", kind: "journey-observation", checksum: "journey-sha", size_bytes: 512 }] } },
+        },
+        recovery_state: "rolled_back_verified",
+        recovery_release_digest: "sha256:last-good",
+        recovery_reason: "Recovered journeys passed.",
+        recovery_target_verification_state: "passed",
+        recovery_target_verification_key: "dm-cloud-recovery-target-verification:operation-1:s2c-recovery-1",
+        recovery_target_verification_request_digest: "sha256:recovery-request",
+        recovery_target_verification_attempted_at: "2026-09-08T12:04:30Z",
+        recovery_target_verification_receipt: {
+          binding: { deployment_id: "cloud-deployment-1", target_key: "linux-x64", https_origin: "https://shop.example", expected_s2c_release_digest: "sha256:last-good", expected_deployed_bundle_sha256: "recovered-bundle" },
+          receipt: { receipt_id: "tg-recovery-receipt-1", state: "RECEIPT_STATE_SUCCEEDED", produced_evidence_set: { run_id: "tg-recovery-run-1", catalog_digest: "tg-recovery-catalog-1", artifacts: [{ artifact_id: "recovered-journey.json", kind: "journey-observation", checksum: "recovered-sha", size_bytes: 768 }] } },
+        },
+      },
       cloud_recovery_handoff: {
         operation_id: "operation-1", release_id: "release-1", deployment_id: "cloud-deployment-1",
         recovery_idempotency_key: "dm-recovery:operation-1", state: "awaiting_human_decision",
+        failure_kind: "target_journey", candidate_id: "candidate-failed", evidence_run_id: "tg-failed-run-1",
         current_release_digest: "sha256:failed", last_good_release_digest: "sha256:last-good",
         verification_state: "failed", verification_reason: "release_mismatch", evidence_sha256: "sha256:evidence",
         evidence_observed_at: "2026-09-08T12:02:00Z", evidence_freshness: "fresh", available: false,
@@ -56,10 +78,20 @@ describe("ReleaseDetail", () => {
     expect(screen.getByText("Health: healthy")).toBeInTheDocument();
     expect(screen.getByText("External effect receipts")).toBeInTheDocument();
     expect(screen.getByText("Release operation")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Target journey verification" })).toBeInTheDocument();
+    expect(screen.getAllByText("https://shop.example")).toHaveLength(2);
+    expect(screen.getByText("tg-run-1")).toBeInTheDocument();
+    expect(screen.getByText("target-journey.json")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Recovered target journey verification" })).toBeInTheDocument();
+    expect(screen.getByText("rolled_back_verified")).toBeInTheDocument();
+    expect(screen.getByText("tg-recovery-run-1")).toBeInTheDocument();
+    expect(screen.getByText("recovered-journey.json")).toBeInTheDocument();
     expect(screen.getByText("publishing")).toBeInTheDocument();
     expect(screen.getByText("publish_lpbs")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Failed verification recovery handoff" })).toBeInTheDocument();
-    expect(screen.getByText("sha256:last-good")).toBeInTheDocument();
+    expect(screen.getByText("candidate-failed")).toBeInTheDocument();
+    expect(screen.getByText("tg-failed-run-1")).toBeInTheDocument();
+    expect(screen.getAllByText("sha256:last-good")).toHaveLength(2);
     expect(screen.getByText(/S2C start remains human-only/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Prepare renewal review" })).toBeInTheDocument();
     expect(screen.getByText(/Renewal cost is unavailable until Compute Manager supplies a fresh incremental quote and cap/)).toBeInTheDocument();
@@ -69,6 +101,13 @@ describe("ReleaseDetail", () => {
     expect(screen.getByText("release-authority")).toBeInTheDocument();
     expect(api.getRelease).toHaveBeenCalledWith("release-1");
     expect(api.getReleaseOperation).toHaveBeenCalledWith("operation-1");
+    expect(screen.getByRole("button", { name: "Resume read-only cloud verification" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reconcile owner recovery" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Resume read-only cloud verification" }));
+    await waitFor(() => expect(api.resumeCloudVerification).toHaveBeenCalledWith("operation-1"));
+    fireEvent.click(screen.getByRole("button", { name: "Reconcile owner recovery" }));
+    await waitFor(() => expect(api.reconcileCloudRecovery).toHaveBeenCalledWith("operation-1"));
+    expect(api.startRelease).not.toHaveBeenCalled();
   });
 
   it("shows explicit incomplete-state guidance when durable evidence is missing", async () => {
@@ -111,6 +150,64 @@ describe("ReleaseDetail", () => {
     expect(screen.getByText("No external effect receipt has been recorded.")).toBeInTheDocument();
     expect(screen.getByText("Destination kind:")).toBeInTheDocument();
     expect(screen.getByText("No platform execution rows.")).toBeInTheDocument();
+  });
+
+  it("hides reconnect actions when the URL operation belongs to another release", async () => {
+    vi.mocked(api.getRelease).mockResolvedValue({
+      id: "release-2", profile_id: "p2", git_commit_hash: "commit-2", release_version: "2.0.0", channel: "stable", status: "failed",
+      created_at: "2026-09-08T12:00:00Z", updated_at: "2026-09-08T12:00:00Z",
+    });
+    vi.mocked(api.getReleaseOperation).mockResolvedValue({
+      operation_id: "operation-1", release_id: "release-1", profile_id: "p1", status: "failed",
+      created_at: "2026-09-08T12:00:00Z", updated_at: "2026-09-08T12:00:00Z",
+    });
+    renderWithProviders(
+      <MemoryRouter initialEntries={["/releases/release-2?operation_id=operation-1"]}>
+        <Routes><Route path="/releases/:id" element={<ReleaseDetail />} /></Routes>
+      </MemoryRouter>,
+      { withoutRouter: true },
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent("belongs to a different release");
+    expect(screen.queryByRole("button", { name: "Resume read-only cloud verification" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reconcile owner recovery" })).not.toBeInTheDocument();
+  });
+
+  it("shows the settled owner receipt after recovery reconciliation", async () => {
+    const release: api.Release = {
+      id: "release-1", profile_id: "p1", deployment_id: "dep-1", git_commit_hash: "commit-1", release_version: "1.0.0", channel: "stable", status: "failed",
+      created_at: "2026-09-08T12:00:00Z", updated_at: "2026-09-08T12:01:00Z",
+    };
+    const operation: api.ReleaseOperation = {
+      operation_id: "operation-1", release_id: "release-1", profile_id: "p1", status: "failed",
+      created_at: "2026-09-08T12:00:00Z", updated_at: "2026-09-08T12:01:00Z",
+      cloud_recovery_handoff: {
+        operation_id: "operation-1", release_id: "release-1", deployment_id: "dep-1", recovery_idempotency_key: "dm-recovery:operation-1",
+        state: "awaiting_human_decision", verification_state: "failed", evidence_freshness: "fresh", available: false,
+        next_action: "Review this exact operation in Scenario-to-Cloud.",
+      },
+    };
+    vi.mocked(api.getRelease).mockResolvedValueOnce(release).mockResolvedValueOnce({
+      ...release,
+      recovery_receipts: [{
+        release_id: "release-1", candidate_id: "candidate-1", destination_revision_id: "destination-1", deployment_id: "dep-1",
+        action: "rollback", outcome: "rolled_back", health: "healthy", external_receipt: "s2c-recovery-receipt",
+        observed_at: "2026-09-08T12:05:00Z", dry_run: false,
+      }],
+    });
+    vi.mocked(api.getReleaseOperation).mockResolvedValueOnce(operation).mockResolvedValueOnce({ ...operation, status: "complete", cloud_recovery_handoff: undefined });
+    vi.mocked(api.reconcileCloudRecovery).mockResolvedValue({ ...operation, status: "complete", cloud_recovery_handoff: undefined });
+
+    renderWithProviders(
+      <MemoryRouter initialEntries={["/releases/release-1?operation_id=operation-1"]}>
+        <Routes><Route path="/releases/:id" element={<ReleaseDetail />} /></Routes>
+      </MemoryRouter>,
+      { withoutRouter: true },
+    );
+    expect(await screen.findByRole("region", { name: "Failed verification recovery handoff" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Reconcile owner recovery" }));
+    expect(await screen.findByText("s2c-recovery-receipt")).toBeInTheDocument();
+    expect(api.reconcileCloudRecovery).toHaveBeenCalledWith("operation-1");
+    expect(api.startRelease).not.toHaveBeenCalled();
   });
 
   it("reports release retrieval failures and empty records", async () => {

@@ -9,6 +9,21 @@
   "orderHint": 19,
   "timeout": "90s",
   "findingSource": null,
+  "evidenceProducers": {
+    "target-journey-verification": {
+      "argv": ["python3", "scripts/target-journey-verification.py", "{output_dir}"],
+      "workingDirectory": ".",
+      "timeout": "10m",
+      "maximumOutputBytes": 1048576
+    },
+    "journey-qualification": {
+      "argv": ["bash", "scripts/qualify-journeys.sh", "{output_dir}"],
+      "workingDirectory": ".",
+      "timeout": "90m",
+      "maximumOutputBytes": 16777216,
+      "mutatesLifecycle": true
+    }
+  },
   "validation": { "contract": "scenario-validation/v1" },
   "comparison": { "mode": "additive" },
   "targets": { "kinds": ["scenario"], "selection": "enumerate",

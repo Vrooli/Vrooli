@@ -2,7 +2,7 @@
 
 Status: implementation target authorized by the operator on 2026-09-15. This
 document defines expected behavior, not release certification. The preserved
-effort is `/home/matthalloran8/.vrooli/plan-artifacts/efforts/aquila-configurable-product-presentation`;
+effort is `~/.vrooli/plan-artifacts/efforts/aquila-configurable-product-presentation`;
 its `requirements.json` and `findings/implementation-blueprint.md` retain the
 full acceptance boundary. This document is the repository implementation seam.
 
@@ -10,7 +10,7 @@ full acceptance boundary. This document is the repository implementation seam.
 
 Keep `web-console` as Aquila's canonical delivery/entitlement app key and use
 `aquila` as its public slug. Do not mint a duplicate deliverable. The production
-default has only Aquila public. Backdrop Studio is an asset provider and an
+default has only Aquila public. Graphics Studio is an asset provider and an
 explicit private draft app until an operator publishes its commercial profile.
 Browser Automation Studio is disabled/private and retains exact recovered copy,
 assets, installer metadata, and source digests beside improved presentation copy.
@@ -86,8 +86,8 @@ Require a released `poster_ref` and player `alt_text`. External providers reject
 `media_ref`; local playback requires an empty external URL and a lowercase
 SHA-256 `media_ref` that identifies the exact MP4 bytes. Local MP4s use the
 separate `presentation-media` owner: step-up admin upload is raw `video/mp4`,
-bounded to 256 MiB and admitted through the shared disk broker with the 120 GiB
-free-space floor. Draft playback requires admin access and the current draft
+bounded to 256 MiB and admitted through the shared disk broker, which holds it
+to the host disk floor. Draft playback requires admin access and the current draft
 revision; public playback requires the active revision and reachability from a
 canonical public view. Publication rechecks the stored MP4 hash and MP4
 signature. The PNG-only Backdrop asset verifier remains responsible only for

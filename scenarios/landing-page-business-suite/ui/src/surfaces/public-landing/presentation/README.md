@@ -1429,7 +1429,7 @@ Publication was unblocked by a carry-forward rule in the qualification chain:
 assets byte-identical to ones publicly served by the active published revision
 inherit that revision's qualification (`presentationassets.VerifyPublication`
 now receives the active document). New or changed assets still verify fully
-against Backdrop Studio. This was required because the three review-fixture
+against Graphics Studio. This was required because the three review-fixture
 assets pin a backdrop release that no longer exists in the owner.
 
 `/account` is the authenticated customer hub (SiteShell chrome): plan card with

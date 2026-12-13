@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../components/ui/card";
-import { Button } from "../../components/ui/button";
-import { Input } from "@vrooli/react-component-library/Input/1.3.6";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Input } from "@vrooli/react-component-library/Input/1";
 import { Label } from "../../components/ui/label";
 import { getProfileLPBSConfig, saveProfileLPBSConfig } from "../../lib/api";
 import type { LPBSReleaseConfig } from "../../lib/api";
@@ -107,13 +107,13 @@ export function LPBSReleaseConfigCard({ profileId }: LPBSReleaseConfigCardProps)
             />
             <div className="flex gap-2">
               {!editing && (
-                <Button type="button" variant="outline" onClick={() => setEditing(true)}>
+                <Button type="button" variant="outline" onClick={() => setEditing(true)} size="lg" shape="pill">
                   Edit
                 </Button>
               )}
               {editing && (
                 <>
-                  <Button type="submit" disabled={save.isPending}>
+                  <Button type="submit" disabled={save.isPending} variant="primary" size="lg" shape="pill">
                     {save.isPending ? "Saving…" : "Save"}
                   </Button>
                   <Button
@@ -123,7 +123,7 @@ export function LPBSReleaseConfigCard({ profileId }: LPBSReleaseConfigCardProps)
                       setDraft(data ?? EMPTY);
                       setEditing(false);
                     }}
-                  >
+                   size="lg" shape="pill">
                     Cancel
                   </Button>
                 </>

@@ -37,6 +37,7 @@ deployment-manager analyze <scenario>
    vrooli scenario status deployment-manager
    # If stopped:
    vrooli scenario start deployment-manager
+   vrooli scenario wait deployment-manager
    ```
 
 2. **Wrong API port**
@@ -56,6 +57,7 @@ deployment-manager analyze <scenario>
    # Restart scenario to get new port
    vrooli scenario stop deployment-manager
    vrooli scenario start deployment-manager
+   vrooli scenario wait deployment-manager
    ```
 
 ### "Scenario dependency analyzer not healthy"
@@ -68,6 +70,7 @@ deployment-manager analyze <scenario>
 ```bash
 # Start the dependency analyzer
 vrooli scenario start scenario-dependency-analyzer
+vrooli scenario wait scenario-dependency-analyzer
 
 # Verify it's healthy
 vrooli scenario status scenario-dependency-analyzer
@@ -82,6 +85,7 @@ vrooli scenario status scenario-dependency-analyzer
 **Solution:**
 ```bash
 vrooli scenario start secrets-manager
+vrooli scenario wait secrets-manager
 ```
 
 ---
@@ -157,6 +161,7 @@ deployment-manager swaps apply <profile-id> <from> <to> --show-fitness
    # Restart deployment-manager to reinitialize
    vrooli scenario stop deployment-manager
    vrooli scenario start deployment-manager
+   vrooli scenario wait deployment-manager
    ```
 
 ### "Profile swap failed"
@@ -225,11 +230,13 @@ curl -X POST "http://localhost:${API_PORT}/api/v1/bundles/validate" \
 1. **scenario-dependency-analyzer unavailable**
    ```bash
    vrooli scenario start scenario-dependency-analyzer
+   vrooli scenario wait scenario-dependency-analyzer
    ```
 
 2. **secrets-manager unavailable**
    ```bash
    vrooli scenario start secrets-manager
+   vrooli scenario wait secrets-manager
    ```
 
 3. **Scenario doesn't exist**

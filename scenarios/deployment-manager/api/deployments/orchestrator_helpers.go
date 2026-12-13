@@ -74,6 +74,15 @@ func (o *Orchestrator) publishToDestination(ctx context.Context, profile *profil
 		AuthorizationEpoch:      req.AuthorizationEpoch,
 		ReadinessReviewKey:      req.ReadinessReviewKey,
 	}
+	var candidateQualification *PublishQualificationBinding
+	if req.ReadinessPolicyVersion > 0 {
+		candidateQualification = &PublishQualificationBinding{
+			Scenario: profile.Scenario, ProfileID: req.ProfileID, CandidateCommit: req.GitCommitHash,
+			ArtifactManifestDigest: req.ArtifactDigest, Targets: append([]string(nil), req.Platforms...),
+			Channel: req.Channel, PolicyVersion: int32(req.ReadinessPolicyVersion), CandidateID: req.CandidateID,
+			DestinationRevisionID: req.DestinationRevisionID, AuthorizationEpoch: req.AuthorizationEpoch,
+		}
+	}
 
 	// Resolve and validate the immutable destination revision before selecting
 	// its owner adapter. S2D's current desktop publication adapter supports
@@ -109,6 +118,7 @@ func (o *Orchestrator) publishToDestination(ctx context.Context, profile *profil
 		DestinationRevisionID:   req.DestinationRevisionID,
 		AuthorizationEpoch:      req.AuthorizationEpoch,
 		ReadinessReviewKey:      req.ReadinessReviewKey,
+		CandidateQualification:  candidateQualification,
 	}
 
 	var client publishPipelineRunner = o.publishPipelineRunner

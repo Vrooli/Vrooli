@@ -1,13 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowRight, Command, Search } from 'lucide-react';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-  DialogTrigger,
-} from '../../../shared/ui/dialog';
+import { Dialog } from '@vrooli/react-component-library/Dialog/1';
 import { Input } from '../../../shared/ui/input';
 import { NAVIGATION_CONFIG } from '../config/navigation';
 import type { NavItem } from '../config/navigation.types';
@@ -113,26 +107,30 @@ export function AdminPortalSearch({ compact = false }: AdminPortalSearchProps) {
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <button
-          type="button"
-          className={compact
-            ? 'inline-flex h-9 w-9 items-center justify-center rounded-md text-slate-300 transition-colors hover:bg-white/10 hover:text-white'
-            : 'flex h-9 w-9 items-center justify-center gap-3 rounded-md border border-white/10 bg-white/[0.04] px-0 text-left text-sm text-slate-400 transition-colors hover:border-white/20 hover:bg-white/[0.08] hover:text-slate-200 md:w-56 md:justify-start md:px-3'}
-          aria-label="Search admin portal"
-          data-testid="admin-search-trigger"
-        >
-          <Search className="h-4 w-4 shrink-0" />
-          {!compact && <span className="hidden flex-1 md:inline">Search admin portal</span>}
-          {!compact && <kbd className="hidden rounded border border-white/10 px-1.5 py-0.5 text-[10px] font-medium text-slate-500 sm:inline">⌘K</kbd>}
-        </button>
-      </DialogTrigger>
-      <DialogContent className="max-w-xl gap-0 overflow-hidden border-white/10 bg-slate-900 p-0 shadow-2xl shadow-black/40">
-        <DialogTitle className="sr-only">Search admin portal</DialogTitle>
-        <DialogDescription className="sr-only">Find a page in the administrator portal by name, section, or description.</DialogDescription>
-        <div className="flex items-center gap-3 border-b border-white/10 px-5 py-4">
-          <Search className="h-5 w-5 shrink-0 text-sky-400" />
+    <Dialog
+      open={open}
+      onClose={() => setOpen(false)}
+      title="Search admin portal"
+      description="Find a page in the administrator portal by name, section, or description."
+      closeLabel="Close admin search"
+      panelClassName="max-w-xl gap-0 overflow-hidden border-app-foreground/10 bg-app-surface p-0 shadow-2xl shadow-app-background/40"
+      contentClassName="p-0"
+    >
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className={compact
+          ? 'inline-flex h-9 w-9 items-center justify-center rounded-md text-app-muted-foreground transition-colors hover:bg-app-foreground/10 hover:text-app-foreground'
+          : 'flex h-9 w-9 items-center justify-center gap-3 rounded-md border border-app-foreground/10 bg-app-foreground/[0.04] px-0 text-left text-sm text-app-muted-foreground transition-colors hover:border-app-foreground/20 hover:bg-app-foreground/[0.08] hover:text-app-muted-foreground md:w-56 md:justify-start md:px-3'}
+        aria-label="Search admin portal"
+        data-testid="admin-search-trigger"
+      >
+        <Search className="h-4 w-4 shrink-0" />
+        {!compact && <span className="hidden flex-1 md:inline">Search admin portal</span>}
+        {!compact && <kbd className="hidden rounded border border-app-foreground/10 px-1.5 py-0.5 text-[10px] font-medium text-app-muted-foreground sm:inline">⌘K</kbd>}
+      </button>
+        <div className="flex items-center gap-3 border-b border-app-foreground/10 px-5 py-4">
+          <Search className="h-5 w-5 shrink-0 text-app-info" />
           <Input
             ref={inputRef}
             value={query}
@@ -143,7 +141,7 @@ export function AdminPortalSearch({ compact = false }: AdminPortalSearchProps) {
             className="h-10 border-0 bg-transparent px-0 text-base shadow-none focus-visible:ring-0"
             data-testid="admin-search-input"
           />
-          <kbd className="hidden rounded border border-white/10 px-1.5 py-1 text-[10px] text-slate-500 sm:inline">ESC</kbd>
+          <kbd className="hidden rounded border border-app-foreground/10 px-1.5 py-1 text-[10px] text-app-muted-foreground sm:inline">ESC</kbd>
         </div>
         <div className="max-h-[min(28rem,60vh)] overflow-y-auto p-2" role="listbox" aria-label="Admin pages">
           {results.length > 0 ? results.map((entry, index) => {
@@ -155,38 +153,37 @@ export function AdminPortalSearch({ compact = false }: AdminPortalSearchProps) {
                 type="button"
                 role="option"
                 aria-selected={active}
-                className={`group flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left transition-colors ${active ? 'bg-sky-500/10 text-white' : 'text-slate-300 hover:bg-white/[0.06]'}`}
+                className={`group flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left transition-colors ${active ? 'bg-app-info/10 text-app-foreground' : 'text-app-muted-foreground hover:bg-app-foreground/[0.06]'}`}
                 onMouseEnter={() => { setActiveIndex(index); }}
                 onClick={() => { goTo(entry); }}
                 data-testid={`admin-search-result-${entry.id}`}
               >
-                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${active ? 'bg-sky-400/15 text-sky-300' : 'bg-white/[0.06] text-slate-400'}`}>
+                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${active ? 'bg-app-info/15 text-app-info' : 'bg-app-foreground/[0.06] text-app-muted-foreground'}`}>
                   <Icon className="h-4 w-4" />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2 text-sm font-medium">
                     <span>{entry.name}</span>
-                    {entry.isStub && <span className="rounded-full bg-amber-400/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-300">Soon</span>}
+                    {entry.isStub && <span className="rounded-full bg-app-warning/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-app-warning">Soon</span>}
                   </span>
-                  <span className="mt-0.5 block truncate text-xs text-slate-500">{entry.groupLabel} · {entry.description}</span>
+                  <span className="mt-0.5 block truncate text-xs text-app-muted-foreground">{entry.groupLabel} · {entry.description}</span>
                 </span>
-                <ArrowRight className={`h-4 w-4 shrink-0 transition-opacity ${active ? 'text-sky-300 opacity-100' : 'opacity-0 group-hover:opacity-60'}`} />
+                <ArrowRight className={`h-4 w-4 shrink-0 transition-opacity ${active ? 'text-app-info opacity-100' : 'opacity-0 group-hover:opacity-60'}`} />
               </button>
             );
           }) : (
             <div className="px-4 py-12 text-center">
-              <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-white/[0.06] text-slate-500"><Search className="h-5 w-5" /></div>
-              <p className="mt-3 text-sm font-medium text-slate-300">No admin pages found</p>
-              <p className="mt-1 text-xs text-slate-500">Try a page name, section, or setting.</p>
+              <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-app-foreground/[0.06] text-app-muted-foreground"><Search className="h-5 w-5" /></div>
+              <p className="mt-3 text-sm font-medium text-app-muted-foreground">No admin pages found</p>
+              <p className="mt-1 text-xs text-app-muted-foreground">Try a page name, section, or setting.</p>
             </div>
           )}
         </div>
-        <div className="flex items-center gap-4 border-t border-white/10 px-5 py-3 text-xs text-slate-500">
-          <span className="inline-flex items-center gap-1.5"><kbd className="rounded border border-white/10 px-1">↑</kbd><kbd className="rounded border border-white/10 px-1">↓</kbd> to navigate</span>
-          <span className="inline-flex items-center gap-1.5"><kbd className="rounded border border-white/10 px-1">↵</kbd> to open</span>
+        <div className="flex items-center gap-4 border-t border-app-foreground/10 px-5 py-3 text-xs text-app-muted-foreground">
+          <span className="inline-flex items-center gap-1.5"><kbd className="rounded border border-app-foreground/10 px-1">↑</kbd><kbd className="rounded border border-app-foreground/10 px-1">↓</kbd> to navigate</span>
+          <span className="inline-flex items-center gap-1.5"><kbd className="rounded border border-app-foreground/10 px-1">↵</kbd> to open</span>
           <span className="ml-auto hidden items-center gap-1.5 sm:inline-flex"><Command className="h-3 w-3" /> K to search anytime</span>
         </div>
-      </DialogContent>
     </Dialog>
   );
 }

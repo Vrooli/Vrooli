@@ -22,6 +22,7 @@ import {
   type AdminMFAStatus,
 } from '../../../shared/api';
 import { credentialToJSON, isPasskeySupported, toCreationOptions } from '../../user-auth/lib/webauthn';
+import { useActionDialogs } from '../../../shared/ui/ActionDialogProvider';
 
 type Mode = 'idle' | 'enrolling' | 'recovery' | 'disabling' | 'regenerating';
 
@@ -31,6 +32,7 @@ function groupSecret(secret: string): string {
 
 /** Authenticator-app two-factor sign-in for the administrator account. */
 export function TwoFactorSettings({ enrollmentOnly = false, onDeferred, onEnrollmentComplete }: { enrollmentOnly?: boolean; onDeferred?: () => void; onEnrollmentComplete?: () => void }) {
+  const { requestText } = useActionDialogs();
   const [status, setStatus] = useState<AdminMFAStatus | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>('idle');
@@ -59,7 +61,7 @@ export function TwoFactorSettings({ enrollmentOnly = false, onDeferred, onEnroll
     const started = await beginAdminPasskeyRegistration();
     const credential = await navigator.credentials.create({ publicKey: toCreationOptions(JSON.parse(started.optionsJson)) });
     if (!(credential instanceof PublicKeyCredential)) throw new Error('No passkey was created.');
-    const nickname = window.prompt('Name this passkey', 'Administrator passkey')?.trim() || 'Administrator passkey';
+    const nickname = (await requestText('Name this passkey', 'Passkey name', 'Administrator passkey'))?.trim() || 'Administrator passkey';
     const saved = await finishAdminPasskeyRegistration(JSON.stringify(credentialToJSON(credential)), started.ceremonyId, nickname);
     setPasskeys((current) => [...current, { id: saved.id, nickname: saved.nickname }]);
   });
@@ -96,7 +98,7 @@ export function TwoFactorSettings({ enrollmentOnly = false, onDeferred, onEnroll
     onDeferred?.();
   });
 
-  const confirm = (event: FormEvent) => {
+  const submitEnrollment = (event: FormEvent) => {
     event.preventDefault();
     void run(async () => {
       const result = await confirmAdminMFAEnrollment(code.replace(/\s/g, ''));
@@ -150,7 +152,7 @@ export function TwoFactorSettings({ enrollmentOnly = false, onDeferred, onEnroll
   };
 
   const errorBox = error && (
-    <div className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-100" role="alert" data-testid="mfa-error">{error}</div>
+    <div className="rounded-md border border-app-danger/30 bg-app-danger/10 px-3 py-2 text-sm text-app-danger" role="alert" data-testid="mfa-error">{error}</div>
   );
 
   if (enrollmentOnly) {
@@ -158,7 +160,7 @@ export function TwoFactorSettings({ enrollmentOnly = false, onDeferred, onEnroll
       <section className="auth-mfa-enrollment" data-testid="admin-mfa-enrollment">
         {loadError && <div className="auth-alert-box auth-alert-server" role="alert">{loadError}</div>}
         {mode === 'enrolling' && enrollment ? (
-          <form className="auth-mfa-setup" onSubmit={confirm} data-testid="mfa-enroll-form">
+          <form className="auth-mfa-setup" onSubmit={submitEnrollment} data-testid="mfa-enroll-form">
             <div className="auth-mfa-setup-grid">
               <div className="auth-mfa-qr"><QrCode value={enrollment.otpauth_uri} size={176} label="QR code for your authenticator app" /></div>
               <div className="auth-mfa-steps">
@@ -202,11 +204,11 @@ export function TwoFactorSettings({ enrollmentOnly = false, onDeferred, onEnroll
       title="Two-factor authentication"
       description="Require a code from an authenticator app (1Password, Google Authenticator, Authy…) in addition to your password."
       icon={Smartphone}
-      iconColorClass="text-cyan-300"
+      iconColorClass="text-app-info"
       testId="profile-mfa-section"
       actions={status && (
         <span
-          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium ${status.enabled ? 'border-emerald-400/40 bg-emerald-500/10 text-emerald-200' : 'border-amber-400/40 bg-amber-500/10 text-amber-100'}`}
+          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium ${status.enabled ? 'border-app-success/40 bg-app-success/10 text-app-success' : 'border-app-warning/40 bg-app-warning/10 text-app-warning'}`}
           data-testid="mfa-status"
         >
           {status.enabled ? <ShieldCheck className="h-3.5 w-3.5" /> : <ShieldOff className="h-3.5 w-3.5" />}
@@ -214,24 +216,24 @@ export function TwoFactorSettings({ enrollmentOnly = false, onDeferred, onEnroll
         </span>
       )}
     >
-      {loadError && <div className="rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-100">{loadError}</div>}
+      {loadError && <div className="rounded-md border border-app-danger/30 bg-app-danger/10 px-3 py-2 text-sm text-app-danger">{loadError}</div>}
 
-      <div className="space-y-3 rounded-lg border border-white/10 bg-slate-950/30 p-4" data-testid="admin-passkeys">
+      <div className="space-y-3 rounded-lg border border-app-foreground/10 bg-app-surface/30 p-4" data-testid="admin-passkeys">
         <div>
-          <h3 className="font-semibold text-slate-100">Passkeys</h3>
-          <p className="text-sm text-slate-400">Use a device passkey instead of an authenticator code when signing in.</p>
+          <h3 className="font-semibold text-app-muted-foreground">Passkeys</h3>
+          <p className="text-sm text-app-muted-foreground">Use a device passkey instead of an authenticator code when signing in.</p>
         </div>
-        {passkeys.length > 0 && <ul aria-label="Administrator passkeys" className="space-y-2">{passkeys.map((passkey) => <li key={passkey.id} className="flex items-center gap-2 text-sm text-slate-200"><span className="flex-1">{passkey.nickname}</span><Button type="button" variant="outline" disabled={busy} onClick={() => { const next = window.prompt('Passkey name', passkey.nickname)?.trim(); if (next) void run(async () => { await renameAdminPasskey(passkey.id, next); setPasskeys((current) => current.map((item) => item.id === passkey.id ? { ...item, nickname: next } : item)); }); }}>Rename</Button><Button type="button" variant="outline" disabled={busy} onClick={() => { void removePasskey(passkey.id); }}>Remove</Button></li>)}</ul>}
+        {passkeys.length > 0 && <ul aria-label="Administrator passkeys" className="space-y-2">{passkeys.map((passkey) => <li key={passkey.id} className="flex items-center gap-2 text-sm text-app-muted-foreground"><span className="flex-1">{passkey.nickname}</span><Button type="button" variant="outline" disabled={busy} onClick={() => { void (async () => { const next = (await requestText('Rename passkey', 'Passkey name', passkey.nickname))?.trim(); if (next) await run(async () => { await renameAdminPasskey(passkey.id, next); setPasskeys((current) => current.map((item) => item.id === passkey.id ? { ...item, nickname: next } : item)); }); })(); }}>Rename</Button><Button type="button" variant="outline" disabled={busy} onClick={() => { void removePasskey(passkey.id); }}>Remove</Button></li>)}</ul>}
         {isPasskeySupported() && <Button type="button" variant="outline" className="gap-2" disabled={busy} onClick={() => { void addPasskey(); }} data-testid="admin-passkey-add"><KeyRound className="h-4 w-4" />{busy ? 'Working…' : 'Add a passkey'}</Button>}
       </div>
 
       {mode === 'recovery' && (
         <div className="space-y-4" data-testid="mfa-recovery-codes">
-          <div className="flex items-start gap-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-50">
+          <div className="flex items-start gap-3 rounded-lg border border-app-success/30 bg-app-success/10 px-4 py-3 text-sm text-app-success">
             <CheckCircle2 className="mt-0.5 h-4 w-4 flex-none" />
             <p>Save these recovery codes somewhere safe, such as your password manager. Each works once if you lose your authenticator. They won’t be shown again.</p>
           </div>
-          <ol className="grid grid-cols-2 gap-2 rounded-lg border border-white/10 bg-slate-950/60 p-4 font-mono text-sm text-slate-100">
+          <ol className="grid grid-cols-2 gap-2 rounded-lg border border-app-foreground/10 bg-app-surface/60 p-4 font-mono text-sm text-app-muted-foreground">
             {recoveryCodes.map((recovery) => <li key={recovery} className="tracking-wider">{recovery}</li>)}
           </ol>
           <div className="flex flex-wrap gap-2">
@@ -249,18 +251,18 @@ export function TwoFactorSettings({ enrollmentOnly = false, onDeferred, onEnroll
       )}
 
       {mode === 'enrolling' && enrollment && (
-        <form className="space-y-5" onSubmit={confirm} data-testid="mfa-enroll-form">
+        <form className="space-y-5" onSubmit={submitEnrollment} data-testid="mfa-enroll-form">
           <div className="grid gap-5 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center">
             <div className="justify-self-center rounded-xl bg-white p-2 shadow-lg shadow-cyan-500/10">
               <QrCode value={enrollment.otpauth_uri} size={176} label="QR code for your authenticator app" />
             </div>
-            <div className="space-y-3 text-sm text-slate-300">
-              <p><span className="font-semibold text-slate-100">1.</span> Scan the QR code with your authenticator app.</p>
-              <p className="text-slate-400">Can’t scan? Enter this key manually:</p>
-              <code className="block break-all rounded-md border border-white/10 bg-slate-950/70 px-3 py-2 font-mono text-xs tracking-wider text-cyan-100" data-testid="mfa-secret">
+            <div className="space-y-3 text-sm text-app-muted-foreground">
+              <p><span className="font-semibold text-app-muted-foreground">1.</span> Scan the QR code with your authenticator app.</p>
+              <p className="text-app-muted-foreground">Can’t scan? Enter this key manually:</p>
+              <code className="block break-all rounded-md border border-app-foreground/10 bg-app-surface/70 px-3 py-2 font-mono text-xs tracking-wider text-app-info" data-testid="mfa-secret">
                 {groupSecret(enrollment.secret)}
               </code>
-              <p><span className="font-semibold text-slate-100">2.</span> Enter the 6-digit code it shows.</p>
+              <p><span className="font-semibold text-app-muted-foreground">2.</span> Enter the 6-digit code it shows.</p>
             </div>
           </div>
           <FormField label="Authenticator code">
@@ -286,7 +288,7 @@ export function TwoFactorSettings({ enrollmentOnly = false, onDeferred, onEnroll
 
       {(mode === 'disabling' || mode === 'regenerating') && (
         <form className="space-y-4" onSubmit={mode === 'disabling' ? disable : regenerate} data-testid="mfa-verify-form">
-          <p className="text-sm text-slate-300">
+          <p className="text-sm text-app-muted-foreground">
             {mode === 'disabling'
               ? 'Confirm with a current authenticator code (or a recovery code) to turn two-factor authentication off.'
               : 'Confirm with a current authenticator code to replace all recovery codes. Old codes stop working.'}
@@ -314,25 +316,25 @@ export function TwoFactorSettings({ enrollmentOnly = false, onDeferred, onEnroll
         <div className="space-y-4">
           {status.enabled ? (
             <>
-              <p className="text-sm text-slate-300">
+              <p className="text-sm text-app-muted-foreground">
                 Signing in requires your password and a code from your authenticator app.
-                <span className="block text-slate-400">{status.recovery_codes_left} of 10 recovery codes left.</span>
+                <span className="block text-app-muted-foreground">{status.recovery_codes_left} of 10 recovery codes left.</span>
               </p>
               {status.recovery_codes_left <= 3 && (
-                <div className="rounded-md border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-100">You’re running low on recovery codes. Generate a new set.</div>
+                <div className="rounded-md border border-app-warning/30 bg-app-warning/10 px-3 py-2 text-sm text-app-warning">You’re running low on recovery codes. Generate a new set.</div>
               )}
               <div className="flex flex-wrap gap-2">
                 <Button type="button" variant="outline" className="gap-2" onClick={() => { setCode(''); setMode('regenerating'); }}>
                   <KeyRound className="h-4 w-4" />New recovery codes
                 </Button>
-                <Button type="button" variant="outline" className="gap-2 text-red-200" onClick={() => { setCode(''); setMode('disabling'); }} data-testid="mfa-disable">
+                <Button type="button" variant="outline" className="gap-2 text-app-danger" onClick={() => { setCode(''); setMode('disabling'); }} data-testid="mfa-disable">
                   <ShieldOff className="h-4 w-4" />Turn off
                 </Button>
               </div>
             </>
           ) : (
             <>
-              <p className="text-sm text-slate-300">Without two-factor authentication, anyone with your password can manage this site and its customers.</p>
+              <p className="text-sm text-app-muted-foreground">Without two-factor authentication, anyone with your password can manage this site and its customers.</p>
               {errorBox}
               <Button type="button" className="gap-2" disabled={busy} onClick={() => { void start(); }} data-testid="mfa-enable">
                 <ShieldCheck className="h-4 w-4" />{busy ? 'Starting…' : 'Set up two-factor'}

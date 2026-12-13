@@ -116,6 +116,9 @@ type CloudRecoveryHandoff struct {
 	DeploymentID          string    `json:"deployment_id"`
 	RecoveryKey           string    `json:"recovery_idempotency_key"`
 	State                 string    `json:"state"`
+	FailureKind           string    `json:"failure_kind,omitempty"`
+	CandidateID           string    `json:"candidate_id,omitempty"`
+	EvidenceRunID         string    `json:"evidence_run_id,omitempty"`
 	CurrentReleaseDigest  string    `json:"current_release_digest,omitempty"`
 	LastGoodReleaseDigest string    `json:"last_good_release_digest,omitempty"`
 	VerificationState     string    `json:"verification_state"`
@@ -190,30 +193,41 @@ type CloudLeaseRenewalReceipt struct {
 // hand-off. The owner operation key and immutable digest bind every retry to
 // the same request; receipt is only populated after owner validation.
 type CloudStep struct {
-	OperationID               string          `json:"operation_id"`
-	Fence                     uint64          `json:"fence,omitempty"`
-	RequestKey                string          `json:"request_key"`
-	RequestDigest             string          `json:"request_digest"`
-	State                     string          `json:"state"`
-	DeploymentID              string          `json:"deployment_id,omitempty"`
-	OwnerOperationID          string          `json:"owner_operation_id,omitempty"`
-	Receipt                   json.RawMessage `json:"receipt,omitempty"`
-	VerificationReceipt       json.RawMessage `json:"verification_receipt,omitempty"`
-	VerificationKey           string          `json:"verification_key,omitempty"`
-	VerificationRequestDigest string          `json:"verification_request_digest,omitempty"`
-	VerificationState         string          `json:"verification_state,omitempty"`
-	VerificationAttemptedAt   *time.Time      `json:"verification_attempted_at,omitempty"`
-	RecoveryIdempotencyKey    string          `json:"recovery_idempotency_key,omitempty"`
-	RecoveryOwnerOperationID  string          `json:"recovery_owner_operation_id,omitempty"`
-	RecoveryState             string          `json:"recovery_state,omitempty"`
-	RecoveryPreviewRef        string          `json:"recovery_preview_ref,omitempty"`
-	RecoveryReceipt           json.RawMessage `json:"recovery_receipt,omitempty"`
-	RecoveryReason            string          `json:"recovery_reason,omitempty"`
-	Reason                    string          `json:"reason,omitempty"`
-	ManagedDNSState           string          `json:"managed_dns_state,omitempty"`
-	ManagedDNSReason          string          `json:"managed_dns_reason,omitempty"`
-	ManagedDNSEvidenceSHA256  string          `json:"managed_dns_evidence_sha256,omitempty"`
-	UpdatedAt                 time.Time       `json:"updated_at"`
+	OperationID                             string          `json:"operation_id"`
+	Fence                                   uint64          `json:"fence,omitempty"`
+	RequestKey                              string          `json:"request_key"`
+	RequestDigest                           string          `json:"request_digest"`
+	State                                   string          `json:"state"`
+	DeploymentID                            string          `json:"deployment_id,omitempty"`
+	OwnerOperationID                        string          `json:"owner_operation_id,omitempty"`
+	Receipt                                 json.RawMessage `json:"receipt,omitempty"`
+	VerificationReceipt                     json.RawMessage `json:"verification_receipt,omitempty"`
+	VerificationKey                         string          `json:"verification_key,omitempty"`
+	VerificationRequestDigest               string          `json:"verification_request_digest,omitempty"`
+	VerificationState                       string          `json:"verification_state,omitempty"`
+	VerificationAttemptedAt                 *time.Time      `json:"verification_attempted_at,omitempty"`
+	RecoveryIdempotencyKey                  string          `json:"recovery_idempotency_key,omitempty"`
+	RecoveryOwnerOperationID                string          `json:"recovery_owner_operation_id,omitempty"`
+	RecoveryState                           string          `json:"recovery_state,omitempty"`
+	RecoveryPreviewRef                      string          `json:"recovery_preview_ref,omitempty"`
+	RecoveryReceipt                         json.RawMessage `json:"recovery_receipt,omitempty"`
+	RecoveryReleaseDigest                   string          `json:"recovery_release_digest,omitempty"`
+	RecoveryReason                          string          `json:"recovery_reason,omitempty"`
+	RecoveryTargetVerificationReceipt       json.RawMessage `json:"recovery_target_verification_receipt,omitempty"`
+	RecoveryTargetVerificationKey           string          `json:"recovery_target_verification_key,omitempty"`
+	RecoveryTargetVerificationRequestDigest string          `json:"recovery_target_verification_request_digest,omitempty"`
+	RecoveryTargetVerificationState         string          `json:"recovery_target_verification_state,omitempty"`
+	RecoveryTargetVerificationAttemptedAt   *time.Time      `json:"recovery_target_verification_attempted_at,omitempty"`
+	Reason                                  string          `json:"reason,omitempty"`
+	ManagedDNSState                         string          `json:"managed_dns_state,omitempty"`
+	ManagedDNSReason                        string          `json:"managed_dns_reason,omitempty"`
+	ManagedDNSEvidenceSHA256                string          `json:"managed_dns_evidence_sha256,omitempty"`
+	TargetVerificationReceipt               json.RawMessage `json:"target_verification_receipt,omitempty"`
+	TargetVerificationKey                   string          `json:"target_verification_key,omitempty"`
+	TargetVerificationRequestDigest         string          `json:"target_verification_request_digest,omitempty"`
+	TargetVerificationState                 string          `json:"target_verification_state,omitempty"`
+	TargetVerificationAttemptedAt           *time.Time      `json:"target_verification_attempted_at,omitempty"`
+	UpdatedAt                               time.Time       `json:"updated_at"`
 }
 
 // CloudVerificationResumer performs only a fresh, read-only health check for
@@ -233,11 +247,34 @@ type CloudRecoveryOperation struct {
 	Status                      string
 	ExpectedCurrentBundleSHA256 string
 	LastGoodReleaseDigest       string
+	ReleaseDigest               string
 	ReviewRef                   string
 	PreviewRef                  string
 	DataCompatibility           string
 	ReceiptJSON                 json.RawMessage
 	Error                       string
+}
+
+// CloudRecoveryTargetVerificationRequest carries the exact finalized candidate
+// selected from the owner-bound recovered release identity. The verifier only
+// performs a fresh read-only Test Genie observation; S2C recovery start remains
+// a separate human-authorized operation.
+type CloudRecoveryTargetVerificationRequest struct {
+	OperationID              string
+	RecoveryOwnerOperationID string
+	ReleaseID                string
+	ProfileID                string
+	DeploymentID             string
+	TargetKey                string
+	DestinationDomain        string
+	ReleaseDigest            string
+	BundleSHA256             string
+	CandidateIntent          *CandidateIntentRecord
+	Candidate                *CandidateRecord
+}
+
+type CloudRecoveryTargetVerifier interface {
+	VerifyRecoveredCloudTarget(context.Context, CloudRecoveryTargetVerificationRequest) (*CloudStep, error)
 }
 
 type CloudRecoveryOperationReader interface {
@@ -255,6 +292,18 @@ func CloudRecoveryIdempotencyKey(operationID string) string {
 // scoped to one canonical release operation.
 func CloudVerificationIdempotencyKey(operationID string) string {
 	return "dm-cloud-verification:" + operationID
+}
+
+// CloudTargetVerificationIdempotencyKey is stable across process restart and
+// independently scopes Test Genie target observation to one release operation.
+func CloudTargetVerificationIdempotencyKey(operationID string) string {
+	return "dm-cloud-target-verification:" + operationID
+}
+
+// CloudRecoveryTargetVerificationIdempotencyKey scopes a fresh target journey
+// to one human-started recovery operation and survives DM process restart.
+func CloudRecoveryTargetVerificationIdempotencyKey(operationID, recoveryOperationID string) string {
+	return "dm-cloud-recovery-target-verification:" + operationID + ":" + recoveryOperationID
 }
 
 // CloudStepRepository stores and reads the per-operation cloud hand-off.
@@ -366,6 +415,7 @@ type RecoveryReceipt struct {
 	Outcome               string    `json:"outcome"`
 	Health                string    `json:"health"`
 	BundleSHA256          string    `json:"bundle_sha256,omitempty"`
+	ReleaseDigest         string    `json:"release_digest,omitempty"`
 	ExternalReceipt       string    `json:"external_receipt"`
 	ObservedAt            time.Time `json:"observed_at"`
 	DryRun                bool      `json:"dry_run"`
@@ -450,6 +500,38 @@ type ReadinessApproval struct {
 	PolicyVersion         int
 	Status                string
 	ApprovedAt            *time.Time
+	CloudUpdatePreview    *CloudUpdatePreview
+}
+
+// CloudUpdatePreview is the exact S2C plan identity projected from the
+// persisted owner-produced readiness evidence. It carries the owner's record
+// timestamp; that value is not a live target observation.
+type CloudUpdatePreview struct {
+	SchemaVersion               string    `json:"schema_version"`
+	DeploymentID                string    `json:"deployment_id"`
+	TargetID                    string    `json:"target_id"`
+	TargetFingerprint           string    `json:"target_fingerprint"`
+	DeploymentFence             uint64    `json:"deployment_fence"`
+	CurrentBundleSHA256         string    `json:"current_bundle_sha256"`
+	CurrentReleaseDigest        string    `json:"current_release_digest"`
+	CandidateID                 string    `json:"candidate_id"`
+	CandidateReleaseDigest      string    `json:"candidate_release_digest,omitempty"`
+	CandidateSourceRevision     string    `json:"candidate_source_revision,omitempty"`
+	CandidateSourceDirty        bool      `json:"candidate_source_dirty"`
+	CandidateReleaseTrustMode   string    `json:"candidate_release_trust_mode,omitempty"`
+	CandidateReleaseSignerKeyID string    `json:"candidate_release_signer_key_id,omitempty"`
+	CandidateManifestDigest     string    `json:"candidate_manifest_digest"`
+	CandidateBundleSHA256       string    `json:"candidate_bundle_sha256"`
+	CandidateBundleSizeBytes    int64     `json:"candidate_bundle_size_bytes"`
+	PlanDigest                  string    `json:"plan_digest"`
+	PreviewJSON                 string    `json:"preview_json"`
+	ChangeSummary               string    `json:"change_summary"`
+	DataEffects                 []string  `json:"data_effects"`
+	DowntimeSummary             string    `json:"downtime_summary"`
+	RecoverySummary             string    `json:"recovery_summary"`
+	DataCompatibility           string    `json:"data_compatibility"`
+	DataCompatibilityEvidence   string    `json:"data_compatibility_evidence"`
+	CurrentDeploymentObservedAt time.Time `json:"current_deployment_observed_at"`
 }
 
 func (a ReadinessApproval) ReleaseBinding() (ReviewBinding, error) {
@@ -560,10 +642,16 @@ type StartRequest struct {
 	ReleasedBy                    string          `json:"released_by,omitempty"`
 	Platforms                     []string        `json:"platforms,omitempty"`
 	CloudManifest                 json.RawMessage `json:"cloud_manifest,omitempty"`
+	CloudExistingDeploymentID     string          `json:"cloud_existing_deployment_id,omitempty"`
+	CloudTargetID                 string          `json:"cloud_target_id,omitempty"`
+	CloudDataCompatibility        string          `json:"cloud_data_compatibility,omitempty"`
 	CloudDeploymentName           string          `json:"cloud_deployment_name,omitempty"`
 	CloudBundlePath               string          `json:"cloud_bundle_path,omitempty"`
 	CloudBundleSHA256             string          `json:"cloud_bundle_sha256,omitempty"`
 	CloudBundleSizeBytes          int64           `json:"cloud_bundle_size_bytes,omitempty"`
+	CloudReviewedPlanDigest       string          `json:"cloud_reviewed_plan_digest,omitempty"`
+	CloudCandidateReleaseDigest   string          `json:"cloud_candidate_release_digest,omitempty"`
+	CloudCandidateSourceRevision  string          `json:"cloud_candidate_source_revision,omitempty"`
 	CloudRunPreflight             bool            `json:"cloud_run_preflight,omitempty"`
 	CloudSpendQuoteIdempotencyKey string          `json:"cloud_spend_quote_idempotency_key,omitempty"`
 	CloudComputeManagerInstanceID string          `json:"cloud_compute_manager_instance_id,omitempty"`

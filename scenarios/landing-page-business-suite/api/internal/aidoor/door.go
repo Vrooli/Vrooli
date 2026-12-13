@@ -416,8 +416,8 @@ func (d *Door) settle(ctx context.Context, key Key, result receipt) error {
 	if err := d.Wallet.FinalizeFeatureReservationWithCost(ctx, key.Account, result.OperationID, result.Credits, key.App, result.Model, result.CostMicros, result.PromptTokens, result.CompletionTokens, result.Supplier, result.FeatureID); err != nil {
 		return err
 	}
-	var charged int64
-	if err := d.Keys.DB.QueryRowContext(ctx, `SELECT charged_amount FROM business_account_credit_reservations WHERE id=$1 AND business_account_id=$2`, result.OperationID, key.Account).Scan(&charged); err != nil {
+	charged, err := d.Keys.chargedReservationAmount(ctx, result.OperationID, key.Account)
+	if err != nil {
 		return err
 	}
 	return d.Keys.SettleCap(ctx, result.OperationID, charged)

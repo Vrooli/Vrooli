@@ -12,7 +12,7 @@ import (
 func TestRecommendedSignalStudioSeedDecodesAndValidates(t *testing.T) {
 	document, err := Recommended()
 	require.NoError(t, err)
-	require.Equal(t, []string{"web-console", "system-monitor", "browser-automation-studio", "backdrop-studio"}, document.Bundle.AppOrder)
+	require.Equal(t, []string{"web-console", "system-monitor", "browser-automation-studio", "graphics-studio"}, document.Bundle.AppOrder)
 
 	apps := make(map[string]struct {
 		enabled     bool
@@ -45,7 +45,7 @@ func TestRecommendedSignalStudioSeedDecodesAndValidates(t *testing.T) {
 		enabled     bool
 		visibility  string
 		publication string
-	}{false, "private", "draft"}, apps["backdrop-studio"])
+	}{false, "private", "draft"}, apps["graphics-studio"])
 
 	require.Contains(t, document.Strings["en"]["bas.preservation.source_ref"], "presentation-preservation/inventory.json#after.profile")
 	require.Equal(t, "bas-disabled-profile-migration-v1", document.Strings["en"]["bas.preservation.inventory_id"])
@@ -91,7 +91,7 @@ func TestRecommendedSignalStudioBackdropStudiesPairStylesWithAssets(t *testing.T
 
 func TestRecommendedSignalStudioBackdropHeroActionTargetsDetails(t *testing.T) {
 	document := loadSeed(t)
-	page := seedPage(t, document, "backdrop-studio")
+	page := seedPage(t, document, "graphics-studio")
 	require.NotEmpty(t, page.Blocks)
 	hero, ok := page.Blocks[0].Content.(presentation.ProductHeroContent)
 	require.True(t, ok)
@@ -108,7 +108,7 @@ func TestRecommendedSignalStudioBackdropDisplayLabelsCoverDetailAndBundle(t *tes
 	for _, assetID := range assetIDs {
 		t.Run("missing "+assetID, func(t *testing.T) {
 			document := loadSeed(t)
-			page := seedPage(t, document, "backdrop-studio")
+			page := seedPage(t, document, "graphics-studio")
 			delete(page.Display.AssetLabels, assetID)
 			err := document.Validate()
 			var validation *presentation.ValidationError
@@ -126,15 +126,15 @@ func TestRecommendedSignalStudioBackdropDisplayLabelsCoverDetailAndBundle(t *tes
 
 	document := loadSeed(t)
 	detail, err := presentation.Resolve(document, presentation.ResolveRequest{
-		Route: "/apps/backdrop-studio", PreviewRevision: "recommended-draft-v1", PreviewAuthorized: true,
+		Route: "/apps/graphics-studio", PreviewRevision: "recommended-draft-v1", PreviewAuthorized: true,
 	})
 	require.NoError(t, err)
-	require.Equal(t, "backdrop-studio", detail.AppKey)
+	require.Equal(t, "graphics-studio", detail.AppKey)
 	require.Len(t, detail.Assets, len(assetIDs))
 	require.Len(t, detail.Page.Display.AssetLabels, len(assetIDs))
 
 	for i := range document.Apps {
-		if document.Apps[i].Key == "web-console" || document.Apps[i].Key == "backdrop-studio" {
+		if document.Apps[i].Key == "web-console" || document.Apps[i].Key == "graphics-studio" {
 			document.Apps[i].Enabled = true
 			document.Apps[i].Visibility = presentation.VisibilityPublic
 			document.Apps[i].Publication = presentation.PublicationPublished
@@ -180,7 +180,7 @@ func TestRecommendedSignalStudioSeedResolvesAquilaAndVega(t *testing.T) {
 
 func TestRecommendedSignalStudioSeedPrivateDetailPreviewRoundTrips(t *testing.T) {
 	document := loadSeed(t)
-	for _, appKey := range []string{"browser-automation-studio", "backdrop-studio"} {
+	for _, appKey := range []string{"browser-automation-studio", "graphics-studio"} {
 		route := "/apps/" + appKey
 		_, err := presentation.Resolve(document, presentation.ResolveRequest{Route: route})
 		require.ErrorIs(t, err, presentation.ErrNotFound)

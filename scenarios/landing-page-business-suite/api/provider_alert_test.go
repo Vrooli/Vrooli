@@ -2,7 +2,10 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"testing"
+
+	"github.com/vrooli/api-core/database"
 
 	"landing-page-business-suite-api/internal/providerprobe"
 )
@@ -12,6 +15,7 @@ import (
 func TestDispatchProviderAlertIsIdempotentWithinAWindow(t *testing.T) {
 	server, cleanup := setupTestServer(t)
 	defer cleanup()
+	server.routedDB = database.NewFromPrimary(server.db.(*sql.DB))
 	result := providerprobe.Result{
 		Provider: "smtp", Capability: "customer sign-in email",
 		Status: providerprobe.StatusFail, Detail: "535 Authentication failed",
@@ -42,6 +46,7 @@ func TestDispatchProviderAlertIsIdempotentWithinAWindow(t *testing.T) {
 func TestDispatchProviderAlertRecordsSkippedWithoutAWebhook(t *testing.T) {
 	server, cleanup := setupTestServer(t)
 	defer cleanup()
+	server.routedDB = database.NewFromPrimary(server.db.(*sql.DB))
 	alertType := "provider_credential_unusable:stripe"
 	if _, err := server.db.Exec(`DELETE FROM auth_alert_log WHERE alert_type = $1`, alertType); err != nil {
 		t.Fatalf("clean alert log: %v", err)

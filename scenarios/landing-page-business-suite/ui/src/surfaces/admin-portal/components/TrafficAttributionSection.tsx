@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../../shared/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../shared/ui/select';
+import { Progress } from '@vrooli/react-component-library/Progress/1';
+import '../presentation/admin-progress.css';
 import {
   getTrafficBreakdown,
   getTrafficSeries,
@@ -49,34 +51,35 @@ export function TrafficAttributionSection({ range }: Props) {
 
   return (
     <section className="mb-8 grid gap-6 xl:grid-cols-[1.15fr_0.85fr]" data-testid="traffic-attribution">
-      <Card className="border-white/10 bg-white/5">
+      <Card className="border-app-foreground/10 bg-app-foreground/5">
         <CardHeader className="flex flex-row items-start justify-between gap-4">
           <div>
             <CardTitle>Traffic over time</CardTitle>
-            <CardDescription className="text-slate-400">Unique visitors by day in the selected window.</CardDescription>
+            <CardDescription className="text-app-muted-foreground">Unique visitors by day in the selected window.</CardDescription>
           </div>
-          <span className="text-xs text-slate-500">{series?.unit ?? 'count'}</span>
+          <span className="text-xs text-app-muted-foreground">{series?.unit ?? 'count'}</span>
         </CardHeader>
         <CardContent>
-          {error ? <p className="text-sm text-amber-200">Traffic observations are temporarily unavailable.</p> : series?.points.length ? (
+          {error ? <p className="text-sm text-app-warning">Traffic observations are temporarily unavailable.</p> : series?.points.length ? (
             <div className="flex h-44 items-end gap-1" data-testid="traffic-series">
-              {series.points.map((point) => (
-                <div key={point.bucket_start} className="group flex h-full flex-1 flex-col justify-end" title={`${new Date(point.bucket_start).toLocaleDateString()}: ${point.value.toLocaleString()}`}>
-                  <div className="min-h-1 rounded-t bg-sky-400/80" style={{ height: `${String(Math.max((point.value / maxSeriesValue) * 100, 2))}%` }} />
-                </div>
-              ))}
+              {series.points.map((point) => {
+                const height = { height: `${String(Math.max((point.value / maxSeriesValue) * 100, 2))}%` } as CSSProperties;
+                return <div key={point.bucket_start} className="group flex h-full flex-1 flex-col justify-end" title={`${new Date(point.bucket_start).toLocaleDateString()}: ${point.value.toLocaleString()}`}>
+                  <div className="min-h-1 rounded-t bg-app-info/80" style={height} />
+                </div>;
+              })}
             </div>
           ) : (
-            <div className="py-16 text-center text-sm text-slate-400" data-testid="traffic-series-empty">No enriched traffic data exists for this window.</div>
+            <div className="py-16 text-center text-sm text-app-muted-foreground" data-testid="traffic-series-empty">No enriched traffic data exists for this window.</div>
           )}
         </CardContent>
       </Card>
 
-      <Card className="border-white/10 bg-white/5">
+      <Card className="border-app-foreground/10 bg-app-foreground/5">
         <CardHeader className="flex flex-row items-start justify-between gap-4">
           <div>
             <CardTitle>Traffic attribution</CardTitle>
-            <CardDescription className="text-slate-400">Ranked visitors, conversions, and revenue.</CardDescription>
+            <CardDescription className="text-app-muted-foreground">Ranked visitors, conversions, and revenue.</CardDescription>
           </div>
           <Select value={dimension} onValueChange={(value) => { setDimension(value as TrafficDimensionKey); }}>
             <SelectTrigger className="w-44" data-testid="traffic-dimension-select"><SelectValue /></SelectTrigger>
@@ -84,8 +87,8 @@ export function TrafficAttributionSection({ range }: Props) {
           </Select>
         </CardHeader>
         <CardContent>
-          {error ? <p className="text-sm text-amber-200">Traffic observations are temporarily unavailable.</p> : !hasEnrichedData ? (
-            <div className="py-12 text-center text-sm text-slate-400" data-testid="traffic-breakdown-empty">
+          {error ? <p className="text-sm text-app-warning">Traffic observations are temporarily unavailable.</p> : !hasEnrichedData ? (
+            <div className="py-12 text-center text-sm text-app-muted-foreground" data-testid="traffic-breakdown-empty">
               No enriched traffic data exists for this window. Older events may predate attribution enrichment.
             </div>
           ) : (
@@ -93,18 +96,18 @@ export function TrafficAttributionSection({ range }: Props) {
               {breakdown?.rows.map((row) => (
                 <div key={row.key}>
                   <div className="mb-1 flex items-center justify-between gap-3 text-sm">
-                    <span className="truncate text-slate-200">{row.label}</span>
-                    <span className="shrink-0 text-slate-400">{row.visitors.toLocaleString()} · {(row.share * 100).toFixed(1)}%</span>
+                    <span className="truncate text-app-muted-foreground">{row.label}</span>
+                    <span className="shrink-0 text-app-muted-foreground">{row.visitors.toLocaleString()} · {(row.share * 100).toFixed(1)}%</span>
                   </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-sky-400" style={{ width: `${String(Math.min(row.share * 100, 100))}%` }} /></div>
-                  <div className="mt-1 text-xs text-slate-500">{row.conversions.toLocaleString()} conversions · {breakdown.currency.toUpperCase()} {(row.revenue_minor / 100).toFixed(2)}</div>
+                  <Progress className="admin-progress admin-progress--info" label={`${row.label} traffic share`} value={Math.min(row.share * 100, 100)} showValue={false} size="md" />
+                  <div className="mt-1 text-xs text-app-muted-foreground">{row.conversions.toLocaleString()} conversions · {breakdown.currency.toUpperCase()} {(row.revenue_minor / 100).toFixed(2)}</div>
                 </div>
               ))}
             </div>
           )}
         </CardContent>
       </Card>
-      <p className="xl:col-span-2 text-xs text-slate-500" data-testid="traffic-count-semantics">Visitors: unique stable visitor IDs ({breakdown?.total_visitors.toLocaleString() ?? '—'} in this attribution view).</p>
+      <p className="xl:col-span-2 text-xs text-app-muted-foreground" data-testid="traffic-count-semantics">Visitors: unique stable visitor IDs ({breakdown?.total_visitors.toLocaleString() ?? '—'} in this attribution view).</p>
     </section>
   );
 }
@@ -125,17 +128,17 @@ export function RevenueByCampaign({ range }: Props) {
   }, [range.startDate, range.endDate]);
 
   return (
-    <Card className="border-white/10 bg-white/5" data-testid="revenue-by-campaign">
+    <Card className="border-app-foreground/10 bg-app-foreground/5" data-testid="revenue-by-campaign">
       <CardHeader>
         <CardTitle>Revenue by campaign</CardTitle>
-        <CardDescription className="text-slate-400">Successful checkout revenue joined to first-touch campaign attribution.</CardDescription>
+        <CardDescription className="text-app-muted-foreground">Successful checkout revenue joined to first-touch campaign attribution.</CardDescription>
       </CardHeader>
       <CardContent>
-        {unavailable ? <p className="text-sm text-amber-200">Campaign revenue observations are temporarily unavailable.</p> : !breakdown?.rows.length ? (
-          <p className="py-8 text-center text-sm text-slate-400">No enriched campaign revenue exists for this window.</p>
+        {unavailable ? <p className="text-sm text-app-warning">Campaign revenue observations are temporarily unavailable.</p> : !breakdown?.rows.length ? (
+          <p className="py-8 text-center text-sm text-app-muted-foreground">No enriched campaign revenue exists for this window.</p>
         ) : (
           <div className="space-y-3">
-            {breakdown.rows.map((row) => <div key={row.key} className="flex items-center justify-between gap-4 border-b border-white/5 py-2 text-sm"><span className="truncate text-slate-200">{row.label}</span><span className="shrink-0 font-medium text-emerald-300">{breakdown.currency.toUpperCase()} {(row.revenue_minor / 100).toFixed(2)}</span></div>)}
+            {breakdown.rows.map((row) => <div key={row.key} className="flex items-center justify-between gap-4 border-b border-app-foreground/5 py-2 text-sm"><span className="truncate text-app-muted-foreground">{row.label}</span><span className="shrink-0 font-medium text-app-success">{breakdown.currency.toUpperCase()} {(row.revenue_minor / 100).toFixed(2)}</span></div>)}
           </div>
         )}
       </CardContent>

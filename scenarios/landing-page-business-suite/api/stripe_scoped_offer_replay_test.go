@@ -34,7 +34,8 @@ func TestScopedOfferCheckoutCallbackReplay(t *testing.T) {
 
 	audio := scopedReplayOffer{"price_at7_audio", "audio-tools", "transcribe", 1000}
 	web := webConsoleReplayOffer
-	offers := map[string]scopedReplayOffer{audio.priceID: audio, web.priceID: web}
+	vega := scopedReplayOffer{"price_at7_vega", "system-monitor", "observe", 900}
+	offers := map[string]scopedReplayOffer{audio.priceID: audio, web.priceID: web, vega.priceID: vega}
 	for _, plan := range offers {
 		insertBundlePrice(t, db, productID, plan.priceID, plan.app, "pro", "month", "usd", plan.amount, false, "", 0, 0, "", 0, 0, 1, plan.amount/100, "none", sessionTypeSubscription, map[string]interface{}{
 			"app_entitlements": map[string]interface{}{plan.app: map[string]interface{}{"features": []interface{}{plan.feature}, "limits": map[string]interface{}{"ai_credits": int64(100)}}},
@@ -98,6 +99,7 @@ func TestScopedOfferCheckoutCallbackReplay(t *testing.T) {
 		{"audio_retry_after_rollback", audio},
 		{"audio_concurrent_callbacks", audio},
 		{"second_app_replay", web},
+		{"vega_checkout_replay", vega},
 	} {
 		for attempt := 1; attempt <= 5; attempt++ {
 			t.Run(fmt.Sprintf("%s/%d", cohort.name, attempt), func(t *testing.T) {
@@ -206,7 +208,7 @@ func TestScopedOfferCheckoutCallbackReplay(t *testing.T) {
 				require.NoError(t, err)
 				decision := monetization.StatusDecision(lease, "/pricing")
 				require.True(t, monetization.FeatureDecisionForApp(lease, cohort.plan.app, cohort.plan.feature, 0, decision).Allowed)
-				for _, app := range []string{audio.app, web.app} {
+				for _, app := range []string{audio.app, web.app, vega.app} {
 					if app != cohort.plan.app {
 						require.False(t, monetization.StatusDecisionForApp(lease, app, "/pricing").Allowed)
 					}

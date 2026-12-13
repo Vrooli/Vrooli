@@ -7,7 +7,7 @@ import {
  * Useful for layouts that manage vertical rhythm separately.
  */
 export const inputBaseClassName =
-  'min-h-0 w-full rounded-lg border border-white/10 bg-surface-primary/70 px-3 py-2 text-base text-white placeholder:text-slate-500 focus:border-white/20 focus:outline-none focus:ring-1 focus:ring-white/20 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm';
+  'min-h-0 w-full rounded-lg border border-app-foreground/10 bg-surface-primary/70 px-3 py-2 text-base text-app-foreground placeholder:text-app-muted-foreground focus:border-app-foreground/20 focus:outline-none focus:ring-1 focus:ring-app-foreground/20 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm';
 
 /**
  * Common input className for consistency across admin forms.

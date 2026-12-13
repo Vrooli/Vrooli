@@ -1,9 +1,8 @@
 import {
   AppShell as LibraryAppShell,
-  type AppShellLinkProps,
   type AppShellNavItem,
 } from "@vrooli/react-component-library/AppShell/2";
-import { useLocation, NavLink } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutGrid,
   FolderTree,
@@ -21,6 +20,7 @@ interface LayoutProps {
 
 export function Layout({ children }: LayoutProps) {
   const location = useLocation();
+  const navigate = useNavigate();
 
   const navItems: AppShellNavItem[] = [
     { id: "dashboard", href: "/", label: "Dashboard", shortLabel: "Home", icon: <LayoutGrid className="h-4 w-4" />, current: location.pathname === "/", mobile: true },
@@ -33,17 +33,13 @@ export function Layout({ children }: LayoutProps) {
     { id: "telemetry", href: "/telemetry", label: "Telemetry", icon: <Monitor className="h-4 w-4" />, current: location.pathname.startsWith("/telemetry"), mobile: false },
   ];
 
-  const renderLink = (item: AppShellNavItem, { href: _href, children, ...props }: AppShellLinkProps) => (
-    <NavLink to={item.href} end={item.href === "/"} {...props}>{children}</NavLink>
-  );
-
   return (
     <LibraryAppShell
       brand="Deployment Manager"
       brandMark={<Settings aria-hidden className="h-4 w-4" />}
       brandHref="/"
       items={navItems}
-      renderLink={renderLink}
+      onNavigate={(item) => navigate(item.href)}
       density="sidebar"
       mobileNav="menu-tabs"
       mainMode="scroll"
@@ -55,7 +51,7 @@ export function Layout({ children }: LayoutProps) {
       closeLabel="Close navigation"
       testId="deployment-manager-app-shell"
     >
-      {children}
+		{children ? <>{children}</> : null}
     </LibraryAppShell>
   );
 }

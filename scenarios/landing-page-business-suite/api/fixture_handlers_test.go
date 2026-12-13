@@ -10,8 +10,51 @@ import (
 	"testing"
 	"time"
 
+	"github.com/DATA-DOG/go-sqlmock"
 	"github.com/vrooli/api-core/database"
 )
+
+func TestFixtureBalanceReturnsZeroWhenWalletIsMissing(t *testing.T) {
+	primary, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer primary.Close()
+	mock.ExpectQuery("SELECT COALESCE\\(balance_credits, 0\\) FROM credit_wallets WHERE customer_email = \\$1").
+		WithArgs("missing@example.test").WillReturnRows(sqlmock.NewRows([]string{"balance"}))
+
+	srv := &Server{routedDB: database.NewFromPrimary(primary)}
+	req := httptest.NewRequest(http.MethodGet, "http://localhost:1234/api/v1/dev/fixtures/balance?email=missing%40example.test", nil)
+	response := httptest.NewRecorder()
+	srv.fixtureBalance(response, req)
+	if response.Code != http.StatusOK || !bytes.Contains(response.Body.Bytes(), []byte(`"credit_balance":0`)) {
+		t.Fatalf("fixture balance response = %d %s", response.Code, response.Body.String())
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestFixtureZeroPreservesResponse(t *testing.T) {
+	primary, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer primary.Close()
+	mock.ExpectExec("UPDATE credit_wallets SET balance_credits = 0, updated_at = NOW\\(\\) WHERE customer_email = \\$1").
+		WithArgs("person@example.test").WillReturnResult(sqlmock.NewResult(0, 1))
+
+	srv := &Server{routedDB: database.NewFromPrimary(primary)}
+	req := httptest.NewRequest(http.MethodPost, "http://localhost:1234/api/v1/dev/fixtures/zero", bytes.NewBufferString(`{"email":"Person@example.test"}`))
+	response := httptest.NewRecorder()
+	srv.fixtureZero(response, req)
+	if response.Code != http.StatusOK || !bytes.Contains(response.Body.Bytes(), []byte(`"email":"person@example.test"`)) || !bytes.Contains(response.Body.Bytes(), []byte(`"credit_balance":0`)) {
+		t.Fatalf("fixture zero response = %d %s", response.Code, response.Body.String())
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatal(err)
+	}
+}
 
 func TestFixtureRequestAllowedOnlyOnLoopbackDevelopmentAuthority(t *testing.T) {
 	tests := []struct {

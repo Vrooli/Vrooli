@@ -14,7 +14,7 @@ vi.mock('../components/PageHeader', () => ({ PageHeader: ({ title, actions }: { 
 vi.mock('../components/HeaderConfigurator', () => ({ HeaderConfigurator: () => <div>Header configurator</div> }));
 vi.mock('../components/RuntimeSignalStrip', () => ({ RuntimeSignalStrip: () => <div>Runtime signal</div> }));
 const toast = { success: vi.fn(), error: vi.fn() };
-vi.mock('../../../shared/ui/useToast', () => ({ useToast: () => toast }));
+vi.mock('../../../shared/ui/useNotifications', () => ({ useNotifications: () => toast }));
 
 function formState(overrides: Record<string, unknown> = {}) {
   return { variant: null, sections: [], loading: false, error: null, validationError: null, variantSpace: null, axesSelection: {}, updateAxesSelection: vi.fn(), form: { name: '', slug: '', description: '', weight: 50 }, updateFormField: vi.fn(), headerConfig: {}, setHeaderConfig: vi.fn(), setActiveTab: vi.fn(), isJsonTab: false, currentSaving: false, savingLabel: 'Save Variant', snapshotDraft: '{"variant":{},"sections":[]}', setSnapshotDraft: vi.fn(), snapshotError: null, snapshotLoading: false, schemaIssues: [], copyStatus: null, handleSave: vi.fn().mockResolvedValue({ success: true }), handleSaveJson: vi.fn(), handleEditorMount: vi.fn(), handleCopyIssues: vi.fn(), handleCopySchema: vi.fn(), ...overrides } as unknown as ReturnType<typeof variantHook.useVariantForm>;

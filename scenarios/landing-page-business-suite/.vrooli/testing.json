@@ -102,7 +102,7 @@
               "api/internal/testutil"
             ]
           },
-          "runner_profile": "default",
+          "runner_profile": "long_stream",
           "test_kind": "unit",
           "adapter": {
             "id": "go",
@@ -211,6 +211,16 @@
           "memory_bytes": 536870912,
           "max_workers": 1,
           "timeout_seconds": 600,
+          "no_output_timeout_seconds": 180,
+          "sharding": "none",
+          "network": "allow",
+          "filesystem": "workspace"
+        },
+        "long_stream": {
+          "cpu_weight": 1,
+          "memory_bytes": 536870912,
+          "max_workers": 1,
+          "timeout_seconds": 900,
           "no_output_timeout_seconds": 180,
           "sharding": "none",
           "network": "allow",

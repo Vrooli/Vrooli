@@ -50,16 +50,16 @@
 - [ ] OT-P0-018 | Archived variant handling | Archived variants remain queryable for analytics but ineligible for random selection
 
 #### Metrics Core
-- [ ] OT-P0-019 | Event variant tagging | All events (page view, scroll, clicks, forms, conversions) include variant_id in payload
-- [ ] OT-P0-020 | Analytics variant filtering | Admin analytics view filters stats by variant and time range
-- [ ] OT-P0-021 | Minimum event coverage | System emits events for: page_view, scroll_depth (bands), click (element ID), form_submit, conversion (Stripe success)
-- [ ] OT-P0-022 | Metrics idempotency | Metrics ingestion is idempotent or deduplicated to avoid double-counting on retries
+- [x] OT-P0-019 | Event variant tagging | All events (page view, scroll, clicks, forms, conversions) include variant_id in payload
+- [x] OT-P0-020 | Analytics variant filtering | Admin analytics view filters stats by variant and time range
+- [x] OT-P0-021 | Minimum event coverage | System emits events for: page_view, scroll_depth (bands), click (element ID), form_submit, conversion (Stripe success)
+- [x] OT-P0-022 | Metrics idempotency | Metrics ingestion is idempotent or deduplicated to avoid double-counting on retries
 
 #### Payments Core
-- [ ] OT-P0-023 | Analytics summary | Analytics home shows total visitors, conversion rate per variant, top CTAs by CTR
-- [ ] OT-P0-024 | Variant detail view | Variant detail page shows views, CTA clicks, conversions, conversion rate, basic trend
+- [x] OT-P0-023 | Analytics summary | Analytics home shows total visitors, conversion rate per variant, top CTAs by CTR
+- [x] OT-P0-024 | Variant detail view | Variant detail page shows views, CTA clicks, conversions, conversion rate, basic trend
 - [ ] OT-P0-025 | Stripe credential config | Each landing page resolves Stripe secret and webhook credentials through the Vrooli credential authority; the publishable key may be exposed to the browser through the public runtime configuration
-- [ ] OT-P0-026 | Stripe routes | Each landing page includes routes for creating checkout sessions and handling webhook events
+- [x] OT-P0-026 | Stripe routes | Each landing page includes routes for creating checkout sessions and handling webhook events
 #### Landing Runtime & Fallback
 - [ ] OT-P0-031 | API-driven landing config and scope-safe failure | Public `/` and eligible app routes MUST render ordered presentation data and owner-supplied commerce from `LandingConfigService.GetLandingConfig` with optional `variant_slug`. When resolution fails, the runtime MUST use only an explicitly configured, validated fallback matching the requested bundle and app scope, or return unavailable when none exists. Any locale fallback MUST identify the resolved locale and reason. A baked generic product narrative MUST NOT replace the requested product on timeout, authorization failure or misconfiguration. This reconciles the legacy fallback target with OT-P0-035 and OT-P0-040; historical BAS fallback bytes remain preserved recovery data.
 
@@ -68,20 +68,20 @@
 - [ ] OT-P0-036 | App detail parity and bounded spotlights | When an eligible app detail route resolves, the runtime MUST reuse its single-app composition; bundle pages MUST render at most the configured page-wide app spotlight cap with matching detail links and identified hero exhibits.
 - [ ] OT-P0-037 | Complete presentation authoring | The runtime MUST source public copy, accessible labels, assets, actions, capabilities, and block order from validated versioned configuration and MUST support authenticated draft editing, preview, atomic publication, and rollback without executing configured code.
 - [x] OT-P0-038 | Product preservation and honest identity | The runtime MUST preserve recovered Browser Automation Studio material in a disabled editable app profile, identify web-console publicly as Aquila, and distinguish available capabilities from coming-soon remote-machine and device control.
-- [x] OT-P0-039 | Released visual assets | When presentation assets reference Backdrop Studio, the runtime MUST resolve released surface-specific assets with provenance, dimensions, content hashes, and legibility evidence through public same-origin delivery.
+- [x] OT-P0-039 | Released visual assets | When presentation assets reference Graphics Studio, the runtime MUST resolve released surface-specific assets with provenance, dimensions, content hashes, and legibility evidence through public same-origin delivery.
 - [x] OT-P0-040 | Scope-safe diagnostics and commerce | When presentation or delivery resolution fails, the runtime MUST report exact revision, variant, scope, and fallback diagnostics and MUST retain commerce-owned prices, entitlements, and installer availability without substituting another product.
 - [ ] OT-P0-041 | Trustworthy visual evidence | Evidence capture MUST bind assertions to the recorded page, prove desktop and mobile product journeys, and reject black, blank, frozen, mismatched, incomplete, or undecodable output with machine-readable reasons.
 
 #### Subscription, Credits, and Bundled Apps
 - [ ] OT-P0-032 | Subscription-aware pricing APIs | Backend parses Stripe metadata (products/prices/intro pricing) and exposes `GET /plans`, `POST /billing/create-checkout-session`, `POST /billing/create-credits-checkout-session`, and `GET /billing/portal-url` with correct tier/weight info for both monthly/yearly plans plus $1 intro logic.
 - [ ] OT-P0-033 | Credits + entitlements | Provide `GET /me/subscription`, `GET /me/credits`, and `GET /entitlements` endpoints that interpret `credits_per_usd`, `display_credits_multiplier`, intro grants, top-ups, donations, and return feature flags for bundled apps (with short-lived caches/offline fallback).
-- [ ] OT-P0-034 | Download gating for bundled apps | Landing config includes multi-app download sections that surface installers, release notes, and store links curated from the admin Download Settings page; downloads remain disabled until entitlements confirm an active subscription, and emit variant + plan metadata when triggered.
+- [x] OT-P0-034 | Download gating for bundled apps | Landing config includes multi-app download sections that surface installers, release notes, and store links curated from the admin Download Settings page; downloads remain disabled until entitlements confirm an active subscription, and emit variant + plan metadata when triggered.
 
 #### Security & Verification
 - [ ] OT-P0-027 | Webhook signature verification | All webhook endpoints verify Stripe signature before processing
-- [ ] OT-P0-028 | Subscription verification endpoint | Each landing page exposes GET /api/subscription/verify accepting user identity, returning active/inactive/trial/canceled
-- [ ] OT-P0-029 | Verification caching | Subscription verification responses cacheable (short TTL) with max 60s lag from webhook changes
-- [ ] OT-P0-030 | Subscription cancellation endpoint | API exposes POST /api/subscription/cancel validating user and returning status
+- [x] OT-P0-028 | Subscription verification endpoint | Each landing page exposes GET /api/subscription/verify accepting user identity, returning active/inactive/trial/canceled
+- [x] OT-P0-029 | Verification caching | Subscription verification responses cacheable (short TTL) with max 60s lag from webhook changes
+- [x] OT-P0-030 | Subscription cancellation endpoint | API exposes POST /api/subscription/cancel validating user and returning status
 
 ### 🟠 P1 – Should have post-launch
 
@@ -93,9 +93,9 @@
 
 #### Design & Branding
 - [x] OT-P1-005 | Aesthetic guidelines in template | Template specification includes `<frontend_aesthetics>` block in description for design agents
-- [ ] OT-P1-006 | Custom typography | Default template declares custom font stack (not Inter, Roboto, Arial, or system default)
-- [ ] OT-P1-007 | CSS theming | Template uses defined CSS variables for colors and spacing
-- [ ] OT-P1-008 | Non-trivial backgrounds | Template includes at least one layered gradient/shape/texture background (not flat solid)
+- [x] OT-P1-006 | Custom typography | Default template declares custom font stack (not Inter, Roboto, Arial, or system default)
+- [x] OT-P1-007 | CSS theming | Template uses defined CSS variables for colors and spacing
+- [x] OT-P1-008 | Non-trivial backgrounds | Template includes at least one layered gradient/shape/texture background (not flat solid)
 - [ ] OT-P1-009 | Video section support | Template supports at least one video demo section (URL, thumbnail, caption, layout) configurable via admin
 
 ### 🟢 P2 – Future / expansion

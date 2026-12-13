@@ -108,41 +108,41 @@ export function LegacyImportPanel({ document, documentText, contextKey, disabled
     } finally { finish(token); }
   }
 
-  return <section aria-label="Legacy snapshot import" className="min-w-0 space-y-4 rounded-xl border border-white/10 bg-slate-900/60 p-5">
+  return <section aria-label="Legacy snapshot import" className="min-w-0 space-y-4 rounded-xl border border-app-foreground/10 bg-app-surface/60 p-5">
     <h2 className="text-lg font-semibold">Import a legacy snapshot</h2>
-    <p className="text-sm text-slate-300">Private, local conversion only. Import appends recovery content to your current unsaved document. It does not save, publish, enable an app, or qualify product claims and assets. Use Save draft separately after review.</p>
+    <p className="text-sm text-app-muted-foreground">Private, local conversion only. Import appends recovery content to your current unsaved document. It does not save, publish, enable an app, or qualify product claims and assets. Use Save draft separately after review.</p>
     <fieldset disabled={unavailable} className="min-w-0 space-y-4">
       <legend className="sr-only">Legacy import source and target</legend>
       <label htmlFor={`${id}-app`} className="block text-sm">Import target app
-        <select id={`${id}-app`} className="mt-1 block w-full min-w-0 rounded-lg border border-white/20 bg-slate-900 px-3 py-3" value={selected ? appKey : ''} onChange={event => { changeInput(() => { setAppKey(event.target.value); setLocale(''); }); }}>
+        <select id={`${id}-app`} className="mt-1 block w-full min-w-0 rounded-lg border border-app-foreground/20 bg-app-surface px-3 py-3" value={selected ? appKey : ''} onChange={event => { changeInput(() => { setAppKey(event.target.value); setLocale(''); }); }}>
           <option value="">Choose a disabled, private, draft app</option>
           {apps.map((app, index) => <option key={`${app.key}:${String(index)}`} value={app.key}>{app.name || app.key} · {app.key}</option>)}
         </select>
       </label>
       <label htmlFor={`${id}-locale`} className="block text-sm">Import target locale
-        <select id={`${id}-locale`} className="mt-1 block w-full min-w-0 rounded-lg border border-white/20 bg-slate-900 px-3 py-3" disabled={!selected} value={locales.includes(locale) ? locale : ''} onChange={event => { changeInput(() => { setLocale(event.target.value); }); }}>
+        <select id={`${id}-locale`} className="mt-1 block w-full min-w-0 rounded-lg border border-app-foreground/20 bg-app-surface px-3 py-3" disabled={!selected} value={locales.includes(locale) ? locale : ''} onChange={event => { changeInput(() => { setLocale(event.target.value); }); }}>
           <option value="">Choose an exact configured page locale</option>
           {locales.map(value => <option key={value} value={value}>{value}</option>)}
         </select>
       </label>
-      {!apps.length && <p className="text-sm text-slate-300">No disabled, private, draft app is configured. Import does not create or change app eligibility.</p>}
-      {selected && !locales.length && <p className="text-sm text-slate-300">This app has no configured target page locale.</p>}
-      {selected && locale && targetCount !== 1 && <p role="alert" className="text-sm text-red-200">The selected locale must identify exactly one configured target page.</p>}
+      {!apps.length && <p className="text-sm text-app-muted-foreground">No disabled, private, draft app is configured. Import does not create or change app eligibility.</p>}
+      {selected && !locales.length && <p className="text-sm text-app-muted-foreground">This app has no configured target page locale.</p>}
+      {selected && locale && targetCount !== 1 && <p role="alert" className="text-sm text-app-danger">The selected locale must identify exactly one configured target page.</p>}
       <label htmlFor={`${id}-file`} className="block text-sm">Load legacy JSON file (maximum 1 MiB)
         <Input id={`${id}-file`} type="file" accept=".json,application/json" disabled={!!pending} onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; void readFile(file); }} />
       </label>
       <label htmlFor={`${id}-source`} className="block text-sm">Legacy snapshot JSON
         <Textarea id={`${id}-source`} value={source} rows={8} spellCheck={false} autoComplete="off" autoCapitalize="off" className="mt-1 font-mono text-sm" aria-invalid={sourceOversized || !!error} aria-describedby={`${id}-source-help${sourceOversized || error ? ` ${id}-error` : ''}`} onChange={event => { changeInput(() => { setSource(event.target.value); }); }} />
       </label>
-      <p id={`${id}-source-help`} className="text-sm text-slate-400">Paste UTF-8 JSON or load a local file, up to 1 MiB. No source URL is fetched. Changing the source or target cancels a pending import.</p>
+      <p id={`${id}-source-help`} className="text-sm text-app-muted-foreground">Paste UTF-8 JSON or load a local file, up to 1 MiB. No source URL is fetched. Changing the source or target cancels a pending import.</p>
       <Button className="h-auto whitespace-normal" disabled={!!pending || !targetValid || !source.trim() || sourceOversized} onClick={() => { void importSnapshot(); }}>Import into local document</Button>
     </fieldset>
-    {pending && <div className="flex flex-wrap items-center gap-3"><p role="status" className="text-sm text-slate-300">{pending === 'file' ? 'Reading local snapshot…' : 'Converting legacy snapshot locally…'}</p><Button variant="outline" onClick={() => { invalidate(); setError('Import cancelled. The editor document was not changed.'); }}>Cancel import</Button></div>}
-    {(sourceOversized || error) && <p id={`${id}-error`} role="alert" className="whitespace-pre-wrap break-words text-sm text-red-200">{sourceOversized ? sizeError : error}</p>}
+    {pending && <div className="flex flex-wrap items-center gap-3"><p role="status" className="text-sm text-app-muted-foreground">{pending === 'file' ? 'Reading local snapshot…' : 'Converting legacy snapshot locally…'}</p><Button variant="outline" onClick={() => { invalidate(); setError('Import cancelled. The editor document was not changed.'); }}>Cancel import</Button></div>}
+    {(sourceOversized || error) && <p id={`${id}-error`} role="alert" className="whitespace-pre-wrap break-words text-sm text-app-danger">{sourceOversized ? sizeError : error}</p>}
     {receipt && <section aria-label="Local import receipt" className="min-w-0 space-y-2">
       <h3 className="font-semibold">Local import receipt</h3>
-      <p role="status" className="text-sm text-slate-300">Imported into the local document only. Nothing was saved or published. This private receipt describes the last import, not publication approval.</p>
-      <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-black/20 p-3 text-xs" tabIndex={0} aria-label="Import receipt JSON">{receipt}</pre>
+      <p role="status" className="text-sm text-app-muted-foreground">Imported into the local document only. Nothing was saved or published. This private receipt describes the last import, not publication approval.</p>
+      <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-app-background/20 p-3 text-xs" tabIndex={0} aria-label="Import receipt JSON">{receipt}</pre>
     </section>}
   </section>;
 }

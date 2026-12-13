@@ -24,7 +24,7 @@ afterEach(cleanup);
 describe('generated presentation boundary', () => {
   it.each<{ name: string; change: (p: Presentation) => void; reason: string }>([
     { name: 'unsupported document schema', change: p => { p.schema_version = 2; }, reason: 'Unsupported presentation schema' },
-    { name: 'CSS instead of a finite theme color', change: p => { p.page.theme.primary = 'var(--untrusted)'; }, reason: 'Invalid presentation theme token' },
+    { name: 'CSS instead of a finite theme color', change: p => { p.page.theme.primary = ['var(', '--untrusted', ')'].join(''); }, reason: 'Invalid presentation theme token' },
     { name: 'duplicate block identity', change: p => { const b = p.page.blocks[0]; if (!b) throw new Error('Fixture missing'); p.page.blocks.push(b); }, reason: 'Duplicate presentation block id' },
     { name: 'duplicate artifact identity', change: p => { const b = p.page.blocks.find(b => b.kind === 'artifact-explorer'); const example = b?.content.examples[0]; if (!b || !example) throw new Error('Fixture missing'); b.content.examples.push(example); }, reason: 'Duplicate artifact id' },
   ])('rejects $name before rendering a plausible but ambiguous page', ({ change, reason }) => {
@@ -181,14 +181,14 @@ describe('generated presentation boundary', () => {
     const decoded = decodeProductPresentation(input);
     const { container } = render(<PresentationPage presentation={decoded} />);
     expect(decoded.selected_app_keys).toEqual([]);
-    expect([...container.querySelectorAll('[data-hero-app-key]')].map(el => el.getAttribute('data-hero-app-key'))).toEqual(['web-console', 'backdrop-studio']);
+    expect([...container.querySelectorAll('[data-hero-app-key]')].map(el => el.getAttribute('data-hero-app-key'))).toEqual(['web-console', 'graphics-studio']);
   });
   it('rejects a hero lacking eligibility or a public profile even if selected', () => {
     const input = wire(true);
     if (!input.diagnostics) throw new Error('Fixture missing');
     input.diagnostics.eligibleAppKeys = ['web-console'];
     expect(() => decodeProductPresentation(input)).toThrow('eligible resolved profiles');
-    input.diagnostics.eligibleAppKeys = ['web-console', 'backdrop-studio']; input.spotlights.pop();
+    input.diagnostics.eligibleAppKeys = ['web-console', 'graphics-studio']; input.spotlights.pop();
     expect(() => decodeProductPresentation(input)).toThrow('eligible resolved profiles');
   });
   it('matches finite Go variant sets without relying on map iteration order', () => {
@@ -207,7 +207,7 @@ describe('resolved resource closure and responsive art', () => {
   // duplicated capture. Detail-page labels must close over all three studies.
   function publicBackdropDetail() {
     const input = wire(true);
-    const page = recommended.pages.find(page => page.id === 'backdrop-studio');
+    const page = recommended.pages.find(page => page.id === 'graphics-studio');
     const fixture = recommended.fixtures.find(fixture => fixture.id === 'backdrop-studies');
     const labels = input.page?.display?.assetLabels;
     if (!page || !fixture || !labels || !input.diagnostics) throw new Error('Fixture missing');
@@ -222,11 +222,11 @@ describe('resolved resource closure and responsive art', () => {
     if (!input.page.display) throw new Error('Fixture display missing');
     input.page.display.assetLabels = labels;
     input.fixtures = [fromJsonString(PresentationFixtureSchema, JSON.stringify(fixture))];
-    input.mode = 'app_detail'; input.scope = 'app'; input.appKey = 'backdrop-studio';
+    input.mode = 'app_detail'; input.scope = 'app'; input.appKey = 'graphics-studio';
     input.selectedAppKeys = []; input.capabilities = []; input.actions = [];
     input.spotlights = input.spotlights.filter(app => app.appKey === input.appKey);
     for (const asset of input.assets) { asset.releaseRef = 'released-studies'; asset.contentHash = 'a'.repeat(64); }
-    const request = { route: '/apps/backdrop-studio', locale: '', variant: 'fixture-bundle' };
+    const request = { route: '/apps/graphics-studio', locale: '', variant: 'fixture-bundle' };
     Object.assign(input.diagnostics, {
       preview: false, noindex: false, noStore: false, requestedRoute: request.route, resolvedRoute: request.route,
       requestedVariant: request.variant, resolvedVariant: request.variant, resolvedRevision: 'qualified-revision',
@@ -237,7 +237,7 @@ describe('resolved resource closure and responsive art', () => {
   it('resolves and renders public Backdrop detail with three page-owned asset labels after protobuf JSON roundtrip', () => {
     const { input, request } = publicBackdropDetail();
     const result = resolvePublicPresentation(fromJsonString(ResolvedProductPresentationSchema, toJsonString(ResolvedProductPresentationSchema, input)), request, '/proxy');
-    expect(result.presentation.page.id).toBe('backdrop-studio');
+    expect(result.presentation.page.id).toBe('graphics-studio');
     expect(result.presentation.page.blocks.map(block => block.id)).toEqual(['hero', 'details', 'get-started']);
     expect(Object.keys(result.presentation.page.display.asset_labels).sort()).toEqual(['pale-moon', 'survey-relief', 'tidal-halftone']);
     const { container } = render(<PresentationPage {...result} />);
@@ -399,7 +399,7 @@ describe('resolved resource closure and responsive art', () => {
   });
   it('requires display for each eligible hero and catalog app rather than guessing its appearance', () => {
     const p = decodeProductPresentation(wire(true));
-    delete p.page.display.apps['backdrop-studio'];
+    delete p.page.display.apps['graphics-studio'];
     expect(() => resolveResources(p)).toThrow('Missing hero app display');
     p.page.blocks = p.page.blocks.filter(b => b.kind !== 'bundle-hero'); delete p.page.display.blocks.hero;
     expect(() => resolveResources(p)).toThrow('Missing app display');

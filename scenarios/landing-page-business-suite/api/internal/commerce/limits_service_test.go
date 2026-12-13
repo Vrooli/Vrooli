@@ -36,6 +36,20 @@ func TestLimitLookupRejectsAmbiguousSameScope(t *testing.T) {
 	}
 }
 
+func TestGetAppLimitsUsesCommerceOwnerAndBundleScope(t *testing.T) {
+	db := d8LimitDB(t)
+	if _, err := db.Exec(`INSERT INTO subscription_tier_limits(tier_id,limit_type,limit_key,limit_value,cost_multiplier,app_bundle_key) VALUES('pro','count_based','workflow_executions',20,1,'business_suite'),('free','count_based','workflow_executions',0,1,'business_suite'),('pro','count_based','other',5,1,'other_bundle')`); err != nil {
+		t.Fatal(err)
+	}
+	limits, err := NewLimitsService(db, "sqlite", nil).GetAppLimits(context.Background(), " Business_Suite ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(limits) != 2 || limits["pro"][0].LimitKey != "workflow_executions" || limits["free"][0].LimitValue != 0 {
+		t.Fatalf("app limits = %#v", limits)
+	}
+}
+
 func TestLegacyAICapHasExplicitReviewedCostKind(t *testing.T) {
 	db := d8LimitDB(t)
 	_, err := db.Exec(`INSERT INTO subscription_tier_limits(tier_id,limit_type,limit_key,limit_value,cost_multiplier,app_bundle_key) VALUES('pro','app_specific','ai_credits',100,1000000,'app')`)

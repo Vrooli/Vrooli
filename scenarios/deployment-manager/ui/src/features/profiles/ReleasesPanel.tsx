@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../components/ui/card";
-import { Button } from "../../components/ui/button";
-import { Badge } from "../../components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@vrooli/react-component-library/Card/1";
+import { Button } from "@vrooli/react-component-library/Button/2";
+import { Badge } from "@vrooli/react-component-library/Badge/1";
 import { listProfileReleases, reverifyRelease } from "../../lib/api";
 import type { Release } from "../../lib/api";
 import { getErrorMessage } from "../../lib/utils";
@@ -11,7 +11,7 @@ export interface ReleasesPanelProps {
   limit?: number;
 }
 
-function statusVariant(status: Release["status"]): "success" | "warning" | "destructive" | "secondary" {
+function statusVariant(status: Release["status"]): "success" | "warning" | "danger" | "neutral" {
   switch (status) {
     case "published":
       return "success";
@@ -20,9 +20,9 @@ function statusVariant(status: Release["status"]): "success" | "warning" | "dest
       return "warning";
     case "failed":
     case "verify_failed":
-      return "destructive";
+      return "danger";
     default:
-      return "secondary";
+      return "neutral";
   }
 }
 
@@ -73,7 +73,7 @@ export function ReleasesPanel({ profileId, limit = 10 }: ReleasesPanelProps) {
                       {rel.release_version} on {rel.channel}
                     </div>
                   </div>
-                  <Badge variant={statusVariant(rel.status)} data-testid={`release-status-${rel.id}`}>
+                  <Badge tone={statusVariant(rel.status)} data-testid={`release-status-${rel.id}`}>
                     {rel.status}
                   </Badge>
                 </div>
@@ -83,7 +83,7 @@ export function ReleasesPanel({ profileId, limit = 10 }: ReleasesPanelProps) {
                     {rel.platforms.map((p) => (
                       <li key={p.platform} className="flex justify-between">
                         <span>{p.platform}</span>
-                        <Badge variant={p.status === "published" ? "success" : p.status === "verify_failed" ? "destructive" : "secondary"}>
+                        <Badge tone={p.status === "published" ? "success" : p.status === "verify_failed" ? "danger" : "neutral"}>
                           {p.status}
                         </Badge>
                       </li>
@@ -99,7 +99,7 @@ export function ReleasesPanel({ profileId, limit = 10 }: ReleasesPanelProps) {
                     onClick={() => reverify.mutate(rel.id)}
                     disabled={reverify.isPending}
                     data-testid={`release-reverify-${rel.id}`}
-                  >
+                   shape="pill">
                     {reverify.isPending && reverify.variables === rel.id ? "Re-verifying…" : "Re-verify"}
                   </Button>
                 </div>

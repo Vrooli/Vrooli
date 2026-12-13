@@ -3,6 +3,7 @@ import { renderWithProviders as render } from "@vrooli/api-base/testing";
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Customization } from './Customization';
 import * as customizationHook from '../hooks/useCustomizationPage';
+import { ActionDialogProvider } from '../../../shared/ui/ActionDialogProvider';
 
 vi.mock('../hooks/useCustomizationPage');
 vi.mock('../components/AdminLayout', () => ({ AdminLayout: ({ children }: { children: React.ReactNode }) => <main>{children}</main> }));
@@ -14,7 +15,7 @@ function pageState(overrides: Record<string, unknown> = {}) {
 }
 
 describe('Customization', () => {
-  beforeEach(() => { vi.clearAllMocks(); vi.stubGlobal('confirm', vi.fn(() => true)); });
+  beforeEach(() => { vi.clearAllMocks(); });
 
   it('shows loading/error recovery and a no-variant creation path', () => {
     vi.mocked(customizationHook.useCustomizationPage).mockReturnValue(pageState({ loading: true }));
@@ -37,7 +38,7 @@ describe('Customization', () => {
     const archived = { id: 2, slug: 'legacy', name: 'Legacy', archived_at: '2026-01-01T00:00:00Z', axes: {} };
     const state = pageState({ activeVariants: [active], filteredActiveVariants: [active], archivedVariants: [archived], totalAssignedWeight: 60, weightStatus: 'under', variantQuery: 'enter', attentionOnly: true, attentionCandidateSlugs: new Set(['enterprise']), variantAttentionReasons: new Map([['enterprise', ['Stale copy']]]), statsBySlug: new Map([['enterprise', { variant_slug: 'enterprise', views: 100, conversions: 4, conversion_rate: 4, trend: 'up' }]]), staleVariants: [{ variant: active, daysSinceUpdate: 12 }] });
     vi.mocked(customizationHook.useCustomizationPage).mockReturnValue(state);
-    render(<Customization />);
+    render(<ActionDialogProvider><Customization /></ActionDialogProvider>);
     expect(screen.getByTestId('variant-list-summary')).toHaveTextContent('Traffic assigned60%');
     fireEvent.change(screen.getByTestId('variant-search-input'), { target: { value: 'enterprise' } });
     fireEvent.click(screen.getByTestId('variant-attention-filter'));
@@ -47,8 +48,10 @@ describe('Customization', () => {
     fireEvent.click(screen.getByTestId('edit-variant-enterprise'));
     fireEvent.click(screen.getByRole('button', { name: 'Preview Enterprise' }));
     fireEvent.click(screen.getByRole('button', { name: 'Archive Enterprise' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue' }));
     fireEvent.click(screen.getByTestId('variant-analytics-enterprise'));
     fireEvent.click(screen.getByTestId('delete-variant-legacy'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
     await waitFor(() => { expect(state.handleArchive).toHaveBeenCalledWith('enterprise'); });
     expect(state.setVariantQuery).toHaveBeenCalledWith('enterprise');
     expect(state.setAttentionOnly).toHaveBeenCalledWith(false);

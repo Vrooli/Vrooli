@@ -1,3 +1,5 @@
+//go:build lpbs_qualification
+
 package journeytest
 
 import (
@@ -21,6 +23,17 @@ import (
 	"landing-page-business-suite-api/internal/aidoor"
 	"landing-page-business-suite-api/internal/commerce"
 )
+
+func j15EvidenceRoot() string {
+	if evidence := os.Getenv("VROOLI_J15_EVIDENCE"); evidence != "" {
+		return evidence
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		home = os.TempDir()
+	}
+	return filepath.Join(home, ".vrooli", "evidence", "agent-connect", "j15-browser")
+}
 
 type purchasedBrowser struct {
 	*spine
@@ -84,10 +97,7 @@ func browserPurchase(t *testing.T) *purchasedBrowser {
 		t.Fatalf("browser API did not start: %s\n%s", startup.String(), stderr.String())
 	}
 	result := filepath.Join(t.TempDir(), "browser-result.json")
-	evidence := os.Getenv("VROOLI_J15_EVIDENCE")
-	if evidence == "" {
-		evidence = "/home/matthalloran8/.vrooli/evidence/agent-connect/j15-browser"
-	}
+	evidence := j15EvidenceRoot()
 	browser := exec.CommandContext(t.Context(), "python3", "../../test/credits_journey.py", base, t.Name(), result, evidence)
 	data, err := browser.CombinedOutput()
 	t.Log(string(data))
@@ -201,7 +211,7 @@ func verifyWalletBrowser(t *testing.T, p *purchasedBrowser, expected map[string]
 	if err := os.WriteFile(p.Result, encoded, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	evidence := "/home/matthalloran8/.vrooli/evidence/agent-connect/j15-browser"
+	evidence := j15EvidenceRoot()
 	cmd := exec.CommandContext(t.Context(), "python3", "../../test/credits_journey.py", p.Base, t.Name(), p.Result, evidence, "verify")
 	output, err := cmd.CombinedOutput()
 	t.Log(string(output))
